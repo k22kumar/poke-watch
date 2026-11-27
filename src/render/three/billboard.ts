@@ -10,8 +10,9 @@ import { TEXELS_PER_METRE } from '../../assets/art';
 type N = any; // TSL node chains are loosely typed in @types/three 0.187 (S2 F42)
 const tsize: N = textureSize, v2: N = vec2, fmax: N = max, fsel: N = select;
 
-/** per instance: iA x y z scale | iB w h ax ay | iUV u0 v0 u1 v1 | iC flash dissolve dx bias | iD rgb dy */
-export const BILLBOARD_ATTRS = ['iA', 'iB', 'iUV', 'iC', 'iD'] as const;
+/** per instance: iA x y z scale | iB w h ax ay | iUV u0 v0 u1 v1 | iC flash dissolve dx bias | iD rgb dy (the page's 20
+ *  floats) | iL the local-light tint (linear rgb, I2b: render/world3d/bake.ts ActorLamps), 0 */
+export const BILLBOARD_ATTRS = ['iA', 'iB', 'iUV', 'iC', 'iD', 'iL'] as const;
 
 /** the uniforms every creature material shares, written once a frame */
 export class CreatureUniforms {
@@ -20,6 +21,8 @@ export class CreatureUniforms {
   readonly uRight: N = uniform(this.right); readonly uFwd: N = uniform(this.fwd); readonly uCam: N = uniform(this.cam);
   readonly uLight: N = uniform(this.light); readonly uSil: N = uniform(this.sil);
   readonly uLean: N = uniform(0);
+  /** the lamp channel's time-of-day strength (LightUniforms.lamp; written by the scene's `apply` alone, D12) */
+  readonly uLamp: N = uniform(0);
 }
 
 /** SPRITE_SAMPLE_GLSL as nodes: one nearest tap at a texel per pixel or larger, else an n×n box (n 2 or 3) of nearest
@@ -63,12 +66,13 @@ function cardNodes(U: CreatureUniforms) {
     const ly = ty.sub(iB.y.sub(iB.w)).div(TEXELS_PER_METRE).mul(iA.w).mul(st).add(iD.w);
     return iA.xyz.add(U.uRight.mul(lx)).add(up.mul(ly.sub(iD.w))).add(vec3(0, iD.w, 0)).sub(U.uFwd.mul(iC.w));
   })();
-  return { worldPos, vUV: varying(vec2(mix(iUV.x, iUV.z, corner.x.add(0.5)), mix(iUV.w, iUV.y, corner.y))) as N, vRect: varying(iUV).setInterpolation('flat') as N, vC: varying(iC) as N, vTint: varying(iD.xyz) as N,
+  const iL: N = attribute('iL', 'vec4');
+  return { vLamp: varying(iL.xyz) as N, worldPos, vUV: varying(vec2(mix(iUV.x, iUV.z, corner.x.add(0.5)), mix(iUV.w, iUV.y, corner.y))) as N, vRect: varying(iUV).setInterpolation('flat') as N, vC: varying(iC) as N, vTint: varying(iD.xyz) as N,
     vBelow: varying(iA.y.sub(worldPos.y)) as N };
 }
 
 export function creatureMaterial(U: CreatureUniforms, tex: Texture, xray: boolean): MeshBasicNodeMaterial {
-  const { worldPos, vUV, vRect, vC, vTint, vBelow } = cardNodes(U);
+  const { worldPos, vUV, vRect, vC, vTint, vBelow, vLamp } = cardNodes(U);
   const m = new MeshBasicNodeMaterial();
   m.positionNode = worldPos;
   m.colorNode = Fn(() => {
@@ -85,7 +89,8 @@ export function creatureMaterial(U: CreatureUniforms, tex: Texture, xray: boolea
     const g: N = mod(floor(screenCoordinate.xy), 4.0);
     const th = g.x.mul(4.0).add(g.y).div(16.0);
     Discard(vC.y.greaterThan(0).and(th.lessThan(vC.y)));
-    const col = min(c.rgb.mul(vTint).mul(U.uLight), vec3(1.0));
+    // the actor's own key light, plus the local light where it stands (I2b; Q18.9 as superseded by Q23)
+    const col = min(c.rgb.mul(vTint).mul(U.uLight.add(vLamp.mul(U.uLamp))), vec3(1.0));
     return vec4(mix(col, vec3(1.0), vC.x), 1.0);
   })();
   if (xray) { m.depthFunc = GreaterDepth; m.depthWrite = false; m.fog = false; }
@@ -109,11 +114,18 @@ export class CardBatch {
     this.mesh = new Mesh(this.geo, material);
     this.mesh.frustumCulled = false;
   }
-  /** append one instance (20 floats in the five attributes' order) */
+  /** append one instance (20 floats in the first five attributes' order; no local light) */
   push(v: ArrayLike<number>) {
     if (this.n >= this.cap) return;
     const k = this.n++ * 4;
     for (let a = 0; a < 5; a++) (this.attrs[a].array as Float32Array).set([v[a * 4], v[a * 4 + 1], v[a * 4 + 2], v[a * 4 + 3]], k);
+    (this.attrs[5].array as Float32Array).fill(0, k, k + 4);
+  }
+  /** the local-light tint of every instance, from a sampler at its feet (x, z) */
+  light(at: ((x: number, z: number, out: Float32Array, o: number) => void) | null) {
+    const A = this.attrs[0].array as Float32Array, L = this.attrs[5].array as Float32Array;
+    if (!at) { L.fill(0, 0, this.n * 4); return; }
+    for (let i = 0; i < this.n; i++) { at(A[i * 4], A[i * 4 + 2], L, i * 4); L[i * 4 + 3] = 0; }
   }
   /** replace this frame's instances with a page list (20 floats each, render/threehost.ts ThreeFrame.sprites), up to the
    *  capacity */

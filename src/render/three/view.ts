@@ -20,10 +20,12 @@ import type { CreateThreeView, ThreeCamera, ThreeFrame, ThreeReport, ThreeSheet,
 import { devLayer } from '../world3d/devlayer';
 import { lightAt, type LightUniforms } from '../world3d/lighting';
 import { buildWorld, type WorldBuild } from '../world3d/mesh';
+import { ActorLamps } from '../world3d/bake';
 import { createBackend, backendPick } from './backend';
 import { CardBatch, CreatureUniforms, creatureMaterial } from './billboard';
 import { Grade, bayer4, buildPipeline, type FogCurve, type Pipeline } from './passes';
-import { WorldLight, liquidMaterial, worldMaterial } from './worldmat';
+import { LensDissolve, WorldLight, liquidMaterial, worldMaterial } from './worldmat';
+import { FRAMING } from '../../rules/framing';
 import { EffectUniforms, atlasTexture, decalMaterial, decalQuads, fxMaterial, fxQuads, glowMaterial, glowQuads, ribbonMaterial, ribbonQuads, type Quads } from './effects';
 
 type N = any; // TSL node chains are loosely typed in @types/three 0.187 (S2 F42)
@@ -60,6 +62,8 @@ export const createThreeView: CreateThreeView = async (host) => {
 
   // the light rig's consumers: every one is written by `apply` alone (the one path, D12)
   const W = new WorldLight(), G = new Grade(), CU = new CreatureUniforms();
+  // props dissolve between the lens and the Pokémon (I2b; the render-side endgrain is a cut trunk top)
+  const LD = new LensDissolve(), LENS_PASSES = new Set<string>([...FRAMING.lensPasses, 'endgrain']);
   const uFog: N = uniform(new Color()), uFogNear: N = uniform(30), uFogFar: N = uniform(130), uFogK: N = uniform(0.85);
   const uHor: N = uniform(new Color()), uZen: N = uniform(new Color());
   // today's fog curve (render/tilestage.ts FOG_GLSL): a squared ramp to the biome's amount at `far`, then a veil
@@ -92,7 +96,7 @@ export const createThreeView: CreateThreeView = async (host) => {
   let applied: LightUniforms | null = null;
   const apply = (L: LightUniforms) => {
     applied = L;
-    W.apply(L); G.apply(L);
+    W.apply(L); G.apply(L); CU.uLamp.value = L.lamp;
     sun.color.setRGB(L.sun[0], L.sun[1], L.sun[2]); sun.intensity = 1; sunDir = L.sunDir;
     (uFog.value as Color).setRGB(...L.fogColour); uFogNear.value = L.fogNear; uFogFar.value = L.fogFar; uFogK.value = L.fogAmount;
     (uHor.value as Color).setRGB(...L.skyHor); (uZen.value as Color).setRGB(...L.skyZen);
@@ -100,6 +104,8 @@ export const createThreeView: CreateThreeView = async (host) => {
 
   // ---- the world ----------------------------------------------------------------------------------------------
   let map: unknown = null, style: ResolvedStyle | null = null, built: WorldBuild | null = null, pipeline: Pipeline | null = null, hour = 0;
+  /** the actors' local-light tint (I2b), null on a map with no emitters */
+  let actorLamps: ActorLamps | null = null;
   let worldMeshes: Mesh[] = [];
   const mats: NodeMaterial[] = [];
   const setWorld = (ctx: SimContext) => {
@@ -131,7 +137,7 @@ export const createThreeView: CreateThreeView = async (host) => {
         if (c.kind === 'liquid') {
           const L = S.liquids[c.liquid!] ?? S.liquids.water;
           mat = liquidMaterial(hexToRgb(L.colour), L.emissive, S.liquid.opacity, S.liquid.ramp, W);
-        } else mat = worldMaterial(S.roles[c.role!], S.paint, W, normalsNeeded);
+        } else mat = worldMaterial(S.roles[c.role!], S.paint, W, normalsNeeded, LENS_PASSES.has(c.role!) ? LD : undefined);
         byRole.set(id, mat); mats.push(mat);
       }
       const mesh = new Mesh(g, mat);
@@ -139,6 +145,8 @@ export const createThreeView: CreateThreeView = async (host) => {
       scene.add(mesh); worldMeshes.push(mesh);
     }
     CU.light.set(...S.actor);
+    const lampList = P0.get('lamps') === '0' ? [] : w.lamps;
+    actorLamps = lampList.length ? new ActorLamps(built.field, lampList) : null;
     hour = hourFromParam(P0.get('tod'), S.time.hour);
     apply(lightAt(S.time, hour));
     pipeline = buildPipeline(R, scene, signals, camera, S, G, { at: fogAt, colour: uFog } satisfies FogCurve);
@@ -231,6 +239,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     }
     decals.fill(f.decals); decalsTop.fill(f.decalsTop); fx.q.fill(f.fx); glows.fill(f.glows); ribbons.fill(f.ribbons);
   };
+  const lampAt = (x: number, z: number, out: Float32Array, o: number) => actorLamps?.at(x, z, out, o);
   /** the creature cards from the page's lists: enemies, the fainting, the player (its fades and stair offset in) */
   const fillFromFrame = (f: ThreeFrame) => {
     for (const s of sheets.values()) s.batch.n = 0;
@@ -240,6 +249,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       if (!s) continue;
       if (l.count > s.batch.cap) s = growSheet(id, s, l.count);
       s.batch.fill(l.data, l.count);
+      s.batch.light(actorLamps ? lampAt : null);
       drawn += s.batch.n;
     }
     for (const s of sheets.values()) s.batch.commit();
@@ -361,6 +371,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       sun.target.position.set(px, py, pz); sun.position.set(px + sunDir[0] * 60, py + sunDir[1] * 60, pz + sunDir[2] * 60);
       CU.right.set(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)); CU.fwd.set(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
       CU.cam.set(cam.eye[0], cam.eye[1], cam.eye[2]); CU.uLean.value = cam.leanFrom;
+      LD.set(cam.eye, cam.feet, cam.subject);
       if (benchCards) {
         // camera right and up for the camera-facing cards
         camera.updateMatrixWorld();

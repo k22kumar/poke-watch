@@ -9,7 +9,7 @@
 // The liquid kind is the same family with transparency (Q18.3). Normal modes are the geometry's (render/world3d/mesh.ts).
 // Every value here comes from a ResolvedStyle (rules/styles) or the LightUniforms of the one time-of-day path.
 import { DoubleSide, LightingModel, NodeMaterial, Vector3 } from 'three/webgpu';
-import { attribute, clamp, diffuseColor, float, floor, fract, min, mix, mrt, normalView, normalWorld, packNormalToRGB, positionWorld, select, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
+import { Discard, Fn, attribute, clamp, diffuseColor, dot, float, floor, fract, length, max, min, mix, mod, mrt, normalView, normalWorld, packNormalToRGB, positionWorld, screenCoordinate, select, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
 import type { Ramp } from '../../rules/styles/profiles';
 import type { RoleMaterial } from '../../rules/styles/resolve';
 import type { PaintBlock } from '../../rules/styles/profiles';
@@ -31,6 +31,41 @@ export class WorldLight {
     }
     this.uLamp.value = L.lamp;
   }
+}
+
+/** Props between the lens and the Pokémon dissolve (task I2b): props never stop the 3D rig's lens (render/rigworld.ts,
+ *  owner 2026-11-18), so the world material of a prop role (FRAMING.lensPasses) transcribes the old billboard props' two
+ *  rules (render/tilestage.ts BB_FS): a 50 % screen door within 1.1 m of the line from the lens to the Pokémon, on the
+ *  lens's side of it, and an ordered dissolve near the lens out to where the Pokémon stands (full from 3/8 of that in).
+ *  Dressing near a low lens takes the second rule too (owner, D16; F97): G1b's dressing materials pass it. Written once a
+ *  frame by the scene */
+export class LensDissolve {
+  readonly lens = new Vector3(); readonly subject = new Vector3(); readonly feet = new Vector3(); readonly behind = new Vector3(0, 0, 1);
+  readonly uLens: N = uniform(this.lens); readonly uSubject: N = uniform(this.subject); readonly uFeet: N = uniform(this.feet); readonly uBehind: N = uniform(this.behind);
+  readonly uNear: N = uniform(4);
+  /** the lens, the Pokémon's feet and its sight point (the 3D rig's origin) */
+  set(lens: readonly number[], feet: readonly number[], subject: readonly number[]) {
+    this.lens.set(lens[0], lens[1], lens[2]); this.feet.set(feet[0], feet[1], feet[2]); this.subject.set(subject[0], subject[1], subject[2]);
+    const bx = lens[0] - feet[0], bz = lens[2] - feet[2], bl = Math.hypot(bx, bz) || 1;
+    this.behind.set(bx / bl, 0, bz / bl);
+    this.uNear.value = Math.max(4, bl + 0.5);
+  }
+}
+
+/** a world fragment a prop role draws: discarded where the lens dissolve says so */
+function dissolved(D: LensDissolve, colour: N): N {
+  return Fn(() => {
+    const vW: N = positionWorld;
+    const ab: N = D.uSubject.sub(D.uLens), ap: N = vW.sub(D.uLens);
+    const t: N = clamp(dot(ap, ab).div(max(dot(ab, ab), 1e-4)), 0, 1);
+    const q: N = mod(floor(screenCoordinate.xy), 2.0);
+    Discard(t.lessThan(0.93).and(length(vW.sub(D.uLens.add(ab.mul(t)))).lessThan(1.1)).and(dot(vW.sub(D.uFeet), D.uBehind).greaterThan(0.2)).and(q.x.equal(q.y)));
+    const nl: N = smoothstep(D.uNear, D.uNear.mul(0.375), length(vW.xz.sub(D.uLens.xz)));
+    const g: N = mod(floor(screenCoordinate.xy), 4.0);
+    const bayer: N = mod(g.x.mul(2).add(g.y.mul(5)), 8.0).add(0.5).div(8);
+    Discard(bayer.lessThan(nl));
+    return colour;
+  })();
 }
 
 /** the ramp on n·l: continuous, or `bands` steps with soft edges */
@@ -94,10 +129,11 @@ function painted(base: [number, number, number], P: PaintBlock): N {
  *  Set only when the pipeline has a normal target: with none, a material MRT would replace the colour output */
 export const normalTarget = (ink: number): N => (vec4 as N)(packNormalToRGB(normalView), ink);
 
-/** one role's opaque world material; `normals`: the pipeline has a normal target (a built pass needs it) */
-export function worldMaterial(m: RoleMaterial, P: PaintBlock, W: WorldLight, normals = false): NodeMaterial {
+/** one role's opaque world material; `normals`: the pipeline has a normal target (a built pass needs it); `lens`: a prop
+ *  role, which dissolves between the lens and the Pokémon */
+export function worldMaterial(m: RoleMaterial, P: PaintBlock, W: WorldLight, normals = false, lens?: LensDissolve): NodeMaterial {
   const mat = new WorldNodeMaterial(() => new WorldLighting(m.ramp, W, m.shadowTint));
-  mat.colorNode = vec4(painted(m.base, P), 1);
+  mat.colorNode = lens ? dissolved(lens, vec4(painted(m.base, P), 1)) : vec4(painted(m.base, P), 1);
   if (normals) mat.mrtNode = mrt({ normal: normalTarget(m.ink) });
   mat.side = DoubleSide; // the adapter's side faces are not consistently wound (ROADMAP F104)
   return mat;

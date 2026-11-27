@@ -242,7 +242,7 @@ export class Renderer {
   frame3: ThreeFrame | null = null;
   private fxVersion = 0;
   /** the lens this frame's render() set, for the three.js scene (render/threehost.ts ThreeCamera) */
-  readonly cam3: ThreeCamera = { eye: [0, 0, 0], yaw: Math.PI, pitch: 0, fov: 1, near: 0.3, far: 240, spriteStep: 0, leanFrom: 0 };
+  readonly cam3: ThreeCamera = { eye: [0, 0, 0], yaw: Math.PI, pitch: 0, fov: 1, near: 0.3, far: 240, spriteStep: 0, leanFrom: 0, feet: [0, 0, 0], subject: [0, 0.7, 0] };
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -707,6 +707,9 @@ export class Renderer {
     c3.eye[0] = this.eye[0]; c3.eye[1] = this.eye[1]; c3.eye[2] = this.eye[2];
     c3.yaw = this.yaw; c3.pitch = this.pitch; c3.fov = fov; c3.near = near; c3.far = far;
     c3.spriteStep = chase ? this.rig.spriteStep : 0; c3.leanFrom = this.lean().from;
+    c3.feet[0] = px; c3.feet[1] = py; c3.feet[2] = pz;
+    if (this.rig instanceof Rig3D && chase) { const o = this.rig.origin; c3.subject[0] = o[0]; c3.subject[1] = o[1]; c3.subject[2] = o[2]; }
+    else { c3.subject[0] = px; c3.subject[1] = py + 0.7; c3.subject[2] = pz; }
     if (!this.present) { this.fill3(ctx, alpha, dt, simDt, px, py, pz, fx, fz); this.ageNums(dt); return; }
 
     const S = this.stage;

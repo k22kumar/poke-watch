@@ -20,6 +20,10 @@ export interface ThreeCamera {
   spriteStep: number;
   /** R3 lean on (CHASE_CONFIG.lean): the seen elevation past which a card leans back, 0 = no lean */
   leanFrom: number;
+  /** the Pokémon's feet as drawn and its sight point (the 3D rig's origin; the feet + 0.7 m on the old rig): the prop
+   *  dissolve between the lens and the Pokémon reads them (render/three/worldmat.ts LensDissolve) */
+  feet: [number, number, number];
+  subject: [number, number, number];
 }
 
 /** one instance list the page filled this frame: `count` instances of the list's stride in `data` */

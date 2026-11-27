@@ -78,3 +78,45 @@ export const LAMP_BODY = 1.5;
 
 /** a contribution this small is not an overlap (Q20(c)'s count) */
 export const LAMP_EPS = 0.02;
+
+const srgbLin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+
+/** The per-instance actor tint for local light (WORLDGEN3D Q18.9 as superseded by Q23: "actors take a per-instance
+ *  tint"; task I2b): the lamp channel sampled at `lift` m over the top field on a `cell` m grid, baked at load, linear RGB
+ *  before the time-of-day strength. A card faces the lens, not the emitter, so each sample takes the light as a face
+ *  turned toward the emitter would (n·l = 1); the confinement is the world's (lampSees). Actors read it bilinearly at
+ *  their feet (ActorLamps.at): a cave's lit pool tints the Pokémon standing in it, and the dark beyond it does not */
+export class ActorLamps {
+  readonly x0: number; readonly z0: number; readonly nx: number; readonly nz: number;
+  readonly rgb: Float32Array;
+  /** cells any emitter reaches (a diagnostic) */
+  lit = 0;
+  constructor(f: TopField, lamps: readonly LampEmitter[], readonly cell = 1, lift = 0.6) {
+    this.x0 = f.x0; this.z0 = f.z0;
+    this.nx = Math.max(1, Math.ceil((f.nx * f.cell) / cell) + 1); this.nz = Math.max(1, Math.ceil((f.nz * f.cell) / cell) + 1);
+    this.rgb = new Float32Array(this.nx * this.nz * 3);
+    for (const L of lamps) {
+      const [ex, , ez] = L.position, r = L.radius;
+      const i0 = Math.max(0, Math.floor((ex - r - this.x0) / cell)), i1 = Math.min(this.nx - 1, Math.ceil((ex + r - this.x0) / cell));
+      const j0 = Math.max(0, Math.floor((ez - r - this.z0) / cell)), j1 = Math.min(this.nz - 1, Math.ceil((ez + r - this.z0) / cell));
+      const c = [srgbLin(L.colour[0]) * L.intensity, srgbLin(L.colour[1]) * L.intensity, srgbLin(L.colour[2]) * L.intensity];
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const x = this.x0 + i * cell, z = this.z0 + j * cell, top = f.at(x, z);
+        if (!Number.isFinite(top)) continue;
+        const y = top + lift, dx = L.position[0] - x, dy = L.position[1] - y, dz = L.position[2] - z, d = Math.hypot(dx, dy, dz) || 1;
+        const w = lampFalloff(f, L, x, y, z, dx / d, dy / d, dz / d);
+        if (w <= 0) continue;
+        const k = (j * this.nx + i) * 3;
+        this.rgb[k] += c[0] * w; this.rgb[k + 1] += c[1] * w; this.rgb[k + 2] += c[2] * w;
+      }
+    }
+    for (let k = 0; k < this.rgb.length; k += 3) if (this.rgb[k] + this.rgb[k + 1] + this.rgb[k + 2] > 0) this.lit++;
+  }
+  /** the tint at (x, z), bilinear, into out (linear RGB) */
+  at(x: number, z: number, out: Float32Array | number[], o = 0) {
+    const u = Math.max(0, Math.min(this.nx - 1.001, (x - this.x0) / this.cell)), v = Math.max(0, Math.min(this.nz - 1.001, (z - this.z0) / this.cell));
+    const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, R = this.rgb, nx = this.nx;
+    const a = (j * nx + i) * 3, b = a + 3, c = a + nx * 3, d = c + 3;
+    for (let q = 0; q < 3; q++) out[o + q] = (R[a + q] * (1 - fu) + R[b + q] * fu) * (1 - fv) + (R[c + q] * (1 - fu) + R[d + q] * fu) * fv;
+  }
+}
