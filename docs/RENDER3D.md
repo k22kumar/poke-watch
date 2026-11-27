@@ -1,10 +1,12 @@
-# The three.js scene (I2a)
+# The three.js scene (I2a, I2b)
 
 The 3D renderer's scene: the WorldModel's render chunks as lit world meshes, the light rig read from one time-of-day
 value, the sky and the fog curve, the creature billboards S2 ported, and one `RenderPipeline`. Task I2a (docs/ROADMAP.md,
 D11–D14); the design is docs/WORLDGEN3D.md Q16, Q18, Q20 and Q23 with the owner's confirmations, and S2's decisions
-(docs/spikes/S2-renderer.md). Actors, effects and the camera rig are I2b's; the render-side mesh builders and the 3D
-range are G1b's; `storybook` is SB's and the running time-of-day cycle TD's.
+(docs/spikes/S2-renderer.md). Task I2b added the 3D camera rig, the information gate, the actors and effects, the actor
+tint for local light and the prop dissolve ("The 3D rig" and "Actors and effects" below). The signal language and team
+colours are I2c's (D16); the render-side mesh builders and the 3D range are G1b's; `storybook` is SB's and the running
+time-of-day cycle TD's.
 
 **Behind a flag until X1a.** `?render=three` turns it on. With the flag off the page is the game as before: the three
 side file is never fetched, and the page renderer draws exactly what it drew (tests and `scripts/checksum.ts all` are
@@ -29,7 +31,8 @@ unchanged; the renderer's draw path did not change).
 - **The page renderer keeps the lens.** With the flag on, `Renderer.present` is false: its `render()` still runs the
   camera rig (and the projections, aim, the HUD hooks, damage numbers) and writes the lens to `Renderer.cam3`, then
   returns before any draw; no tile stage is built. The scene draws on its own canvas (`#scene3d`, above the page's
-  canvas, pointer events off), from `cam3`. I2b replaces the rig.
+  canvas, pointer events off), from `cam3`. *(I2b: the rig is the 3D rig, `Renderer.useRig3D`, and the page fills its
+  instance lists for the scene, `Renderer.frame3`; below.)*
 
 ## Files
 
@@ -218,6 +221,94 @@ that on WebGPU (F108). Glow never depends on it (Q23.5).
 
 These numbers bind the shipped profile; dev-only experiment layers are exempt (Q20.5).
 
+## The 3D rig (I2b)
+
+`src/render/rig3d.ts` (pure, Node-tested: `tests/rig3d.test.ts`) frames the scene on CL's law (docs/CAMERA.md
+"Direction for the 3D camera"; WORLDGEN3D CL-Q4, CL-Q5, CL-Q8, CL-Q9). The page renderer swaps to it when the scene
+boots (`Renderer.useRig3D`); the tile renderer keeps `ChaseRig`. It writes the same `ViewSample`, so the crosshair ray,
+the aim and the HUD read it unchanged.
+
+- **Origin:** the anatomy table's eye on the body's axis (`anatomyOf(...).eye.up`), pulled down under an overhang.
+- **Lens:** at the neutral pitch, at the eye's height (no cap; the floor min(0.60, eye) never lifts it). The arm is
+  D = `cameraDistance(height)` back at today's orbit (`boomElevation`: 14° at the neutral pitch, 40° at the cap, the
+  overhead rise past it), measured from the hand: lens = hand + A, A = −forward × D cos e + up × D (sin e − sin 14°), so
+  looking down the lens rises by D (sin e − sin 14°) (CL-Q4).
+- **Shoulder:** today's rule (`render/framing.ts shoulderFor`, factored out of `idealArm` unchanged): the sprite
+  outline's corner `reticle.side` (7°) left of the crosshair at the law's distance, at most 0.6 D (CL-Q7: "the shoulder
+  offset and the orbit stay as today").
+- **Pull-in:** the shoulder, then the arm, comes in to what the world leaves free (`render/rigworld.ts`): terrain, walls,
+  deck undersides, liquid surfaces and the map edge stop it; props never do (`src/rules/lenspasses.ts`: cover, foliage,
+  trunk; owner 2026-11-18). Coming in, the lens moves at most `RIG3D.in` (15 m/s) along the arm and hops only where its
+  own point would clip; it goes back out over 0.45 s after 0.25 s of room (today's boomTime). Coming all the way in, the
+  lens ends at the eye: it never shows more than the sight origin.
+- **The clip test** is what the clearance protects: the slice of the view between the lens and its near plane, five
+  rays from the lens to the near plane's centre and corners (a 16:9 frame with margin). The near plane is
+  `FRAMING.lensClear` (0.30 m), down to half the eye's height for a low eye, never under 0.10 m (`RIG3D.nearFrac`,
+  `nearMin`; F96).
+- **Fade:** the player's own Pokémon dissolves by the lens's distance to its body, today's thresholds (from 0.95 m, 75 %
+  by 0.45 m, 95 % at the near plane; `gapFade`), and by the keep-out depth as today (`fadeFor`).
+- **Stairs:** today's render-only stair smoothing (CHASE_CONFIG.step); the eye and every sim query ride the feet 1:1.
+
+**Measured** (`npx tsx scripts/rigstats.ts [filter] [--species id]`: the rig rides each replay track, looking along the
+track's crosshair heading; this machine, 2026-11-27). Fade share while moving / stationary, pull-in share, hops (the arm
+in use changing by over 1 m in a tick) over 3,601 ticks:
+
+| Track (3D stack: both flags) | Body (eye) | Fade moving | Fade stationary | Pulled in | Hops |
+|---|---|---|---|---|---|
+| range-charmander-3d | Charmander (0.81 m) | 0.0 % | 0.0 % | 19.0 % | 3 |
+| range-charmander-3d | Tynamo (0.33 m) | 2.2 % | 0.0 % | 7.7 % | 1 |
+| range-charmander-3d | Hariyama (2.06 m) | 4.0 % | 0.0 % | 18.0 % | 3 |
+| gorge-hold-3d | Tauros (1.33 m) | 3.8 % | 3.0 % | 97.3 % | 29 |
+| gorge-hold-3d | Tynamo (0.33 m) | 56.8 % | 24.2 % | 96.7 % | 9 |
+| gorge-hold-3d | Hariyama (2.06 m) | 0.0 % | 0.0 % | 10.1 % | 2 |
+
+CL-Q9's line is 5.5 % fading while moving; its report on the 3D range waits for G1b and moves to X1a (F100). On the
+adapter's River Gorge the lowest eye fades over half the time it moves (ROADMAP F121). The probe costs 13–36 µs a frame
+in Node (13–32 rays).
+
+## Actors and effects (I2b)
+
+**One source of truth for the effects.** With the flag on, the page renderer still runs its whole per-frame effect
+logic (events to effects, the player's animation and fades, the decals, the particles) and fills the instance lists its
+tile path uploads, but draws nothing (`Renderer.fill3`); the scene draws them (`ThreeFrame`, `render/threehost.ts`).
+So every effect keeps today's look and timing (ROADMAP F106, closed):
+
+- **Creature cards** from the page's lists (enemies with their status tints, hurt and spawn fades, the fainting clip,
+  the player with its fades, blink and stair offset): `render/three/billboard.ts CardBatch.fill`.
+- **Ground decals** (blob shadows, rings, zones, surface states, the own-Pokémon ring and pip; S2 decision 4's blob
+  decals, F44 closed) in the world scene; **the decals the page draws over everything** (telegraphs, the aim marker, the
+  guard ring) in the signal scene, composited after grading (today's rule until I2c gives each signal kind its own).
+- **Pixel effects** (projectiles, bodies, particles, from the page's code-painted atlas), **halos** and **ribbons**
+  (beams, chains): TSL transcriptions of the page shaders (`render/three/effects.ts`).
+- **The x-ray** (the player's pixels hidden behind the world, today's colours) leaves out the rows under its feet: the
+  ground it stands on never draws them through (F41, closed).
+
+**The information gate** (`render/gate.ts`, `tests/gate.test.ts`; CL-Q7, owner D16): enemies in the view are tested
+with CL's query (`frameEye` once a frame, then `eyeSeesEnemy`), each every 4th frame, one coming into view on its first
+frame. A body the eye does not see, and its blob shadow, fade out over 0.1 s and back in (owner, D16). Other signals keep
+today's rule until I2c (F122). Measured with the 240-actor crowd: p95 0.1 ms a frame (19–61 enemies tested a frame).
+
+**Local light on actors** (Q18.9 as superseded by Q23): the lamp channel is baked at load on a 1 m grid at 0.6 m over
+the top field, as a face turned to each emitter would take it (`render/world3d/bake.ts ActorLamps`,
+`tests/actorlamps.test.ts`), read at each card's feet and scaled by the time-of-day lamp strength.
+
+**Props dissolve around the lens** (props never stop it): a prop role's world material transcribes the old billboard
+props' two rules (`render/three/worldmat.ts LensDissolve`): a 50 % screen door within 1.1 m of the line from the lens to
+the Pokémon's sight point, on the lens's side, and an ordered dissolve near the lens out to where the Pokémon stands.
+Dressing near a low lens takes the second rule (owner, D16; F97): G1b's dressing materials pass it.
+
+**Cost** (`tools/s2perf.mjs`, 1920 × 1080, S2's 240-actor crowd, GPU ms p50 / p95, the same machine and day for both):
+
+| Scene | `main` ee6cfd6, WebGL 2 | I2b, WebGL 2 | `main`, WebGPU | I2b, WebGPU |
+|---|---|---|---|---|
+| crowd frozen | 1.03 / 1.15 | 1.19 / 1.34 | 1.16 / 1.28 | 1.57 / 1.72 |
+| crowd live, on the player | 1.62 / 1.93 | 1.75 / 3.32 | 2.53 / 3.13 | 3.13 / 4.18 |
+
+The rule (≤ 4.0 ms p95 on the WebGL 2 backend at 1080p) holds. The WebGPU backend's live crowd is over it (F123, as
+I2a's native-resolution figure). The rise is the effects, the signal pass now built every frame and the lower lens (the
+crowd fills more of the frame). Bytes: `dist/index.html` 2,058,643 B (`main` 2,047,635), the side file 892,972 B (`main`
+884,074).
+
 ## Dev parameters
 
 With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend), `profile=lowpoly`, `tod=<hour>`,
@@ -238,6 +329,11 @@ With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 back
 - `npx tsx scripts/toplint.ts`: the top/side tone lint (Q23.3) over the look sheet's variants.
 - `npx tsx tools/looksheet.ts <build>/index.html <out>`: the look sheet's frames and marks (docs/looksheet).
 - `npx tsx scripts/trunktops.ts [seeds]`: the trunk tops a body can stand on, per map (docs/looksheet "Trunk").
+- `node tools/three-actors.mjs <build>/index.html <out> [--backend webgpu|webgl] [--query 'k=v'] [filter]`: I2b's
+  seeded scenes (idle, a fight, a crowd, looking down and up, Tynamo, Hariyama, a turn), each a capture with the scene's
+  counts and the rig's numbers.
+- `npx tsx scripts/rigstats.ts [filter] [--species id]`: the 3D rig's pull-in and fade on the replay tracks.
+- `tools/s2perf.mjs` also prints the information gate's time per frame (`gateMs`).
 - Build privately for any of them: `node scripts/build.mjs --out <dir>`.
 
 ## Look values
@@ -383,3 +479,30 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
     its mark 1 compares its top with trunk sides (its own sides, for information: 16.3–26.5). Alternatives: a model
     role now (a contract change), or a per-face colour attribute on trunk (no role to gate). Gate: `tests/endgrain.test.ts`,
     `tests/looksheet.test.ts`.
+
+15. **(I2b) The page fills, the scene draws.** The effects are drawn from the page renderer's own instance lists
+    (`ThreeFrame`) rather than ported into the side file: one source of the per-frame effect logic until X1b deletes the
+    tile path, so the effects match today by construction. Alternative: move the event-to-effect logic into the side
+    file now (two copies until X1b). Gate: `tools/three-actors.mjs` captures, `range.py --query render=three`.
+16. **(I2b) Colour of the transcribed effects:** the page blends in display space, the scene in linear light; instance
+    colours are linearised and a blended decal's alpha is mapped to 1 − (1 − a)^2.2, so a dark decal darkens the ground
+    exactly as on the page; coloured overlaps differ slightly. Effect materials are double-sided (the page draws with no
+    face culling). Gate: the captures.
+17. **(I2b) The signal composite unpremultiplies** the signal pass before its colour transform (it is drawn over a clear
+    target). Gate: `tools/three-signal.mjs` 10 of 10.
+18. **(I2b) The rig's clip test is the near-plane slice** (five rays) instead of the old rig's six axis rays, and **the
+    near plane scales with a low eye** (half the eye's height, 0.10–0.30 m). Measured on the River Gorge 3D track for
+    Tynamo (eye 0.33 m): the six-axis test faded it 74.1 % of the time it moved, the near-plane slice 72.0 %, with the
+    near plane scaled 56.8 %; Charmander, Tauros and Hariyama moved by 1.2 points at most. Alternatives: keep the
+    axis test (CL-Q9's starting value), or lift a low lens over the ground behind it (it would rise above the eye,
+    against CL-Q5). Gate: `tests/rig3d.test.ts`, `scripts/rigstats.ts`.
+19. **(I2b) Pull-in at a capped speed** (today's boomTime, 15 m/s, hop only where the lens would clip) instead of at
+    once: instant pull-in changed the arm by over 1 m in a tick 117 times a minute on the River Gorge 3D track, the
+    capped rule 29. Gate: `tests/rig3d.test.ts`, `scripts/rigstats.ts` (hops).
+20. **(I2b) Props are told apart by the model**, not by the engine: a ray that meets a solid inside a prop collider's box
+    (`PropIndex`, roles in `src/rules/lenspasses.ts`) is continued past it, on both engines. Gate: `tests/rig3d.test.ts`
+    (a trunk does not stop the lens, a cliff does, on tiles and Rapier).
+21. **(I2b) The gate's in-view test** is the enemy's middle inside the frame with a margin (±1.25 wide, ±1.35 high in
+    clip space), and an enemy coming into view starts at its answer (no fade from nothing). Gate: `tests/gate.test.ts`.
+22. **(I2b) The actor tint's grid**: 1 m cells, 0.6 m over the top field, n·l = 1 toward each emitter. Alternative: the
+    full lamp formula per actor per frame (up to 64 × 250 line tests a frame). Gate: `tests/actorlamps.test.ts`.
