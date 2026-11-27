@@ -26,8 +26,9 @@ export class InfoGate {
   private seen = new Uint8Array(0);
   private live = new Uint8Array(0);
   private frame = 0;
-  /** queries made at the last update (a diagnostic; ≤ 2 rays each) and its time (ms) */
+  /** queries made at the last update (a diagnostic; ≤ 2 rays each) and its time (ms); the last 600 times */
   tested = 0; ms = 0;
+  readonly samples: number[] = [];
 
   private size(n: number) {
     if (this.vis.length >= n) return;
@@ -66,5 +67,7 @@ export class InfoGate {
       this.vis[i] = want > v ? Math.min(want, v + k) : Math.max(want, v - k);
     }
     this.ms = performance.now() - t0;
+    this.samples.push(this.ms);
+    if (this.samples.length > 600) this.samples.splice(0, 300);
   }
 }

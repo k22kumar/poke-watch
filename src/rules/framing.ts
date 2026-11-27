@@ -12,6 +12,7 @@
 //                      keep-out (Q7, Q17.5), sized for the Extra Large class (Q7)
 import { defaultRules, type Rules } from './defaults';
 import { maxEyeFraction } from './anatomy';
+import { LENS_PASSES } from './lenspasses';
 
 export const FRAMING = {
   /** the old renderer's law (render/framing.ts backFor): back distance = `boom` × (drawn body height / `ref`) ^ `exp`,
@@ -31,7 +32,7 @@ export const FRAMING = {
   deckClearance: 0.45,
   /** the material roles the 3D rig's lens passes through (render/rigworld.ts): props never stop the lens, they dissolve
    *  (owner, 2026-11-18, as the old rig: render/chaseinput.ts) */
-  lensPasses: ['cover', 'foliage', 'trunk'] as readonly string[],
+  lensPasses: LENS_PASSES,
   /** CL-Q8: the 3D rig's distance D = `k` × the anatomy table's height, inside [`min`, `max`] m. `max` binds only above
    *  2.57 m tall (no hero); raising it after G1 is a planned layout change (F99) */
   law: { k: 3.5, min: 1.8, max: 9.0 },

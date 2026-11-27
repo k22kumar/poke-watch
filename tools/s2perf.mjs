@@ -43,6 +43,8 @@ try {
 } catch (e) { console.log(JSON.stringify({ error: String(e), logs })); await b.close(); process.exit(1); }
 await p.waitForTimeout(Number(warm) * 1000);
 const r = await p.evaluate((s) => window.pokewatchThree.collect(s), Number(secs));
+// I2b: the information gate's time per frame (render/gate.ts, CL-Q7) over the same frames, ms
+r.gateMs = await p.evaluate(() => { const g = window.pokewatch.renderer.gate; if (!g) return null; const a = [...g.samples].sort((x, y) => x - y), q = (f) => Math.round(a[Math.min(a.length - 1, Math.floor(f * (a.length - 1)))] * 1000) / 1000; return { p50: q(0.5), p95: q(0.95), p99: q(0.99), tested: g.tested }; });
 if (shot) await p.screenshot({ path: shot });
 const gpu = await p.evaluate(async () => {
   const a = await navigator.gpu?.requestAdapter?.();

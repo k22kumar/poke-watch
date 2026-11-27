@@ -25,7 +25,7 @@ import { createBackend, backendPick } from './backend';
 import { CardBatch, CreatureUniforms, creatureMaterial } from './billboard';
 import { Grade, bayer4, buildPipeline, type FogCurve, type Pipeline } from './passes';
 import { LensDissolve, WorldLight, liquidMaterial, worldMaterial } from './worldmat';
-import { FRAMING } from '../../rules/framing';
+import { LENS_PASSES as LENS_ROLES } from '../../rules/lenspasses';
 import { EffectUniforms, atlasTexture, decalMaterial, decalQuads, fxMaterial, fxQuads, glowMaterial, glowQuads, ribbonMaterial, ribbonQuads, type Quads } from './effects';
 
 type N = any; // TSL node chains are loosely typed in @types/three 0.187 (S2 F42)
@@ -63,7 +63,7 @@ export const createThreeView: CreateThreeView = async (host) => {
   // the light rig's consumers: every one is written by `apply` alone (the one path, D12)
   const W = new WorldLight(), G = new Grade(), CU = new CreatureUniforms();
   // props dissolve between the lens and the Pokémon (I2b; the render-side endgrain is a cut trunk top)
-  const LD = new LensDissolve(), LENS_PASSES = new Set<string>([...FRAMING.lensPasses, 'endgrain']);
+  const LD = new LensDissolve(), LENS_PASSES = new Set<string>([...LENS_ROLES, 'endgrain']);
   const uFog: N = uniform(new Color()), uFogNear: N = uniform(30), uFogFar: N = uniform(130), uFogK: N = uniform(0.85);
   const uHor: N = uniform(new Color()), uZen: N = uniform(new Color());
   // today's fog curve (render/tilestage.ts FOG_GLSL): a squared ramp to the biome's amount at `far`, then a veil
