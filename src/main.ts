@@ -558,9 +558,11 @@ async function boot() {
   renderer.fovOffset = settings.fov;
   input.chase = renderer.chase;
   if (renderEngine === 'three') {
-    const { view, ms, url } = await bootThree(canvas, params, (id) => renderer.sheetInfo(id));
+    const { view, ms, url, world } = await bootThree(canvas, params, (id) => renderer.sheetInfo(id));
     three = view;
     renderer.present = false;
+    // the 3D rig on CL's law (task I2b, render/rig3d.ts) frames the three.js scene; the tile renderer keeps its ChaseRig
+    renderer.useRig3D((c) => world(c).model);
     console.info(`[boot] three.js ${url} ready in ${ms.toFixed(1)} ms (${view.backend})`);
     (window as any).pokewatchThree = view;
   }

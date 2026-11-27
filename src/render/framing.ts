@@ -199,7 +199,14 @@ const CORNER_STRETCH = 1.13;
  *  depends on the pitch or on what the Pokémon is doing. The pivot height follows from it per pose (pivotHeight) */
 export interface IdealArm { back: number; shoulder: number; right: number; top: number; need: number; capped: boolean; sideCapped: boolean }
 export function idealArm(o: Outline, F: FrameLaw, R: Reticle, shoulderMax: number): IdealArm {
-  const back = backFor(o.top + (o.drop ?? 0), F), c = reserveCorner(o, back, CORNER_STRETCH, R);
+  return shoulderFor(o, backFor(o.top + (o.drop ?? 0), F), R, shoulderMax);
+}
+
+/** The shoulder rule alone, for an arm of `back` m (idealArm with the back distance given): the corner (reserveCorner)
+ *  and the shoulder offset that puts it `side` degrees left of the crosshair, at most `shoulderMax` × `back`. The 3D rig
+ *  (render/rig3d.ts) takes its back distance from CL's law and its shoulder from here, today's rule (CL-Q7) */
+export function shoulderFor(o: Outline, back: number, R: Reticle, shoulderMax: number): IdealArm {
+  const c = reserveCorner(o, back, CORNER_STRETCH, R);
   const want = c.right + back * Math.cos(R.below * D2R) * Math.tan(R.side * D2R);
   return { back, shoulder: Math.min(want, shoulderMax * back), right: c.right, top: c.top, need: c.need, capped: c.capped, sideCapped: want > shoulderMax * back + 1e-9 };
 }

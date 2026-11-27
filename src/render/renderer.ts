@@ -30,8 +30,12 @@ import { skyFor } from './sky';
 const artKey = (ctx: SimContext) => ctx.world.map.gen?.loc?.art ?? ctx.world.biome.id;
 import { bearingOf, cameraPreset, CHASE_CONFIG, ChaseRig, chaseAim, lookPitchRange, offFrameCue, RING, ringAdd, type CameraPreset, type OffFrameCue, type ViewSample } from './camera';
 import type { ThreeCamera, ThreeSheet } from './threehost';
-import { chaseFrameFor } from './chaseinput';
-import { cardOf, fadeFor, outlineOf, subjectBox, type CardBounds, type Outline, type SubjectBox } from './framing';
+import { chaseFrameFor, chaseSubject } from './chaseinput';
+import { Rig3D } from './rig3d';
+import { rigWorldFor, type RigWorld } from './rigworld';
+import { anatomyOf } from '../rules/anatomy';
+import type { WorldModel } from '../world/model';
+import { cardOf, classOutline, fadeFor, outlineOf, subjectBox, type CardBounds, type Outline, type SubjectBox } from './framing';
 import { SPRITE_SAMPLE_GLSL } from './spritesample';
 
 // creature billboard: per-frame rect + anchor, stretched like the props so texels stay square on screen
@@ -190,8 +194,12 @@ export class Renderer {
   quality = 1;
   /** camera preset (pitch, fov, internal lines); see render/camera.ts */
   cam: CameraPreset = cameraPreset(undefined);
-  /** third-person rig (used when the preset's mode is 'chase') */
-  rig = new ChaseRig();
+  /** third-person rig (used when the preset's mode is 'chase'): the old renderer's ChaseRig, or the 3D rig on CL's law
+   *  once the three.js scene draws the frame (useRig3D) */
+  rig: ChaseRig | Rig3D = new ChaseRig();
+  /** the 3D rig's world: the map's WorldModel (useRig3D) and its probe */
+  private modelOf: ((ctx: SimContext) => WorldModel) | null = null;
+  private rigWorld: RigWorld | null = null;
   /** FOV offset in degrees (player setting, -10..+12) */
   fovOffset = 0;
   private lastStageKey: object | null = null;
@@ -219,6 +227,13 @@ export class Renderer {
    *  projections and the HUD hooks still run here every frame; nothing is drawn on this canvas and no tile stage is
    *  built. True (the default) leaves this renderer exactly as it was */
   present = true;
+  /** ?render=three (task I2b): the chase camera becomes the 3D rig on CL's law (render/rig3d.ts), reading the world
+   *  through the sim's seam and the map's model (`modelOf`); the old ChaseRig stays the tile renderer's */
+  useRig3D(modelOf: (ctx: SimContext) => WorldModel) {
+    const old = this.rig, r = new Rig3D();
+    r.yaw = old.yaw; r.userPitch = old.userPitch;
+    this.rig = r; this.modelOf = modelOf; this.rigWorld = null;
+  }
   /** the lens this frame's render() set, for the three.js scene (render/threehost.ts ThreeCamera) */
   readonly cam3: ThreeCamera = { eye: [0, 0, 0], yaw: Math.PI, pitch: 0, fov: 1, near: 0.3, far: 240, spriteStep: 0, leanFrom: 0 };
 
@@ -652,7 +667,13 @@ export class Renderer {
       // person: the lens is the crosshair ray's origin, so shaking it moved the player's aim; the fixed views keep theirs)
       const rig = this.rig;
       // (the rig frames the sprite as it is drawn: its measured outline, render/framing.ts)
-      rig.update(chaseFrameFor(ctx, { dt, x: px, y: cy, z: pz, lookPitch: 0, outline: this.sheets.get(P.species.id)?.outline }), { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
+      const outline = this.sheets.get(P.species.id)?.outline;
+      if (rig instanceof Rig3D) {
+        // the 3D rig: CL's law from the anatomy table, the world through the sim's seam (render/rig3d.ts)
+        const an = anatomyOf(P.species, ctx.rules), model = this.modelOf?.(ctx);
+        this.rigWorld = model ? rigWorldFor(ctx, model, this.rigWorld) : null;
+        rig.update({ dt, x: px, y: cy, z: pz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: outline ?? classOutline(chaseSubject(ctx).visual), lookYaw: 0, lookPitch: 0, probe: this.rigWorld }, { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
+      } else rig.update(chaseFrameFor(ctx, { dt, x: px, y: cy, z: pz, lookPitch: 0, outline }), { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
       // the drawn sprite's height (idle frame x the species' visible-size scale), for the off-frame cue's points
       const pSet = this.sheets.get(P.species.id), f0 = pSet?.art.clips.idle?.frames[0]?.[0];
       this.yaw = rig.yaw; this.pitch = rig.viewPitch; this.dist = rig.boomUsed;

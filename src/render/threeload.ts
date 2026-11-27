@@ -22,7 +22,7 @@ function loadScript(url: string): Promise<void> {
 }
 
 /** the 3D view over the page's canvas; `sheet` reads the page renderer's sizing of each creature sheet */
-export async function bootThree(under: HTMLCanvasElement, params: URLSearchParams, sheet: (id: string) => ThreeSheet | undefined): Promise<{ view: ThreeView; ms: number; url: string }> {
+export async function bootThree(under: HTMLCanvasElement, params: URLSearchParams, sheet: (id: string) => ThreeSheet | undefined): Promise<{ view: ThreeView; ms: number; url: string; world: (ctx: SimContext) => ThreeWorld }> {
   const t0 = performance.now();
   await loadScript(__THREE_URL__);
   const g = (window as unknown as Record<string, { create: CreateThreeView } | undefined>)[THREE_GLOBAL];
@@ -47,5 +47,5 @@ export async function bootThree(under: HTMLCanvasElement, params: URLSearchParam
     },
   };
   const view = await g.create(host);
-  return { view, ms: performance.now() - t0, url: __THREE_URL__ };
+  return { view, ms: performance.now() - t0, url: __THREE_URL__, world: (ctx) => host.world(ctx) };
 }

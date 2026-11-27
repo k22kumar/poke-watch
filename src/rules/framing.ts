@@ -29,6 +29,9 @@ export const FRAMING = {
   lensClear: 0.3,
   /** under a deck the lens stays this far under the slab (m; CHASE_CONFIG.deck.clearance) */
   deckClearance: 0.45,
+  /** the material roles the 3D rig's lens passes through (render/rigworld.ts): props never stop the lens, they dissolve
+   *  (owner, 2026-11-18, as the old rig: render/chaseinput.ts) */
+  lensPasses: ['cover', 'foliage', 'trunk'] as readonly string[],
   /** CL-Q8: the 3D rig's distance D = `k` × the anatomy table's height, inside [`min`, `max`] m. `max` binds only above
    *  2.57 m tall (no hero); raising it after G1 is a planned layout change (F99) */
   law: { k: 3.5, min: 1.8, max: 9.0 },
