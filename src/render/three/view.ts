@@ -16,7 +16,7 @@ import { isProfileId, type ProfileId } from '../../rules/styles/profiles';
 import { PASS_NEEDS } from '../../rules/styles/passes';
 import { resolve, type ResolvedStyle } from '../../rules/styles/resolve';
 import { hourFromParam } from '../../rules/styles/timeofday';
-import type { CreateThreeView, ThreeCamera, ThreeReport, ThreeSheet, ThreeView } from '../threehost';
+import type { CreateThreeView, ThreeCamera, ThreeFrame, ThreeReport, ThreeSheet, ThreeView } from '../threehost';
 import { devLayer } from '../world3d/devlayer';
 import { lightAt, type LightUniforms } from '../world3d/lighting';
 import { buildWorld, type WorldBuild } from '../world3d/mesh';
@@ -24,6 +24,7 @@ import { createBackend, backendPick } from './backend';
 import { CardBatch, CreatureUniforms, creatureMaterial } from './billboard';
 import { Grade, bayer4, buildPipeline, type FogCurve, type Pipeline } from './passes';
 import { WorldLight, liquidMaterial, worldMaterial } from './worldmat';
+import { EffectUniforms, atlasTexture, decalMaterial, decalQuads, fxMaterial, fxQuads, glowMaterial, glowQuads, ribbonMaterial, ribbonQuads, type Quads } from './effects';
 
 type N = any; // TSL node chains are loosely typed in @types/three 0.187 (S2 F42)
 
@@ -51,7 +52,9 @@ export const createThreeView: CreateThreeView = async (host) => {
   const dev = devLayer(P0);
 
   const scene = new Scene();
-  const signals = P0.has('signalcheck') ? new Scene() : null;
+  // the signal scene, composited after grading (docs/RENDER3D.md "Pass order"): today the decals the page draws over
+  // everything (telegraphs, the aim marker, the guard ring), and the signal check's cards with ?signalcheck=1
+  const signals = new Scene();
   const camera = new PerspectiveCamera(64, 1, 0.3, 240);
   camera.rotation.order = 'YXZ';
 
@@ -211,13 +214,57 @@ export const createThreeView: CreateThreeView = async (host) => {
     for (const s of sheets.values()) s.batch.commit();
   };
 
+  // ---- the page's effects (I2b, F106: render/three/effects.ts) ---------------------------------------------------
+  const EU = new EffectUniforms();
+  const decals = decalQuads(decalMaterial(), 4096), decalsTop = decalQuads(decalMaterial(), 256);
+  decals.mesh.renderOrder = 1;
+  { const m = decalsTop.mesh.material as NodeMaterial; m.depthTest = false; m.polygonOffset = false; }
+  const glows = glowQuads(glowMaterial(EU), 4096), ribbons = ribbonQuads(ribbonMaterial(EU), 512);
+  glows.mesh.renderOrder = 2; ribbons.mesh.renderOrder = 3;
+  scene.add(decals.mesh, glows.mesh, ribbons.mesh); signals.add(decalsTop.mesh);
+  let fx: { q: Quads; version: number; canvas: HTMLCanvasElement } | null = null;
+  const fillEffects = (f: ThreeFrame) => {
+    if (!fx || fx.version !== f.fxVersion || fx.canvas !== f.fxAtlas) {
+      if (fx) { scene.remove(fx.q.mesh); fx.q.geo.dispose(); }
+      fx = { q: fxQuads(fxMaterial(EU, atlasTexture(f.fxAtlas)), 4096), version: f.fxVersion, canvas: f.fxAtlas };
+      scene.add(fx.q.mesh);
+    }
+    decals.fill(f.decals); decalsTop.fill(f.decalsTop); fx.q.fill(f.fx); glows.fill(f.glows); ribbons.fill(f.ribbons);
+  };
+  /** the creature cards from the page's lists: enemies, the fainting, the player (its fades and stair offset in) */
+  const fillFromFrame = (f: ThreeFrame) => {
+    for (const s of sheets.values()) s.batch.n = 0;
+    drawn = 0;
+    for (const [id, l] of f.sprites) {
+      let s = sheetOf(id);
+      if (!s) continue;
+      if (l.count > s.batch.cap) s = growSheet(id, s, l.count);
+      s.batch.fill(l.data, l.count);
+      drawn += s.batch.n;
+    }
+    for (const s of sheets.values()) s.batch.commit();
+    const xs = f.xray ? sheetOf(f.xray.id) : undefined;
+    if (xray && (!f.xray || !xs)) { xray.batch.n = 0; xray.batch.commit(); }
+    if (f.xray && xs) { const xb = xrayOf(xs, f.xray.id); xb.n = 0; xb.push(f.xray.data); xb.commit(); }
+  };
+  const growSheet = (id: string, s: Sheet, n: number): Sheet => {
+    let cap = s.batch.cap;
+    while (cap < n) cap *= 2;
+    scene.remove(s.batch.mesh); s.batch.geo.dispose();
+    const batch = new CardBatch(cap, s.batch.mesh.material as MeshBasicNodeMaterial);
+    scene.add(batch.mesh);
+    const t = { ...s, batch };
+    sheets.set(id, t);
+    return t;
+  };
+
   // ---- dev: the signal check and the budget benches -------------------------------------------------------------
   // the signal check (tools/three-signal.mjs): signal cards in the signal scene and world cards of the same colour in
   // the world scene, a pair 3 m ahead of the lens and a pair 100 m ahead (inside the fog), each sized to the same share
   // of the screen. Grading, fog and bloom change the world cards and must leave the signal cards alone
   const SIGNAL_LIN: [number, number, number] = [1, 0.1329, 0.0144]; // sRGB (255, 102, 31), a hostile orange
   const cards: { mesh: Mesh; dist: number; side: number }[] = [];
-  if (signals) {
+  if (P0.has('signalcheck')) {
     for (const [dist, side] of [[3, -1], [100, -1], [3, 1], [100, 1]] as const) {
       const m = new MeshBasicNodeMaterial(); m.colorNode = vec4(vec3(...SIGNAL_LIN), 1);
       const signal = cards.length < 2;
@@ -300,7 +347,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     setHour: (h: number) => { if (style) { hour = h; apply(lightAt(style.time, h)); } },
     addArt(id, art) { arts.set(id, art); },
     resize(w, h) { w0 = Math.max(1, Math.floor(w)); h0 = Math.max(1, Math.floor(h)); R.setSize(w0, h0, true); camera.aspect = w0 / h0; camera.updateProjectionMatrix(); },
-    render(ctx, alpha, cam, _dt) {
+    render(ctx, alpha, cam, _dt, frame) {
       const now = performance.now();
       if (last >= 0) st.iv.push(now - last);
       last = now;
@@ -331,7 +378,10 @@ export const createThreeView: CreateThreeView = async (host) => {
           c.mesh.quaternion.copy(camera.quaternion);
         }
       }
-      fillCreatures(ctx, alpha, cam);
+      // the camera basis for the effects' camera-facing cards
+      camera.updateMatrixWorld();
+      { const e = camera.matrixWorld.elements; EU.right.set(e[0], e[1], e[2]); EU.up.set(e[4], e[5], e[6]); EU.cam.set(cam.eye[0], cam.eye[1], cam.eye[2]); }
+      if (frame) { fillFromFrame(frame); fillEffects(frame); } else fillCreatures(ctx, alpha, cam);
       const t0 = performance.now();
       // one node frame per drawn frame: PassNode renders once per frame id, and three advances the id only on its own
       // rAF tick, so capture mode (many frames in one task, pokewatch.advance) would redraw a stale scene pass

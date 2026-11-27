@@ -131,10 +131,13 @@ export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: S
   }
   let final: N = v4(disp, 1);
   if (signals) {
+    // the signal pass is drawn over a clear target, so its colour is premultiplied by its alpha: unpremultiply before the
+    // colour transform, then lay it over the graded frame (an opaque signal reads the same either way)
     const sg: N = pass(signals, camera);
     const s: N = sg.getTextureNode('output');
-    const enc: N = (renderOutput as N)(s, NoToneMapping, SRGBColorSpace);
-    final = v4(mix(disp, enc.rgb, clamp(s.a, 0, 1)), 1);
+    const a: N = clamp(s.a, 0, 1);
+    const enc: N = (renderOutput as N)(v4(s.rgb.div(a.max(1e-4)), 1), NoToneMapping, SRGBColorSpace);
+    final = v4(mix(disp, enc.rgb, a), 1);
   }
   const pipe = new RenderPipeline(renderer, final);
   pipe.outputColorTransform = false;

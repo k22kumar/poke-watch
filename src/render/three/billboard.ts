@@ -1,7 +1,8 @@
 // Creature billboards in TSL, ported from spike/s2-three (src/spike/s2/webgpu.ts, docs/spikes/S2-renderer.md "The
 // billboard port"): the game's CREATURE_VS / CREATURE_FS, LEAN_GLSL and SPRITE_SAMPLE_GLSL as nodes, one instanced mesh
 // per atlas with the game's 20-float instance layout, the x-ray as a second material with GreaterDepth. The look of
-// actors (tints for local light, shadows as decals, the x-ray colours) is I2b's; this is the port as S2 measured it.
+// actors is I2b's: the cards are filled from the page's lists (render/threehost.ts ThreeFrame), the x-ray keeps today's
+// colours and leaves out the rows under the feet (F41), shadows are the page's blob decals (render/three/effects.ts).
 import { DynamicDrawUsage, GreaterDepth, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, Mesh, MeshBasicNodeMaterial, Vector3, Vector4, type Texture } from 'three/webgpu';
 import { Discard, Fn, If, abs, atan, attribute, clamp, cos, dFdx, dFdy, dot, float, floor, length, max, min, mix, mod, positionGeometry, screenCoordinate, select, sign, sin, texture, textureSize, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { TEXELS_PER_METRE } from '../../assets/art';
@@ -62,17 +63,21 @@ function cardNodes(U: CreatureUniforms) {
     const ly = ty.sub(iB.y.sub(iB.w)).div(TEXELS_PER_METRE).mul(iA.w).mul(st).add(iD.w);
     return iA.xyz.add(U.uRight.mul(lx)).add(up.mul(ly.sub(iD.w))).add(vec3(0, iD.w, 0)).sub(U.uFwd.mul(iC.w));
   })();
-  return { worldPos, vUV: varying(vec2(mix(iUV.x, iUV.z, corner.x.add(0.5)), mix(iUV.w, iUV.y, corner.y))) as N, vRect: varying(iUV).setInterpolation('flat') as N, vC: varying(iC) as N, vTint: varying(iD.xyz) as N };
+  return { worldPos, vUV: varying(vec2(mix(iUV.x, iUV.z, corner.x.add(0.5)), mix(iUV.w, iUV.y, corner.y))) as N, vRect: varying(iUV).setInterpolation('flat') as N, vC: varying(iC) as N, vTint: varying(iD.xyz) as N,
+    vBelow: varying(iA.y.sub(worldPos.y)) as N };
 }
 
 export function creatureMaterial(U: CreatureUniforms, tex: Texture, xray: boolean): MeshBasicNodeMaterial {
-  const { worldPos, vUV, vRect, vC, vTint } = cardNodes(U);
+  const { worldPos, vUV, vRect, vC, vTint, vBelow } = cardNodes(U);
   const m = new MeshBasicNodeMaterial();
   m.positionNode = worldPos;
   m.colorNode = Fn(() => {
     const c: N = spriteTex(tex, vUV, vRect);
     Discard(c.a.lessThan(0.5));
     if (xray) {
+      // F41 (I2b): the rows a PMD sprite draws below its anchor sit in the ground the Pokémon stands on; the x-ray shows
+      // only what stands over its feet, so the ground under it never draws them through
+      Discard(vBelow.greaterThan(0.02));
       const q: N = mod(floor(screenCoordinate.xy), 2.0);
       const chk = select(q.x.equal(q.y), U.uSil.rgb, vec3(0.92, 1.0, 1.0));
       return vec4(select(dot(c.rgb, vec3(0.299, 0.587, 0.114)).lessThan(0.04), vec3(0.04, 0.1, 0.16), chk), 1.0);
@@ -109,6 +114,16 @@ export class CardBatch {
     if (this.n >= this.cap) return;
     const k = this.n++ * 4;
     for (let a = 0; a < 5; a++) (this.attrs[a].array as Float32Array).set([v[a * 4], v[a * 4 + 1], v[a * 4 + 2], v[a * 4 + 3]], k);
+  }
+  /** replace this frame's instances with a page list (20 floats each, render/threehost.ts ThreeFrame.sprites), up to the
+   *  capacity */
+  fill(d: Float32Array, count: number) {
+    const n = Math.min(count, this.cap);
+    for (let a = 0; a < 5; a++) {
+      const out = this.attrs[a].array as Float32Array;
+      for (let i = 0; i < n; i++) { const s = i * 20 + a * 4, o = i * 4; out[o] = d[s]; out[o + 1] = d[s + 1]; out[o + 2] = d[s + 2]; out[o + 3] = d[s + 3]; }
+    }
+    this.n = n;
   }
   /** upload what was pushed this frame */
   commit() {

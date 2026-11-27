@@ -29,7 +29,7 @@ import { skyFor } from './sky';
 /** palette key for a world: a location map's own art (src/world/locations), else the stage biome */
 const artKey = (ctx: SimContext) => ctx.world.map.gen?.loc?.art ?? ctx.world.biome.id;
 import { bearingOf, cameraPreset, CHASE_CONFIG, ChaseRig, chaseAim, lookPitchRange, offFrameCue, RING, ringAdd, type CameraPreset, type OffFrameCue, type ViewSample } from './camera';
-import type { ThreeCamera, ThreeSheet } from './threehost';
+import type { ThreeCamera, ThreeFrame, ThreeSheet } from './threehost';
 import { chaseFrameFor, chaseSubject } from './chaseinput';
 import { Rig3D } from './rig3d';
 import { rigWorldFor, type RigWorld } from './rigworld';
@@ -234,6 +234,10 @@ export class Renderer {
     r.yaw = old.yaw; r.userPitch = old.userPitch;
     this.rig = r; this.modelOf = modelOf; this.rigWorld = null;
   }
+  /** the instance lists this frame's render() filled for the three.js scene (render/threehost.ts ThreeFrame); null until
+   *  the scene is on (present false) */
+  frame3: ThreeFrame | null = null;
+  private fxVersion = 0;
   /** the lens this frame's render() set, for the three.js scene (render/threehost.ts ThreeCamera) */
   readonly cam3: ThreeCamera = { eye: [0, 0, 0], yaw: Math.PI, pitch: 0, fov: 1, near: 0.3, far: 240, spriteStep: 0, leanFrom: 0 };
 
@@ -699,7 +703,7 @@ export class Renderer {
     c3.eye[0] = this.eye[0]; c3.eye[1] = this.eye[1]; c3.eye[2] = this.eye[2];
     c3.yaw = this.yaw; c3.pitch = this.pitch; c3.fov = fov; c3.near = near; c3.far = far;
     c3.spriteStep = chase ? this.rig.spriteStep : 0; c3.leanFrom = this.lean().from;
-    if (!this.present) { this.ageNums(dt); return; }
+    if (!this.present) { this.fill3(ctx, alpha, dt, simDt, px, py, pz, fx, fz); this.ageNums(dt); return; }
 
     const S = this.stage;
     const clear = S ? S.art.clear : [120, 220, 172];
@@ -816,6 +820,39 @@ export class Renderer {
     this.ageNums(dt);
   }
 
+  /** ?render=three (task I2b): fill every instance list the tile path draws (sprites, decals, pixel effects, glows,
+   *  ribbons) with nothing drawn here, and hand them to the three.js scene (frame3). The per-frame logic is the one the
+   *  tile path runs, so the effects keep today's look and timing */
+  private fill3(ctx: SimContext, alpha: number, dt: number, simDt: number, px: number, py: number, pz: number, fx: number, fz: number) {
+    const sk = skyFor(artKey(ctx));
+    const view: StageView = { x: this.eye[0], z: this.eye[2], r: chaseViewR(sk.fogFar), fx, fz };
+    if (ctx.weather.element === 'tide' && this.quality > 0) {
+      for (let k = 0; k < Math.min(12, Math.ceil(dt * 260)); k++) {
+        const x = this.camX + rnd(-15, 15), z = this.camZ + rnd(-11, 13);
+        this.px.spawn('drop', x, ctx.world.height(x, z) + rnd(5, 9), z, 0.6, -14, 0.3, 0.55, 1, 0);
+      }
+    }
+    this.drawSprites(ctx, alpha, px, py, pz, dt, view, false);
+    this.fillDecals(ctx, alpha, dt, px, py, pz);
+    this.px.update(simDt);
+    this.px.beginFx();
+    this.queuePixelFx(ctx, alpha);
+    this.px.queueParticles(this.eye, this.chase ? 0.55 : 1);
+    this.parts.update(simDt);
+    this.ambient(ctx, dt);
+    this.fillGlows(ctx, alpha);
+    this.fillRibbons(dt);
+    const L = (b: InstanceBatch) => ({ data: b.data, count: b.count });
+    const f = this.frame3 ?? (this.frame3 = { sprites: new Map(), xray: null, decals: L(this.decals), decalsTop: L(this.decalsTop), fx: L(this.px.fx), fxAtlas: this.px.fxAtlas.canvas, fxVersion: this.fxVersion, glows: L(this.glows), ribbons: L(this.ribbons) });
+    f.sprites.clear();
+    for (const [id, s] of this.sheets) if (s.batch.count && !s.placeholder) f.sprites.set(id, L(s.batch));
+    let silId = '';
+    if (this.silSheet) for (const [id, s] of this.sheets) if (s === this.silSheet) silId = id;
+    f.xray = silId ? { id: silId, data: this.silData } : null;
+    f.decals = L(this.decals); f.decalsTop = L(this.decalsTop); f.fx = L(this.px.fx); f.glows = L(this.glows); f.ribbons = L(this.ribbons);
+    f.fxAtlas = this.px.fxAtlas.canvas; f.fxVersion = this.fxVersion;
+  }
+
   /** damage numbers age */
   private ageNums(dt: number) {
     for (let i = this.nums.length - 1; i >= 0; i--) {
@@ -843,7 +880,7 @@ export class Renderer {
   }
   private playerId = '';
 
-  private drawSprites(ctx: SimContext, alpha: number, px: number, py: number, pz: number, dt: number, view: StageView) {
+  private drawSprites(ctx: SimContext, alpha: number, px: number, py: number, pz: number, dt: number, view: StageView, draw = true) {
     for (const s of this.sheets.values()) s.batch.begin();
     const E = ctx.enemies;
     const r2 = (view.r + 4) * (view.r + 4);
@@ -974,6 +1011,7 @@ export class Renderer {
       const fb = ps?.art.silhouette?.frames[state]?.[lastRow]?.[lastFrame];
       if (fb) this.drawn = { anchor: [px, sy, pz], card: cardOf(fb, lastScale, lastDx, lastDy), state, row: lastRow, frame: lastFrame, fade: close };
     }
+    if (!draw) return;
 
     const gl = this.gl;
     const p = this.creature.use();

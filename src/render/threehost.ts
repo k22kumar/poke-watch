@@ -22,6 +22,32 @@ export interface ThreeCamera {
   leanFrom: number;
 }
 
+/** one instance list the page filled this frame: `count` instances of the list's stride in `data` */
+export interface ThreeList { data: Float32Array; count: number }
+
+/** What the page renderer filled this frame for the scene to draw (task I2b, docs/RENDER3D.md "Actors and effects"):
+ *  the same instance lists its own draw path uploads, so every effect keeps today's look and today's per-frame logic
+ *  (events to effects, the player's fades and animation, the decals). Layouts are the page shaders' (render/shaders.ts,
+ *  render/pixelfx.ts, render/renderer.ts CREATURE_VS) */
+export interface ThreeFrame {
+  /** creature cards per sheet, 20 floats each: x y z scale | w h ax ay | u0 v0 u1 v1 | flash dissolve dx bias | r g b dy */
+  sprites: Map<string, ThreeList>;
+  /** the player's own card for the x-ray silhouette (null: not drawn this frame) */
+  xray: { id: string; data: Float32Array } | null;
+  /** ground decals (shadows, rings, zones, surface states), 12 floats: x y z r | r g b a | kind thickness progress rot */
+  decals: ThreeList;
+  /** the decals drawn over everything (telegraphs, the aim marker, the guard ring): the same layout */
+  decalsTop: ThreeList;
+  /** pixel effect sprites (projectiles, bodies, particles), 12 floats: x y z size | u0 v0 u1 v1 | rot alpha flash 0 */
+  fx: ThreeList;
+  /** the pixel effects' atlas (code-painted, render/pixelart.ts) and a counter that moves when it changes */
+  fxAtlas: HTMLCanvasElement; fxVersion: number;
+  /** additive halos (projectiles, sparks), 8 floats: x y z size | r g b a */
+  glows: ThreeList;
+  /** beams and chains, 12 floats: ax ay az width | bx by bz alpha | r g b a */
+  ribbons: ThreeList;
+}
+
 /** a creature sheet's draw facts as the page's renderer sized them (render/renderer.ts `sheetInfo`) */
 export interface ThreeSheet { scale: number; walkRate: number; outline?: Outline }
 
@@ -51,8 +77,8 @@ export interface ThreeView {
   addArt(id: string, art: CreatureArt): void;
   /** CSS pixels */
   resize(w: number, h: number): void;
-  /** draw one frame of `ctx` from the page's lens */
-  render(ctx: SimContext, alpha: number, cam: ThreeCamera, dt: number): void;
+  /** draw one frame of `ctx` from the page's lens, with the page's instance lists (null: the world and creatures only) */
+  render(ctx: SimContext, alpha: number, cam: ThreeCamera, dt: number, frame?: ThreeFrame | null): void;
   /** measurements: the last frames' percentiles, draw calls, triangles, the world build's stats */
   report(): ThreeReport;
   /** clear the samples, wait `seconds`, report */

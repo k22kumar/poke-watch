@@ -197,7 +197,7 @@ function resize() {
 /** one drawn frame: the page's renderer (its camera and, on the tile renderer, the frame) and the three.js scene */
 function draw(c: SimContext, alpha: number, dt: number, simDt: number) {
   renderer.render(c, alpha, dt, simDt);
-  three?.render(c, alpha, renderer.cam3, dt);
+  three?.render(c, alpha, renderer.cam3, dt, renderer.frame3);
 }
 
 /** World setting and ?loc= → worldgen rules. ?loc=chargestone-cave builds every region from that location;
