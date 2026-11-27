@@ -25,13 +25,18 @@ import { shoulderFor, type Outline } from './framing';
 
 /** the 3D rig's own numbers (the law's are FRAMING.law; the orbit, step and look band are CHASE_CONFIG's, as today) */
 export const RIG3D = {
-  /** after a pull-in, the arm eases back out over `out` s once there has been room for `hold` s (today's boomTime) */
-  hold: 0.25, out: 0.45,
+  /** after a pull-in, the arm eases back out over `out` s once there has been room for `hold` s; coming in, the lens
+   *  travels at most `in` m/s along the arm and hops only when its own point is within the clearance of a solid
+   *  (today's boomTime: a camera that came in all at once jumped over 1 m in a frame several times a minute) */
+  hold: 0.25, out: 0.45, in: 15,
   /** the player's own Pokémon fades by the lens's distance to its body: from `fadeFrom` m, 75 % at `fadeMid` m, 95 %
    *  at the near plane (today's renderer thresholds; CL-Q9 names them starting values) */
   fadeFrom: 0.95, fadeMid: 0.45,
   /** the lowest the origin is pulled down to under an overhang (m over the feet) */
   minOrigin: 0.05,
+  /** the near plane (m): FRAMING.lensClear, down to `nearFrac` × the eye's height for a low eye but never under
+   *  `nearMin` (F96: a 0.30 m near plane under a 0.33 m lens clipped any ground 8 cm higher in front of it) */
+  nearFrac: 0.5, nearMin: 0.1,
 };
 
 /** what the world leaves free for the lens (render/rigworld.ts builds it from the sim's world seam) */
@@ -41,6 +46,10 @@ export interface RigProbe {
   free(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, len: number): number;
   /** the first solid (props included) straight up from the point, within `len` m: its distance, or `len` */
   up(ox: number, oy: number, oz: number, len: number): number;
+  /** would a lens at the point clip a solid (props excepted)? */
+  near(x: number, y: number, z: number): boolean;
+  /** the view the next near() tests are for: forward, right, up (unit) and the tangents of the half field of view */
+  view?(fwd: readonly number[], right: readonly number[], up: readonly number[], tanV: number, tanH: number, near: number): void;
 }
 
 export interface Rig3DFrame {
@@ -80,8 +89,16 @@ export function armOf(D: number, e: number, e0: number, yaw: number): [number, n
 /** one share of an arm in use: comes in at once, back out after `hold` s of room over `out` s */
 class Share {
   t = 1; private v = 0; private room = 0;
-  set(want: number, dt: number, snap: boolean) {
-    if (snap || want < this.t) { this.t = want; this.v = 0; this.room = 0; return; }
+  /** `len`: the arm's full length (m); `blocked(k)`: is the lens at share k within the clearance of a solid? */
+  set(want: number, dt: number, snap: boolean, len: number, blocked: ((k: number) => boolean) | null) {
+    if (snap) { this.t = want; this.v = 0; this.room = 0; return; }
+    if (want < this.t) {
+      // coming in: at a capped speed along the arm, hopping to `want` only where the capped point is itself blocked
+      const k = Math.max(want, this.t - (len > 1e-6 ? (RIG3D.in * dt) / len : 1));
+      this.t = k > want && blocked && blocked(k) ? want : k;
+      this.v = 0; this.room = 0;
+      return;
+    }
     if (dt <= 0) return;
     this.room += dt;
     if (this.room >= RIG3D.hold) [this.t, this.v] = smoothDamp(this.t, want, this.v, RIG3D.out, dt);
@@ -105,6 +122,8 @@ export class Rig3D {
   backWant = 3.5; shoulderWant = 1; eyeH = 0.9; bodyH = 1; cornerTop = 1;
   /** in use: the back distance and the shoulder (m) */
   boomUsed = 3.5; shoulderUsed = 1;
+  /** the near plane for the body framed (RIG3D.nearFrac): the renderer projects with it */
+  get near() { return clamp(RIG3D.nearFrac * this.eyeH, RIG3D.nearMin, FRAMING.lensClear); }
   /** the lens's distance to the body (m): the fade reads it */
   lensGap = 3.5;
   /** frames on which the arm or the shoulder was shorter than wanted (a diagnostic, scripts/rigstats.ts) */
@@ -165,6 +184,12 @@ export class Rig3D {
 
   private compose(dt: number) {
     const P = this.probe, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), rx = -cy, rz = sy;
+    this.viewPitch = (CFG.aimPitch.neutral + this.userPitch) * D2R;
+    if (P?.view) {
+      // the near-plane test reads the view: a 16:9 frame with margin (the widest the HUD lays out)
+      const sp = Math.sin(this.viewPitch), cp = Math.cos(this.viewPitch), tv = Math.tan(this.fov / 2);
+      P.view([sy * cp, -sp, cy * cp], [rx, 0, rz], [sy * sp, cp, cy * sp], tv * 1.05, tv * 1.9, this.near);
+    }
     // the origin: the eye on the axis, under any overhang (the sight origin's vertical pull-back, CL-Q3, as a lens)
     let oy = this.eyeH;
     if (P) {
@@ -176,12 +201,12 @@ export class Rig3D {
     // the shoulder, then the arm: each to what the world leaves free
     const s = this.shoulderWant;
     const sFree = P && s > 1e-6 ? P.free(ox, oyw, oz, rx, 0, rz, s) / s : 1;
-    this.side.set(clamp(sFree, 0, 1), dt, this.fresh);
+    this.side.set(clamp(sFree, 0, 1), dt, this.fresh, s, P ? (k) => P.near(ox + rx * s * k, oyw, oz + rz * s * k) : null);
     const hs = s * this.side.t, hx = ox + rx * hs, hz = oz + rz * hs;
     const e = boomElevation(this.userPitch) * D2R, e0 = boomElevation(0) * D2R;
     const A = armOf(this.backWant, e, e0, this.yaw), L = Math.hypot(A[0], A[1], A[2]);
     const bFree = P && L > 1e-6 ? P.free(hx, oyw, hz, A[0] / L, A[1] / L, A[2] / L, L) / L : 1;
-    this.back.set(clamp(bFree, 0, 1), dt, this.fresh);
+    this.back.set(clamp(bFree, 0, 1), dt, this.fresh, L, P ? (k) => P.near(hx + A[0] * k, oyw + A[1] * k, hz + A[2] * k) : null);
     const k = this.back.t;
     this.eye = [hx + A[0] * k, oyw + A[1] * k, hz + A[2] * k];
     this.boomUsed = this.backWant * k; this.shoulderUsed = hs;

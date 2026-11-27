@@ -57,7 +57,7 @@ const AX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]
 export class RigWorld implements RigProbe {
   /** rays cast this frame (a diagnostic) */
   rays = 0;
-  constructor(private W: WorldQuery, readonly props: PropIndex, private clear = FRAMING.lensClear) {}
+  constructor(private W: WorldQuery, readonly props: PropIndex, private clear: number = FRAMING.lensClear) {}
   setWorld(W: WorldQuery) { this.W = W; }
 
   /** the first solid along the ray within len that is not a prop (props are passed), or len */
@@ -74,9 +74,30 @@ export class RigWorld implements RigProbe {
     return t0;
   }
 
-  /** is a lens at the point closer than the clearance to a solid along any axis? */
+  /** the view the next near() tests are for (rig3d.ts compose): forward, right, up and the half-angle tangents */
+  private V: number[] | null = null;
+  view(f: readonly number[], r: readonly number[], u: readonly number[], tanV: number, tanH: number, near: number) {
+    this.V = [f[0], f[1], f[2], r[0], r[1], r[2], u[0], u[1], u[2], tanV, tanH];
+    this.clear = near;
+  }
+
+  /** Would a lens at the point clip a solid? What the clearance protects is the near plane (FRAMING.lensClear): the
+   *  slice of the view between the lens and it must be empty. Tested with five rays from the lens, to the near plane's
+   *  centre and its four corners (a point inside a solid fails them all). Before a view is set: the six axes, the old
+   *  rig's test (render/camera.ts ChaseRig.blocked). Decided without asking (docs/RENDER3D.md "The 3D rig"): the axis
+   *  test pulled the lowest eyes (0.33 m) in over any ground 3 cm higher behind them */
   near(x: number, y: number, z: number): boolean {
-    for (const a of AX) if (this.ray(x, y, z, a[0], a[1], a[2], this.clear) < this.clear) return true;
+    const V = this.V, n = this.clear;
+    if (!V) {
+      for (const a of AX) if (this.ray(x, y, z, a[0], a[1], a[2], n) < n) return true;
+      return false;
+    }
+    for (let k = 0; k < 5; k++) {
+      const sv = k === 0 ? 0 : k < 3 ? 1 : -1, sh = k === 0 ? 0 : k % 2 ? 1 : -1;
+      const dx = V[0] + V[6] * sv * V[9] + V[3] * sh * V[10], dy = V[1] + V[7] * sv * V[9] + V[4] * sh * V[10], dz = V[2] + V[8] * sv * V[9] + V[5] * sh * V[10];
+      const L = Math.hypot(dx, dy, dz), len = n * L;
+      if (this.ray(x, y, z, dx / L, dy / L, dz / L, len) < len) return true;
+    }
     return false;
   }
 

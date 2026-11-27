@@ -36,6 +36,7 @@ function wallProbe(zw: number): RigProbe & { rays: number } {
       return Math.max(0, t);
     },
     up(_x, _y, _z, len) { return len; },
+    near(_x, y, z) { return z > zw - c || y < c; },
   };
 }
 
@@ -86,6 +87,23 @@ test('pull-in: a wall behind brings the lens in at once, never within lensClear,
   assert.ok(near(r2.eye[1], eye, 1e-9) && r2.eye[2] <= r2.origin[2] + 1e-9, `lens ${r2.eye}`);
 });
 
+test('pull-in comes in at RIG3D.in m/s and hops only where the lens itself is blocked', () => {
+  const r = new Rig3D(), eye = 0.85, h = 1;
+  r.snapTo(0, 0, 0, Math.PI);
+  r.update(frame(eye, h, null));
+  const z0 = r.eye[2];
+  // a wall appears 1 m behind the lens (it does not reach the lens): the lens comes in at the capped speed
+  const P = wallProbe(z0 - 0.2);
+  r.update(frame(eye, h, { ...P, near: () => false }));
+  assert.ok(near(z0 - r.eye[2], RIG3D.in / 60, 1e-6), `moved ${z0 - r.eye[2]}`);
+  // with the lens's own point blocked, it hops to what is free at once
+  const r2 = new Rig3D();
+  r2.snapTo(0, 0, 0, Math.PI);
+  r2.update(frame(eye, h, null));
+  r2.update(frame(eye, h, wallProbe(1.0)));
+  assert.ok(r2.eye[2] <= 1.0 - FRAMING.lensClear + 1e-9, `hopped to ${r2.eye[2]}`);
+});
+
 test('pull-in eases back out only after RIG3D.hold s of room, over about RIG3D.out s', () => {
   const r = new Rig3D(), eye = 0.85, h = 1;
   r.snapTo(0, 0, 0, Math.PI);
@@ -110,7 +128,7 @@ test('the body fades by the lens\'s distance to it (today\'s thresholds)', () =>
 });
 
 test('an overhang pulls the origin down: the lens never starts inside or above a slab', () => {
-  const P: RigProbe = { free: (_a, _b, _c, _d, _e, _f, len) => len, up: (_x, y, _z, len) => Math.min(len, 1.2 - y) };
+  const P: RigProbe = { free: (_a, _b, _c, _d, _e, _f, len) => len, up: (_x, y, _z, len) => Math.min(len, 1.2 - y), near: () => false };
   const r = new Rig3D();
   r.snapTo(0, 0, 0, Math.PI);
   r.update(frame(2.0, 2.3, P));

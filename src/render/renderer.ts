@@ -689,7 +689,7 @@ export class Renderer {
       [fx, fz] = rig.forward();
       this.eye = [rig.eye[0], rig.eye[1], rig.eye[2]];
       this.camX = rig.px; this.camY = rig.py; this.camZ = rig.pz;
-      near = 0.3; far = 240;
+      near = rig instanceof Rig3D ? rig.near : 0.3; far = 240;
       this.stretch = -1; // per-object (see the billboard shaders)
       this.subjectH = f0 ? (f0.h / TEXELS_PER_METRE) * (pSet ? pSet.size.scale : 1) : 1.1;
     }
