@@ -232,8 +232,9 @@ export class Renderer {
   present = true;
   /** ?render=three (task I2b): the chase camera becomes the 3D rig on CL's law (render/rig3d.ts), reading the world
    *  through the sim's seam and the map's model (`modelOf`); the old ChaseRig stays the tile renderer's */
-  useRig3D(modelOf: (ctx: SimContext) => WorldModel) {
-    const old = this.rig, r = new Rig3D();
+  useRig3D(modelOf: (ctx: SimContext) => WorldModel, rig: Rig3D = new Rig3D()) {
+    // `rig`: the camera lab passes its own (render/lab/rig.ts, ?camlab); the game's is CL's law
+    const old = this.rig, r = rig;
     r.yaw = old.yaw; r.userPitch = old.userPitch;
     this.rig = r; this.modelOf = modelOf; this.rigWorld = null; this.gate = new InfoGate();
   }

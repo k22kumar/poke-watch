@@ -204,7 +204,7 @@ export class Rig3D {
     this.side.set(clamp(sFree, 0, 1), dt, this.fresh, s, P ? (k) => P.near(ox + rx * s * k, oyw, oz + rz * s * k) : null);
     const hs = s * this.side.t, hx = ox + rx * hs, hz = oz + rz * hs;
     const e = boomElevation(this.userPitch) * D2R, e0 = boomElevation(0) * D2R;
-    const A = armOf(this.backWant, e, e0, this.yaw), L = Math.hypot(A[0], A[1], A[2]);
+    const A = this.armFor(e, e0), L = Math.hypot(A[0], A[1], A[2]);
     const bFree = P && L > 1e-6 ? P.free(hx, oyw, hz, A[0] / L, A[1] / L, A[2] / L, L) / L : 1;
     this.back.set(clamp(bFree, 0, 1), dt, this.fresh, L, P ? (k) => P.near(hx + A[0] * k, oyw + A[1] * k, hz + A[2] * k) : null);
     const k = this.back.t;
@@ -218,6 +218,10 @@ export class Rig3D {
     const vc = Math.cos(this.viewPitch), vs = Math.sin(this.viewPitch);
     this.target = [this.eye[0] + sy * vc * 20, this.eye[1] - vs * 20, this.eye[2] + cy * vc * 20];
   }
+
+  /** the arm (lens − hand) for the elevation `e` and the neutral elevation `e0` (rad): CL's law (armOf). The one seam
+   *  the camera lab's variants override (render/lab/rig.ts); the game's rig never does */
+  protected armFor(e: number, e0: number): [number, number, number] { return armOf(this.backWant, e, e0, this.yaw); }
 
   /** the view direction along the yaw (x, z) */
   forward(): [number, number] { return [Math.sin(this.yaw), Math.cos(this.yaw)]; }

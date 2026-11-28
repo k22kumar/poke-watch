@@ -34,6 +34,8 @@ import { loadInfo, mapErrorMessage, worldgenFromQuery } from './world/replay';
 import type { InputFrame, SimContext, SimEvent } from './sim/types';
 import { UI } from './ui/ui';
 import { PerfHud } from './ui/perfhud';
+import { CamLab, type LabStation } from './ui/camlab';
+import { LabRig } from './render/lab/rig';
 import { CHASE_CONFIG, RETICLE_Y, cameraPreset } from './render/camera';
 import { loadSettings, SETTINGS_DEFAULT } from './ui/settings';
 import { cries } from './assets/cries';
@@ -78,6 +80,10 @@ let god = false;
 const perf = { sim: 0, render: 0 };
 // ?perf=1: the dev frame-time overlay (ui/perfhud.ts). Without the query it is never built and frame() skips it
 const perfHud = params.has('perf') ? new PerfHud() : null;
+// the camera lab (?camlab with ?render=three; docs/RENDER3D.md "Camera lab"): the game's 3D rig with one-change
+// switches, its keys and its readout. Experimental; absent without the parameter
+const camlab = renderEngine === 'three' && params.has('camlab');
+let lab: CamLab | null = null;
 /** mouse look consumed this frame (|dx| + |dy|), for the overlay */
 let lookMoved = 0;
 const autoplay = params.has('autoplay');
@@ -145,6 +151,21 @@ function become(id: string): boolean {
   if (!current || !r || r.tier === 'unavailable') return false;
   startRun(current.mode, id, current.seed);
   return true;
+}
+/** the camera lab's restart: the same run again (mode and seed; `species` null keeps the Pokémon), so the targets walk
+ *  the same paths at the same times, with the Pokémon at `st` and the view turned to its yaw at the neutral pitch */
+function labRestart(species: string | null, st: LabStation) {
+  if (!current) return;
+  if (species && species !== current.species) { if (!become(species)) return; }
+  else startRun(current.mode, current.species, current.seed);
+  const c = ctx;
+  if (!c) return;
+  const P = c.player, x = c.world.spawn[0] + st.dx, z = c.world.spawn[1] + st.dz;
+  P.x = P.px = x; P.z = P.pz = z; P.y = P.py = c.world.height(x, z);
+  P.facing = st.yaw;
+  renderer.yaw = st.yaw;
+  renderer.rig.resetLook();
+  renderer.rig.snapTo(P.x, P.y, P.z, st.yaw);
 }
 function applyMix() { audio.mix = { master: settings.master, music: settings.music, sfx: settings.volume, cries: settings.cries, muted: settings.muted }; audio.applyVolume(); }
 applyMix();
@@ -479,6 +500,7 @@ function frame(now: number) {
   if (ctx) drawAwareness(ctx);
   if (ctx && debugCaps) ui.capsDebug(ctx, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale);
   if (perfHud) perfHud.frame({ t: now, frame: rawMs, sim: tSim1 - tSim0, render: tR - tSim1, ui: performance.now() - tR, ticks: fr.steps, mouse: lookMoved });
+  lab?.update();
 }
 
 // music director input: how crowded the player's surroundings are (sampled 4x a second)
@@ -534,6 +556,7 @@ function advance(seconds: number, opts: { bot?: boolean; input?: Partial<InputFr
     audioTick(per);
     draw(c, 1, per, ctx ? per : 0);
     if (ctx) { ui.update(c, per, 60); ui.drawNumbers(renderer.nums, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); drawAwareness(c); if (debugCaps) ui.capsDebug(c, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); }
+    lab?.update(true);
   }
 }
 
@@ -562,7 +585,18 @@ async function boot() {
     three = view;
     renderer.present = false;
     // the 3D rig on CL's law (task I2b, render/rig3d.ts) frames the three.js scene; the tile renderer keeps its ChaseRig
-    renderer.useRig3D((c) => world(c).model);
+    const labRig = camlab ? new LabRig() : undefined;
+    renderer.useRig3D((c) => world(c).model, labRig);
+    if (labRig) {
+      labRig.holdLens = params.get('camlab') === 'b';
+      lab = new CamLab({
+        rig: labRig, physics: physicsEngine, nav: navEngine,
+        playing: () => !!ctx && !paused && !ui.menuOpen() && ctx.state === 'play',
+        species: () => current?.species ?? null,
+        onRange: () => ctx?.world.map.id === 'range',
+        restart: labRestart,
+      });
+    }
     console.info(`[boot] three.js ${url} ready in ${ms.toFixed(1)} ms (${view.backend})`);
     (window as any).pokewatchThree = view;
   }
