@@ -22,7 +22,7 @@ import { aimRayOf } from '../src/render/hostframe';
 import { classOutline } from '../src/render/framing';
 import { LabRig } from '../src/render/lab/rig';
 import type { RigProbe } from '../src/render/rig3d';
-import { LAB_CAMERAS, applyCamera } from '../src/ui/camlab';
+import { LAB_CAMERAS, LAB_FOLLOW, applyCamera } from '../src/ui/camlab';
 
 const D2R = Math.PI / 180;
 
@@ -160,4 +160,61 @@ test('close range: a closer or inward camera lands its first hit no farther out 
       assert.ok(c <= b + 0.101, `${id}, ${viewSight ? 'eye' : 'muzzle'}: camera ${cam.id} first hits at ${c.toFixed(2)} m, B at ${b.toFixed(2)} m`);
     }
   }
+});
+
+// --------------------------------------------------------------------------- aim during the follow-through's catch-up
+
+/** The view some frames into a catch-up on camera T. The crosshair is put on T with the lens locked, as the player had
+ *  it; then the event happens (a shove's knock velocity along x, or a jump's vertical velocity) and the player does
+ *  not correct: the lens trails, the view's direction stays. null where the crosshair cannot reach T */
+function viewDuring(rig: LabRig, ctx: SimContext, T: readonly number[], kick: { kx?: number; vy?: number }, frames: number) {
+  if (!aimAt(rig, ctx, T)) return null;
+  const P = ctx.player, an = anatomyOf(P.species, ctx.rules), o = classOutline(bodyOf(P.species, ctx.rules.size).visualM);
+  const f = { dt: 1 / 60, x: P.x, y: P.y, z: P.z, grounded: true, eye: an.eye.up, height: an.height, outline: o, lookYaw: 0, lookPitch: 0, probe: GROUND };
+  rig.follow = LAB_FOLLOW;
+  rig.motion = { kx: 0, kz: 0, vy: 0 };
+  rig.update(f);
+  rig.motion = { kx: kick.kx ?? 0, kz: 0, vy: kick.vy ?? 0 };
+  for (let k = 0; k < frames; k++) rig.update(f);
+  return rig.sample(1280, 720);
+}
+
+test('follow-through on camera T, a tiny and a large body: during a catch-up the preview tells the truth, in the open and beside cover', () => {
+  const T = LAB_CAMERAS.find((c) => c.id === 't')!;
+  const seen = { clear: 0, blocked: 0, off: 0 };
+  let moved = 0;
+  for (const id of ['tynamo', 'hariyama']) {
+    const S = sizes(id, T), d = Math.max(S.offset, S.foot + S.r) + 2;
+    for (const viewSight of [false, true]) for (const cover of [false, true]) for (const kick of [{ kx: 7.9 }, { kx: -7.9 }, { vy: 10.5 }, { vy: -10.5 }]) for (const frames of [1, 3, 5, 8, 12, 20]) {
+      const ctx = scene(id, viewSight);
+      try {
+        const P = ctx.player, W = ctx.world as World, E = ctx.enemies, e = target(ctx, P.x, P.z + d);
+        // cover: a wall tile straight ahead of the body, between it and the target. The lens stands to the side: for a
+        // large body it sees the target past the wall (the muzzle cannot: "blocked"); for a tiny one the wall is in the
+        // crosshair's own way
+        if (cover) W.map.wall[Math.floor(P.z + S.foot + 1 + W.half) * W.w + Math.floor(P.x + W.half)] = 1;
+        const aimT = [E.x[e], E.y[e] + E.tall[e] / 2, E.z[e]];
+        const rig = new LabRig();
+        applyCamera(rig, T);
+        const view = viewDuring(rig, ctx, aimT, kick, frames);
+        const tag = `${id}, ${viewSight ? 'eye' : 'muzzle'}, ${cover ? 'cover' : 'open'}, ${JSON.stringify(kick)}, frame ${frames}`;
+        assert.ok(view, `${tag}: the crosshair reaches the target`);
+        // the lens trails by no more than the follow-through's size, and the view's direction is the one aimed with
+        moved = Math.max(moved, rig.lagNow);
+        assert.ok(rig.lagNow < 0.125, `${tag}: the lens trails ${rig.lagNow} m`);
+        const aim = aimRayOf(view!), out = freshAimState();
+        ctx.input = input(aim);
+        const ok = resolveSpatial(ctx, P.moves[0].spec, out), on = ok && out.hitKind === SK.enemy && out.hitId === e;
+        let landed = false;
+        for (let k = 0; k < 150 && !landed; k++) { step(ctx, input(aim, k === 0 ? BTN.basic : 0)); landed = E.hp[e] < 1e6; }
+        // what the player is shown is what happens: on the target and clear, the shot lands; blocked by cover, it does not
+        if (on && !out.blocked) { seen.clear++; assert.ok(landed, `${tag}: the preview is on the target and clear, and the Ember missed`); }
+        else if (on && out.blocked) { seen.blocked++; assert.ok(!landed, `${tag}: the preview says blocked, and the Ember landed`); }
+        else seen.off++;
+      } finally { disposeRun(ctx); }
+    }
+  }
+  // the sample holds each case: shots that land through the catch-up, and shots the cover takes or the trail carries off
+  assert.ok(seen.clear > 60 && seen.blocked + seen.off > 4, `clear ${seen.clear}, blocked ${seen.blocked}, off the target ${seen.off}`);
+  assert.ok(moved > 0.08, `the samples include the catch-up at its deepest (${moved} m)`);
 });

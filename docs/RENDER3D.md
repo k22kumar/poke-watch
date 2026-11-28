@@ -293,8 +293,8 @@ docs/tasks/camera-review.md.
   dash start nothing; the view's direction, the distance and the side offset are never touched. The trail is added to
   the arm, so the rig's sweep keeps it out of solids. It reads `LabRig.motion`, which the lab feeds from the sim before
   each frame (`Player.kx`, `kz`, `vy`).
-- **Keys:** `N` restarts the exercise (the same run and seed, the Pokémon at the start point); `H` the other start
-  point (`LAB_STATIONS`: the range's spawn, and its 2 m terrace edge); `1` to `5` Tynamo, Charmander, Hariyama, Diglett,
+- **Keys:** `N` restarts the exercise (the same run and seed, the Pokémon at the start point); `H` the next start
+  point (`LAB_STATIONS`: the range's spawn, its 2 m terrace edge, and a rock with the patrol target walking past it); `1` to `5` Tynamo, Charmander, Hariyama, Diglett,
   Azurill; `[` `]` down and up the size ladder (`LAB_LADDER`: seventeen bodies, every size class, 0.55 to 3.55 m, with
   the unusual shapes and the extremes).
 - **Readout:** the camera, the lens height over the feet, the distance and its share of B's (and why, when a body is

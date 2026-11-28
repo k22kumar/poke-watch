@@ -27,7 +27,7 @@ was built, and what is still open.
 | 1 | Reproduce the current camera problems | done, below |
 | 2 | Build the minimal playable comparison environment | built: six cameras, the size ladder (seventeen bodies) |
 | 3 | Isolate the most consequential variables, one at a time | 3A played (the owner prefers B); 3B's distance and framing played; the revised closest played: **the owner chose T** (2026-11-28); 3C built: a follow-through toggle, off to start; 3D waits |
-| 4 | The owner plays | 3A, the closer framing, and T against G done 2026-11-28; **next: the follow-through on T (key U)** |
+| 4 | The owner plays | 3A, the closer framing, and T against G done 2026-11-28; **next: the follow-through on T (key U), a tiny and a large Pokémon, at the Rock cover start** |
 | 5 | Shortlist from the owner's feedback | B's lens rule, at 60 % of its distance, beside the crosshair (camera T) |
 | 6 | Deeper technical investigation and verification of the shortlist | |
 | 7 | Expand the lab only where a question remains | |
@@ -550,6 +550,31 @@ as the game's is. On:
 A first version moved the point the rig stands on, not the lens. On a landing that put the point under the ground for
 28 ticks of the wall exercise (the rig's overhang probe started inside the floor). The exercise caught it; the trail
 now rides on the arm, which the rig already sweeps.
+
+### Shooting a close target near cover during the catch-up (owner, 2026-11-28)
+
+The owner keeps the follow-through off by default, on key `U`, and will compare it on camera T with a tiny Pokémon and
+a large one, "including shooting a close target near cover during the catch-up".
+
+- **A start point for it.** `H` now steps through three: the field, the terrace edge, and **Rock cover**: the Pokémon
+  looks north with a rock 3.5 m ahead and 2.2 m to the right, so the rock is at or right of the crosshair's line for
+  every body and never behind the sprite. The patrolling Rattata walks north past that rock; the strafing Gastly is
+  behind to the left, and its hits are the shoves. Keys `1` and `3` are Tynamo and Hariyama.
+- **Is the reticle still true during a catch-up?** `tests/riglab-aim.test.ts`, camera T, Tynamo and Hariyama, both
+  launch modes: the crosshair is put on a Rattata 2 m past the nearest reachable distance; then a shove to either side,
+  a take-off or a landing happens and the view is not corrected; the shot is fired 1, 3, 5, 8, 12 or 20 frames into
+  the catch-up; in the open, and with a wall tile straight ahead of the body. 192 shots:
+
+| What the reticle showed | Shots | What happened |
+|---|---|---|
+| On the target, clear | 96 | all 96 landed |
+| On the target, blocked by the cover (Hariyama: the lens sees past the wall, the muzzle cannot) | 48 | none landed: the shot stopped on the wall |
+| On the wall itself (Tynamo: the wall is in the crosshair's own way) | 48 | not a claim about the target |
+
+  The lens trailed by at most 0.111 m in the sample. In the open the reticle stayed on the Rattata in every one of
+  the 96: at this distance the trail is smaller than the target.
+- **What only play can say:** whether the trail disturbs tracking a target that moves, and whether it feels different
+  on a tiny body (its trail is capped at 0.10 m, a fifth of its height) than on a large one (0.11 m, a twentieth).
 
 ### For the owner's hand
 

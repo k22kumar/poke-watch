@@ -73,11 +73,16 @@ export function tuneInward(v: LabInward, start: LabInward, code: string): LabInw
 /** where an exercise starts: metres from the map's spawn, and the view's yaw there (the view looks along (sin, cos)) */
 export interface LabStation { id: string; name: string; dx: number; dz: number; yaw: number; note: string }
 
-/** the range's start points (src/world/arenas.ts buildRange; src/rules/targets.ts RANGE_TARGETS). Both face the patrol
- *  target (Rattata walks a loop 10 to 16 m north of the spawn); a jump from flat ground reaches 1.84 m */
+/** the range's start points (src/world/arenas.ts buildRange; src/rules/targets.ts RANGE_TARGETS). The first two face
+ *  the patrol target (Rattata walks a loop 10 to 16 m north of the spawn); a jump from flat ground reaches 1.84 m. The
+ *  third is for aim near cover (owner, 2026-11-28: "shooting a close target near cover during the catch-up"): looking
+ *  north with a rock 3.5 m ahead and 2.2 m to the right, so it stands at or right of the crosshair's line for every
+ *  body and is not behind the sprite; the Rattata walks north past that rock, 2 m to the right; the strafing Gastly is
+ *  behind to the left, and its hits are the shoves */
 export const LAB_STATIONS: readonly LabStation[] = [
   { id: 'field', name: 'Field', dx: 0, dz: 0, yaw: Math.PI, note: 'track the walking Rattata, jump, land' },
   { id: 'terrace', name: 'Terrace edge', dx: -20, dz: -20, yaw: 1.2, note: 'track the Rattata, walk off the 2 m edge ahead' },
+  { id: 'cover', name: 'Rock cover', dx: -8.2, dz: -10.5, yaw: Math.PI, note: 'the Rattata passes the rock ahead; jump, get hit, shoot it' },
 ];
 
 /** the Pokémon on the number keys: the owner's first test (1, 2, 3), then the two short ones added for the revised
