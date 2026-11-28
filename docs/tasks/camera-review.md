@@ -26,9 +26,9 @@ was built, and what is still open.
 |---|---|---|
 | 1 | Reproduce the current camera problems | done, below |
 | 2 | Build the minimal playable comparison environment | built: six cameras, the size ladder (seventeen bodies) |
-| 3 | Isolate the most consequential variables, one at a time | 3A played (the owner prefers B); 3B's distance and framing played (B closest: close, but too far left); the revised closest built (T beside, G under the crosshair); 3C (a follow-through toggle, off to start) is the next round; 3D waits |
-| 4 | The owner plays | 3A and the closer framing done 2026-11-28; **next: cameras T and G** |
-| 5 | Shortlist from the owner's feedback | |
+| 3 | Isolate the most consequential variables, one at a time | 3A played (the owner prefers B); 3B's distance and framing played; the revised closest played: **the owner chose T** (2026-11-28); 3C built: a follow-through toggle, off to start; 3D waits |
+| 4 | The owner plays | 3A, the closer framing, and T against G done 2026-11-28; **next: the follow-through on T (key U)** |
+| 5 | Shortlist from the owner's feedback | B's lens rule, at 60 % of its distance, beside the crosshair (camera T) |
 | 6 | Deeper technical investigation and verification of the shortlist | |
 | 7 | Expand the lab only where a question remains | |
 | 8 | Spatial guarantees for G1a | |
@@ -500,6 +500,62 @@ Not decided here: the terrain-peeking cost of a lens over the head (it sees over
 the generator's ceiling rule, which a lens over the head outgrows (today the tallest eye + 0.45 m; G's lens is 1.7 to
 2.7 body heights up; step 8).
 
+## The owner's choice of T, and the follow-through (2026-11-28)
+
+The owner chose camera T: "Keep T. Whole Pokémon, clear reticle, steady camera, about 30 % across for narrow Pokémon."
+It is the lab's pick for the closer framing, not yet a camera rule: permanent rules are approved separately (step 9).
+The owner's next step, named earlier: "a follow-through toggle that starts off. I want to compare a subtle camera
+catch-up on big jumps, hard landings, and strong shoves, with a quick settle and responsive aim."
+
+### What was built
+
+Key `U` turns the follow-through on and off, with any camera; it starts off. Off, the camera is locked to the Pokémon,
+as the game's is. On:
+
+- **What starts a catch-up:** a sudden change of the Pokémon's speed that is not its own walking. A take-off or a
+  landing (its vertical speed steps by more than 6 m/s: a full jump is 10.5, a landing from 0.6 m is 6), or a shove (its
+  knockback steps by more than 4 m/s: a hit's is 9, and 7.9 by the time it is drawn). The figures come from the sim
+  (`Player.vy`, `Player.kx`, `Player.kz`), so a strafe, a stop or a dash never starts one.
+- **What it does:** for that instant the lens keeps 90 % of the speed the Pokémon had beyond the threshold, so it
+  trails; then it closes on its place as a critically damped spring with a 0.15 s time constant. It does not
+  overshoot. While the Pokémon moves steadily there is no lag at all.
+- **What it never does:** change where the player looks, the distance or the side offset. The trail is added to the
+  camera's arm, so the rig's own sweep keeps the trailing lens out of the ground and the walls, and the point the rig
+  stands on stays the Pokémon's eye.
+- **Its limits:** the lens trails at most 0.3 of the eye's height up or down (Tynamo: 0.10 m) and 0.12 of the follow
+  distance sideways.
+
+`LabRig.follow` (`src/render/lab/rig.ts LabFollow`), values in `src/ui/camlab.ts LAB_FOLLOW`.
+
+### Measured
+
+| Event (Charmander, camera T) | The lens trails by, at most | Deepest after | Within 1 cm again after |
+|---|---|---|---|
+| Take-off of a full jump (10.5 m/s) | 0.11 m, under its place | 0.08 s | 0.4 s |
+| Its landing | 0.11 m, a dip | 0.08 s | 0.4 s |
+| A hit's shove (9 m/s) | 0.10 m, behind the Pokémon | 0.08 s | 0.4 s |
+| A drop of 0.4 m, a push of 3.5 m/s, walking, strafing, stopping | 0 | | |
+
+- In the running game (capture, Charmander, camera T): a jump of 1.75 m with `U` off leaves the lens exactly locked;
+  with it on the lens is at most 0.099 m under its place, never above it, the view does not move, and it ends within
+  1 mm.
+- The wall exercise with the follow-through on (`npx tsx scripts/camlab.ts --follow`; cameras B and T; Charmander,
+  Tynamo, Diglett, Azurill, Hariyama; both physics settings): the lens is under the ground on no tick, and the ticks
+  within the clearance, the largest shifts and the hops are the locked camera's. The largest trail is 0.10 to 0.16 m
+  (0.16 where two events overlap).
+- `tests/riglab.test.ts`: off, every path leaves the rig locked; on, walking, a small drop and a light push do
+  nothing; the jump and the shove trail and return as in the table; the view, the distance and the side offset are
+  the locked rig's on every frame; the rig stands on the body throughout; switching it off lets a catch-up finish.
+
+A first version moved the point the rig stands on, not the lens. On a landing that put the point under the ground for
+28 ticks of the wall exercise (the rig's overhang probe started inside the floor). The exercise caught it; the trail
+now rides on the arm, which the rig already sweeps.
+
+### For the owner's hand
+
+Whether it is wanted at all, and its size: both are feel. One key flips it in the same fight. Its two numbers (how
+much the lens keeps, how fast it closes) are in `LAB_FOLLOW`.
+
 ## Known, and not yet known
 
 Verified in the code:
@@ -583,6 +639,12 @@ Each is a starting point; the fuller review is step 6's, for the questions still
   is a default binding (V is the game's descend key).
 - The lab's camera-list test and its closer-camera loops were edited for the two new cameras (they are lab tests of
   the lab's own list, not specification tests).
+- The follow-through reads the sim's own figures for a jump and a shove, not the body's movement on screen: read from
+  movement, every strafe reversal and stop would start a catch-up, and the owner asked for it on big jumps, hard
+  landings and strong shoves only. A dash is the player's own movement and starts none.
+- Its start values (90 % kept, 0.15 s, thresholds 6 and 4 m/s) give a trail of about a tenth of a metre that is gone
+  in 0.4 s. Alternative tried: 65 % and 0.2 s, the same size of trail but 2 cm still left after 0.4 s.
+- Key U for it: not a default binding.
 
 ## Found, not fixed
 
