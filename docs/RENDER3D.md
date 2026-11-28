@@ -274,14 +274,21 @@ one seam (`Rig3D.armFor`) and is equal to it frame for frame with its switches o
 recorded camera rule: the record, the owner's sequence and what each comparison holds constant are in
 docs/tasks/camera-review.md.
 
-- **Comparison 3A, pitch and lens height:** camera A is the game's rig. Camera B (`LabRig.holdLens`, `?camlab=b`)
-  holds the lens at the eye's height when the view is above the neutral pitch; everything else is CL's law.
-- **Keys:** `B` A/B in place; `N` restarts the exercise (the same run and seed, the Pokémon at the start point);
-  `H` the other start point (`LAB_STATIONS`: the range's spawn, and its 2 m terrace edge); `1` `2` `3` Tynamo,
-  Charmander, Hariyama; `[` `]` down and up the size ladder (`LAB_LADDER`: fifteen bodies, every size class, 0.55 to
-  3.55 m, with the unusual shapes and the extremes; the table is in docs/tasks/camera-review.md).
-- **Readout:** the camera, the lens height over the feet, the view pitch, the Pokémon with its class, height and eye,
-  the start point, the active physics and navigation engines.
+- **Cameras** (`LAB_CAMERAS`, one key each, switched in place): `Z` A, the game's rig; `B` camera B
+  (`LabRig.holdLens`: the lens stays at the eye's height when the view is above the neutral pitch; everything else is
+  CL's law); `C` B close and `X` B closest (`LabRig.close`, a `LabFraming`: 70 % and 50 % of B's distance, the body's
+  widest frame with its attack frames 9° left of the crosshair, room for a wide silhouette, B's lens height and field
+  of view). `?camlab=b|c|x` starts in one.
+- **Keys:** `N` restarts the exercise (the same run and seed, the Pokémon at the start point); `H` the other start
+  point (`LAB_STATIONS`: the range's spawn, and its 2 m terrace edge); `1` `2` `3` Tynamo, Charmander, Hariyama;
+  `[` `]` down and up the size ladder (`LAB_LADDER`: fifteen bodies, every size class, 0.55 to 3.55 m, with the unusual
+  shapes and the extremes).
+- **Readout:** the camera, the lens height over the feet, the distance and its share of B's, the view pitch, the
+  Pokémon with its class, height and eye, the start point, the active physics and navigation engines.
+- **Measured:** `npx tsx scripts/camlab.ts [--species a,b] [--physics rapier]` (each camera through one scripted
+  exercise beside the range's terrace wall: clipping, shifts, pull-in, fade); `tests/riglab.test.ts` (the baseline is
+  the game's rig; what each switch changes) and `tests/riglab-aim.test.ts` (the crosshair on a target is a hit, in every
+  camera and both launch modes). `window.pokewatchLab.camera.close` is live (`side`, `rise`, `shoulderMax`, `wide`).
 
 ## Actors and effects (I2b)
 
