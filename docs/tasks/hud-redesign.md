@@ -28,6 +28,13 @@ How sure each statement is, marked through the file:
 | **[assume]** | An assumption about this game's future |
 | **[test]** | A hypothesis; only play can settle it |
 
+## Where this stands (2026-11-28)
+
+The owner chose layout 2 and refined it (Round 2, below). It was then built as a switchable layout on the branch
+`feat/hud-console` (record: `docs/tasks/hud-console.md` there), with today's HUD still the default. The owner played
+it: "Keep for now but not happy with it and will change later", after the main mechanics are right. **The HUD work is
+parked.** This proposal is the starting point when it is taken up again; what the owner disliked was not said.
+
 ## Summary
 
 1. Today's HUD covers 10.6 % of the screen, keeps health 21° from where the player looks, does not scale with the
