@@ -8,10 +8,10 @@ import { FRAMING, cameraDistance } from '../src/rules/framing';
 import { anatomyOf } from '../src/rules/anatomy';
 import { SPECIES_BY_ID } from '../src/rules/species';
 import { boomElevation } from '../src/render/camera';
-import { classOutline } from '../src/render/framing';
+import { KEEP_SLACK, classOutline, seen, subjectBox, type Outline } from '../src/render/framing';
 import { Rig3D, type RigProbe, type Rig3DFrame } from '../src/render/rig3d';
 import { LabRig } from '../src/render/lab/rig';
-import { LAB_CAMERAS, LAB_LADDER, LAB_SPECIES } from '../src/ui/camlab';
+import { LAB_CAMERAS, LAB_LADDER, LAB_SPECIES, LAB_TUNE, applyCamera, tuneInward } from '../src/ui/camlab';
 import { shoulderFor } from '../src/render/framing';
 import { CHASE_CONFIG } from '../src/render/camera';
 import { bodyOf } from '../src/rules/sizing';
@@ -147,6 +147,9 @@ test('the lab\'s size ladder: every size class, shortest first, each body playab
   }
   assert.deepEqual([...classes], defaultRules.size.classes.map((c) => c.id), 'every size class, in order');
   for (const id of LAB_SPECIES) assert.ok(LAB_LADDER.includes(id), `${id} is on the ladder`);
+  // the short ones the owner named for the revised framing (2026-11-28), on keys 4 and 5
+  assert.deepEqual(LAB_SPECIES.slice(3), ['diglett', 'azurill']);
+  assert.equal(LAB_LADDER.length, 17);
   // the ends the review needs: the lowest eye and the tallest eye the roster has ready
   assert.equal(LAB_LADDER[0], 'tynamo');
   assert.ok(anatomyOf(SPECIES_BY_ID.celesteela).eye.up > 3.1);
@@ -154,16 +157,24 @@ test('the lab\'s size ladder: every size class, shortest first, each body playab
 
 // ------------------------------------------------------------------------------------------------- the closer cameras
 
-const CLOSE = LAB_CAMERAS.filter((c) => c.close);
+/** the closer cameras that reserve the attack frames' width (B close, B closest); T is the game's own shoulder rule */
+const CLOSE = LAB_CAMERAS.filter((c) => c.close && c.close.reserve !== false);
+/** every camera that is not the game's rig or B */
+const VARIANTS = LAB_CAMERAS.filter((c) => c.close || c.inward);
+const camOf = (id: string) => LAB_CAMERAS.find((c) => c.id === id)!;
 
-test('the lab\'s cameras: A is the game\'s rig, B holds the lens, the closer two are B with a framing', () => {
-  assert.deepEqual(LAB_CAMERAS.map((c) => [c.id, c.hold, !!c.close]), [['a', false, false], ['b', true, false], ['c', true, true], ['x', true, true]]);
+test('the lab\'s cameras: A is the game\'s rig, B holds the lens, the closer ones are B with a framing, G has the Pokémon inward', () => {
+  assert.deepEqual(LAB_CAMERAS.map((c) => [c.id, c.hold, !!c.close, !!c.inward]), [['a', false, false, false], ['b', true, false, false], ['c', true, true, false], ['x', true, true, false], ['t', true, true, false], ['g', true, false, true]]);
   assert.deepEqual(CLOSE.map((c) => c.close!.dist), [0.7, 0.5]);
   assert.equal(new Set(LAB_CAMERAS.map((c) => c.key)).size, LAB_CAMERAS.length, 'one key each');
+  // the owner's start for G (2026-11-28): 60 % of B's distance, the centre 37.5 % across; the crop guide 10 % and 15 %
+  const G = camOf('g').inward!;
+  assert.deepEqual([G.dist, G.across, G.crop, G.cropLarge, G.guard], [0.6, 0.375, 0.1, 0.15, false]);
+  assert.equal(camOf('t').close!.dist, 0.6);
 });
 
 test('a closer camera: its share of B\'s distance, B\'s field of view, a lens that stays put at level aim, the eye line `rise` over the crosshair', () => {
-  for (const cam of CLOSE) for (const [eye, h] of [[0.33, 0.552], [0.81, 0.95], [2.06, 2.29]]) {
+  for (const cam of LAB_CAMERAS.filter((c) => c.close)) for (const [eye, h] of [[0.33, 0.552], [0.81, 0.95], [2.06, 2.29]]) {
     const F = cam.close!, B = cameraDistance(h);
     const lens: number[] = [];
     for (const viewDeg of [11, 5, 0, -10, -30]) {
@@ -213,13 +224,13 @@ test('a closer camera gives a wide silhouette room and reserves the attack frame
 });
 
 for (const engine of ['tiles', 'rapier'] as const) {
-  test(`the closer cameras on ${engine}: aiming level across the range, the lens is within its clearance nowhere the game's rig is not`, () => {
+  test(`the closer and inward cameras on ${engine}: aiming level across the range, the lens is within its clearance nowhere the game's rig is not`, () => {
     const ctx = createRun({ seed: 1, species: 'charmander', ruleOverrides: { worldgen: { arena: 'range' }, ...(engine === 'rapier' ? { physics: { engine: 'rapier' } } : {}) } } as never);
     try {
       const W = new RigWorld(worldOf(ctx), new PropIndex(fromArenaMap(ctx.world.map)));
       const within = (id: string, cam: (typeof LAB_CAMERAS)[number], lookDeg: number) => {
         const an = anatomyOf(SPECIES_BY_ID[id], ctx.rules), r = new LabRig(), P = ctx.player, bad: number[] = [];
-        r.holdLens = cam.hold; r.close = cam.close;
+        applyCamera(r, cam);
         r.snapTo(P.x, P.y, P.z, Math.PI);
         r.look(0, lookDeg * D2R);
         for (let k = 0; k < 240; k++) {
@@ -233,8 +244,179 @@ for (const engine of ['tiles', 'rapier'] as const) {
       };
       for (const id of ['tynamo', 'dugtrio', 'charmander', 'hariyama', 'wailord']) {
         const base = new Set(within(id, LAB_CAMERAS[0], 0));
-        for (const cam of CLOSE) assert.deepEqual(within(id, cam, -FRAMING.neutralPitch).filter((k) => !base.has(k)), [], `${id}, camera ${cam.id}`);
+        for (const cam of VARIANTS) assert.deepEqual(within(id, cam, -FRAMING.neutralPitch).filter((k) => !base.has(k)), [], `${id}, camera ${cam.id}`);
       }
     } finally { disposeRun(ctx); }
   });
 }
+
+// ------------------------------------------------------------------------------------- the revised closest (T and G)
+
+/** the sprites of the four Pokémon the owner named, as the browser measures them (m; scratch capture, 2026-11-28) */
+const SPRITES: Record<string, { eye: number; h: number; o: Outline }> = {
+  charmander: { eye: 0.81, h: 0.953, o: { top: 1.194, right: 0.623, left: 0.675, drop: 0.260, combat: [[0.934, 1.453], [0.779, 1.505]] } },
+  tynamo: { eye: 0.331, h: 0.552, o: { top: 0.705, right: 0.429, left: 0.429, drop: 0.031, combat: [[0.46, 0.797], [0.429, 0.859]] } },
+  diglett: { eye: 0.363, h: 0.605, o: { top: 0.818, right: 0.866, left: 0.866, drop: 0.626, combat: [[1.011, 0.529], [0.963, 0.818], [0.529, 0.866]] } },
+  azurill: { eye: 0.424, h: 0.605, o: { top: 0.812, right: 0.706, left: 0.706, drop: 0.424, combat: [[0.706, 0.6], [0.671, 0.988], [0.6, 1.059]] } },
+};
+/** a lab rig in `camera` (its inward values replaced by `inward` when given), settled on a body at the view pitch `viewDeg` */
+function settled(camera: (typeof LAB_CAMERAS)[number], b: { eye: number; h: number; o: Outline }, viewDeg: number, inward = camera.inward, aspect = 16 / 9, large = false) {
+  const r = new LabRig();
+  applyCamera(r, camera, inward); r.aspect = aspect; r.large = large;
+  r.snapTo(0, 0, 0, Math.PI);
+  r.update(frame(b.eye, b.h, null, { outline: b.o, lookPitch: (viewDeg - FRAMING.neutralPitch) * D2R }));
+  r.update(frame(b.eye, b.h, null, { outline: b.o }));
+  return r;
+}
+/** where the body's centre is across the frame (0: the left edge, 0.5: the crosshair) */
+const acrossOf = (r: LabRig) => 0.5 + Math.tan(seen(r, r.px, r.py, r.pz)[0] * D2R) / (2 * Math.tan(r.fov / 2) * r.aspect);
+/** the ordinary outline as a drawn frame, against the game's keep-out */
+const boxOf = (r: LabRig, o: Outline) => subjectBox(r, [r.px, r.py, r.pz], { l: o.left, r: o.right, t: o.top, b: o.drop ?? 0 }, CHASE_CONFIG.reticle);
+
+test('camera T: B at 60 % with the game\'s shoulder rule on the ordinary outline (7° left of the crosshair), the lens at B\'s height', () => {
+  const T = camOf('t'), B = camOf('b');
+  for (const [id, b] of Object.entries(SPRITES)) {
+    const r = settled(T, b, 0), rb = settled(B, b, 0), D = cameraDistance(b.h);
+    assert.ok(r.backWant >= D * 0.6 - 1e-9 && r.backWant <= D, `${id}: ${r.backWant} of B's ${D}`);
+    // the game's rule at that distance on the ordinary outline: no allowance for attack frames (a wider one dissolves)
+    assert.ok(near(r.shoulderWant, shoulderFor({ ...b.o, combat: [] }, r.backWant, CHASE_CONFIG.reticle, T.close!.shoulderMax).shoulder), `${id}: shoulder ${r.shoulderWant}`);
+    assert.ok(near(r.eye[1], rb.eye[1]), `${id}: lens ${r.eye[1]}, B's ${rb.eye[1]}`);
+    // the walk frames' right edge is 7° left of the crosshair, so the body is nowhere inside the keep-out
+    assert.ok(boxOf(r, b.o).depth <= KEEP_SLACK, `${id}: ${boxOf(r, b.o).depth}° inside the keep-out`);
+    // and further in than old B closest put it
+    assert.ok(acrossOf(r) > acrossOf(settled(camOf('x'), b, 0)) + 0.005, `${id}: ${acrossOf(r)} across`);
+  }
+});
+
+test('camera G: the Pokémon\'s centre is where the owner put it across the screen, in any window shape, at 60 % of B\'s distance', () => {
+  const G = camOf('g');
+  for (const [id, b] of Object.entries(SPRITES)) for (const aspect of [16 / 9, 4 / 3, 21 / 9]) {
+    const r = settled(G, b, 0, G.inward, aspect);
+    assert.ok(Math.abs(acrossOf(r) - 0.375) < 0.002, `${id} at ${aspect.toFixed(2)}: centre ${acrossOf(r)} across`);
+    // 60 %, unless the sprite's left edge needs room (a narrow window): never farther than B
+    const D = cameraDistance(b.h);
+    assert.ok(r.backWant >= D * 0.6 - 1e-9 && r.backWant <= D + 1e-9, `${id}: ${r.backWant}`);
+    if (aspect >= 16 / 9) assert.ok(near(r.backWant, D * 0.6) || r.use.held === 'edge', `${id}: ${r.backWant} of ${D}`);
+    // B's field of view and the player's own view
+    assert.equal(r.fov, settled(camOf('b'), b, 0).fov); assert.ok(near(r.viewPitch, 0));
+  }
+  // another place across the screen, as the tuning keys set it
+  for (const across of [0.3, 0.45]) assert.ok(Math.abs(acrossOf(settled(G, SPRITES.charmander, 0, { ...G.inward!, across })) - across) < 0.002);
+});
+
+test('camera G lowers a sprite that would crowd the crosshair, and only then: at 37.5 % all four do; where a sprite is clear the lens is B\'s', () => {
+  const G = camOf('g'), B = camOf('b');
+  for (const [id, b] of Object.entries(SPRITES)) {
+    // the check the owner asked for first: the inward shift alone, the lens at B's height (`under` null)
+    const flat = settled(G, b, 0, { ...G.inward!, under: null });
+    assert.ok(near(flat.eye[1], settled(B, b, 0).eye[1]) && !flat.use.lowered, `${id}: not lowered, the lens at B's height`);
+    const wide = { ...b.o, right: Math.max(b.o.right, ...b.o.combat.map((k) => k[0])) };
+    assert.ok(boxOf(flat, wide).depth > KEEP_SLACK, `${id}: its widest frame is ${boxOf(flat, wide).depth}° inside the keep-out at 37.5 %`);
+    // so the rule lowers it
+    assert.ok(settled(G, b, 0).use.lowered, `${id} is lowered`);
+  }
+  // a sprite narrow enough to stand beside the crosshair is left at B's height, at every pitch
+  const slim = { eye: 0.81, h: 0.953, o: { top: 1.1, right: 0.15, left: 0.15, drop: 0.1, combat: [] } };
+  for (const viewDeg of [11, 0, -20]) {
+    const r = settled(G, slim, viewDeg), rb = settled(B, slim, viewDeg);
+    assert.ok(!r.use.lowered && near(r.eye[1], rb.eye[1]), `slim at ${viewDeg}°: lens ${r.eye[1]}, B's ${rb.eye[1]}`);
+    assert.ok(boxOf(r, slim.o).depth <= KEEP_SLACK);
+  }
+});
+
+test('camera G, lowered: the top is `under` under the crosshair at level aim, 3° under it looking down, never inside the keep-out; the lens holds still for aim above (under − 3)°', () => {
+  const G = camOf('g');
+  for (const [id, b] of Object.entries(SPRITES)) for (const under of [3, 6, 14]) {
+    const I = { ...G.inward!, under };
+    const level = boxOf(settled(G, b, 0, I), b.o);
+    assert.ok(Math.abs(level.top + under) < 0.6, `${id}, ${under}°: top ${level.top}° at level aim`);
+    for (const viewDeg of [-40, -15, 0, 5, 11, 20, 35]) {
+      const r = settled(G, b, viewDeg, I), x = boxOf(r, b.o);
+      assert.ok(x.depth <= KEEP_SLACK + 0.3, `${id}, ${under}°, looking ${viewDeg}°: ${x.depth}° inside the keep-out`);
+      // looking down past (under − 3)°, the top rides the keep-out's edge as the game's old rig held it
+      if (viewDeg > under - 3 + 1) assert.ok(Math.abs(x.top + CHASE_CONFIG.reticle.below) < 0.6, `${id}, ${under}°, looking ${viewDeg}°: top ${x.top}°`);
+    }
+    // steadiness through level: no lens movement at all for aim from (under − 3)° down upward
+    const hold = [under - 3, 0, -10, -30].map((v) => settled(G, b, v, I).eye[1]);
+    assert.ok(Math.max(...hold) - Math.min(...hold) < 1e-9, `${id}, ${under}°: lens ${hold.map((v) => v.toFixed(3))}`);
+    // and below that it rises as the aim goes down (the top stays under the crosshair)
+    assert.ok(settled(G, b, under - 3 + 8, I).eye[1] > hold[0] + 0.05, `${id}, ${under}°: the lens rises looking down`);
+  }
+});
+
+test('camera G, the crop guide: the share off the bottom is reported and flagged; the guard backs the camera off to meet it, never past B', () => {
+  const G = camOf('g'), I = G.inward!;
+  for (const [id, b] of Object.entries(SPRITES)) for (const large of [false, true]) {
+    const cap = large ? I.cropLarge : I.crop, D = cameraDistance(b.h);
+    const free = settled(G, b, 0, I, 16 / 9, large), held = settled(G, b, 0, { ...I, guard: true }, 16 / 9, large);
+    // the rule's figure is the drawn outline's: its lowest point against the frame's bottom edge at level aim
+    const x = boxOf(free, b.o), tv = Math.tan(free.fov / 2), sy = (a: number) => 0.5 - Math.tan(a * D2R) / tv / 2;
+    const off = Math.max(0, sy(x.bottom) - 1) / (sy(x.bottom) - sy(x.top));
+    assert.ok(Math.abs(off - free.use.crop) < 0.03, `${id}: ${free.use.crop} off the bottom by the rule, ${off} projected`);
+    assert.equal(free.use.over, free.use.crop > cap + 1e-6);
+    // without the guard the camera stays at the owner's 60 %; these sprites are all over the guide there
+    assert.ok(near(free.backWant, D * 0.6) && free.use.over, `${id}: ${free.backWant}, ${free.use.crop}`);
+    // with it: inside the guide, or at B's distance and still flagged
+    assert.ok(held.backWant > free.backWant && held.backWant <= D + 1e-9 && held.use.held === 'crop', `${id}: held at ${held.backWant}`);
+    assert.ok(held.use.crop <= cap + 1e-6 ? !held.use.over : near(held.backWant, D) && held.use.over, `${id}: ${held.use.crop} at ${held.backWant}`);
+  }
+});
+
+test('the tuning keys: each moves one value inside its range, the guard toggles, Slash gives the camera\'s own values back', () => {
+  const G = camOf('g').inward!, T = LAB_TUNE;
+  const press = (v: typeof G, ...codes: string[]) => codes.reduce((a, c) => tuneInward(a, G, c)!, v);
+  assert.ok(near(press(G, T.across.more).across, 0.385) && near(press(G, T.across.less, T.across.less).across, 0.355));
+  assert.ok(near(press(G, ...Array(40).fill(T.across.more)).across, T.across.max) && near(press(G, ...Array(40).fill(T.across.less)).across, T.across.min));
+  // two presses of "farther" give 70 %; the range is 40 % to B's own distance
+  assert.ok(near(press(G, T.dist.more, T.dist.more).dist, 0.7) && near(press(G, ...Array(20).fill(T.dist.more)).dist, 1) && near(press(G, ...Array(20).fill(T.dist.less)).dist, 0.4));
+  // higher on screen from 3°: not lowered at all; lower: a degree at a time to 14°
+  assert.equal(press(G, T.under.less).under, null); assert.equal(press(G, T.under.less, T.under.less).under, null);
+  assert.equal(press(G, T.under.less, T.under.more).under, 3); assert.equal(press(G, T.under.more).under, 4);
+  assert.equal(press(G, ...Array(20).fill(T.under.more)).under, T.under.max);
+  assert.equal(press(G, T.guard).guard, true); assert.equal(press(G, T.guard, T.guard).guard, false);
+  assert.deepEqual(press(G, T.across.more, T.under.more, T.dist.less, T.guard, T.reset), G);
+  assert.equal(tuneInward(G, G, 'KeyQ'), null);
+  // each of one press changes one value only
+  for (const code of [T.across.more, T.across.less, T.dist.more, T.dist.less, T.under.more, T.under.less, T.guard]) {
+    const v = press(G, code);
+    assert.equal(Object.keys(G).filter((k) => (v as never)[k] !== (G as never)[k]).length, 1, code);
+  }
+});
+
+test('every lab camera is locked to the Pokémon: over a jump, a hard landing and a shove the lens keeps its place against the feet on every frame', () => {
+  for (const camera of LAB_CAMERAS) for (const [id, b] of Object.entries(SPRITES)) {
+    const r = new LabRig();
+    applyCamera(r, camera);
+    r.snapTo(0, 0, 0, Math.PI);
+    const f = (x: number, y: number, grounded: boolean) => frame(b.eye, b.h, null, { outline: b.o, x, y, grounded });
+    for (let k = 0; k < 5; k++) r.update(f(0, 0, true));
+    const rest = [r.eye[0], r.eye[1], r.eye[2]];
+    let x = 0;
+    for (let k = 0; k < 150; k++) {
+      // a 1.8 m jump (frames 10 to 49), a fall from it that lands at full speed, then a 0.5 m shove in one frame and a slide
+      const air = k >= 10 && k < 50, y = air ? 1.8 * Math.sin(((k - 10) / 40) * Math.PI) ** 0.5 : 0;
+      if (k === 80) x += 0.5; else if (k > 80 && k < 100) x += 0.06;
+      r.update(f(x, y, !air));
+      const d = Math.hypot(r.eye[0] - x - rest[0], r.eye[1] - y - rest[1], r.eye[2] - rest[2]);
+      assert.ok(d < 1e-9, `${id}, camera ${camera.id}, frame ${k}: the lens is ${d} m off its place`);
+      assert.ok(near(r.viewPitch, FRAMING.neutralPitch * D2R) && near(r.yaw, Math.PI), 'the view is the player\'s own');
+    }
+  }
+});
+
+test('a change of camera in place eases: from old B closest to G and back the lens never jumps, and it returns to where it was', () => {
+  const b = SPRITES.charmander, f = () => frame(b.eye, b.h, null, { outline: b.o, lookPitch: 0 });
+  const r = new LabRig();
+  applyCamera(r, camOf('x'));
+  r.snapTo(0, 0, 0, Math.PI);
+  r.update(frame(b.eye, b.h, null, { outline: b.o, lookPitch: -FRAMING.neutralPitch * D2R }));
+  for (let k = 0; k < 10; k++) r.update(f());
+  const start = [...r.eye];
+  let last = [...r.eye], most = 0;
+  const run = (n: number) => { for (let k = 0; k < n; k++) { r.update(f()); most = Math.max(most, Math.hypot(r.eye[0] - last[0], r.eye[1] - last[1], r.eye[2] - last[2])); last = [...r.eye]; } };
+  applyCamera(r, camOf('g')); run(240);
+  assert.ok(r.use.lowered && near(r.eye[1], settled(camOf('g'), b, 0).eye[1], 1e-3), `settled in G: lens ${r.eye[1]}`);
+  applyCamera(r, camOf('x')); run(240);
+  assert.ok(most < 0.06, `the lens moved ${most} m in one frame`);
+  assert.ok(Math.hypot(r.eye[0] - start[0], r.eye[1] - start[1], r.eye[2] - start[2]) < 2e-3, `back in old B closest: ${r.eye}`);
+});

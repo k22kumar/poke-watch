@@ -597,13 +597,15 @@ async function boot() {
         species: () => current?.species ?? null,
         body: () => {
           if (!ctx) return null;
-          const sp = ctx.player.species, an = anatomyOf(sp, ctx.rules);
-          return { cls: bodyOf(sp, ctx.rules.size).className, height: an.height, eye: an.eye.up, dist: cameraDistance(an.height) };
+          const sp = ctx.player.species, an = anatomyOf(sp, ctx.rules), body = bodyOf(sp, ctx.rules.size);
+          return { cls: body.className, large: body.sizeClassIndex === ctx.rules.size.classes.length - 1, height: an.height, eye: an.eye.up, dist: cameraDistance(an.height) };
         },
+        aspect: () => renderer.width / Math.max(1, renderer.height),
+        drawn: () => { const B = ctx ? renderer.subjectBox() : null; return B ? { top: B.screen.top, bottom: B.screen.bottom, fade: B.fade } : null; },
         onRange: () => ctx?.world.map.id === 'range',
         restart: labRestart,
       }, params.get('camlab') ?? '');
-      // live tuning from the console or a capture: pokewatchLab.camera.close.rise = 3 (the cameras are LAB_CAMERAS)
+      // for a capture or the console: pokewatchLab.camera, pokewatchLab.inward(); the rig is pokewatch.renderer.rig (its `use`)
       (window as any).pokewatchLab = lab;
     }
     console.info(`[boot] three.js ${url} ready in ${ms.toFixed(1)} ms (${view.backend})`);

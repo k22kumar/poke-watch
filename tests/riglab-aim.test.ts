@@ -22,7 +22,7 @@ import { aimRayOf } from '../src/render/hostframe';
 import { classOutline } from '../src/render/framing';
 import { LabRig } from '../src/render/lab/rig';
 import type { RigProbe } from '../src/render/rig3d';
-import { LAB_CAMERAS } from '../src/ui/camlab';
+import { LAB_CAMERAS, applyCamera } from '../src/ui/camlab';
 
 const D2R = Math.PI / 180;
 
@@ -100,7 +100,7 @@ function shot(id: string, cam: (typeof LAB_CAMERAS)[number], viewSight: boolean,
   try {
     const P = ctx.player, a = side * D2R, e = target(ctx, P.x + Math.sin(a) * d, P.z + Math.cos(a) * d), E = ctx.enemies;
     const rig = new LabRig();
-    rig.holdLens = cam.hold; rig.close = cam.close;
+    applyCamera(rig, cam);
     const view = aimAt(rig, ctx, [E.x[e], E.y[e] + E.tall[e] / 2, E.z[e]]);
     if (!view) return { reach: false, offset: rig.shoulderUsed, on: false, clear: false, landed: false };
     const aim = aimRayOf(view), out = freshAimState();
@@ -118,7 +118,7 @@ function sizes(id: string, cam: (typeof LAB_CAMERAS)[number]) {
   const ctx = scene(id, false);
   try {
     const P = ctx.player, e = target(ctx, P.x, P.z + 50), rig = new LabRig();
-    rig.holdLens = cam.hold; rig.close = cam.close;
+    applyCamera(rig, cam);
     aimAt(rig, ctx, [P.x, 0.3, P.z + 50]);
     return { foot: partnerFootprint(P.species, ctx.rules) || partnerRadius(P.species, ctx.rules), r: ctx.enemies.radius[e], offset: rig.shoulderUsed };
   } finally { disposeRun(ctx); }
@@ -142,7 +142,7 @@ test('every lab camera: with the crosshair on a small target the preview is on i
   }
 });
 
-test('close range: a closer camera lands its first hit no farther out than camera B does', () => {
+test('close range: a closer or inward camera lands its first hit no farther out than camera B does', () => {
   // the nearest target the crosshair can be put on and hit, scanning out from the partner in 0.1 m steps. The crosshair's
   // line passes the partner at the side offset, so nothing nearer than that is ever under it: the game's rig included
   const first = (id: string, cam: (typeof LAB_CAMERAS)[number], viewSight: boolean) => {
@@ -154,8 +154,8 @@ test('close range: a closer camera lands its first hit no farther out than camer
   for (const viewSight of [false, true]) for (const id of BODIES) {
     const b = first(id, B, viewSight);
     assert.ok(Number.isFinite(b), `${id}: camera B hits within 2 m of its side offset`);
-    // the game's camera (A) and B share the side offset; each closer camera's is no larger for these bodies
-    for (const cam of LAB_CAMERAS.filter((c) => c.close)) {
+    // the game's camera (A) and B share the side offset; each closer or inward camera's is no larger for these bodies
+    for (const cam of LAB_CAMERAS.filter((c) => c.close || c.inward)) {
       const c = first(id, cam, viewSight);
       assert.ok(c <= b + 0.101, `${id}, ${viewSight ? 'eye' : 'muzzle'}: camera ${cam.id} first hits at ${c.toFixed(2)} m, B at ${b.toFixed(2)} m`);
     }

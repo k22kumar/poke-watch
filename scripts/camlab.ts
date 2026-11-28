@@ -22,11 +22,11 @@ import { createRun, disposeRun, step } from '../src/sim/run';
 import { worldOf } from '../src/sim/worldquery';
 import { NO_INPUT, type InputFrame } from '../src/sim/types';
 import { fromArenaMap } from '../src/world/adapter';
-import { LAB_CAMERAS } from '../src/ui/camlab';
+import { LAB_CAMERAS, applyCamera } from '../src/ui/camlab';
 
 const argv = process.argv.slice(2);
 const opt = (k: string, d: string) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
-const species = opt('--species', 'tynamo,dugtrio,charmander,hariyama,celesteela,wailord,eternatus').split(',');
+const species = opt('--species', 'tynamo,diglett,azurill,dugtrio,charmander,hariyama,celesteela,wailord,eternatus').split(',');
 const rapier = opt('--physics', 'tiles') === 'rapier';
 
 const D2R = Math.PI / 180, TICK = 1 / 60;
@@ -56,9 +56,9 @@ for (const id of species) {
       // 1.5 m east of the terrace's east face (the terrace is 16 m west of the spawn's column, 15 to 33 m north of it)
       const x0 = ctx.world.spawn[0] - 17, z0 = ctx.world.spawn[1] - 23.5;
       P.x = P.px = x0; P.z = P.pz = z0; P.y = P.py = ctx.world.height(x0, z0); P.facing = Math.PI / 2;
-      const an = anatomyOf(sp, ctx.rules), outline = classOutline(bodyOf(sp, ctx.rules.size).visualM);
+      const body = bodyOf(sp, ctx.rules.size), an = anatomyOf(sp, ctx.rules), outline = classOutline(body.visualM);
       const rig = new LabRig();
-      rig.holdLens = cam.hold; rig.close = cam.close;
+      applyCamera(rig, cam); rig.large = body.sizeClassIndex === ctx.rules.size.classes.length - 1;
       rig.snapTo(P.x, P.y, P.z, Math.PI / 2);
       const st = { n: 0, clip: 0, under: 0, pulled: 0, fade: 0, max: 0, q: 0, hop: 0, gap: Infinity };
       let last: [number, number] | null = null;
