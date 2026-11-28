@@ -1,6 +1,10 @@
 # Camera review (task CR)
 
-Follow-up to I2b, before G1a. Branch `feat/cam-lab`, off I2b's `9e74824`. Started 2026-11-27.
+Follow-up to I2b, before G1a. Branch `feat/cam-lab`, off I2b's `9e74824`. Started 2026-11-27. **Closed 2026-11-28: the
+owner made camera T the game's camera, permanently** ("The owner's decision", near the end; the rule as it stands is
+docs/CAMERA.md "The game's camera"). The sections before it are the record of how it was reached; the cameras, keys
+and addresses they name (`Z`, `B`, `C`, `X`, `G`, `U`, `?camlab=<id>`, `?cam3=law`, `src/render/lab/rig.ts`,
+`tests/riglab*.test.ts`) were removed with the decision.
 
 The owner played the 3D range on 2026-11-27 with Hariyama, Charmander and Tynamo and found the camera too low and
 the viewing angle wrong. The map generator sizes rooms from the camera law (`src/rules/framing.ts cameraClearance`),
@@ -27,12 +31,12 @@ was built, and what is still open.
 | 1 | Reproduce the current camera problems | done, below |
 | 2 | Build the minimal playable comparison environment | built: six cameras, the size ladder (seventeen bodies) |
 | 3 | Isolate the most consequential variables, one at a time | 3A played (the owner prefers B); 3B's distance and framing played; the revised closest played: **the owner chose T** (2026-11-28); 3C built: a follow-through toggle, off to start; 3D waits |
-| 4 | The owner plays | 3A, the closer framing, T against G, and the follow-through done 2026-11-28 (the owner felt no difference with it on; it stays off). **The review is paused here: the owner is turning to the main mechanics first** |
+| 4 | The owner plays | 3A, the closer framing, T against G, and the follow-through done 2026-11-28 (the owner felt no difference with it on, then: "I don't want follow-through") |
 | 5 | Shortlist from the owner's feedback | camera T: B's lens rule, at 60 % of its distance, beside the crosshair. **The 3D game starts in it** (owner, 2026-11-28) |
-| 6 | Deeper technical investigation and verification of the shortlist | |
+| 6 | Deeper technical investigation and verification of the shortlist | done for the lens and the aim (F130 fixed; the final check on the unseen map). Open: fainting bodies and the gate, the aim marker on a gated enemy |
 | 7 | Expand the lab only where a question remains | |
-| 8 | Spatial guarantees for G1a | |
-| 9 | Finalise the approved architecture, rules, tests and docs | needs its own approval. Until then T is the starting camera by a switch, and the recorded rules stand |
+| 8 | Spatial guarantees for G1a | the clearances are unchanged and hold the camera (a test). The doorway, corridor and low-room test goes with any proposal to shrink them (F138) |
+| 9 | Finalise the approved architecture, rules, tests and docs | **done 2026-11-28**, on the owner's approval: "The owner's decision" below |
 
 Step 3's comparisons, each an A/B pair that differs in one control:
 
@@ -55,7 +59,9 @@ Step 3's comparisons, each an A/B pair that differs in one control:
   re-tests every 4th frame, and fades over 0.1 s. A stricter visibility policy is a design change and is presented as
   one.
 - No regression: `tests/rig3d.test.ts` unedited and green, every test, all 16 replay checks "as recorded", the signal
-  check, `range.py`. With the lab off the game is unchanged.
+  check, `range.py`. With the lab off the game is unchanged. *(This held for every comparison. The owner's decision of
+  2026-11-28 then changed the rule itself: the three figures of `tests/rig3d.test.ts` that stated the first distance
+  were amended, and are listed under "The owner's decision".)*
 
 **Diagnostics** (measured and reported; never used to drop a configuration before the owner has played it): lens
 height when aiming level; where the no-input crosshair meets the ground; the share of the frame the Pokémon fills; the
@@ -589,6 +595,9 @@ much the lens keeps, how fast it closes) are in `LAB_FOLLOW`.
 
 ## Camera T is the 3D game's camera (owner, 2026-11-28)
 
+*(Superseded the same day by "The owner's decision" below: T is no longer a switch on the lab's rig, it is the rig's
+law, and `?cam3=law` is gone.)*
+
 "I want camera T." So the 3D game now starts in camera T, with or without the lab.
 
 | Address | Camera |
@@ -613,6 +622,136 @@ rig's arithmetic, not yet a body walked through a built doorway.
 **What follows it by default.** Captures and tools that open the 3D game without `cam3=law` now frame with T
 (`tools/three-actors.mjs`, `tools/looksheet.ts`, `tools/three-signal.mjs`; the signal check passes).
 `scripts/rigstats.ts` and the replay scenarios drive `Rig3D` themselves and still measure the recorded law.
+
+## The owner's decision: camera T is the game's camera, permanently (2026-11-28)
+
+"I don't want follow-through actually, and this camera system, as long as it is adaptive, universal, capable of being
+data driven, I want this to be our game's camera system permanently." The owner also asked for the clean-up that
+follows from it. This is the approval the review's step 9 waited for; the record below is what was done with it.
+
+### What changed
+
+| Thing | Before | Now |
+|---|---|---|
+| The game's 3D rig (`src/render/rig3d.ts`) | the first law; camera T was the lab's rig with switches on | camera T is the rig's own law (`rigLaw`, `armFor`) |
+| The rule's numbers | in the lab (`src/ui/camlab.ts`) | `FRAMING.law` in `src/rules/framing.ts`: `share` 0.6, `wide` 0.9, `shoulderMax` 0.75, beside the far bound's `k`, `min`, `max` |
+| One Pokémon's own numbers | not possible | a row of `FRAMING.lawOf` (species id → `share`, `wide`, `shoulderMax`); empty today; the renderer passes it to the rig (`lawFor`) |
+| Follow-through | a lab toggle, off | deleted |
+| The lab's other cameras (A, B, B close, B closest, G), their tuning keys, `?cam3=law`, `?camlab=<id>` | selectable | deleted (`src/render/lab/rig.ts` is gone) |
+| The camera lab (`?camlab`) | cameras, tuning, follow-through, restart keys, readout | restart keys, the Pokémon keys, the size ladder and a readout of the game's camera |
+| The recorded rules | CL-Q4, CL-Q8 as first answered | amended, dated, in docs/WORLDGEN3D.md and docs/CAMERA.md ("The game's camera") |
+
+**The condition, and how it is met.**
+
+- *Adaptive:* the rule reads each Pokémon's own height and eye (the anatomy table) and its sprite's outline as drawn.
+  A wide sprite is held farther back by the rule itself.
+- *Universal:* one rule, no per-Pokémon code. A test frames every species in the game (244) and the four sprites
+  measured in the browser at eleven view pitches: finite, inside its bounds, the lens at the eye when aiming level.
+- *Driven by data:* every number is in `FRAMING.law`. Other numbers give another camera (a test changes them and reads
+  the camera move). One Pokémon can be given its own numbers by one row of data, and no row can ask for more room than
+  the maps have.
+
+**The rewritten rig is the camera the owner played.** Before the lab's rig was deleted, the new `Rig3D` and the lab's
+rig with camera T's switches were run side by side: every species and the four measured sprites at eleven pitches, in
+the open and against a wall; a 600-frame walk with turns, a jump, a step, a wall and two changes of body; and the wall
+exercise for all seventeen ladder bodies on both stacks. Identical on all 35,636 frames (every figure of the rig's
+state compared exactly).
+After that run the distance rule moved into `src/rules/`, where the determinism rule asks for the project's own cosine
+and sine; that changes one term of a wide body's distance in the sixteenth digit (under a millionth of a millimetre).
+
+### Specification tests amended by this decision
+
+The owner's approval changes the rule these state, so they were edited to state the new rule. Nothing else in them
+moved.
+
+| Test | What it stated | What it states now |
+|---|---|---|
+| `tests/rig3d.test.ts` "CL-Q4, CL-Q8: at the neutral pitch the lens is at the eye's height, D = 3.5 × height back along the arm" | D = 3.5 × height | D = 60 % of 3.5 × height (title and one figure) |
+| `tests/rig3d.test.ts` "CL-Q4: looking down orbits the lens up by D × (sin e − sin e0), 40° at the cap" | the same, with D = 3.5 × height | the same, with D = 60 % of it (one figure) |
+| `tests/rig3d.test.ts` "pull-in eases back out only after RIG3D.hold s of room, over about RIG3D.out s" | it returns to 3.5 × height | it returns to 60 % of it (one figure) |
+| `tests/camlaw.test.ts` "CL-Q8: the 3D distance D = 3.5 × the anatomy table's height inside 1.8–9.0 m…" | `FRAMING.law` is exactly `{ k, min, max }` | `k`, `min`, `max` are 3.5, 1.8, 9.0 (the law has three more fields); titled "the far bound" |
+
+Added to `tests/rig3d.test.ts` (the amended rule, from the lab's tests of camera T): aiming level does not lower the
+lens; the distance is 60 % of the far bound, more for a wide sprite, never past it; attack frames are not reserved; the
+ordinary outline is outside the keep-out for the four measured sprites; the lens is locked through a jump, a hard
+landing and a shove; every species is framed and none asks for more room than the first law; the camera is its data.
+`tests/rig3d-aim.test.ts` (from `tests/riglab-aim.test.ts`): with the crosshair on a small target the shot lands, near
+and far, from the muzzle and from the eye, for four body sizes. `tests/camlab.test.ts`: the ladder and the lab's keys.
+Deleted with the lab: `tests/riglab.test.ts`, `tests/riglab-aim.test.ts` (the tests of cameras A, B, C, X and G, of
+the tuning keys and of the follow-through).
+
+### F130, found again and fixed
+
+I2b's own test "a composed lens keeps its clearance" (unedited) failed under the new distance: 1 of 200 samples, on both
+stacks. It was not the distance. It was F130: after a pull-in the arm eases back out, and the point it had eased to was
+never tested against the world, so the lens could rest beside a rock's corner with the corner inside its near plane.
+The first law met such a spot on other samples (the range's grid, and the tracks below). Fixed in the rig
+(`Share.set`): held in or on its way out, a lens whose point is within the clearance goes on out to the first clear
+point.
+
+| Check | Before the fix | After |
+|---|---|---|
+| I2b's test (meadow, 200 samples) | 1 within the clearance (new distance) | 0 |
+| The range and the meadow, nine bodies, four pitches, both stacks (34,560 samples) | 1 to 3 per body on the meadow | 0 |
+| The wall exercise, seventeen bodies | 6 ticks (tiles), 8 (3D stack) | 0; shifts and hops unchanged |
+| The sixteen replay tracks (57,616 ticks) | the first law: 2 on each River Gorge and Cinder Crater track, 35 on Shoal Grotto | 0 |
+
+Two tests hold it: a corner beside the arm that the lens must pass over, and the range and meadow grids on both stacks.
+
+### What the change costs, measured
+
+`npx tsx scripts/rigstats.ts` on the 3D stack's tracks (in brackets: the first law):
+
+| Track | Body | Dissolved while moving | Pulled in |
+|---|---|---|---|
+| The range | Charmander | 1.2 % (0.0) | 14.9 % (19.0) |
+| The range | Tynamo | 2.6 % (2.2) | 4.8 % (7.7) |
+| The range | Hariyama | 3.2 % (4.0) | 17.4 % (18.0) |
+| River Gorge Hold | Tauros | 5.1 % (3.8) | 93.3 % (97.3) |
+| River Gorge Hold | Tynamo | 63.5 % (56.8) | 97.1 % (96.7) |
+| River Gorge Hold | Hariyama | 0.0 % (0.0) | 9.3 % (10.1) |
+
+A closer camera is cut by walls less often and dissolves a small Pokémon a little more often in a tight place (F121).
+
+### The final check on the map kept unseen
+
+Spear Sanctuary, seed 4, was not opened, captured or measured before this point. The criteria were fixed first.
+
+- **Gate:** on the walk from the spawn to the Hold's point, by the direct and the flanking route, the lens never rests
+  within its clearance of a solid.
+- **Diagnostics, no pass mark:** pull-in, dissolving, hops, beside the first law on the same walks and beside a map
+  seen before.
+- **Frames:** looked at, for the Pokémon whole and left of the crosshair in the open, and for geometry cut open by the
+  lens in a tight place.
+
+`npx tsx scripts/rigstats.ts --approach spear-sanctuary:4 --species tynamo,charmander,tauros,hariyama,wailord --gate`:
+**PASS**, 0 of 11,685 ticks, five bodies, both routes.
+
+| Map (four bodies, both routes) | | Lens within its clearance | Dissolved | Pulled in |
+|---|---|---|---|---|
+| Spear Sanctuary seed 4 (unseen), 9,282 ticks | the first law | 34 ticks | 27.5 % | 65.1 % |
+| | the game's camera | 0 | 29.6 % | 55.9 % |
+| River Gorge seed 1 (seen), 7,410 ticks | the first law | 13 ticks | 11.2 % | 42.6 % |
+| | the game's camera | 0 | 11.5 % | 35.7 % |
+
+The unseen map behaves as the seen one does: no fault that tuning on the seen maps had hidden. It dissolves the
+Pokémon more than River Gorge under either camera (it is a tight map; both are tile maps that were not sized for this
+camera, F100). Frames (1280 × 720, level aim unless named; `docs/tasks/camera-review/`): `holdout-charmander-open.jpg`
+(whole, left of the crosshair, nothing in the middle), `holdout-charmander-wall.jpg` (a wall on the lens's side: the
+side offset comes in and Charmander dissolves; the wall is not cut open), `holdout-tynamo-wall.jpg` (the same spot for
+Tynamo: the lens comes in to its eye and it is all but gone, F121), `holdout-hariyama-down.jpg` (looking 34° down: the
+sprite leans, F134).
+
+### Not done, and why
+
+- **The doorway, corridor and low-room test (step 8).** No generator dimension is recommended or changed here: the
+  clearances stay sized for the far bound, and a test holds that the camera never asks for more. Whether rooms may be
+  smaller for this camera is a map rule, approved separately, and the test belongs with it (ROADMAP F138).
+- **The aim bot's lens** (`scripts/lib/aimbot.ts`, the replay tracks' stand-in for a player's camera) still stands at
+  the far bound. Moving it would move the `-viewsight` and `-3d` replay hashes, a named re-record (F137). All sixteen
+  hashes are as recorded.
+- **Step 6's open checks** (fainting bodies and the gate; the aim marker on a gated enemy) and the airborne preview
+  were not taken up. They do not depend on which camera was chosen.
 
 ## Known, and not yet known
 
@@ -703,10 +842,25 @@ Each is a starting point; the fuller review is step 6's, for the questions still
 - Its start values (90 % kept, 0.15 s, thresholds 6 and 4 m/s) give a trail of about a tenth of a metre that is gone
   in 0.4 s. Alternative tried: 65 % and 0.2 s, the same size of trail but 2 cm still left after 0.4 s.
 - Key U for it: not a default binding.
+- With the owner's decision (2026-11-28): the far bound keeps the names `FRAMING.law.k`, `min`, `max` and
+  `cameraDistance`, and the camera's distance is a `share` of it. Alternative: rewrite `k` to 2.1; refused, since the
+  generator's clearances and the aim bot read the far bound and would have moved (map numbers, replay hashes).
+- The "hold the lens" and "attack frames are not reserved" parts of camera T are the rule itself, not switches: an
+  accepted rule keeps no off path.
+- A per-Pokémon row (`FRAMING.lawOf`) may change `share`, `wide` and `shoulderMax` only, and the rule stops at the far
+  bound whatever a row says. Alternative: no per-Pokémon data until one is needed; refused, since "capable of being
+  data driven" was the owner's condition and F136 already names two candidates.
+- The lab's other cameras, their keys and the follow-through were deleted, not kept behind a parameter. The lab keeps
+  the restart keys, the Pokémon keys, the size ladder and a readout.
+- F130's fix moves a resting lens outward to the first clear point, never inward. Alternative: hold the lens where it
+  was; refused, since a lens held short of a corner it cannot ease past would stay pulled in until the Pokémon moved.
+- The wall exercise and the track measurement gained `--gate` (a lens within its clearance: exit 1), and the track
+  measurement an `--approach habitat:seed` option, used for the final check.
 
 ## Found, not fixed
 
-- F130: the game's rig ends within its lens clearance on one grid sample beside a range rock (ROADMAP).
+- F130: the game's rig ends within its lens clearance on one grid sample beside a range rock (ROADMAP). **Fixed
+  2026-11-28** ("The owner's decision").
 - F125 shows on the terrace start for Charmander (the x-ray's stipple over the body); I2c's.
 - F131: the game's camera and camera B dissolve a Pokémon while it attacks (five of the fifteen ladder bodies).
 - F132: nothing nearer than the side offset can be under the reticle (0.7 to 4.6 m by body).
@@ -714,7 +868,11 @@ Each is a starting point; the fuller review is step 6's, for the questions still
 - F131, again: a hurt frame dissolves five of the seventeen where the ordinary outline is 7° from the crosshair.
 - F134: a sprite is drawn too tall under a raised lens that aims level (Charmander 1.27 × in camera G).
 - F135: the move buttons cover 0 to 23 % of the player's own Pokémon in the closer cameras (the table above).
-- Camera T leaves Eternatus 0.5° from the frame's left edge and Diglett 2.5° (the `wide` room rule was tuned at 50 %).
+- Camera T leaves Eternatus 0.5° from the frame's left edge and Diglett 2.5° (the `wide` room rule was tuned at 50 %):
+  F136.
+- F137: the aim bot's lens still stands at the far bound. F138: whether rooms may be smaller for this camera.
+- On Spear Sanctuary seed 4 the replay tracks' straight-line Hold walker stops against the scenery 58 m from the
+  point (10 m walked in 60 s); the final check used the routed walk instead (`--approach`).
 
 ## Sources
 

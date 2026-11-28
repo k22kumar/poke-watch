@@ -10,7 +10,7 @@ import { RANGE } from '../src/mods';
 import { LOW_HEALTH, NO_FORCE, consoleModel, type ConsoleKeys } from '../src/ui/hudmodel';
 import { HUD_LAB_KEYS, nextReflex } from '../src/ui/hudlab';
 import { reticleSize, reticleSvg } from '../src/ui/reticle';
-import { LAB_CAMERAS, LAB_FOLLOW_KEY, LAB_TUNE } from '../src/ui/camlab';
+import { LAB_KEYS, LAB_SPECIES } from '../src/ui/camlab';
 import { DEFAULT_KEYS } from '../src/input/bindings';
 
 const K: ConsoleKeys = { basic: 'J', moveA: 'K', moveB: 'R', dash: 'Shift', guard: 'E', touch: 'F' };
@@ -135,8 +135,9 @@ test('the lab\'s forced readings change what is shown and never the game', () =>
 
 test('the HUD lab\'s keys are free: no default binding and no camera-lab key uses them', () => {
   const bound = new Set(Object.values(DEFAULT_KEYS).flat());
-  const cam = new Set<string>([...LAB_CAMERAS.map((c) => c.key), LAB_FOLLOW_KEY, 'KeyN', 'KeyH', 'BracketLeft', 'BracketRight', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5',
-    LAB_TUNE.across.less, LAB_TUNE.across.more, LAB_TUNE.under.less, LAB_TUNE.under.more, LAB_TUNE.dist.less, LAB_TUNE.dist.more, LAB_TUNE.guard, LAB_TUNE.reset]);
+  // the camera lab's keys: its restart and ladder keys and one digit per Pokémon (its camera, tuning and
+  // follow-through keys went when the owner made camera T the game's camera, 2026-11-28)
+  const cam = new Set<string>([...Object.values(LAB_KEYS), ...LAB_SPECIES.map((_, i) => `Digit${i + 1}`)]);
   for (const k of Object.values(HUD_LAB_KEYS)) { assert.ok(!bound.has(k), `${k} is a game key`); assert.ok(!cam.has(k), `${k} is a camera-lab key`); }
   assert.equal(new Set(Object.values(HUD_LAB_KEYS)).size, 3);
 });

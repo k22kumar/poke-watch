@@ -36,10 +36,10 @@ import { loadInfo, mapErrorMessage, worldgenFromQuery } from './world/replay';
 import type { InputFrame, SimContext, SimEvent } from './sim/types';
 import { UI } from './ui/ui';
 import { PerfHud } from './ui/perfhud';
-import { CamLab, GAME_CAMERA, applyCamera, type LabStation } from './ui/camlab';
+import { CamLab, type LabStation } from './ui/camlab';
 import { HudLab } from './ui/hudlab';
 import { reticleSize, reticleSvg, type ReticleState } from './ui/reticle';
-import { LabRig } from './render/lab/rig';
+import type { Rig3D } from './render/rig3d';
 import { CHASE_CONFIG, RETICLE_Y, cameraPreset } from './render/camera';
 import { loadSettings, SETTINGS_DEFAULT } from './ui/settings';
 import { cries } from './assets/cries';
@@ -84,8 +84,8 @@ let god = false;
 const perf = { sim: 0, render: 0 };
 // ?perf=1: the dev frame-time overlay (ui/perfhud.ts). Without the query it is never built and frame() skips it
 const perfHud = params.has('perf') ? new PerfHud() : null;
-// the camera lab (?camlab with ?render=three; docs/RENDER3D.md "Camera lab"): the game's 3D rig with one-change
-// switches, its keys and its readout. Experimental; absent without the parameter
+// the camera lab (?camlab with ?render=three; docs/RENDER3D.md "Camera lab"): a readout of the game's camera and
+// keys that restart the exercise as another Pokémon or from another start point. Absent without the parameter
 const camlab = renderEngine === 'three' && params.has('camlab');
 let lab: CamLab | null = null;
 /** mouse look consumed this frame (|dx| + |dy|), for the overlay */
@@ -236,7 +236,6 @@ function resize() {
 
 /** one drawn frame: the page's renderer (its camera and, on the tile renderer, the frame) and the three.js scene */
 function draw(c: SimContext, alpha: number, dt: number, simDt: number) {
-  lab?.feed();
   renderer.render(c, alpha, dt, simDt);
   three?.render(c, alpha, renderer.cam3, dt, renderer.frame3);
 }
@@ -611,30 +610,23 @@ async function boot() {
     const { view, ms, url, world } = await bootThree(canvas, params, (id) => renderer.sheetInfo(id));
     three = view;
     renderer.present = false;
-    // the 3D rig on CL's law (task I2b, render/rig3d.ts) frames the three.js scene; the tile renderer keeps its ChaseRig
-    // the 3D game's camera is camera T (owner, 2026-11-28; ui/camlab.ts GAME_CAMERA): the lab's rig with T's switches
-    // on, with or without the lab's keys and readout. ?cam3=law gives the recorded law (CL) on the plain rig instead
-    const labRig = camlab || params.get('cam3') !== 'law' ? new LabRig() : undefined;
-    if (labRig) applyCamera(labRig, GAME_CAMERA);
-    renderer.useRig3D((c) => world(c).model, labRig);
-    if (labRig && camlab) {
+    // the game's camera (task I2b, render/rig3d.ts; docs/CAMERA.md "The game's camera") frames the three.js scene; the
+    // tile renderer keeps its ChaseRig
+    renderer.useRig3D((c) => world(c).model);
+    if (camlab) {
       lab = new CamLab({
-        rig: labRig, physics: physicsEngine, nav: navEngine,
+        rig: renderer.rig as Rig3D, physics: physicsEngine, nav: navEngine,
         playing: () => !!ctx && !paused && !ui.menuOpen() && ctx.state === 'play',
         species: () => current?.species ?? null,
         body: () => {
           if (!ctx) return null;
           const sp = ctx.player.species, an = anatomyOf(sp, ctx.rules), body = bodyOf(sp, ctx.rules.size);
-          return { cls: body.className, large: body.sizeClassIndex === ctx.rules.size.classes.length - 1, height: an.height, eye: an.eye.up, dist: cameraDistance(an.height) };
+          return { cls: body.className, height: an.height, eye: an.eye.up, far: cameraDistance(an.height) };
         },
-        aspect: () => renderer.width / Math.max(1, renderer.height),
-        motion: () => (ctx ? { kx: ctx.player.kx, kz: ctx.player.kz, vy: ctx.player.vy } : null),
         drawn: () => { const B = ctx ? renderer.subjectBox() : null; return B ? { top: B.screen.top, bottom: B.screen.bottom, fade: B.fade } : null; },
         onRange: () => ctx?.world.map.id === 'range',
         restart: labRestart,
-      }, params.get('camlab') ?? '');
-      // for a capture or the console: pokewatchLab.camera, pokewatchLab.inward(); the rig is pokewatch.renderer.rig (its `use`)
-      (window as any).pokewatchLab = lab;
+      });
     }
     console.info(`[boot] three.js ${url} ready in ${ms.toFixed(1)} ms (${view.backend})`);
     (window as any).pokewatchThree = view;

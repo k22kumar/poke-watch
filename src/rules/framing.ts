@@ -5,14 +5,17 @@
 //
 //   the old renderer   today's framing law, moved here unchanged: src/render/camera.ts CHASE_CONFIG reads these
 //                      fields (back distance from the sprite's drawn height, docs/THIRD_PERSON.md "Composition")
-//   the 3D rig (I2b)   CL's law: the lens at the anatomical eye's height at the neutral pitch, no cap, never above
-//                      the eye (CL-Q4, CL-Q5); its distance D = k × the anatomy table's height inside [min, max]
-//                      (CL-Q8, provisional, ROADMAP F99)
+//   the 3D rig (I2b)   the game's camera (CL's law as the owner amended it on 2026-11-28, the camera review's camera
+//                      T; docs/CAMERA.md "The game's camera"): the lens at the anatomical eye's height for every
+//                      view at or above the neutral pitch, no cap, never above the eye there (CL-Q4, CL-Q5); its
+//                      distance `share` of the far bound k × the anatomy table's height inside [min, max], more for
+//                      a wide silhouette, never past the far bound (CL-Q8; followDistance)
 //   the generator      cameraClearance(rules): the `camera-clearance` ceiling and short side and the tall-dressing
 //                      keep-out (Q7, Q17.5), sized for the Extra Large class (Q7)
 import { defaultRules, type Rules } from './defaults';
 import { maxEyeFraction } from './anatomy';
 import { LENS_PASSES } from './lenspasses';
+import { dcos, dsin } from '../core/detmath';
 
 export const FRAMING = {
   /** the old renderer's law (render/framing.ts backFor): back distance = `boom` × (drawn body height / `ref`) ^ `exp`,
@@ -33,23 +36,54 @@ export const FRAMING = {
   /** the material roles the 3D rig's lens passes through (render/rigworld.ts): props never stop the lens, they dissolve
    *  (owner, 2026-11-18, as the old rig: render/chaseinput.ts) */
   lensPasses: LENS_PASSES,
-  /** CL-Q8: the 3D rig's distance D = `k` × the anatomy table's height, inside [`min`, `max`] m. `max` binds only above
-   *  2.57 m tall (no hero); raising it after G1 is a planned layout change (F99) */
-  law: { k: 3.5, min: 1.8, max: 9.0 },
+  /** The 3D rig's distance (CL-Q8, amended by the owner on 2026-11-28: the camera review's camera T).
+   *  `k`, `min`, `max`: the far bound, `k` × the anatomy table's height inside [`min`, `max`] m (cameraDistance). No
+   *  body's camera is ever farther, and the generator sizes its spaces from `max` (cameraClearance). `max` binds only
+   *  above 2.57 m tall (no hero); raising it after G1 is a planned layout change (F99).
+   *  `share`: the follow distance, as a share of the far bound for the same body (followDistance).
+   *  `wide`: room for a wide silhouette: the camera comes no closer than this × the outline's full drawn width.
+   *  `shoulderMax`: the side offset is at most this share of the follow distance (the old renderer's is
+   *  FRAMING.shoulderMax) */
+  law: { k: 3.5, min: 1.8, max: 9.0, share: 0.6, wide: 0.9, shoulderMax: 0.75 },
+  /** One Pokémon's own numbers, where the one rule does not frame it well: species id → the fields of `law` that
+   *  differ (lawFor). Empty: the rule frames every body from its own height, eye and drawn outline. A row can never
+   *  ask for more room than the maps are sized for: followDistance stops at the far bound */
+  lawOf: {} as Record<string, Partial<LawShape>>,
   /** CL-Q4, CL-Q5: the view band, a presentation rule only, used by clampToBand alone (the live law puts the lens at
    *  the eye, lensHeight). `floor` is applied as min(floor, eye), so a lens is never lifted above its eye */
   band: { floor: 0.6, cap: 1.35 },
 };
 export type Framing = typeof FRAMING;
 
-/** CL-Q8: the 3D rig's back distance for a body `height` m tall (the anatomy table's height) */
+/** the part of the 3D rig's law that shapes the framing inside the far bound (FRAMING.law; FRAMING.lawOf per Pokémon) */
+export interface LawShape { share: number; wide: number; shoulderMax: number }
+
+/** the law's shape for a Pokémon: FRAMING.law, with that species' own row of FRAMING.lawOf over it when it has one */
+export function lawFor(species?: string, F: Framing = FRAMING): LawShape {
+  const own = species === undefined ? undefined : F.lawOf[species];
+  return own ? { share: F.law.share, wide: F.law.wide, shoulderMax: F.law.shoulderMax, ...own } : F.law;
+}
+
+/** CL-Q8: the far bound of the 3D rig's back distance for a body `height` m tall (the anatomy table's height). The
+ *  rig follows at followDistance, never past this; the generator's spaces are sized for it */
 export function cameraDistance(height: number, F: Framing = FRAMING): number {
   const d = F.law.k * height;
   return d < F.law.min ? F.law.min : d > F.law.max ? F.law.max : d;
 }
 
-/** CL-Q4, CL-Q5: the lens height over the feet at the neutral pitch for an eye `eye` m up: the eye itself (no cap, and
- *  the floor min(0.60, eye) never lifts it). Looking down, the rig orbits up from here (I2b) */
+/** The 3D rig's follow distance (CL-Q8 as amended, owner 2026-11-28) for a body `height` m tall whose ordinary drawn
+ *  outline (idle and walk frames) reaches `left` and `right` m from its centre: `share` of the far bound; farther for a
+ *  wide silhouette (no closer than `wide` × its full width, and no closer than lets its right edge stand the
+ *  keep-out's `side` left of the crosshair with the side offset inside `shoulderMax`); never past the far bound */
+export function followDistance(height: number, left: number, right: number, L: LawShape = FRAMING.law, F: Framing = FRAMING): number {
+  const far = cameraDistance(height, F), R = F.reticle, D2R = Math.PI / 180, side = R.side * D2R;
+  const fit = right / Math.max(1e-3, L.shoulderMax - (dcos(R.below * D2R) * dsin(side)) / dcos(side));
+  return Math.min(far, Math.max(far * L.share, L.wide * (left + right), fit));
+}
+
+/** CL-Q4, CL-Q5: the lens height over the feet for an eye `eye` m up, at the neutral pitch and for every view above
+ *  it (owner, 2026-11-28: aiming level does not lower the lens): the eye itself (no cap, and the floor min(0.60, eye)
+ *  never lifts it). Looking down, the rig orbits up from here (I2b) */
 export function lensHeight(eye: number): number {
   return eye;
 }

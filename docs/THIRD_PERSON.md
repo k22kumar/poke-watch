@@ -184,8 +184,8 @@ composition, not from its code.
 - **The 3D camera (CL, 2026-11-25).** This section describes the old renderer's rig, which stays as it is. Its framing
   inputs (`frame`, `reticle`, `shoulderMax`, `elevation`, the neutral pitch, the lens and deck clearances) now live in
   the single framing source, `src/rules/framing.ts` (WORLDGEN3D Q7c), and `CHASE_CONFIG` reads them unchanged. The 3D
-  rig's law is different (the lens at the anatomical eye's height, D = 3.5 × the anatomy table's height inside
-  1.8–9.0 m, an information gate against camera peek): docs/CAMERA.md "Direction for the 3D camera", and I2b builds it.
+  rig's law is different (the lens at the anatomical eye's height, 60 % of 3.5 × the anatomy table's height back, an
+  information gate against camera peek): docs/CAMERA.md "The game's camera" (CL's law as amended on 2026-11-28).
 - **Aim = camera.** The crosshair ray (`InputFrame.aim`, `aimRayOf(view)`) is the sample's lens and axis. The sim
   traces it for the direct shots (bolt, orb) and beams: they leave the body's muzzle (class
   height × 0.6 above the feet, ahead by the footprint) toward what the crosshair is on, in 3D, with no magnetism or lead,

@@ -32,6 +32,7 @@ import { bearingOf, cameraPreset, CHASE_CONFIG, ChaseRig, chaseAim, lookPitchRan
 import type { ThreeCamera, ThreeFrame, ThreeSheet } from './threehost';
 import { chaseFrameFor, chaseSubject } from './chaseinput';
 import { Rig3D } from './rig3d';
+import { lawFor } from '../rules/framing';
 import { InfoGate } from './gate';
 import { rigWorldFor, type RigWorld } from './rigworld';
 import { anatomyOf } from '../rules/anatomy';
@@ -230,11 +231,10 @@ export class Renderer {
    *  projections and the HUD hooks still run here every frame; nothing is drawn on this canvas and no tile stage is
    *  built. True (the default) leaves this renderer exactly as it was */
   present = true;
-  /** ?render=three (task I2b): the chase camera becomes the 3D rig on CL's law (render/rig3d.ts), reading the world
+  /** ?render=three (task I2b): the chase camera becomes the game's 3D rig (render/rig3d.ts), reading the world
    *  through the sim's seam and the map's model (`modelOf`); the old ChaseRig stays the tile renderer's */
-  useRig3D(modelOf: (ctx: SimContext) => WorldModel, rig: Rig3D = new Rig3D()) {
-    // `rig`: the camera lab passes its own (render/lab/rig.ts, ?camlab); the game's is CL's law
-    const old = this.rig, r = rig;
+  useRig3D(modelOf: (ctx: SimContext) => WorldModel) {
+    const old = this.rig, r = new Rig3D();
     r.yaw = old.yaw; r.userPitch = old.userPitch;
     this.rig = r; this.modelOf = modelOf; this.rigWorld = null; this.gate = new InfoGate();
   }
@@ -678,10 +678,11 @@ export class Renderer {
       // (the rig frames the sprite as it is drawn: its measured outline, render/framing.ts)
       const outline = this.sheets.get(P.species.id)?.outline;
       if (rig instanceof Rig3D) {
-        // the 3D rig: CL's law from the anatomy table, the world through the sim's seam (render/rig3d.ts)
+        // the 3D rig: the law from the anatomy table, the sprite's outline and the framing source (a Pokémon's own
+        // row, when it has one), the world through the sim's seam (render/rig3d.ts)
         const an = anatomyOf(P.species, ctx.rules), model = this.modelOf?.(ctx);
         this.rigWorld = model ? rigWorldFor(ctx, model, this.rigWorld) : null;
-        rig.update({ dt, x: px, y: cy, z: pz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: outline ?? classOutline(chaseSubject(ctx).visual), lookYaw: 0, lookPitch: 0, probe: this.rigWorld }, { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
+        rig.update({ dt, x: px, y: cy, z: pz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: outline ?? classOutline(chaseSubject(ctx).visual), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe: this.rigWorld }, { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
       } else rig.update(chaseFrameFor(ctx, { dt, x: px, y: cy, z: pz, lookPitch: 0, outline }), { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
       // the drawn sprite's height (idle frame x the species' visible-size scale), for the off-frame cue's points
       const pSet = this.sheets.get(P.species.id), f0 = pSet?.art.clips.idle?.frames[0]?.[0];

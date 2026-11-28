@@ -1175,6 +1175,10 @@ grilling and recorded under "Open items"):
   rises by D × (sin 40° − sin 14°) at 40°; the CL-Q7 gate keeps it from showing gated things. The 1.35 m cap stays only as a value in the
   clamp function's own test. *(A first answer that clamped the sim's sight origin to the band was withdrawn by the
   owner the same day, since it reversed Q15c and CL-Q3.)*
+  - *Amended (owner, 2026-11-28, after playing the camera review's comparisons; docs/CAMERA.md "The game's
+    camera"):* aiming level or up does not lower the lens. It is at the eye's height for every view at or above the
+    neutral pitch, and rises looking down as stated here. The lens is never higher than this answer put it, so the
+    generator's ceiling figure stands.
   - Numbers for the generator, on the draft eye fractions of sim height by shape (humanoid 0.90; upright, squiggle
     0.85; quadruped, wings, armor 0.80; bug-wings 0.75; legs, heads 0.70; ball, blob, arms, fish, tentacles 0.60;
     awaiting the owner): tallest eye 3.12 m (Celesteela), tallest hero eye 2.06 m (Hariyama). The `camera-clearance`
@@ -1260,6 +1264,11 @@ grilling and recorded under "Open items"):
     above 2.57 m tall, which is no hero (the tallest, Hariyama, 2.29 m, D 8.02 m). Giants above 2.57 m frame at
     9.0 m and rely on pull-in and fade (I2b). If a body taller than 2.57 m becomes a hero, its framing is judged at a
     playtest, and raising the max is a planned layout change, not a tuning tweak (ROADMAP F99).
+  - *Amended (owner, 2026-11-28; docs/CAMERA.md "The game's camera"):* D as stated here is the **far bound**. The
+    camera follows at 60 % of it (`FRAMING.law.share`); a wide sprite is held farther back (`wide` 0.9 × its drawn
+    width; its right edge clear of the crosshair with the side offset inside `shoulderMax` 0.75); never past the far
+    bound. The generator's short side and keep-out stay sized from the far bound's max (9.0 m): no clearance moved.
+    Sizing them for the closer camera is a map rule, approved separately (ROADMAP F138).
   - Excluded: authored boss bodies (`SpeciesDef.scale`: Sudowoodo eye 3.72 m, above the 3.70 m clear height; Articuno and Houndoom 3.60 m; Magcargo 2.87 m) are excluded from the eye bound and from the anatomy lint: no mode uses a boss role today. If one returns on generated maps, or such a body becomes a partner, the bound and the clear height are a planned layout change (ROADMAP F99).
   - **Generator numbers** (camera clearance sized for the Extra Large class, Q7): the `camera-clearance` ceiling is
     the tallest eye + 0.45 m deck clearance (3.66 m for a giant at the cap with the largest fraction, 3.57 m for the
@@ -2103,6 +2112,7 @@ owner's claude.ai project, not in the repo.
 **Numbers that wait for the camera task (CL; this heading read "I2b" before answer D).**
 
 - *Settled by CL (2026-11-25, CL-Q8):* the camera distance D = 3.5 × the anatomy table's height inside 1.8–9.0 m.
+  *(Amended 2026-11-28: that is the far bound; the camera follows at 60 % of it. The clearances here are unchanged.)*
   `cameraClearance(rules)` in the framing source gives the `camera-clearance` ceiling 3.66 m (the tallest eye the
   rules allow, 3.21 m, + 0.45 m deck clearance; inside the 3.70 m clear height), the short side 10.18 m (D max +
   footprint radius 0.88 + lens clearance 0.30) and the tall-dressing keep-out 9.30 m (D max + 0.30). They replace

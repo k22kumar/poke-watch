@@ -223,24 +223,33 @@ These numbers bind the shipped profile; dev-only experiment layers are exempt (Q
 
 ## The 3D rig (I2b)
 
-`src/render/rig3d.ts` (pure, Node-tested: `tests/rig3d.test.ts`) frames the scene on CL's law (docs/CAMERA.md
-"Direction for the 3D camera"; WORLDGEN3D CL-Q4, CL-Q5, CL-Q8, CL-Q9). The page renderer swaps to it when the scene
+`src/render/rig3d.ts` (pure, Node-tested: `tests/rig3d.test.ts`, `tests/rig3d-aim.test.ts`) frames the scene with the
+game's camera (docs/CAMERA.md "The game's camera": CL's law, WORLDGEN3D CL-Q4, CL-Q5, CL-Q8, CL-Q9, with CL-Q4 and
+CL-Q8 amended by the owner on 2026-11-28 after the camera review). The page renderer swaps to it when the scene
 boots (`Renderer.useRig3D`); the tile renderer keeps `ChaseRig`. It writes the same `ViewSample`, so the crosshair ray,
 the aim and the HUD read it unchanged.
 
 - **Origin:** the anatomy table's eye on the body's axis (`anatomyOf(...).eye.up`), pulled down under an overhang.
-- **Lens:** at the neutral pitch, at the eye's height (no cap; the floor min(0.60, eye) never lifts it). The arm is
-  D = `cameraDistance(height)` back at today's orbit (`boomElevation`: 14° at the neutral pitch, 40° at the cap, the
-  overhead rise past it), measured from the hand: lens = hand + A, A = −forward × D cos e + up × D (sin e − sin 14°), so
-  looking down the lens rises by D (sin e − sin 14°) (CL-Q4).
-- **Shoulder:** today's rule (`render/framing.ts shoulderFor`, factored out of `idealArm` unchanged): the sprite
-  outline's corner `reticle.side` (7°) left of the crosshair at the law's distance, at most 0.6 D (CL-Q7: "the shoulder
-  offset and the orbit stay as today").
+- **Law:** `rigLaw(outline, height, law)`: one pure function for every body. Its numbers are `FRAMING.law` in
+  `src/rules/framing.ts` (`k` 3.5, `min` 1.8, `max` 9.0: the far bound; `share` 0.6; `wide` 0.9; `shoulderMax` 0.75).
+  A Pokémon's own row of `FRAMING.lawOf` (empty today) reaches the rig as the frame's `law` (`lawFor(species)`).
+- **Lens:** at the eye's height for every view at or above the neutral pitch (no cap; the floor min(0.60, eye) never
+  lifts it): aiming level does not lower it. The arm is D = `followDistance(height, left, right)` back at today's
+  orbit (`boomElevation`: 14° at the neutral pitch, 40° at the cap, the overhead rise past it), measured from the
+  hand: lens = hand + A, A = −forward × D cos e + up × D max(0, sin e − sin 14°), so looking down the lens rises by
+  D (sin e − sin 14°) (CL-Q4). D is 60 % of the far bound (`cameraDistance`), no closer than 0.9 × the outline's full
+  width, never past the far bound.
+- **Shoulder:** `render/framing.ts shoulderFor` on the ordinary outline (idle and walk frames; the attack, shoot and
+  hurt frames are not reserved, F131): its right edge `reticle.side` (7°) left of the crosshair at D, the offset at
+  most 0.75 D.
+- **Lock:** the lens is locked to the body. No lag, no follow-through (owner, 2026-11-28).
 - **Pull-in:** the shoulder, then the arm, comes in to what the world leaves free (`render/rigworld.ts`): terrain, walls,
   deck undersides, liquid surfaces and the map edge stop it; props never do (`src/rules/lenspasses.ts`: cover, foliage,
   trunk; owner 2026-11-18). Coming in, the lens moves at most `RIG3D.in` (15 m/s) along the arm and hops only where its
-  own point would clip; it goes back out over 0.45 s after 0.25 s of room (today's boomTime). Coming all the way in, the
-  lens ends at the eye: it never shows more than the sight origin.
+  own point would clip; it goes back out over 0.45 s after 0.25 s of room (today's boomTime). Held in or on its way
+  out, a lens whose point is within the clearance of a solid beside the arm goes on out to the first clear point
+  (`RIG3D.outStep`, `outSteps`; F130, fixed 2026-11-28). Coming all the way in, the lens ends at the eye: it never
+  shows more than the sight origin.
 - **The clip test** is what the clearance protects: the slice of the view between the lens and its near plane, five
   rays from the lens to the near plane's centre and corners (a 16:9 frame with margin). The near plane is
   `FRAMING.lensClear` (0.30 m), down to half the eye's height for a low eye, never under 0.10 m (`RIG3D.nearFrac`,
@@ -250,68 +259,43 @@ the aim and the HUD read it unchanged.
 - **Stairs:** today's render-only stair smoothing (CHASE_CONFIG.step); the eye and every sim query ride the feet 1:1.
 
 **Measured** (`npx tsx scripts/rigstats.ts [filter] [--species id]`: the rig rides each replay track, looking along the
-track's crosshair heading; this machine, 2026-11-27). Fade share while moving / stationary, pull-in share, hops (the arm
-in use changing by over 1 m in a tick) over 3,601 ticks:
+track's crosshair heading; this machine, 2026-11-28, the game's camera). Fade share while moving / stationary, pull-in
+share, hops (the arm in use changing by over 1 m in a tick), and the ticks the lens rests within its clearance of a
+solid, over 3,601 ticks. In brackets: the first law (D = 3.5 × height), measured 2026-11-27.
 
-| Track (3D stack: both flags) | Body (eye) | Fade moving | Fade stationary | Pulled in | Hops |
-|---|---|---|---|---|---|
-| range-charmander-3d | Charmander (0.81 m) | 0.0 % | 0.0 % | 19.0 % | 3 |
-| range-charmander-3d | Tynamo (0.33 m) | 2.2 % | 0.0 % | 7.7 % | 1 |
-| range-charmander-3d | Hariyama (2.06 m) | 4.0 % | 0.0 % | 18.0 % | 3 |
-| gorge-hold-3d | Tauros (1.33 m) | 3.8 % | 3.0 % | 97.3 % | 29 |
-| gorge-hold-3d | Tynamo (0.33 m) | 56.8 % | 24.2 % | 96.7 % | 9 |
-| gorge-hold-3d | Hariyama (2.06 m) | 0.0 % | 0.0 % | 10.1 % | 2 |
+| Track (3D stack: both flags) | Body (eye) | Fade moving | Fade stationary | Pulled in | Hops | Within the clearance |
+|---|---|---|---|---|---|---|
+| range-charmander-3d | Charmander (0.81 m) | 1.2 % (0.0) | 0.0 % (0.0) | 14.9 % (19.0) | 1 (3) | 0 |
+| range-charmander-3d | Tynamo (0.33 m) | 2.6 % (2.2) | 0.0 % (0.0) | 4.8 % (7.7) | 0 (1) | 0 |
+| range-charmander-3d | Hariyama (2.06 m) | 3.2 % (4.0) | 0.0 % (0.0) | 17.4 % (18.0) | 2 (3) | 0 |
+| gorge-hold-3d | Tauros (1.33 m) | 5.1 % (3.8) | 3.4 % (3.0) | 93.3 % (97.3) | 22 (29) | 0 |
+| gorge-hold-3d | Tynamo (0.33 m) | 63.5 % (56.8) | 37.1 % (24.2) | 97.1 % (96.7) | 4 (9) | 0 |
+| gorge-hold-3d | Hariyama (2.06 m) | 0.0 % (0.0) | 0.0 % (0.0) | 9.3 % (10.1) | 1 (2) | 0 |
+
+All sixteen replay tracks: the lens rests within its clearance on 0 of 57,616 ticks (the first law, before F130's
+fix: 2 on each River Gorge and Cinder Crater track, 35 on Shoal Grotto). `--gate` exits 1 on any.
 
 CL-Q9's line is 5.5 % fading while moving; its report on the 3D range waits for G1b and moves to X1a (F100). On the
-adapter's River Gorge the lowest eye fades over half the time it moves (ROADMAP F121). The probe costs 13–36 µs a frame
-in Node (13–32 rays).
+adapter's River Gorge the lowest eye fades over half the time it moves (ROADMAP F121). The probe costs 15–31 µs a frame
+in Node on the 3D stack (17–29 rays; 2–5 µs on tiles).
 
-## Camera lab (task CR, experimental)
+## Camera lab (task CR)
 
-**The 3D game starts in the lab's camera T** (owner, 2026-11-28; `src/ui/camlab.ts GAME_CAMERA`): `src/main.ts` puts
-the lab's rig with T's switches on whenever the three.js scene draws the game, with no keys and no readout unless
-`?camlab` is given. `?cam3=law` gives the recorded law (CL) on the plain `Rig3D`. The recorded rules are not amended
-by this (docs/tasks/camera-review.md "Camera T is the 3D game's camera").
+`?camlab` with `?render=three` adds `src/ui/camlab.ts`: a readout of the game's camera and keys that restart the same
+exercise as another Pokémon or from another start point. It changes nothing about the camera, and without the parameter
+nothing of it runs. The cameras it once compared, their tuning keys and the follow-through are gone: the owner chose one
+(2026-11-28) and it is the game's camera ("The 3D rig" above; the record is docs/tasks/camera-review.md).
 
-`?camlab` with `?render=three` swaps the game's rig for `src/render/lab/rig.ts LabRig`, which extends `Rig3D` through
-two seams (`Rig3D.armFor`, `Rig3D.law`) and is equal to it frame for frame with its switches off (`tests/riglab.test.ts`).
-`src/ui/camlab.ts` adds the keys and a readout. Without the parameter nothing of it runs. Nothing in the lab is a
-recorded camera rule: the record, the owner's sequence and what each comparison holds constant are in
-docs/tasks/camera-review.md.
-
-- **Cameras** (`LAB_CAMERAS`, one key each, switched in place, eased over the rig's settle time): `Z` A, the game's
-  rig; `B` camera B (`LabRig.holdLens`: the lens stays at the eye's height when the view is above the neutral pitch;
-  everything else is CL's law); `C` B close and `X` B closest (`LabRig.close`, a `LabFraming`: 70 % and 50 % of B's
-  distance, the body's widest frame with its attack frames 9° left of the crosshair, room for a wide silhouette, B's
-  lens height and field of view); `T` B closest beside (a `LabFraming` at 60 %: the game's shoulder rule on the ordinary
-  outline, 7° left, no attack-frame allowance: as far inward as a whole body stands beside a clear crosshair); `G` B
-  closest revised (`LabRig.inward`, a `LabInward`: 60 %, the body's centre 37.5 % across the screen at level aim; a
-  sprite that would then be inside the keep-out is lowered: the arm turns about a pivot on its drawn top, as the old
-  rig's did, so its top is 3° under the crosshair). `?camlab=b|c|x|t|g` starts in one.
-- **Tuning keys, camera G only** (`LAB_TUNE`, `tuneInward`; the values are the lab's copy, the camera's own are the
-  reset): `,` `.` the centre left and right (1 % of the width, 15 to 48 %); `;` `'` the Pokémon higher and lower (not
-  lowered, then its top 3° to 14° under the crosshair at level aim; the lens holds still for aim above that − 3° down);
-  `-` `=` closer and farther (5 %, 40 to 100 % of B's); `\` the crop limit (the camera backs off until at most 10 % of
-  the sprite, 15 % for the largest size class, is off the bottom of the screen); `/` reset.
-- **Follow-through** (`LabRig.follow`, a `LabFollow`; key `U`, off to start, any camera): after a take-off, a hard
-  landing or a shove the lens trails its locked place by about 0.1 m and closes on it in 0.4 s; walking, strafing and a
-  dash start nothing; the view's direction, the distance and the side offset are never touched. The trail is added to
-  the arm, so the rig's sweep keeps it out of solids. It reads `LabRig.motion`, which the lab feeds from the sim before
-  each frame (`Player.kx`, `kz`, `vy`).
 - **Keys:** `N` restarts the exercise (the same run and seed, the Pokémon at the start point); `H` the next start
-  point (`LAB_STATIONS`: the range's spawn, its 2 m terrace edge, and a rock with the patrol target walking past it); `1` to `5` Tynamo, Charmander, Hariyama, Diglett,
-  Azurill; `[` `]` down and up the size ladder (`LAB_LADDER`: seventeen bodies, every size class, 0.55 to 3.55 m, with
-  the unusual shapes and the extremes).
-- **Readout:** the camera, the lens height over the feet, the distance and its share of B's (and why, when a body is
-  held farther), the view pitch; for G the centre's place across the screen, its setting, and what the rule did; for
-  every camera but A how much of the sprite as drawn is off the bottom of the screen and whether the game is
-  dissolving it; the Pokémon with its class, height and eye, the start point, the active physics and navigation engines.
-- **Measured:** `npx tsx scripts/camlab.ts [--species a,b] [--physics rapier]` (each camera through one scripted
-  exercise beside the range's terrace wall: clipping, shifts, pull-in, fade); `tests/riglab.test.ts` (the baseline is
-  the game's rig; what each switch changes; every camera locked to the body through a jump, a landing and a shove) and
-  `tests/riglab-aim.test.ts` (the crosshair on a target is a hit, in every camera and both launch modes).
-  `window.pokewatchLab.camera` and `.inward()` are the camera and G's values in use; the rig is
-  `pokewatch.renderer.rig` (`use`: what G's rule did for the body framed).
+  point (`LAB_STATIONS`: the range's spawn, its 2 m terrace edge, and a rock with the patrol target walking past it);
+  `1` to `5` Tynamo, Charmander, Hariyama, Diglett, Azurill; `[` `]` down and up the size ladder (`LAB_LADDER`:
+  seventeen bodies, every size class, 0.55 to 3.55 m, with the unusual shapes and the extremes).
+- **Readout:** the lens height over the feet, the distance and its share of the body's far bound (over 60 %: a wide
+  body), whether the arm is pulled in, the view pitch; how much of the sprite as drawn is off the bottom of the screen
+  and whether the game is dissolving it; the Pokémon with its class, height and eye, the start point, the active
+  physics and navigation engines.
+- **Measured:** `npx tsx scripts/camlab.ts` (the wall exercise) and `scripts/rigstats.ts` ("Measuring" below);
+  `tests/camlab.test.ts` (the ladder and the keys).
 
 ## Actors and effects (I2b)
 
@@ -359,7 +343,7 @@ crowd fills more of the frame). Bytes: `dist/index.html` 2,058,643 B (`main` 2,0
 ## Dev parameters
 
 With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend), `profile=lowpoly`, `tod=<hour>`,
-`shadow=0`, `perf=1` (the overlay and GPU timestamps), `lamps=0` (no lamp channel). `cam3=law`: the recorded camera law instead of camera T. `camlab` (or `camlab=b`): the camera lab
+`shadow=0`, `perf=1` (the overlay and GPU timestamps), `lamps=0` (no lamp channel). `camlab`: the camera lab
 ("Camera lab" above). The dev experiment layer (Q18.4a):
 `ink=<w>`, `inkshare=<every role's share>`, `edge=<l>`, `bloom=<s>`, `bloomres=<fraction>`, `facet=<t>`, `vgrad=<v>`,
 `strata=<s>`, `bands=<n>`, `soft=<band edge softness, default 0.15>`, `key=<key share at the fixed hour>`,
@@ -380,7 +364,10 @@ With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 back
 - `node tools/three-actors.mjs <build>/index.html <out> [--backend webgpu|webgl] [--query 'k=v'] [filter]`: I2b's
   seeded scenes (idle, a fight, a crowd, looking down and up, Tynamo, Hariyama, a turn), each a capture with the scene's
   counts and the rig's numbers.
-- `npx tsx scripts/rigstats.ts [filter] [--species id]`: the 3D rig's pull-in and fade on the replay tracks.
+- `npx tsx scripts/rigstats.ts [filter] [--species id] [--approach habitat:seed] [--gate]`: the 3D rig's pull-in,
+  fade and lens clearance on the replay tracks, or on the walk to a habitat's Hold point.
+- `npx tsx scripts/camlab.ts [--species a,b|ladder] [--physics rapier] [--gate]`: the rig through one scripted
+  exercise beside the range's terrace wall (clipping, shifts, pull-in, fade).
 - `tools/s2perf.mjs` also prints the information gate's time per frame (`gateMs`).
 - Build privately for any of them: `node scripts/build.mjs --out <dir>`.
 

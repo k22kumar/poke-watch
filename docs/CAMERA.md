@@ -1,10 +1,50 @@
 # Camera comparison
 
+## The game's camera (owner, 2026-11-28)
+
+The camera of the 3D game. The owner chose it by play in the camera review (docs/tasks/camera-review.md, where it is
+"camera T") and made it permanent on 2026-11-28: "I want this to be our game's camera system permanently", as long as
+it is adaptive, universal and able to be driven by data. It is CL's law (the next section) with CL-Q4 and CL-Q8
+amended. The code is `src/render/rig3d.ts`; the tests are `tests/rig3d.test.ts` and `tests/rig3d-aim.test.ts`.
+
+**One rule frames every Pokémon, from data.** No Pokémon is tuned in code.
+
+| What the rule reads | Where it comes from |
+|---|---|
+| The body's height and the height of its eye | the anatomy table (`src/rules/anatomy.ts`) |
+| The sprite's outline as drawn (its idle and walk frames) | measured from its art when it loads; an outline by size class while there is none |
+| The rule's numbers | `FRAMING.law` in `src/rules/framing.ts` |
+| One Pokémon's own numbers, where the rule frames it badly | a row of `FRAMING.lawOf` (species id → `share`, `wide`, `shoulderMax`). No row today |
+
+**The rule.**
+
+- **Lens height.** At the height of the Pokémon's eye for every view at or above the no-input pitch (11° down).
+  Aiming level or up does not lower the lens (this amends CL-Q4). Looking further down, the lens rises as before. No
+  cap, and never above the eye there.
+- **Distance.** 60 % (`share`) of the far bound. The far bound is 3.5 × the body's height inside 1.8–9.0 m (CL-Q8 as
+  first recorded). A wide sprite is held farther back: no closer than 0.9 × (`wide`) its full drawn width, and no
+  closer than lets its right edge clear the crosshair. Never past the far bound.
+- **Side offset.** The ordinary outline's right edge stands 7° left of the crosshair. The offset is at most 0.75 ×
+  (`shoulderMax`) the distance. Attack, shoot and hurt frames are not reserved: one that reaches into the 7° dissolves
+  while it lasts (ROADMAP F131).
+- **Lock.** The lens is locked to the Pokémon. No lag and no follow-through (owner, 2026-11-28: "I don't want
+  follow-through").
+- **As CL set it:** the field of view, the no-input pitch, the orbit when looking down, the pull-in around walls, the
+  fade, the stair smoothing, the information gate, the sight origin.
+
+**Maps.** The generator's clearances did not move. They are sized for the far bound, and this camera never asks for
+more: its distance, side offset, reach and lens height are inside the first law's for every species at eleven view
+pitches (`tests/rig3d.test.ts`), and a row of `FRAMING.lawOf` cannot pass the far bound either. Whether rooms may now
+be smaller is a map rule for G1a, approved separately (ROADMAP F138).
+
+**Known costs** (measured; docs/tasks/camera-review.md): a Tiny Pokémon dissolves a little more often in tight places
+(F121); a very wide sprite stands close to the frame's left edge (F136); nothing nearer than the side offset can be
+under the crosshair (F132).
+
 ## Direction for the 3D camera (owner, 2026-11-25)
 
-> **Which camera the 3D game starts in (2026-11-28).** The owner chose the camera lab's camera T, and the 3D game now
-> starts in it (docs/tasks/camera-review.md "Camera T is the 3D game's camera"). The rules below are the recorded law
-> and are not amended yet: that is the camera review's step 9. `?cam3=law` shows the game with them.
+> Amended on 2026-11-28 in two places, marked below: the lens height when aiming level (CL-Q4) and the distance
+> (CL-Q8). "The game's camera" above is the rule as it stands.
 
 Recorded in the CL grilling (task CL, "Camera law"); the full text is docs/WORLDGEN3D.md Q15c, which amends Q15b and
 Q15(g). For the camera:
@@ -27,9 +67,10 @@ What CL settled (2026-11-25; answers CL-Q2 to CL-Q13 and their measurements are 
   and down under an overhang (CL-Q3, CL-Q6).
 - **Lens height.** At the neutral pitch the lens is at the eye's height, with no cap; the floor is min(0.60, eye), so
   the lens is never above the eye. The band (0.60 / 1.35 m) stays only as rules values in its clamp function's test
-  (CL-Q4, CL-Q5).
+  (CL-Q4, CL-Q5). *Amended 2026-11-28: the lens also stays at the eye's height for every view above the neutral pitch.*
 - **Distance.** D = 3.5 × the anatomy table's height inside 1.8–9.0 m, in the single framing source in `src/rules`
-  (CL-Q8). Giants above 2.57 m frame at 9.0 m and lean on pull-in and fade. The generator reads the same source:
+  (CL-Q8). *Amended 2026-11-28: this is the far bound; the camera follows at 60 % of it, more for a wide sprite.*
+  Giants above 2.57 m have a far bound of 9.0 m and lean on pull-in and fade. The generator reads the same source:
   `camera-clearance` ceiling 3.66 m, short side 10.18 m, tall-dressing keep-out 9.30 m.
 - **Camera peek.** The shoulder offset and the orbit stay as today; an information gate draws enemy bodies and the
   signals declared "hidden by the world" only when the player's eye sees them (`eyeSees`, two thin rays, top and
