@@ -15,6 +15,7 @@ and how to test it.
 - `docs/tasks/hud-redesign/img/sheet-concepts.jpg`: today's HUD and the four concepts side by side.
 - `docs/tasks/hud-redesign/img/sheet-recommended.jpg`: the recommended layout on small, wide, tall and giant Pokémon.
 - `docs/tasks/hud-redesign/img/sheet-conflicts.jpg`: where the other layouts collide with the Pokémon.
+- `docs/tasks/hud-redesign/console.html`: round 2, layout 2 refined after the owner's notes (see "Round 2" below).
 
 How sure each statement is, marked through the file:
 
@@ -352,6 +353,103 @@ Kept apart from layout on purpose: every layout above can wear any style.
 - **[recommend]** Type colour is an accent on a tile or a badge on the start card, never a state.
 - **[test]** Whether the fight HUD should use the pixel font of the menus. Pixel letters under 2 units are hard to read
   at the edge of vision; the mockups use a plain face for that reason.
+
+## Round 2: the right console, refined (owner's notes, 2026-11-28)
+
+The owner chose layout 2 to refine and gave notes: keep health, Reflex and the combat abilities as a compact group
+inset from the bottom-right edge, with a clear view of the reticle, nearby enemies and the ground ahead; health easy
+to read at a glance; larger Reflex pips, labelled, showing that Guard and Dash share them; each move's icon or short
+name visible during a cooldown with the countdown beside it, and ready, recovering and unavailable told apart by more
+than colour; a stable place for the Signature, its charge as "64%"; Evolve as a prompt when it is possible; a small
+shape change of the reticle for a shot blocked by cover; two views at gameplay size, the Range frame and a crowded Hold
+scene; and a player must be able to check whether Guard or a move is ready while still seeing an enemy wind up.
+
+A mockup only. The game's code was read, not changed.
+
+**Look at it:** `docs/tasks/hud-redesign/console.html` (both views, the states, the corner-of-the-eye check), or the
+exports at 1920 × 1080, the size of a 1080p screen:
+
+- `docs/tasks/hud-redesign/img/console-range.jpg`: the Range frame of the first comparison.
+- `docs/tasks/hud-redesign/img/console-hold.jpg`: a Hold fight on the pad.
+- `docs/tasks/hud-redesign/img/console-periph.jpg`: the same moment as the corner of the eye has it.
+- `docs/tasks/hud-redesign/img/console-states.jpg`: every state, enlarged.
+
+![The refined console on the Range frame](hud-redesign/img/console-range.jpg)
+
+![The refined console in a Hold fight](hud-redesign/img/console-hold.jpg)
+
+### What changed from the first drawing of layout 2
+
+| Part | Before | Now |
+|---|---|---|
+| Place | bottom edge, from the centre line to the right | one block, 3 units in from the right and bottom edges; "survive" (Reflex, health) above, "act" (the kit) below |
+| Health | numeral and bar on one line | a 4.3-unit numeral with its maximum, an eight-segment bar under it. Low: red, and a tag on the numeral, a "!" and a double edge on the bar |
+| Reflex | two small pips and "Shift · E" | its own block, labelled REFLEX with "1 of 2"; two pips 7.6 × 2.3 units; one bracket joins both pips to one line, "Shift Dash or E Guard", so neither key reads as owning a pip |
+| Ability tile | the countdown replaced the move's mark | the mark and the name stay in every state; the seconds sit beside the mark |
+| Ready | bright edge | the whole face is light, the edge thick, a notch in the corner |
+| Recovering | dim | a dark face whose edge sweeps round as it comes back |
+| Unavailable | faint | a dashed edge, a bar struck across the face, a hollow key |
+| Signature | a ring with "64" at the row's end | always the first place of the row, round, a ring and "64%"; full: a light face and READY. A kit without one draws nothing there, and the other tiles do not move (the block is anchored on its right) |
+| Evolve | a locked tile | a prompt above the block, only while the mode has evolution and the Pokémon can evolve now |
+| Reticle | not drawn | a ring and a dot; blocked by cover, the ring opens into four corners and a bar crosses it |
+
+One grammar runs through it: **light means "press it now"** (a ready tile, a full Signature, a charged pip), **dark
+means "not yet"**, and **an edge that sweeps round means "coming back"** (the Signature's ring, a recovering tile, a
+refilling pip).
+
+![Every state](hud-redesign/img/console-states.jpg)
+
+### Measured **[measured]**
+
+| | Range view | Hold view (with objective, squad, a status, the prompt) |
+|---|---|---|
+| The block's box | 23.1 % of the width × 23.0 % of the height (about 440 × 250 px at 1080p) | 23.1 % × 23.7 % |
+| Screen covered by every persistent piece | 3.4 % | 5.1 % |
+| Of the Pokémon's box covered | 0 % | 0 % |
+| In the aim zone | nothing | nothing |
+| From where you look (24-inch monitor, 60 cm) | Reflex 17°, health 22° | the same |
+
+Today's HUD, for comparison: 10.6 % of the screen, health at 21°. The first drawing of layout 2: 2.4 %, health at 13°.
+
+**What the corner costs.** Moving the group from the centre line into the corner clears the lower middle of the
+screen, as asked. It also puts health back as far from the eyes as it is today (22° against 21°). The answer in this
+drawing is size and shape, not position: see the next section.
+
+### Can Guard or a move be checked while watching a wind-up? **[test]**, with a rough check
+
+![The console as the corner of the eye has it](hud-redesign/img/console-periph.jpg)
+
+In the Hold capture the raider's wind-up is 41 % across and 63 % down the screen; the console is about 24° from it.
+At that distance from the point of gaze the eye resolves detail roughly a twelfth as fine as at its centre
+(**[textbook]**: acuity falls in proportion to eccentricity). The image blurs the console by that amount and nothing
+else. What survives the blur is what a player can check without looking away:
+
+- which Reflex pips are light (one of two, here);
+- which tiles are light (the Signature and Ember), which is dark (Scratch) and which is struck through (Dragon Breath);
+- that the health bar is short and red, and its numeral.
+
+What does not survive: names, keys, seconds. Those are for a direct look, and for learning.
+
+This is why "recovering" is a dark face with a sweeping edge and not a face that fills up: the first try filled the
+face with light from the bottom, and at 70 % recovered it read as ready in the blurred image.
+
+It is a simulation of one property of the eye on one monitor size. Whether players do read it in a fight is for play
+to say.
+
+### Kept from the proposal
+
+Sizes are shares of the screen's height (no text under 1.7 units: 18 px at 1080p). The block is clear of the Pokémon
+in both captures. The top regions are unchanged. Type colour is a dot on the tile, never the state.
+
+### Open, for the owner
+
+- **Health at 22°.** A low-health pulse at the reticle would cover the one moment health must not be missed. It is not
+  drawn: the notes ask for one reticle change only (the blocked shot).
+- **"Signature".** The game's code calls the Q action Signature and its empty HUD slot "Ultimate". The drawing uses
+  Signature, as the notes do.
+- **The Hold capture is not very crowded.** The Hold's Raid party is five, and they reach the pad in a file: two are
+  in view at the busiest moment (four within 1.5 m). The mock adds every optional HUD piece to stress the screen
+  instead.
 
 ## Not decided here
 
