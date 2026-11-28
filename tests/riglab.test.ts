@@ -11,7 +11,7 @@ import { boomElevation } from '../src/render/camera';
 import { KEEP_SLACK, classOutline, seen, subjectBox, type Outline } from '../src/render/framing';
 import { Rig3D, type RigProbe, type Rig3DFrame } from '../src/render/rig3d';
 import { LabRig } from '../src/render/lab/rig';
-import { LAB_CAMERAS, LAB_FOLLOW, LAB_LADDER, LAB_SPECIES, LAB_TUNE, applyCamera, tuneInward } from '../src/ui/camlab';
+import { GAME_CAMERA, LAB_CAMERAS, LAB_FOLLOW, LAB_LADDER, LAB_SPECIES, LAB_TUNE, applyCamera, tuneInward } from '../src/ui/camlab';
 import { shoulderFor } from '../src/render/framing';
 import { CHASE_CONFIG } from '../src/render/camera';
 import { bodyOf } from '../src/rules/sizing';
@@ -511,4 +511,23 @@ test('follow-through never touches the view, the distance or the framing; its tr
   for (let k = 1; k < T.length; k++) assert.ok(Math.abs(T[k].dx - T[k - 1].dx) < 0.06, `frame ${k}: the camera jumped ${T[k].dx - T[k - 1].dx} m`);
   assert.ok(T[13].dx < -0.05 && Math.abs(T[45].dx) < 2e-3 && T[59].dx === 0, `mid catch-up ${T[13].dx}, then ${T[45].dx}, ${T[59].dx}`);
   for (let k = 60; k < T.length; k++) assert.equal(T[k].dx, 0, 'the second shove, with the follow-through off, does nothing');
+});
+
+// ------------------------------------------------------------------------------------------------ the game's camera
+
+test('the 3D game starts in camera T, and T asks for no more room than the recorded law: no longer a reach, no wider a shoulder, no higher a lens, at any pitch', () => {
+  assert.equal(GAME_CAMERA.id, 't');
+  const law = camOf('a'), hold = camOf('b');
+  // every ladder body by its class outline, and the four sprites measured in the browser
+  const bodies = [...LAB_LADDER.map((id) => { const sp = SPECIES_BY_ID[id], an = anatomyOf(sp); return { id, eye: an.eye.up, h: an.height, o: classOutline(bodyOf(sp, defaultRules.size).visualM) as Outline }; }),
+    ...Object.entries(SPRITES).map(([id, b]) => ({ id: id + ' (measured)', ...b }))];
+  for (const b of bodies) for (const viewDeg of [-60, -30, -10, 0, 5, 11, 20, 35, 50, 70, 85]) {
+    const t = settled(GAME_CAMERA, b, viewDeg), a = settled(law, b, viewDeg), h = settled(hold, b, viewDeg), tag = `${b.id} looking ${viewDeg}°`;
+    const reach = (r: LabRig) => Math.hypot(r.eye[0] - r.origin[0], r.eye[2] - r.origin[2]);
+    assert.ok(t.backWant <= a.backWant + 1e-9, `${tag}: distance ${t.backWant} against the law's ${a.backWant}`);
+    assert.ok(t.shoulderWant <= a.shoulderWant + 1e-9, `${tag}: shoulder ${t.shoulderWant} against ${a.shoulderWant}`);
+    assert.ok(reach(t) <= reach(a) + 1e-9, `${tag}: the lens is ${reach(t)} m out, the law's ${reach(a)} m`);
+    // the law's lens swings under the eye when aiming up; held at the eye (camera B) is the highest the law's family goes
+    assert.ok(t.eye[1] <= Math.max(a.eye[1], h.eye[1]) + 1e-9, `${tag}: the lens is ${t.eye[1]} m up, the law's family ${Math.max(a.eye[1], h.eye[1])} m`);
+  }
 });

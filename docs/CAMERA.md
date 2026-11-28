@@ -1,6 +1,11 @@
 # Camera comparison
 
-## Direction for the 3D camera (owner, 2026-11-25)
+## Direction for the 3D camera
+
+> **Which camera the 3D game starts in (2026-11-28).** The owner chose the camera lab's camera T, and the 3D game now
+> starts in it (docs/tasks/camera-review.md "Camera T is the 3D game's camera"). The rules below are the recorded law
+> and are not amended yet: that is the camera review's step 9. `?cam3=law` shows the game with them.
+ (owner, 2026-11-25)
 
 Recorded in the CL grilling (task CL, "Camera law"); the full text is docs/WORLDGEN3D.md Q15c, which amends Q15b and
 Q15(g). For the camera:

@@ -36,7 +36,7 @@ import { loadInfo, mapErrorMessage, worldgenFromQuery } from './world/replay';
 import type { InputFrame, SimContext, SimEvent } from './sim/types';
 import { UI } from './ui/ui';
 import { PerfHud } from './ui/perfhud';
-import { CamLab, type LabStation } from './ui/camlab';
+import { CamLab, GAME_CAMERA, applyCamera, type LabStation } from './ui/camlab';
 import { LabRig } from './render/lab/rig';
 import { CHASE_CONFIG, RETICLE_Y, cameraPreset } from './render/camera';
 import { loadSettings, SETTINGS_DEFAULT } from './ui/settings';
@@ -589,9 +589,12 @@ async function boot() {
     three = view;
     renderer.present = false;
     // the 3D rig on CL's law (task I2b, render/rig3d.ts) frames the three.js scene; the tile renderer keeps its ChaseRig
-    const labRig = camlab ? new LabRig() : undefined;
+    // the 3D game's camera is camera T (owner, 2026-11-28; ui/camlab.ts GAME_CAMERA): the lab's rig with T's switches
+    // on, with or without the lab's keys and readout. ?cam3=law gives the recorded law (CL) on the plain rig instead
+    const labRig = camlab || params.get('cam3') !== 'law' ? new LabRig() : undefined;
+    if (labRig) applyCamera(labRig, GAME_CAMERA);
     renderer.useRig3D((c) => world(c).model, labRig);
-    if (labRig) {
+    if (labRig && camlab) {
       lab = new CamLab({
         rig: labRig, physics: physicsEngine, nav: navEngine,
         playing: () => !!ctx && !paused && !ui.menuOpen() && ctx.state === 'play',
