@@ -11,6 +11,10 @@ import { boomElevation } from '../src/render/camera';
 import { classOutline } from '../src/render/framing';
 import { Rig3D, type RigProbe, type Rig3DFrame } from '../src/render/rig3d';
 import { LabRig } from '../src/render/lab/rig';
+import { LAB_LADDER, LAB_SPECIES } from '../src/ui/camlab';
+import { bodyOf } from '../src/rules/sizing';
+import { controlRoster } from '../src/sim/playability';
+import { defaultRules } from '../src/rules/defaults';
 import { PropIndex, RigWorld } from '../src/render/rigworld';
 import { createRun, disposeRun } from '../src/sim/run';
 import { worldOf } from '../src/sim/worldquery';
@@ -125,3 +129,23 @@ for (const engine of ['tiles', 'rapier'] as const) {
     } finally { disposeRun(ctx); }
   });
 }
+
+test('the lab\'s size ladder: every size class, shortest first, each body playable, the first test\'s three on it', () => {
+  const tiers = new Map(controlRoster(defaultRules, []).map((r) => [r.id, r.tier]));
+  const classes = new Set<string>();
+  let last = 0;
+  for (const id of LAB_LADDER) {
+    const sp = SPECIES_BY_ID[id];
+    assert.ok(sp, `${id} is a species`);
+    assert.notEqual(tiers.get(id), 'unavailable', `${id} can be played`);
+    const h = anatomyOf(sp).height;
+    assert.ok(h >= last, `${id} (${h.toFixed(2)} m) stands after a taller body (${last.toFixed(2)} m)`);
+    last = h;
+    classes.add(bodyOf(sp, defaultRules.size).sizeClass);
+  }
+  assert.deepEqual([...classes], defaultRules.size.classes.map((c) => c.id), 'every size class, in order');
+  for (const id of LAB_SPECIES) assert.ok(LAB_LADDER.includes(id), `${id} is on the ladder`);
+  // the ends the review needs: the lowest eye and the tallest eye the roster has ready
+  assert.equal(LAB_LADDER[0], 'tynamo');
+  assert.ok(anatomyOf(SPECIES_BY_ID.celesteela).eye.up > 3.1);
+});

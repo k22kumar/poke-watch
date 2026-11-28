@@ -105,14 +105,45 @@ pitch and the rise when looking down are unchanged.
 
 Keys: `B` switches A and B in place. `N` restarts the exercise: the same run again (mode, seed), so the targets walk
 the same paths at the same times, with the Pokémon back at the start point and the view reset. `H` moves to the other
-start point. `1`, `2`, `3` restart as Tynamo, Charmander, Hariyama. `?camlab=b` starts in B.
+start point. `1`, `2`, `3` restart as Tynamo, Charmander, Hariyama. `[` and `]` step down and up the size ladder
+(below). `?camlab=b` starts in B.
 
 Start points on the range: **Field** (the spawn, facing north: the Rattata walks its loop 10 to 16 m ahead; jump with
 Space, 1.84 m at the apex) and **Terrace edge** (on the 2 m terrace, facing the same Rattata; walk off the edge
 ahead).
 
-The readout shows the camera, the lens height over the feet, the view pitch, the Pokémon, the start point and the
-active physics and navigation settings.
+The readout shows the camera, the lens height over the feet, the view pitch, the Pokémon with its size class, height
+and eye height, the start point and the active physics and navigation settings.
+
+### The size ladder (owner, 2026-11-27: every size class, with the unusual bodies and the extremes)
+
+`src/ui/camlab.ts LAB_LADDER`, shortest first; `tests/riglab.test.ts` holds that it covers the five classes in order
+and that each body can be played. Heights and eyes are the anatomy table's. The last two columns are the game's camera
+(A) aiming level at the range's spawn, as first played (tile physics), read from the page: a diagnostic, not a mark.
+Camera B's lens is at the eye's height there for every body.
+
+| # | Pokémon | Class | Height | Eye | Why it is on the ladder | A: lens over the feet | A: arm in use |
+|---|---|---|---|---|---|---|---|
+| 1 | Tynamo | Tiny | 0.55 m | 0.33 m | the lowest eye; glides | 0.11 m | 1.17 of 1.93 m |
+| 2 | Magnemite | Tiny | 0.64 m | 0.38 m | a floating ball with a low eye | 0.13 m | 1.35 of 2.23 m |
+| 3 | Pikachu | Small | 0.86 m | 0.69 m | a small quadruped | 0.20 m | 2.59 of 3.01 m |
+| 4 | Charmander | Small | 0.95 m | 0.81 m | a small upright body | 0.20 m | 3.24 of 3.34 m |
+| 5 | Dugtrio | Medium | 1.13 m | 0.79 m | wide and low | 0.20 m | 3.13 of 3.95 m |
+| 6 | Butterfree | Medium | 1.28 m | 0.96 m | winged; glides | 0.20 m | 4.03 of 4.48 m |
+| 7 | Tauros | Large | 1.66 m | 1.33 m | a long quadruped | 0.23 m | 5.80 m, all of it |
+| 8 | Charizard | Large | 1.75 m | 1.49 m | winged and upright; glides | 0.33 m | 6.12 m, all of it |
+| 9 | Snorlax | Extra Large | 2.22 m | 2.00 m | round and wide | 0.53 m | 7.78 m, all of it |
+| 10 | Corviknight | Extra Large | 2.26 m | 1.80 m | a large bird; glides | 0.31 m | 7.89 m, all of it |
+| 11 | Hariyama | Extra Large | 2.29 m | 2.06 m | the tallest hero | 0.54 m | 8.00 m, all of it |
+| 12 | Onix | Extra Large | 2.78 m | 2.36 m | a long serpent; the distance cap (9 m) binds | 0.65 m | 9.00 m, all of it |
+| 13 | Wailord | Extra Large | 3.23 m | 1.94 m | a giant with a low eye | 0.23 m | 9.00 m, all of it |
+| 14 | Celesteela | Extra Large | 3.46 m | 3.12 m | the tallest eye (the generator's bound); glides | 1.41 m | 9.00 m, all of it |
+| 15 | Eternatus | Extra Large | 3.55 m | 2.84 m | the tallest body | 1.14 m | 9.00 m, all of it |
+
+Read from it: with camera A, aiming level on flat open ground, the lens is 0.11 to 0.65 m over the feet for every body
+up to 2.8 m tall (0.23 m for the 3.23 m Wailord), and the ground shortens the arm for every body under 1.3 m.
+Left off: the authored boss bodies (Sudowoodo, Articuno, Houndoom, Magcargo, 3.4 to 4.5 m), which no mode uses
+(ROADMAP F99) and whose control is graded partial.
 
 ## Known, and not yet known
 
@@ -161,7 +192,9 @@ Each is a starting point; the fuller review is step 6's, for the questions still
   distance by 3 %.
 - The restart re-creates the run with the same seed. Alternative: moving the Pokémon only; refused, since the targets
   would be mid-loop at a different place each time.
-- Lab keys are B, N, H, 1, 2, 3: none is a default binding.
+- Lab keys are B, N, H, 1, 2, 3, [ and ]: none is a default binding.
+- The size ladder's fifteen bodies: two per class up to Large, seven Extra Large (the class is the widest, 2.2 to
+  3.6 m, and holds the extremes). Keys 1 to 3 stay the first test's three.
 - The lab's clearance test is relative to the game's rig (F130).
 
 ## Found, not fixed

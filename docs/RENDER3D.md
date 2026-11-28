@@ -278,9 +278,10 @@ docs/tasks/camera-review.md.
   holds the lens at the eye's height when the view is above the neutral pitch; everything else is CL's law.
 - **Keys:** `B` A/B in place; `N` restarts the exercise (the same run and seed, the Pokémon at the start point);
   `H` the other start point (`LAB_STATIONS`: the range's spawn, and its 2 m terrace edge); `1` `2` `3` Tynamo,
-  Charmander, Hariyama.
-- **Readout:** the camera, the lens height over the feet, the view pitch, the Pokémon, the start point, the active
-  physics and navigation engines.
+  Charmander, Hariyama; `[` `]` down and up the size ladder (`LAB_LADDER`: fifteen bodies, every size class, 0.55 to
+  3.55 m, with the unusual shapes and the extremes; the table is in docs/tasks/camera-review.md).
+- **Readout:** the camera, the lens height over the feet, the view pitch, the Pokémon with its class, height and eye,
+  the start point, the active physics and navigation engines.
 
 ## Actors and effects (I2b)
 

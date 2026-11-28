@@ -18,7 +18,8 @@ import { startEvolution } from './sim/evolution';
 import { HABITAT_TARGETS, RANGE_TARGETS } from './rules/targets';
 import { controlRoster, type ReadinessCheck } from './sim/playability';
 import { defaultRules } from './rules/defaults';
-import { runSizeRules } from './rules/sizing';
+import { bodyOf, runSizeRules } from './rules/sizing';
+import { anatomyOf } from './rules/anatomy';
 import { startObjective } from './sim/objectives';
 import { createRun, disposeRun, startStage, step } from './sim/run';
 import { bootRapier } from './physics/web';
@@ -154,18 +155,19 @@ function become(id: string): boolean {
 }
 /** the camera lab's restart: the same run again (mode and seed; `species` null keeps the Pokémon), so the targets walk
  *  the same paths at the same times, with the Pokémon at `st` and the view turned to its yaw at the neutral pitch */
-function labRestart(species: string | null, st: LabStation) {
-  if (!current) return;
-  if (species && species !== current.species) { if (!become(species)) return; }
+function labRestart(species: string | null, st: LabStation): boolean {
+  if (!current) return false;
+  if (species && species !== current.species) { if (!become(species)) return false; }
   else startRun(current.mode, current.species, current.seed);
   const c = ctx;
-  if (!c) return;
+  if (!c) return false;
   const P = c.player, x = c.world.spawn[0] + st.dx, z = c.world.spawn[1] + st.dz;
   P.x = P.px = x; P.z = P.pz = z; P.y = P.py = c.world.height(x, z);
   P.facing = st.yaw;
   renderer.yaw = st.yaw;
   renderer.rig.resetLook();
   renderer.rig.snapTo(P.x, P.y, P.z, st.yaw);
+  return true;
 }
 function applyMix() { audio.mix = { master: settings.master, music: settings.music, sfx: settings.volume, cries: settings.cries, muted: settings.muted }; audio.applyVolume(); }
 applyMix();
@@ -593,6 +595,11 @@ async function boot() {
         rig: labRig, physics: physicsEngine, nav: navEngine,
         playing: () => !!ctx && !paused && !ui.menuOpen() && ctx.state === 'play',
         species: () => current?.species ?? null,
+        body: () => {
+          if (!ctx) return null;
+          const sp = ctx.player.species, an = anatomyOf(sp, ctx.rules);
+          return { cls: bodyOf(sp, ctx.rules.size).className, height: an.height, eye: an.eye.up };
+        },
         onRange: () => ctx?.world.map.id === 'range',
         restart: labRestart,
       });
