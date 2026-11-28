@@ -76,6 +76,24 @@ export interface InwardUse {
   over: boolean;
 }
 
+/** Follow-through (owner, 2026-11-28: "a subtle camera catch-up on big jumps, hard landings, and strong shoves, with a
+ *  quick settle and responsive aim"). The game's rig is locked to the body; this lets the lens trail it for a moment
+ *  after a sudden change of its velocity, and nothing else */
+export interface LabFollow {
+  /** the share of a velocity step the lens does not take at once (0: locked) */
+  gain: number;
+  /** the catch-up's time constant (s): the lens is back in its place, within a few percent, after about twice this */
+  settle: number;
+  /** a vertical velocity step counts from here (m/s): a jump's take-off is 10.5, a landing from 0.6 m is 6 */
+  jumpFrom: number;
+  /** a knock velocity step counts from here (m/s): a hit's knockback is 9 */
+  shoveFrom: number;
+  /** the most the lens may trail: up and down as a share of the eye's height, sideways as a share of the follow distance */
+  capUp: number; capSide: number;
+}
+/** the settle time a catch-up finishes with after the follow-through is switched off */
+const LAB_FOLLOW_SETTLE = { settle: 0.15 };
+
 export class LabRig extends Rig3D {
   /** Comparison "pitch and lens height". CL's law puts the lens at the eye's height at the neutral pitch (11° down)
    *  and lets the arm swing with the view, so aiming level lowers the lens by D × (sin 14° − sin 3°), 0.66 body
@@ -98,22 +116,67 @@ export class LabRig extends Rig3D {
   /** the lowered arm in use: its share (0: camera B's arm, 1: the arm about the top), the elevation floor (deg) and the
    *  top the pivot is on (m), each eased so a switch of camera or a nudge does not move the lens at once */
   private low = 0; private floor = 0; private topUse = 1; private lowV = [0, 0, 0]; private snap = true;
+  /** Follow-through (LabFollow), or null: the rig is locked to the body, as the game's is. Turning it off mid catch-up
+   *  lets the catch-up finish */
+  follow: LabFollow | null = null;
+  /** what the follow-through reads of the body, set by the host before each update (the sim's own figures): the knock
+   *  velocity a hit gives it (m/s, x and z) and its vertical velocity (m/s) */
+  motion = { kx: 0, kz: 0, vy: 0 };
+  /** the catch-up in progress: how far the lens trails its locked place (m) and that offset's velocity; `seen`: the
+   *  motion last frame */
+  private lag = [0, 0, 0]; private lagV = [0, 0, 0]; private seen: { kx: number; kz: number; vy: number } | null = null;
+  /** how far the lens trails its locked place now (m): 0 when locked */
+  get lagNow() { return Math.hypot(this.lag[0], this.lag[1], this.lag[2]); }
 
   override snapTo(x: number, y: number, z: number, yaw = this.yaw) { super.snapTo(x, y, z, yaw); this.snap = true; }
 
-  override update(f: Rig3DFrame, opt?: ChaseSettings) { super.update(f, opt); this.snap = false; }
+  override update(f: Rig3DFrame, opt?: ChaseSettings) { this.trail(Math.min(Math.max(f.dt, 0), 0.25)); super.update(f, opt); this.snap = false; }
+
+  /** Locked to the body unless a catch-up is running. A catch-up starts on a step of the body's velocity that is not
+   *  its own walking: a take-off or a landing (its vertical velocity steps by more than `jumpFrom`) or a shove (its
+   *  knock velocity steps by more than `shoveFrom`). For that step the lens keeps `gain` of the velocity the body had,
+   *  so it trails the body, then closes on it as a critically damped spring over `settle`: no overshoot, no lag while
+   *  the body moves steadily, nothing at all for a small hop or a light push. The trail is added to the arm (armFor), so
+   *  the rig's own sweep keeps the trailing lens out of the ground and the walls, and the point the rig stands on (the
+   *  body's eye, its overhang probe) stays the body's. The view's direction is never touched */
+  private trail(dt: number) {
+    const F = this.follow, M = this.motion, was = this.seen, o = this.lag, v = this.lagV;
+    this.seen = { kx: M.kx, kz: M.kz, vy: M.vy };
+    if (this.snap) { o.fill(0); v.fill(0); return; }
+    if (F && was && dt > 0) {
+      const soft = (d: number, from: number) => Math.sign(d) * Math.max(0, Math.abs(d) - from);
+      v[1] -= F.gain * soft(M.vy - was.vy, F.jumpFrom);
+      const dx = M.kx - was.kx, dz = M.kz - was.kz, d = Math.hypot(dx, dz), e = Math.max(0, d - F.shoveFrom);
+      if (e > 0) { v[0] -= (F.gain * e * dx) / d; v[2] -= (F.gain * e * dz) / d; }
+    }
+    if (o[0] === 0 && o[1] === 0 && o[2] === 0 && v[0] === 0 && v[1] === 0 && v[2] === 0) return;
+    // the spring, exactly (critically damped, ω = 2 / settle), then the caps: up and down a share of the eye's height,
+    // sideways a share of the follow distance
+    const w = 2 / Math.max(0.02, (F ?? LAB_FOLLOW_SETTLE).settle), k = Math.exp(-w * dt);
+    for (let i = 0; i < 3; i++) { const a = v[i] + w * o[i]; o[i] = (o[i] + a * dt) * k; v[i] = (v[i] - w * a * dt) * k; }
+    const capY = (F?.capUp ?? 0.3) * this.eyeH, capH = (F?.capSide ?? 0.12) * this.backWant, h = Math.hypot(o[0], o[2]);
+    if (Math.abs(o[1]) > capY) { o[1] = Math.sign(o[1]) * capY; v[1] = 0; }
+    if (h > capH) { o[0] *= capH / h; o[2] *= capH / h; v[0] = v[2] = 0; }
+    if (Math.hypot(o[0], o[1], o[2]) < 1e-4 && Math.hypot(v[0], v[1], v[2]) < 1e-3) { o.fill(0); v.fill(0); }
+  }
 
   protected override armFor(e: number, e0: number): [number, number, number] {
     const A = super.armFor(e, e0);
     if ((this.holdLens || this.inward) && A[1] < 0) A[1] = 0;
     if (this.close && !this.inward) A[1] -= Math.hypot(A[0], A[2]) * Math.tan(this.close.rise * D2R);
-    if (this.low <= 1e-6) return A;
+    if (this.low <= 1e-6) return this.trailed(A);
     // lowered (or easing out of it after a change of camera): the arm turns about a pivot on the sprite's top as drawn
     // (the game's old rig, camera.ts chasePivotH), at the view's elevation but never under the floor, so the top is
     // `below` under the crosshair looking down and `under` under it at level aim
     const e1 = Math.max(e, this.floor * D2R), L = armOf(this.backWant, e1, 0, this.yaw), k = this.low;
     L[1] += chasePivotH(this.topUse, this.backWant, this.shoulderWant, e1 / D2R) - this.eyeH;
-    return [A[0] + (L[0] - A[0]) * k, A[1] + (L[1] - A[1]) * k, A[2] + (L[2] - A[2]) * k];
+    return this.trailed([A[0] + (L[0] - A[0]) * k, A[1] + (L[1] - A[1]) * k, A[2] + (L[2] - A[2]) * k]);
+  }
+
+  /** the arm with the follow-through's trail on it (the arm itself when the lens is locked) */
+  private trailed(A: [number, number, number]): [number, number, number] {
+    const o = this.lag;
+    return o[0] === 0 && o[1] === 0 && o[2] === 0 ? A : [A[0] + o[0], A[1] + o[1], A[2] + o[2]];
   }
 
   protected override law(f: Rig3DFrame): IdealArm {

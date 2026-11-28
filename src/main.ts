@@ -220,6 +220,7 @@ function resize() {
 
 /** one drawn frame: the page's renderer (its camera and, on the tile renderer, the frame) and the three.js scene */
 function draw(c: SimContext, alpha: number, dt: number, simDt: number) {
+  lab?.feed();
   renderer.render(c, alpha, dt, simDt);
   three?.render(c, alpha, renderer.cam3, dt, renderer.frame3);
 }
@@ -601,6 +602,7 @@ async function boot() {
           return { cls: body.className, large: body.sizeClassIndex === ctx.rules.size.classes.length - 1, height: an.height, eye: an.eye.up, dist: cameraDistance(an.height) };
         },
         aspect: () => renderer.width / Math.max(1, renderer.height),
+        motion: () => (ctx ? { kx: ctx.player.kx, kz: ctx.player.kz, vy: ctx.player.vy } : null),
         drawn: () => { const B = ctx ? renderer.subjectBox() : null; return B ? { top: B.screen.top, bottom: B.screen.bottom, fade: B.fade } : null; },
         onRange: () => ctx?.world.map.id === 'range',
         restart: labRestart,

@@ -11,7 +11,7 @@ import { boomElevation } from '../src/render/camera';
 import { KEEP_SLACK, classOutline, seen, subjectBox, type Outline } from '../src/render/framing';
 import { Rig3D, type RigProbe, type Rig3DFrame } from '../src/render/rig3d';
 import { LabRig } from '../src/render/lab/rig';
-import { LAB_CAMERAS, LAB_LADDER, LAB_SPECIES, LAB_TUNE, applyCamera, tuneInward } from '../src/ui/camlab';
+import { LAB_CAMERAS, LAB_FOLLOW, LAB_LADDER, LAB_SPECIES, LAB_TUNE, applyCamera, tuneInward } from '../src/ui/camlab';
 import { shoulderFor } from '../src/render/framing';
 import { CHASE_CONFIG } from '../src/render/camera';
 import { bodyOf } from '../src/rules/sizing';
@@ -419,4 +419,96 @@ test('a change of camera in place eases: from old B closest to G and back the le
   applyCamera(r, camOf('x')); run(240);
   assert.ok(most < 0.06, `the lens moved ${most} m in one frame`);
   assert.ok(Math.hypot(r.eye[0] - start[0], r.eye[1] - start[1], r.eye[2] - start[2]) < 2e-3, `back in old B closest: ${r.eye}`);
+});
+
+// ------------------------------------------------------------------------------------------------- the follow-through
+
+/** one frame of a body's path: its feet, whether it stands, and what the sim says of its motion */
+interface Step { x: number; y: number; grounded: boolean; kx: number; vy: number }
+/** a standing start, then the event from frame 10 on; 150 frames at 60 a second */
+function path(event: (t: number, s: Step) => void): Step[] {
+  const out: Step[] = [], s: Step = { x: 0, y: 0, grounded: true, kx: 0, vy: 0 };
+  for (let k = 0; k < 150; k++) { if (k >= 10) event(k - 10, s); out.push({ ...s }); }
+  return out;
+}
+/** a full jump (the sim's 10.5 m/s under its gravity of 30), landing where it took off */
+const JUMP = path((k, s) => {
+  if (k === 0) { s.vy = 10.5; s.grounded = false; }
+  else if (!s.grounded) { s.vy -= 30 / 60; s.y += s.vy / 60; if (s.y <= 0) { s.y = 0; s.vy = 0; s.grounded = true; } }
+});
+/** a hit's knockback (9 m/s) along +x, decaying within the tick as the sim's does: it is 7.9 m/s when first drawn */
+const shove = (v0: number) => path((k, s) => { if (k === 0) s.kx = v0; s.x += s.kx / 60; s.kx *= Math.exp(-8 / 60); });
+/** a walk that starts, strafes back and stops: the body's own movement, no knock, no vertical step */
+const WALK = path((k, s) => { s.x += (k < 30 ? 5 : k < 60 ? -5 : 0) / 60; });
+/** a drop of 0.4 m: it lands at 4.9 m/s, under the "hard landing" line */
+const HOP = path((k, s) => {
+  if (k === 0) { s.y = 0.4; s.grounded = false; }
+  if (!s.grounded) { s.vy -= 30 / 60; s.y += s.vy / 60; if (s.y <= 0) { s.y = 0; s.vy = 0; s.grounded = true; } }
+});
+/** run a path on camera T with the follow-through `on`, beside the same camera locked; per frame: how far the lens is
+ *  from the locked lens, and the view */
+function trail(P: Step[], on: boolean | ((k: number) => boolean), b = SPRITES.charmander) {
+  const r = new LabRig(), lock = new LabRig();
+  for (const q of [r, lock]) { applyCamera(q, camOf('t')); q.snapTo(0, 0, 0, Math.PI); }
+  return P.map((s, k) => {
+    r.follow = (typeof on === 'function' ? on(k) : on) ? LAB_FOLLOW : null;
+    for (const q of [r, lock]) {
+      q.motion = { kx: s.kx, kz: 0, vy: s.vy };
+      q.update(frame(b.eye, b.h, null, { outline: b.o, x: s.x, y: s.y, grounded: s.grounded }));
+    }
+    // the rig stands on the body in both: only the lens trails
+    assert.ok(r.px === s.x && r.py === s.y && r.pz === 0 && r.origin[1] === lock.origin[1], `frame ${k}: the rig left the body`);
+    return { dx: r.eye[0] - lock.eye[0], dy: r.eye[1] - lock.eye[1], dz: r.eye[2] - lock.eye[2], same: r.yaw === lock.yaw && r.viewPitch === lock.viewPitch && r.backWant === lock.backWant && r.shoulderWant === lock.shoulderWant, back: r.backWant, lag: r.lagNow };
+  });
+}
+
+test('follow-through, off (the start): the path of a jump, a landing, a shove and a walk leaves the rig locked to the body', () => {
+  for (const P of [JUMP, shove(9), WALK, HOP]) for (const f of trail(P, false)) assert.ok(f.dx === 0 && f.dy === 0 && f.dz === 0 && f.lag === 0);
+});
+
+test('follow-through, on: the body\'s own walking, a small drop and a light push do not move the camera off it', () => {
+  for (const P of [WALK, HOP, shove(3.5)]) for (const f of trail(P, true)) assert.ok(f.dx === 0 && f.dy === 0 && f.dz === 0, `off the body by ${f.dx}, ${f.dy}`);
+});
+
+test('follow-through, on: a full jump trails the camera under the body at take-off and dips it at the landing, a little and briefly', () => {
+  const T = trail(JUMP, true), land = JUMP.findIndex((s, k) => k > 10 && s.grounded);
+  assert.ok(land > 40 && land < 60, `the jump lands at frame ${land}`);
+  // take-off: the camera is under where it would be, 0.11 m at most, at its worst within the first 0.1 s, and back
+  // within 1 cm of the body 0.4 s after it left the ground
+  const up = T.slice(10, land), worst = Math.min(...up.map((f) => f.dy));
+  assert.ok(worst < -0.09 && worst > -0.12, `take-off: trails by ${-worst} m`);
+  assert.ok(up.findIndex((f) => f.dy === worst) <= 6, 'the trail is deepest within 0.1 s');
+  assert.ok(Math.abs(T[10 + 24].dy) < 0.01, `0.4 s after take-off: ${T[10 + 24].dy} m`);
+  // never above the body: the catch-up does not overshoot
+  for (const f of T) assert.ok(f.dy <= 1e-9 && f.dx === 0 && f.dz === 0, `overshoot ${f.dy}`);
+  // the landing: a dip of the same size, gone 0.4 s later
+  const down = T.slice(land), dip = Math.min(...down.map((f) => f.dy));
+  assert.ok(dip < -0.09 && dip > -0.12, `landing: dips ${-dip} m`);
+  assert.ok(Math.abs(T[Math.min(T.length - 1, land + 24)].dy) < 0.01);
+  assert.equal(T[T.length - 1].dy, 0, 'and it ends locked again, exactly');
+});
+
+test('follow-through, on: a shove leaves the camera behind the body, 0.10 m at most, and it is back 0.4 s later', () => {
+  const T = trail(shove(9), true), worst = Math.min(...T.map((f) => f.dx));
+  assert.ok(worst < -0.085 && worst > -0.11, `trails by ${-worst} m`);
+  for (const f of T) assert.ok(f.dx <= 1e-9 && f.dy === 0 && f.dz === 0, `off sideways or ahead: ${f.dx}, ${f.dy}`);
+  assert.ok(Math.abs(T[10 + 24].dx) < 0.01, `0.4 s after the hit: ${T[10 + 24].dx} m`);
+  assert.equal(T[T.length - 1].dx, 0);
+});
+
+test('follow-through never touches the view, the distance or the framing; its trail is capped by the body\'s size; switching it off lets a catch-up finish', () => {
+  // aim stays the player's own: the same view, distance and side offset as the locked rig on every frame
+  for (const P of [JUMP, shove(9), WALK]) trail(P, true).forEach((f, k) => assert.ok(f.same, `frame ${k}: the view, the distance or the side offset moved`));
+  // a low eye is not dipped toward the ground: Tynamo's trail stops at 0.3 of its eye height (0.33 m)
+  const tiny = Math.min(...trail(JUMP, true, SPRITES.tynamo).map((f) => f.dy));
+  assert.ok(tiny >= -LAB_FOLLOW.capUp * SPRITES.tynamo.eye - 1e-9 && tiny < -0.08, `Tynamo trails by ${-tiny} m`);
+  // an absurd shove is held to a share of the follow distance
+  const far = trail(shove(80), true);
+  assert.ok(Math.min(...far.map((f) => f.dx)) >= -LAB_FOLLOW.capSide * far[20].back - 1e-9);
+  // switched off in the middle of a catch-up: it finishes without a jump, and later events do nothing
+  const two = path((k, s) => { if (k === 0 || k === 50) s.kx = 9; s.x += s.kx / 60; s.kx *= Math.exp(-8 / 60); });
+  const T = trail(two, (k) => k < 14);
+  for (let k = 1; k < T.length; k++) assert.ok(Math.abs(T[k].dx - T[k - 1].dx) < 0.06, `frame ${k}: the camera jumped ${T[k].dx - T[k - 1].dx} m`);
+  assert.ok(T[13].dx < -0.05 && Math.abs(T[45].dx) < 2e-3 && T[59].dx === 0, `mid catch-up ${T[13].dx}, then ${T[45].dx}, ${T[59].dx}`);
+  for (let k = 60; k < T.length; k++) assert.equal(T[k].dx, 0, 'the second shove, with the follow-through off, does nothing');
 });

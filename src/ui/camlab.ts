@@ -3,7 +3,7 @@
 // First comparison (owner, 2026-11-27): the game's camera (A) against the same camera with one change (B: aiming level
 // does not lower the lens, render/lab/rig.ts), on a restartable exercise. Experimental: no recorded camera rule.
 import { seen } from '../render/framing';
-import type { LabFraming, LabInward, LabRig } from '../render/lab/rig';
+import type { LabFollow, LabFraming, LabInward, LabRig } from '../render/lab/rig';
 
 /** a camera the lab offers: its key, what the readout calls it, and its switches on the lab's rig */
 export interface LabCamera { id: string; key: string; name: string; hold: boolean; close: LabFraming | null; inward: LabInward | null }
@@ -49,6 +49,13 @@ export const LAB_TUNE = {
   dist: { less: 'Minus', more: 'Equal', step: 0.05, min: 0.4, max: 1 },
   guard: 'Backslash', reset: 'Slash',
 } as const;
+
+/** The follow-through the U key turns on (owner, 2026-11-28: "a subtle camera catch-up on big jumps, hard landings, and
+ *  strong shoves, with a quick settle and responsive aim"; off to start). With these a full jump's take-off or landing
+ *  (10.5 m/s) trails the camera by 0.11 m at most and a hit's knockback (9 m/s, 7.9 when first drawn) by 0.10 m, and it
+ *  is within 1 cm of the Pokémon again 0.4 s later; a drop under 0.6 m and a push under 4 m/s do nothing (tests/riglab.test.ts) */
+export const LAB_FOLLOW: LabFollow = { gain: 0.9, settle: 0.15, jumpFrom: 6, shoveFrom: 4, capUp: 0.3, capSide: 0.12 };
+export const LAB_FOLLOW_KEY = 'KeyU';
 
 /** one press of a tuning key on a camera's inward values: the new values, or null when the key is not a tuning key */
 export function tuneInward(v: LabInward, start: LabInward, code: string): LabInward | null {
@@ -109,6 +116,9 @@ export interface LabHooks {
   /** the Pokémon's sprite as drawn this frame: its top and bottom as shares of the frame's height from the top, and
    *  the dissolve it is drawn with (0: solid), or null */
   drawn(): { top: number; bottom: number; fade: number } | null;
+  /** the body's motion for the follow-through: the knock velocity a hit gave it (m/s) and its vertical velocity
+   *  (m/s), from the sim; null with no run */
+  motion(): { kx: number; kz: number; vy: number } | null;
   /** the map is the training range (the start points beyond the first exist only there) */
   onRange(): boolean;
   /** restart the run (same mode, same seed) as `species` (null: as it is) and put the Pokémon at `station`. False:
@@ -149,6 +159,8 @@ export class CamLab {
     if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
     const cam = LAB_CAMERAS.find((c) => c.key === e.code);
     if (cam) { this.use(cam); this.update(true); return; }
+    // the follow-through: on or off, with any camera
+    if (e.code === LAB_FOLLOW_KEY) { this.h.rig.follow = this.h.rig.follow ? null : LAB_FOLLOW; this.update(true); return; }
     // the tuning keys act on the camera in use, where it has an inward framing
     if (this.camera.inward) {
       const v = tuneInward(this.inward()!, this.camera.inward, e.code);
@@ -177,6 +189,9 @@ export class CamLab {
     for (let i = at < 0 ? (dir > 0 ? 0 : LAB_LADDER.length - 1) : at + dir; i >= 0 && i < LAB_LADDER.length; i += dir)
       if (this.h.restart(LAB_LADDER[i], st)) return;
   }
+
+  /** before a frame is drawn: what the follow-through reads of the body this frame */
+  feed() { const m = this.h.motion(); if (m) this.h.rig.motion = m; }
 
   /** once a drawn frame: the readout, rewritten about six times a second */
   update(now = false) {
@@ -217,6 +232,7 @@ export class CamLab {
       'cameras: Z A · B B · C B close · X B closest · T beside · G under the crosshair',
     );
     if (I) lines.push('G only: , . left right · ; \' higher lower · - = closer farther · \\ crop limit · / reset');
+    lines.push(`U follow-through: ${r.follow ? 'ON (the camera trails a big jump, a hard landing, a shove, then catches up)' : 'off (the camera is locked to the Pokémon)'}`);
     lines.push('N restart · H start · 1 Tynamo 2 Charmander 3 Hariyama 4 Diglett 5 Azurill · [ smaller ] larger');
     const text = lines.join('\n');
     if (text !== this.last) { this.el.textContent = text; this.last = text; }
