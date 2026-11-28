@@ -31,13 +31,20 @@ export function applyCamera(rig: LabRig, cam: LabCamera, inward: LabInward | nul
  *  60 % with the game's shoulder rule on the ordinary outline (idle and walk frames 7° left of the crosshair; no
  *  allowance for attack frames, which dissolve where they reach further): that most-inward place */
 export const LAB_CAMERAS: readonly LabCamera[] = [
-  { id: 'a', key: 'KeyZ', name: 'A · today\'s camera', hold: false, close: null, inward: null },
+  { id: 'a', key: 'KeyZ', name: 'A · the recorded camera law', hold: false, close: null, inward: null },
   { id: 'b', key: 'KeyB', name: 'B · aiming level does not lower it', hold: true, close: null, inward: null },
   { id: 'c', key: 'KeyC', name: 'B close · 70 % of B\'s distance', hold: true, close: { dist: 0.7, side: 9, rise: 0, shoulderMax: 0.75, wide: 0.9 }, inward: null },
   { id: 'x', key: 'KeyX', name: 'B closest · 50 % of B\'s distance', hold: true, close: { dist: 0.5, side: 9, rise: 0, shoulderMax: 0.75, wide: 0.9 }, inward: null },
-  { id: 't', key: 'KeyT', name: 'B closest, beside · as far inward as the full body allows', hold: true, close: { dist: 0.6, side: 7, rise: 0, shoulderMax: 0.75, wide: 0.9, reserve: false }, inward: null },
+  { id: 't', key: 'KeyT', name: 'T · the game\'s camera (B closest, beside)', hold: true, close: { dist: 0.6, side: 7, rise: 0, shoulderMax: 0.75, wide: 0.9, reserve: false }, inward: null },
   { id: 'g', key: 'KeyG', name: 'B closest, revised · the Pokémon inward', hold: true, close: null, inward: { dist: 0.6, across: 0.375, under: 3, crop: 0.1, cropLarge: 0.15, guard: false, edge: 4 } },
 ];
+
+/** The camera the 3D game starts in, lab or no lab (owner, 2026-11-28: "I want camera T"): T, camera B's lens rule at
+ *  60 % of its distance with the ordinary outline 7° left of the crosshair. main.ts puts it on the rig whenever the
+ *  three.js scene draws the game; `?cam3=law` gives the recorded law (CL, camera A) instead. The recorded camera rules,
+ *  their specification tests, the framing source and the generator's clearances are NOT amended by this: that is the
+ *  review's step 9, with its own approval (docs/tasks/camera-review.md) */
+export const GAME_CAMERA: LabCamera = LAB_CAMERAS.find((c) => c.id === 't')!;
 
 /** The tuning keys of a camera with an `inward` framing (camera G): each pair moves one of its values by `step` inside
  *  [`min`, `max`]; Backslash turns the crop guard on and off; Slash puts the camera's own values back. `under` steps
@@ -140,13 +147,13 @@ export class CamLab {
   private n = 0;
   private last = '';
   /** the camera in use (LAB_CAMERAS) */
-  camera: LabCamera = LAB_CAMERAS[0];
+  camera: LabCamera = GAME_CAMERA;
   /** the tuned inward values per camera id (LAB_TUNE), kept while the page lives so a switch away and back keeps them */
   private tuned = new Map<string, LabInward>();
 
-  /** `start`: the id of the camera to begin with (?camlab=b), the game's when absent or unknown */
+  /** `start`: the id of the camera to begin with (?camlab=b), the game's (GAME_CAMERA) when absent or unknown */
   constructor(private readonly h: LabHooks, start = '') {
-    this.use(LAB_CAMERAS.find((c) => c.id === start) ?? LAB_CAMERAS[0]);
+    this.use(LAB_CAMERAS.find((c) => c.id === start) ?? GAME_CAMERA);
     const el = (this.el = document.createElement('pre'));
     el.id = 'camlab';
     el.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);margin:0;padding:6px 10px;z-index:60;pointer-events:none;'
@@ -234,7 +241,7 @@ export class CamLab {
     lines.push(
       who,
       `start: ${st.name} · physics ${this.h.physics}, paths ${this.h.nav} (${stack})`,
-      'cameras: Z A · B B · C B close · X B closest · T beside · G under the crosshair',
+      'cameras: Z A (recorded law) · B B · C B close · X B closest · T the game\'s · G under the crosshair',
     );
     if (I) lines.push('G only: , . left right · ; \' higher lower · - = closer farther · \\ crop limit · / reset');
     lines.push(`U follow-through: ${r.follow ? 'ON (the camera trails a big jump, a hard landing, a shove, then catches up)' : 'off (the camera is locked to the Pokémon)'}`);

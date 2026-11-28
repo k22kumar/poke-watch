@@ -268,6 +268,11 @@ in Node (13–32 rays).
 
 ## Camera lab (task CR, experimental)
 
+**The 3D game starts in the lab's camera T** (owner, 2026-11-28; `src/ui/camlab.ts GAME_CAMERA`): `src/main.ts` puts
+the lab's rig with T's switches on whenever the three.js scene draws the game, with no keys and no readout unless
+`?camlab` is given. `?cam3=law` gives the recorded law (CL) on the plain `Rig3D`. The recorded rules are not amended
+by this (docs/tasks/camera-review.md "Camera T is the 3D game's camera").
+
 `?camlab` with `?render=three` swaps the game's rig for `src/render/lab/rig.ts LabRig`, which extends `Rig3D` through
 two seams (`Rig3D.armFor`, `Rig3D.law`) and is equal to it frame for frame with its switches off (`tests/riglab.test.ts`).
 `src/ui/camlab.ts` adds the keys and a readout. Without the parameter nothing of it runs. Nothing in the lab is a
@@ -354,7 +359,7 @@ crowd fills more of the frame). Bytes: `dist/index.html` 2,058,643 B (`main` 2,0
 ## Dev parameters
 
 With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend), `profile=lowpoly`, `tod=<hour>`,
-`shadow=0`, `perf=1` (the overlay and GPU timestamps), `lamps=0` (no lamp channel). `camlab` (or `camlab=b`): the camera lab
+`shadow=0`, `perf=1` (the overlay and GPU timestamps), `lamps=0` (no lamp channel). `cam3=law`: the recorded camera law instead of camera T. `camlab` (or `camlab=b`): the camera lab
 ("Camera lab" above). The dev experiment layer (Q18.4a):
 `ink=<w>`, `inkshare=<every role's share>`, `edge=<l>`, `bloom=<s>`, `bloomres=<fraction>`, `facet=<t>`, `vgrad=<v>`,
 `strata=<s>`, `bands=<n>`, `soft=<band edge softness, default 0.15>`, `key=<key share at the fixed hour>`,

@@ -28,11 +28,11 @@ was built, and what is still open.
 | 2 | Build the minimal playable comparison environment | built: six cameras, the size ladder (seventeen bodies) |
 | 3 | Isolate the most consequential variables, one at a time | 3A played (the owner prefers B); 3B's distance and framing played; the revised closest played: **the owner chose T** (2026-11-28); 3C built: a follow-through toggle, off to start; 3D waits |
 | 4 | The owner plays | 3A, the closer framing, T against G, and the follow-through done 2026-11-28 (the owner felt no difference with it on; it stays off). **The review is paused here: the owner is turning to the main mechanics first** |
-| 5 | Shortlist from the owner's feedback | B's lens rule, at 60 % of its distance, beside the crosshair (camera T) |
+| 5 | Shortlist from the owner's feedback | camera T: B's lens rule, at 60 % of its distance, beside the crosshair. **The 3D game starts in it** (owner, 2026-11-28) |
 | 6 | Deeper technical investigation and verification of the shortlist | |
 | 7 | Expand the lab only where a question remains | |
 | 8 | Spatial guarantees for G1a | |
-| 9 | Finalise the approved architecture, rules, tests and docs | needs its own approval |
+| 9 | Finalise the approved architecture, rules, tests and docs | needs its own approval. Until then T is the starting camera by a switch, and the recorded rules stand |
 
 Step 3's comparisons, each an A/B pair that differs in one control:
 
@@ -586,6 +586,33 @@ candidate for the game's camera.
 
 Whether it is wanted at all, and its size: both are feel. One key flips it in the same fight. Its two numbers (how
 much the lens keeps, how fast it closes) are in `LAB_FOLLOW`.
+
+## Camera T is the 3D game's camera (owner, 2026-11-28)
+
+"I want camera T." So the 3D game now starts in camera T, with or without the lab.
+
+| Address | Camera |
+|---|---|
+| `?render=three` | T (`src/ui/camlab.ts GAME_CAMERA`): no lab keys, no readout |
+| `?render=three&camlab` | T, with the lab's keys and readout; `&camlab=a` (or `b`, `c`, `x`, `g`) starts in another |
+| `?render=three&cam3=law` | the recorded law (CL; the lab's camera A) on the plain rig |
+| no `render=three` (the tile game) | unchanged |
+
+**What this is, and what it is not.** It is which camera the game puts on its rig at the start: one switch in
+`src/main.ts`, undone by one line. It is **not** the amendment of the recorded camera rules. CL-Q4, CL-Q5 and CL-Q8,
+`tests/rig3d.test.ts`, the framing source (`src/rules/framing.ts`), the generator's clearances and the replays are as
+they were; `Rig3D` is untouched and camera T is still the lab's rig with T's switches on. Writing T into the rules is
+the review's step 9 and needs its own approval, with the doorway, corridor and low-room test (step 8) before it.
+
+**Is it safe for the maps meanwhile?** `tests/riglab.test.ts`: for all seventeen ladder bodies (class outlines) and
+the four sprites measured in the browser, at eleven view pitches from 60° up to 85° down, camera T's distance, its
+side offset and its lens's reach from the body are never more than the recorded law's, and its lens is never higher
+than the law's family puts it (the higher of camera A and camera B). So rooms sized for the law hold T. This is the
+rig's arithmetic, not yet a body walked through a built doorway.
+
+**What follows it by default.** Captures and tools that open the 3D game without `cam3=law` now frame with T
+(`tools/three-actors.mjs`, `tools/looksheet.ts`, `tools/three-signal.mjs`; the signal check passes).
+`scripts/rigstats.ts` and the replay scenarios drive `Rig3D` themselves and still measure the recorded law.
 
 ## Known, and not yet known
 
