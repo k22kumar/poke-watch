@@ -11,7 +11,9 @@ import { boomElevation } from '../src/render/camera';
 import { classOutline } from '../src/render/framing';
 import { Rig3D, type RigProbe, type Rig3DFrame } from '../src/render/rig3d';
 import { LabRig } from '../src/render/lab/rig';
-import { LAB_LADDER, LAB_SPECIES } from '../src/ui/camlab';
+import { LAB_CAMERAS, LAB_LADDER, LAB_SPECIES } from '../src/ui/camlab';
+import { shoulderFor } from '../src/render/framing';
+import { CHASE_CONFIG } from '../src/render/camera';
 import { bodyOf } from '../src/rules/sizing';
 import { controlRoster } from '../src/sim/playability';
 import { defaultRules } from '../src/rules/defaults';
@@ -149,3 +151,90 @@ test('the lab\'s size ladder: every size class, shortest first, each body playab
   assert.equal(LAB_LADDER[0], 'tynamo');
   assert.ok(anatomyOf(SPECIES_BY_ID.celesteela).eye.up > 3.1);
 });
+
+// ------------------------------------------------------------------------------------------------- the closer cameras
+
+const CLOSE = LAB_CAMERAS.filter((c) => c.close);
+
+test('the lab\'s cameras: A is the game\'s rig, B holds the lens, the closer two are B with a framing', () => {
+  assert.deepEqual(LAB_CAMERAS.map((c) => [c.id, c.hold, !!c.close]), [['a', false, false], ['b', true, false], ['c', true, true], ['x', true, true]]);
+  assert.deepEqual(CLOSE.map((c) => c.close!.dist), [0.7, 0.5]);
+  assert.equal(new Set(LAB_CAMERAS.map((c) => c.key)).size, LAB_CAMERAS.length, 'one key each');
+});
+
+test('a closer camera: its share of B\'s distance, B\'s field of view, a lens that stays put at level aim, the eye line `rise` over the crosshair', () => {
+  for (const cam of CLOSE) for (const [eye, h] of [[0.33, 0.552], [0.81, 0.95], [2.06, 2.29]]) {
+    const F = cam.close!, B = cameraDistance(h);
+    const lens: number[] = [];
+    for (const viewDeg of [11, 5, 0, -10, -30]) {
+      const b = new LabRig(), r = new LabRig();
+      b.holdLens = true; r.holdLens = cam.hold; r.close = F;
+      b.snapTo(0, 0, 0, Math.PI); r.snapTo(0, 0, 0, Math.PI);
+      const f = frame(eye, h, null, { lookPitch: (viewDeg - FRAMING.neutralPitch) * D2R });
+      b.update(f); r.update(f);
+      assert.ok(near(r.backWant, B * F.dist), `${cam.id}: distance ${r.backWant} of B's ${B}`);
+      assert.equal(r.fov, b.fov); assert.equal(r.viewPitch, b.viewPitch); assert.equal(r.yaw, b.yaw);
+      assert.deepEqual(r.origin, b.origin);
+      // the eye line shows `rise` degrees over the crosshair's level: the lens is under the eye by its reach × tan(rise)
+      // (yaw π looks −z: the lens is behind along +z; the shoulder is along x and plays no part in the height)
+      const back = Math.abs(r.eye[2] - r.origin[2]);
+      assert.ok(back > 0 && near(Math.atan2(eye - r.eye[1], back) / D2R, F.rise, 1e-6), `${cam.id} at ${viewDeg}°: eye line ${Math.atan2(eye - r.eye[1], back) / D2R}° up`);
+      lens.push(r.eye[1]);
+    }
+    // steady: from the neutral pitch up to 30° above the horizon the lens moves by under 2 cm (the reach's cosine only)
+    assert.ok(Math.max(...lens) - Math.min(...lens) < 0.02 * Math.max(1, h), `${cam.id} eye ${eye}: lens heights ${lens.map((v) => v.toFixed(3))}`);
+  }
+});
+
+test('a closer camera gives a wide silhouette room and reserves the attack frames; it is never farther than B', () => {
+  for (const cam of CLOSE) {
+    const F = cam.close!, h = 1, B = cameraDistance(h);
+    const at = (o: Rig3DFrame['outline']) => { const r = new LabRig(); r.holdLens = true; r.close = F; r.snapTo(0, 0, 0, Math.PI); r.update(frame(0.85, h, null, { outline: o })); return r; };
+    // an ordinary body (about half as wide as B's distance): the camera's own share
+    assert.ok(near(at({ top: 1.2, right: 0.6, left: 0.6, combat: [] }).backWant, B * F.dist));
+    // a wide one: no closer than `wide` × its full width
+    const wide = at({ top: 1.2, right: 1.4, left: 1.4, combat: [] });
+    assert.ok(near(wide.backWant, Math.max(B * F.dist, F.wide * 2.8)) && wide.backWant <= B, `${cam.id}: wide at ${wide.backWant}`);
+    // wider than B itself has room for: B's distance, not more
+    assert.ok(near(at({ top: 1.2, right: 3, left: 3, combat: [] }).backWant, B));
+    // an attack frame that reaches further right than the body, at any height, is inside the space reserved
+    const plain = at({ top: 1.2, right: 0.6, left: 0.6, combat: [] }), atk = at({ top: 1.2, right: 0.6, left: 0.6, combat: [[1.0, 0.5]] });
+    const want = shoulderFor({ top: 1.2, right: 1.0, left: 0.6, combat: [] }, atk.backWant, { ...CHASE_CONFIG.reticle, side: F.side }, F.shoulderMax).shoulder;
+    assert.ok(near(atk.shoulderWant, want) && atk.shoulderWant > plain.shoulderWant + 0.3, `${cam.id}: shoulder ${atk.shoulderWant} for the attack frame, ${plain.shoulderWant} without`);
+    // the frame's right edge is at least `side` degrees left of the crosshair's line
+    const reach = atk.backWant * Math.cos(boomElevation(0) * D2R);
+    assert.ok(Math.atan2(atk.shoulderWant - 1.0, reach) / D2R >= F.side - 0.6, `${cam.id}: the attack frame's edge ${Math.atan2(atk.shoulderWant - 1.0, reach) / D2R}° left`);
+    // an attack frame that reaches far: the camera stays where the frame still clears the crosshair, the offset at its
+    // cap and not past it (a capped offset would let the frame in, and the sprite would dissolve)
+    const far = at({ top: 1.2, right: 0.6, left: 0.6, combat: [[1.4, 0.5]] }), k = Math.cos(CHASE_CONFIG.reticle.below * D2R) * Math.tan(F.side * D2R);
+    assert.ok(far.backWant >= 1.4 / (F.shoulderMax - k) - 1e-9 && far.backWant <= B, `${cam.id}: held at ${far.backWant}`);
+    assert.ok(near(far.shoulderWant, 1.4 + far.backWant * k) && far.shoulderWant <= F.shoulderMax * far.backWant + 1e-9, `${cam.id}: offset ${far.shoulderWant}, not capped`);
+  }
+});
+
+for (const engine of ['tiles', 'rapier'] as const) {
+  test(`the closer cameras on ${engine}: aiming level across the range, the lens is within its clearance nowhere the game's rig is not`, () => {
+    const ctx = createRun({ seed: 1, species: 'charmander', ruleOverrides: { worldgen: { arena: 'range' }, ...(engine === 'rapier' ? { physics: { engine: 'rapier' } } : {}) } } as never);
+    try {
+      const W = new RigWorld(worldOf(ctx), new PropIndex(fromArenaMap(ctx.world.map)));
+      const within = (id: string, cam: (typeof LAB_CAMERAS)[number], lookDeg: number) => {
+        const an = anatomyOf(SPECIES_BY_ID[id], ctx.rules), r = new LabRig(), P = ctx.player, bad: number[] = [];
+        r.holdLens = cam.hold; r.close = cam.close;
+        r.snapTo(P.x, P.y, P.z, Math.PI);
+        r.look(0, lookDeg * D2R);
+        for (let k = 0; k < 240; k++) {
+          const x = P.x + (k % 20) * 2.3 - 22, z = P.z + Math.floor(k / 20) * 3.1 - 30, y = worldOf(ctx).surfaceAt(x, P.y + 3, z);
+          if (!Number.isFinite(y)) continue;
+          r.look(0.37, 0);
+          r.update(frame(an.eye.up, an.height, W, { x, y, z, dt: 1 }));
+          if (W.near(r.eye[0], r.eye[1], r.eye[2]) && Math.hypot(r.eye[0] - r.origin[0], r.eye[2] - r.origin[2]) > 0.05) bad.push(k);
+        }
+        return bad;
+      };
+      for (const id of ['tynamo', 'dugtrio', 'charmander', 'hariyama', 'wailord']) {
+        const base = new Set(within(id, LAB_CAMERAS[0], 0));
+        for (const cam of CLOSE) assert.deepEqual(within(id, cam, -FRAMING.neutralPitch).filter((k) => !base.has(k)), [], `${id}, camera ${cam.id}`);
+      }
+    } finally { disposeRun(ctx); }
+  });
+}

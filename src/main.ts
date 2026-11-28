@@ -20,6 +20,7 @@ import { controlRoster, type ReadinessCheck } from './sim/playability';
 import { defaultRules } from './rules/defaults';
 import { bodyOf, runSizeRules } from './rules/sizing';
 import { anatomyOf } from './rules/anatomy';
+import { cameraDistance } from './rules/framing';
 import { startObjective } from './sim/objectives';
 import { createRun, disposeRun, startStage, step } from './sim/run';
 import { bootRapier } from './physics/web';
@@ -590,7 +591,6 @@ async function boot() {
     const labRig = camlab ? new LabRig() : undefined;
     renderer.useRig3D((c) => world(c).model, labRig);
     if (labRig) {
-      labRig.holdLens = params.get('camlab') === 'b';
       lab = new CamLab({
         rig: labRig, physics: physicsEngine, nav: navEngine,
         playing: () => !!ctx && !paused && !ui.menuOpen() && ctx.state === 'play',
@@ -598,11 +598,13 @@ async function boot() {
         body: () => {
           if (!ctx) return null;
           const sp = ctx.player.species, an = anatomyOf(sp, ctx.rules);
-          return { cls: bodyOf(sp, ctx.rules.size).className, height: an.height, eye: an.eye.up };
+          return { cls: bodyOf(sp, ctx.rules.size).className, height: an.height, eye: an.eye.up, dist: cameraDistance(an.height) };
         },
         onRange: () => ctx?.world.map.id === 'range',
         restart: labRestart,
-      });
+      }, params.get('camlab') ?? '');
+      // live tuning from the console or a capture: pokewatchLab.camera.close.rise = 3 (the cameras are LAB_CAMERAS)
+      (window as any).pokewatchLab = lab;
     }
     console.info(`[boot] three.js ${url} ready in ${ms.toFixed(1)} ms (${view.backend})`);
     (window as any).pokewatchThree = view;

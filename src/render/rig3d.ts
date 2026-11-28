@@ -21,7 +21,7 @@
 // feet 1:1 (CL-Q3). Nothing depends on enemies, combat, speed or the direction the Pokémon moves in.
 import { FRAMING, cameraDistance } from '../rules/framing';
 import { CHASE_CONFIG, RETICLE_Y, boomElevation, lookPitchRange, smoothDamp, type ChaseSettings, type ViewSample } from './camera';
-import { shoulderFor, type Outline } from './framing';
+import { shoulderFor, type IdealArm, type Outline } from './framing';
 
 /** the 3D rig's own numbers (the law's are FRAMING.law; the orbit, step and look band are CHASE_CONFIG's, as today) */
 export const RIG3D = {
@@ -161,7 +161,7 @@ export class Rig3D {
     }
     this.ly = f.y; this.lGround = f.grounded;
     // the law for this body, eased over frame.settle when the body changes (a tag, an evolution)
-    const D = cameraDistance(f.height), sh = shoulderFor(f.outline, D, CFG.reticle, CFG.shoulderMax), V = this.sizeV, st = CFG.frame.settle;
+    const sh = this.law(f), D = sh.back, V = this.sizeV, st = CFG.frame.settle;
     if (!this.sizeSet) { this.backWant = D; this.shoulderWant = sh.shoulder; this.eyeH = f.eye; this.bodyH = f.height; this.sizeSet = true; }
     else {
       [this.backWant, V[0]] = smoothDamp(this.backWant, D, V[0], st, dt); [this.shoulderWant, V[1]] = smoothDamp(this.shoulderWant, sh.shoulder, V[1], st, dt);
@@ -219,9 +219,12 @@ export class Rig3D {
     this.target = [this.eye[0] + sy * vc * 20, this.eye[1] - vs * 20, this.eye[2] + cy * vc * 20];
   }
 
-  /** the arm (lens − hand) for the elevation `e` and the neutral elevation `e0` (rad): CL's law (armOf). The one seam
-   *  the camera lab's variants override (render/lab/rig.ts); the game's rig never does */
+  /** the arm (lens − hand) for the elevation `e` and the neutral elevation `e0` (rad): CL's law (armOf). With `law`,
+   *  the seams the camera lab's variants override (render/lab/rig.ts); the game's rig never does */
   protected armFor(e: number, e0: number): [number, number, number] { return armOf(this.backWant, e, e0, this.yaw); }
+
+  /** the law for the body framed: CL-Q8's distance (`back`) and today's shoulder rule at that distance (CL-Q7) */
+  protected law(f: Rig3DFrame): IdealArm { return shoulderFor(f.outline, cameraDistance(f.height), CFG.reticle, CFG.shoulderMax); }
 
   /** the view direction along the yaw (x, z) */
   forward(): [number, number] { return [Math.sin(this.yaw), Math.cos(this.yaw)]; }
