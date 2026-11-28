@@ -26,6 +26,8 @@ import { pinchActive } from '../sim/combat';
 import { FEATURED, PROTOTYPE, heroKit, lineage } from '../rules/heroes';
 import type { SimContext } from '../sim/types';
 import { COAT_NAMES } from '../rules/reactions';
+import { HudConsole } from './hudconsole';
+import { NO_FORCE, consoleModel, type ConsoleKeys, type HudForce } from './hudmodel';
 import { tagLineOf } from '../rules/tags';
 import { drawText, textWidth } from '../overworld/font';
 import { registry } from '../assets/registry';
@@ -110,11 +112,23 @@ function copyCanvas(src: HTMLCanvasElement | undefined, cls = ''): HTMLCanvasEle
 /** screens that take the keyboard, topmost first */
 const MENU_ORDER = ['screen-bindings', 'screen-settings', 'screen-help', 'screen-credits', 'screen-pause', 'screen-end', 'screen-select', 'screen-title'];
 
+/** the gameplay HUD's layouts (UI.layout) */
+export type HudLayout = 'classic' | 'console';
+
 export class UI {
   root: HTMLElement;
   private screens: Record<string, HTMLElement> = {};
   private backs: Record<string, () => void> = {};
   private hud!: Record<string, HTMLElement>;
+  /** The gameplay HUD's layout (task HU, docs/tasks/hud-console.md). 'classic' is the HUD as it has been; 'console'
+   *  is the switchable right console: health, Reflex and the kit as one block inset from the bottom-right corner
+   *  (ui/hudconsole.ts). Experimental: chosen by ?hud=console or the HUD lab's key, not by a setting */
+  layout: HudLayout = 'classic';
+  /** display-only overrides of what the console shows (the HUD lab): never written to the sim */
+  force: HudForce = NO_FORCE;
+  private con = new HudConsole();
+  private conKeys: ConsoleKeys | null = null; private conKeysOf = -1;
+  private introT = 0;
   private slots: HTMLElement[] = [];
   private mode: Mode = TITLE_MODES[0];
   private species = 'charmander';
@@ -294,6 +308,7 @@ export class UI {
       H.obj,
       H.slots,
       H.hint,
+      this.con.root,
     );
     this.refreshHint();
     this.add('hud', hud);
@@ -510,9 +525,28 @@ export class UI {
   }
 
   // ------------------------------------------------------------ HUD
+  /** Switch the gameplay HUD's layout in place. The console hides the corner card (shown for a few seconds at the
+   *  start of a run instead), the move strip and the always-on control hints, and takes the status chips into its
+   *  health block; the objective, the squad, banners and everything drawn on the world stay as they are */
+  setLayout(l: HudLayout) {
+    this.layout = l;
+    const hud = this.screens.hud, H = this.hud;
+    hud.classList.toggle('layout-console', l === 'console');
+    if (l === 'console') this.con.chips.append(H.status); else hud.insertBefore(H.status, H.squad);
+    this.intro();
+  }
+  /** the console layout shows who you are (the corner card) for a moment, then gives the corner back */
+  private intro() {
+    const hud = this.screens.hud;
+    hud.classList.add('intro');
+    clearTimeout(this.introT);
+    this.introT = setTimeout(() => hud.classList.remove('intro'), 4000) as unknown as number;
+  }
+
   startHud(ctx: SimContext) {
     this.hideAll();
     this.show('hud');
+    this.intro();
     this.lastSpecies = ''; this.lastMoves = ''; this.lastStatus = '';
     this.stageBanner(ctx);
   }
@@ -554,6 +588,7 @@ export class UI {
       H.portrait.innerHTML = '';
       H.portrait.append(copyCanvas(this.hooks.portrait(P.species.id)));
       H.name.textContent = P.species.name;
+      this.intro();
       H.types.innerHTML = '';
       for (const e of P.species.elements) H.types.append(typeBadge(e));
     }
@@ -632,6 +667,16 @@ export class UI {
         }
       }
       dcd.parentElement?.classList.toggle('guarding', P.guardT >= 0);
+    }
+    // the console layout draws from its own model of the same sim state (ui/hudmodel.ts)
+    if (this.layout === 'console') {
+      // the key labels are resolved once per change of the bindings, not per frame
+      if (!this.conKeys || this.conKeysOf !== this.bindKey) {
+        const K = this.keyLabels();
+        this.conKeys = { basic: K.basic, moveA: K.moveA, moveB: K.moveB, dash: K.dash, guard: K.guard, touch: K.touch };
+        this.conKeysOf = this.bindKey;
+      }
+      this.con.update(consoleModel(ctx, this.conKeys, this.force));
     }
   }
 

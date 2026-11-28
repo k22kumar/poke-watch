@@ -37,6 +37,8 @@ import type { InputFrame, SimContext, SimEvent } from './sim/types';
 import { UI } from './ui/ui';
 import { PerfHud } from './ui/perfhud';
 import { CamLab, type LabStation } from './ui/camlab';
+import { HudLab } from './ui/hudlab';
+import { reticleSize, reticleSvg, type ReticleState } from './ui/reticle';
 import { LabRig } from './render/lab/rig';
 import { CHASE_CONFIG, RETICLE_Y, cameraPreset } from './render/camera';
 import { loadSettings, SETTINGS_DEFAULT } from './ui/settings';
@@ -142,6 +144,19 @@ const ui = new UI({
   sizeRules: () => runSizeRules(ctx),
   become: (id) => become(id),
 });
+
+// the gameplay HUD's layout (task HU, docs/tasks/hud-console.md; experimental): ?hud=console starts in the right console;
+// ?hudlab adds keys that flip the layout in a running fight and force what the console shows (ui/hudlab.ts). Without
+// either parameter the HUD is today's and nothing of the lab runs
+if (params.get('hud') === 'console') ui.setLayout('console');
+const hudlab = params.has('hudlab') ? new HudLab({
+  layout: () => ui.layout,
+  setLayout: (l) => ui.setLayout(l),
+  force: () => ui.force,
+  setForce: (f) => { ui.force = f; },
+  reflexMax: () => ctx?.rules.combat.reflexCharges ?? 2,
+}) : null;
+if (hudlab) (window as any).pokewatchHudLab = hudlab;
 
 // developer roster (docs/PLAYABILITY.md): the sim grades every species; the browser adds that the game has its sprite
 // art (the manifest lists it: the art itself loads when a match needs it)
@@ -405,9 +420,7 @@ document.body.appendChild(lockHint);
 const xhair = document.createElement('div');
 xhair.setAttribute('aria-hidden', 'true');
 xhair.style.cssText = `position:fixed;left:50%;top:${RETICLE_Y * 100}%;width:28px;height:28px;margin:-14px 0 0 -14px;pointer-events:none;z-index:4;display:none`;
-const XHAIR = '<svg width="28" height="28" viewBox="-14 -14 28 28" fill="none" stroke-linecap="round"><path d="M-10 0H-5M5 0H10M0-10V-5M0 5V10" stroke="#20283a" stroke-width="4.5"/><path d="M-10 0H-5M5 0H10M0-10V-5M0 5V10" stroke="#fff" stroke-width="2"/><circle r="1.5" fill="#fff" stroke="#20283a" stroke-width="1"/></svg>';
-const XHAIR_BLOCKED = '<svg width="28" height="28" viewBox="-14 -14 28 28" fill="none" stroke-linecap="round"><path d="M-10 0H-5M5 0H10M0-10V-5M0 5V10M-4-4L4 4M4-4L-4 4" stroke="#20283a" stroke-width="4.5"/><path d="M-10 0H-5M5 0H10M0-10V-5M0 5V10" stroke="#ff6b5e" stroke-width="2"/><path d="M-4-4L4 4M4-4L-4 4" stroke="#ff6b5e" stroke-width="2"/></svg>';
-xhair.innerHTML = XHAIR;
+xhair.innerHTML = reticleSvg('classic', 'clear');
 document.body.appendChild(xhair);
 function updateLockHint(c: SimContext | null) {
   const show = !!c && renderer.chase && !paused && c.state === 'play' && !input.locked && input.context === 'play' && !input.pad();
@@ -417,8 +430,17 @@ function updateLockHint(c: SimContext | null) {
   if (xhair.style.display !== xh) xhair.style.display = xh;
   // the sim's spatial aim (ctx.aim): the crosshair turns red with a cross when cover stands between the Pokémon's muzzle
   // and what the crosshair is on (the shot will stop there), and dims when that point is past the shot's reach
-  const st = !!c && c.aim.on ? (c.aim.blocked ? 'blocked' : c.aim.hitKind && c.aim.dist > c.aim.reach ? 'far' : 'clear') : 'clear';
-  if (xhair.dataset.state !== st) { xhair.dataset.state = st; xhair.innerHTML = st === 'blocked' ? XHAIR_BLOCKED : XHAIR; xhair.style.opacity = st === 'far' ? '0.55' : '1'; }
+  const st: ReticleState = !!c && c.aim.on ? (c.aim.blocked ? 'blocked' : c.aim.hitKind && c.aim.dist > c.aim.reach ? 'far' : 'clear') : 'clear';
+  // the shape is the layout's (ui/reticle.ts): today's ticks, or the console layout's ring that opens when blocked
+  const key = st + '|' + ui.layout;
+  if (xhair.dataset.state !== key) {
+    xhair.dataset.state = key;
+    xhair.innerHTML = reticleSvg(ui.layout, st);
+    xhair.style.opacity = st === 'far' ? '0.55' : '1';
+    const size = reticleSize(ui.layout);
+    xhair.style.width = xhair.style.height = size;
+    xhair.style.margin = `calc(${size} / -2) 0 0 calc(${size} / -2)`;
+  }
 }
 
 /** HUD markers that tell where things are when the low camera cannot see them: the objective arrow (also when it is
