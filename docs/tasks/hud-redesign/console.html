@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Right console, refined</title>
+<style>
+  :root { --page: #0f1219; --panel: #171c28; --line: #39415a; --text: #e8ebf2; --muted: #9aa3b5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header, section { max-width: 1960px; margin: 0 auto; padding: 0 16px; }
+  h1 { font-size: 22px; margin: 18px 0 2px; } h2 { font-size: 17px; margin: 26px 0 6px; }
+  p { margin: 0 0 8px; color: var(--muted); max-width: 100ch; }
+  .frame { position: relative; width: 100%; aspect-ratio: 16 / 9; container-type: size; background: #223 center / cover no-repeat; border-radius: 8px; overflow: hidden; outline: 1px solid var(--line); }
+  table { border-collapse: collapse; font-size: 14px; margin: 8px 0 0; }
+  td, th { text-align: left; padding: 3px 14px 3px 0; vertical-align: top; }
+  td.n { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+  .legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .lg { background: #2b3550; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px 14px; container-type: inline-size; }
+  .lg h3 { margin: 0 0 10px; font-size: 14px; }
+  .lg .row { display: flex; gap: 22px 30px; align-items: flex-start; flex-wrap: wrap; }
+  .lg figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 22px; font-size: 13px; color: #d5dbe8; text-align: center; }
+  .lg figcaption { max-width: 190px; }
+  .lg .hud { position: static; --u: 9px; }
+  body.export header, body.export section:not(.only), body.export h2, body.export p, body.export table { display: none; }
+  body.export section.only { max-width: none; padding: 0; }
+  body.export .frame { border-radius: 0; outline: none; }
+  body.export.states section.only { padding: 18px; max-width: 1500px; } body.export.states h2, body.export.states .legend p { display: block; }
+
+  /* ------------------------------------------------------------------ the HUD. One unit (--u) is 1 % of the view's
+     height: 10.8 px at 1080p. Nothing is sized in pixels */
+  .hud { position: absolute; inset: 0; --u: 1cqh; --lt: rgba(244, 246, 250, .94); --dk: rgba(14, 18, 30, .74); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; color: #fff; }
+  .hud * { box-sizing: border-box; }
+  .abs { position: absolute; }
+  .plate { background: rgba(14, 18, 30, .6); border-radius: calc(.9 * var(--u)); box-shadow: 0 0 0 calc(.14 * var(--u)) rgba(255, 255, 255, .25); }
+  kbd { font: inherit; font-weight: 800; background: var(--lt); color: #10141f; border-radius: calc(.4 * var(--u)); padding: 0 calc(.55 * var(--u)); }
+
+  /* the console: inset from the bottom-right corner; "survive" above, "act" below */
+  .console { right: calc(3 * var(--u)); bottom: calc(3 * var(--u)); display: flex; flex-direction: column; align-items: flex-end; gap: calc(1.5 * var(--u)); }
+  .surv { display: flex; align-items: flex-end; gap: calc(1.6 * var(--u)); }
+  .acts { display: flex; align-items: flex-start; gap: calc(1.1 * var(--u)); }
+
+  /* Reflex: two large pips, one label, one bracket that ties both keys to the same pips */
+  .reflex { padding: calc(.7 * var(--u)) calc(1 * var(--u)) calc(.8 * var(--u)); width: max-content; }
+  .reflex .rl { font-size: calc(1.75 * var(--u)); font-weight: 800; letter-spacing: .08em; line-height: 1.2; display: flex; justify-content: space-between; }
+  .reflex .rl span { font-weight: 600; letter-spacing: 0; opacity: .85; }
+  .reflex .rp { display: flex; gap: calc(.9 * var(--u)); margin-top: calc(.5 * var(--u)); }
+  .pip { position: relative; width: calc(7.6 * var(--u)); height: calc(2.3 * var(--u)); border-radius: calc(.6 * var(--u)); overflow: hidden; background: var(--dk); box-shadow: inset 0 0 0 calc(.2 * var(--u)) rgba(255, 255, 255, .6); }
+  .pip i { position: absolute; left: 0; top: 0; bottom: 0; width: var(--p, 0%); background: rgba(244, 246, 250, .5); }
+  .pip.on { background: var(--lt); box-shadow: 0 0 0 calc(.2 * var(--u)) #fff, 0 0 0 calc(.4 * var(--u)) rgba(0, 0, 0, .55); }
+  .reflex .rb { height: calc(1 * var(--u)); margin: calc(.45 * var(--u)) calc(3.8 * var(--u)) 0; border: calc(.26 * var(--u)) solid #fff; border-top: 0; border-radius: 0 0 calc(.7 * var(--u)) calc(.7 * var(--u)); position: relative; }
+  .reflex .rb::after { content: ""; position: absolute; left: calc(50% - .13 * var(--u)); top: 100%; width: calc(.26 * var(--u)); height: calc(.6 * var(--u)); background: #fff; }
+  .reflex .rk { font-size: calc(1.75 * var(--u)); line-height: 1.25; margin-top: calc(.75 * var(--u)); text-align: center; white-space: nowrap; }
+  .reflex .rk b { font-weight: 600; opacity: .8; margin: 0 calc(.3 * var(--u)); }
+
+  /* health: a numeral to read, a bar to glance at */
+  .health { padding: calc(.7 * var(--u)) calc(1.1 * var(--u)) calc(.9 * var(--u)); width: max-content; }
+  .health .chips { display: flex; gap: calc(.5 * var(--u)); margin-bottom: calc(.5 * var(--u)); }
+  .chip { font-size: calc(1.75 * var(--u)); font-weight: 700; padding: 0 calc(.7 * var(--u)); border-radius: calc(.4 * var(--u)); background: #b5382b; line-height: 1.3; }
+  .health .hn { display: flex; align-items: baseline; gap: calc(.4 * var(--u)); line-height: 1; }
+  .health .hn b { font-size: calc(4.3 * var(--u)); font-weight: 800; text-shadow: 0 calc(.15 * var(--u)) 0 #000; }
+  .health .hn small { font-size: calc(1.9 * var(--u)); opacity: .8; }
+  .health .hn .warn { display: none; }
+  .hb { width: calc(15 * var(--u)); height: calc(2.2 * var(--u)); margin-top: calc(.6 * var(--u)); border-radius: calc(.55 * var(--u)); background: rgba(0, 0, 0, .6); box-shadow: 0 0 0 calc(.16 * var(--u)) rgba(255, 255, 255, .7); overflow: hidden; position: relative; }
+  .hb i { display: block; height: 100%; background: #5fd35f; }
+  .hb::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - .14 * var(--u)), rgba(0, 0, 0, .6) calc(12.5% - .14 * var(--u)) 12.5%); }
+  /* low health: the colour changes and so does the shape (a tag on the numeral, a double edge on the bar) */
+  .health.low .hb i { background: #ff4d4d; }
+  .health.low .hb { box-shadow: 0 0 0 calc(.16 * var(--u)) #fff, 0 0 0 calc(.5 * var(--u)) #ff4d4d; }
+  .health.low .hn b { background: var(--lt); color: #a01414; text-shadow: none; border-radius: calc(.6 * var(--u)); padding: 0 calc(.6 * var(--u)); }
+  .health.low .hn .warn { display: inline-block; font-size: calc(2.6 * var(--u)); font-weight: 800; color: #ff8a8a; margin-right: calc(.2 * var(--u)); }
+
+  /* an ability tile. Its monogram (the icon's stand-in) and its name stay in every state; the state is carried by
+     the whole face (light, filling, struck through), by the edge (solid, thin, dashed) and by a mark, never by colour alone */
+  .tw { display: flex; flex-direction: column; align-items: center; width: calc(7.2 * var(--u)); }
+  .tile { position: relative; width: calc(7.2 * var(--u)); height: calc(7.2 * var(--u)); }
+  .tile .face { position: absolute; inset: 0; border-radius: calc(1.1 * var(--u)); overflow: hidden; background: var(--dk); }
+  .tile .mono { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: calc(2.9 * var(--u)); font-weight: 800; letter-spacing: -.02em; }
+  .tile .type { position: absolute; left: calc(.55 * var(--u)); top: calc(.55 * var(--u)); width: calc(1.3 * var(--u)); height: calc(1.3 * var(--u)); border-radius: 50%; background: var(--tc, #888); box-shadow: 0 0 0 calc(.14 * var(--u)) rgba(0, 0, 0, .65); }
+  .tile .key { position: absolute; left: 50%; bottom: calc(-1.2 * var(--u)); transform: translateX(-50%); font-size: calc(1.75 * var(--u)); font-weight: 800; line-height: 1; padding: calc(.3 * var(--u)) calc(.65 * var(--u)); border-radius: calc(.45 * var(--u)); background: var(--lt); color: #10141f; white-space: nowrap; box-shadow: 0 0 0 calc(.14 * var(--u)) rgba(0, 0, 0, .5); }
+  .tname { font-size: calc(1.75 * var(--u)); line-height: 1.1; margin-top: calc(1.6 * var(--u)); text-align: center; text-shadow: 0 calc(.15 * var(--u)) 0 #000, 0 0 calc(.5 * var(--u)) #000; white-space: nowrap; }
+  /* ready: the whole face is light, the edge is thick, a notch marks the corner */
+  .t-ready .face { background: var(--lt); box-shadow: 0 0 0 calc(.3 * var(--u)) #fff, 0 0 0 calc(.55 * var(--u)) rgba(0, 0, 0, .6); }
+  .t-ready .mono { color: #10141f; }
+  .t-ready .face::after { content: ""; position: absolute; right: 0; top: 0; border: calc(.95 * var(--u)) solid transparent; border-top-color: #10141f; border-right-color: #10141f; }
+  /* recovering: a dark face whose edge sweeps round with light as it comes back (the Signature's ring, squared); the
+     seconds sit beside the monogram */
+  .t-cd .face { background: conic-gradient(var(--lt) var(--p, 0%), rgba(255, 255, 255, .22) 0); }
+  .t-cd .fill { position: absolute; inset: calc(.5 * var(--u)); border-radius: calc(.7 * var(--u)); background: rgba(14, 18, 30, .93); }
+  .t-cd .mono { justify-content: flex-start; padding-left: calc(.9 * var(--u)); font-size: calc(2.4 * var(--u)); }
+  .t-cd .cdn { position: absolute; right: calc(.6 * var(--u)); top: 50%; transform: translateY(-50%); font-size: calc(3 * var(--u)); font-weight: 800; text-shadow: 0 calc(.15 * var(--u)) 0 #000; }
+  .t-cd .key { background: rgba(244, 246, 250, .6); }
+  /* unavailable: a dashed edge and a bar struck across the face; the key is hollow */
+  .t-off .face { background: rgba(14, 18, 30, .5); border: calc(.24 * var(--u)) dashed rgba(255, 255, 255, .75); }
+  .t-off .face::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top right, transparent calc(50% - .42 * var(--u)), rgba(255, 255, 255, .9) calc(50% - .42 * var(--u)), rgba(255, 255, 255, .9) calc(50% + .42 * var(--u)), transparent calc(50% + .42 * var(--u))); }
+  .t-off .mono { opacity: .5; }
+  .t-off .key { background: transparent; color: #fff; box-shadow: 0 0 0 calc(.18 * var(--u)) rgba(255, 255, 255, .8); }
+  .t-off + .tname { opacity: .7; }
+  /* the Signature: always the first place, a round tile, its charge as a ring and as a number with its unit */
+  .t-sig .face { border-radius: 50%; background: conic-gradient(var(--lt) calc(var(--pct) * 1%), rgba(14, 18, 30, .78) 0); box-shadow: 0 0 0 calc(.18 * var(--u)) rgba(255, 255, 255, .6); }
+  .t-sig .face::before { content: ""; position: absolute; inset: calc(.85 * var(--u)); border-radius: 50%; background: rgba(14, 18, 30, .94); }
+  .t-sig .mono { flex-direction: column; font-size: calc(2.15 * var(--u)); line-height: 1; gap: calc(.2 * var(--u)); }
+  .t-sig .mono small { font-size: calc(1.75 * var(--u)); font-weight: 700; opacity: .8; }
+  .t-sig.full .face { background: var(--lt); box-shadow: 0 0 0 calc(.3 * var(--u)) #fff, 0 0 0 calc(.55 * var(--u)) rgba(0, 0, 0, .6); }
+  .t-sig.full .face::before { display: none; }
+  .t-sig.full .mono { color: #10141f; }
+  .gapsig { width: calc(.6 * var(--u)); }
+
+  /* a prompt appears only while its action is possible */
+  .prompt { font-size: calc(1.9 * var(--u)); font-weight: 700; padding: calc(.45 * var(--u)) calc(1.1 * var(--u)); width: max-content; display: flex; gap: calc(.7 * var(--u)); align-items: center; }
+  .prompt i { width: calc(2 * var(--u)); height: calc(2 * var(--u)); border-radius: 50%; background: conic-gradient(var(--lt) 0%, rgba(255, 255, 255, .25) 0); box-shadow: inset 0 0 0 calc(.3 * var(--u)) rgba(255, 255, 255, .7); }
+
+  /* top of the screen, as in the first mockups */
+  .obj { top: calc(2.4 * var(--u)); left: 50%; transform: translateX(-50%); padding: calc(.6 * var(--u)) calc(1.4 * var(--u)) calc(.8 * var(--u)); font-size: calc(1.9 * var(--u)); font-weight: 700; text-align: center; min-width: calc(26 * var(--u)); }
+  .obj .ob { height: calc(.8 * var(--u)); background: rgba(0, 0, 0, .5); border-radius: calc(.4 * var(--u)); margin-top: calc(.4 * var(--u)); overflow: hidden; } .obj .ob i { display: block; height: 100%; background: #ffd44d; }
+  .team { top: calc(2.4 * var(--u)); left: calc(2.4 * var(--u)); display: flex; flex-direction: column; gap: calc(.6 * var(--u)); }
+  .mem { display: flex; align-items: center; gap: calc(.7 * var(--u)); padding: calc(.4 * var(--u)) calc(.9 * var(--u)) calc(.4 * var(--u)) calc(.4 * var(--u)); font-size: calc(1.75 * var(--u)); line-height: 1.1; }
+  .mem .pf { width: calc(3.4 * var(--u)); height: calc(3.4 * var(--u)); border-radius: calc(.6 * var(--u)); background: #55607a; }
+  .mem .mb { width: calc(9 * var(--u)); height: calc(.8 * var(--u)); background: rgba(0, 0, 0, .5); border-radius: calc(.3 * var(--u)); margin-top: calc(.3 * var(--u)); overflow: hidden; } .mem .mb i { display: block; height: 100%; background: #5fd35f; }
+  .feed { top: calc(2.4 * var(--u)); right: calc(2.4 * var(--u)); font-size: calc(1.75 * var(--u)); text-align: right; text-shadow: 0 calc(.15 * var(--u)) 0 #000; line-height: 1.35; opacity: .9; }
+
+  /* the reticle: a ring and a dot; blocked by cover, the ring breaks into four corners and a bar crosses it */
+  .ret { left: 50%; top: 50%; width: calc(5 * var(--u)); height: calc(5 * var(--u)); transform: translate(-50%, -50%); overflow: visible; }
+  .lg .ret { position: static; transform: none; width: 64px; height: 64px; }
+  .gaze { border: calc(.25 * var(--u)) dashed #ffd44d; border-radius: 50%; width: calc(9 * var(--u)); height: calc(9 * var(--u)); transform: translate(-50%, -50%); }
+  .gazetxt { color: #ffd44d; font-size: calc(1.9 * var(--u)); font-weight: 700; text-shadow: 0 calc(.15 * var(--u)) 0 #000; white-space: nowrap; }
+  .zones { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Right console, refined</h1>
+  <p>Layout 2 after the owner's notes: health, Reflex and the kit as one compact group inset from the bottom-right corner. Wireframes over two 1080p captures of the game with its HUD hidden, so at a 1920-pixel-wide window each view is the size it would be in play. Nothing here is in the game.</p>
+</header>
+
+<section class="only" data-view="range">
+  <h2>View 1 · the Range, Charmander, camera T (the frame of the first comparison)</h2>
+  <div class="frame" id="f-range" style="background-image:url(bg/range-1080.jpg)"></div>
+  <table id="m-range"></table>
+</section>
+
+<section class="only" data-view="hold">
+  <h2>View 2 · a Hold fight on the pad: a raider winding up beside the Pokémon, low health, one Reflex charge spent, a move unavailable, the Signature full, Evolve on offer, objective and squad shown</h2>
+  <div class="frame" id="f-hold" style="background-image:url(bg/hold-1080.jpg)"></div>
+  <table id="m-hold"></table>
+</section>
+
+<section class="only" data-view="periph">
+  <h2>View 3 · the same moment as the corner of the eye has it (a rough simulation)</h2>
+  <p>The eyes are on the raider's wind-up (the dashed circle). The console is about 24° away on a 24-inch monitor at 60 cm; at that distance from the point of gaze the eye resolves detail about a twelfth as fine as at its centre, simulated here by blurring the console only. What survives is what a player can check without looking: which Reflex pips are filled, which tiles are light, filling or struck through, and how long the health bar is. Names, keys and seconds do not survive; they are for a direct look.</p>
+  <div class="frame" id="f-periph" style="background-image:url(bg/hold-1080.jpg)"></div>
+</section>
+
+<section class="only" data-view="states">
+  <h2>Every state, enlarged</h2>
+  <div class="legend" id="legend"></div>
+</section>
+
+<script>
+const TYPE = { fire: '#e8742c', normal: '#a8a878', dragon: '#7038f8' };
+/** an ability tile: s is 'ready', 'cd' (recovering: `cd` seconds left, `p` share recovered) or 'off' (unavailable) */
+function tile(a) {
+  const body = a.s === 'cd'
+    ? `<div class="fill" style="--p:${Math.round(a.p * 100)}%"></div><span class="mono">${a.m}</span><span class="cdn">${a.cd}</span>`
+    : `<span class="mono">${a.m}</span>`;
+  return `<div class="tw"><div class="tile t-${a.s}" data-p data-name="${a.n}"><div class="face">${body}</div><span class="type" style="--tc:${TYPE[a.t]}"></span><span class="key">${a.k}</span></div><div class="tname">${a.n}</div></div>`;
+}
+/** the Signature, when the kit has one: its charge as a ring and as "64%"; full, it reads READY on a light face */
+function sig(pct) {
+  const full = pct >= 100;
+  return `<div class="tw"><div class="tile t-sig ${full ? 'full' : ''}" style="--pct:${pct}" data-p data-name="Signature"><div class="face"></div><span class="mono">${full ? 'READY' : `${pct}%`}</span><span class="key">Q</span></div><div class="tname">Signature</div></div><div class="gapsig"></div>`;
+}
+/** Reflex: charges is [first, second], each 1 (ready) or the share recovered */
+function reflex(charges) {
+  const n = charges.filter((c) => c >= 1).length;
+  return `<div class="reflex plate" data-p data-name="Reflex" data-reflex>
+    <div class="rl">REFLEX <span>${n} of 2</span></div>
+    <div class="rp">${charges.map((c) => c >= 1 ? '<div class="pip on"></div>' : `<div class="pip"><i style="--p:${Math.round(c * 100)}%"></i></div>`).join('')}</div>
+    <div class="rb"></div>
+    <div class="rk"><kbd>Shift</kbd> Dash <b>or</b> <kbd>E</kbd> Guard</div></div>`;
+}
+function health(hp, max, chips) {
+  const low = hp / max <= 0.3;
+  return `<div class="health plate ${low ? 'low' : ''}" data-p data-name="health" data-hp>
+    ${chips ? `<div class="chips">${chips.map((c) => `<span class="chip">${c}</span>`).join('')}</div>` : ''}
+    <div class="hn"><span class="warn">!</span><b>${hp}</b><small>/${max}</small></div>
+    <div class="hb"><i style="width:${Math.round(hp / max * 100)}%"></i></div></div>`;
+}
+/** the reticle: clear, or blocked by cover (the ring opens into four corners and a bar crosses it) */
+function reticle(blocked, cls = 'abs ret') {
+  const o = 'stroke="#10141f" stroke-width="5" stroke-linecap="round" fill="none"', w = 'stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"';
+  const ring = blocked
+    ? [0, 90, 180, 270].map((a) => `<path d="M 16 0 A 16 16 0 0 1 11.3 11.3" transform="rotate(${a + 22})" ATTR/>`).join('') + '<path d="M -13 13 L 13 -13" ATTR/>'
+    : '<circle r="15" ATTR/>';
+  return `<svg class="${cls}" viewBox="-30 -30 60 60">${ring.replaceAll('ATTR', o)}${ring.replaceAll('ATTR', w)}<circle r="2.6" fill="#fff" stroke="#10141f" stroke-width="1.2"/></svg>`;
+}
+/** the whole console for a moment of play */
+function consoleHTML(S, blur = '') {
+  return `${S.evolve ? `<div class="abs prompt plate" style="right:calc(3 * var(--u));bottom:calc(27.5 * var(--u));${blur}" data-name="prompt"><i></i>Hold <kbd>F</kbd> Evolve</div>` : ''}
+    <div class="abs console" style="${blur}">
+      <div class="surv">${reflex(S.reflex)}${health(S.hp, S.max, S.chips)}</div>
+      <div class="acts">${S.sig === null ? '' : sig(S.sig)}${S.tiles.map(tile).join('')}</div>
+    </div>`;
+}
+const topRow = () => `<div class="abs obj plate" data-p data-name="objective">Hold the pad · 0:18<div class="ob"><i style="width:40%"></i></div></div>
+  <div class="abs team" data-p data-name="squad"><div class="mem plate"><span class="pf"></span><span>Pikachu<div class="mb"><i style="width:85%"></i></div></span></div><div class="mem plate"><span class="pf"></span><span>Tauros<div class="mb"><i style="width:40%"></i></div></span></div></div>
+  <div class="abs feed">Charmander ▸ Sandshrew<br>Signature ready</div>`;
+
+const RANGE = { hp: 150, max: 208, chips: null, reflex: [1, 1], sig: 64, evolve: false,
+  tiles: [{ k: 'LMB', n: 'Ember', m: 'Em', t: 'fire', s: 'ready' }, { k: 'RMB', n: 'Scratch', m: 'Sc', t: 'normal', s: 'cd', cd: '3', p: 0.45 }, { k: 'R', n: 'D. Breath', m: 'DB', t: 'dragon', s: 'ready' }] };
+const HOLD = { hp: 61, max: 208, chips: ['BRN 4'], reflex: [1, 0.35], sig: 100, evolve: true,
+  tiles: [{ k: 'LMB', n: 'Ember', m: 'Em', t: 'fire', s: 'ready' }, { k: 'RMB', n: 'Scratch', m: 'Sc', t: 'normal', s: 'cd', cd: '2', p: 0.7 }, { k: 'R', n: 'D. Breath', m: 'DB', t: 'dragon', s: 'off' }] };
+/** where the Pokémon's sprite box is in each capture (left, top, right, bottom as shares of the frame) */
+const BODY = { range: [0.211, 0.3811, 0.3746, 0.8687], hold: [0.1993, 0.4476, 0.398, 0.8908] };
+
+const hud = (inner) => `<div class="hud">${inner}</div>`;
+document.getElementById('f-range').innerHTML = hud(consoleHTML(RANGE) + reticle(false));
+document.getElementById('f-hold').innerHTML = hud(consoleHTML(HOLD) + topRow() + reticle(false));
+// the wind-up in the Hold capture is at 41 % across, 63 % down: the point of gaze for view 3
+document.getElementById('f-periph').innerHTML = hud(consoleHTML(HOLD, 'filter:blur(calc(.42 * var(--u)))') + reticle(false)
+  + '<div class="abs gaze" style="left:41%;top:63%"></div><div class="abs gazetxt plate" style="left:calc(41% + 6 * var(--u));top:calc(63% + 3 * var(--u));padding:0 calc(.8 * var(--u))">the eyes are here: a raider winding up</div>');
+
+// ---------------------------------------------------------------------------------------------- every state
+const L = (title, figs) => `<div class="lg"><h3>${title}</h3><div class="row">${figs.map(([h, c]) => `<figure><div class="hud">${h}</div><figcaption>${c}</figcaption></figure>`).join('')}</div></div>`;
+document.getElementById('legend').innerHTML =
+  L('An ability: three states, each told three ways (face, edge, mark)', [
+    [tile(RANGE.tiles[0]), '<b>Ready.</b> Light face, thick edge, a notch in the corner.'],
+    [tile(RANGE.tiles[1]), '<b>Recovering.</b> Dark face; its edge sweeps round as it comes back; the seconds beside the move\'s mark.'],
+    [tile(HOLD.tiles[2]), '<b>Unavailable.</b> Dashed edge, a bar struck across, a hollow key.'],
+  ])
+  + L('The Signature: always the first place in the row', [
+    [sig(64), '<b>Charging.</b> A ring and the number with its unit.'],
+    [sig(100), '<b>Full.</b> Light face, thick edge, the word.'],
+    ['<div style="width:65px;height:65px;border:2px dashed #7f8aa6;border-radius:50%"></div>', '<b>No Signature in this kit.</b> The place is not drawn; the other tiles do not move.'],
+  ])
+  + L('Reflex: two charges, one label, both keys tied to the same pips', [
+    [reflex([1, 1]), 'Both ready.'],
+    [reflex([1, 0.35]), 'One spent and coming back: Dash or Guard is still possible, once.'],
+    [reflex([0.6, 0]), 'None ready: neither Dash nor Guard.'],
+  ])
+  + L('Health', [
+    [health(150, 208, null), 'The number to read, the bar to glance at.'],
+    [health(61, 208, ['BRN 4']), 'Low: red, and a tag on the number, a mark, a double edge. A status sits above.'],
+  ])
+  + L('The reticle', [
+    [reticle(false, 'ret'), 'Clear shot.'],
+    [reticle(true, 'ret'), 'Blocked by cover: the ring opens into corners and a bar crosses it. No colour needed.'],
+  ])
+  + L('Evolve: a prompt, not a tile', [
+    ['<div class="prompt plate"><i></i>Hold <kbd>F</kbd> Evolve</div>', 'Shown above the console only while the mode has evolution and the Pokémon can evolve now.'],
+  ]);
+
+// ---------------------------------------------------------------------------------------------- the numbers
+function measure(frameId, tableId, body) {
+  const F = document.getElementById(frameId).getBoundingClientRect(), u = F.height / 100, cx = F.left + F.width / 2, cy = F.top + F.height / 2;
+  const B = { l: F.left + body[0] * F.width, t: F.top + body[1] * F.height, r: F.left + body[2] * F.width, b: F.top + Math.min(1, body[3]) * F.height };
+  let area = 0, cover = 0; const aim = [], dist = {};
+  const deg = (r) => { const x = r.left + r.width / 2, y = r.top + r.height / 2; return Math.atan(Math.hypot(x - cx, y - cy) / F.height * 29.9 / 60) * 180 / Math.PI; };
+  for (const el of document.getElementById(frameId).querySelectorAll('[data-p]')) {
+    const r = el.getBoundingClientRect();
+    area += r.width * r.height;
+    cover += Math.max(0, Math.min(r.right, B.r) - Math.max(r.left, B.l)) * Math.max(0, Math.min(r.bottom, B.b) - Math.max(r.top, B.t));
+    const nx = Math.max(r.left, Math.min(cx, r.right)), ny = Math.max(r.top, Math.min(cy, r.bottom));
+    if (Math.hypot(nx - cx, ny - cy) < 7 * u || (r.left < cx + 4 * u && r.right > cx - 4 * u && r.bottom > cy && r.top < cy + 16 * u)) aim.push(el.dataset.name);
+    if (el.hasAttribute('data-hp')) dist.health = deg(r);
+    if (el.hasAttribute('data-reflex')) dist.reflex = deg(r);
+  }
+  const C = document.getElementById(frameId).querySelector('.console').getBoundingClientRect();
+  const M = { hud: area / (F.width * F.height), group: C.width * C.height / (F.width * F.height), w: C.width / F.width, h: C.height / F.height, cover: cover / ((B.r - B.l) * (B.b - B.t)), aim, ...dist, px: [Math.round(C.width), Math.round(C.height)] };
+  const pc = (v) => (v * 100).toFixed(1) + ' %';
+  document.getElementById(tableId).innerHTML = `
+    <tr><td>The console's box</td><td class="n">${pc(M.w)} of the width × ${pc(M.h)} of the height</td><td>${M.px[0]} × ${M.px[1]} px here; ${pc(M.group)} of the screen</td></tr>
+    <tr><td>Screen covered by every persistent piece</td><td class="n">${pc(M.hud)}</td></tr>
+    <tr><td>Of the Pokémon's box covered</td><td class="n">${pc(M.cover)}</td></tr>
+    <tr><td>In the aim zone</td><td class="n">${M.aim.length ? M.aim.join(', ') : 'nothing'}</td></tr>
+    <tr><td>From where you look (24-inch monitor, 60 cm)</td><td class="n">Reflex ${M.reflex.toFixed(0)}°, health ${M.health.toFixed(0)}°</td></tr>`;
+  return M;
+}
+const Q = new URLSearchParams(location.search);
+if (Q.get('export')) {
+  document.body.classList.add('export');
+  if (Q.get('export') === 'states') document.body.classList.add('states');
+  for (const s of document.querySelectorAll('section.only')) if (s.dataset.view !== Q.get('export')) s.classList.remove('only');
+}
+const run = () => { window.consoleMetrics = { range: measure('f-range', 'm-range', BODY.range), hold: measure('f-hold', 'm-hold', BODY.hold) }; };
+requestAnimationFrame(run);
+window.addEventListener('resize', run);
+</script>
+</body>
+</html>
