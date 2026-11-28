@@ -35,6 +35,11 @@ The owner chose layout 2 and refined it (Round 2, below). It was then built as a
 it: "Keep for now but not happy with it and will change later", after the main mechanics are right. **The HUD work is
 parked.** This proposal is the starting point when it is taken up again; what the owner disliked was not said.
 
+Later the same day: "I want camera T but can we keep the updated HUD for now and I change it later?" On
+`feat/hud-console` the console is now the HUD the 3D game starts in (`?hud=classic` gives the HUD as it was; the tile
+game keeps the HUD as it was). It is still not accepted as final, and no further HUD work is planned until the owner
+returns to it.
+
 ## Summary
 
 1. Today's HUD covers 10.6 % of the screen, keeps health 21° from where the player looks, does not scale with the
