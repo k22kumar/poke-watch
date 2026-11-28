@@ -10,6 +10,17 @@ from are on the branch `docs/hud-redesign` (`docs/tasks/hud-redesign.md`, `docs/
 for aim and blocked-shot feedback. Let me force low health and one or zero Reflex charges so I can see whether I
 notice them while tracking an enemy in a busy fight. Check the layout at 1080p and at a smaller viewport."
 
+## The owner's verdict (2026-11-28)
+
+"I think I want to come back to this another time after I get main mechanics right. Keep for now but not happy with
+it and will change later."
+
+So: the console layout stays in the code as it is, behind `?hud=console`, with today's HUD the default. It is **not
+accepted** and nothing more is built on it. The HUD is to be taken up again once the main mechanics are settled;
+what the kit, the resources and the inputs turn out to be will change what the HUD has to show. What the owner
+disliked was not said; ask before assuming it. The proposal's material (four layouts, the measurements of today's
+HUD, the evidence) is on `docs/hud-redesign` and is still the starting point.
+
 ## What was built
 
 | Thing | Where | How to reach it |
