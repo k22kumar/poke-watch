@@ -266,6 +266,22 @@ CL-Q9's line is 5.5 % fading while moving; its report on the 3D range waits for 
 adapter's River Gorge the lowest eye fades over half the time it moves (ROADMAP F121). The probe costs 13–36 µs a frame
 in Node (13–32 rays).
 
+## Camera lab (task CR, experimental)
+
+`?camlab` with `?render=three` swaps the game's rig for `src/render/lab/rig.ts LabRig`, which extends `Rig3D` through
+one seam (`Rig3D.armFor`) and is equal to it frame for frame with its switches off (`tests/riglab.test.ts`).
+`src/ui/camlab.ts` adds the keys and a readout. Without the parameter nothing of it runs. Nothing in the lab is a
+recorded camera rule: the record, the owner's sequence and what each comparison holds constant are in
+docs/tasks/camera-review.md.
+
+- **Comparison 3A, pitch and lens height:** camera A is the game's rig. Camera B (`LabRig.holdLens`, `?camlab=b`)
+  holds the lens at the eye's height when the view is above the neutral pitch; everything else is CL's law.
+- **Keys:** `B` A/B in place; `N` restarts the exercise (the same run and seed, the Pokémon at the start point);
+  `H` the other start point (`LAB_STATIONS`: the range's spawn, and its 2 m terrace edge); `1` `2` `3` Tynamo,
+  Charmander, Hariyama.
+- **Readout:** the camera, the lens height over the feet, the view pitch, the Pokémon, the start point, the active
+  physics and navigation engines.
+
 ## Actors and effects (I2b)
 
 **One source of truth for the effects.** With the flag on, the page renderer still runs its whole per-frame effect
@@ -312,7 +328,8 @@ crowd fills more of the frame). Bytes: `dist/index.html` 2,058,643 B (`main` 2,0
 ## Dev parameters
 
 With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend), `profile=lowpoly`, `tod=<hour>`,
-`shadow=0`, `perf=1` (the overlay and GPU timestamps), `lamps=0` (no lamp channel). The dev experiment layer (Q18.4a):
+`shadow=0`, `perf=1` (the overlay and GPU timestamps), `lamps=0` (no lamp channel). `camlab` (or `camlab=b`): the camera lab
+("Camera lab" above). The dev experiment layer (Q18.4a):
 `ink=<w>`, `inkshare=<every role's share>`, `edge=<l>`, `bloom=<s>`, `bloomres=<fraction>`, `facet=<t>`, `vgrad=<v>`,
 `strata=<s>`, `bands=<n>`, `soft=<band edge softness, default 0.15>`, `key=<key share at the fixed hour>`,
 `amb=<ambient share at the fixed hour, apart from the key; absent: 1 − key>`,
