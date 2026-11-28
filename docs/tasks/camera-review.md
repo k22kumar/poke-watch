@@ -25,9 +25,9 @@ was built, and what is still open.
 | Step | What | Status |
 |---|---|---|
 | 1 | Reproduce the current camera problems | done, below |
-| 2 | Build the minimal playable comparison environment | built: four cameras, the size ladder |
-| 3 | Isolate the most consequential variables, one at a time | 3A played (the owner prefers B); 3B's distance and framing built on B; 3C, 3D wait |
-| 4 | The owner plays | 3A done 2026-11-28; **next: the closer framing** |
+| 2 | Build the minimal playable comparison environment | built: six cameras, the size ladder (seventeen bodies) |
+| 3 | Isolate the most consequential variables, one at a time | 3A played (the owner prefers B); 3B's distance and framing played (B closest: close, but too far left); the revised closest built (T beside, G under the crosshair); 3C (a follow-through toggle, off to start) is the next round; 3D waits |
+| 4 | The owner plays | 3A and the closer framing done 2026-11-28; **next: cameras T and G** |
 | 5 | Shortlist from the owner's feedback | |
 | 6 | Deeper technical investigation and verification of the shortlist | |
 | 7 | Expand the lab only where a question remains | |
@@ -283,6 +283,223 @@ reserve attack frames or width: Dugtrio 2.04 → 2.69 m, Magnemite 0.89 → 1.23
 0.1 to 0.3 m past it a shot can be fired and miss (the target is beside the muzzle), in every camera. How far to the
 side the Pokémon stands is one of the owner's open decisions; this is its cost at close range.
 
+## The owner's verdict on the closer framing, and the revised closest (2026-11-28)
+
+The owner played B close and B closest. B closest feels close, but the Pokémon sits too far left. The request: bring it
+rightward toward the reticle, still on the left side; as a start its centre 35 to 40 % across the screen at level aim;
+breathing room at the left edge; a clear view around the reticle; if moving it inward crowds the aim area, frame its
+upper body slightly lower; a little bottom crop is fine. References: a Marvel Rivals screenshot (Jeff) and Garden
+Warfare 2 footage (Chomper, from 3:14).
+
+The rules the owner set while the plan was reviewed, in the order given:
+
+- Camera G starts and resets at 60 % of B's follow distance, the centre 37.5 % across.
+- "Check the actual sprite and reticle clearance at 60 % before committing to the above-head camera. Try the inward
+  shift first, then lower the Pokémon slightly in the frame if it crowds the reticle during normal movement or attacks."
+- Full-body framing at level aim is fine. A bottom crop may reach about 10 % of the Pokémon's full height, about 15 %
+  for the largest if that gives the reticle more room. The head and most of the body stay visible. Starting points.
+- The crop limit counts what is off the bottom of the screen. What the move buttons cover is reported for all
+  seventeen ladder entries, for a later look at the HUD layout (F135).
+- "Check how steady the camera feels as I aim through level."
+- Every ladder entry is tested, the fifteen plus Diglett and Azurill: idle framing at the same position and level aim,
+  then strafing and attacks. Any Pokémon that is heavily cropped, crowds the reticle or fades during normal play is
+  flagged.
+- This round is framing only. The camera stays locked to the Pokémon. A follow-through toggle that starts off (a
+  subtle catch-up on big jumps, hard landings and strong shoves, a quick settle, responsive aim) is the next round.
+  The game's camera has no follow-through today: it rides the body 1:1 and only smooths stairs.
+
+### The check: the inward shift alone
+
+Camera G with nothing but the shift (60 % of B's distance, the centre 37.5 % across, the lens at B's height), real
+sprites, level aim. The first column is where the standing frame's right edge is against the crosshair. The others
+are how much the game dissolves the sprite in that state (it dissolves a frame that is within 7° of the crosshair and
+not 3° under it), from the frames' measured places.
+
+| Pokémon | Standing frame's edge | Standing | Walking, strafing | Attacking | Hit |
+|---|---|---|---|---|---|
+| Tynamo | 8.3° left | clear | 75 % | 75 % | 75 % |
+| Diglett | 7.9° past it | 75 % | 75 % | 75 % | 75 % |
+| Azurill | 4.7° left | 75 % | 75 % | 75 % | 75 % |
+| Magnemite | 4.0° past it | 75 % | 75 % | 75 % | 75 % |
+| Pikachu | 2.3° left | 75 % | 75 % | 75 % | 75 % |
+| Charmander | 5.5° left | 65 % | 75 % | 75 % | 75 % |
+| Dugtrio | 6.6° past it | 75 % | 75 % | 75 % | 75 % |
+| Butterfree | 2.1° past it | 75 % | 75 % | 75 % | 75 % |
+| Tauros | 5.2° left | 69 % | 75 % | 75 % | 75 % |
+| Charizard | 2.1° past it | 75 % | 75 % | 75 % | 75 % |
+| Snorlax | 1.2° past it | 75 % | 75 % | 75 % | 75 % |
+| Corviknight | 1.9° left | 75 % | 75 % | 75 % | 75 % |
+| Hariyama | 3.2° past it | 75 % | 75 % | 75 % | 75 % |
+| Onix | 7.3° left | clear | 75 % | 75 % | 52 % |
+| Wailord | 0.3° left | 75 % | 75 % | 75 % | 75 % |
+| Celesteela | 8.6° past it | 75 % | 75 % | 75 % | 75 % |
+| Eternatus | 12.1° past it | 75 % | 75 % | 75 % | – |
+
+Two of the seventeen are clear standing (Tynamo, Onix), none walking. Eight stand with their edge past the crosshair.
+The cause is the sprites' width: Charmander is 0.95 m tall, and its walk frames reach 0.62 m to the right of its
+centre, its attack frames 0.93 m; at 2.0 m with its centre 37.5 % across, the crosshair's line is 0.56 m from that
+centre. So at this placement every sprite has to sit under the crosshair, not beside it.
+
+### What was built
+
+Two cameras beside the old ones, both at 60 % of B's distance, each on a key: `T` and `G`. `X` (old B closest, 50 %)
+stays for the comparison.
+
+| Camera | What it is | Lens |
+|---|---|---|
+| `G` B closest, revised | The owner's numbers: the centre 37.5 % across at level aim (the window's own shape and field of view). A sprite that would be inside the keep-out is lowered: the arm turns about a pivot on the sprite's drawn top, as the game's old rig did, so the top is 3° under the crosshair (`under`, the least that clears it). A sprite that is clear beside the crosshair would keep B's arm; none on the ladder is at 37.5 % | over the head: Charmander 1.62 m at level aim (B: 0.81 m) |
+| `T` B closest, beside | What the check brought out: the most inward a whole sprite stands beside a clear crosshair. B at 60 % with the game's shoulder rule on the ordinary outline (idle and walk frames 7° left of the crosshair; attack frames not reserved, where B close and B closest reserve them 9° left) | B's: the eye's height, steady |
+
+Camera G's tuning keys (the readout shows each value; `/` puts the start back):
+
+| Keys | What | Range |
+|---|---|---|
+| `,` `.` | the Pokémon left, right on screen | 15 to 48 % across, 1 % steps |
+| `;` `'` | higher, lower on screen: "not lowered" (B's height; it then dissolves where it crowds), then the top 3°, 4° … 14° under the crosshair at level aim | the lens holds still for any aim above that number − 3° down |
+| `-` `=` | closer, farther | 40 to 100 % of B's distance, 5 % steps |
+| `\` | the crop limit: the camera backs off until at most 10 % of the sprite (15 % for the largest size class) is off the bottom of the screen | off to start |
+
+The readout also shows, for every camera but A, how much of the sprite as drawn is off the bottom of the screen and
+whether the game is dissolving it. Keys `4` and `5` are Diglett and Azurill; both are on the size ladder (seventeen
+bodies).
+
+### Measured on the seventeen (real sprites, the range's spawn, level aim, tile physics, 1280 × 720)
+
+`across`: the centre's place across the screen. `off / buttons`: the share of the standing sprite's height off the
+bottom of the screen, and the share behind the move buttons (their top edge is at 0.919 of the frame's height).
+`dissolve`: by the game's own rule, from where each state's frames are (0: clear; –: the state did not occur in the
+window). Flags: "cropped over the guide" is over 10 % off-screen (15 % for the Extra Large), "heavily cropped" over
+40 %; "crowds/fades" names the states whose frames are inside the keep-out. The last column is camera G with the crop
+limit on: the distance it backs off to, and what is then still off-screen.
+
+| # | Pokémon | Old X: across | T: distance | T: across | T: off / buttons | T: dissolve idle / walk / attack / hurt | T flags | G: across | G: camera height (B) | G: top of idle frame | G: off / buttons | G: dissolve idle / walk / attack / hurt | G flags | Crop limit on: distance, off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Tynamo | 21 % | 60 % | 28 % | 0 % / 0 % | 0 / 0 / 0 / 0 | none | 37 % | 0.97 m (0.33) | 11° under | 32 % / 16 % | 0 / 0 / 0 / 75 % | cropped over the guide; crowds/fades: hurt | 71 %, 13 % |
+| 2 | Diglett | 16 % | 74 % (wide) | 19 % | 0 % / 0 % | 0 / 0 / 0 / 0 | none | 37 % | 1.15 m (0.36) | 22° under | 71 % / 13 % | 0 / 0 / 0 / 0 | heavily cropped | 100 %, 0 % |
+| 3 | Azurill | 18 % | 60 % | 19 % | 0 % / 0 % | 0 / 0 / 0 / 0 | none | 37 % | 1.14 m (0.42) | 11° under | 45 % / 13 % | 0 / 0 / 75 % / – | heavily cropped; crowds/fades: attack | 100 %, 0 % |
+| 4 | Magnemite | 16 % | 60 % | 29 % | 0 % / 0 % | 0 / 0 / 0 / 75 % | crowds/fades: hurt | 37 % | 1.26 m (0.38) | 6° under | 30 % / 13 % | 0 / 0 / 75 % / 75 % | cropped over the guide; crowds/fades: hurt, attack | 78 %, 0 % |
+| 5 | Pikachu | 20 % | 60 % | 25 % | 0 % / 0 % | 0 / 0 / 0 / 0 | none | 37 % | 1.57 m (0.69) | 14° under | 45 % / 15 % | 0 / 0 / 0 / 0 | heavily cropped | 78 %, 5 % |
+| 6 | Charmander | 18 % | 60 % | 30 % | 0 % / 0 % | 0 / 0 / 0 / 75 % | crowds/fades: hurt | 37 % | 1.62 m (0.81) | 9° under | 35 % / 14 % | 0 / 0 / 0 / 75 % | cropped over the guide; crowds/fades: hurt | 78 %, 0 % |
+| 7 | Dugtrio | 16 % | 75 % (wide) | 21 % | 0 % / 0 % | 0 / 0 / 0 / 0 | none | 37 % | 2.28 m (0.79) | 19° under | 66 % / 12 % | 0 / 0 / 0 / – | heavily cropped | 100 %, 6 % |
+| 8 | Butterfree | 19 % | 60 % | 30 % | 0 % / 0 % | 0 / 0 / 0 / 75 % | crowds/fades: hurt | 37 % | 2.35 m (0.96) | 5° under | 9 % / 17 % | 0 / 0 / 75 % / – | crowds/fades: attack | 71 %, 0 % |
+| 9 | Tauros | 19 % | 60 % | 26 % | 0 % / 0 % | 0 / 0 / 0 / 0 | none | 37 % | 4.15 m (1.33) | 20° under | 75 % / 10 % | 0 / 0 / 0 / – | heavily cropped | 98 %, 7 % |
+| 10 | Charizard | 16 % | 60 % | 27 % | 0 % / 0 % | 0 / 0 / 0 / 75 % | crowds/fades: hurt | 37 % | 2.87 m (1.49) | 6° under | 37 % / 12 % | 0 / 0 / 66 % / 0 | cropped over the guide; crowds/fades: attack | 75 %, 11 % |
+| 11 | Snorlax | 22 % | 60 % | 30 % | 0 % / 0 % | 0 / 0 / 0 / 61 % | crowds/fades: hurt | 37 % | 4.95 m (2.00) | 17° under | 59 % / 13 % | 0 / 0 / 0 / 0 | heavily cropped | 85 %, 7 % |
+| 12 | Corviknight | 21 % | 60 % | 26 % | 0 % / 0 % | 0 / 0 / 0 / 0 | none | 37 % | 6.15 m (1.80) | 22° under | 77 % / 10 % | 0 / 0 / 0 / – | heavily cropped | 92 %, 14 % |
+| 13 | Hariyama | 22 % | 60 % | 27 % | 0 % / 0 % | 0 / 0 / 0 / 0 | none | 37 % | 4.89 m (2.06) | 8° under | 43 % / 12 % | 0 / 0 / 0 / 0 | heavily cropped | 85 %, 13 % |
+| 14 | Onix | 18 % | 62 % (wide) | 19 % | 0 % / 0 % | 0 / 0 / 0 / 0 | none | 37 % | 6.07 m (2.36) | 13° under | 61 % / 10 % | 0 / 0 / 0 / – | heavily cropped | 85 %, 11 % |
+| 15 | Wailord | 20 % | 60 % | 25 % | 0 % / 0 % | 0 / 0 / 0 / 0 | none | 37 % | 5.40 m (1.94) | 10° under | 55 % / 10 % | 0 / 0 / 0 / – | heavily cropped | 90 %, 11 % |
+| 16 | Celesteela | 20 % | 60 % | 25 % | 1 % / 12 % | 0 / 0 / 0 / 0 | none | 37 % | 6.60 m (3.12) | 6° under | 57 % / 8 % | 0 / 0 / 0 / – | heavily cropped | 89 %, 12 % |
+| 17 | Eternatus | 17 % | 70 % (wide) | 19 % | 3 % / 11 % | 0 / 0 / 0 / 0 | at the left edge | 37 % | 7.56 m (2.84) | 9° under | 71 % / 6 % | 0 / 0 / 0 / – | heavily cropped | 100 %, 26 % |
+
+Read from it:
+
+- **Camera T** keeps every standing, walking and attacking frame clear, whole on screen (Celesteela 1 %, Eternatus
+  3 % off the bottom). It brings the centre in from 16–22 % (old B closest) to 19–30 %: 28 to 30 % for the narrow
+  sprites (Tynamo, Magnemite, Charmander, Butterfree, Snorlax), 19 to 21 % for the wide ones (Diglett, Azurill,
+  Dugtrio, Onix, Eternatus), which barely move. It does not reach 35 %. Being hit dissolves five for the frames of the
+  flinch (F131).
+- **Camera G** has the centre at 37.5 % for all seventeen and the crosshair clear standing and walking. The cost: 9 to
+  77 % of the sprite is off the bottom of the screen (one inside the 10 % guide, Butterfree; twelve over 40 %), and
+  another 6 to 17 % is behind the move buttons. Diglett, Dugtrio, Tauros, Corviknight and Eternatus show little more
+  than their tops. The lens is 1.7 to 2.7 body heights up (Tauros 4.15 m, Corviknight 6.15 m). An attack frame taller than
+  the body dissolves four (Azurill, Magnemite, Butterfree, Charizard), a hurt frame three.
+- **Camera G with the crop limit** meets the guide for fourteen (Tynamo 13 %, Charizard 11 % and Eternatus 26 % stay
+  over it on their standing frames), at 71 to 100 % of B's distance: it is no longer a closer camera.
+- **No camera on the ladder gives 35 to 40 % across with the whole body and a clear crosshair at 60 %.** The reason is
+  in two numbers per sprite: its width against the distance (it cannot stand beside the crosshair that far in), and its
+  drawn height against the half-frame under the crosshair (a sprite at 60 % is 50 to 100 % of the frame's height tall,
+  and only half the frame is under the crosshair).
+
+The drawn height is larger than it needs to be (F134): the game stretches a sprite by how steeply the lens looks down
+at it, and a lens over the head that aims level over-stretches it (Charmander 1.27 × at level aim, 1.5 × at the
+resting aim; the big bodies reach the 1.6 cap). Without that stretch Charmander's standing frame would be about 13 %
+off the bottom in camera G instead of 35 %.
+
+Frames: `docs/tasks/camera-review/revised-ladder-<x|t|g>.jpg` (the seventeen in each camera),
+`revised-charmander-<x|t|g>-level.png` (the same position and aim angle), `revised-charmander-g-rest.png`.
+
+### How steady camera G is when aiming through level
+
+The lens height over the feet (m) as the aim goes from 10° down to 10° up, by the "top under the crosshair" setting
+(`tests/riglab.test.ts` holds the rule; these are the four named sprites' own outlines):
+
+| Pokémon | Camera | 10° down | 5° down | 3° down | level | 5° up | 10° up | Moves |
+|---|---|---|---|---|---|---|---|---|
+| Charmander | A (the game's) | 0.75 | 0.47 | 0.35 | 0.18 | 0.12 | 0.12 | 0.63 m |
+| | B, T | 0.81 | 0.81 | 0.81 | 0.81 | 0.81 | 0.81 | 0 |
+| | G, 3° (the start) | 2.22 | 1.91 | 1.79 | 1.62 | 1.62 | 1.62 | 0.60 m |
+| | G, 6° | 2.22 | 1.91 | 1.79 | 1.79 | 1.79 | 1.79 | 0.43 m |
+| | G, 14° | 2.29 | 2.29 | 2.29 | 2.29 | 2.29 | 2.29 | 0 |
+| Tynamo | B, T | 0.33 | 0.33 | 0.33 | 0.33 | 0.33 | 0.33 | 0 |
+| | G, 3° | 1.32 | 1.13 | 1.06 | 0.96 | 0.96 | 0.96 | 0.36 m |
+| | G, 14° | 1.37 | 1.37 | 1.37 | 1.37 | 1.37 | 1.37 | 0 |
+| Diglett | B, T | 0.36 | 0.36 | 0.36 | 0.36 | 0.36 | 0.36 | 0 |
+| | G, 3° | 1.58 | 1.36 | 1.27 | 1.15 | 1.15 | 1.15 | 0.43 m |
+| | G, 14° | 1.62 | 1.62 | 1.62 | 1.62 | 1.62 | 1.62 | 0 |
+| Azurill | B, T | 0.42 | 0.42 | 0.42 | 0.42 | 0.42 | 0.42 | 0 |
+| | G, 3° | 1.56 | 1.34 | 1.26 | 1.14 | 1.14 | 1.14 | 0.42 m |
+| | G, 14° | 1.61 | 1.61 | 1.61 | 1.61 | 1.61 | 1.61 | 0 |
+
+At its start (3°) camera G holds still for any aim at or above level and rises 5 to 7 cm for each degree the aim goes
+below it: as much movement as the game's camera A has, above the head instead of toward the ground. At 14° it is as
+steady as B, with the lens 40 % higher and 18 to 33 points more of the sprite off the bottom. This is for the owner's hand: `;` and
+`'` move between them in play.
+
+### Turn, jump, dash and aim beside a wall, and the lock
+
+`npx tsx scripts/camlab.ts` (class outlines, tile physics; the 3D stack gives the same figures):
+
+| Pokémon | Camera | Lens under the ground | Lens within its clearance (ticks) | Largest camera shift in one tick | Body dissolved (share of ticks) |
+|---|---|---|---|---|---|
+| Charmander | B / X / T / G | 0 | 2 / 3 / 3 / 3 | 0.37 / 0.31 / 0.36 / 0.99 m | 6.4 / 7.7 / 7.1 / 26.3 % |
+| Tynamo | B / X / T / G | 0 | 0 | 0.17 / 0.24 / 0.24 / 0.42 m | 28.9 / 35.6 / 33.0 / 32.2 % |
+| Diglett | B / X / T / G | 0 | 0 | 0.20 / 0.26 / 0.21 / 0.47 m | 28.3 / 33.7 / 31.7 / 31.5 % |
+| Azurill | B / X / T / G | 0 | 0 / 1 / 0 / 0 | 0.23 / 0.26 / 0.22 / 0.54 m | 28.2 / 33.8 / 31.7 / 31.5 % |
+| Hariyama | B / X / T / G | 0 | 0 | 7.18 / 3.08 / 3.87 / 0.08 m | 4.0 / 3.8 / 3.7 / 0 % |
+| Wailord | B / X / T / G | 0 | 0 | 6.65 / 3.12 / 3.70 / 0.30 m | 4.4 / 4.8 / 4.7 / 0 % |
+
+- Camera T behaves as old B closest does. Camera G moves a small body's lens further in one tick when a wall cuts its
+  arm (the arm comes down from over the head), and dissolves Charmander four times as often with its back to the wall.
+  A big body's lens in G is above the 2 m wall and is not cut at all.
+- Locked: for every camera and the four named sprites, over a scripted 1.8 m jump, its landing and a 0.5 m shove in
+  one frame, the lens keeps its place against the feet on every frame, and the view stays the player's
+  (`tests/riglab.test.ts`).
+- A change of camera in place eases over the rig's settle time: from `X` to `G` and back the lens moves at most 6 cm
+  in a frame and returns to where it was.
+
+### Aim
+
+`tests/riglab-aim.test.ts` now runs all six cameras: four bodies, both launch modes, five distances, two sides, 480
+shots with the crosshair on a small target; every one lands. T and G put their first hit no farther out than B does:
+their side offsets are smaller (Charmander 0.87 m and 0.56 m against 1.27 m), so F132's blind band is narrower.
+
+### The reference, measured
+
+The video played in the capture browser; six stills between 3:19 and 3:49 (not kept in the repo). Chomper standing
+and walking, the camera looking a little down: its centre 38 to 39 % across, its top 6 to 7 % of the frame's height
+(about 4°) under the crosshair, its right edge 2.5 % of the width (about 3°) left of it, its feet off the bottom. The
+Marvel Rivals screenshot: the centre about 15 % of the width left of the reticle, the top 18 % of the height under it,
+the lower body off the bottom.
+
+Both are camera G's arrangement: a lens over the head, the character down and to the left of the crosshair, its
+bottom cropped. Two things differ here. Those characters are narrow for their distance (Chomper's head is 18 % of the
+frame's width; Charmander's walk frames at 60 % are 34 %), and they come within 3° of the crosshair where this game
+keeps 7°. And they are 3D models: nothing is stretched when the lens is above them (F134).
+
+### What this leaves for the owner
+
+1. **T or G**, by hand, on the four named Pokémon and the ladder.
+2. If G's look is the one wanted: the stretch (F134) is what makes it crop three times what the references do. Trying
+   G without it is a change to how sprites are drawn from above; it needs the owner's word.
+3. If T's look is the one wanted but further in: the remaining room is the 7° the Pokémon keeps from the crosshair.
+   At 3° (the references' gap) Charmander would stand 34 % across. The 7° is a recorded camera number; trying 3° also
+   moves the game's own dissolve rule, so it needs the owner's word too.
+
+Not decided here: the terrain-peeking cost of a lens over the head (it sees over cover the eye cannot; step 6), and
+the generator's ceiling rule, which a lens over the head outgrows (today the tallest eye + 0.45 m; G's lens is 1.7 to
+2.7 body heights up; step 8).
+
 ## Known, and not yet known
 
 Verified in the code:
@@ -305,6 +522,7 @@ Hypotheses:
   frame's height, its centre 9 to 11 % of the frame's width left of centre. The distance is uncertain (2.5 to 3.7
   heights): two sources give the default field of view as 70 and as 90. The mechanism is inferred. Its behaviour in
   motion is not verified: video could not be analysed here.
+  Update, 2026-11-28: stills taken from the owner's reference video are measured in "The reference, measured".
 
 ## External evidence so far
 
@@ -344,6 +562,27 @@ Each is a starting point; the fuller review is step 6's, for the questions still
   of the centre and on screen.
 - The aim test places targets only where a crosshair can reach them, and holds the closer cameras to B's first hit
   distance, not to a fixed one (F132).
+- Camera G's start is the owner's 60 % and 37.5 %, with the sprite's top 3° under the crosshair: the least lowering
+  that clears it. Alternatives measured on the four named sprites: 6° (steady through level from 3° down upward; 5 to
+  9 points more of the sprite off the bottom) and 14° (as steady as B; the lens 40 % higher, 18 to 33 points more off
+  the bottom). Both are a few key presses away.
+- The crop guide is reported and flagged, not enforced: enforcing it puts camera G at 71 to 100 % of B's distance
+  (Diglett, Azurill, Dugtrio, Eternatus at B's own), against the owner's "start at 60 %" said three times. The
+  enforcing rule is on a key, off to start. The plan the owner approved had it on; the sprites' real heights (the
+  estimate before building was 5 % off-screen for Charmander, the measurement 35 %) are why it changed.
+- Camera T was not asked for. It is the answer to "try the inward shift first": how far in a whole sprite can stand
+  with the crosshair clear. It reuses the closer cameras' rule with one switch (attack frames not reserved).
+- "Lower only if it crowds" is the rule's own test per sprite (its widest frame, attack frames included, against the
+  game's keep-out), not a per-Pokémon list. At 37.5 % it lowers all seventeen.
+- A lowered sprite's pivot is on the game's own corner (the ordinary outline's top; taller attack frames are not
+  reserved, the game's `rise: 0`). Reserving them was measured: Charmander's lens 0.3 m higher and about ten points
+  more off the bottom.
+- "Across the screen" uses the window's real shape and field of view. "The largest" for the 15 % guide is the Extra
+  Large size class.
+- Keys T and G for the cameras; `,` `.` `;` `'` `-` `=` `\` `/` for G's tuning; 4 and 5 for Diglett and Azurill. None
+  is a default binding (V is the game's descend key).
+- The lab's camera-list test and its closer-camera loops were edited for the two new cameras (they are lab tests of
+  the lab's own list, not specification tests).
 
 ## Found, not fixed
 
@@ -352,6 +591,10 @@ Each is a starting point; the fuller review is step 6's, for the questions still
 - F131: the game's camera and camera B dissolve a Pokémon while it attacks (five of the fifteen ladder bodies).
 - F132: nothing nearer than the side offset can be under the reticle (0.7 to 4.6 m by body).
 - F133: beside a wall a big body's camera jumps by metres in one tick (up to 7.2 m).
+- F131, again: a hurt frame dissolves five of the seventeen where the ordinary outline is 7° from the crosshair.
+- F134: a sprite is drawn too tall under a raised lens that aims level (Charmander 1.27 × in camera G).
+- F135: the move buttons cover 0 to 23 % of the player's own Pokémon in the closer cameras (the table above).
+- Camera T leaves Eternatus 0.5° from the frame's left edge and Diglett 2.5° (the `wide` room rule was tuned at 50 %).
 
 ## Sources
 

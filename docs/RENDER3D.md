@@ -269,26 +269,39 @@ in Node (13–32 rays).
 ## Camera lab (task CR, experimental)
 
 `?camlab` with `?render=three` swaps the game's rig for `src/render/lab/rig.ts LabRig`, which extends `Rig3D` through
-one seam (`Rig3D.armFor`) and is equal to it frame for frame with its switches off (`tests/riglab.test.ts`).
+two seams (`Rig3D.armFor`, `Rig3D.law`) and is equal to it frame for frame with its switches off (`tests/riglab.test.ts`).
 `src/ui/camlab.ts` adds the keys and a readout. Without the parameter nothing of it runs. Nothing in the lab is a
 recorded camera rule: the record, the owner's sequence and what each comparison holds constant are in
 docs/tasks/camera-review.md.
 
-- **Cameras** (`LAB_CAMERAS`, one key each, switched in place): `Z` A, the game's rig; `B` camera B
-  (`LabRig.holdLens`: the lens stays at the eye's height when the view is above the neutral pitch; everything else is
-  CL's law); `C` B close and `X` B closest (`LabRig.close`, a `LabFraming`: 70 % and 50 % of B's distance, the body's
-  widest frame with its attack frames 9° left of the crosshair, room for a wide silhouette, B's lens height and field
-  of view). `?camlab=b|c|x` starts in one.
+- **Cameras** (`LAB_CAMERAS`, one key each, switched in place, eased over the rig's settle time): `Z` A, the game's
+  rig; `B` camera B (`LabRig.holdLens`: the lens stays at the eye's height when the view is above the neutral pitch;
+  everything else is CL's law); `C` B close and `X` B closest (`LabRig.close`, a `LabFraming`: 70 % and 50 % of B's
+  distance, the body's widest frame with its attack frames 9° left of the crosshair, room for a wide silhouette, B's
+  lens height and field of view); `T` B closest beside (a `LabFraming` at 60 %: the game's shoulder rule on the ordinary
+  outline, 7° left, no attack-frame allowance: as far inward as a whole body stands beside a clear crosshair); `G` B
+  closest revised (`LabRig.inward`, a `LabInward`: 60 %, the body's centre 37.5 % across the screen at level aim; a
+  sprite that would then be inside the keep-out is lowered: the arm turns about a pivot on its drawn top, as the old
+  rig's did, so its top is 3° under the crosshair). `?camlab=b|c|x|t|g` starts in one.
+- **Tuning keys, camera G only** (`LAB_TUNE`, `tuneInward`; the values are the lab's copy, the camera's own are the
+  reset): `,` `.` the centre left and right (1 % of the width, 15 to 48 %); `;` `'` the Pokémon higher and lower (not
+  lowered, then its top 3° to 14° under the crosshair at level aim; the lens holds still for aim above that − 3° down);
+  `-` `=` closer and farther (5 %, 40 to 100 % of B's); `\` the crop limit (the camera backs off until at most 10 % of
+  the sprite, 15 % for the largest size class, is off the bottom of the screen); `/` reset.
 - **Keys:** `N` restarts the exercise (the same run and seed, the Pokémon at the start point); `H` the other start
-  point (`LAB_STATIONS`: the range's spawn, and its 2 m terrace edge); `1` `2` `3` Tynamo, Charmander, Hariyama;
-  `[` `]` down and up the size ladder (`LAB_LADDER`: fifteen bodies, every size class, 0.55 to 3.55 m, with the unusual
-  shapes and the extremes).
-- **Readout:** the camera, the lens height over the feet, the distance and its share of B's, the view pitch, the
-  Pokémon with its class, height and eye, the start point, the active physics and navigation engines.
+  point (`LAB_STATIONS`: the range's spawn, and its 2 m terrace edge); `1` to `5` Tynamo, Charmander, Hariyama, Diglett,
+  Azurill; `[` `]` down and up the size ladder (`LAB_LADDER`: seventeen bodies, every size class, 0.55 to 3.55 m, with
+  the unusual shapes and the extremes).
+- **Readout:** the camera, the lens height over the feet, the distance and its share of B's (and why, when a body is
+  held farther), the view pitch; for G the centre's place across the screen, its setting, and what the rule did; for
+  every camera but A how much of the sprite as drawn is off the bottom of the screen and whether the game is
+  dissolving it; the Pokémon with its class, height and eye, the start point, the active physics and navigation engines.
 - **Measured:** `npx tsx scripts/camlab.ts [--species a,b] [--physics rapier]` (each camera through one scripted
   exercise beside the range's terrace wall: clipping, shifts, pull-in, fade); `tests/riglab.test.ts` (the baseline is
-  the game's rig; what each switch changes) and `tests/riglab-aim.test.ts` (the crosshair on a target is a hit, in every
-  camera and both launch modes). `window.pokewatchLab.camera.close` is live (`side`, `rise`, `shoulderMax`, `wide`).
+  the game's rig; what each switch changes; every camera locked to the body through a jump, a landing and a shove) and
+  `tests/riglab-aim.test.ts` (the crosshair on a target is a hit, in every camera and both launch modes).
+  `window.pokewatchLab.camera` and `.inward()` are the camera and G's values in use; the rig is
+  `pokewatch.renderer.rig` (`use`: what G's rule did for the body framed).
 
 ## Actors and effects (I2b)
 
