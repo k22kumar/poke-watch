@@ -162,11 +162,11 @@ Each is a starting point; the fuller review is step 6's, for the questions still
 - The restart re-creates the run with the same seed. Alternative: moving the Pokémon only; refused, since the targets
   would be mid-loop at a different place each time.
 - Lab keys are B, N, H, 1, 2, 3: none is a default binding.
-- The lab's clearance test is relative to the game's rig (F127).
+- The lab's clearance test is relative to the game's rig (F130).
 
 ## Found, not fixed
 
-- F127: the game's rig ends within its lens clearance on one grid sample beside a range rock (ROADMAP).
+- F130: the game's rig ends within its lens clearance on one grid sample beside a range rock (ROADMAP).
 - F125 shows on the terrace start for Charmander (the x-ray's stipple over the body); I2c's.
 
 ## Sources

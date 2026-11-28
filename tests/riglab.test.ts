@@ -92,7 +92,7 @@ test('comparison B (hold the lens): aiming level changes the lens height and not
 for (const engine of ['tiles', 'rapier'] as const) {
   // A relative gate: the lab's variant must not put the lens within the clearance anywhere the game's rig does not.
   // The game's rig itself ends within it on one sample of this grid (Charmander 0.3 m south of a range rock, the lens
-  // 1.4 cm off the rock's corner; ROADMAP F127): a baseline defect, reported there, not something B adds.
+  // 1.4 cm off the rock's corner; ROADMAP F130): a baseline defect, reported there, not something B adds.
   test(`comparison B on ${engine}: aiming level, B puts the lens within the clearance nowhere the game's rig does not`, () => {
     const mode = { seed: 1, species: 'charmander', ruleOverrides: { worldgen: { arena: 'range' }, ...(engine === 'rapier' ? { physics: { engine: 'rapier' } } : {}) } };
     const ctx = createRun(mode as never);
@@ -120,7 +120,7 @@ for (const engine of ['tiles', 'rapier'] as const) {
         // B aiming level has the lens where the game's rig has it at the neutral pitch: at the eye's height
         const base = new Set(within(id, false, 0)), b = within(id, true, -FRAMING.neutralPitch);
         assert.deepEqual(b.filter((k) => !base.has(k)), [], `${id}: B within the clearance where the game's rig is not`);
-        assert.ok(base.size <= 1, `${id}: the game's rig within the clearance on ${base.size} samples (F127 records 1 for Charmander)`);
+        assert.ok(base.size <= 1, `${id}: the game's rig within the clearance on ${base.size} samples (F130 records 1 for Charmander)`);
       }
     } finally { disposeRun(ctx); }
   });
