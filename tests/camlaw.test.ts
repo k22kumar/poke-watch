@@ -23,8 +23,10 @@ test('the old renderer reads today\'s framing inputs from the single source, unc
   for (const k of ['frame', 'reticle'] as const) assert.deepEqual(CHASE_CONFIG[k], FRAMING[k], `${k} is the source's`);
 });
 
-test('CL-Q8: the 3D distance D = 3.5 × the anatomy table\'s height inside 1.8–9.0 m; the max binds only above 2.57 m, no hero', () => {
-  assert.deepEqual(FRAMING.law, { k: 3.5, min: 1.8, max: 9.0 });
+test('CL-Q8: the far bound of the 3D distance is 3.5 × the anatomy table\'s height inside 1.8–9.0 m; the max binds only above 2.57 m, no hero', () => {
+  // amended by the owner on 2026-11-28: the camera follows at `share` of this bound (tests/rig3d.test.ts); the bound
+  // itself, which the generator sizes spaces from, is as first recorded
+  assert.deepEqual([FRAMING.law.k, FRAMING.law.min, FRAMING.law.max], [3.5, 1.8, 9.0]);
   assert.equal(cameraDistance(0.4), 1.8);
   assert.ok(near(cameraDistance(1.2), 4.2));
   assert.equal(cameraDistance(3.57), 9.0);

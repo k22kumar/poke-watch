@@ -1,14 +1,23 @@
-// The 3D camera rig (task I2b): the chase camera on CL's law (docs/CAMERA.md "Direction for the 3D camera"; WORLDGEN3D
-// Q15c, CL-Q4 to CL-Q9), for the three.js scene (?render=three). Pure maths: no GL, no DOM, never writes the sim, so it
-// runs under Node (tests/rig3d.test.ts, scripts/rigstats.ts). The old renderer keeps render/camera.ts ChaseRig.
+// The 3D camera rig (task I2b): the game's chase camera (docs/CAMERA.md "The game's camera": CL's law, WORLDGEN3D
+// Q15c, CL-Q4 to CL-Q9, as the owner amended it on 2026-11-28 after the camera review, docs/tasks/camera-review.md),
+// for the three.js scene (?render=three). Pure maths: no GL, no DOM, never writes the sim, so it runs under Node
+// (tests/rig3d.test.ts, scripts/rigstats.ts). The old renderer keeps render/camera.ts ChaseRig.
+//
+// One rule frames every body, from its own data: the anatomy table's height and eye (src/rules/anatomy.ts), its
+// sprite's outline as drawn, and the numbers of the framing source (src/rules/framing.ts FRAMING.law; a Pokémon's own
+// row of FRAMING.lawOf, when it has one, arrives as the frame's `law`). Nothing is tuned per Pokémon in code.
 //
 //   origin  O = the feet + the anatomical eye (src/rules/anatomy.ts), on the body's axis, pulled down under an overhang
-//   hand    H = O + right × shoulder: today's shoulder rule (render/framing.ts shoulderFor) at the law's distance (CL-Q7:
-//           the shoulder offset and the orbit stay as today)
-//   arm     A = −forward × D cos e + up × D (sin e − sin e0), D = cameraDistance(height) (CL-Q8), e the arm's elevation
-//           for the player's pitch (camera.ts boomElevation: the orbit range and the overhead rise, as today), e0 its
-//           elevation at the neutral pitch. At the neutral pitch the lens is at the eye's height (CL-Q4, no cap); looking
-//           down it rises by D (sin e − sin e0), as CL-Q4 states; the floor min(0.60, eye) never lifts it (CL-Q5)
+//   hand    H = O + right × shoulder: the shoulder rule (render/framing.ts shoulderFor) at the law's distance, on the
+//           ordinary outline (idle and walk frames): its right edge stands the keep-out's `side` left of the crosshair,
+//           the offset at most law.shoulderMax × D. An attack, shoot or hurt frame that reaches further is not
+//           reserved: it dissolves where it comes inside the keep-out (the orbit stays as today, CL-Q7)
+//   arm     A = −forward × D cos e + up × D max(0, sin e − sin e0), D = followDistance (CL-Q8 as amended: law.share of
+//           the far bound, more for a wide silhouette, never past the far bound), e the arm's elevation for the
+//           player's pitch (camera.ts boomElevation: the orbit range and the overhead rise, as today), e0 its
+//           elevation at the neutral pitch. For every view at or above the neutral pitch the lens is at the eye's
+//           height (CL-Q4 as amended: aiming level does not lower it; no cap); looking down it rises by
+//           D (sin e − sin e0), as CL-Q4 states; the floor min(0.60, eye) never lifts it (CL-Q5)
 //   lens    H + A × the free share of the arm; the view = the player's yaw and pitch, nothing else
 //
 // Pull-in (CL-Q9, F96, owned here): the shoulder, then the arm, comes in at once to what the world leaves free (RigProbe:
@@ -18,8 +27,9 @@
 // more than the eye sees (Q15c). The body fades by the lens's distance to it (RIG3D.fade*, CL-Q9's starting values).
 //
 // Grounded steps keep today's render-only stair smoothing (CHASE_CONFIG.step); the eye and every sim query ride the
-// feet 1:1 (CL-Q3). Nothing depends on enemies, combat, speed or the direction the Pokémon moves in.
-import { FRAMING, cameraDistance } from '../rules/framing';
+// feet 1:1 (CL-Q3). The lens is locked to the body: no lag, no follow-through (owner, 2026-11-28). Nothing depends on
+// enemies, combat, speed or the direction the Pokémon moves in.
+import { FRAMING, followDistance, type LawShape } from '../rules/framing';
 import { CHASE_CONFIG, RETICLE_Y, boomElevation, lookPitchRange, smoothDamp, type ChaseSettings, type ViewSample } from './camera';
 import { shoulderFor, type IdealArm, type Outline } from './framing';
 
@@ -29,6 +39,9 @@ export const RIG3D = {
    *  travels at most `in` m/s along the arm and hops only when its own point is within the clearance of a solid
    *  (today's boomTime: a camera that came in all at once jumped over 1 m in a frame several times a minute) */
   hold: 0.25, out: 0.45, in: 15,
+  /** held in or easing out, a lens within the clearance of a solid beside the arm goes on out to the first clear
+   *  point: looked for every `outStep` m of arm, in at most `outSteps` tests (the last is the wanted point, which is clear) */
+  outStep: 0.05, outSteps: 16,
   /** the player's own Pokémon fades by the lens's distance to its body: from `fadeFrom` m, 75 % at `fadeMid` m, 95 %
    *  at the near plane (today's renderer thresholds; CL-Q9 names them starting values) */
   fadeFrom: 0.95, fadeMid: 0.45,
@@ -60,8 +73,10 @@ export interface Rig3DFrame {
   grounded: boolean;
   /** the anatomy table's eye height over the feet and body height (m, rules/anatomy.ts anatomyOf, posture `stand`) */
   eye: number; height: number;
-  /** the sprite's outline as drawn (render/framing.ts Outline): the shoulder rule only */
+  /** the sprite's outline as drawn (render/framing.ts Outline): the shoulder rule, and a wide body's distance */
   outline: Outline;
+  /** the law's shape for this body (rules/framing.ts lawFor: a Pokémon's own row); absent: FRAMING.law */
+  law?: LawShape;
   /** look input this frame (rad; + yaw turns right, + pitch looks down) */
   lookYaw: number; lookPitch: number;
   /** the world; null composes the ideal arm (nothing in the way) */
@@ -86,6 +101,15 @@ export function armOf(D: number, e: number, e0: number, yaw: number): [number, n
   return [-Math.sin(yaw) * c, D * (Math.sin(e) - Math.sin(e0)), -Math.cos(yaw) * c];
 }
 
+/** The law for a body `height` m tall (the anatomy table's) drawn with `outline`: the follow distance (`back`,
+ *  rules/framing.ts followDistance, CL-Q8 as amended) and the shoulder rule at that distance on the ordinary outline.
+ *  `L`: the law's shape (FRAMING.law, or a Pokémon's own row). One fixed figure per sprite: nothing in it depends on
+ *  the pitch or on what the Pokémon is doing */
+export function rigLaw(outline: Outline, height: number, L: LawShape = FRAMING.law): IdealArm {
+  const o = { ...outline, combat: [] };
+  return shoulderFor(o, followDistance(height, o.left, o.right, L), CFG.reticle, L.shoulderMax);
+}
+
 /** one share of an arm in use: comes in at once, back out after `hold` s of room over `out` s */
 class Share {
   t = 1; private v = 0; private room = 0;
@@ -99,9 +123,19 @@ class Share {
       this.v = 0; this.room = 0;
       return;
     }
-    if (dt <= 0) return;
-    this.room += dt;
-    if (this.room >= RIG3D.hold) [this.t, this.v] = smoothDamp(this.t, want, this.v, RIG3D.out, dt);
+    if (dt > 0) {
+      this.room += dt;
+      if (this.room >= RIG3D.hold) [this.t, this.v] = smoothDamp(this.t, want, this.v, RIG3D.out, dt);
+    }
+    // Held in, or on the way back out: the ray to `want` is free and `want` itself is clear, but a point short of it
+    // can be within the clearance of a solid beside the arm (a rock's corner the lens passes; the body moved, or the
+    // view turned, since the share was set). The lens does not rest there: it goes on out to the first clear point
+    // (ROADMAP F130)
+    if (blocked && this.t < want && blocked(this.t)) {
+      const from = this.t, n = Math.min(RIG3D.outSteps, Math.max(1, Math.ceil(((want - from) * len) / RIG3D.outStep)));
+      for (let i = 1; i <= n; i++) { this.t = from + ((want - from) * i) / n; if (!blocked(this.t)) break; }
+      this.v = 0;
+    }
   }
 }
 
@@ -219,12 +253,16 @@ export class Rig3D {
     this.target = [this.eye[0] + sy * vc * 20, this.eye[1] - vs * 20, this.eye[2] + cy * vc * 20];
   }
 
-  /** the arm (lens − hand) for the elevation `e` and the neutral elevation `e0` (rad): CL's law (armOf). With `law`,
-   *  the seams the camera lab's variants override (render/lab/rig.ts); the game's rig never does */
-  protected armFor(e: number, e0: number): [number, number, number] { return armOf(this.backWant, e, e0, this.yaw); }
+  /** the arm (lens − hand) for the elevation `e` and the neutral elevation `e0` (rad): armOf, never under the hand's
+   *  height, so a view above the neutral pitch does not lower the lens (CL-Q4 as amended) */
+  private armFor(e: number, e0: number): [number, number, number] {
+    const A = armOf(this.backWant, e, e0, this.yaw);
+    if (A[1] < 0) A[1] = 0;
+    return A;
+  }
 
-  /** the law for the body framed: CL-Q8's distance (`back`) and today's shoulder rule at that distance (CL-Q7) */
-  protected law(f: Rig3DFrame): IdealArm { return shoulderFor(f.outline, cameraDistance(f.height), CFG.reticle, CFG.shoulderMax); }
+  /** the law for the body framed (rigLaw) */
+  private law(f: Rig3DFrame): IdealArm { return rigLaw(f.outline, f.height, f.law); }
 
   /** the view direction along the yaw (x, z) */
   forward(): [number, number] { return [Math.sin(this.yaw), Math.cos(this.yaw)]; }
