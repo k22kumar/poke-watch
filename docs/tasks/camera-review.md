@@ -27,7 +27,7 @@ was built, and what is still open.
 | 1 | Reproduce the current camera problems | done, below |
 | 2 | Build the minimal playable comparison environment | built: six cameras, the size ladder (seventeen bodies) |
 | 3 | Isolate the most consequential variables, one at a time | 3A played (the owner prefers B); 3B's distance and framing played; the revised closest played: **the owner chose T** (2026-11-28); 3C built: a follow-through toggle, off to start; 3D waits |
-| 4 | The owner plays | 3A, the closer framing, and T against G done 2026-11-28; **next: the follow-through on T (key U), a tiny and a large Pokémon, at the Rock cover start** |
+| 4 | The owner plays | 3A, the closer framing, T against G, and the follow-through done 2026-11-28 (the owner felt no difference with it on; it stays off). **The review is paused here: the owner is turning to the main mechanics first** |
 | 5 | Shortlist from the owner's feedback | B's lens rule, at 60 % of its distance, beside the crosshair (camera T) |
 | 6 | Deeper technical investigation and verification of the shortlist | |
 | 7 | Expand the lab only where a question remains | |
@@ -575,6 +575,12 @@ a large one, "including shooting a close target near cover during the catch-up".
   the 96: at this distance the trail is smaller than the target.
 - **What only play can say:** whether the trail disturbs tracking a target that moves, and whether it feels different
   on a tiny body (its trail is capped at 0.10 m, a fifth of its height) than on a large one (0.11 m, a twentieth).
+
+### The owner's verdict on the follow-through (2026-11-28)
+
+The owner played it on camera T with a tiny and a large Pokémon: "I didn't really feel difference." It stays as it
+is: off by default, on key `U`, in the lab only. No more work goes into it unless the owner asks. It is not a
+candidate for the game's camera.
 
 ### For the owner's hand
 
