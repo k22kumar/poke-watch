@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HUD layout mockups</title>
+<style>
+  :root { --page: #0f1219; --panel: #171c28; --line: #39415a; --text: #e8ebf2; --muted: #9aa3b5; --accent: #ffd44d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header, .controls, .stage, .below { max-width: 1320px; margin: 0 auto; padding: 0 16px; }
+  h1 { font-size: 22px; margin: 18px 0 2px; }
+  header p { margin: 0 0 6px; color: var(--muted); max-width: 90ch; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; padding-top: 10px; padding-bottom: 10px; }
+  .controls label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 3px; }
+  select { font: inherit; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: #1a2030; color: var(--text); }
+  .checks { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 13px; align-items: center; }
+  .checks label { flex-direction: row; align-items: center; gap: 5px; color: var(--text); font-size: 13px; }
+  .frame { position: relative; width: 100%; container-type: size; background: #223 center / cover no-repeat; border-radius: 8px; overflow: hidden; outline: 1px solid var(--line); }
+  .below { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; padding-top: 12px; padding-bottom: 40px; }
+  @media (max-width: 860px) { .below { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+  .card h2 { font-size: 15px; margin: 0 0 6px; }
+  .card ul { margin: 0; padding-left: 18px; }
+  .card li { margin: 2px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  td, th { text-align: left; padding: 3px 8px 3px 0; vertical-align: top; }
+  td.n { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
+  .good { color: #7be08a; } .warn { color: #ffcf5c; } .bad { color: #ff8a8a; }
+  small.k { color: var(--muted); }
+  body.export header, body.export .controls, body.export .below { display: none; }
+  body.export .stage { max-width: none; padding: 0; }
+  body.export .frame { border-radius: 0; outline: none; }
+
+  /* ---------------------------------------------------------------- the HUD wireframe: every size is in cqh,
+     1 cqh = 1 % of the game view's height, so the whole HUD scales with the window (10.8 px at 1080p) */
+  .hud { position: absolute; inset: 0; --m: 2.4cqh; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; color: #fff; }
+  .hud * { box-sizing: border-box; }
+  .plate { background: rgba(14, 18, 30, .62); border-radius: .8cqh; box-shadow: 0 0 0 .14cqh rgba(255, 255, 255, .28); }
+  .abs { position: absolute; }
+  /* vitals: the health number and bar, the Reflex charges, status chips */
+  .vit { display: flex; flex-direction: column; gap: .55cqh; padding: .8cqh 1.1cqh; width: max-content; }
+  .vit .row { display: flex; align-items: center; gap: 1cqh; }
+  .vit .num { font-size: 3.4cqh; font-weight: 800; line-height: 1; min-width: 6.2cqh; text-align: right; text-shadow: 0 .15cqh 0 #000; }
+  .bar { width: 20cqh; height: 1.7cqh; border-radius: .5cqh; background: rgba(0, 0, 0, .55); box-shadow: 0 0 0 .14cqh rgba(255, 255, 255, .55); overflow: hidden; position: relative; }
+  .bar i { display: block; height: 100%; background: #5fd35f; }
+  .bar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - .12cqh), rgba(0, 0, 0, .55) calc(12.5% - .12cqh) 12.5%); }
+  .low .bar i { background: #ff4d4d; } .low .num { color: #ffb3b3; }
+  .pips { display: flex; gap: .5cqh; align-items: center; }
+  .pips i { width: 3.2cqh; height: .9cqh; border-radius: .3cqh; background: rgba(255, 255, 255, .25); }
+  .pips i.on { background: #fff; }
+  .pips .pk { font-size: 1.7cqh; color: #cfd6e6; margin-left: .6cqh; line-height: 1; }
+  .chips { display: flex; gap: .5cqh; }
+  .chip { font-size: 1.7cqh; font-weight: 700; padding: .1cqh .7cqh; border-radius: .4cqh; background: #b5382b; line-height: 1.25; }
+  .chip.up { background: #2e7d5b; }
+  .idn { font-size: 1.8cqh; font-weight: 700; display: flex; gap: .7cqh; align-items: center; line-height: 1.2; }
+  .idn .ty { background: #e8742c; border-radius: .4cqh; padding: 0 .6cqh; font-size: 1.7cqh; }
+  /* the kit: one tile per input, any number of them */
+  .kit { display: flex; gap: 2.2cqh 1cqh; align-items: flex-start; flex-wrap: wrap-reverse; justify-content: flex-start; padding-bottom: 1.2cqh; }
+  .kit.end { justify-content: flex-end; }
+  .sw { display: flex; flex-direction: column; align-items: center; }
+  .slot { position: relative; width: 6.4cqh; height: 6.4cqh; border-radius: 1cqh; background: rgba(14, 18, 30, .62); box-shadow: 0 0 0 .16cqh rgba(255, 255, 255, .8); display: flex; align-items: center; justify-content: center; }
+  .slot::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: .7cqh; border-radius: 1cqh 1cqh 0 0; background: var(--tc, #888); }
+  .slot .ini { font-size: 2.5cqh; font-weight: 800; letter-spacing: -.02em; }
+  .slot.s-cd { box-shadow: 0 0 0 .16cqh rgba(255, 255, 255, .3); } .slot.s-cd .ini { opacity: .22; }
+  .slot .cd { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 2.9cqh; font-weight: 800; text-shadow: 0 .15cqh 0 #000; }
+  .slot .key { position: absolute; bottom: -1.15cqh; left: 50%; transform: translateX(-50%); font-size: 1.7cqh; font-weight: 700; line-height: 1; padding: .28cqh .6cqh; border-radius: .4cqh; background: #f2f4f8; color: #10141f; white-space: nowrap; }
+  .slot .ch { position: absolute; top: -.9cqh; right: -.9cqh; min-width: 2.4cqh; height: 2.4cqh; border-radius: 1.2cqh; background: #f2f4f8; color: #10141f; font-size: 1.7cqh; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .slot.s-charge { border-radius: 50%; background: conic-gradient(var(--accent) calc(var(--pct) * 1%), rgba(14, 18, 30, .7) 0); box-shadow: 0 0 0 .16cqh rgba(255, 255, 255, .5); }
+  .slot.s-charge::before { inset: .7cqh; height: auto; border-radius: 50%; background: rgba(14, 18, 30, .92); }
+  .slot.s-charge .ini { opacity: 0; } .slot.s-charge .cd { font-size: 2.1cqh; }
+  .slot.s-locked { opacity: .5; box-shadow: 0 0 0 .16cqh rgba(255, 255, 255, .3); }
+  .sw .nm { font-size: 1.7cqh; margin-top: 1.5cqh; max-width: 8.6cqh; text-align: center; line-height: 1.1; text-shadow: 0 .15cqh 0 #000; }
+  .small .slot { width: 4.6cqh; height: 4.6cqh; } .small .slot .ini { font-size: 1.9cqh; } .small .slot .cd { font-size: 2.1cqh; } .small .sw .nm { display: none; }
+  /* top of the screen: objective, squad, event feed */
+  .obj { top: var(--m); left: 50%; transform: translateX(-50%); padding: .6cqh 1.4cqh .8cqh; font-size: 1.9cqh; font-weight: 700; text-align: center; min-width: 26cqh; }
+  .obj .ob { height: .8cqh; background: rgba(0, 0, 0, .5); border-radius: .4cqh; margin-top: .4cqh; overflow: hidden; } .obj .ob i { display: block; height: 100%; background: var(--accent); }
+  .team { top: var(--m); left: var(--m); display: flex; flex-direction: column; gap: .6cqh; }
+  .mem { display: flex; align-items: center; gap: .7cqh; padding: .4cqh .9cqh .4cqh .4cqh; font-size: 1.7cqh; line-height: 1.1; }
+  .mem .pf { width: 3.4cqh; height: 3.4cqh; border-radius: .6cqh; background: #55607a; }
+  .mem .mb { width: 9cqh; height: .8cqh; background: rgba(0, 0, 0, .5); border-radius: .3cqh; margin-top: .3cqh; overflow: hidden; } .mem .mb i { display: block; height: 100%; background: #5fd35f; }
+  .mem kbd, .prompt kbd, .more kbd { font: inherit; font-weight: 700; background: #f2f4f8; color: #10141f; border-radius: .35cqh; padding: 0 .5cqh; }
+  .feed { top: var(--m); right: var(--m); font-size: 1.7cqh; text-align: right; text-shadow: 0 .15cqh 0 #000; line-height: 1.35; opacity: .9; }
+  .prompt { font-size: 1.9cqh; font-weight: 700; padding: .4cqh 1cqh; width: max-content; }
+  .more { font-size: 1.7cqh; padding: .3cqh .8cqh; width: max-content; opacity: .85; }
+  /* the reticle: every layout keeps the game's crosshair; this adds the hit mark and, in layout 3, the ring */
+  .ring { left: 50%; top: 50%; width: 24cqh; height: 24cqh; transform: translate(-50%, -50%); overflow: visible; }
+  .ringtxt { left: 50%; top: 50%; font-size: 2cqh; font-weight: 800; text-shadow: 0 .15cqh 0 #000; }
+  .lowmark { left: 50%; top: 50%; width: 30cqh; height: 30cqh; transform: translate(-50%, -50%); overflow: visible; }
+  /* layout 0: the HUD as it is today, drawn from its measured boxes in a 720p window (1 px = 0.1389 cqh) */
+  .cur { background: rgba(250, 248, 236, .93); color: #2c3444; border-radius: 1.2cqh; box-shadow: 0 0 0 .4cqh #2c3444; }
+  .cur-card { left: 1.67cqh; top: 1.67cqh; width: 43.3cqh; height: 10.8cqh; padding: 1cqh; display: flex; gap: 1.2cqh; font-size: 2.2cqh; font-weight: 700; }
+  .cur-card .pf { width: 8.9cqh; height: 8.9cqh; border-radius: 1.1cqh; background: #b4e0a8; flex: none; }
+  .cur-card .cb { width: 19.9cqh; height: 1.4cqh; border-radius: .7cqh; background: #404858; margin-top: .9cqh; overflow: hidden; } .cur-card .cb i { display: block; height: 100%; background: #58c858; }
+  .cur-card small { font-size: 1.67cqh; }
+  .cur-strip { left: 1.1cqh; right: 1.1cqh; bottom: 1.67cqh; height: 6.4cqh; display: flex; gap: 1.4cqh; background: none; box-shadow: none; }
+  .cur-strip div { flex: 1; border-radius: 1.2cqh; box-shadow: 0 0 0 .4cqh #2c3444; padding: 1.6cqh 1cqh 0 5.6cqh; font-size: 1.67cqh; font-weight: 700; color: #fff; position: relative; }
+  .cur-strip div b { position: absolute; right: .6cqh; top: .4cqh; font-size: 1.39cqh; background: rgba(20, 24, 40, .6); border-radius: .4cqh; padding: 0 .4cqh; }
+  .cur-hint { left: 1.9cqh; bottom: 9.4cqh; width: 34.7cqh; height: 8.7cqh; background: none; box-shadow: none; color: #fff; font-size: 1.53cqh; line-height: 1.9; text-shadow: .14cqh .14cqh 0 #2c3444; }
+  /* zones overlay */
+  .zones { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HUD layout mockups</h1>
+  <p>Wireframes drawn over real captures of the game with its HUD hidden. They show where things go and how big they are, not the final art. Change the layout, the scene and the options; the numbers below update. Nothing here is in the game.</p>
+</header>
+<div class="controls">
+  <label>Layout<select id="layout">
+    <option value="0">0 · Today's HUD (for comparison)</option>
+    <option value="1">1 · Classic corners</option>
+    <option value="2">2 · Right console</option>
+    <option value="3">3 · Reticle ring</option>
+    <option value="4">4 · Partner plate</option>
+  </select></label>
+  <label>Scene<select id="scene"></select></label>
+  <label>Detail<select id="detail">
+    <option value="full">Full (learning)</option>
+    <option value="std">Standard</option>
+    <option value="min">Minimal</option>
+  </select></label>
+  <label>Abilities in the kit<select id="kit">
+    <option value="3">3 (today)</option>
+    <option value="5">5 (with an Ultimate)</option>
+    <option value="7">7 (stress test)</option>
+  </select></label>
+  <div class="checks">
+    <label><input type="checkbox" id="obj"> objective</label>
+    <label><input type="checkbox" id="squad"> squad</label>
+    <label><input type="checkbox" id="status"> status effects</label>
+    <label><input type="checkbox" id="low"> low health</label>
+    <label><input type="checkbox" id="prompt"> a prompt</label>
+    <label><input type="checkbox" id="zones"> show zones</label>
+  </div>
+</div>
+<div class="stage"><div class="frame" id="frame"><div class="hud" id="hud"></div><svg class="zones" id="zonesvg"></svg></div></div>
+<div class="below">
+  <div class="card"><h2>What this layout costs, measured on this scene</h2><table id="metrics"></table>
+    <p><small class="k">"Degrees from where you look" assumes a 24-inch monitor at 60 cm. "The Pokémon's box" is the rectangle around its sprite, so real overlap is a little lower.</small></p></div>
+  <div class="card"><h2 id="ntitle"></h2><ul id="notes"></ul></div>
+</div>
+<script>
+// ---------------------------------------------------------------------------------------------- data
+// each scene: a capture with the HUD hidden, and where the player's own Pokémon's sprite box is (left, top, right,
+// bottom as shares of the frame), measured in the game at capture time
+const SCENES = [
+  { id: 'charmander-t', label: 'Charmander · closer camera T', file: 'bg/charmander-t.jpg', w: 1280, h: 720, body: [0.211, 0.3811, 0.3746, 0.8687] },
+  { id: 'charmander-b', label: 'Charmander · camera B', file: 'bg/charmander-b.jpg', w: 1280, h: 720, body: [0.273, 0.439, 0.3712, 0.7202] },
+  { id: 'charmander-g', label: 'Charmander · closer camera G (under the crosshair)', file: 'bg/charmander-g.jpg', w: 1280, h: 720, body: [0.2815, 0.621, 0.4451, 1.2007] },
+  { id: 'charmander-t-combat', label: 'Charmander · camera T, firing', file: 'bg/charmander-t-combat.jpg', w: 1280, h: 720, body: [0.211, 0.3811, 0.3746, 0.8687] },
+  { id: 'tynamo-t', label: 'Tynamo (smallest) · camera T', file: 'bg/tynamo-t.jpg', w: 1280, h: 720, body: [0.2301, 0.3131, 0.3374, 0.7289] },
+  { id: 'diglett-t', label: 'Diglett (short, wide) · camera T', file: 'bg/diglett-t.jpg', w: 1280, h: 720, body: [0.0413, 0.4347, 0.3474, 0.8125] },
+  { id: 'hariyama-t', label: 'Hariyama (tall) · camera T', file: 'bg/hariyama-t.jpg', w: 1280, h: 720, body: [0.124, 0.4044, 0.4247, 0.9197] },
+  { id: 'eternatus-t', label: 'Eternatus (largest) · camera T', file: 'bg/eternatus-t.jpg', w: 1280, h: 720, body: [0.009, 0.3013, 0.3846, 1.0428] },
+  { id: 'charmander-t-wide', label: 'Charmander · ultrawide window (21:9)', file: 'bg/charmander-t-wide.jpg', w: 1720, h: 720, body: [0.285, 0.3811, 0.4067, 0.8687] },
+  { id: 'hariyama-t-wide', label: 'Hariyama · ultrawide window (21:9)', file: 'bg/hariyama-t-wide.jpg', w: 1720, h: 720, body: [0.2202, 0.4044, 0.444, 0.9197] },
+  { id: 'charmander-t-43', label: 'Charmander · narrow window (4:3)', file: 'bg/charmander-t-43.jpg', w: 960, h: 720, body: [0.1147, 0.3811, 0.3328, 0.8687] },
+];
+const TYPE = { fire: '#e8742c', normal: '#a8a878', dragon: '#7038f8', ult: '#ffd44d', util: '#6f7fa8' };
+const BASE = [
+  { k: 'LMB', n: 'Ember', t: 'fire', s: 'ready' },
+  { k: 'RMB', n: 'Scratch', t: 'normal', s: 'cd', cd: '3' },
+  { k: 'R', n: 'Dragon Breath', t: 'dragon', s: 'ready' },
+];
+const KITS = {
+  3: BASE,
+  5: [...BASE, { k: 'Q', n: 'Ultimate', t: 'ult', s: 'charge', pct: 64 }, { k: 'F', n: 'Evolve', t: 'util', s: 'locked' }],
+  7: [...BASE, { k: 'Q', n: 'Ultimate', t: 'ult', s: 'charge', pct: 64 }, { k: 'F', n: 'Evolve', t: 'util', s: 'locked' }, { k: 'G', n: 'Berry', t: 'util', s: 'ready', ch: 2 }, { k: 'C', n: 'Call', t: 'util', s: 'cd', cd: '12' }],
+};
+const NOTES = {
+  0: ['Today\'s HUD, drawn from its measured boxes in a 720p window', [
+    'Health is in the top-left corner, the farthest place from where you look in a fight.',
+    'The move strip runs the full width of the bottom edge and covers the Pokémon\'s feet in the closer cameras.',
+    'Nothing scales: in a 1080p window every box and letter is one third smaller than shown here.',
+    'The Ultimate box is always shown although the game has no Ultimate yet.',
+  ]],
+  1: ['1 · Classic corners: health bottom-left, kit bottom-right', [
+    'The arrangement most hero shooters use, so it needs no learning.',
+    'Health sits under the Pokémon\'s side of the screen. A wide or large Pokémon stands on it (try Diglett, Eternatus).',
+    'An Ultimate, when the game has one, goes bottom-centre: close to the eyes, but under the Pokémon in camera G.',
+    'Health and abilities are far apart: checking both takes two glances to opposite corners.',
+  ]],
+  2: ['2 · Right console: everything you check in a fight on the side the Pokémon is not', [
+    'The Pokémon always stands left of the crosshair, so the bottom-left stays empty in every camera and for every size.',
+    'Health starts at the screen\'s centre line: the closest a bottom-edge element can be to where you look.',
+    'Health, Reflex charges and abilities are one group: one glance reads all of them.',
+    'The kit grows to the right and wraps upward when it runs out of room (try 7 abilities, or the narrow window).',
+    'Unfamiliar: no well-known shooter is laid out this way. It needs a playtest.',
+  ]],
+  3: ['3 · Reticle ring: the few things you must know, around the crosshair', [
+    'Health and ability readiness are thin arcs around the crosshair: readable without moving the eyes.',
+    'Nothing is under the crosshair; the arcs sit just outside the aim zone.',
+    'The most screen left free. Names, keys and numbers are gone in Minimal; a small strip keeps them in Standard and Full.',
+    'Risk: arcs near the crosshair can hide a small or distant target, and can feel busy. This is the layout that most needs a playtest.',
+  ]],
+  4: ['4 · Partner plate: health rides above your Pokémon, as a battle health bar does', [
+    'Health is always beside the Pokémon it belongs to, and close to the crosshair in every camera.',
+    'It never covers the Pokémon, whatever its size or shape, because it is placed from the sprite\'s own box.',
+    'It moves when the Pokémon moves on screen (aiming up or down, a wall pulling the camera in). A moving readout is harder to find by habit.',
+    'It sits in the band where distant enemies appear to the left of the crosshair.',
+    'The kit is bottom-right, as in layout 1.',
+  ]],
+};
+// ---------------------------------------------------------------------------------------------- state
+const $ = (id) => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+const S = { layout: Q.get('layout') ?? '2', scene: Q.get('scene') ?? 'charmander-t', detail: Q.get('detail') ?? 'std', kit: Q.get('kit') ?? '3' };
+for (const k of ['obj', 'squad', 'status', 'low', 'prompt', 'zones']) S[k] = Q.get(k) === '1';
+if (Q.get('export') === '1') document.body.classList.add('export');
+$('scene').innerHTML = SCENES.map((s) => `<option value="${s.id}">${s.label}</option>`).join('');
+for (const k of ['layout', 'scene', 'detail', 'kit']) { $(k).value = S[k]; $(k).onchange = () => { S[k] = $(k).value; draw(); }; }
+for (const k of ['obj', 'squad', 'status', 'low', 'prompt', 'zones']) { $(k).checked = S[k]; $(k).onchange = () => { S[k] = $(k).checked; draw(); }; }
+
+// ---------------------------------------------------------------------------------------------- components
+// data-p: a persistent element (it counts in the numbers); data-name: what the numbers call it
+function slot(a, names) {
+  let inner = `<span class="ini">${a.n.slice(0, 2)}</span>`;
+  if (a.s === 'cd') inner += `<span class="cd">${a.cd}</span>`;
+  if (a.s === 'charge') inner += `<span class="cd">${a.pct}</span>`;
+  if (a.ch) inner += `<span class="ch">${a.ch}</span>`;
+  inner += `<span class="key">${a.k}</span>`;
+  return `<div class="sw"><div class="slot s-${a.s}" style="--tc:${TYPE[a.t]};--pct:${a.pct ?? 0}" data-p data-name="${a.n}">${inner}</div>${names ? `<span class="nm">${a.n}</span>` : ''}</div>`;
+}
+const kit = (cls = '') => `<div class="kit ${cls}" data-kit>${KITS[S.kit].map((a) => slot(a, S.detail === 'full')).join('')}</div>`;
+function vitals(o = {}) {
+  const hp = S.low ? 18 : 72, val = Math.round(208 * hp / 100);
+  const idn = S.detail === 'full' ? `<div class="idn"><span>Charmander</span><span class="ty">FIRE</span></div>` : '';
+  const chips = S.status ? `<div class="chips"><span class="chip">BRN 4</span><span class="chip up">ATK ▲</span></div>` : '';
+  const keys = S.detail === 'min' ? '' : `<span class="pk">${S.detail === 'full' ? 'Reflex · Shift dash · E guard' : 'Shift · E'}</span>`;
+  return `<div class="vit plate ${S.low ? 'low' : ''} ${o.cls ?? ''}" style="${o.style ?? ''}" data-p data-name="health" data-hp>${idn}${chips}
+    <div class="row"><span class="num">${val}</span><div class="bar" style="${o.bar ?? ''}"><i style="width:${hp}%"></i></div></div>
+    <div class="pips"><i class="on"></i><i></i>${keys}</div></div>`;
+}
+const objective = () => S.obj ? `<div class="abs obj plate" data-p data-name="objective">Hold the pad · 0:18<div class="ob"><i style="width:40%"></i></div></div>` : '';
+const team = () => S.squad ? `<div class="abs team" data-p data-name="squad">
+  <div class="mem plate"><span class="pf"></span><span>Pikachu ${S.detail === 'min' ? '' : '<kbd>Q</kbd>'}<div class="mb"><i style="width:85%"></i></div></span></div>
+  <div class="mem plate"><span class="pf"></span><span>Tauros<div class="mb"><i style="width:40%"></i></div></span></div></div>` : '';
+const feed = () => S.detail === 'min' ? '' : `<div class="abs feed">Charmander ▸ Rattata<br>${S.detail === 'full' ? 'Ember ready' : ''}</div>`;
+const promptEl = (style) => S.prompt ? `<div class="abs prompt plate" style="${style}" data-name="prompt">Hold <kbd>F</kbd> · Evolve</div>` : '';
+const more = (style) => S.detail === 'full' ? `<div class="abs more plate" style="${style}">Hold <kbd>Tab</kbd> · controls and move details</div>` : '';
+/** a hit mark at the crosshair in the firing scene; a red arc under it at low health (every layout) */
+function reticle() {
+  let h = '';
+  if (S.low) h += `<svg class="abs lowmark" viewBox="-100 -100 200 200"><path d="${arc(52, 110, 250)}" fill="none" stroke="#ff4d4d" stroke-width="3" stroke-linecap="round" opacity=".9" transform="rotate(90)"/></svg>`;
+  return h;
+}
+/** an SVG arc of radius r (in a −100..100 box) from angle a0 to a1, degrees clockwise from straight up */
+function arc(r, a0, a1) {
+  const p = (a) => [r * Math.sin(a * Math.PI / 180), -r * Math.cos(a * Math.PI / 180)];
+  const [x0, y0] = p(a0), [x1, y1] = p(a1);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+
+// ---------------------------------------------------------------------------------------------- layouts
+const LAYOUTS = {
+  0() {
+    return `<div class="abs cur cur-card" data-p data-name="identity card" data-hp><span class="pf"></span><span>Charmander<br><small>FIRE</small><div class="cb"><i style="width:${S.low ? 18 : 72}%"></i></div></span><small style="align-self:end">150/208</small></div>
+      <div class="abs cur-hint" data-p data-name="control hints">WASD move · Mouse aim · LMB RMB R kit<br>E guard · Shift dash · Space jump · F hold: evolve<br>Esc pause</div>
+      <div class="abs cur cur-strip" data-p data-name="move strip">
+        <div style="background:#e8742c">Ember<b>LMB · J</b></div><div style="background:#a8a878">Scratch<b>RMB · K</b></div><div style="background:#7038f8">Dragon Br…<b>R</b></div>
+        <div style="background:rgba(200,220,170,.6);color:#888">Ultimate<b>—</b></div><div style="background:#6f7fa8">Reflex ▬▬<b>E · Shift</b></div></div>`;
+  },
+  1() {
+    const ult = KITS[S.kit].find((a) => a.s === 'charge');
+    const rest = KITS[S.kit].filter((a) => a.s !== 'charge');
+    return `${vitals({ cls: 'abs', style: 'left:var(--m);bottom:var(--m)' })}
+      <div class="abs" style="right:var(--m);bottom:var(--m);max-width:44cqw"><div class="kit end" data-kit>${rest.map((a) => slot(a, S.detail === 'full')).join('')}</div></div>
+      ${ult ? `<div class="abs" style="left:50%;bottom:var(--m);transform:translateX(-50%);padding-bottom:1.2cqh">${slot(ult, S.detail === 'full')}</div>` : ''}
+      ${promptEl('left:50%;bottom:14cqh;transform:translateX(-50%)')}${more('right:var(--m);top:9cqh')}`;
+  },
+  2() {
+    // one group from the centre line to the right: health nearest the eyes, the kit beyond it, wrapping upward
+    return `<div class="abs" style="left:calc(50% + 3cqh);right:var(--m);bottom:var(--m);display:flex;align-items:flex-end;gap:2.2cqh">
+        ${vitals()}<div style="flex:1;min-width:0;display:flex;justify-content:flex-start">${kit()}</div></div>
+      ${promptEl('left:calc(50% + 3cqh);bottom:15.5cqh')}${more('right:var(--m);top:9cqh')}`;
+  },
+  3() {
+    const hp = S.low ? 18 : 72, A = KITS[S.kit], n = A.length, span = 120, gap = 5, seg = (span - gap * (n - 1)) / n;
+    // left arc: health, filling from the bottom up; right arc: one segment per ability, bright when ready
+    const a0 = 210, a1 = 330, hpEnd = a0 + (a1 - a0) * hp / 100;
+    let segs = '';
+    A.forEach((a, i) => {
+      const s0 = 30 + i * (seg + gap), s1 = s0 + seg, ready = a.s === 'ready';
+      const fill = a.s === 'cd' ? 0.45 : a.s === 'charge' ? a.pct / 100 : a.s === 'locked' ? 0 : 1;
+      segs += `<path d="${arc(78, s0, s1)}" fill="none" stroke="rgba(0,0,0,.55)" stroke-width="9"/>`
+        + `<path d="${arc(78, s0, s1)}" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="6"/>`
+        + (fill > 0 ? `<path d="${arc(78, s1 - seg * fill, s1)}" fill="none" stroke="${ready ? '#fff' : a.s === 'charge' ? '#ffd44d' : '#9fb0d0'}" stroke-width="6" data-p data-name="${a.n}" data-area="${(seg * fill * Math.PI / 180 * 9.36 * 0.72).toFixed(2)}"/>` : '');
+    });
+    const strip = S.detail === 'min' ? '' : `<div class="abs small" style="right:var(--m);bottom:var(--m)">${kit('end')}</div>`;
+    return `<svg class="abs ring" viewBox="-100 -100 200 200">
+        <path d="${arc(78, a0, a1)}" fill="none" stroke="rgba(0,0,0,.55)" stroke-width="9"/>
+        <path d="${arc(78, a0, a1)}" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="6"/>
+        <path d="${arc(78, a0, hpEnd)}" fill="none" stroke="${S.low ? '#ff4d4d' : '#5fd35f'}" stroke-width="6" data-p data-name="health" data-hp data-area="${((hpEnd - a0) * Math.PI / 180 * 9.36 * 0.72).toFixed(2)}"/>
+        ${segs}
+        <circle cx="-62" cy="66" r="4" fill="#fff" data-p data-name="Reflex" data-area="0.7"/><circle cx="-50" cy="76" r="4" fill="rgba(255,255,255,.3)"/>
+      </svg>
+      <div class="abs ringtxt" style="transform:translate(calc(-50% - 12.5cqh), -50%)">${Math.round(208 * hp / 100)}</div>
+      ${S.status ? `<div class="abs chips" style="left:50%;top:50%;transform:translate(calc(-100% - 7cqh), 9.5cqh)" data-p data-name="status"><span class="chip">BRN 4</span></div>` : ''}
+      ${strip}${promptEl('left:50%;top:calc(50% + 15cqh);transform:translateX(-50%)')}${more('right:var(--m);top:9cqh')}`;
+  },
+  4(sc) {
+    // the plate rides above the sprite's box, centred on it, kept inside the frame
+    const [l, t, r] = sc.body, cx = (l + r) / 2 * 100, top = Math.max(0.03, t - 0.085) * 100;
+    return `${vitals({ cls: 'abs', style: `left:${cx}%;top:${top}%;transform:translateX(-50%)`, bar: 'width:15cqh' })}
+      <div class="abs" style="right:var(--m);bottom:var(--m);max-width:44cqw">${kit('end')}</div>
+      ${promptEl('left:50%;bottom:14cqh;transform:translateX(-50%)')}${more('right:var(--m);top:9cqh')}`;
+  },
+};
+/** the kit's overflow rule: full-size tiles on one row; when they do not fit, compact tiles; when those do not fit, a
+ *  second row above */
+function fitKits() {
+  for (const k of $('hud').querySelectorAll('[data-kit]')) {
+    const rows = () => new Set([...k.children].map((c) => Math.round(c.getBoundingClientRect().top))).size;
+    if (rows() > 1) k.parentElement.classList.add('small');
+  }
+}
+
+// ---------------------------------------------------------------------------------------------- draw and measure
+function draw() {
+  const sc = SCENES.find((s) => s.id === S.scene) ?? SCENES[0], F = $('frame'), H = $('hud');
+  F.style.aspectRatio = `${sc.w} / ${sc.h}`;
+  F.style.backgroundImage = `url(${sc.file})`;
+  H.innerHTML = LAYOUTS[S.layout](sc) + (S.layout === '0' ? '' : objective() + team() + feed() + reticle());
+  const N = NOTES[S.layout];
+  $('ntitle').textContent = N[0];
+  $('notes').innerHTML = N[1].map((x) => `<li>${x}</li>`).join('');
+  fitKits();
+  requestAnimationFrame(() => { measure(sc); zones(sc); });
+}
+function measure(sc) {
+  const F = $('frame').getBoundingClientRect(), u = F.height / 100, cx = F.left + F.width / 2, cy = F.top + F.height / 2;
+  const body = { l: F.left + sc.body[0] * F.width, t: F.top + sc.body[1] * F.height, r: F.left + sc.body[2] * F.width, b: F.top + Math.min(1, sc.body[3]) * F.height };
+  const bodyArea = Math.max(1, (body.r - body.l) * (body.b - body.t));
+  let area = 0, cover = 0, hpD = null; const inAim = new Set(), onBody = new Set();
+  for (const el of $('hud').querySelectorAll('[data-p]')) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 && r.height < 1) continue;
+    const thin = el.hasAttribute('data-area'), a = thin ? Number(el.dataset.area) * u * u : r.width * r.height;
+    area += a;
+    const ix = Math.max(0, Math.min(r.right, body.r) - Math.max(r.left, body.l)), iy = Math.max(0, Math.min(r.bottom, body.b) - Math.max(r.top, body.t));
+    if (ix * iy > 0) { cover += thin ? Math.min(a, ix * iy) : ix * iy; onBody.add(el.dataset.name); }
+    // the aim zone: 7 % of the view's height around the crosshair, and the strip under it (8 % wide, 16 % down)
+    let near = false;
+    if (el instanceof SVGGeometryElement) {
+      const L = el.getTotalLength(), M = el.getScreenCTM();
+      for (let k = 0; k <= 16 && !near; k++) { const p = el.getPointAtLength(L * k / 16).matrixTransform(M); if (Math.hypot(p.x - cx, p.y - cy) < 7 * u || (Math.abs(p.x - cx) < 4 * u && p.y > cy && p.y < cy + 16 * u)) near = true; }
+    } else {
+      const nx = Math.max(r.left, Math.min(cx, r.right)), ny = Math.max(r.top, Math.min(cy, r.bottom));
+      near = Math.hypot(nx - cx, ny - cy) < 7 * u || (r.left < cx + 4 * u && r.right > cx - 4 * u && r.bottom > cy && r.top < cy + 16 * u);
+    }
+    if (near) inAim.add(el.dataset.name);
+    if (el.hasAttribute('data-hp')) {
+      let hx = r.left + r.width / 2, hy = r.top + r.height / 2;
+      const b = el.querySelector?.('.bar, .cb'); if (b) { const q = b.getBoundingClientRect(); hx = q.left + q.width / 2; hy = q.top + q.height / 2; }
+      hpD = Math.hypot(hx - cx, hy - cy) / F.height;
+    }
+  }
+  // a 24-inch 16:9 monitor is 29.9 cm tall; viewed from 60 cm
+  const deg = hpD === null ? null : Math.atan(hpD * 29.9 / 60) * 180 / Math.PI;
+  const pct = (v) => (v * 100).toFixed(1) + ' %', cls = (v, g, w) => (v <= g ? 'good' : v <= w ? 'warn' : 'bad');
+  const share = area / (F.width * F.height), cov = cover / bodyArea;
+  const M = { share, cov, deg, hpD, inAim: [...inAim], onBody: [...onBody] };
+  $('metrics').innerHTML = `
+    <tr><td>Screen the HUD covers</td><td class="n ${cls(share, 0.04, 0.08)}">${pct(share)}</td></tr>
+    <tr><td>Of the Pokémon's box it covers</td><td class="n ${cls(cov, 0.005, 0.05)}">${pct(cov)}</td><td>${M.onBody.join(', ')}</td></tr>
+    <tr><td>Health, from where you look</td><td class="n ${deg === null ? '' : cls(deg, 9, 15)}">${deg === null ? '–' : deg.toFixed(0) + '°'}</td><td>${hpD === null ? '' : (hpD * 100).toFixed(0) + ' % of the screen\'s height from the crosshair'}</td></tr>
+    <tr><td>In the aim zone</td><td class="n ${M.inAim.length ? 'bad' : 'good'}">${M.inAim.length ? 'yes' : 'nothing'}</td><td>${M.inAim.join(', ')}</td></tr>`;
+  window.hudMetrics = M;
+}
+function zones(sc) {
+  const Z = $('zonesvg');
+  if (!S.zones) { Z.innerHTML = ''; return; }
+  const W = 100 * sc.w / sc.h, [l, t, r, b] = sc.body;
+  Z.setAttribute('viewBox', `0 0 ${W} 100`);
+  Z.innerHTML = `
+    <rect x="${W * 0.25}" y="25" width="${W * 0.5}" height="50" fill="none" stroke="#ffd44d" stroke-width=".3" stroke-dasharray="1.2 1"/>
+    <text x="${W * 0.25 + 0.8}" y="27.6" font-size="1.9" fill="#ffd44d" font-family="system-ui">the eyes are in here 82–88 % of the time (measured in a first-person shooter)</text>
+    <rect x="${l * W}" y="${t * 100}" width="${(r - l) * W}" height="${(Math.min(1, b) - t) * 100}" fill="rgba(80,200,255,.12)" stroke="#50c8ff" stroke-width=".3"/>
+    <text x="${l * W + 0.6}" y="${t * 100 + 2.4}" font-size="1.9" fill="#50c8ff" font-family="system-ui">your Pokémon</text>
+    <circle cx="${W / 2}" cy="50" r="7" fill="rgba(255,90,90,.10)" stroke="#ff5a5a" stroke-width=".3"/>
+    <rect x="${W / 2 - 4}" y="50" width="8" height="16" fill="rgba(255,90,90,.10)" stroke="#ff5a5a" stroke-width=".3"/>
+    <text x="${W / 2 + 7.6}" y="50.6" font-size="1.9" fill="#ff5a5a" font-family="system-ui">aim zone</text>`;
+}
+window.addEventListener('resize', draw);
+draw();
+</script>
+</body>
+</html>
