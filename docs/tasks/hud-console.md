@@ -1,8 +1,9 @@
 # HUD: the right console, as a switchable layout (task HU)
 
-Branch `feat/hud-console`, off `feat/cam-lab` (so it can be played with camera T). Started 2026-11-28. Experimental:
-today's HUD is the default and is unchanged. The proposal, the four layouts compared and the mockups this was built
-from are on the branch `docs/hud-redesign` (`docs/tasks/hud-redesign.md`, `docs/tasks/hud-redesign/console.html`).
+Branch `feat/hud-console`, off `feat/cam-lab`. Started 2026-11-28. **Kept by the owner on 2026-11-28: the console is
+the 3D game's HUD** ("The owner's verdict", below). The tile game keeps the HUD as it was until it is deleted (X1b).
+The proposal, the four layouts compared and the mockups this was built from are `docs/tasks/hud-redesign.md` and
+`docs/tasks/hud-redesign/` (`console.html`, `mockups.html`).
 
 ## What the owner asked (2026-11-28)
 
@@ -33,6 +34,17 @@ HUD, the evidence) is on `docs/hud-redesign` and is still the starting point.
 | no `render=three` (the tile game) | the HUD as it was; `?hud=console` gives the console |
 
 The HUD lab stays behind `?hudlab`; its `Y` key still flips between the two in a fight.
+
+### Then: kept (2026-11-28)
+
+"We will keep the new HUD UI/UX, can clean up / update as needed based on this." So the console is the 3D game's HUD,
+no longer a trial. The addresses in the table above stand. What the owner said earlier the same day is on record
+above ("not happy with it and will change later"): changes to it from here on are ordinary changes to the game's
+HUD, and the first step of any is to ask what the owner wants different.
+
+Clean-up done with this: none in the HUD's code. The old HUD stays because the tile game draws it; it, the `?hud=`
+parameter and the HUD lab's `Y` key go when the tile game is deleted (ROADMAP F139). The HUD lab's forced states
+(`I`, `O`) stay as a way to check any later change.
 
 ## What was built
 
@@ -148,5 +160,5 @@ shapes (today's unchanged, the console's blocked shape distinct without colour).
 ## How to try it
 
 See the owner's steps in the hand-over. In short: open the range with
-`?render=three&go=1&mode=range&species=charmander&cam=chase&camlab=t&hud=console&hudlab=1`, press `Y` to compare with
+`?render=three&go=1&mode=range&species=charmander&cam=chase&hudlab=1`, press `Y` to compare with
 today's HUD, `I` and `O` to force the states, `H` twice for the Rock cover start.
