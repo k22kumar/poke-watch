@@ -145,10 +145,11 @@ const ui = new UI({
   become: (id) => become(id),
 });
 
-// the gameplay HUD's layout (task HU, docs/tasks/hud-console.md; experimental): ?hud=console starts in the right console;
-// ?hudlab adds keys that flip the layout in a running fight and force what the console shows (ui/hudlab.ts). Without
-// either parameter the HUD is today's and nothing of the lab runs
-if (params.get('hud') === 'console') ui.setLayout('console');
+// the gameplay HUD's layout (task HU, docs/tasks/hud-console.md). The 3D game starts in the right console (owner,
+// 2026-11-28: "keep the updated HUD for now and I change it later"; not accepted as final); the tile game keeps the HUD
+// as it was. ?hud=console or ?hud=classic chooses either. ?hudlab adds keys that flip the layout in a running fight and
+// force what the console shows (ui/hudlab.ts); without it nothing of the lab runs
+if ((params.get('hud') ?? (renderEngine === 'three' ? 'console' : 'classic')) === 'console') ui.setLayout('console');
 const hudlab = params.has('hudlab') ? new HudLab({
   layout: () => ui.layout,
   setLayout: (l) => ui.setLayout(l),

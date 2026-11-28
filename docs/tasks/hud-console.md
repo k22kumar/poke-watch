@@ -21,6 +21,19 @@ what the kit, the resources and the inputs turn out to be will change what the H
 disliked was not said; ask before assuming it. The proposal's material (four layouts, the measurements of today's
 HUD, the evidence) is on `docs/hud-redesign` and is still the starting point.
 
+### Then: kept on, for now (2026-11-28)
+
+"I want camera T but can we keep the updated HUD for now and I change it later?" So the console is now the HUD the
+3D game starts in. It is still **not accepted**: the owner will change it after the main mechanics.
+
+| Address | HUD |
+|---|---|
+| `?render=three` | the console |
+| `?render=three&hud=classic` | the HUD as it was |
+| no `render=three` (the tile game) | the HUD as it was; `?hud=console` gives the console |
+
+The HUD lab stays behind `?hudlab`; its `Y` key still flips between the two in a fight.
+
 ## What was built
 
 | Thing | Where | How to reach it |
