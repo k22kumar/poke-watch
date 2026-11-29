@@ -18,6 +18,27 @@ Map id `range`, the meadow's palette. An open firing field north of the spawn wh
 
 - **Throwables** (`ArenaMap.throwables`, seeded by `src/sim/bodies.ts seedBodies`): the `cobble` body template, Weight 1 and unbreakable (integrity 0), so any hold move (Wrap, Vine Whip: Power 1; Psychic) picks one up and its release throws it along the aim. It stays to be thrown again. The scattered loose rocks (Weight 2) still need Power 2.
 
+## The 3D range (`src/rules/maps/range.ts`, task G1a)
+
+The range the cutover ships (D9), as authored space IR (docs/WORLDGEN3D.md Q22): map id `range`, 128 × 128 m, played
+with `rules.world.source = 'mesh'` on the 3D stack (both flags; headless until G1b wires the page, ROADMAP F144). Its
+replay baseline is X1a's. The familiar areas keep today's places (owner, G1a answer 1): the spawn at (0, 10), the firing
+field and the targets north of it, the terrace (2.00 m) and its stairs to the west, the jump block (1.45 m) to the east,
+four cover rocks (1.45 m: answer 3), the pond south-east (now three tiers), the tall grass west of the spawn, the three
+throwables beside the spawn. The new stations stand round them, each a named station marker (37 in all):
+
+| Area | Stations |
+|---|---|
+| core | spawn, firing-field, terrace, jump-block, cover-rocks, throwables, tall-grass (a concealment volume; burning and concealment wait for I4), pond-wade (waits for I4), pond-swim, pond-dive (waits for dive) |
+| west: movement | ramp (5.00 m wide, grade 0.25, to a 2.00 m deck), step (0.45 m), wall (1.40 m: a jump clears it; ROADMAP F143), hills (a terrain patch, a 2 m mound) |
+| north: size, clearance, cover, camera | cover-rungs (1.45, 2.00, 3.70 m), gap-narrow (1.20 m), gap-large (1.50 m; F142), gap-any (2.00 m), low-ceiling (2.00 m), high-ceiling (3.70 m), narrow-tunnel (1.20 m, the narrow group: answer 6; F141), camera-room (10.40 × 12.00 m, 3.70 m), camera-corridor (5.00 m wide) |
+| east: water | underwater-passage (a submerged passage and an air pocket; waits for dive) |
+| south: hazards and the future abilities, off the practice route (answer 2) | breakables (a stump, a log, a tree), timed-hazard, lethal-edge (a railed pit with a kill volume), feature, spawn-barrier, item, sandbox, soft-soil, burrow-exit, climb, flight-course, flight-perch, cave (each but the lethal edge waits for its task) |
+
+A station that waits names its task in its record (`waits`); G1b draws the "not active yet" cue from it. The walk from
+the spawn takes 0.5–15.0 s for a Medium body (docs/tasks/G1a.md). `range-slice` is the owner's first checkpoint, a 96 ×
+80 m piece of the core.
+
 ## Targets (`src/rules/targets.ts`, `src/sim/targets.ts`)
 
 A target set is data: per target a species, a kind, an anchor (`spawn`, or a habitat ModeGraph place: `contest`, `stageA`, `stageB`) and an offset, plus a patrol's loop. `RunOptions.targets` puts one down when the run starts.

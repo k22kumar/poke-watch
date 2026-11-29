@@ -167,3 +167,136 @@ G1b keeps the render work.
 - **Future-ability stations (answer 2)** sit in side areas off the practice route. Each station record in the range's
   data (src/rules) names the task or ability it waits for (`waits`); the model is not changed for it. G1b draws the
   "not active yet" cue from that record, keyed by the station's marker name.
+
+## Record (2026-11-28)
+
+### What was built
+
+| Piece | Where | Notes |
+|---|---|---|
+| The space IR and the AuthoredMap | `src/world/ir.ts` | lattice cells (0.05 m); rectangles; named rungs; stable station ids; `waits` on a station |
+| The envelope | `src/rules/envelope.ts`, `rules.gen` | rungs, step and slope bands, legal tops, the dressing height, the camera numbers, all derived |
+| Archetypes | `src/rules/archetypes.ts` | rock, boulder, stump, log (endgrain tops), tree, hedge, rail, pillar; exaggeration 1.25 on plan extents |
+| `build` | `src/world/gen/build.ts` | floors less nested spaces, rooms and pens with portals, roofs, blocks (overhead too), ramps with cheeks, terrain patches, proxies, volumes, markers |
+| `emit` and its backstops | `src/world/gen/emit.ts` | boxes, wedges, terrain chunks (FIX_INTERNAL_EDGES); navInput; outward render chunks per role and 64 m cell; band, clearance (point-wise), gap and class C |
+| Gates A and C, the Probe | `src/world/gen/gates.ts`, `src/world/probe.ts`, `src/nav/probe.ts`, `src/physics/probe.ts` | reach and return, refusal, jump and swim, links, no pits; budgets |
+| The 64-bit hash | `src/core/hash64.ts`, `src/world/hash.ts` | FNV-1a 64 in 16-bit limbs; f64 for plain numbers |
+| Dressing | `src/world/gen/dress.ts` | the record, `dress()` on its own stream, the keep-out validator |
+| The mesh world | `src/sim/meshworld.ts`, `rules.world.source`, `rules.world.map` | a run plays the generated range on the 3D stack |
+| The range | `src/rules/maps/range.ts` | `range` (128 × 128 m, 37 stations) and `range-slice` (the first checkpoint) |
+| F70 on generated meshes | `src/physics/exactmesh.ts` | floor height, contact height and capsule fit in 64-bit |
+| F120 | `rules.nav.funnelMargin` | portals shrunk 0.1 m at both ends in the funnel, generated maps only |
+| Gates and tools | `scripts/worldcheck.ts`, `scripts/lib/meshwalk.ts`, `scripts/worldhash.ts`, `scripts/hashrule.ts`, `.github/workflows/worldhash.yml`, `scripts/rungcheck.ts`, `scripts/worldbench.ts`, `scripts/camprobe.ts` | |
+
+### Decided without asking (D10)
+
+Each can be undone without moving a recorded decision or a shipped baseline, is covered by a test or gate, and has a
+measured criterion.
+
+1. **The mesh world (D10-1)** as planned. Its tile extensions are inert; `los` is true (walls block enemy and planar
+   shots on a 3D map). Alternatives: a tile World over a rasterised shadow map (rejected: it would let Fire burn the
+   shadow's grass, against D15's inert list). Test: `tests/meshrange.test.ts`.
+2. **F70 on generated maps only (D10-2).** Alternatives: everywhere (moves the `-3d` and `-rapier` replays).
+   Measured: on 34k terrain triangles the controller costs 91–96 µs per body-tick with the 64-bit fit and 3.5 ms with
+   Rapier's f32 fit. Test: `tests/exactmesh.test.ts`.
+3. **No navmesh under liquids (D10-3).** A liquid space's floor is not walkable. Test: `tests/worldgen.test.ts`.
+4. **The feature station (D10-4)**: geometry and marker only; `features[]` stays empty; nothing writes `when`.
+5. **Dressing (D10-5)**: generic ground cover (`flowers`, at most the answer 4 limit) and a backdrop ring past the
+   9.30 m keep-out; G1b owns the archetypes' looks. Test: `tests/dress.test.ts`.
+6. **Where the gates run (D10-6)**: `scripts/worldcheck.ts`, about 2 minutes for both maps with walkers.
+7. **Exaggeration 1.25** (Q23.7) on proxies' plan extents, rounded up to an even cell count so faces stay on the lattice;
+   heights are never scaled. Alternatives: 1.0 (no chunkiness), 1.5 (rocks 2.4 m wide).
+8. **A nested space is the kit's only overlap.** A child space's rectangle cuts its parent's floor; stacked spaces wait for
+   G2a. Points under a parent's roof are covered by the point-wise clearance check.
+9. **Ramp cheeks**: every ramp and stair flight has walls to 3.70 m along both sides, so no side of a slope meets a
+   walkable floor inside the step dead band.
+10. **The jump block is a nested space** (its station stands on its top).
+11. **Exemptions from "no pits"**: polygons inside a kill volume (Q21.3), in a space whose only station waits for a
+    future ability (answer 2), or a group's polygons in a space that refuses that group (Q7).
+12. **Box tops are the model's f64 `centre + half`** (29 / 20 rounds to 1.45 exactly, but `centre + half` can land one ulp
+    off, as 1.4500000000000002 for the jump block). The controller and the hash read the same value. Alternative
+    searched: choosing bottoms so every sum is exact (216 of 10,232 lattice tops still missed).
+13. **`rules.nav.funnelMargin` 0.1 m, generated maps only.** Measured on the range: the deepest enemy clip falls from
+    0.090 m to 0.025 m. Tried first and not kept: a tighter contour simplification (1.3 → 0.3 cells: no change, the cut
+    is Recast's chamfer erosion at convex corners).
+14. **FIX_INTERNAL_EDGES on generated trimeshes**, as Q3 asks; adapter meshes unchanged. Cost: build 33 ms for 82k
+    triangles (the Rapier build target is 50 ms). Test: `tests/seams.test.ts`.
+15. **The golden records both maps** (`range`, `range-slice`) with `requirementsHash: null` (an authored map has no
+    `compile`).
+16. **`scripts/lib/crowd.ts`** asks the seam where the world has no tile grid, so `perf-sim` runs on the mesh range;
+    tile runs are unchanged.
+
+### Measurements
+
+**Generation** (Node, the owner's M3 Max): the range 12.5–17 ms median of 5; the slice 0.7 ms. The range is 162
+colliders (159 boxes, 3 trimeshes of 952 triangles), 1,092 walkable and 2,868 render triangles, 49 markers, 161 KB.
+
+**Fingerprints**: `range` 5606a414c3f10255, `range-slice` 4e894c7b698404fb; Node 24.21.0 and HeadlessChrome
+158.0.8127.18 give the same values.
+
+**Controller cost** (`scripts/worldbench.ts`, the game's resolver, 6 bodies, 1,200 ticks; µs per body-tick):
+
+| World | Trimesh triangles | Controller | Ray | Sweep | Rapier build |
+|---|---|---|---|---|---|
+| one floor box | 0 | 13.6 | 0.75 | 1.0 | |
+| terrain 64 × 64 m | 8,704 | 100.7 | 1.64 | 15.8 | 9.9 ms |
+| terrain 128 × 128 m | 33,792 | 95.7 | 1.80 | 17.0 | 15.5 ms |
+| the same, Rapier's f32 fit (no F70) | 33,792 | 3,531 | 1.21 | 14.8 | |
+| terrain 200 × 200 m | 81,600 | 95.6 | 1.65 | 15.5 | 32.9 ms |
+| the range (boxes and trimeshes) | 952 | 15.0 | 0.92 | 1.7 | 1.2 ms |
+| the range, every box merged into trimesh | 2,860 | 29.0 | 1.37 | 2.7 | 2.8 ms |
+
+- The cost does not grow with the triangle count (the controller meets only nearby triangles), so the 80,000 cap is not
+  set by controller cost. The cap can stand.
+- The hybrid wins (Q3's tie-break): structures stay boxes.
+- At 6 controllers on terrain the partners cost about 0.57 ms a tick.
+
+**Proxies** (Rapier per call, µs: a ray and a ball cast): a rock as a box 0.65 / 2.2, as a cylinder 2.6 / 3.5, as a
+16-point hull 1.1 / 3.3; a ramp as a trimesh 0.55 / 5.2, as a hull 0.88 / 2.5. Boxes stay the rock proxy. A hull would
+halve a ramp's sweeps, but ramps are few and a hull adds a collider shape to the model (Q3d's condition): not proposed.
+
+**The crowd on the mesh range** (`PERF_RULES='{"world":{"source":"mesh"}}' npx tsx scripts/perf-sim.ts 500 --repeat 3
+--physics rapier --nav navmesh`): min of 3 p95 1.375 ms, p99 1.560 ms (gate 2 / 3 ms: PASS). Physics is 42.1 % of the
+mean tick and 51.3 % at the p95 ticks; navigation 7.4 %; enemy moves 27.8 %. Navmesh build at entry: 307–353 ms.
+
+**The rungs at every plan offset** (`scripts/rungcheck.ts`; 0..9 cm against the 0.1 m cells):
+
+| Gap | Narrow (5 cells) | Large (7 cells) | Extra Large (9 cells) |
+|---|---|---|---|
+| 1.10 m | shut | shut | shut |
+| 1.20 m (narrow rung, D14) | open at all 10 | shut | shut |
+| 1.30–1.50 m | open | shut at all 10 | shut |
+| 1.50 m (Large rung, Q7) | open | **shut at all 10** | shut |
+| 1.60 m | open | open at all 10 | shut |
+| 1.90 m | open | open | shut |
+| 2.00 m (any rung) | open | open | open at all 10 |
+
+Every number derived from the narrow rung (F77): it admits Tiny, Small and Medium and refuses Large; it keeps 0.12 m
+under Large's 1.32 m footprint and 0.28 m over Medium's 0.92 m; it leaves the narrow agent a 0.20 m strip of navmesh
+(two cells); Medium's overhang on the 5-cell agent is none (the agent is wider than the body).
+
+**Walk times from the spawn** (the Medium trainer; every size class within 1 s of it): the throwables 0.5 s, the cover
+rocks 1.6 s, the firing field 2.3 s, the tall grass 2.6 s, the terrace 7.2 s, the south stations 6.5–10.4 s, the west
+stations 9.9–13.0 s, the north stations 11.8–15.0 s (the camera corridor is the farthest).
+
+**Enemy clipping (F120)**: 86 pursuits on the range, the deepest 0.025 m (the limit is 0.06 m).
+
+**The camera probe (Q7b)** in the camera room (10.40 × 12.00 m, ceiling 3.70 m; `scripts/camprobe.ts`):
+
+| Body | Eye | Under the ceiling | Follow distance fits | Far bound fits |
+|---|---|---|---|---|
+| Large, 1.84 m | 1.65 m | 2.05 m | 3.86 m in 72.5 % of poses | 6.43 m in 46.1 % |
+| Extra Large class, 2.40 m | 2.16 m | 1.54 m | 5.04 m in 61.3 % | 8.40 m in 25.6 % |
+| giant at the cap, 3.57 m | 3.21 m | 0.49 m | 5.40 m in 54.7 % | 9.00 m in 22.5 % |
+
+Every lens keeps the 0.45 m deck clearance under 3.70 m. The poses where the arm does not fit are bodies backed
+against a wall, where the rig pulls in.
+
+### Found and not fixed (owner questions)
+
+1. **The Large rung (1.50 m) does not admit Large on the navmesh** (ROADMAP F142): shut at every offset; 1.60 m is open
+   at every offset and still refuses Extra Large (0.16 m from its footprint). D14's question for the Large rung. Until it
+   is answered, worldcheck fails on the range's `gap-large` station (4 rows), so `--profile world` cannot pass.
+2. **Q22.4's 0.50 m step and 0.80 m wall are illegal under Q15.5 with the tilt ranges** (ROADMAP F143). 0.50 m is
+   within 0.10 m of the shortest Tiny (0.552 m) and 0.80 m of the shortest Small (0.828 m). They are built at 0.45 m and
+   1.40 m, the nearest legal values.

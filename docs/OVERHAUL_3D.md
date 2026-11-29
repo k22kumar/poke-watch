@@ -242,6 +242,41 @@ Rules:
 
 Cost: see ROADMAP I1c for the measured numbers (perf-sim, the build, the stress run, the per-call bench).
 
+## World (G1a)
+Task G1a (2026-11-28): the 3D generator's core and the 3D training range, world side (brief, the owner's answers and
+the record: docs/tasks/G1a.md). Behind `rules.world.source = 'mesh'` (default `'tiles'`; valid only with both flags on):
+a run plays a generated WorldModel instead of the tile World.
+
+Files:
+- `src/world/ir.ts`: the space IR (lattice cells of 0.05 m, rectangles, named rungs, stable station ids) and the
+  `AuthoredMap` the range is written as. `src/rules/maps/range.ts`: `range` (the 3D range) and `range-slice`.
+- `src/rules/envelope.ts` with `rules.gen`: every rung, band, legal top, the dressing height and the camera numbers,
+  derived. `src/rules/archetypes.ts`: gameplay proxies.
+- `src/world/gen/`: `build` (IR to pieces), `emit` (pieces to the model, with the backstops), `gates` (classes A and C),
+  `dress` (the Dressing record), `rects`, `version` (`WORLD_VERSION` 1). `src/world/hash.ts` and `src/core/hash64.ts`:
+  the 64-bit gameplayHash. `src/world/probe.ts` with `src/nav/probe.ts` and `src/physics/probe.ts`: the validator's Probe.
+- `src/sim/meshworld.ts`: `MeshWorld`, the WorldQuery on a generated model, and `MeshTiles`, its inert tile extensions.
+  The physics and navigation bridges build from `TileExt.mesh` when it is there.
+- `src/physics/exactmesh.ts`: F70 on generated meshes (64-bit floor heights, contact heights, capsule fit).
+
+Rules:
+- **Inert stations (D15).** The mesh world has no spreading surface states, no prop overlay, no tide and no vents, so
+  the tall grass does not burn and the breakable and timed-hazard stations do nothing until I4. Liquid contact is the
+  tile model's rule on the model's liquid volumes; a generated liquid has a real bed, kept out of the navmesh.
+- **Generated maps only**, so no replay or nav hash moves: the 5-cell narrow agent (I3), F70's 64-bit meshes,
+  FIX_INTERNAL_EDGES on trimeshes, and `rules.nav.funnelMargin` (portals shrunk 0.1 m in the funnel, F120). Each reads
+  `isAdapterModel`.
+- **Hashes.** The golden fingerprints are in `tests/fixtures/worldhashes.json` (`tests/worldhash.test.ts`, worldcheck); a
+  moved golden needs a version bump and a `gameplayHash:` reason line (`scripts/hashrule.ts`,
+  `.github/workflows/worldhash.yml`). `scripts/worldhash.ts` compares Node and headless Chromium.
+- **Gates.** `scripts/worldcheck.ts` (the `worldcheck` gate of the `world` profile): build, the golden, classes A and C,
+  and real walkers (the trainer of every size class, timed; an enemy of every width group, clipping at most 0.06 m).
+
+Tests: `tests/worldgen.test.ts`, `tests/meshrange.test.ts`, `tests/hash64.test.ts`, `tests/envelope.test.ts`,
+`tests/rungs.test.ts`, `tests/exactmesh.test.ts`, `tests/seams.test.ts`, `tests/dress.test.ts`, `tests/worldhash.test.ts`.
+Tools: `scripts/worldbench.ts` (controller and proxy costs), `scripts/rungcheck.ts` (rungs at every plan offset),
+`scripts/camprobe.ts` (the Q7b camera probe).
+
 ## Renderer (I2a)
 Task I2a (2026-11-27): the three.js scene behind `?render=three` (default off until X1a). WebGPURenderer + TSL with the WebGL 2 fallback by its backend (S2 decision 1, D14), shipped as the side file `dist/three/scene.<hash>.js` loaded only with the flag (S2 decision 5); the page bundle never imports three (the build fails if it does). The scene draws the WorldModel's chunks in one world material family driven by material roles (WORLDGEN3D Q18.2 as superseded by Q23), from the closed profile registry with `lowpoly` alone (D11) and the closed pass registry (ink, bloom: optional, not built at weight 0); normals, sky visibility and the lamp channel are computed by the renderer at load. All lighting is read from one time-of-day value through each map's keyframes (D12). The page renderer keeps the camera rig, the projections and the HUD hooks until I2b. Record, numbers and open look values: docs/RENDER3D.md.
 
@@ -253,7 +288,7 @@ Task I2a (2026-11-27): the three.js scene behind `?render=three` (default off un
 - Navigation: navmesh paths for ground enemies and bots; flyers steer in the volume with queries.
 
 ## Migration rules
-- Flags, all default off until X1a: rules.physics.engine ('tiles' | 'rapier'), rules.nav.engine ('flow' | 'navmesh'), rules.world.source ('tiles' | 'mesh'), and the renderer by ?render=three and a Settings entry. X1a, the range cutover (D9), turns them on; X1b deletes them and their off paths.
+- Flags, all default off until X1a: rules.physics.engine ('tiles' | 'rapier'), rules.nav.engine ('flow' | 'navmesh'), rules.world.source ('tiles' | 'mesh'; G1a, with rules.world.map), and the renderer by ?render=three and a Settings entry. X1a, the range cutover (D9), turns them on; X1b deletes them and their off paths.
 - Tile parity is not required (D8, 2026-11-25). With every flag off the tile game is frozen test ground until X1b, not a product requirement. Flag-off `scripts/checksum.ts all` keeps running: a flag-off hash moved by a change the task names is re-recorded once, with the reason in the commit, and an unexplained move is still a stop. The other flag-off gates (navwalk, stuckwatch, habplay, habstate, habaudit, hazplay, perf-sim, range.py on the old renderer) are no longer required, and tasks change tile-only code only to delete it. Before D8 this rule read: with every flag off, every existing replay scenario prints "as recorded".
 - New behaviour is judged on its own gates, not by matching the tile game (D8). A rule that ties flag-on behaviour to the tile game's no longer binds later tasks, and a test whose only subject is "flag-on equals tile" may be retired by the task that improves on it, named in the report, with the reason in the commit. With both flags on the stuckwatch gate is "no TRAPPED"; the identity comparison against the flag-off run stays as a diagnostic.
 - With a flag on, new scenarios are recorded under names that say which flags they use.
