@@ -312,3 +312,12 @@ against a wall, where the rig pulls in.
 
 After the answers: worldcheck passes on both maps; the fingerprints are `range` 6170447a390f2134 and `range-slice`
 c2dcd2c4864ab720 (WORLD_VERSION 2; the same in Node 24 and headless Chromium 158).
+
+### Closing gates (2026-11-28, `816ea48`)
+
+- `npm run check`: 807 tests, 806 pass, 0 fail, 1 todo (`main`: 749); `dist/index.html` 2,082 KB.
+- `npx tsx scripts/checksum.ts all`: 16 of 16 as recorded.
+- `npx tsx scripts/gates.ts --profile world`: 9 pass, 0 fail (`.gates/816ea487198c-world.json`): worldcheck every map
+  passes; navwalk-3d 2 known, 0 new or different; stuckwatch-3d 0 TRAPPED; navhash 6 of 6 as recorded; perf-sim-3d min of
+  3 p95 1.619 ms, p99 1.948 ms (the flags-off reference 0.699 / 0.961 ms).
+- `npx tsx scripts/worldhash.ts`: the same fingerprints in Node 24.21.0 and HeadlessChrome 158.
