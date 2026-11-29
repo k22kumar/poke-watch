@@ -1,0 +1,14 @@
+# The owner's paths (task AU; decision D23; docs/PROCESS.md "Owner's work").
+#
+# Each line is a gitignore pattern, relative to the repository root. Claude never deletes, overwrites, reverts, moves
+# or substantially changes a matching file, tracked or not, without the owner's approval for that file. The guard
+# (.claude/hooks/guard.mjs) asks the owner before every Edit or Write to a matching path, and before a shell command
+# that removes, moves or overwrites one.
+#
+# Only the owner adds or removes lines here. A change to this file is a stop (docs/PROCESS.md stop list).
+# The owner check-in ("check in my work", docs/PROCESS.md) adds the paths the owner calls "mine: ask before changes".
+
+# The owner's music re-orchestration work (confirmed by the owner, 2026-11-28, AU inventory).
+/content/music/adaptive/masters/
+/content/music/adaptive/previews/
+/content/music/adaptive/production/

@@ -20,7 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { GATES, PROFILE_NAMES, type GateDef, type ProfileName } from './lib/gateprofiles';
 import {
-  COMPARES, JUDGES, browserMissing, checkSummary, fill, git, planProfile, refPaths, schedule, shellLine, snapshot, summarize,
+  COMPARES, browserMissing, judge, checkSummary, fill, git, planProfile, refPaths, schedule, shellLine, snapshot, summarize,
   type Ctx, type GateResult, type Job, type RefResult, type Summary,
 } from './lib/gaterun';
 
@@ -117,7 +117,7 @@ await schedule(jobs, cap, {
       return;
     }
     const g = gateOf(j.key)!;
-    const v = JUDGES[g.judge ?? 'exit'](d.exit, out, g);
+    const v = judge(g, d.exit, out, root);
     const said = (v.note || `exit ${d.exit}`).replaceAll(root + path.sep, '');
     const note = d.signal ? `killed by ${d.signal}; ${said}` : said;
     results.set(g.id, { id: g.id, what: g.what, cmd: shellLine(j.argv), script: g.script ?? null, exit: d.exit, wallSec: Math.round(d.wallSec * 10) / 10, log: rel(j.log), status: v.ok ? 'pass' : 'fail', note });
