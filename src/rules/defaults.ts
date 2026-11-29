@@ -572,9 +572,10 @@ export const defaultRules = {
      *  `wallCells` over its refusal rounded up; a walkable face `slopeBelow` degrees under the shallower of the navmesh's
      *  and the controller's climb limits (whole degrees down), a blocking face `slopeAbove` over the steeper (up) */
     band: { walkCells: 2, wallCells: 3, slopeBelow: 5, slopeAbove: 4 },
-    /** [B] m: the clear-width rungs (Q7): narrow admits Tiny, Small and Medium (1.20 m by D14), large adds Large, any
-     *  every body single file, fight every body passing and fighting (the required-route width) */
-    widths: { narrow: 1.2, large: 1.5, any: 2.0, fight: 5.0 },
+    /** [B] m: the clear-width rungs (Q7): narrow admits Tiny, Small and Medium (1.20 m by D14), large adds Large (1.60 m:
+     *  owner, 2026-11-28, ROADMAP F142; Q7's 1.50 m was shut to the 7-cell Large agent at every plan offset), any every
+     *  body single file, fight every body passing and fighting (the required-route width) */
+    widths: { narrow: 1.2, large: 1.6, any: 2.0, fight: 5.0 },
     /** [B] m: the clear-height rungs (Q7): large keeps Extra Large out, all admits every body (giants at the cap) */
     heights: { large: 2.0, all: 3.7 },
     /** [B] m: the cover ladder (Q15b; provisional with environmental scale, ROADMAP F94) */

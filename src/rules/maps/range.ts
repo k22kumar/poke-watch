@@ -100,13 +100,13 @@ const RANGE_STATIONS: IRStation[] = [
   { id: 'pond-dive', rule: 'the dive tier: 3.00 m deep', space: 'pond-dive', at: pt(32, 26), reach: [], needs: ['dive'], waits: 'dive (after X1c)' },
   // movement (west)
   { id: 'ramp', rule: 'a required-route ramp at most grade 0.5, 5.00 m wide', space: 'ramp-deck', at: pt(-57, -30), reach: ALL },
-  { id: 'step', rule: 'a rise up to 0.50 m is walked as a step (built at 0.45 m: 0.50 m is within 0.10 m of the shortest Tiny, Q15.5)', space: 'step-45', at: pt(-59, -9), reach: ALL },
-  { id: 'wall', rule: 'a rise of 0.80 m or more stops walkers; a jump clears it (built at 1.40 m: 0.80 m is within 0.10 m of the shortest Small, Q15.5, and 1.40 m is the lowest legal top over the step band)', space: 'wall-140', at: pt(-59, 1), reach: [], refuse: ALL, needs: ['jump'] },
+  { id: 'step', rule: 'a 0.45 m step every Pokémon walks up', space: 'step-45', at: pt(-59, -9), reach: ALL },
+  { id: 'wall', rule: 'a 1.40 m wall no Pokémon walks up; a jump clears it', space: 'wall-140', at: pt(-59, 1), reach: [], refuse: ALL, needs: ['jump'] },
   { id: 'hills', rule: 'continuous terrain: every slope walkable (at most 40°)', space: 'hills', at: pt(-56, 24), reach: ALL },
   // size, clearance, cover and the camera (north)
   { id: 'cover-rungs', rule: 'the cover ladder: 1.45, 2.00 and 3.70 m', space: 'field', at: pt(-52.5, -47), reach: ALL },
   { id: 'gap-narrow', rule: 'a 1.20 m gap admits the narrow group (Tiny, Small, Medium) and refuses Large', space: 'pen-narrow', at: pt(-37, -57), reach: ['narrow'], refuse: ['large', 'xl'] },
-  { id: 'gap-large', rule: 'a 1.50 m gap admits Large and refuses Extra Large', space: 'pen-large', at: pt(-25, -57), reach: ['narrow', 'large'], refuse: ['xl'] },
+  { id: 'gap-large', rule: 'a 1.60 m gap admits Large and refuses Extra Large', space: 'pen-large', at: pt(-25, -57), reach: ['narrow', 'large'], refuse: ['xl'] },
   { id: 'gap-any', rule: 'a 2.00 m gap admits every body', space: 'pen-any', at: pt(-13, -57), reach: ALL },
   { id: 'low-ceiling', rule: 'a 2.00 m ceiling admits Large and refuses Extra Large', space: 'low-room', at: pt(2, -58), reach: ['narrow', 'large'], refuse: ['xl'] },
   { id: 'high-ceiling', rule: 'a 3.70 m ceiling admits every body, giants at the cap included', space: 'high-room', at: pt(14, -58), reach: ALL },

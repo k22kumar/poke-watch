@@ -35,13 +35,18 @@ export function shifted(M: WorldModel, dx: number): WorldModel {
   return S;
 }
 
-/** per offset 0..9 cm: is each width group (narrow, large, xl) routed through the gap? */
-export function neckOpen(w: number, rules: Rules): boolean[][] {
+/** per offset 0..9 cm: is each width group (narrow, large, xl) routed through the gap (and, with `back`, back again)? */
+export function neckOpen(w: number, rules: Rules, back = false): boolean[][] {
   const M = generateAuthored(neckMap(w), rules).model, out: boolean[][] = [];
   for (let k = 0; k < 10; k++) {
     const dx = k / 100, N = NavWorld.build(shifted(M, dx), rules);
     try {
-      out.push([0, 1, 2].map((g) => { const F = N.field(g, 'neck', dx, 0, 5, 2); return !!F && N.distance(g, F, dx, 0, -5, 2) < Infinity; }));
+      out.push([0, 1, 2].map((g) => {
+        const F = N.field(g, 'neck', dx, 0, 5, 2), there = !!F && N.distance(g, F, dx, 0, -5, 2) < Infinity;
+        if (!back || !there) return there;
+        const B = N.field(g, 'neck-back', dx, 0, -5, 2);
+        return !!B && N.distance(g, B, dx, 0, 5, 2) < Infinity;
+      }));
     } finally { N.dispose(); }
   }
   return out;
