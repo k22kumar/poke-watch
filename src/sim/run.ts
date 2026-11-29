@@ -4,7 +4,7 @@
 import { Grid } from '../core/grid';
 import { Rng, streamSeed } from '../core/rng';
 import { deepMerge } from '../core/util';
-import { defaultRules, type Rules } from '../rules/defaults';
+import { defaultRules, is3D, type Rules } from '../rules/defaults';
 import { buildTypeChart } from '../rules/elements';
 import { SPECIES, SPECIES_BY_ID } from '../rules/species';
 import { BIOMES, STAGES, type BiomeDef } from '../rules/stages';
@@ -32,6 +32,9 @@ import { startTargets, targetSystem } from './targets';
 import { GROUND, worldOf } from './worldquery';
 import { PhysicsBridge } from './physseam';
 import { NavBridge } from './navseam';
+import { MeshWorld } from './meshworld';
+import { AUTHORED_MAPS } from '../rules/maps/range';
+import { authoredModel } from '../world/gen';
 
 interface RunOptions {
   seed: number;
@@ -115,7 +118,9 @@ export function createRun(opts: RunOptions): SimContext {
  *  the spawn with its hazard state reset, the flow field, and the map's loose bodies (seedBodies). `species` is the
  *  World's navigation species list. */
 function enterMap(ctx: SimContext, biome: BiomeDef, seed: number) {
-  ctx.world = new World(ctx.rules, biome, seed, ctx.physics);
+  // G1a: rules.world.source 'mesh' plays a generated WorldModel (sim/meshworld.ts) on the 3D stack. The context keeps
+  // its World type (the world seam: tests/worldseam.test.ts); every sim system reads a world through worldOf only
+  ctx.world = ctx.rules.world.source === 'mesh' ? (meshWorldFor(ctx, biome) as unknown as World) : new World(ctx.rules, biome, seed, ctx.physics);
   // the previous map's physics world and navmeshes are freed here; the new physics world is built now (the World holds
   // the bridge: ROADMAP F64; built from the tile state worldOf's receiver shares), worldOf builds the navmeshes
   ctx.physics?.reset();
@@ -130,6 +135,15 @@ function enterMap(ctx: SimContext, biome: BiomeDef, seed: number) {
   P.safeX = sx; P.safeY = P.y; P.safeZ = sz; P.hzKind = 0; P.hzT = 0; P.hzAcc = 0; P.hzCue = 0; P.hzCueT = 0; P.hzSafe = 0; P.hzRecover = '';
   W.setNavGoal(sx, GROUND, sz);
   seedBodies(ctx);
+}
+
+/** the mesh world of rules.world.map (src/rules/maps): the 3D stack only */
+function meshWorldFor(ctx: SimContext, biome: BiomeDef): MeshWorld {
+  const rules = ctx.rules, id = rules.world.map, map = AUTHORED_MAPS[id];
+  if (!is3D(rules) || !ctx.physics || !ctx.nav) throw new Error('rules.world.source mesh needs rules.physics.engine rapier and rules.nav.engine navmesh (the 3D stack)');
+  if (!map) throw new Error(`rules.world.map: no authored map '${id}'`);
+  const { model, report } = authoredModel(map, rules);
+  return new MeshWorld(rules, model, report, biome, ctx.physics);
 }
 
 /** Free what a run owns outside the JS heap: its physics world (wasm memory never shrinks, and an unfreed Rapier world

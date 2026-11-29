@@ -18,6 +18,7 @@ import type { PropField } from './props';
 import type { ArenaMap } from '../world/tiles';
 import type { BiomeDef } from '../rules/stages';
 import type { HabMeta } from '../world/habitat/types';
+import type { WorldModel } from '../world/model';
 
 /** The explicit "no reference height" argument. A call that passes it is a column question (the tile World's ground
  *  layer, exactly today's omitted argument); every one is visible at its call site so I1 can give it a real y. */
@@ -145,6 +146,9 @@ export interface TileExt {
   readonly hab: HabMeta | null;
   readonly hazard: Uint8Array | null;
   hazardAt(x: number, z: number): boolean;
+  /** G1a, rules.world.source 'mesh' (sim/meshworld.ts): the generated model the run plays and each collider's SK kind,
+   *  which the physics and navigation bridges build from instead of the tile map; absent on the tile World */
+  readonly mesh?: { readonly model: WorldModel; readonly kinds: Uint8Array };
 }
 
 /** what worldOf asks when the run is on the navmesh (sim/navseam.ts NavBridge) */

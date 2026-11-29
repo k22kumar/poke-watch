@@ -83,7 +83,8 @@ export class NavBridge {
   private dropOptions(w: WorldQuery): DropOptions | null {
     if (!this.full) return null;
     const R = this.rules.nav, D = R.drops, H = this.hit;
-    const agents = [R.adapterRadius.narrow ?? R.groups.narrow.radius, R.groups.large.radius, R.groups.xl.radius].map((r) => r * R.cs);
+    // the adapter maps' narrow radius (F77) on tile worlds; a mesh world's model is a generated map's (groups)
+    const agents = [(w.tiles.mesh ? undefined : R.adapterRadius.narrow) ?? R.groups.narrow.radius, R.groups.large.radius, R.groups.xl.radius].map((r) => r * R.cs);
     const heights = [R.groups.narrow.height, R.groups.large.height, R.groups.xl.height].map((h) => h * R.ch);
     return {
       rules: D,
@@ -124,6 +125,19 @@ export class NavBridge {
   /** the navigation of tile world w, built at a new map, updated after a geometry change */
   navFor(w: WorldQuery): NavWorld {
     const t = w.tiles;
+    if (t.mesh) {
+      // G1a: a mesh world's navmeshes are its generated model's, built once (its geometry is static: breakables are
+      // inert until I4)
+      if (t !== this.T || !this.nav) {
+        this.nav?.dispose();
+        const t0 = NavBridge.clock ? NavBridge.clock() : 0;
+        this.nav = NavWorld.build(t.mesh.model, this.rules, [], this.dropOptions(w));
+        if (NavBridge.clock) this.buildMs.push(NavBridge.clock() - t0);
+        this.snap = null; this.T = t; this.gen = t.geoGen;
+        this.builds++;
+      }
+      return this.nav;
+    }
     if (t !== this.T || !this.nav) {
       this.nav?.dispose();
       const t0 = NavBridge.clock ? NavBridge.clock() : 0;
@@ -243,10 +257,11 @@ export class NavSeam implements WorldQuery {
   // I1c, the 3D stack (bridge.full): heights from Rapier. The tile model picks the layer (the ground with GROUND, as the
   // tile World; a deck with a reference height at its level) and Rapier gives its exact height there: a ray from one step
   // above the tile height down onto what stops a body (ROADMAP F30, F75: a spawn on a stair ramp rests on the ramp)
-  surfaceAt(x: number, y: RefY, z: number): number { const h = this.w.surfaceAt(x, y, z); return this.bridge.full ? this.bridge.exact(this.w, x, h, z) : h; }
+  // (G1a: a mesh world's own heights are Rapier's already)
+  surfaceAt(x: number, y: RefY, z: number): number { const h = this.w.surfaceAt(x, y, z); return this.bridge.full && !this.w.tiles.mesh ? this.bridge.exact(this.w, x, h, z) : h; }
   supportAt(x: number, y: RefY, z: number): number {
     const h = this.w.supportAt(x, y, z);
-    return this.bridge.full && h !== -Infinity ? this.bridge.exact(this.w, x, h, z) : h;
+    return this.bridge.full && h !== -Infinity && !this.w.tiles.mesh ? this.bridge.exact(this.w, x, h, z) : h;
   }
   liquidContact(x: number, y: number, z: number, contact: number): number { return this.w.liquidContact(x, y, z, contact); }
   headroomOver(x: number, y: number, z: number, r: number): number { return this.w.headroomOver(x, y, z, r); }
