@@ -10,6 +10,18 @@ Two vendored skills, committed so every session in this checkout gets the same o
 Everything else stays as it was: review is the built-in `/code-review`, quality cleanups are `/simplify`,
 exploration is the `Explore` agent. Neither skill runs a review pass.
 
+## Written here (task AU, 2026-11-28)
+
+| Skill or agent | Invocation | Use for |
+| --- | --- | --- |
+| `next-task` | `/next-task [id \| A \| B \| dry-run]` only | the task loop: pick, brief check, the owner's questions, build, review, merge, ask to push (D17) |
+| `design` | automatic, or `/design` | the owner's ideas, feel complaints, feedback on play, changes to a mechanic, "what next" (D21); docs only |
+| `task-reviewer` (`.claude/agents/`) | spawned by `/next-task` step 4 | a fresh-context, read-only review: ACCEPT, FIX or OWNER (D20) |
+
+The rules they follow are in `docs/PROCESS.md`. The guards they rely on are `.claude/hooks/` (tests:
+`tests/guards.test.ts`). They replace the `project-knowledge` and `done-gate` skills of the unmerged
+`chore/pk-done-gate-skills`, which were never committed.
+
 ## Provenance
 
 Copied from [mattpocock/skills](https://github.com/mattpocock/skills) at commit

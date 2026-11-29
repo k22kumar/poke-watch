@@ -1,0 +1,117 @@
+---
+name: next-task
+description: The task loop. Picks the next task from docs/ROADMAP.md, checks its brief is current, asks the owner's blocking questions in one batch, builds it in its own worktree, gets it reviewed by the task-reviewer subagent, merges it into main on ACCEPT, and asks before pushing. Typed by the owner as /next-task [task id | A | B | dry-run].
+disable-model-invocation: true
+argument-hint: "[task id | A | B | dry-run]"
+---
+
+# /next-task
+
+Run one task from pick to merge (D17). One task per chat. The rules are in `docs/PROCESS.md`; this file is the order
+of work. The argument is a task id (`G1a`), a lane (`A` or `B`), `dry-run`, or nothing.
+
+With `dry-run` (alone or after an id or lane): do step 0 and the brief check of step 1, report the pick, and stop.
+Commit nothing, write nothing, create no branch or worktree.
+
+## Step 0: read and pick
+
+1. Read `CLAUDE.md`, `docs/PROCESS.md`, `docs/ROADMAP.md` and `docs/DESIGN.md`.
+2. Run `git status --porcelain` in the shared checkout.
+   - If `docs/tasks/` holds new or changed files (briefs the planner or `/design` wrote, D19), commit exactly those
+     files on `main`, by explicit path, as one docs commit `docs(tasks): briefs from the planner`, under the merge lock
+     (`docs/PROCESS.md` "Merge and push"). Read each file first.
+   - Leave every other changed or untracked file as it is. If there are any, say so in one line and offer the owner's
+     check-in at the end of the task (`docs/PROCESS.md` "Check-in").
+3. Pick the task:
+   - The id given, or else the first eligible row in the lane given, or else the first eligible row in lane A, then
+     lane B, then the order after the lanes. The lanes and the order are in ROADMAP's "Order" line.
+   - Eligible: the row is **queued** and every task it needs is **done**.
+   - Skip rows that are on hold, decision, parked, dropped or ready to play.
+   - Skip a task that already has a branch or a worktree: another session holds it. Check `git branch --list` and
+     `git worktree list` for a name holding the task id in lower case (`feat/g1a-...`).
+   - A row tagged "bet" starts only with the owner's go. Ask for it.
+4. Say which task you picked and why, in one or two lines (and which rows you skipped, with the reason).
+5. List the experiments waiting for a verdict (rows "ready to play" and DESIGN "Active experiments"), oldest first, with
+   each decide-by. At 5 live experiment flags, recommend that the owner plays before another experiment starts.
+
+## Step 1: the brief
+
+1. Read `docs/tasks/<ID>.md`. If it does not exist, stop. Tell the owner to ask the planner (the claude.ai project) for
+   the brief, or to start `/design` for it.
+2. Check that the brief is current (D24):
+   - every id on its Assumes line is in force in `docs/ROADMAP.md` and `docs/DESIGN.md`;
+   - nothing in `git log <Written commit>..main -- docs/ROADMAP.md docs/DESIGN.md` contradicts it.
+3. If it is stale, stop. Say what changed, and ask the owner (AskUserQuestion): refresh the brief here, ask the
+   planner, or drop the task.
+4. Read the records the brief names, at the sections it names.
+
+## Step 2: the decision sheet
+
+1. List every design, feel, look or scope question that the brief and its records leave open. Engineering choices are
+   not on the sheet: decide them yourself under D10 and record them.
+2. Check each question against the records (ROADMAP decisions, DESIGN, the subsystem docs). Drop the ones already
+   answered, and cite the answer.
+3. Sort the rest:
+   - **decide now**: costly to undo, or blocks the first code;
+   - **can wait**: say how the work keeps both answers open (a tunable or a flag) and what waiting costs;
+   - **needs play**: it becomes a "what to look for" line in the report.
+4. Ask the decide-now questions together with AskUserQuestion: up to 4 per call, several calls if needed, in the
+   owner's game terms (`docs/PROCESS.md` "Asking the owner", D18), the recommended option first. Add a "decide later"
+   option wherever the work can go on without the answer.
+5. Record the answers, in the owner's words and with the date, in ROADMAP or the task's doc, before you write code.
+6. If there are no open questions, say so and go on.
+
+## Step 3: build
+
+1. Make the task's worktree from local `main`: `git worktree add ../poke-watch-<id> -b <branch> main`. Link
+   `node_modules` if it has none (`docs/PROCESS.md` "Tasks and worktrees").
+2. Enter it with the EnterWorktree tool (`path` set to the worktree). While you are in it, Claude Code refuses an Edit or
+   Write to a shared-checkout path and any git command aimed at the shared checkout (even `git -C <shared> status`), so
+   nothing can land there by mistake. It also refuses a compound command with git in it that it cannot verify: run
+   plain, separate git commands from the worktree.
+3. Implement the brief per `CLAUDE.md` and the rules for its type (`docs/PROCESS.md` "Work types").
+4. Run the brief's gate profile: `npx tsx scripts/gates.ts --profile <profile>`. Run `npm run check`.
+5. A design question that was not on the sheet: go on with the work that does not depend on it, and ask at the next
+   checkpoint in one batch. For an experiment, prefer to build both variants behind the flag.
+6. If the work shows that the brief's premise is wrong, or that it contradicts a recorded decision, stop and report with
+   options. Do not finish the brief for its own sake (D24).
+7. Write the draft report (`docs/PROCESS.md` "Reports").
+
+## Step 4: review
+
+1. Spawn the `task-reviewer` subagent. Give it: the task id, the type, the branch, the base commit
+   (`git merge-base main <branch>`), the brief path and the draft report.
+2. Apply each FIX item, rerun the gates, and update the draft report.
+3. Ask the owner each OWNER item with AskUserQuestion, the reviewer's recommendation first. Record the answers.
+4. Spawn a new review. Stop after 3 rounds: if the last answer is still not ACCEPT, stop and give the owner the open
+   items as questions.
+
+## Step 5: merge
+
+1. Set the task's ROADMAP row to its end state on the branch (done, or ready to play for an experiment). Commit.
+2. If `main` moved, rebase onto it and rerun the gates (`docs/PROCESS.md` "Rebase").
+3. Repeat step 1's currency check. Read the row's state on `main`: if it is on hold, stop without merging.
+4. Leave the worktree with ExitWorktree (`action: "keep"`).
+5. In the shared checkout:
+   1. Take the merge lock: `node .claude/hooks/lock.mjs take --who "<ID> merge"`. Exit 2: wait and retry. Exit 3: a lock
+      older than 30 minutes; report it to the owner and stop. Never break a lock.
+   2. Take a snapshot: `node .claude/hooks/snapshot.mjs --reason "before merging <ID>"`.
+   3. `git merge --no-ff <branch>`. Do not require a clean status. If git refuses because a changed or untracked file
+      would be overwritten, stop, release the lock, name the files and ask the owner.
+   4. Run `npx tsx scripts/gates.ts --profile base` on `main`. If it fails, stop and report; do not push.
+   5. Release the lock: `node .claude/hooks/lock.mjs release --who "<ID> merge"`.
+6. Remove the worktree only if its `git status --porcelain` is empty: `git worktree remove ../poke-watch-<id>` (never
+   `--force`). Delete the branch with `git branch -d <branch>`.
+
+## Step 6: report and push
+
+1. Never push without asking. Report to the owner in the format of `docs/PROCESS.md` "Reports", decisions first.
+2. Say how many commits `main` is ahead of `origin/main` (`git rev-list --count origin/main..main`).
+3. Ask "Push now?" with AskUserQuestion (options: push now; not yet).
+4. On yes, run `git push origin main`. The permission prompt appears: that is the enforced go. Then watch the deploy
+   with `gh run watch` and report its result.
+5. Offer the owner's check-in if step 0 found changed files outside `docs/tasks/`.
+
+## Step 7: next
+
+Name the task `/next-task` would pick next, and why. Tell the owner to start it in a new chat (one task per chat).
