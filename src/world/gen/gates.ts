@@ -97,10 +97,18 @@ export function classA(map: AuthoredMap, M: WorldModel, P: Probe, E: Envelope, r
     }
   }
 
-  // no pits: every polygon of every group's navmesh has a way back to the spawn
+  // no pits (Q21.3): every polygon of every group's navmesh has a way back to the spawn, but those inside a kill volume
+  // (a lethal pit), those in a space only a future ability reaches (a waiting station's space: answer 2), and a group's
+  // polygons in a space that refuses that group (Q7: a size-gated space no body of it enters)
+  const kills = M.volumes.filter((v) => v.kind === 'kill').map((v) => v.box);
+  const waiting = map.ir.spaces.filter((s) => map.ir.stations.some((st) => st.space === s.id && st.waits && !st.reach.length)).map((s) => s.rect);
+  const inBox = (q: Vec3) => kills.some((b) => q[0] >= b.min[0] && q[0] <= b.max[0] && q[2] >= b.min[2] && q[2] <= b.max[2] && q[1] <= b.max[1] + 0.5);
+  const inWaiting = (q: Vec3) => waiting.some((r) => q[0] >= m(r.x0) && q[0] <= m(r.x1) && q[2] >= m(r.z0) && q[2] <= m(r.z1));
   for (const g of WIDTH_GROUPS) {
-    const stuck = P.noReturn(g, home);
-    push('pits', `${map.id}/${g}`, stuck.length === 0, stuck.length ? `${stuck.length} polygons with no way back, e.g. (${stuck[0].map((v) => v.toFixed(1)).join(', ')})` : 'every polygon returns');
+    const gated = map.ir.spaces.filter((s) => map.ir.stations.some((st) => st.space === s.id && st.refuse?.includes(g))).map((s) => s.rect);
+    const inGated = (q: Vec3) => gated.some((r) => q[0] >= m(r.x0) && q[0] <= m(r.x1) && q[2] >= m(r.z0) && q[2] <= m(r.z1));
+    const all = P.noReturn(g, home), stuck = all.filter((q) => !inBox(q) && !inWaiting(q) && !inGated(q)), exempt = all.length - stuck.length;
+    push('pits', `${map.id}/${g}`, stuck.length === 0, (stuck.length ? `${stuck.length} polygons with no way back, e.g. (${stuck[0].map((v) => v.toFixed(1)).join(', ')})` : 'every polygon returns') + (exempt ? `; ${exempt} in a kill volume, a waiting station's space or a space that refuses the group` : ''));
   }
   return out;
 }

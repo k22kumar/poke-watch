@@ -83,7 +83,9 @@ export class NavWorld {
   /** build every width group's navmesh for `model` (rules.nav; an adapter map's radii from rules.nav.adapterRadius;
    *  `extra` groups for reports) */
   static build(model: WorldModel, rules: Rules, extra: { name: string; agent: AgentCells }[] = [], drops: DropOptions | null = null): NavWorld {
-    return new NavWorld(model, navConfig(rules), groupsOf(rules, extra, isAdapterModel(model)), model.bounds, rules.nav.layer, drops);
+    const adapter = isAdapterModel(model), N = new NavWorld(model, navConfig(rules), groupsOf(rules, extra, adapter), model.bounds, rules.nav.layer, drops);
+    if (!adapter) for (const G of N.graphs) G.funnelMargin = rules.nav.funnelMargin;
+    return N;
   }
 
   /** a group's index by name (-1 when absent) */

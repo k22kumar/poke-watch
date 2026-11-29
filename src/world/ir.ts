@@ -121,6 +121,9 @@ export interface IRBlock {
   side: MaterialRole;
   /** the top is walkable navmesh (a terrace, a jump block whose top a body stands on) */
   walk?: boolean;
+  /** an overhead block (a slab over a passage, a kiosk's roof): its bottom above the space's floor (cells); absent, it
+   *  stands on the floor */
+  bottom?: Lat;
 }
 
 /** a volume with a rule (Q21.1, Q12.9, Q8h): liquids are spaces with a liquid medium, not volumes */
@@ -160,6 +163,8 @@ export interface IRMarker {
   at: [Lat, Lat];
   /** a stable key where something finds it (a target's place); hashed (answer 7) */
   name?: string;
+  /** an item candidate's value (Q10e) */
+  value?: number;
 }
 
 /** A terrain patch: a height grid of rules.gen.terrainCell metres over `rect` (whole cells), heights in lattice cells,

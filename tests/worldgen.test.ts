@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import './setup/physics';
 import { generateAuthored, GenError, WORLD_VERSION } from '../src/world/gen';
 import { gameplayHash } from '../src/world/hash';
-import { RANGE_SLICE } from '../src/rules/maps/range';
+import { RANGE_SLICE, RANGE3D } from '../src/rules/maps/range';
 import { defaultRules } from '../src/rules/defaults';
 import { isMaterialRole } from '../src/rules/materialroles';
 import { isAdapterModel } from '../src/world/adapter';
@@ -32,20 +32,22 @@ test('worldgen: the same map gives the same model, and it survives structuredClo
 });
 
 test('worldgen: poisoned maths (Q19.7): no sin, cos, pow, random, clock, localeCompare or Intl', () => {
-  const want = gameplayHash(gen());
+  // the full range too: its terrain patch and every kit piece
+  const want = gameplayHash(gen()), wantFull = gameplayHash(gen(RANGE3D));
   const M = Math as unknown as Record<string, unknown>, saved: [object, string, unknown][] = [];
   const poison = (o: object, k: string) => { saved.push([o, k, (o as Record<string, unknown>)[k]]); Object.defineProperty(o, k, { value: () => { throw new Error(`poisoned: ${k}`); }, configurable: true, writable: true }); };
   for (const k of ['sin', 'cos', 'pow', 'random', 'exp', 'log', 'atan2', 'tan', 'hypot']) poison(M, k);
   poison(Date, 'now'); poison(performance, 'now'); poison(String.prototype, 'localeCompare');
   const intl = globalThis.Intl;
   Object.defineProperty(globalThis, 'Intl', { get: () => { throw new Error('poisoned: Intl'); }, configurable: true });
-  let got = '';
-  try { got = gameplayHash(gen(variant(() => {}))); }
+  let got = '', gotFull = '';
+  try { got = gameplayHash(gen(variant(() => {}))); gotFull = gameplayHash(gen(structuredClone(RANGE3D))); }
   finally {
     for (const [o, k, v] of saved.reverse()) Object.defineProperty(o, k, { value: v, configurable: true, writable: true });
     Object.defineProperty(globalThis, 'Intl', { value: intl, configurable: true, writable: true });
   }
   assert.equal(got, want);
+  assert.equal(gotFull, wantFull);
 });
 
 /** inside a trimesh collider that is a closed convex solid wound outward (a ramp's wedge): behind every face. A Rapier

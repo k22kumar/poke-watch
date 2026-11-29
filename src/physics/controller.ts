@@ -50,6 +50,7 @@
 
 import type { Rapier } from './rapier';
 import { dcos } from '../core/detmath';
+import { meshClear, meshHeight, type ExactMesh } from './exactmesh';
 
 type RWorld = InstanceType<Rapier['World']>;
 type RCollider = InstanceType<Rapier['Collider']>;
@@ -122,7 +123,7 @@ export class CharacterKit {
   /** counters for the perf report and the stepping test: moves resolved, steps climbed, step attempts, casts */
   readonly stats = { moves: 0, steps: 0, tries: 0, casts: 0 };
 
-  constructor(private readonly R: Rapier, private readonly W: RWorld, private readonly rules: ControllerRules, private readonly groups: number, private readonly support: SupportFn, private readonly boxOf: BoxFn, handles?: [string, number][]) {
+  constructor(private readonly R: Rapier, private readonly W: RWorld, private readonly rules: ControllerRules, private readonly groups: number, private readonly support: SupportFn, private readonly boxOf: BoxFn, handles?: [string, number][], private readonly meshOf: (handle: number) => ExactMesh | null = () => null) {
     const k = W.createCharacterController(rules.offset);
     k.setUp(UP);
     k.disableAutostep();
@@ -173,7 +174,13 @@ export class CharacterKit {
     if (!hit) { M.x = M.y = M.z = M.nx = M.up = M.nz = M.top = NaN; return max; }
     // normal2 is the capsule's outward normal at its contact: straight down (−1) on a flat floor
     const w = hit.witness1, n = hit.normal2;
-    M.x = w.x; M.y = w.y; M.z = w.z; M.nx = -n.x; M.up = -n.y; M.nz = -n.z; M.top = this.boxOf(hit.collider.handle, this.bb) ? this.bb[4] : w.y;
+    M.x = w.x; M.y = w.y; M.z = w.z; M.nx = -n.x; M.up = -n.y; M.nz = -n.z;
+    if (this.boxOf(hit.collider.handle, this.bb)) M.top = this.bb[4];
+    else {
+      // a generated map's mesh (F70): its triangle's height at the contact in 64-bit, where one covers it near there
+      const mesh = this.meshOf(hit.collider.handle), h = mesh ? meshHeight(mesh, w.x, w.z, w.y, Infinity) : NaN;
+      M.top = h === h ? h : w.y;
+    }
     return Math.max(0, hit.time_of_impact);
   }
 
@@ -224,7 +231,11 @@ export class CharacterKit {
       if (this.boxOf(c.handle, B)) {
         const dx = Math.max(B[0] - x, 0, x - B[3]), dz = Math.max(B[2] - z, 0, z - B[5]), dy = Math.max(B[1] - (y + half), 0, (y - half) - B[4]);
         if (dx * dx + dy * dy + dz * dz < radius * radius) clear = false;
-      } else if (shape.intersectsShape(P, ROT, c.shape, c.translation(), c.rotation())) clear = false;
+      } else {
+        // a generated map's mesh is decided exactly too (F70): the capsule's core segment against its triangles
+        const mesh = this.meshOf(c.handle);
+        if (mesh ? !meshClear(mesh, x, y, z, radius, half) : shape.intersectsShape(P, ROT, c.shape, c.translation(), c.rotation())) clear = false;
+      }
       return clear;
     });
     return clear;

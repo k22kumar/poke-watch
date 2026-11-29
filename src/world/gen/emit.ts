@@ -15,7 +15,7 @@
 // Backstops: the step band between touching walkable faces, ramps against the faces beside them, clear heights of
 // covered spaces, the gap between any two body-stopping solids (no gap within the keep-away of a footprint), and the
 // class C counts (Q20.1).
-import type { Built, GenFailure, Piece, BoxPiece, RampPiece } from './build';
+import type { Built, GenFailure, Piece, BoxPiece, RampPiece, TerrainPiece } from './build';
 import { GenError } from './build';
 import { WORLD_VERSION } from './version';
 import { heightFault, riseFault, widthFault, type Envelope } from '../../rules/envelope';
@@ -113,6 +113,17 @@ class RenderSink {
   }
 }
 
+/** a terrain patch's height (m) at (x, z) inside it: the grid's triangles, the diagonal from (i, j) to (i + 1, j + 1) */
+export function terrainHeight(p: TerrainPiece, m: (c: number) => number, x: number, z: number): number {
+  const cm = m(p.cell), X0 = m(p.rect.x0), Z0 = m(p.rect.z0);
+  let u = (x - X0) / cm, v = (z - Z0) / cm;
+  const i = Math.min(p.nx - 1, Math.max(0, Math.floor(u))), j = Math.min(p.nz - 1, Math.max(0, Math.floor(v)));
+  u -= i; v -= j;
+  const H = (a: number, b: number) => m(p.heights[b * (p.nx + 1) + a]);
+  const h00 = H(i, j), h10 = H(i + 1, j), h01 = H(i, j + 1), h11 = H(i + 1, j + 1);
+  return v >= u ? h00 + (h11 - h01) * u + (h01 - h00) * v : h00 + (h10 - h00) * u + (h11 - h10) * v;
+}
+
 /** the corners of a ramp's slope: [x, z] by plan corner with its height (m) */
 function rampTop(r: RampPiece, m: (c: number) => number): { x0: number; z0: number; x1: number; z1: number; h: (x: number, z: number) => number } {
   const x0 = m(r.rect.x0), z0 = m(r.rect.z0), x1 = m(r.rect.x1), z1 = m(r.rect.z1), lo = m(r.from), hi = m(r.to);
@@ -145,7 +156,8 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen'>): Emitted 
   // neither walkable nor drawn under it (no navmesh inside a rock or under a ramp)
   const occupants: { id: string; r: R4; y0: number; y1: number }[] = [];
   for (const p of pieces) {
-    if (p.k === 'box' && !p.under) occupants.push({ id: p.id, r: { x0: m(p.min[0]), z0: m(p.min[2]), x1: m(p.max[0]), z1: m(p.max[2]) }, y0: m(p.min[1]), y1: m(p.max[1]) });
+    // (an overhead slab is no occupant of the floor under it: its bottom is above that floor's top)
+    if (p.k === 'box') occupants.push({ id: p.id, r: { x0: m(p.min[0]), z0: m(p.min[2]), x1: m(p.max[0]), z1: m(p.max[2]) }, y0: m(p.min[1]), y1: m(p.max[1]) });
     else if (p.k === 'ramp') occupants.push({ id: p.id, r: { x0: m(p.rect.x0), z0: m(p.rect.z0), x1: m(p.rect.x1), z1: m(p.rect.z1) }, y0: m(p.bottom), y1: m(Math.max(p.from, p.to)) });
   }
   const topOf = (id: string, r: R4, y: number): R4[] => subtract(r, occupants.filter((o) => o.id !== id && o.y0 <= y && o.y1 > y + 1e-9 && overlaps(o.r, r)).map((o) => o.r));
@@ -199,6 +211,39 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen'>): Emitted 
       R.quad(p.role, undefined, [c00, c01, c11, c10], [0, 1, 0]);
       R.wall(p.side, true, T.z0, T.x0, T.x1, base, c00[1], c10[1], -1); R.wall(p.side, true, T.z1, T.x0, T.x1, base, c01[1], c11[1], 1);
       R.wall(p.side, false, T.x0, T.z0, T.z1, base, c00[1], c01[1], -1); R.wall(p.side, false, T.x1, T.z0, T.z1, base, c10[1], c11[1], 1);
+    } else if (p.k === 'terrain') {
+      // one trimesh collider per chunk of at most rules.gen.chunk m, cut from the one grid so neighbouring chunks share
+      // their edge vertices exactly (Q3b); skirts down to the bounds floor round the patch's edge; every grid triangle is
+      // walkable navInput and a render face of the patch's surface role
+      const cm = m(p.cell), X0 = m(p.rect.x0), Z0 = m(p.rect.z0), yb = m(p.bottom), per = Math.max(1, Math.round(rules.gen.chunk / cm));
+      const V = (i: number, j: number): V3 => [X0 + i * cm, m(p.heights[j * (p.nx + 1) + i]), Z0 + j * cm];
+      for (let cj = 0; cj < p.nz; cj += per) for (let ci = 0; ci < p.nx; ci += per) {
+        const i1 = Math.min(p.nx, ci + per), j1 = Math.min(p.nz, cj + per), P: number[] = [], I: number[] = [];
+        const vtx = (q: V3) => { P.push(q[0], q[1], q[2]); return P.length / 3 - 1; };
+        const tri = (a: V3, b: V3, d: V3, out: V3) => {
+          const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+          const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+          if (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] >= 0) I.push(vtx(a), vtx(b), vtx(d)); else I.push(vtx(a), vtx(d), vtx(b));
+        };
+        for (let j = cj; j < j1; j++) for (let i = ci; i < i1; i++) {
+          const a = V(i, j), b = V(i + 1, j), c0 = V(i, j + 1), d = V(i + 1, j + 1);
+          tri(a, c0, d, [0, 1, 0]); tri(a, d, b, [0, 1, 0]);
+          navQuad([a, c0, d, b]);
+          R.quad(p.surface, undefined, [a, c0, d, b], [0, 1, 0]);
+        }
+        // skirts on the patch's own edge
+        const skirt = (q0: V3, q1: V3, out: V3) => {
+          const b0: V3 = [q0[0], yb, q0[2]], b1: V3 = [q1[0], yb, q1[2]];
+          tri(b0, b1, q1, out); tri(b0, q1, q0, out);
+          R.quad(p.side, undefined, [b0, b1, q1, q0], out);
+        };
+        if (cj === 0) for (let i = ci; i < i1; i++) skirt(V(i, 0), V(i + 1, 0), [0, 0, -1]);
+        if (j1 === p.nz) for (let i = ci; i < i1; i++) skirt(V(i, p.nz), V(i + 1, p.nz), [0, 0, 1]);
+        if (ci === 0) for (let j = cj; j < j1; j++) skirt(V(0, j), V(0, j + 1), [-1, 0, 0]);
+        if (i1 === p.nx) for (let j = cj; j < j1; j++) skirt(V(p.nx, j), V(p.nx, j + 1), [1, 0, 0]);
+        colliders.push({ shape: 'trimesh', positions: Float32Array.from(P), indices: Uint32Array.from(I), material: mat(p.surface), role: p.surface, blocksShots: true, blocksSight: true, foliage: false });
+        kinds.push('terrain');
+      }
     } else if (p.k === 'liquid') {
       const x0 = m(p.rect.x0), z0 = m(p.rect.z0), x1 = m(p.rect.x1), z1 = m(p.rect.z1), bed = m(p.bed), lev = m(p.level);
       volumes.push({ kind: 'liquid', box: { min: [x0, bed, z0], max: [x1, lev, z1] }, level: lev, element: p.element, liquid: p.liquid, bed });
@@ -212,6 +257,7 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen'>): Emitted 
     } else {
       const mk: Marker = { kind: p.kind, position: [m(p.at[0]), m(p.at[1]), m(p.at[2])] };
       if (p.name !== undefined) mk.name = p.name;
+      if (p.value !== undefined) mk.value = p.value;
       markers.push(mk);
     }
   }
@@ -242,6 +288,8 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen'>): Emitted 
     const ii: number[] = [], jj: number[] = [];
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (!inKid(i + 0.5, j + 0.5)) { ii.push(i); jj.push(j); }
     const n = ii.length, I = Int32Array.from(ii), J = Int32Array.from(jj), F = new Float32Array(n).fill(m(s.floor)), M = new Uint8Array(n);
+    const T = s.terrain ? (pieces.find((q) => q.k === 'terrain' && q.id === `terrain:${s.terrain}`) as TerrainPiece | undefined) : undefined;
+    if (T) for (let k = 0; k < n; k++) F[k] = terrainHeight(T, m, I[k] + 0.5, J[k] + 0.5);
     return { space: s.id, i: I, j: J, floor: F, material: M, materials: [mat(s.surface)] };
   });
 
@@ -279,7 +327,7 @@ function countsOf(M: WorldModel, renderTris: number, span: number): EmitCounts {
 /** a walkable face for the band check: a plan rectangle and its height there (metres; linear along a ramp) */
 interface WalkFace { id: string; x0: number; z0: number; x1: number; z1: number; h: (x: number, z: number) => number; ramp: boolean }
 /** a body-stopping solid for the gap check: plan rectangle and its vertical extent */
-interface Solid { id: string; x0: number; z0: number; x1: number; z1: number; base: number; top: number }
+interface Solid { id: string; x0: number; z0: number; x1: number; z1: number; base: number; top: number; space?: string }
 
 function backstops(b: Built, E: Envelope, m: (c: number) => number, bad: (gate: string, where: string, detail: string) => void) {
   const walk: WalkFace[] = [], solids: Solid[] = [];
@@ -287,10 +335,13 @@ function backstops(b: Built, E: Envelope, m: (c: number) => number, bad: (gate: 
     if (p.k === 'box') {
       const q = p as BoxPiece, y = m(q.max[1]);
       if (q.walk) walk.push({ id: q.id, x0: m(q.min[0]), z0: m(q.min[2]), x1: m(q.max[0]), z1: m(q.max[2]), h: () => y, ramp: false });
-      if (!q.under) solids.push({ id: q.id, x0: m(q.min[0]), z0: m(q.min[2]), x1: m(q.max[0]), z1: m(q.max[2]), base: m(q.base), top: y });
+      if (!q.under) solids.push({ id: q.id, x0: m(q.min[0]), z0: m(q.min[2]), x1: m(q.max[0]), z1: m(q.max[2]), base: m(q.floorOf ? q.floorOf.stand : q.base), top: y, space: q.floorOf?.space });
     } else if (p.k === 'ramp') {
       const T = rampTop(p, m);
       walk.push({ id: p.id, x0: T.x0, z0: T.z0, x1: T.x1, z1: T.z1, h: T.h, ramp: true });
+    } else if (p.k === 'terrain') {
+      const q = p;
+      walk.push({ id: p.id, x0: m(p.rect.x0), z0: m(p.rect.z0), x1: m(p.rect.x1), z1: m(p.rect.z1), h: (x, z) => terrainHeight(q, m, x, z), ramp: true });
     }
   }
   const E9 = 1e-9, walkIds = new Set(walk.map((w) => w.id));
@@ -325,6 +376,8 @@ function backstops(b: Built, E: Envelope, m: (c: number) => number, bad: (gate: 
   for (let i = 0; i < solids.length; i++) for (let j = i + 1; j < solids.length; j++) {
     // the floor between them: the higher of the floors they stand on (a space's floor box stands on the bounds floor)
     const A = solids[i], B = solids[j], floor = Math.max(A.base, B.base);
+    // two pieces of one space's floor are apart only where a nested space has its own floor between them
+    if (A.space !== undefined && A.space === B.space) continue;
     if (A.top - floor < E.step.wall - E9 || B.top - floor < E.step.wall - E9) continue;
     const gx = Math.max(A.x0 - B.x1, B.x0 - A.x1), gz = Math.max(A.z0 - B.z1, B.z0 - A.z1);
     if (gx <= E9 && gz <= E9) continue; // touching or overlapping: sealed

@@ -14,7 +14,7 @@ import { NO_INPUT, BTN, type InputFrame, type SimContext } from '../src/sim/type
 import { worldOf } from '../src/sim/worldquery';
 import { MeshWorld } from '../src/sim/meshworld';
 
-const MESH = { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map: 'range-slice' } };
+const MESH = { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map: 'range' } };
 const meshRun = (species: string, targets = true) => createRun({ mode: RANGE, seed: 1, species, targets: targets ? RANGE_TARGETS : undefined, ruleOverrides: MESH as never });
 
 /** step n ticks of input f, counting events by kind */

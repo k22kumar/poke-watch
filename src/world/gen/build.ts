@@ -26,6 +26,7 @@ import { topFault } from '../../rules/envelope';
 import { archetypeOf, type ArchetypeKind } from '../../rules/archetypes';
 import type { MarkerKind, TeamId, VolumeKind } from '../model';
 import { contains, overlaps, subtract } from './rects';
+import { dcos, dsin } from '../../core/detmath';
 
 /** a typed generator failure (Q1c, Q6.5): which stage and gate, and where */
 export interface GenFailure { stage: 'build' | 'emit' | 'validate'; gate: string; where: string; detail: string }
@@ -53,6 +54,8 @@ export interface BoxPiece {
   under: boolean;
   /** a breakable's archetype and tier (Q21.13) */
   breakable?: string;
+  /** a space's floor box: the space, and the floor it rises from (its parent's: the gap check's floor) */
+  floorOf?: { space: string; stand: Lat };
 }
 
 export interface RampPiece {
@@ -71,9 +74,12 @@ export interface RampPiece {
 
 export interface LiquidPiece { k: 'liquid'; id: string; rect: Rect; bed: Lat; level: Lat; liquid: string; element: string }
 export interface VolumePiece { k: 'volume'; id: string; kind: VolumeKind; rect: Rect; y0: Lat; y1: Lat; element?: string; schedule?: string; team?: TeamId }
-export interface MarkerPiece { k: 'marker'; kind: MarkerKind; at: [Lat, Lat, Lat]; name?: string }
+export interface MarkerPiece { k: 'marker'; kind: MarkerKind; at: [Lat, Lat, Lat]; name?: string; value?: number }
+/** a terrain patch (Q3: open ground is a height grid cut into trimesh chunks of at most rules.gen.chunk m): `nx` × `nz`
+ *  cells of `cell` lattice cells, heights per vertex, skirts down to the bounds floor round its edge */
+export interface TerrainPiece { k: 'terrain'; id: string; rect: Rect; nx: number; nz: number; cell: Lat; heights: Lat[]; surface: MaterialRole; side: MaterialRole; bottom: Lat }
 
-export type Piece = BoxPiece | RampPiece | LiquidPiece | VolumePiece | MarkerPiece;
+export type Piece = BoxPiece | RampPiece | LiquidPiece | VolumePiece | MarkerPiece | TerrainPiece;
 
 export interface Built {
   map: AuthoredMap;
@@ -100,7 +106,6 @@ export function build(map: AuthoredMap, E: Envelope): Built {
     if (spaces.has(s.id)) bad('ids', s.id, 'a second space with this id');
     spaces.set(s.id, s);
     rectOk(s.rect, s.id);
-    if (s.terrain) bad('kit', s.id, 'terrain floors are not in the first kit yet');
   }
   for (const a of ir.spaces) for (const c of ir.spaces) {
     if (a === c || !overlaps(a.rect, c.rect)) continue;
@@ -109,10 +114,15 @@ export function build(map: AuthoredMap, E: Envelope): Built {
   }
   /** the spaces nested in s's rectangle */
   const nested = (s: IRSpace) => ir.spaces.filter((c) => c !== s && contains(s.rect, c.rect) && !contains(c.rect, s.rect));
-  // a nested space raised over the space around it is a solid's top there (Q15.5): a legal top
-  for (const s of ir.spaces) {
+  /** the smallest space s is nested in */
+  const parentOf = (s: IRSpace): IRSpace | null => {
     let parent: IRSpace | null = null;
     for (const p of ir.spaces) if (p !== s && contains(p.rect, s.rect) && !contains(s.rect, p.rect) && (!parent || contains(parent.rect, p.rect))) parent = p;
+    return parent;
+  };
+  // a nested space raised over the space around it is a solid's top there (Q15.5): a legal top
+  for (const s of ir.spaces) {
+    const parent = parentOf(s);
     if (parent && s.medium === 'air' && s.floor > parent.floor) { const f = topFault(E, (s.floor - parent.floor) * E.lattice); if (f) bad('top', s.id, f); }
   }
   const space = (id: string, where: string): IRSpace => {
@@ -125,11 +135,36 @@ export function build(map: AuthoredMap, E: Envelope): Built {
   const B = lowest - cells(E, 1), slab = cells(E, E.slab);
   const keep = (p: Piece) => { out.push(p); if (p.k === 'box') highest = Math.max(highest, p.max[1]); if (p.k === 'ramp') highest = Math.max(highest, p.to, p.from); };
 
+  // terrain patches (Q3, Q6.3): whole terrain cells, heights on the lattice, every triangle walkable (≤ the slope band's
+  // walk angle: a blocking face is an explicit vertical face, never a stretched cell)
+  const patches = new Map(ir.terrain.map((t) => [t.id, t]));
+  const tc = cells(E, E.terrainCell), wa = (E.slope.walk * Math.PI) / 180, tanWalk = dsin(wa) / dcos(wa);
+  for (const s of ir.spaces) {
+    if (!s.terrain) continue;
+    const T = patches.get(s.terrain);
+    if (!T) { bad('terrain', s.id, `no terrain patch '${s.terrain}'`); continue; }
+    const R = T.rect, nx = (R.x1 - R.x0) / tc, nz = (R.z1 - R.z0) / tc;
+    if (R.x0 !== s.rect.x0 || R.z0 !== s.rect.z0 || R.x1 !== s.rect.x1 || R.z1 !== s.rect.z1) bad('terrain', s.id, 'the patch does not cover its space\'s rectangle');
+    if (!isInt(nx) || !isInt(nz) || R.x0 % tc || R.z0 % tc) { bad('terrain', T.id, 'not on whole terrain cells'); continue; }
+    if (T.heights.length !== (nx + 1) * (nz + 1) || !T.heights.every(isInt)) { bad('terrain', T.id, `needs ${(nx + 1) * (nz + 1)} whole-cell heights`); continue; }
+    if (Math.min(...T.heights) !== s.floor) bad('terrain', s.id, 'its floor is not the patch\'s lowest height');
+    const h = (i: number, j: number) => T.heights[j * (nx + 1) + i];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      // the cell's two triangles (the diagonal from (i, j) to (i + 1, j + 1)): the steepest of their gradients
+      const ux = h(i + 1, j + 1) - h(i, j + 1), uz = h(i, j + 1) - h(i, j), vx = h(i + 1, j) - h(i, j), vz = h(i + 1, j + 1) - h(i + 1, j);
+      const g1 = Math.sqrt(ux * ux + uz * uz), g2 = Math.sqrt(vx * vx + vz * vz);
+      if (Math.max(g1, g2) / tc > tanWalk + 1e-9) { bad('slope', `${T.id}(${i}, ${j})`, `steeper than ${E.slope.walk}°`); break; }
+    }
+    keep({ k: 'terrain', id: `terrain:${T.id}`, rect: R, nx, nz, cell: tc, heights: T.heights, surface: T.surface, side: s.side ?? 'cliff', bottom: B });
+    highest = Math.max(highest, ...T.heights);
+  }
+
   // floors, liquids, rooms and roofs
   for (const s of ir.spaces) {
     const R = s.rect, liquid = s.medium !== 'air';
-    subtract(R, nested(s).map((c) => c.rect)).forEach((q, i) => keep({
+    if (!s.terrain) subtract(R, nested(s).map((c) => c.rect)).forEach((q, i) => keep({
       k: 'box', id: `floor:${s.id}:${i}`, min: [q.x0, B, q.z0], max: [q.x1, s.floor, q.z1], role: s.side ?? 'cliff', top: s.surface, kind: 'solid', world: 'terrain', walk: !liquid, base: B, under: false,
+      floorOf: { space: s.id, stand: parentOf(s)?.floor ?? B },
     }));
     if (liquid) {
       if (s.ceiling === null || !(s.ceiling > s.floor)) { bad('liquid', s.id, 'a liquid space needs its surface above its bed'); continue; }
@@ -138,11 +173,12 @@ export function build(map: AuthoredMap, E: Envelope): Built {
       keep({ k: 'liquid', id: `liquid:${s.id}`, rect: R, bed: s.floor, level: s.ceiling, liquid: s.medium, element: element ?? 'tide' });
       continue;
     }
-    if (s.ceiling === null) { if (s.enclosure) bad('kit', s.id, 'an enclosure needs a ceiling'); continue; }
-    const clear = s.ceiling - s.floor;
-    if (!(clear > 0)) { bad('kit', s.id, 'its ceiling is not above its floor'); continue; }
-    const en = s.enclosure, t = en ? en.thick : 0, ceil = s.ceiling;
-    keep({ k: 'box', id: `roof:${s.id}`, min: [R.x0 - t, s.ceiling, R.z0 - t], max: [R.x1 + t, s.ceiling + slab, R.z1 + t], role: en?.roof ?? 'roof', top: en?.roof ?? 'roof', kind: 'solid', world: 'deck', walk: false, base: s.ceiling, under: true });
+    // an open-sky enclosure (a pen) has walls to everything's clear height and no roof
+    if (s.ceiling === null && !s.enclosure) continue;
+    const ceil = s.ceiling ?? s.floor + cells(E, E.heights.all);
+    if (!(ceil > s.floor)) { bad('kit', s.id, 'its ceiling is not above its floor'); continue; }
+    const en = s.enclosure, t = en ? en.thick : 0;
+    if (s.ceiling !== null) keep({ k: 'box', id: `roof:${s.id}`, min: [R.x0 - t, ceil, R.z0 - t], max: [R.x1 + t, ceil + slab, R.z1 + t], role: en?.roof ?? 'roof', top: en?.roof ?? 'roof', kind: 'solid', world: 'deck', walk: false, base: ceil, under: true });
     if (!en) continue;
     for (const e of en.walls) {
       // the wall strip outside the rectangle: n and s walls run over the corners, e and w between them
@@ -179,7 +215,9 @@ export function build(map: AuthoredMap, E: Envelope): Built {
     rectOk(b.rect, b.id);
     const f = topFault(E, b.top * E.lattice);
     if (f) bad('top', b.id, f);
-    keep({ k: 'box', id: `block:${b.id}`, min: [b.rect.x0, B, b.rect.z0], max: [b.rect.x1, s.floor + b.top, b.rect.z1], role: b.side, top: b.surface, kind: 'solid', world: 'terrain', walk: !!b.walk, base: s.floor, under: false });
+    const over = b.bottom !== undefined && b.bottom > 0;
+    if (over && !(b.top > b.bottom!)) bad('block', b.id, 'its top is not above its bottom');
+    keep({ k: 'box', id: `block:${b.id}`, min: [b.rect.x0, over ? s.floor + b.bottom! : B, b.rect.z0], max: [b.rect.x1, s.floor + b.top, b.rect.z1], role: b.side, top: b.surface, kind: 'solid', world: over ? 'deck' : 'terrain', walk: !!b.walk, base: over ? s.floor + b.bottom! : s.floor, under: over });
   }
 
   // ramps and stairs
@@ -224,18 +262,27 @@ export function build(map: AuthoredMap, E: Envelope): Built {
   // volumes
   for (const v of ir.volumes) { rectOk(v.rect, v.id); keep({ k: 'volume', id: v.id, kind: v.kind, rect: v.rect, y0: v.y0, y1: v.y1, element: v.element, schedule: v.schedule, team: v.team }); }
 
-  // markers and stations
+  // markers and stations, on their space's floor (on a terrain patch, the patch's height there, in whole cells)
   const ids = new Set<string>();
+  const floorAt = (s: IRSpace, x: Lat, z: Lat): Lat => {
+    const T = s.terrain ? patches.get(s.terrain) : undefined;
+    if (!T) return s.floor;
+    const nx = (T.rect.x1 - T.rect.x0) / tc, u = (x - T.rect.x0) / tc, v = (z - T.rect.z0) / tc;
+    const i = Math.min(nx - 1, Math.max(0, Math.floor(u))), j = Math.min((T.rect.z1 - T.rect.z0) / tc - 1, Math.max(0, Math.floor(v))), fu = u - i, fv = v - j;
+    const H = (a: number, b: number) => T.heights[b * (nx + 1) + a];
+    const h = fv >= fu ? H(i, j) + (H(i + 1, j + 1) - H(i, j + 1)) * fu + (H(i, j + 1) - H(i, j)) * fv : H(i, j) + (H(i + 1, j) - H(i, j)) * fu + (H(i + 1, j + 1) - H(i + 1, j)) * fv;
+    return Math.round(h);
+  };
   for (const m of ir.markers) {
     const s = space(m.space, m.name ?? m.kind);
     if (m.name !== undefined) { if (ids.has(m.name)) bad('ids', m.name, 'a second marker with this name'); ids.add(m.name); }
-    keep({ k: 'marker', kind: m.kind, at: [m.at[0], s.floor, m.at[1]], name: m.name });
+    keep({ k: 'marker', kind: m.kind, at: [m.at[0], floorAt(s, m.at[0], m.at[1]), m.at[1]], name: m.name, value: m.value });
   }
   for (const st of ir.stations) {
     const s = space(st.space, st.id);
     if (ids.has(st.id)) bad('ids', st.id, 'a second station or marker with this name');
     ids.add(st.id);
-    keep({ k: 'marker', kind: 'station', at: [st.at[0], s.floor, st.at[1]], name: st.id });
+    keep({ k: 'marker', kind: 'station', at: [st.at[0], floorAt(s, st.at[0], st.at[1]), st.at[1]], name: st.id });
   }
   if (!ir.markers.some((m) => m.kind === 'spawn')) bad('markers', map.id, 'no spawn marker');
 

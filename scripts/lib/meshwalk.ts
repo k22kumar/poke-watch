@@ -20,7 +20,7 @@ export const WALKERS: [WidthGroup, string][] = [['narrow', 'slugma'], ['large', 
 const GI: Record<WidthGroup, number> = { narrow: 0, large: 1, xl: 2 };
 
 /** no spawns, no objectives, no far-enemy relocation (navwalk's `calm`) */
-const CALM = { enemy: { despawnDistance: 1e9, holdRelocate: 1e9 } };
+const CALM = { enemy: { despawnDistance: 1e9, holdRelocate: 1e9 }, ...(process.env.MESHWALK_RULES ? JSON.parse(process.env.MESHWALK_RULES) : {}) };
 
 export function meshRun(map: string, species: string): SimContext {
   const ctx = createRun({ mode: RANGE, seed: 1, species, ruleOverrides: { ...CALM, physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map } } as never });
@@ -102,7 +102,7 @@ export function pursue(map: string, g: WidthGroup, species: string, at: Vec3): W
       if (E.mesh[e] !== 1 && E.vy[e] === 0) {
         ticks++;
         const d = clipDepth(ctx, E.x[e], E.z[e], E.y[e], E.foot[e], E.tall[e]);
-        if (d > 0) { clipTicks++; deepest = Math.max(deepest, d); }
+        if (d > 0) { clipTicks++; if (d > deepest && process.env.MESHWALK_DEBUG) console.log(`clip ${species} ${d.toFixed(3)} at ${E.x[e].toFixed(2)},${E.y[e].toFixed(2)},${E.z[e].toFixed(2)} mesh ${E.mesh[e]}`); deepest = Math.max(deepest, d); }
       }
       if (Math.hypot(E.x[e] - at[0], E.z[e] - at[2]) < 2.5) return { arrived: true, t: ctx.time - t0, note: '', deepest, clipTicks, ticks };
     }

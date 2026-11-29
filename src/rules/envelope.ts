@@ -51,6 +51,8 @@ export interface Envelope {
   grade: Rules['gen']['grade'];
   door: [number, number];
   landing: number;
+  /** the terrain grid's cell and the largest chunk side (m) */
+  terrainCell: number; chunk: number;
   /** the lowest eye any body the rules allow has (m): the shortest Tiny × the smallest eye fraction */
   lowestEye: number;
   /** the tallest dressing in reachable space (m) */
@@ -85,7 +87,7 @@ export function envelope(rules: Rules = defaultRules): Envelope {
     lattice: L, keepAway: k, exaggeration: G.exaggeration, bodies, groups,
     widths: G.widths, heights: G.heights, cover: G.cover,
     step: { walkCells, wallCells, walk: walkCells * L, wall: wallCells * L },
-    slope, slab: G.slab, grade: G.grade, door: G.door, landing: G.landing,
+    slope, slab: G.slab, grade: G.grade, door: G.door, landing: G.landing, terrainCell: G.terrainCell, chunk: G.chunk,
     lowestEye, dressing: lowestEye - k,
     camera: cameraClearance(rules),
   };

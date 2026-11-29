@@ -132,6 +132,11 @@ export const defaultRules = {
      *  maps' 1.0 m one-tile necks stay open as the tile sim has them (at 5 cells they erode shut); Medium (0.46 m)
      *  overlaps a neck's walls by 6 cm there, which I1c re-checks (ROADMAP F77). Generated maps keep 5 (groups.narrow) */
     adapterRadius: { narrow: 4 },
+    /** [C] m, generated maps only (G1a; ROADMAP F120): the funnel (corridor following) takes each portal shrunk by this
+     *  at both ends, so a route rounding a convex corner keeps clear of the corner vertex. Recast's chamfer-metric erosion
+     *  leaves a corner vertex up to about a tenth of a metre closer to the corner than the agent's radius (a Large walker
+     *  clipped a wall's end by 0.09 m on the 3D range). Adapter maps keep their funnel (0) */
+    funnelMargin: 0.1,
     /** [B] cells: a giant at the 3.57 m draw cap (179 × 0.02 = 3.58 m), built only by the report of what it would lose */
     giantHeight: 179,
     /** [C] m: an agent off its group's navmesh (eroded edges, a crowd's push) steers from the nearest polygon this
