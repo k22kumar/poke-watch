@@ -125,6 +125,13 @@ test('worldgen: the backstops refuse a dead-band step, a threshold gap, a steep 
   assert.ok(gap.some((f) => f.gate === 'gap' && /large/.test(f.detail)), JSON.stringify(gap));
   const steep = failures(variant((ir) => { ir.links[0].rect = { x0: c(-28), z0: c(-4), x1: c(-26), z1: c(-2) }; }));
   assert.ok(steep.some((f) => f.gate === 'grade'), JSON.stringify(steep));
+  // ROADMAP F74's trap (a step under a deck's corner that cuts a body's lift) cannot be built: over a 0.45 m step under
+  // a 2.00 m ceiling the clearance is 1.55 m, inside Large's heights (Q5a's point-wise clearance)
+  const f74 = failures(variant((ir) => {
+    ir.spaces.push({ id: 'den', role: 'hidden', tags: [], rect: { x0: c(-44), z0: c(-36), x1: c(-38), z1: c(-30) }, floor: 0, ceiling: c(2), medium: 'air', surface: 'floor', enclosure: { walls: ['n', 'e', 'w'], thick: c(0.4), wall: 'wall', roof: 'roof' } });
+    ir.spaces.push({ id: 'den-step', role: 'hidden', tags: [], rect: { x0: c(-42), z0: c(-34), x1: c(-40), z1: c(-32) }, floor: c(0.45), ceiling: null, medium: 'air', surface: 'floor' });
+  }));
+  assert.ok(f74.some((f) => f.gate === 'clearance' && /den-step/.test(f.where) && /large/.test(f.detail)), JSON.stringify(f74));
   const overlap = failures(variant((ir) => { ir.spaces.push({ id: 'shelf', role: 'vantage', tags: [], rect: { x0: c(-20), z0: c(-10), x1: c(-10), z1: c(0) }, floor: c(2), ceiling: null, medium: 'air', surface: 'ground' }); }));
   assert.ok(overlap.some((f) => f.gate === 'overlap'), JSON.stringify(overlap));
 });

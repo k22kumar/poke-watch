@@ -11,6 +11,7 @@ import { clamp } from '../../src/core/util';
 import { SPECIES_BY_ID } from '../../src/rules/species';
 import { spawnEnemy } from '../../src/sim/enemies';
 import { allowedAt } from '../../src/sim/placement';
+import { worldOf, GROUND } from '../../src/sim/worldquery';
 import type { Mod } from '../../src/mods/types';
 import type { SimContext, System } from '../../src/sim/types';
 
@@ -44,7 +45,9 @@ export function crowdSystem(n: number, o: CrowdOptions = {}): System {
         for (let tries = 0; tries < 4; tries++, k++) {
           const id = species[k % species.length], a = k * GOLDEN, r = rMin + (rMax - rMin) * ((k * 0.618034) % 1);
           const x = clamp(P.x + dsin(a) * r, -b, b), z = clamp(P.z + dcos(a) * r, -b, b);
-          if (!ctx.world.walkable(x, z) || !allowedAt(ctx, id, x, z)) continue;
+          // a mesh world (rules.world.source 'mesh', G1a) has no tile grid: its seam answers; tile worlds as before
+          const walk = ctx.world.walkable ? ctx.world.walkable(x, z) : worldOf(ctx).walkableAt(x, GROUND, z);
+          if (!walk || !allowedAt(ctx, id, x, z)) continue;
           spawnEnemy(ctx, id, x, z);
           k++;
           break;

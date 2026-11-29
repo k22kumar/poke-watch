@@ -330,11 +330,13 @@ interface WalkFace { id: string; x0: number; z0: number; x1: number; z1: number;
 interface Solid { id: string; x0: number; z0: number; x1: number; z1: number; base: number; top: number; space?: string }
 
 function backstops(b: Built, E: Envelope, m: (c: number) => number, bad: (gate: string, where: string, detail: string) => void) {
-  const walk: WalkFace[] = [], solids: Solid[] = [];
+  const walk: WalkFace[] = [], solids: Solid[] = [], overhead: Solid[] = [], solidBottom = new Map<string, number>();
   for (const p of b.pieces as Piece[]) {
     if (p.k === 'box') {
       const q = p as BoxPiece, y = m(q.max[1]);
       if (q.walk) walk.push({ id: q.id, x0: m(q.min[0]), z0: m(q.min[2]), x1: m(q.max[0]), z1: m(q.max[2]), h: () => y, ramp: false });
+      solidBottom.set(q.id, m(q.min[1]));
+      if (q.under) overhead.push({ id: q.id, x0: m(q.min[0]), z0: m(q.min[2]), x1: m(q.max[0]), z1: m(q.max[2]), base: m(q.min[1]), top: y });
       if (!q.under) solids.push({ id: q.id, x0: m(q.min[0]), z0: m(q.min[2]), x1: m(q.max[0]), z1: m(q.max[2]), base: m(q.floorOf ? q.floorOf.stand : q.base), top: y, space: q.floorOf?.space });
     } else if (p.k === 'ramp') {
       const T = rampTop(p, m);
@@ -365,11 +367,25 @@ function backstops(b: Built, E: Envelope, m: (c: number) => number, bad: (gate: 
       if (f) { bad('band', `${A.id} | ${B.id}`, `${f} at (${x.toFixed(2)}, ${z.toFixed(2)})`); break; }
     }
   }
-  // clear heights of covered spaces (Q7, Q6.4)
+  // clear heights of covered spaces (Q7, Q6.4), and point-wise (Q5a): over every walkable face, the clearance to the
+  // first overhead solid above it is a clean rung, never within the keep-away of a body's height (a step under a deck
+  // that would wedge a body: ROADMAP F74's corner cannot be built)
   for (const s of b.map.ir.spaces) {
     if (s.ceiling === null || s.medium !== 'air') continue;
     const f = heightFault(E, m(s.ceiling - s.floor));
     if (f) bad('clearance', s.id, f);
+  }
+  for (const w of walk) for (const o of overhead) {
+    const x0 = Math.max(w.x0, o.x0), x1 = Math.min(w.x1, o.x1), z0 = Math.max(w.z0, o.z0), z1 = Math.min(w.z1, o.z1);
+    if (!(x1 - x0 > E9 && z1 - z0 > E9)) continue;
+    for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) {
+      const x = x0 + ((x1 - x0) * i) / 4, z = z0 + ((z1 - z0) * j) / 4, h = w.h(x, z), clear = o.base - h;
+      if (!(clear > 0)) continue;
+      // a solid filling the gap there (a wall under the roof) leaves no room to stand in
+      if ([...solids, ...overhead].some((s) => s.id !== o.id && !walkIds.has(s.id) && x >= s.x0 - E9 && x <= s.x1 + E9 && z >= s.z0 - E9 && z <= s.z1 + E9 && (solidBottom.get(s.id) ?? s.base) <= h + E9 && s.top >= o.base - E9)) continue;
+      const f = heightFault(E, clear);
+      if (f) { bad('clearance', `${w.id} under ${o.id}`, `${f} at (${x.toFixed(2)}, ${z.toFixed(2)})`); i = j = 5; }
+    }
   }
   // gaps (Q6.4, Q17.3): two solids that both rise a wall's height over the floor between them leave a gap clear of every
   // footprint threshold (a clean rung or sealed)

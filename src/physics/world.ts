@@ -153,7 +153,7 @@ export class PhysicsWorld {
 
   /** Build the static world of a WorldModel (and the caller's query-only pieces). Rapier must be initialised. */
   static build(model: WorldModel, extra: BuildExtra = {}): PhysicsWorld {
-    const R = rapier();
+    const R = rapier(), generated = !isAdapterModel(model);
     const W = new R.World({ x: 0, y: 0, z: 0 });
     const kinds: number[] = [], sensors: number[] = [], lo: number[] = [], hi: number[] = [], level: number[] = [], liquid: number[] = [];
     const byHandle = new Map<number, number>();
@@ -173,7 +173,9 @@ export class PhysicsWorld {
         const mn = [c.centre[0] - c.half[0], c.centre[1] - c.half[1], c.centre[2] - c.half[2]], mx = [c.centre[0] + c.half[0], c.centre[1] + c.half[1], c.centre[2] + c.half[2]];
         add(box(mn, mx), kind, modes, false, [mn, mx]);
       } else {
-        add(R.ColliderDesc.trimesh(c.positions, c.indices), kind, modes, false, null);
+        // a generated map's trimesh is built with FIX_INTERNAL_EDGES (WORLDGEN3D Q3, Q3b: no snag or upward kick where
+        // two triangles of one mesh meet); the tile adapter's stair ramps keep Rapier's default (no replay moves)
+        add(generated ? R.ColliderDesc.trimesh(c.positions, c.indices, R.TriMeshFlags.FIX_INTERNAL_EDGES) : R.ColliderDesc.trimesh(c.positions, c.indices), kind, modes, false, null);
       }
     });
     // liquids: query-only boxes to their surface
@@ -202,7 +204,7 @@ export class PhysicsWorld {
       level: Float64Array.from(level), liquid: Uint8Array.from(liquid),
     };
     const out = new PhysicsWorld(R, W, meta, byHandle, model.meta.source);
-    if (!isAdapterModel(model)) out.exact = model.colliders.map((c) => (c.shape === 'trimesh' ? exactMesh(c.positions, c.indices) : null));
+    if (generated) out.exact = model.colliders.map((c) => (c.shape === 'trimesh' ? exactMesh(c.positions, c.indices) : null));
     return out;
   }
 
