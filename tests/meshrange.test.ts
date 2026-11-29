@@ -103,3 +103,32 @@ test('mesh range: a swimmer swims in the pond at its surface (the tile model\'s 
     assert.ok(swim > 120, `ticks in the water: ${swim}`);
   } finally { disposeRun(ctx); }
 });
+
+test('mesh range: the 1.45 m rocks hide the narrow group, show a Large body\'s top, can be jumped onto, and keep the firing lanes open (owner, G1a answer 3)', () => {
+  const ctx = meshRun('tauros', false);
+  try {
+    const W = worldOf(ctx), M = (ctx.world as unknown as MeshWorld).model, S = ctx.rules.size;
+    const rocks = M.colliders.filter((c) => c.shape === 'box' && c.role === 'rock' && Math.abs(c.centre[1] + c.half[1] - 1.45) < 1e-9);
+    assert.equal(rocks.length, 4, 'four cover rocks');
+    // a body 0.3 m behind each rock, seen along a level line at its own top from 8 m in front: the narrow group's tallest
+    // tops are hidden, a Large body's shortest top shows over it (Q15b: 1.45 m hides the narrow group)
+    const tallest = (i: number) => S.classes[i].height * (1 + S.tilt), shortest = (i: number) => S.classes[i].height * (1 - S.tilt);
+    for (const r of rocks) {
+      if (r.shape !== 'box') continue;
+      const [cx, , cz] = r.centre, bx = cx, bz = cz - r.half[2] - 0.3, ex = cx, ez = cz + r.half[2] + 8;
+      for (const i of [0, 1, 2]) { const y = tallest(i) - 0.02; assert.ok(!W.segmentClear(ex, y, ez, bx, y, bz), `${S.classes[i].id}'s top is hidden behind the rock at ${cx}, ${cz}`); }
+      const y = shortest(3) - 0.02;
+      assert.ok(W.segmentClear(ex, y, ez, bx, y, bz), `a Large body's top shows over the rock at ${cx}, ${cz}`);
+    }
+    // the firing lanes: from the spawn's eye height (1.0 m) to each target place's centre (0.5 m) nothing stands
+    const [sx, sz] = W.spawn;
+    for (const m of M.markers.filter((q) => q.kind === 'anchor' && q.name?.startsWith('target-'))) assert.ok(W.segmentClear(sx, 1.0, sz, m.position[0], 0.5, m.position[2]), `the lane to ${m.name}`);
+    // a jump from beside a rock lands on its top
+    const r0 = rocks[0], P = ctx.player;
+    if (r0.shape !== 'box') return;
+    // walk up against its west face, jump, and stop pushing once over its top (Tauros carries 4 m in a jump)
+    drive(ctx, 600, () => toward(ctx, r0.centre[0] - r0.half[0] - 1.2, r0.centre[2]));
+    drive(ctx, 120, (t) => ({ ...(P.x < r0.centre[0] - 0.3 ? { mx: 1 } : {}), ...jumpAt(t, 20) }));
+    assert.ok(P.grounded && P.y === r0.centre[1] + r0.half[1], `on the rock: (${P.x}, ${P.y}, ${P.z})`);
+  } finally { disposeRun(ctx); }
+});
