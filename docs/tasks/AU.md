@@ -123,4 +123,16 @@ Walked through one made-up idea up to the experiment proposal in the AU report, 
 
 ### Gates
 
-Filled in after the run.
+At `afd00d1`, in `../poke-watch-au`:
+- `npx tsx scripts/gates.ts --profile base`: 4 pass, 0 fail, 0 skipped, 0 not built yet; `npm test` 787 tests (786 pass,
+  0 fail, 1 todo: F12's known `todo`); build `index.html` 2033 KB; `checksum.ts all` 16 of 16 as recorded, with the new
+  one-row-per-recorded-scenario rule. GATES PASS (complete).
+- `npm run check`: exit 0, the same 787 tests.
+- `npx tsx --test tests/guards.test.ts tests/gates.test.ts`: 16 tests, 16 pass (11 new: guards 10, gates 1).
+- Conflict preview (`git merge-tree --write-tree --name-only`): against `feat/g1a-generator-core` (at `df0aeb8`), one
+  conflict, `docs/ROADMAP.md` rows (the task merged second resolves it and renumbers); against `chore/webgpu-tsl-skill`,
+  none.
+
+The guards act on the shared checkout only after AU merges: until then `main` has no `docs/OWNER_PATHS` and no hooks in
+its `.claude/settings.json`. A session started after the merge loads them; the first real review by `task-reviewer`
+happens in a session started after the merge, since `.claude/agents/` is new.
