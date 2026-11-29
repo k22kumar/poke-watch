@@ -31,6 +31,12 @@ export const defaultRules = {
   world: {
     size: 112, // [B] handcrafted arena, 1 tile = 1 m (src/world/arenas.ts). PokéBonk's heightfield was 280 m [C]
     gridCell: 3, // [C] spatial grid cell (m)
+    // The 3D overhaul's world flag (docs/OVERHAUL_3D.md "Migration rules", task G1a): 'mesh' runs the match on a
+    // generated WorldModel (src/world/gen; sim/meshworld.ts) instead of the tile World. Valid only on the 3D stack (both
+    // the physics and the navigation flags on, is3D). Default off until X1a
+    source: 'tiles' as 'tiles' | 'mesh',
+    /** with source 'mesh': the authored map the run plays (src/rules/maps: 'range' is the 3D training range) */
+    map: 'range',
   },
   // The 3D overhaul's physics flag (docs/OVERHAUL_3D.md "Migration rules", task I1a): 'rapier' answers the world half of
   // the spatial aim, line of sight, the spatial player shots (traj 1) and beams with src/physics (Rapier, built from the
@@ -546,6 +552,46 @@ export const defaultRules = {
      *  by the location generator (src/world/locgen) or the habitat generator from that data. '' = authored. Chosen
      *  where the stage's spawn table fits the place's canonical ecology; any location can be forced with ?loc=. */
     locations: { meadow: 'viridian-forest', dusk: 'mt-moon', badlands: '', frost: '' } as Record<string, string>,
+  },
+  // The 3D world generator (task G1a; docs/WORLDGEN3D.md, docs/tasks/G1a.md). src/rules/envelope.ts derives every size,
+  // band and clearance the generator builds and checks from these, rules.size, rules.player, rules.physics, rules.nav,
+  // rules.anatomy and the framing source (cameraClearance). A shipped map cannot set any of them (WORLDGEN3D Q14.3).
+  gen: {
+    /** [B] m: every generated flat height and plan coordinate is a whole number of these (Q6.1; owner, G1a answer 6) */
+    lattice: 0.05,
+    /** [B] m: no clear width or height and no cover top lies within this of a body dimension (Q6.4) */
+    keepAway: 0.1,
+    /** [B] m: the controller refuses a rise of this (S1 O4: it climbs every rise up to rules.player.stepHeight) */
+    stepRefuse: 0.62,
+    /** [B] the band margins (Q6d): a walked step is `walkCells` lattice cells under the controller's step, a wall to walkers
+     *  `wallCells` over its refusal rounded up; a walkable face `slopeBelow` degrees under the shallower of the navmesh's
+     *  and the controller's climb limits (whole degrees down), a blocking face `slopeAbove` over the steeper (up) */
+    band: { walkCells: 2, wallCells: 3, slopeBelow: 5, slopeAbove: 4 },
+    /** [B] m: the clear-width rungs (Q7): narrow admits Tiny, Small and Medium (1.20 m by D14), large adds Large, any
+     *  every body single file, fight every body passing and fighting (the required-route width) */
+    widths: { narrow: 1.2, large: 1.5, any: 2.0, fight: 5.0 },
+    /** [B] m: the clear-height rungs (Q7): large keeps Extra Large out, all admits every body (giants at the cap) */
+    heights: { large: 2.0, all: 3.7 },
+    /** [B] m: the cover ladder (Q15b; provisional with environmental scale, ROADMAP F94) */
+    cover: [1.45, 2.0, 3.7] as number[],
+    /** [B] m: the solid between two spaces stacked in plan (Q5.3, today's DECK_SLAB) */
+    slab: 0.6,
+    /** [B] the steepest grades (rise over run, Q6.3): ramps on required routes, stairs */
+    grade: { ramp: 0.5, stairs: 0.7 },
+    /** [B] m: a required route's doorway, width × clear height (Q7) */
+    door: [3.0, 3.7] as [number, number],
+    /** [B] m: a link's landing depth (Q7: the route width × 2.00 m on required routes, 2.00 × 2.00 m elsewhere) */
+    landing: 2.0,
+    /** [B] m: the terrain height grid's cell (Q20) and the largest collision and render chunk side (Q3) */
+    terrainCell: 1.0, chunk: 64,
+    /** [C] gameplay-tier proxies (Q23.7): plan extents are scaled by this and rounded up to the lattice; heights stay on
+     *  the legal tops. An archetype may override it (src/rules/archetypes.ts) */
+    exaggeration: 1.25,
+    /** [B] class C budgets (Q20.1): counts, checked at emit; never repaired */
+    budgets: {
+      plan: 128, span: 32, colliders: 3000, trimeshTris: 80000, caveTris: 20000, links: 256, renderTris: 150000,
+      features: 4, states: 3, bytes: 16 * 1024 * 1024,
+    },
   },
   // [I] W4 materials (rules/surfaces.ts): trees, bushes and rocks have a material, burn, break and leave stumps or
   // rubble; wall and platform become a mutable overlay; a watchdog keeps the map reachable. false = today's rules.

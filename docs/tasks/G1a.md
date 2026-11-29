@@ -69,7 +69,7 @@ answers are recorded under "Answers" below as they arrive.
 - **No 64-bit hash exists** in src/ (no BigInt either); `StateHasher` and `fnv1a` are 32-bit FNV-1a.
 - **Q15.5 with the tilt ranges leaves few legal solid tops.** A top must not lie within 0.10 m of any body height
   (Tiny 0.55–0.65, Small 0.83–0.97, Medium 1.10–1.30, Large 1.56–1.84, Extra Large 2.21–3.57 m) nor in the step dead
-  band (0.50–0.80 m). The legal tops are ≤ 0.45 m, 1.45 m, 1.95–2.10 m and ≥ 3.70 m (on the 0.05 m lattice). Today's
+  band (0.50–0.80 m). The legal tops are ≤ 0.45 m, 1.40–1.45 m, 1.95–2.10 m and ≥ 3.70 m (on the 0.05 m lattice). Today's
   range has 0.75 m cover rocks and a 1.5 m jump block, both illegal.
 - **The camera rig's probe can run in Node** (src/render/rig3d.ts and rigworld.ts import no three), so the Q7(b)
   camera probe needs no I2a piece.
