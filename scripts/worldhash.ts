@@ -15,7 +15,11 @@ import { MODEL_VERSION } from '../src/world/model';
 const GOLDEN = 'tests/fixtures/worldhashes.json';
 const node = Object.fromEntries(Object.entries(AUTHORED_MAPS).map(([id, m]) => [id, gameplayHash(generateAuthored(m, defaultRules).model)]));
 const out = await build({ entryPoints: ['scripts/lib/worldhash-entry.ts'], bundle: true, format: 'iife', write: false, platform: 'browser', target: 'es2022', logLevel: 'silent' });
-const { chromium } = await import('playwright');
+// playwright is not a dependency (CLAUDE.md "Browser checks": `npm i --no-save playwright`): imported by a name the
+// typecheck does not resolve, so `npm run typecheck` passes without it
+const PLAYWRIGHT = 'playwright';
+type Page = { setContent(h: string): Promise<void>; addScriptTag(o: { content: string }): Promise<unknown>; evaluate<T>(f: () => T): Promise<T> };
+const { chromium } = (await import(PLAYWRIGHT)) as { chromium: { launch(): Promise<{ newPage(): Promise<Page>; close(): Promise<void> }> } };
 const browser = await chromium.launch();
 let chrome: Record<string, string> = {}, ua = '';
 try {
