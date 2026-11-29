@@ -30,8 +30,8 @@ throwables beside the spawn. The new stations stand round them, each a named sta
 | Area | Stations |
 |---|---|
 | core | spawn, firing-field, terrace, jump-block, cover-rocks, throwables, tall-grass (a concealment volume; burning and concealment wait for I4), pond-wade (waits for I4), pond-swim, pond-dive (waits for dive) |
-| west: movement | ramp (5.00 m wide, grade 0.25, to a 2.00 m deck), step (0.45 m), wall (1.40 m: a jump clears it; ROADMAP F143), hills (a terrain patch, a 2 m mound) |
-| north: size, clearance, cover, camera | cover-rungs (1.45, 2.00, 3.70 m), gap-narrow (1.20 m), gap-large (1.50 m; F142), gap-any (2.00 m), low-ceiling (2.00 m), high-ceiling (3.70 m), narrow-tunnel (1.20 m, the narrow group: answer 6; F141), camera-room (10.40 × 12.00 m, 3.70 m), camera-corridor (5.00 m wide) |
+| west: movement | ramp (5.00 m wide, grade 0.25, to a 2.00 m deck), step (0.45 m, walked up), wall (1.40 m, jumped; ROADMAP F143: the exact 0.50 / 0.80 m edges are test fixtures), hills (a terrain patch, a 2 m mound) |
+| north: size, clearance, cover, camera | cover-rungs (1.45, 2.00, 3.70 m), gap-narrow (1.20 m), gap-large (1.60 m: F142), gap-any (2.00 m), low-ceiling (2.00 m), high-ceiling (3.70 m), narrow-tunnel (1.20 m, the narrow group: answer 6; F141), camera-room (10.40 × 12.00 m, 3.70 m), camera-corridor (5.00 m wide) |
 | east: water | underwater-passage (a submerged passage and an air pocket; waits for dive) |
 | south: hazards and the future abilities, off the practice route (answer 2) | breakables (a stump, a log, a tree), timed-hazard, lethal-edge (a railed pit with a kill volume), feature, spawn-barrier, item, sandbox, soft-soil, burrow-exit, climb, flight-course, flight-perch, cave (each but the lethal edge waits for its task) |
 

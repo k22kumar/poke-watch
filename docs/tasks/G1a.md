@@ -231,8 +231,9 @@ measured criterion.
 **Generation** (Node, the owner's M3 Max): the range 12.5–17 ms median of 5; the slice 0.7 ms. The range is 162
 colliders (159 boxes, 3 trimeshes of 952 triangles), 1,092 walkable and 2,868 render triangles, 49 markers, 161 KB.
 
-**Fingerprints**: `range` 5606a414c3f10255, `range-slice` 4e894c7b698404fb; Node 24.21.0 and HeadlessChrome
-158.0.8127.18 give the same values.
+**Fingerprints**: `range` 5606a414c3f10255, `range-slice` 4e894c7b698404fb at WORLD_VERSION 1; 6170447a390f2134 and
+c2dcd2c4864ab720 at WORLD_VERSION 2 (the 1.60 m Large rung). Node 24.21.0 and HeadlessChrome 158.0.8127.18 give the same
+values each time.
 
 **Controller cost** (`scripts/worldbench.ts`, the game's resolver, 6 bodies, 1,200 ticks; µs per body-tick):
 
@@ -266,8 +267,8 @@ mean tick and 51.3 % at the p95 ticks; navigation 7.4 %; enemy moves 27.8 %. Nav
 | 1.10 m | shut | shut | shut |
 | 1.20 m (narrow rung, D14) | open at all 10 | shut | shut |
 | 1.30–1.50 m | open | shut at all 10 | shut |
-| 1.50 m (Large rung, Q7) | open | **shut at all 10** | shut |
-| 1.60 m | open | open at all 10 | shut |
+| 1.50 m (Q7's Large rung) | open | **shut at all 10** | shut |
+| 1.60 m (the Large rung since F142) | open | open at all 10, there and back | shut |
 | 1.90 m | open | open | shut |
 | 2.00 m (any rung) | open | open | open at all 10 |
 
@@ -292,11 +293,22 @@ stations 9.9–13.0 s, the north stations 11.8–15.0 s (the camera corridor is 
 Every lens keeps the 0.45 m deck clearance under 3.70 m. The poses where the arm does not fit are bodies backed
 against a wall, where the rig pulls in.
 
-### Found and not fixed (owner questions)
+### Owner questions raised by the first run, and their answers (2026-11-28)
 
-1. **The Large rung (1.50 m) does not admit Large on the navmesh** (ROADMAP F142): shut at every offset; 1.60 m is open
-   at every offset and still refuses Extra Large (0.16 m from its footprint). D14's question for the Large rung. Until it
-   is answered, worldcheck fails on the range's `gap-large` station (4 rows), so `--profile world` cannot pass.
+1. **The Large rung (1.50 m) did not admit Large on the navmesh** (ROADMAP F142): shut at every offset; 1.60 m is open
+   at every offset and still refuses Extra Large (0.16 m from its footprint). D14's question for the Large rung.
+   **Answer 1A:** "Set the shared Large doorway width to 1.60 m for generated maps and keep the current navigation
+   clearance. Add the same alignment test we use for the narrow doorway. Large should be able to get through and back,
+   and Extra Large should stay blocked. I approve the planned generator-version bump and Range fingerprint update."
+   Done: `rules.gen.widths.large` 1.60, `tests/rungs.test.ts` (open there and back at all ten offsets, Extra Large
+   refused), `WORLD_VERSION` 2, the goldens re-recorded with the reason line (`720b740`).
 2. **Q22.4's 0.50 m step and 0.80 m wall are illegal under Q15.5 with the tilt ranges** (ROADMAP F143). 0.50 m is
-   within 0.10 m of the shortest Tiny (0.552 m) and 0.80 m of the shortest Small (0.828 m). They are built at 0.45 m and
-   1.40 m, the nearest legal values.
+   within 0.10 m of the shortest Tiny (0.552 m) and 0.80 m of the shortest Small (0.828 m). **Answer 2A:** "Keep the
+   0.45 m walk-up step and the 1.40 m jump wall. Update the station descriptions to match what players encounter. Keep
+   exact threshold tests in automated fixtures." Done: the stations read "a 0.45 m step every Pokémon walks up" and "a
+   1.40 m wall no Pokémon walks up; a jump clears it"; `tests/thresholds.test.ts` builds the 0.50 m and 0.80 m edges in
+   kit fixtures that never ship (every size class walks up 0.50 m and the navmesh joins it; 0.80 m is refused by both;
+   the shipped rules refuse both heights). The controller's own 0.60 / 0.62 m thresholds stay `tests/stepping.test.ts`'s.
+
+After the answers: worldcheck passes on both maps; the fingerprints are `range` 6170447a390f2134 and `range-slice`
+c2dcd2c4864ab720 (WORLD_VERSION 2; the same in Node 24 and headless Chromium 158).

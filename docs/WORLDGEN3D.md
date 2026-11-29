@@ -343,7 +343,7 @@ Every number here is computed from `rules.size` with Q6's 0.10 m keep-away. None
 | Clear width | Admits | Clear height | Admits |
 |---|---|---|---|
 | 1.10 m *(amended by D14, below the table)* | narrow only | 2.00 m | Large and below, no Extra Large |
-| 1.50 m | Large and below | 3.70 m | everything, giants at the cap included |
+| 1.50 m *(1.60 m since 2026-11-28, below)* | Large and below | 3.70 m | everything, giants at the cap included |
 | 2.00 m | any body, single file | | |
 | 5.00 m | any body, passing and fighting (today's approach width) | | |
 
@@ -353,6 +353,10 @@ Every number here is computed from `rules.size` with Q6's 0.10 m keep-away. None
   from the rung. Why 1.20 m: I3's fixture has a neck open at every plan offset to the cells from 1.18 m (one of
   1.17 m shuts at some), and Q6.4's 0.10 m keep-away from Large's 1.32 m footprint diameter allows at most 1.22 m.
   The 1.10 m row is kept as the record of what was accepted before.
+- ***Amended by the owner (2026-11-28, G1a; ROADMAP F142, answer 1A):*** on generated maps the Large rung is 1.60 m.
+  1.50 m was shut to the 7-cell Large agent at every plan offset (`scripts/rungcheck.ts`); 1.60 m is open there and back
+  at every offset and keeps 0.16 m from Extra Large's 1.76 m footprint. The navigation clearance is unchanged. The 1.50 m
+  row is kept as the record of what was accepted before.
 - **The guarantee.** Required routes, objective spaces, and spawn and staging exits are ≥ 5.00 m wide and ≥ 3.70 m
   clear, with doorways on them ≥ 3.00 × 3.70 m. Every body any rule set can produce fits, so a new hero never moves a
   layout (the fault class of ROADMAP F3). Link landings are the route width × 2.00 m on required routes and
@@ -2061,10 +2065,12 @@ In short, against the decisions above:
   not set by controller cost. Q3(d): a hull would halve a ramp's sweeps; not proposed (ramps are few).
 - **Q6.** The band margins are `rules.gen.band`, pinned by `tests/envelope.test.ts` (step 0.50 / 0.80 m, slope 40° /
   50°). With Q7's tilt the legal solid tops are ≤ 0.45, 1.40–1.45, 1.95–2.10 and ≥ 3.70 m, which makes Q22.4's 0.50 m
-  step and 0.80 m wall illegal (ROADMAP F143).
-- **Q7.** The narrow rung (1.20 m, D14) is pinned at every plan offset. The Large rung (1.50 m) is shut to the Large agent
-  at every plan offset; 1.60 m is open (ROADMAP F142, the owner's). Q7(b)'s camera probe: every lens keeps the 0.45 m deck
-  clearance under 3.70 m (docs/tasks/G1a.md).
+  step and 0.80 m wall illegal; the owner kept the range's 0.45 m step and 1.40 m wall, with the exact edges in test
+  fixtures (ROADMAP F143, 2026-11-28).
+- **Q7.** The narrow rung (1.20 m, D14) is pinned at every plan offset. Q7's Large rung (1.50 m) was shut to the Large
+  agent at every plan offset; **the owner widened it to 1.60 m on 2026-11-28** (ROADMAP F142), pinned the same way (open
+  there and back, Extra Large refused). Q7(b)'s camera probe: every lens keeps the 0.45 m deck clearance under 3.70 m
+  (docs/tasks/G1a.md).
 - **Q12.** Classes A and C run through the Probe in `scripts/worldcheck.ts`; class A exempts kill volumes, waiting
   stations' spaces and size-gated spaces from "no pits".
 - **Q15.** Rocks stay boxes (a cylinder costs 4× a box's ray); the default exaggeration is 1.25 on plan extents.
