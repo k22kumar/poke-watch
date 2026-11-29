@@ -16,8 +16,9 @@ import type { MaterialRole } from '../rules/materialroles';
 import type { MaterialId } from '../rules/surfaces';
 
 /** The contract's version (Q19.3). Bumped when the contract changes: its shape, the space tag union, the role union
- *  (rules/materialroles.ts), the volume kinds. Version 1 was the WM shape (render chunks with normals and colours). */
-export const MODEL_VERSION = 2;
+ *  (rules/materialroles.ts), the volume kinds. Version 1 was the WM shape (render chunks with normals and colours);
+ *  version 2 WM2's; version 3 (G1a) adds the `endgrain` role (ROADMAP F111). */
+export const MODEL_VERSION = 3;
 
 export type Vec3 = [number, number, number];
 

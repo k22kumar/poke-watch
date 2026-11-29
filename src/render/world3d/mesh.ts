@@ -7,6 +7,7 @@ import type { MaterialRole } from '../../rules/materialroles';
 import type { StyleRole } from '../../rules/styles/bindings';
 import type { NormalMode } from '../../rules/styles/profiles';
 import type { SurfaceChunk, WorldModel } from '../../world/model';
+import { isAdapterModel } from '../../world/adapter';
 import { LAMP_EPS, lampFalloff, skyVisibility, type LampEmitter } from './bake';
 import { TopField } from './topfield';
 
@@ -69,10 +70,12 @@ type StyledChunk = Omit<SurfaceChunk, 'role'> & { role?: StyleRole; from?: Mater
  * The render-side endgrain role (owner, 2026-11-27; docs/RENDER3D.md "Look values"): the up-facing faces of a `trunk`
  * chunk that lie on the top of a raised trunk box (a stump or a log: a box collider of role `trunk` standing above the
  * model's floor, where a tree's box stands on it) are drawn as `endgrain`; every other trunk face stays `trunk`. The
- * model and the adapter are not touched: a trunk chunk is split into two chunks over the same positions. G1a's meshes
- * carry the role themselves.
+ * model and the adapter are not touched: a trunk chunk is split into two chunks over the same positions. Adapter maps
+ * only (owner, 2026-11-28, G1a answer 5): since MODEL_VERSION 3 `endgrain` is a model role, and a generated model's
+ * stumps and logs carry it in their own chunks, so its chunks are drawn as they are.
  */
 export function withEndgrain(model: WorldModel): StyledChunk[] {
+  if (!isAdapterModel(model)) return model.surfaces;
   const floor = model.bounds.min[1], tops: [number, number, number, number, number][] = [];
   for (const c of model.colliders) {
     if (c.shape !== 'box' || c.role !== 'trunk' || !(c.centre[1] - c.half[1] > floor + 1e-6)) continue;

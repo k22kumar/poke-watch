@@ -134,10 +134,10 @@ export const STYLE_PROFILES: Record<ProfileId, StyleProfile> = {
     roles: {
       ground: flat(), path: flat(), soil: flat(), rock: flat(), cliff: flat(), bed: flat(),
       floor: flat(), wall: flat(), roof: flat(), trim: flat(),
-      cover: flat(), foliage: flat(), trunk: flat(),
+      cover: flat(), foliage: flat(), trunk: flat(), endgrain: flat(),
       objective: flat(), hazard: flat(),
     },
-    renderRoles: { endgrain: flat() },
+    renderRoles: {},
     liquid: { ramp: { bands: 0, soft: 0 }, opacity: 0.78, flow: 0 },
     // provisional: S2's crease-free tile boxes need none of the G1b numbers yet
     shape: { creaseAngle: 30, chamfer: 0, irregularity: 0, minThickness: 0.1, strokeDensity: 0 },
