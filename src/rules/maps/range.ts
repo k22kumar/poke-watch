@@ -32,7 +32,7 @@ const SLICE_STATIONS: IRStation[] = [
   { id: 'spawn', rule: 'the match starts here', space: 'field', at: pt(0, 10), reach: ['narrow', 'large', 'xl'] },
   { id: 'firing-field', rule: 'targets to hit', space: 'field', at: pt(0, -4), reach: ['narrow', 'large', 'xl'] },
   { id: 'terrace', rule: 'stairs climb 2.00 m; walking off the edge drops back', space: 'terrace', at: pt(-26, -13), reach: ['narrow', 'large', 'xl'] },
-  { id: 'jump-block', rule: 'a 1.45 m top a jump reaches (apex 1.84 m), above the step', space: 'field', at: pt(25, -12), reach: [], needs: ['jump'] },
+  { id: 'jump-block', rule: 'a 1.45 m top a jump reaches (apex 1.84 m), above the step', space: 'jump-block', at: pt(25, -12), reach: [], needs: ['jump'] },
   { id: 'cover-rocks', rule: 'the narrow group hides behind 1.45 m; larger bodies show their tops', space: 'field', at: pt(0, 0), reach: ['narrow', 'large', 'xl'] },
   { id: 'pond', rule: 'swimming at the surface (the tile model\'s liquid rule until I4: D15)', space: 'pond', at: pt(26, 26), reach: [], needs: ['swim'] },
   { id: 'throwables', rule: 'Light bodies any hold move picks up', space: 'field', at: pt(0.5, 6), reach: ['narrow', 'large', 'xl'] },
@@ -51,16 +51,15 @@ export const RANGE_SLICE: AuthoredMap = {
       { id: 'field', role: 'combat', tags: ['cover-zone'], rect: { x0: c(-48), z0: c(-40), x1: c(48), z1: c(40) }, floor: 0, ceiling: null, medium: 'air', surface: 'ground' },
       { id: 'terrace', role: 'vantage', tags: [], rect: { x0: c(-34), z0: c(-22), x1: c(-18), z1: c(-4) }, floor: c(2), ceiling: null, medium: 'air', surface: 'ground' },
       { id: 'pond', role: 'transit', tags: [], rect: { x0: c(18), z0: c(20), x1: c(34), z1: c(32) }, floor: c(-1.2), ceiling: c(-0.25), medium: 'water', surface: 'bed', side: 'soil' },
+      // the jump block (owner, G1a answer 3: 1.45 m, from today's 1.5 m): a space, so its station stands on its top
+      { id: 'jump-block', role: 'vantage', tags: [], rect: { x0: c(20), z0: c(-16), x1: c(30), z1: c(-8) }, floor: c(1.45), ceiling: null, medium: 'air', surface: 'ground' },
     ],
     portals: [],
     links: [
       // the stair flight against the terrace's south face: 2.00 m between its cheeks (the `any` rung), 4 m of run
       { id: 'terrace-stairs', kind: 'stairs', a: 'field', b: 'terrace', rect: { x0: c(-28), z0: c(-4), x1: c(-26), z1: c(0) }, rise: 'n', from: 0, to: c(2), surface: 'rock' },
     ],
-    blocks: [
-      // the jump block (owner, G1a answer 3: 1.45 m, from today's 1.5 m)
-      { id: 'jump-block', space: 'field', rect: { x0: c(20), z0: c(-16), x1: c(30), z1: c(-8) }, top: c(1.45), surface: 'ground', side: 'cliff', walk: true },
-    ],
+    blocks: [],
     pieces: ROCKS,
     volumes: [],
     terrain: [],

@@ -111,11 +111,14 @@ test('worldgen: walkable faces stand on solid ground, never inside a solid and n
 
 test('worldgen: the backstops refuse a dead-band step, a threshold gap, a steep flight and overlapping spaces', () => {
   assert.deepEqual(failures(RANGE_SLICE), []);
-  // a block's top in the dead band fails at build; a space's floor in it beside the field fails the emit band check
+  // a block's (or a raised space's) top in the dead band fails at build; a sunken floor that deep beside the field
+  // fails the emit band check
   const lip = failures(variant((ir) => { ir.blocks.push({ id: 'lip', space: 'field', rect: { x0: c(-40), z0: c(30), x1: c(-36), z1: c(34) }, top: c(0.65), surface: 'ground', side: 'cliff', walk: true }); }));
   assert.ok(lip.some((f) => f.stage === 'build' && f.gate === 'top' && /dead band/.test(f.detail)), JSON.stringify(lip));
-  const step = failures(variant((ir) => { ir.spaces.push({ id: 'ledge', role: 'vantage', tags: [], rect: { x0: c(-40), z0: c(30), x1: c(-36), z1: c(34) }, floor: c(0.65), ceiling: null, medium: 'air', surface: 'ground' }); }));
+  const step = failures(variant((ir) => { ir.spaces.push({ id: 'ledge', role: 'vantage', tags: [], rect: { x0: c(-40), z0: c(30), x1: c(-36), z1: c(34) }, floor: c(-0.65), ceiling: null, medium: 'air', surface: 'ground' }); }));
   assert.ok(step.some((f) => f.stage === 'emit' && f.gate === 'band'), JSON.stringify(step));
+  const raised = failures(variant((ir) => { ir.spaces.push({ id: 'ledge', role: 'vantage', tags: [], rect: { x0: c(-40), z0: c(30), x1: c(-36), z1: c(34) }, floor: c(0.65), ceiling: null, medium: 'air', surface: 'ground' }); }));
+  assert.ok(raised.some((f) => f.stage === 'build' && f.gate === 'top'), JSON.stringify(raised));
   const gap = failures(variant((ir) => { ir.pieces.push({ id: 'r-a', archetype: 'rock', space: 'field', at: [c(-40), c(-30)], turn: 0 }, { id: 'r-b', archetype: 'rock', space: 'field', at: [c(-40 + 2 + 1.3), c(-30)], turn: 0 }); }));
   assert.ok(gap.some((f) => f.gate === 'gap' && /large/.test(f.detail)), JSON.stringify(gap));
   const steep = failures(variant((ir) => { ir.links[0].rect = { x0: c(-28), z0: c(-4), x1: c(-26), z1: c(-2) }; }));

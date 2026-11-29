@@ -114,8 +114,8 @@ export const GATES: Record<string, GateDef> = {
     run: [...TSX, 'scripts/navhash.ts', '--check'], script: 'scripts/navhash.ts', est: 60, judge: 'navhash',
   },
   worldcheck: {
-    id: 'worldcheck', what: 'the generator\'s gate classes A and C on the generated maps', from: 'ROADMAP G1a (D13)',
-    run: [...TSX, 'scripts/worldcheck.ts'], script: 'scripts/worldcheck.ts', notBuilt: 'G1a writes it',
+    id: 'worldcheck', what: 'the generator\'s gate classes A and C, the golden map hashes and real walkers on the generated maps', from: 'ROADMAP G1a (D13)',
+    run: [...TSX, 'scripts/worldcheck.ts'], script: 'scripts/worldcheck.ts', est: 120, note: ['^worldcheck: .*$'],
   },
   'three-signal': {
     id: 'three-signal', what: 'signal colours survive grade, fog and bloom (headed Chromium, both backends)',

@@ -109,6 +109,12 @@ export function build(map: AuthoredMap, E: Envelope): Built {
   }
   /** the spaces nested in s's rectangle */
   const nested = (s: IRSpace) => ir.spaces.filter((c) => c !== s && contains(s.rect, c.rect) && !contains(c.rect, s.rect));
+  // a nested space raised over the space around it is a solid's top there (Q15.5): a legal top
+  for (const s of ir.spaces) {
+    let parent: IRSpace | null = null;
+    for (const p of ir.spaces) if (p !== s && contains(p.rect, s.rect) && !contains(s.rect, p.rect) && (!parent || contains(parent.rect, p.rect))) parent = p;
+    if (parent && s.medium === 'air' && s.floor > parent.floor) { const f = topFault(E, (s.floor - parent.floor) * E.lattice); if (f) bad('top', s.id, f); }
+  }
   const space = (id: string, where: string): IRSpace => {
     const s = spaces.get(id);
     if (!s) { bad('ids', where, `no space '${id}'`); return ir.spaces[0]; }
