@@ -27,7 +27,7 @@ test('envelope: the width groups and the rungs keep the keep-away (Q7, D14)', ()
   // 0.12 m under Large's 1.32 m footprint and 0.28 m over Medium's 0.92 m
   assert.deepEqual(admitsWidth(E, E.widths.narrow), ['tiny', 'small', 'medium']);
   assert.ok(near(1.32 - E.widths.narrow, 0.12) && near(E.widths.narrow - 0.92, 0.28));
-  // the Large rung (owner, 2026-11-28, ROADMAP F142): 1.60 m, 0.28 m over Large's 1.32 m and 0.16 m under Extra Large's 1.76 m
+  // the Large rung (owner, 2026-11-28, ROADMAP F145): 1.60 m, 0.28 m over Large's 1.32 m and 0.16 m under Extra Large's 1.76 m
   assert.equal(E.widths.large, 1.6);
   assert.ok(near(E.widths.large - 1.32, 0.28) && near(1.76 - E.widths.large, 0.16));
   assert.deepEqual(admitsWidth(E, E.widths.large), ['tiny', 'small', 'medium', 'large']);

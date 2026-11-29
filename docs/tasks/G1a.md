@@ -268,7 +268,7 @@ mean tick and 51.3 % at the p95 ticks; navigation 7.4 %; enemy moves 27.8 %. Nav
 | 1.20 m (narrow rung, D14) | open at all 10 | shut | shut |
 | 1.30–1.50 m | open | shut at all 10 | shut |
 | 1.50 m (Q7's Large rung) | open | **shut at all 10** | shut |
-| 1.60 m (the Large rung since F142) | open | open at all 10, there and back | shut |
+| 1.60 m (the Large rung since F145) | open | open at all 10, there and back | shut |
 | 1.90 m | open | open | shut |
 | 2.00 m (any rung) | open | open | open at all 10 |
 
@@ -295,14 +295,14 @@ against a wall, where the rig pulls in.
 
 ### Owner questions raised by the first run, and their answers (2026-11-28)
 
-1. **The Large rung (1.50 m) did not admit Large on the navmesh** (ROADMAP F142): shut at every offset; 1.60 m is open
+1. **The Large rung (1.50 m) did not admit Large on the navmesh** (ROADMAP F145): shut at every offset; 1.60 m is open
    at every offset and still refuses Extra Large (0.16 m from its footprint). D14's question for the Large rung.
    **Answer 1A:** "Set the shared Large doorway width to 1.60 m for generated maps and keep the current navigation
    clearance. Add the same alignment test we use for the narrow doorway. Large should be able to get through and back,
    and Extra Large should stay blocked. I approve the planned generator-version bump and Range fingerprint update."
    Done: `rules.gen.widths.large` 1.60, `tests/rungs.test.ts` (open there and back at all ten offsets, Extra Large
    refused), `WORLD_VERSION` 2, the goldens re-recorded with the reason line (`720b740`).
-2. **Q22.4's 0.50 m step and 0.80 m wall are illegal under Q15.5 with the tilt ranges** (ROADMAP F143). 0.50 m is
+2. **Q22.4's 0.50 m step and 0.80 m wall are illegal under Q15.5 with the tilt ranges** (ROADMAP F146). 0.50 m is
    within 0.10 m of the shortest Tiny (0.552 m) and 0.80 m of the shortest Small (0.828 m). **Answer 2A:** "Keep the
    0.45 m walk-up step and the 1.40 m jump wall. Update the station descriptions to match what players encounter. Keep
    exact threshold tests in automated fixtures." Done: the stations read "a 0.45 m step every Pokémon walks up" and "a

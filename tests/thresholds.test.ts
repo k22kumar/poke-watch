@@ -1,6 +1,6 @@
 // The step band's exact thresholds in test-only fixtures (docs/WORLDGEN3D.md Q22.5: geometry that probes a threshold on
 // purpose is built with the same kit and never ships; owner, 2026-11-28, G1a answer 2A). The shipped range keeps a 0.45 m
-// step and a 1.40 m wall (ROADMAP F143); here a 0.50 m rise (the band's walked edge) is walked up by every size class and
+// step and a 1.40 m wall (ROADMAP F146); here a 0.50 m rise (the band's walked edge) is walked up by every size class and
 // joined by the navmesh, and a 0.80 m rise (its wall edge) is refused by both. The fixtures drop the cover-top keep-away
 // (Q15.5), which is what forbids 0.50 and 0.80 m on shipped maps. The controller's own 0.60 / 0.62 m step and refusal are
 // tests/stepping.test.ts's.
@@ -63,6 +63,6 @@ test('the step band in fixtures: 0.50 m is walked up and joined, 0.80 m is refus
   }
 });
 
-test('the shipped rules refuse the thresholds themselves: a 0.50 m or 0.80 m top is within 0.10 m of a body (Q15.5, F143)', () => {
+test('the shipped rules refuse the thresholds themselves: a 0.50 m or 0.80 m top is within 0.10 m of a body (Q15.5, F146)', () => {
   for (const rise of [0.5, 0.8]) assert.throws(() => generateAuthored(riser(rise), defaultRules), /top/);
 });
