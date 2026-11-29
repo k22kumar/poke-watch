@@ -1,0 +1,14 @@
+{
+  "range": {
+    "gameplayHash": "5606a414c3f10255",
+    "modelVersion": 3,
+    "worldVersion": 1,
+    "requirementsHash": null
+  },
+  "range-slice": {
+    "gameplayHash": "4e894c7b698404fb",
+    "modelVersion": 3,
+    "worldVersion": 1,
+    "requirementsHash": null
+  }
+}
