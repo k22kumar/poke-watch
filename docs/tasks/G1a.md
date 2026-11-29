@@ -122,4 +122,48 @@ answers are recorded under "Answers" below as they arrive.
 
 ## Answers
 
-(none yet)
+The owner's answers of 2026-11-28, in one reply, recorded as given (lightly trimmed to the decision).
+
+1. **Layout: A.** Keep the spawn, the firing field, the terrace, the jump block, the pond, the grass and the
+   throwables in their familiar areas. Group the new stations around them. 128 × 128 m is the ceiling, not a target;
+   measure the actual walk times from the spawn. Keep the current `camera-clearance` dimensions (F138 unchanged).
+2. **Future-ability stations: A, with guardrails.** Build the agreed geometry and named markers for future abilities
+   in optional side areas, out of the normal practice route, and make their inactive status clear if players can see
+   them. Each ability adds its behaviour when it lands. Normal pond swimming keeps working at the cutover. Any later
+   change to collision, navigation or gameplay at those stations is a planned map change.
+3. **Rocks and the jump block: A, 1.45 m.** Check that the rocks give useful cover to smaller bodies, leave larger
+   bodies partly exposed, and can still be jumped onto. Recheck the firing lanes with the taller rocks in place.
+4. **Decoration height: B.** In reachable space the decoration limit is the lowest supported eye height minus
+   0.10 m (about 0.23 m today). Taller decoration stays outside the camera keep-out. G1b checks the result from
+   Tynamo's view, including plants beyond the near-camera fade.
+5. **Endgrain: yes to all four.** `endgrain` is the 16th role, `MODEL_VERSION` 3, and the version and role assertions
+   of the contract test are amended to match. The legacy stump-top treatment stays on adapter maps; generated maps
+   keep wood behaviour.
+6. **The IR: yes, with two clarifications.** 5 cm units for authored geometry, shared clearance rungs and stable
+   station ids; rectangles are enough for the first kit. For G1a the tunnel is explicitly narrow-group (it admits
+   Tiny, Small and Medium); a true Tiny/Small-only tunnel is recorded for a separate clearance decision (ROADMAP F141).
+   The existing version rules apply to the vocabulary, the model contract and changes to accepted maps; internal
+   refactors that preserve those keep the same versions.
+7. **The hash: yes, with a tighter contract.** 64-bit FNV-1a, the CI rule and the reason line. Include the map bounds
+   and stable gameplay ids, including the keys used to find stations and targets. Exclude display labels and visual
+   dressing. Keep the requirements stamp beside the fingerprint. Before recording the first golden, verify that the
+   canonical bytes preserve the precision gameplay reads, and compare the result in Node and Chromium.
+
+**Order of work (owner, same reply).** The mesh world stays in G1a. The first checkpoint is a small generated range
+slice loaded through the normal match entry point: a player spawns, walks, jumps, swims, hits a dummy and throws a
+loose object, before the full station list is built. All 16 existing replays stay as recorded; a focused mesh-range
+test is added; the new range replay baseline is X1a's. Then the full range, the world checks and the measurements.
+G1b keeps the render work.
+
+### What the answers change in the plan
+
+- **Precision (answer 7).** The canonical bytes write each value at the precision the model stores and gameplay
+  reads: a plain number (box centres and half extents, levels, marker positions: f64 in the model, read as f64 since
+  F70) as its 64-bit pattern, a typed array's elements as their own bits (f32 positions, u32 indices, u8 areas). This
+  replaces Q19.4's "floats as 32-bit patterns", which would let two maps that differ in what the controller reads hash
+  alike. A test perturbs a box top by one f64 ulp and expects a new hash.
+- **Ids (answer 7).** Marker names (station and target keys), space, portal, feature and breakable ids, and the
+  bounds are hashed; `meta` (display name, source label, seeds) is not.
+- **Future-ability stations (answer 2)** sit in side areas off the practice route. Each station record in the range's
+  data (src/rules) names the task or ability it waits for (`waits`); the model is not changed for it. G1b draws the
+  "not active yet" cue from that record, keyed by the station's marker name.
