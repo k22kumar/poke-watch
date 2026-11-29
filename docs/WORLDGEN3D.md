@@ -343,7 +343,7 @@ Every number here is computed from `rules.size` with Q6's 0.10 m keep-away. None
 | Clear width | Admits | Clear height | Admits |
 |---|---|---|---|
 | 1.10 m *(amended by D14, below the table)* | narrow only | 2.00 m | Large and below, no Extra Large |
-| 1.50 m | Large and below | 3.70 m | everything, giants at the cap included |
+| 1.50 m *(1.60 m since 2026-11-28, below)* | Large and below | 3.70 m | everything, giants at the cap included |
 | 2.00 m | any body, single file | | |
 | 5.00 m | any body, passing and fighting (today's approach width) | | |
 
@@ -353,6 +353,10 @@ Every number here is computed from `rules.size` with Q6's 0.10 m keep-away. None
   from the rung. Why 1.20 m: I3's fixture has a neck open at every plan offset to the cells from 1.18 m (one of
   1.17 m shuts at some), and Q6.4's 0.10 m keep-away from Large's 1.32 m footprint diameter allows at most 1.22 m.
   The 1.10 m row is kept as the record of what was accepted before.
+- ***Amended by the owner (2026-11-28, G1a; ROADMAP F145, answer 1A):*** on generated maps the Large rung is 1.60 m.
+  1.50 m was shut to the 7-cell Large agent at every plan offset (`scripts/rungcheck.ts`); 1.60 m is open there and back
+  at every offset and keeps 0.16 m from Extra Large's 1.76 m footprint. The navigation clearance is unchanged. The 1.50 m
+  row is kept as the record of what was accepted before.
 - **The guarantee.** Required routes, objective spaces, and spawn and staging exits are ≥ 5.00 m wide and ≥ 3.70 m
   clear, with doorways on them ≥ 3.00 × 3.70 m. Every body any rule set can produce fits, so a new hero never moves a
   layout (the fault class of ROADMAP F3). Link landings are the route width × 2.00 m on required routes and
@@ -2046,6 +2050,37 @@ design departs from them on purpose, the departure is recorded so that nobody "f
 node set; the phantom-concealment lint; ranked maps as validated bundles; the expert layer; Zod; three style families
 and shading models; report 1's 150,000 trimesh triangles. This document is the record. The blueprint is kept in the
 owner's claude.ai project, not in the repo.
+
+## What G1a built and settled (2026-11-28)
+
+G1a's record is docs/tasks/G1a.md (the owner's answers 1–7 of 2026-11-28, decided without asking, the measurements).
+In short, against the decisions above:
+
+- **Q1, Q5 (the IR and the kit).** `src/world/ir.ts`: spaces as rectangles in 5 cm cells, nested (a child cuts its
+  parent's floor), portals as rungs, ramp and stairs links with cheeks, blocks, archetype pieces, volumes, stations
+  (with `waits`), markers, terrain patches. Stacked spaces, polygon footprints and caves are G2a's or later (ROADMAP F149).
+- **Q3.** Structures are boxes, ramps are wedges, terrain is trimesh chunks of at most 64 m from one grid, with
+  FIX_INTERNAL_EDGES. Measured: the hybrid (15.0 µs per body-tick on the range) beats all-merged trimesh (29.0). The
+  controller on generated terrain costs about 96 µs per body-tick at 8.7k, 34k and 82k triangles, so the 80,000 cap is
+  not set by controller cost. Q3(d): a hull would halve a ramp's sweeps; not proposed (ramps are few).
+- **Q6.** The band margins are `rules.gen.band`, pinned by `tests/envelope.test.ts` (step 0.50 / 0.80 m, slope 40° /
+  50°). With Q7's tilt the legal solid tops are ≤ 0.45, 1.40–1.45, 1.95–2.10 and ≥ 3.70 m, which makes Q22.4's 0.50 m
+  step and 0.80 m wall illegal; the owner kept the range's 0.45 m step and 1.40 m wall, with the exact edges in test
+  fixtures (ROADMAP F146, 2026-11-28).
+- **Q7.** The narrow rung (1.20 m, D14) is pinned at every plan offset. Q7's Large rung (1.50 m) was shut to the Large
+  agent at every plan offset; **the owner widened it to 1.60 m on 2026-11-28** (ROADMAP F145), pinned the same way (open
+  there and back, Extra Large refused). Q7(b)'s camera probe: every lens keeps the 0.45 m deck clearance under 3.70 m
+  (docs/tasks/G1a.md).
+- **Q12.** Classes A and C run through the Probe in `scripts/worldcheck.ts`; class A exempts kill volumes, waiting
+  stations' spaces and size-gated spaces from "no pits".
+- **Q15.** Rocks stay boxes (a cylinder costs 4× a box's ray); the default exaggeration is 1.25 on plan extents.
+- **Q17.** `Dressing` is plain data beside the model on its own stream, never hashed, with the keep-outs checked; its
+  height limit in reachable space is the lowest eye less 0.10 m (0.23 m today; owner, answer 4).
+- **Q19.** `gameplayHash` is FNV-1a 64 over the gameplay model with every value at the precision the model stores (a
+  plain number as f64: the owner's answer 7 replaces "floats as 32-bit patterns"); the golden is in
+  `tests/fixtures/worldhashes.json`, the same in Node and Chromium; the CI rule is `scripts/hashrule.ts`.
+- **Q22.** The 3D range is `range` in `src/rules/maps/range.ts`: the familiar core in its places and 37 stations in all
+  (docs/RANGE.md "The 3D range").
 
 ## Open items
 

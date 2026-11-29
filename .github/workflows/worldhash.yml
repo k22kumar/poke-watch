@@ -1,0 +1,29 @@
+# The map fingerprint's version discipline (docs/WORLDGEN3D.md Q19.6(b); task G1a; scripts/hashrule.ts): a commit that
+# moves a golden gameplayHash in tests/fixtures/worldhashes.json must bump MODEL_VERSION or WORLD_VERSION (or change the
+# map's requirements stamp) and say why in a `gameplayHash: <reason>` line. The deploy workflow is not touched.
+name: Map hashes
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  hashrule:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Every commit that moves a golden map hash says why
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then BASE="${{ github.event.pull_request.base.sha }}"; else BASE="${{ github.event.before }}"; fi
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="$(git rev-list --max-parents=0 HEAD | tail -1)"; fi
+          npx tsx scripts/hashrule.ts "$BASE" "${{ github.sha }}"

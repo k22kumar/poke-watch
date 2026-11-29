@@ -199,7 +199,8 @@ export class PhysicsBridge {
     const t = w.tiles;
     if (t !== this.T || t.geoGen !== this.gen || !this.physics) {
       this.physics?.dispose();
-      this.physics = buildTilePhysics(t, this.noResidue);
+      // G1a: a mesh world's physics is its generated model's (no tile extras: every piece is in the model)
+      this.physics = t.mesh ? PhysicsWorld.build(t.mesh.model, { kinds: t.mesh.kinds }) : buildTilePhysics(t, this.noResidue);
       this.rebuilds++;
       this.T = t; this.gen = t.geoGen;
     }

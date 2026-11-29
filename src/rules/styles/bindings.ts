@@ -12,10 +12,11 @@ import type { MaterialRole } from '../materialroles';
 /** an sRGB colour as '#rrggbb' (data); the renderer converts to linear */
 export type Hex = string;
 
-/** Render-side roles: not MaterialRoles (the model's union, Q16; the tile adapter never writes them) but faces the
- *  renderer picks out itself (src/render/world3d/mesh.ts). `endgrain`: the cut-wood top of a stump or log (owner,
- *  2026-11-27, docs/looksheet "Endgrain"); its sides stay `trunk`. G1a's 3D stumps and logs carry it as a model role */
-export const RENDER_ROLES = ['endgrain'] as const;
+/** Render-side roles: not MaterialRoles (the model's union, Q16) but faces the renderer picks out itself. None since
+ *  G1a: `endgrain` (the cut-wood top of a stump or log, owner 2026-11-27, docs/looksheet "Endgrain") became a model role
+ *  (MODEL_VERSION 3); the renderer still splits it out of adapter maps' trunk chunks (src/render/world3d/mesh.ts
+ *  withEndgrain), which carry no endgrain of their own. The list stays as the place a later render-side role goes */
+export const RENDER_ROLES = [] as const;
 export type RenderRole = (typeof RENDER_ROLES)[number];
 /** every role the world style shades */
 export type StyleRole = MaterialRole | RenderRole;
@@ -61,10 +62,10 @@ const bind = (id: string, s: Src): BiomeBinding => ({
   roles: {
     ground: s.ground, path: s.path, soil: s.soil, rock: s.rock, cliff: s.cliff, bed: s.soil,
     floor: s.floor, wall: s.cliff, roof: s.cliff, trim: s.floor,
-    cover: s.cover, foliage: s.foliage, trunk: s.trunk,
+    cover: s.cover, foliage: s.foliage, trunk: s.trunk, endgrain: ENDGRAIN,
     objective: s.path, hazard: s.soil,
   },
-  renderRoles: { endgrain: ENDGRAIN },
+  renderRoles: {},
   liquids: { water: { colour: s.water, emissive: s.glow ? 0.6 : 0 }, lava: LAVA },
   sky: { hor: s.hor, zen: s.zen, fogNear: s.fogNear, fogFar: s.fogFar, fog: s.fogK },
   world: s.world, actor: s.actor, vignette: { amount: s.vignette, colour: s.vignetteCol }, light: s.light,

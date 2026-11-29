@@ -7,14 +7,15 @@
 // The union is contract: adding, removing or renaming a role bumps MODEL_VERSION (src/world/model.ts, Q16.9). This
 // file is not src/rules/roles.ts, which holds the species role rule.
 
-/** the 15 roles of Q16.2, v1 */
+/** the 15 roles of Q16.2 (v1), and `endgrain` (owner, 2026-11-27, ROADMAP F111; MODEL_VERSION 3, G1a): the cut top of a
+ *  stump or log, whose sides stay `trunk`. A collider keeps its dominant role (`trunk`); render chunks carry `endgrain` */
 export const MATERIAL_ROLES = [
   // natural
   'ground', 'path', 'soil', 'rock', 'cliff', 'bed',
   // built
   'floor', 'wall', 'roof', 'trim',
   // props
-  'cover', 'foliage', 'trunk',
+  'cover', 'foliage', 'trunk', 'endgrain',
   // marked
   'objective', 'hazard',
 ] as const;

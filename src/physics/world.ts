@@ -38,6 +38,8 @@ import { rapier, type Rapier } from './rapier';
 import { CharacterKit, type CharacterMove, type ControllerRules } from './controller';
 import { SK, CF, QF, RayHit, RANK } from '../world/sight';
 import type { WorldModel } from '../world/model';
+import { isAdapterModel } from '../world/adapter';
+import { exactMesh, meshHeight, type ExactMesh } from './exactmesh';
 
 type RWorld = InstanceType<Rapier['World']>;
 type RCollider = InstanceType<Rapier['Collider']>;
@@ -137,6 +139,12 @@ export class PhysicsWorld {
   /** a restored world's capsule colliders, for its kit (PhysicsWorld.restore) */
   private kitHandles: [string, number][] | undefined;
 
+  /** ROADMAP F70 on generated maps (G1a): each trimesh collider's triangles in 64-bit, by collider index (null for a box,
+   *  a hull, an extra, and every collider of a tile adapter's model, which keeps Rapier's f32 answers) */
+  private exact: (ExactMesh | null)[] = [];
+  /** the exact mesh of the collider with Rapier handle h, or null */
+  private readonly meshOf = (h: number): ExactMesh | null => { const id = this.byHandle.get(h); return id === undefined ? null : this.exact[id] ?? null; };
+
   private constructor(R: Rapier, W: RWorld, meta: Meta, byHandle: Map<number, number>, source: string) {
     this.R = R; this.W = W; this.meta = meta; this.byHandle = byHandle; this.source = source;
     this.colliders = meta.kind.length;
@@ -145,7 +153,7 @@ export class PhysicsWorld {
 
   /** Build the static world of a WorldModel (and the caller's query-only pieces). Rapier must be initialised. */
   static build(model: WorldModel, extra: BuildExtra = {}): PhysicsWorld {
-    const R = rapier();
+    const R = rapier(), generated = !isAdapterModel(model);
     const W = new R.World({ x: 0, y: 0, z: 0 });
     const kinds: number[] = [], sensors: number[] = [], lo: number[] = [], hi: number[] = [], level: number[] = [], liquid: number[] = [];
     const byHandle = new Map<number, number>();
@@ -165,7 +173,9 @@ export class PhysicsWorld {
         const mn = [c.centre[0] - c.half[0], c.centre[1] - c.half[1], c.centre[2] - c.half[2]], mx = [c.centre[0] + c.half[0], c.centre[1] + c.half[1], c.centre[2] + c.half[2]];
         add(box(mn, mx), kind, modes, false, [mn, mx]);
       } else {
-        add(R.ColliderDesc.trimesh(c.positions, c.indices), kind, modes, false, null);
+        // a generated map's trimesh is built with FIX_INTERNAL_EDGES (WORLDGEN3D Q3, Q3b: no snag or upward kick where
+        // two triangles of one mesh meet); the tile adapter's stair ramps keep Rapier's default (no replay moves)
+        add(generated ? R.ColliderDesc.trimesh(c.positions, c.indices, R.TriMeshFlags.FIX_INTERNAL_EDGES) : R.ColliderDesc.trimesh(c.positions, c.indices), kind, modes, false, null);
       }
     });
     // liquids: query-only boxes to their surface
@@ -193,7 +203,9 @@ export class PhysicsWorld {
       kind: Uint8Array.from(kinds), sensor: Uint8Array.from(sensors), lo: Float64Array.from(lo), hi: Float64Array.from(hi),
       level: Float64Array.from(level), liquid: Uint8Array.from(liquid),
     };
-    return new PhysicsWorld(R, W, meta, byHandle, model.meta.source);
+    const out = new PhysicsWorld(R, W, meta, byHandle, model.meta.source);
+    if (generated) out.exact = model.colliders.map((c) => (c.shape === 'trimesh' ? exactMesh(c.positions, c.indices) : null));
+    return out;
   }
 
   private world(): RWorld {
@@ -365,7 +377,7 @@ export class PhysicsWorld {
    *  at its surface); a mesh (the stair ramps) at the f32 ray's contact (G1: sloped generated terrain takes it from the
    *  model's triangles in 64-bit) */
   supportBelow(x: number, y: number, z: number, drop = 1e3, kinds: number = SK.wall | SK.deck | SK.terrain, stops: number = STOPS.shots): number {
-    return this.cast(x, y, z, 0, -1, 0, drop, kinds, 0, stops, SUP_HIT) ? this.supportHeight(y) : -Infinity;
+    return this.cast(x, y, z, 0, -1, 0, drop, kinds, 0, stops, SUP_HIT) ? this.supportHeight(x, y, z) : -Infinity;
   }
 
   /** I1c: the box whose f64 top the last support query returned (-1: a mesh, a hull or a contact height) */
@@ -410,15 +422,19 @@ export class PhysicsWorld {
   /** I1b: supportBelow for the character controller: what stops a body (liquids at their surface, the stair wedges),
    *  unclocked (moveCharacter's clock already covers it) */
   private readonly bodySupport = (x: number, y: number, z: number, drop: number): number =>
-    this.castOnce(x, y, z, 0, -1, 0, drop, MOVE_KINDS, 0, STOPS.bodies, SUP_HIT, 0, 0) ? this.supportHeight(y) : -Infinity;
+    this.castOnce(x, y, z, 0, -1, 0, drop, MOVE_KINDS, 0, STOPS.bodies, SUP_HIT, 0, 0) ? this.supportHeight(x, y, z) : -Infinity;
 
-  /** the height of SUP_HIT, a ray cast straight down from height y: a box it entered from above (t > 0, its top not
-   *  above y) is its f64 model top; else the ray's f32 contact */
-  private supportHeight(y: number): number {
+  /** the height of SUP_HIT, a ray cast straight down from (x, y, z): a box it entered from above (t > 0, its top not
+   *  above y) is its f64 model top; a generated map's mesh its triangle's height there in 64-bit (F70); else the ray's
+   *  f32 contact */
+  private supportHeight(x: number, y: number, z: number): number {
     const top = this.meta.hi[SUP_HIT.id * 3 + 1];
     const exact = SUP_HIT.t > 0 && top <= y;
     this.supBox = exact ? SUP_HIT.id : -1;
-    return exact ? top : y - SUP_HIT.t;
+    if (exact) return top;
+    const M = this.exact[SUP_HIT.id];
+    if (M) { const h = meshHeight(M, x, z, y - SUP_HIT.t, y); if (h === h) return h; }
+    return y - SUP_HIT.t;
   }
 
   /** The liquid at (x, y, z): 0 none, 1 water, 2 lava (sim/worldquery.ts liquidContact's ids); its surface in
@@ -452,13 +468,13 @@ export class PhysicsWorld {
    *  are read when the controller is made (one set per world: rules.physics.controller of the run). */
   moveCharacter(io: CharacterMove, rules: ControllerRules): void {
     const clock = PhysicsWorld.clock, t0 = clock ? clock() : 0;
-    (this.kit ??= new CharacterKit(this.R, this.world(), rules, ((MOVES << 16) | MOVE_KINDS) >>> 0, this.bodySupport, this.colliderBox, this.kitHandles)).move(io);
+    (this.kit ??= new CharacterKit(this.R, this.world(), rules, ((MOVES << 16) | MOVE_KINDS) >>> 0, this.bodySupport, this.colliderBox, this.kitHandles, this.meshOf)).move(io);
     if (clock) this.stats.ms += clock() - t0;
   }
 
   /** I1b: is a body's capsule (footprint r, height h, feet at (x, y, z)), shrunk by `shrink`, clear of what stops bodies? */
   characterClear(x: number, y: number, z: number, r: number, h: number, shrink: number, rules: ControllerRules): boolean {
-    return (this.kit ??= new CharacterKit(this.R, this.world(), rules, ((MOVES << 16) | MOVE_KINDS) >>> 0, this.bodySupport, this.colliderBox, this.kitHandles)).clearAt(x, y, z, r, h, shrink);
+    return (this.kit ??= new CharacterKit(this.R, this.world(), rules, ((MOVES << 16) | MOVE_KINDS) >>> 0, this.bodySupport, this.colliderBox, this.kitHandles, this.meshOf)).clearAt(x, y, z, r, h, shrink);
   }
 
   /** the controller's counters (null before its first move) */
@@ -479,6 +495,7 @@ export class PhysicsWorld {
     const M = from.meta;
     const meta: Meta = { kind: M.kind.slice(), sensor: M.sensor.slice(), lo: M.lo.slice(), hi: M.hi.slice(), level: M.level.slice(), liquid: M.liquid.slice() };
     const out = new PhysicsWorld(R, W, meta, new Map(from.byHandle), from.source);
+    out.exact = from.exact;
     // the capsule colliders are in the snapshot: the restored controller reuses them by handle
     out.kitHandles = from.kit ? from.kit.handles() : from.kitHandles;
     return out;

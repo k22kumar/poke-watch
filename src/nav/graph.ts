@@ -458,11 +458,17 @@ export class NavGraph {
   /** the corridor's portals into funL / funR (plan), the last one the end point; returns the index of the end */
   private portals(F: Field, p: number, max: number): number {
     if (this.funL.length < 2 * (max + 1)) { this.funL = new Float64Array(2 * (max + 1)); this.funR = new Float64Array(2 * (max + 1)); }
-    const L = this.funL, Rr = this.funR;
+    const L = this.funL, Rr = this.funR, mg = this.funnelMargin;
     let m = 0, a = p;
     while (a !== F.goal && m < max) {
       const q = F.via[a];
       L[2 * m] = this.pl[3 * q]; L[2 * m + 1] = this.pl[3 * q + 2]; Rr[2 * m] = this.pr[3 * q]; Rr[2 * m + 1] = this.pr[3 * q + 2];
+      if (mg > 0) {
+        // G1a (generated maps): the portal shrunk by the margin at both ends, or to its midpoint when it is shorter
+        const dx = Rr[2 * m] - L[2 * m], dz = Rr[2 * m + 1] - L[2 * m + 1], len = Math.sqrt(dx * dx + dz * dz);
+        const k = len > 2 * mg ? mg / len : 0.5;
+        L[2 * m] += dx * k; L[2 * m + 1] += dz * k; Rr[2 * m] -= dx * k; Rr[2 * m + 1] -= dz * k;
+      }
       m++;
       a = F.next[a];
     }
@@ -472,6 +478,8 @@ export class NavGraph {
     L[2 * m] = endX; L[2 * m + 1] = endZ; Rr[2 * m] = endX; Rr[2 * m + 1] = endZ;
     return m;
   }
+  /** m: the funnel's portal margin (rules.nav.funnelMargin on generated maps, 0 on adapter maps: NavWorld.build) */
+  funnelMargin = 0;
   private funL = new Float64Array(2 * (CORRIDOR + 1));
   private funR = new Float64Array(2 * (CORRIDOR + 1));
 
