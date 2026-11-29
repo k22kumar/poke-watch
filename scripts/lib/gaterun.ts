@@ -17,8 +17,12 @@ export interface Verdict { ok: boolean; note: string }
 const lastMatch = (out: string, src: string) => { const all = [...out.matchAll(new RegExp(src, 'gm'))]; return all.length ? all[all.length - 1][0].trim() : null; };
 const notes = (out: string, srcs: string[] = []) => srcs.map((s) => lastMatch(out, s)).filter((s): s is string => !!s).join('; ');
 
+/** What a judge may know beyond the gate's own output (task AU): the number of scenarios recorded in
+ *  tests/fixtures/replays.json, which `checksum.ts all` must print one row for each. */
+export interface JudgeContext { scenarios?: number }
+
 /** Read a gate's result from its exit code and output. Each judge only reads what the gate prints; none changes it. */
-export const JUDGES: Record<JudgeName, (code: number | null, out: string, g: GateDef) => Verdict> = {
+export const JUDGES: Record<JudgeName, (code: number | null, out: string, g: GateDef, ctx?: JudgeContext) => Verdict> = {
   /** the gate's exit code decides */
   exit: (code, out, g) => ({ ok: code === 0, note: notes(out, g.note) }),
   /** a node:test run: its exit code, and the counts it prints at the end (spec ℹ or TAP #) */
@@ -28,11 +32,13 @@ export const JUDGES: Record<JudgeName, (code: number | null, out: string, g: Gat
     const note = tests === null ? 'no test counts printed' : `${tests} tests, ${pass} pass, ${fail} fail${todo ? `, ${todo} todo` : ''}${skip ? `, ${skip} skipped` : ''}${cancelled ? `, ${cancelled} cancelled` : ''}`;
     return { ok: code === 0 && tests !== null && tests > 0 && fail === 0 && !cancelled, note };
   },
-  /** checksum.ts exits 0 whatever it prints: every scenario line must say "(as recorded)" */
-  checksum: (code, out) => {
+  /** checksum.ts exits 0 whatever it prints: every scenario line must say "(as recorded)", and (AU) given the recorded
+   *  count, there must be one line per recorded scenario, so a scenario that silently stops printing fails */
+  checksum: (code, out, _g, ctx) => {
     const rows = [...out.matchAll(/^(\S+)\s.* end=\S+ (\(as recorded\)|MOVED|\(not recorded\))$/gm)];
     const same = rows.filter((r) => r[2] === '(as recorded)').length, other = rows.filter((r) => r[2] !== '(as recorded)');
-    return { ok: code === 0 && rows.length > 0 && !other.length, note: `${same} of ${rows.length} as recorded${other.length ? `; ${other.map((r) => `${r[1]} ${r[2]}`).join(', ')}` : ''}` };
+    const short = ctx?.scenarios !== undefined && rows.length !== ctx.scenarios;
+    return { ok: code === 0 && rows.length > 0 && !other.length && !short, note: `${same} of ${rows.length} as recorded${other.length ? `; ${other.map((r) => `${r[1]} ${r[2]}`).join(', ')}` : ''}${short ? `; ${rows.length} rows for ${ctx!.scenarios} recorded scenarios` : ''}` };
   },
   /** navhash.ts --check exits 1 on a moved hash; the note counts its rows */
   navhash: (code, out) => {
@@ -51,6 +57,16 @@ export const JUDGES: Record<JudgeName, (code: number | null, out: string, g: Gat
     return { ok: code === 0 && ok + bad > 0 && bad === 0, note: `${ok} of ${ok + bad} ok` };
   },
 };
+
+/** The scenarios recorded in tests/fixtures/replays.json (task AU). */
+export function recordedScenarios(root: string): number {
+  return Object.keys(JSON.parse(fs.readFileSync(path.join(root, 'tests', 'fixtures', 'replays.json'), 'utf8')).scenarios).length;
+}
+
+/** Judge a gate as the runner does: its judge, with the context it needs read from the checkout at `root`. */
+export function judge(g: GateDef, code: number | null, out: string, root: string): Verdict {
+  return JUDGES[g.judge ?? 'exit'](code, out, g, g.judge === 'checksum' ? { scenarios: recordedScenarios(root) } : {});
+}
 
 // ---------------------------------------------------------------- reference comparisons (diagnostics only)
 

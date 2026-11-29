@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { GATES, PROFILES, PROFILE_NAMES } from '../scripts/lib/gateprofiles';
-import { JUDGES, checkSummary, planProfile, summarize, type GateResult } from '../scripts/lib/gaterun';
+import { JUDGES, checkSummary, judge, planProfile, recordedScenarios, summarize, type GateResult } from '../scripts/lib/gaterun';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -91,4 +91,19 @@ test('gates: the judges read what the gates print', () => {
   assert.equal(JUDGES.okLines(1, 'ok   a\nFAIL b\n', GATES['three-signal']).ok, false);
   assert.equal(JUDGES.exit(0, 'x\nknown-failure gate: 2 known, 0 new or different: PASS\n', GATES['navwalk-3d']).note, 'known-failure gate: 2 known, 0 new or different: PASS');
   assert.equal(JUDGES.exit(1, '', GATES['navwalk-3d']).ok, false);
+});
+
+test('gates: the checksum judge needs one row per scenario recorded in replays.json, so a scenario that stops printing fails (AU)', () => {
+  const g = GATES.checksum;
+  const ids = Object.keys(JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/replays.json'), 'utf8')).scenarios);
+  assert.equal(recordedScenarios(root), ids.length);
+  const line = (id: string) => `${id.padEnd(18)} a b end=deadbeef (as recorded)\n${''.padEnd(18)} hits=3\n`;
+  const all = ids.map(line).join(''), short = ids.slice(1).map(line).join('');
+  assert.equal(judge(g, 0, all, root).ok, true, 'every recorded scenario printed');
+  assert.equal(judge(g, 0, all, root).note, `${ids.length} of ${ids.length} as recorded`);
+  assert.equal(judge(g, 0, short, root).ok, false, 'one recorded scenario missing');
+  assert.match(judge(g, 0, short, root).note, new RegExp(`${ids.length - 1} rows for ${ids.length} recorded scenarios`));
+  assert.equal(JUDGES.checksum(0, line('one') + line('two'), g, { scenarios: 3 }).ok, false);
+  assert.equal(JUDGES.checksum(0, line('one') + line('two'), g, { scenarios: 2 }).ok, true);
+  assert.equal(judge(GATES.typecheck, 0, '', root).ok, true, 'other judges are unchanged');
 });
