@@ -1,6 +1,6 @@
 # The 3D overhaul
 
-The plan for replacing the tile world with a fully 3D one. Owner decisions 2026-11-22, re-planned 2026-11-25 (D8 to D15). Task order and status: docs/ROADMAP.md.
+The plan for replacing the tile world with a fully 3D one. Owner decisions 2026-11-22, re-planned 2026-11-25 (D8 to D15); the task loop D17 to D19 (2026-11-25). Task order and status: docs/ROADMAP.md.
 
 ## Why
 Every map today is an ArenaMap (src/world/tiles.ts): a 1 m tile grid with one height per tile, one optional deck, wall columns and stair ramps. Generators produce it, the sim collides and navigates on it (sim/world.ts, sim/spatial.ts, world/navblocks.ts), and the renderer meshes it (render/tilestage.ts). It cannot express several floors, caves, tunnels, overhangs, enclosed interiors, real slopes or flight. The overhaul replaces that contract, not the game.
@@ -57,6 +57,12 @@ The re-plan (owner, 2026-11-25, evening): D8 to D14. Where one supersedes or ame
   - X1a ships the 3D range with its tall grass (Fire burning it) and the breakable and timed-hazard stations inert until I4. Accepted as a short gap.
   - The pond's swimming keeps working at X1a. G1a's mesh-world seam answers liquid contact from the model's liquid volumes with the tile model's rule (no bed, F25), so swimming behaves as it does today; on the physics flag, `physseam.liquidContact` forwards to the tile world now.
   - Q9's new liquid rules (wade, float, dive, depth-relative damage) stay I4's.
+
+The task loop (owner, 2026-11-25; task AU, 2026-11-28). The working rules are in docs/PROCESS.md.
+- D17 Tasks run through the `/next-task` loop. Claude Code merges a task into `main` by itself when its task-reviewer subagent accepts, every gate passes and no owner question is open. Pushing `main` stays the owner's go, always.
+- D18 The owner is asked only for decisions: design, feel, look, scope, anything costly to undo (D10's stop list), and the push. Questions are asked in the owner's game terms (what a player sees or feels, one concrete example; no file, code or flag names). Questions that block are asked in one batch before code, the recommended answer first. A question that can wait may be answered "decide later"; the work then keeps both answers open (tunable or flagged) and says what waiting costs. A question that only play can answer is not asked: it becomes a thing to look for. A design question found mid-task is asked at the next checkpoint, in one batch; work that does not depend on it continues.
+- D19 The claude.ai project plans the big picture only (audits, re-plans, timelines, research) and no longer reviews each task. It writes task briefs into `docs/tasks/` directly (the owner's permission); the next `/next-task` run commits them.
+- D20 to D24 (owner, 2026-11-27: two acceptances, ideas through `/design`, tests for experiments, the owner's work, checked briefs) are in docs/ROADMAP.md "Owner decisions".
 
 ## Target layout
 - src/core: RNG streams, detmath, small vec3 maths, utils. No dependencies.

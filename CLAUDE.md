@@ -6,7 +6,12 @@ Deterministic, data-driven Pokémon hero shooter: TypeScript, esbuild, `node:tes
 
 ## Working with the owner
 - One task per chat, on its own branch off `main`.
-- Never push `main` without the owner's go: pushing `main` deploys the live site.
+- Tasks run through `/next-task` (`.claude/skills/next-task/`). The working rules are in `docs/PROCESS.md`: worktrees, work types, row states, the review, merging, recovery and the guards.
+- Merging (D17): Claude Code merges a task into `main` itself when the `task-reviewer` subagent returns ACCEPT, every gate passes and no owner question is open. Two acceptances (D20): ACCEPT means built correctly; only the owner's verdict after playing makes gameplay validated, so a gameplay experiment merges behind a default-off flag and ends "ready to play".
+- Never push `main` without the owner's go: pushing `main` deploys the live site. Pushing is the owner's go, always, even after a merge Claude Code made (D17).
+- Questions that block the work are asked in one batch before code, with a "decide later" option where the work can keep both answers open (D18; `docs/PROCESS.md` "Asking the owner").
+- An idea from the owner is not an instruction: take it to `/design` (D21), which writes docs, never game code.
+- The owner's files are the owner's (D23): never delete, overwrite, revert, move or substantially change one without the owner's approval for that file. `docs/OWNER_PATHS` lists them, and the guard asks before every change to one.
 - `npm run check` must pass with zero reds before work is called done.
 - Engineering choices (decision D10, docs/ROADMAP.md "Owner decisions"): make one yourself when all three hold: it can be undone without moving a recorded decision, a contract other systems read, or a shipped baseline; a test or gate covers it; it has a measurable acceptance criterion. Record each such choice where the task's records go (alternatives, numbers, why).
 - Stop and ask for: a design, feel, look or scope question that isn't recorded (in `docs/` or `docs/ROADMAP.md`), or anything a player experiences as a rule; anything costly to undo (a contract, a version bump that regenerates baselines, the renderer or shading language, removing something no task names); an unexplained replay or `gameplayHash` move (a flag-off hash moved by a change the task names is re-recorded once, with the reason in the commit: D8); a test that looks wrong. Tests are the spec: never edit one to make it pass. One exception (D8): a test whose only subject is "flag-on equals tile" may be retired by the task that improves on it, named in the report, with the reason in the commit.
