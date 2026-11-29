@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 
 const FIX = 'tests/fixtures/worldhashes.json', VERSIONS = [['src/world/model.ts', /MODEL_VERSION = (\d+)/], ['src/world/gen/version.ts', /WORLD_VERSION = (\d+)/]] as const;
 const git = (...a: string[]) => execFileSync('git', a, { encoding: 'utf8' });
-const show = (rev: string, path: string): string | null => { try { return git('show', `${rev}:${path}`); } catch { return null; } };
+const show = (rev: string, path: string): string | null => { try { return execFileSync('git', ['show', `${rev}:${path}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
 const [base, head] = process.argv.slice(2);
 if (!base || !head) { console.log('usage: npx tsx scripts/hashrule.ts <base> <head>'); process.exit(2); }
 const commits = git('rev-list', '--reverse', `${base}..${head}`).split('\n').filter(Boolean);
