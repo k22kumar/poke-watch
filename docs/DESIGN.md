@@ -12,7 +12,18 @@ Rules for this file:
 
 ## Vision
 
-The owner's words. Empty until DL asks.
+The owner's words, 2026-12-01. The authoritative statement is `docs/VISION.md`: the pillars, the requirements, the
+anti-goals, the working assumptions, the open decisions, the playtesting hypotheses and the records it puts in
+question.
+
+> **Be the Pokémon. Fight, grow, adapt and outsmart rivals in a living world that responds to what you are and what you
+> do.**
+>
+> Players should feel like they are Pokémon fighting, surviving, cooperating, exploring and creatively using their
+> natural capabilities within a living, reactive Pokémon world.
+>
+> Players should feel empowered to discover their own solutions, develop their own strategies and overcome unfavorable
+> situations through mechanical skill, knowledge, creativity, cooperation and adaptation.
 
 ## Status key
 
