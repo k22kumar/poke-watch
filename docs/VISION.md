@@ -228,6 +228,8 @@ affect everyone."
 ### 5.7 Kit and growth
 
 **Principle.** The structure is **Open** (section 13).
+- **Principle** (the owner, 2026-12-01, task DL: "Candy + evolve is settled"): a Pokémon earns Candy during the match,
+  and the player chooses when to evolve. The rest of the structure stays open.
 - The player has meaningful agency over how the Pokémon's kit develops during a match, inside layers 1 and 2.
 - A dynamic ability pool filters the choices by species and form, intrinsic characteristics, canonical capabilities,
   earlier picks, the current build, compatibility between abilities, progression state and balance constraints.
@@ -427,9 +429,10 @@ with one fire, one water and one ice ability, as soon as the range's world react
 ## 13. Open decisions
 
 **Open.** Each is decided when its system enters development, through `/design`.
-- **Kit.** The ability pool's structure, selection timing, the progression system, slot assignments and the relation to
-  the dream shop. Whether the basic attack, the passive and the Ultimate are fixed, selectable or influenced by earlier
-  choices. Basic-attack configurations. Progression for Pokémon that do not evolve, and paths other than evolution.
+- **Kit.** The ability pool's structure, selection timing, the progression system beyond Candy and the evolution the
+  player times (settled, 5.7), slot assignments and the relation to the dream shop. Whether the basic attack, the
+  passive and the Ultimate are fixed, selectable or influenced by earlier choices. Basic-attack configurations.
+  Progression for Pokémon that do not evolve, and paths other than evolution.
 - **Elements.** The numbers of type effectiveness, immunities in real-time combat, and how the two layers combine
   without a double advantage.
 - **Teammates.** The safeguards, and the permanent competitive ruleset.
@@ -466,6 +469,8 @@ No record below is changed by this file.
 
 - Decided through `/design` in three rounds (the owner's answers of 2026-11-29 and 2026-12-01) and confirmed on
   2026-12-01.
+- Amended 2026-12-01 on the owner's word, task DL (`docs/tasks/DL.md` "Record"): 5.7's settled line and 13's "Kit"
+  narrowed to match.
 - Built but not played by the owner in hero-shooter form, and so not evidence for this vision: push, hold and throw,
   coats and reactions, burning grass and breakable props (`docs/SYSTEMIC.md`, `docs/SQUAD.md`). The world reactions do
   not work on the 3D game until its hazards task (ROADMAP I4).

@@ -1,6 +1,7 @@
 # Design ledger
 
-What the game is meant to be, and where each mechanic stands. Task DL fills this skeleton (`docs/tasks/DL.md`).
+What the game is meant to be, and where each mechanic stands. Task DL filled it on 2026-12-01 (`docs/tasks/DL.md`,
+the record of the questions and answers is there). `/design` keeps it.
 
 Rules for this file:
 - Keep it to about 300 lines.
@@ -25,6 +26,9 @@ question.
 > Players should feel empowered to discover their own solutions, develop their own strategies and overcome unfavorable
 > situations through mechanical skill, knowledge, creativity, cooperation and adaptation.
 
+The owner's earlier short lines (DL, 2026-12-01) and how each difference with this statement was settled on
+2026-12-01: `docs/tasks/DL.md` "Record".
+
 ## Status key
 
 | Status | Meaning |
@@ -35,26 +39,116 @@ question.
 | validated | The owner played it in its present form and kept it. |
 | production | Validated, promoted: the flag is gone and tests pin its behaviour. |
 | built-unplayed | Shipped or merged, but the owner has not played it in its present form. |
+| played-changes | The owner played it in its present form and wants it changed (added by DL, 2026-12-01). What to change goes through `/design`. |
 | parked | Kept for later; nobody works on it. |
 | rejected | The owner decided against it. |
 | superseded | Replaced by a newer entry or decision (named). |
+
+## The owner's play verdicts (2026-12-01)
+
+Asked by DL in game terms; the answers as given. The camera and the HUD verdicts are from 2026-11-28 (brief DL scope 2).
+
+| Mechanic, as asked | Answer |
+|---|---|
+| Moving: running, jumping and the dash (one of the two Reflex charges), on the site or in the 3D view | Played it, want changes |
+| Shooting: aiming at the crosshair, the main attack on left click, the two extra moves | Played it, keep it |
+| Different Pokémon feeling different (Mewtwo hits harder and takes more hits than Caterpie; Tauros a little faster than Charmander) | Played it, want changes |
+| Evolving: hold F, rooted and unhurt for about 2 s, full heal, next form; free on the range | Played it, keep it |
+| The training range: dummies, walking and strafing targets, the terrace, the pond, no end, back after fainting | Played it, keep it |
+| The Hold fight: defend a point against a raid party on a canyon map (special web address only) | Played it, keep it |
+| Sound: the music that follows the fight and the real cries; attacks and hits silent | Played it, keep it |
+| The camera (camera review) | "I don't want follow-through actually, and this camera system, as long as it is adaptive, universal, capable of being data driven, I want this to be our game's camera system permanently." (2026-11-28) |
+| The HUD (the right console) | "Keep for now but not happy with it and will change later"; then "We will keep the new HUD UI/UX." (2026-11-28) |
+
+What each verdict covers: the build the owner played. Until X1a that is the tile game on the site, or the 3D view behind
+its flag (the camera and the HUD were played there). Neither the "want changes" answers nor the "keep" answers said
+which build; a row notes it where the 3D form differs.
 
 ## Systems
 
 | System | Status | Rests on | Code | Pinned by | Decided in | Open questions |
 |---|---|---|---|---|---|---|
+| Heroes and kits (who is a hero; primary, two moves, Ultimate) | validated: the kit as played, a primary and two moves ("Shooting ... keep it", 2026-12-01); who is a hero and the Ultimate were not asked | one Pokémon per player; kits from the learnset | `src/rules/heroes.ts` (`heroKit`, `HERO_KITS`, `PROTOTYPE`, `FEATURED`, `KIT_TUNING`) | `tests/heroes.test.ts` | pivot §10 Q2, Q13, Q27, Q28, Q33–Q35; STATS_GROWTH_TARGET "Kit and gating"; docs/HEROES.md | Kit construction is open (docs/VISION.md §5.7, §13; §14 lists Q27 as a record in tension). The Ultimate is unbound. The kit-tuning pass (`KIT_TUNING`). The second move is filled only on the range (`hero.fillE`, docs/HEROES.md "Kit"); the target starts with the primary and the first move, and learns the rest in the dream shop. Branching lines (how a Breakthrough picks a branch, pivot §11). The heroes beyond the frozen trainer profile: docs/HEROES.md still names a habitat version bump, which D7 and D8 rule out (F150); on 3D maps it is a size-class question for G1a's rungs. |
+| Stats (the canon curve, the physical and special channels, the speed band) | played-changes (2026-12-01) | power is real and paid for outside the fight | `src/rules/stats.ts`, `rules.hero` (`src/rules/defaults.ts`), `src/sim/combat.ts`, `src/sim/progression.ts` | `tests/stats.test.ts` | pivot §10 Q12/Q25, Q26/Q40, Q36, Q37; STATS_GROWTH_TARGET "Stats"; docs/HEROES.md | **What the owner wants changed was not said: a `/design` talk.** STATS_GROWTH_TARGET "Open playtest questions" 1 and 3. Speed's acceleration and Burst refill are not built. Enemies keep their own speed formula until the co-op wave (Q36). Power is an advantage but not the decider (docs/VISION.md pillar 4; §14 against STATS "Frame"). The fight-length targets are hypotheses (VISION.md §12, §14). |
+| Growth (exp to Candy, the Breakthrough price, rest and the dream shop, Stake, Presence, streaks) | hypothesis; settled as direction (owner, 2026-12-01): a Pokémon earns Candy during the match and the player chooses when to evolve | STATS_GROWTH_TARGET "Growth", "Breakthroughs", "Rest and the dream shop", "Paying for power" | none (`sim/growth.ts` is named by Q31, not built) | none | STATS_GROWTH_TARGET; pivot §10 Q31, Q32; ROADMAP queue row 7; D6; docs/VISION.md §5.7 | The rest of kit and growth is open (VISION.md §13). The bigger prize for knocking out a stronger Pokémon (Stake) is one candidate tool to keep power from deciding matches, to test when growth is built (owner, 2026-12-01). Progression for a Pokémon that does not evolve (VISION.md §14). STATS_GROWTH_TARGET "Open playtest questions" 2, 4, 5, 7; its "Starting values" are assumed. |
+| Evolution (the Breakthrough) | validated (the free range trigger, 2026-12-01) | STATS_GROWTH_TARGET "Breakthroughs" | `src/sim/evolution.ts`, `rules.evolution` | `tests/evolution.test.ts`; the Caterpie range scenario (`tests/fixtures/scenarios.ts`) | pivot §10 Q23, Q30, Q39 | The price (the Growth row). A non-evolver's burst count (STATS question 5; a no-op today). Branching lines (the Heroes row). |
+| Controls: the button meanings | hypothesis (the target scheme); today's bindings were played but no verdict was asked | one meaning per button for every species | `src/input/bindings.ts`, `src/input/input.ts`, `src/ui/settings.ts` | `tests/controls.test.ts`, `tests/jumpcontrol.test.ts`, `tests/lookinput.test.ts` | CONTROL_SCHEME_TARGET (2026-11-16), amended by STATS_GROWTH_TARGET (2026-11-19); R6c (docs/CONTROLS.md) | **The records disagree** (list, no ruling): the target puts the two moves on Q and E, the Ultimate on R, Focus on right click, Down (rest) on Ctrl and three Burst pips; today's keys (docs/CONTROLS.md "Bindings") put Move A on right click and K, Move B on R, the Signature on Q, Guard on E, descend on V, with two Reflex charges; docs/HEROES.md "Kit" names the slots by the target's keys. Ctrl is kept off by default for browser shortcuts (docs/CONTROLS.md). |
+| Aim and shooting | validated ("Shooting ... keep it", 2026-12-01) | the screen centre is the aim | `src/sim/aim.ts`, `src/sim/moves.ts`, `src/sim/combat.ts`; the ray from `src/render/rig3d.ts` | `tests/aim3d.test.ts`, `tests/beam3d.test.ts`, `tests/primaryfire.test.ts`, `tests/rig3d-aim.test.ts`, `tests/viewsight.test.ts` | THIRD_PERSON_IMPLEMENTATION Q1, Q2, Q7, Q8, Q10; WORLDGEN3D CL-Q10, CL-Q11 | The eye check (shots need sight from the eye) turns on at X1a (F51): the played form is without it. F132 (nothing nearer than the side offset can be under the reticle). Hero bots take the eye check when they move to the spatial path (X1a row). |
+| Movement (run, jump, dash, Guard, Reflex; the body on physics in 3D) | played-changes (2026-12-01) | one shared body step for every Pokémon | `src/sim/locomotion.ts`, `src/sim/player.ts` (dash, Guard, Reflex), `src/physics/controller.ts` (3D) | `tests/locomotion.test.ts`, `tests/jumpcontrol.test.ts`, `tests/stepping.test.ts`, `tests/physics.test.ts`, `tests/combat.test.ts` | docs/LOCOMOTION.md; S1 O1–O9; I1b (docs/OVERHAUL_3D.md "Movement (I1b)"); D2 | **What the owner wants changed was not said: a `/design` talk.** Whether the answer was about the site or the 3D view. Two Reflex charges against the target's three Burst pips (Controls row). Climb, glide, flight, swim and dive in 3D are not built (the Traversal row). Mouse-look gaps parked (F14). |
+| Traversal in 3D (flight, swimming and diving, burrowing, climbing) | hypothesis | docs/VISION.md pillar 1; WORLDGEN3D Q8–Q10 | none yet; capability data in `src/rules/traversal.ts` | `tests/traversal.test.ts` (the data only) | WORLDGEN3D Q8, Q9, Q10 (the Q-index names their tasks) | Flight is the owner's mechanic (Q8). Dive and burrowing after X1c. |
+| Camera | validated (2026-11-28) | one rule frames every Pokémon from data | `src/render/rig3d.ts` (`rigLaw`), `src/rules/framing.ts` (`FRAMING.law`, `FRAMING.lawOf`), `src/rules/anatomy.ts` | `tests/rig3d.test.ts`, `tests/rig3d-aim.test.ts`, `tests/camlaw.test.ts` | docs/CAMERA.md "The game's camera"; docs/tasks/camera-review.md "The owner's decision"; CL-Q2 to CL-Q13 as amended; D4 | F121, F131, F132, F136; F138 (whether rooms may be smaller: a map rule). The tile camera retires at X1a (Rejected and superseded). |
+| HUD | validated (2026-11-28), with "not happy with it and will change later" | the console clear of the Pokémon | `src/ui/hudconsole.ts`, `src/ui/hudmodel.ts`, `src/ui/reticle.ts` | `tests/hudmodel.test.ts` | docs/tasks/hud-redesign.md, docs/tasks/hud-console.md; ROADMAP rows HU | What the owner dislikes was never said (ask before changing it). Not built: detail levels, a Signature tile, a settings entry, the touch layout. The old HUD stays for the tile game until X1b (F139). |
+| The training range | validated (the rules and targets as played, 2026-12-01) | a place to learn a Pokémon with no fail state | `RANGE` in `src/mods/index.ts`; `src/world/arenas.ts` `buildRange` (tile); `src/world/gen/` (the 3D range, G1a); `src/rules/targets.ts`, `src/sim/targets.ts` | `tests/range.test.ts`, the range scenarios (`tests/fixtures/replays.json`); 3D: `tests/meshrange.test.ts`, `tests/worldgen.test.ts`, `tests/rungs.test.ts`, `tests/thresholds.test.ts` | pivot §10 Q15–Q17; WORLDGEN3D Q22; D9, D15; F145, F146 | The 3D range is built-unplayed: G1a's world side is merged, the page cannot open it yet (F147, G1b). Its burning grass, breakable and timed-hazard stations are inert until I4 (D15); its cave station waits for Q4 (F102); its day and night wait for TD. The owner plays the 3D range before X1a (ROADMAP X1a, 2026-12-01). |
+| Hold | validated (the tile Hold as played, 2026-12-01) | the T2 objective; one objective type among modular objectives (docs/VISION.md §5.6, §14) | `src/sim/modes/hold.ts` (`RAID_PARTY`), `src/sim/objectives.ts` | `tests/hold.test.ts`, `tests/habtac.test.ts`, the Hold scenarios | pivot §10 Q14, Q38; WORLDGEN3D Q11; D9, D13 | The 3D Hold (G2a, G2b) is hypothesis: River Gorge in layers. Hold leaves the game at X1a until G2b (D9). Easy for a ranged hero (F4). Title-hidden until T2. |
+| Targets and the Raid party | validated (with the range and the Hold, 2026-12-01) | target sets, never spawn pools | `src/rules/targets.ts`, `src/sim/targets.ts`, `src/sim/enemies.ts`, `src/sim/placement.ts`, `src/rules/profiles.ts` | `tests/range.test.ts`, `tests/hold.test.ts`, `tests/roles.test.ts`, `tests/profiles.test.ts` | pivot §10 Q17, Q20; docs/SPAWNING.md | None open beyond the rows above. |
+| Actors on the 3D stack (enemies on the navmesh and physics, bodies, the bot's probes) | built-unplayed | D1, D2 | `src/sim/enemy3d.ts`, `src/nav/`, `src/physics/`, `src/sim/navseam.ts`, `src/sim/physseam.ts` | `tests/actors3d.test.ts`, `tests/nav.test.ts`, `tests/navseam.test.ts`, the `-3d` scenarios; stuckwatch and navwalk on both flags | I1c (docs/OVERHAUL_3D.md "Actors (I1c)"); I3; the owner's I1c answers Q1–Q5 | F1, F2 (closed at X1b by D7); F118, F120 (clipping). |
+| Matches: the co-op wave (T1), 3v3 hero bots (T2) | hypothesis | pivot Q1, Q38; D6 | none (`ctx.players[]` holds one player) | none | pivot §10 Q1, Q38; D6; ROADMAP queue rows 5 and 7 | P1 (per-player systems, teams in damage) first. Hero bots must not see through wall corners (F12, folded into I1a). Human teams are the destination and bots stand in (docs/VISION.md §12; §14 against pivot Q1 and D6). Teammates: VISION.md pillar 5, §5.3. Wild Pokémon as inhabitants, not scripted enemies: §5.4, anti-goal 8. |
+| World generation (the 3D generator) | built-unplayed (G1a merged headless, 2026-11-28) | D1; maps as validated data | `src/world/gen/`, `src/world/ir.ts`, `src/world/hash.ts`, `src/world/model.ts`; `scripts/worldcheck.ts` | `tests/worldgen.test.ts`, `tests/hash64.test.ts`, `tests/worldhash.test.ts`, `tests/rungs.test.ts`, `tests/thresholds.test.ts`, `tests/dress.test.ts`, `tests/worldmodel.test.ts` | WORLDGEN3D Q1–Q23 (its Q-index names the owning tasks); D9, D13, D14; F145, F146 | F141 (a tunnel for Tiny and Small only), F149 (stacked spaces), F50 (the porting order of the other recipes), F138. |
+| Rendering and look (`lowpoly`, one fixed time of day) | built-unplayed (no play verdict asked; the look values were chosen by the owner from a look sheet, 2026-11-27, and the owner played in the 3D view during the camera review) | D3 (pixel billboards), D11, D12 | `src/render/three/`, `src/render/threehost.ts`, `src/rules/styles/` | `tests/timeofday.test.ts`, `tests/looksheet.test.ts`, `tests/styles.test.ts`, `tests/endgrain.test.ts`, `tests/world3d.test.ts` | docs/RENDER3D.md "Look values"; WORLDGEN3D Q16, Q18, Q20, Q23; S2 decisions; D11, D12, D14 | A verdict on the look in play. The range's own meshes (G1b). F103–F108, F110, F114; F113 parked. The second look `storybook` (SB) and the running day cycle (TD) are hypothesis, after X1c. |
+| Signals and team colours | hypothesis | readability, a requirement (docs/VISION.md §4) | none (I2c) | none | D16; WORLDGEN3D Q23.4 | The owner picks the look from a sheet of frames (I2c). Until then signals keep today's look. |
+| Systemic combat (push, hold, apply; coats and reactions; projectiles as bodies; fire in the flow field) | built-unplayed | docs/VISION.md pillar 2, §5.4 | `src/rules/capabilities.ts`, `src/sim/capabilities.ts`, `src/sim/coats.ts`, `src/rules/reactions.ts`, `src/sim/bodies.ts`, `src/sim/cells.ts`, `src/sim/props.ts` | `tests/caps.test.ts`, `tests/coats.test.ts`, `tests/bodies.test.ts`, `tests/cells.test.ts`, `tests/surfaces.test.ts` | docs/SYSTEMIC.md; CONTROL_SCHEME_TARGET "Rules that generate emergent play" | Not asked in DL; not evidence for the vision (VISION.md §15). On the 3D stack the surface states and destructibles are I4's. Shots of one team never interact, against "forces affect everyone" (VISION.md §14). |
+| Carrying and throwing | built-unplayed | CONTROL_SCHEME_TARGET "Combined" (carrying), build order 2 | `src/sim/carry.ts` | `tests/carry.test.ts` | pivot §8a; CONTROL_SCHEME_TARGET | Touch and carrying with four materials and four elements is the target's build order 2. |
+| Hazards (liquids, falls; burning grass, breakables, timed hazards) | built-unplayed (the tile hazards); hypothesis (the 3D rules, I4) | docs/VISION.md §5.4 | `src/sim/hazards.ts`, `rules.hazards`; 3D: none yet | `tests/hazards.test.ts`, `tests/habstate.test.ts` | docs/HAZARDS.md; WORLDGEN3D Q9, Q21; D9, D15 | I4 replaces the tile liquid rule with Q9's (wade, float, dive, depth-relative damage). The pond keeps the tile rule from X1a (D15). |
+| Swap (several Pokémon per player) | built-unplayed (opt-in mode, web address only) | pivot Q2: modular for a later swap mode | `src/sim/swap.ts`, `RANGE_SWAP` in `src/mods/index.ts` | `tests/squad.test.ts`, the swap scenario | pivot §10 Q2, Q10, Q11; docs/SQUAD.md | Kept alive by one scenario; no mode on the title uses it. |
+| Audio (the adaptive score, the cries) | validated (2026-12-01) | recordings only | `src/audio/adaptive.ts`, `src/audio/adaptive-score.ts`, `src/audio/audio.ts` | `tests/audio.test.ts`, `tests/adaptive-audio.test.ts` | pivot §10 Q47, Q51; docs/AUDIO.md | Attacks, hits and the UI are silent until recorded sounds are added. The music climax needs a match intensity (Q47, T2). The owner's music work is the owner's (Own experiments). |
 
 ## Active experiments
 
 | Id | Flag | Hypothesis (owner's words) | What to look for | Decide-by | Feedback (dated) | Verdict |
 |---|---|---|---|---|---|---|
 
+None on 2026-12-01.
+
 ## Parked ideas
+
+- Mouse-look smoothing: a resampler that removes look gaps for up to a frame of latency (F14, parked by the owner,
+  2026-11-21).
+- The transcribed dithers at native resolution (F113, parked 2026-11-27).
+- Netcode and online play: out of scope until the owner reopens it (pivot Q1; D6). The foundation keeps per-player input
+  and physics that can be snapshotted.
+- Out of the prototype (STATS_GROWTH_TARGET "Prototype scope"): per-species senses, signatures and passive Abilities,
+  Mega, the type chart.
+- Slaking, Regigigas, Wishiwashi and Shedinja, until their Ability has a rule (pivot Q34; `NEEDS_ABILITY_RULE`).
+- Deferred controls (CONTROL_SCHEME_TARGET "Decisions", "Build order" 6): grabbing enemy players, ping and command
+  wheels, sprint on held Shift, wall-running, the V Tackle.
 
 ## Rejected and superseded
 
-One line each: what, why, the date, and what replaced it.
+- **The survivor game** (the director and waves, XP gems, levels, cards and builds, items, the run timer, bosses, chests
+  in the sim): superseded by the hero shooter, 2026-11-19 (pivot §10 Q5, Q6, Q31, Q32, Q48); tag `survivor-final`.
+- **The survivor modes** (Classic, Survival, Glass Cannon, Boss Rush) and **Transport and Hunt**: deleted, 2026-11-19
+  (Q14, Q48); replaced by the range and the Hold.
+- **Spawn pools and region presets**: rejected, 2026-11-19 (Q9: "dead"); replaced by target sets and the Raid party.
+- **The mender, bulwark, hexer and hunt roles; elite, alpha and boss roles**: deleted, 2026-11-19 (Q6, Q20); the boulder
+  throw kept as a bot action.
+- **Mastery and stat growth from levels**: rejected, 2026-11-19 (Q12/Q25); levels only pay Candy.
+- **A BST-keyed Upkeep cost**: rejected (STATS_GROWTH_TARGET "Stats", 2026-11-19).
+- **Evolution gated behind rest**: superseded, 2026-11-19, by the hold-F Breakthrough (STATS_GROWTH_TARGET).
+- **Tag variants**: deleted, 2026-11-19 (Q11); Tag Actions stay in the opt-in swap module.
+- **Reload, a melee key, universal block and parry, Shift as a modifier, double-tap dash**: rejected, 2026-11-16
+  (CONTROL_SCHEME_TARGET "Decisions").
+- **The chip-tune score, synthesized sound effects and the synthesized fallback cry**: rejected, 2026-11-19 (Q51);
+  replaced by the adaptive score and real cries.
+- **The survivor UI**: deleted, 2026-11-19 (Q46); replaced by the hero pick and the hero HUD.
+- **The overworld (Maplebrook), the original creatures, the classic generator**: deleted at C1, 2026-11-23 (tag
+  `maplebrook-final`).
+- **The tile world, its WebGL2 stage and the column collision**: superseded by the 3D overhaul, 2026-11-22 (D1); frozen
+  2026-11-25 (D8); deleted at X1b.
+- **The habitat and location generators**: superseded by the 3D generator (D5, D7, D8); deleted at X1b. The habitat
+  version bump of queue row 6 was dropped (D7).
+- **The fixed north-up views**: retire at X1a (D4, 2026-11-22); third person is the only view.
+- **The tile chase camera**: superseded for the 3D game by the 3D rig (I2b), retired at X1a with the tile stack.
+- **A Hold map as the cutover** (G0 answer B, 2026-11-24): superseded by the training range, 2026-11-25 (D9).
+- **Cameras A, B, B close, B closest and G, and the first law's distance**: superseded by camera T, 2026-11-28
+  (docs/tasks/camera-review.md "The owner's decision").
+- **Camera follow-through**: rejected, 2026-11-28 ("I don't want follow-through actually").
+- **The lens lowering when aiming level** (CL-Q4 as first recorded): amended, 2026-11-28 (docs/CAMERA.md).
+- **The bottom-strip HUD**: superseded for the 3D game by the right console, 2026-11-28; it stays for the tile game until
+  X1b (F139). HUD layouts 1, 3 and 4 were not chosen (docs/tasks/hud-redesign.md).
 
 ## The owner's own experiments
 
 Things the owner made or tried themselves. Their files are the owner's (`docs/OWNER_PATHS`, D23).
+
+- The music re-orchestration: `content/music/adaptive/masters/`, `previews/` and `production/` (confirmed by the owner,
+  2026-11-28, AU inventory).
