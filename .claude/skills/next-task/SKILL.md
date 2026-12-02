@@ -70,7 +70,9 @@ Commit nothing, write nothing, create no branch or worktree.
    nothing can land there by mistake. It also refuses a compound command with git in it that it cannot verify: run
    plain, separate git commands from the worktree.
 3. Implement the brief per `CLAUDE.md` and the rules for its type (`docs/PROCESS.md` "Work types").
-4. Run the brief's gate profile: `npx tsx scripts/gates.ts --profile <profile>`. Run `npm run check`.
+4. Commit, then run the brief's gate profile once on that commit: `npx tsx scripts/gates.ts --profile <profile>`. It
+   includes `npm run check`'s steps: do not run `npm run check` again. While coding, use the quick loop of
+   `docs/TESTING.md`.
 5. A design question that was not on the sheet: go on with the work that does not depend on it, and ask at the next
    checkpoint in one batch. For an experiment, prefer to build both variants behind the flag.
 6. If the work shows that the brief's premise is wrong, or that it contradicts a recorded decision, stop and report with

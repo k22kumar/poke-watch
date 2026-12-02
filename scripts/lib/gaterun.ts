@@ -209,8 +209,17 @@ export function browserMissing(kind: 'node' | 'python', root: string, python: st
 export interface Job {
   key: string; argv: string[]; cwd: string; log: string; slots: number; alone: boolean; est: number;
   after: string[];
+  /** jobs with the same group never run at the same time (browser gates: ROADMAP F140) */
+  group?: string;
   done?: { exit: number | null; wallSec: number; signal: string | null };
 }
+
+/** the niceness of the parallel phase's processes (POSIX `nice`; inherited by the processes they start) */
+export const NICE = 10;
+/** CPU slots the runner leaves free by default for the owner's own work */
+export const FREE_CORES = 4;
+/** the default --jobs: every core but FREE_CORES, at least 1 */
+export const defaultJobs = (cores: number) => Math.max(1, cores - FREE_CORES);
 
 const children = new Set<ReturnType<typeof spawn>>();
 process.on('SIGINT', () => { for (const c of children) c.kill('SIGTERM'); process.exit(130); });
@@ -220,7 +229,10 @@ function runOne(j: Job): Promise<NonNullable<Job['done']>> {
     fs.mkdirSync(path.dirname(j.log), { recursive: true });
     const fd = fs.openSync(j.log, 'w');
     const t0 = performance.now();
-    const c = spawn(j.argv[0], j.argv.slice(1), { cwd: j.cwd, stdio: ['ignore', fd, fd], env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' } });
+    // the parallel phase runs at a lower priority (nice 10), so the machine stays responsive while it runs; the alone
+    // phase (perf-sim) keeps normal priority, so its timings stay comparable
+    const cmd = j.alone || process.platform === 'win32' ? j.argv : ['nice', '-n', String(NICE), ...j.argv];
+    const c = spawn(cmd[0], cmd.slice(1), { cwd: j.cwd, stdio: ['ignore', fd, fd], env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' } });
     children.add(c);
     const end = (exit: number | null, signal: string | null) => { children.delete(c); fs.closeSync(fd); resolve({ exit, signal, wallSec: (performance.now() - t0) / 1000 }); };
     c.on('error', (e) => { fs.appendFileSync(j.log, `\n[gates] could not start: ${e.message}\n`); end(127, null); });
@@ -229,7 +241,7 @@ function runOne(j: Job): Promise<NonNullable<Job['done']>> {
 }
 
 /** Run the jobs: the parallel ones longest first within `cap` CPU slots, each when what it waits on has finished (a job
- *  whose wait failed is dropped and reported through `skip`); then the alone ones one at a time, in order. */
+ *  whose wait failed is dropped and reported through `skip`) and no job of its group runs; then the alone ones one at a time, in order. */
 export async function schedule(jobs: Job[], cap: number, hooks: { start?(j: Job): void; end?(j: Job): void; skip(j: Job): boolean }) {
   const byKey = new Map(jobs.map((j) => [j.key, j]));
   const waiting = jobs.filter((j) => !j.alone).sort((a, b) => b.est - a.est);
@@ -243,6 +255,7 @@ export async function schedule(jobs: Job[], cap: number, hooks: { start?(j: Job)
         if (hooks.skip(j)) { waiting.splice(i--, 1); continue; }
         const slots = Math.min(j.slots, cap);
         if (used + slots > cap && running.size) continue;
+        if (j.group && [...running].some((r) => r.group === j.group)) continue;
         waiting.splice(i--, 1); running.add(j); used += slots; hooks.start?.(j);
         runOne(j).then((d) => { j.done = d; running.delete(j); used -= slots; hooks.end?.(j); pump(); });
       }

@@ -52,8 +52,10 @@ Do every check. Note each result, with the command or file:line that shows it.
    state only the flag reaches). No new test pins a feel value. No shipped baseline was re-recorded. The row ends
    "ready to play".
 5. **Claims.** Check every claim in the draft report against the repository: counts, numbers, file names, "unchanged",
-   "identical". Rerun the gates yourself: `npx tsx scripts/gates.ts --profile <the brief's profile>`. Read the JSON
-   summary it writes under `.gates/`. Name every gate that did not pass (fail, skipped, not built yet), and say whether
+   "identical". Gates: if `.gates/<branch head>-<profile>.json` exists in the worktree with `commit` equal to the
+   branch head (no `-dirty`), `ok` and `complete` true, read it and rerun only `npx tsx scripts/gates.ts --profile base`
+   yourself. Otherwise, or when a gate in it is in doubt, rerun `npx tsx scripts/gates.ts --profile <the brief's
+   profile>`. Read the JSON summary under `.gates/`. Name every gate that did not pass (fail, skipped, not built yet), and say whether
    the brief allows it. "GATES PASS, INCOMPLETE" is not a pass unless the brief allows each missing gate.
 6. **Decided without asking.** Each item meets D10's three conditions: it can be undone without moving a recorded
    decision, a contract or a shipped baseline; a test or gate covers it; it has a measurable acceptance criterion. Its

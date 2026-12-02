@@ -1,5 +1,5 @@
 // The 3D training range in the browser (task G1b; docs/RENDER3D.md "The 3D range"): `?mesh=range` (physics, navigation,
-// the mesh world and the three.js scene on), headed Chromium on the real GPU, as tools/three-actors.mjs.
+// the mesh world and the three.js scene on), Chrome's new headless mode on the real GPU (no window; --headed shows it), as tools/three-actors.mjs.
 //   probe     load, play a second, print the scene's report and any console error, and capture the frame
 //   stations  the station set: each core station, the pond, the tall grass and waiting stations, framed from the game
 //             camera with each species (Tynamo, the lowest eye; Charmander; Hariyama), plus the plants beyond the near
@@ -8,12 +8,13 @@
 //   concept   the concept sheet's frames (task G1c, docs/looksheet/2026-12-02-concept): four variants over six poses with
 //             Charmander, d-concept also with Tynamo and Hariyama, and each named variable with and without
 //   pose      one frame from anywhere: --at x,z --look x,z [--species id] [--name file], with --query's parameters
-// usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape|concept|pose> [--backend webgpu|webgl] [--query 'k=v&…'] [filter]
+// usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape|concept|pose> [--backend webgpu|webgl] [--query 'k=v&…'] [--headed] [filter]
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[1] : d);
+const headed = argv.includes('--headed') && argv.splice(argv.indexOf('--headed'), 1).length > 0;
 const backend = opt('--backend', 'webgpu'), extra = opt('--query', '');
 const poseAt = opt('--at', ''), poseLook = opt('--look', ''), poseSpecies = opt('--species', 'charmander'), poseName = opt('--name', 'pose');
 const [file, out, what = 'probe', filter] = argv;
@@ -61,7 +62,7 @@ const CONCEPT_VARS = [
   { id: 'no-canopy-shadow', q: 'look=concept&canopyshadow=0', pose: { id: 'tree', at: [-41, 44], look: [-44, 50] } },
 ];
 
-const b = await chromium.launch({ headless: false, args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ headless: !headed, channel: 'chromium', args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
 const rows = [];
 
 async function open(species, q) {
