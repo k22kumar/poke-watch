@@ -211,3 +211,45 @@ exact page address with every parameter. Give the path to the shape sheet and th
 that opens it.
 
 Set the row to its end state on the branch.
+
+## Answers (owner, 2026-12-01, before code)
+
+Recorded as given, lightly trimmed. The questions were put in game terms; question 2 was revised before asking: a
+signpost taller than the decoration limit (G1a answer 4: about 0.23 m in reachable space) would break that rule, so the
+options were a ground plate, a solid signpost (a map change) or a muted tone only.
+
+1. **The rocks' shape** (open question 1). The owner answered with an art direction, not a letter: "Chunky, stylized
+   low-poly 3D fantasy game art with painterly faceted shading. Use bold, solid forms, simplified natural geometry,
+   balanced asymmetry and a small number of large, intentionally shaped polygonal faces. Maintain crisp edges with
+   selective broad bevels. Use predominantly flat-color surfaces with subtle hand-painted tonal variation. Clearly
+   distinguish adjacent faces through controlled shading. Use restrained warm highlights, cool-tinted shadows and
+   harmonious colors. Prioritize strong silhouettes, natural-looking forms, material readability and visual simplicity.
+   Avoid fine geometric details, excessive surface fragmentation, realistic textures, visible texture noise, heavy
+   outlines and excessive geometric regularity. Achieve a balance between geometric simplicity and natural
+   irregularity." The owner offered an asset sheet for style cues.
+   - **Read as option A** (faceted forms inside the box's 10 cm envelope; no collider change, no golden move), with
+     answer 3's "visual geometry accurately communicates the underlying gameplay geometry". The faceted look applies
+     to every archetype visual, not only the rocks. Look values the direction touches (the shadow tint, warm and cool)
+     stay the owner's to pick from frames (docs/RENDER3D.md "Look values").
+2. **The "not active yet" cue** (open question 2): "Use the ground plate and muted-colour approach with contextual
+   feedback. Use a consistent visual language to communicate inactive practice stations. Place a low-profile,
+   non-collidable ground marker with an icon that represents the required ability. Use restrained, desaturated colours
+   to distinguish inactive stations from active stations. When a player approaches an inactive station, display a
+   subtle contextual message that identifies the station and explains why it is unavailable. Do not rely on colour
+   alone to communicate availability. Do not introduce physical obstacles, cover, or projectile collision solely to
+   communicate a station's availability. Implement this as a reusable station-state presentation system rather than a
+   station-specific solution. Ensure that stations can transition to their active presentation when their
+   corresponding abilities become available. Preserve the existing environmental art direction and decoration height
+   constraints."
+3. **Where the kit-piece skin list travels** (open question G): "Option 1. Keep the placed-piece presentation data
+   separate from the authoritative gameplay map definition. Apply separation of concerns based on gameplay
+   consequences. The authoritative map definition must contain all properties that affect collision, traversal,
+   navigation, elevation, line of sight, combat, environmental interactions, and other gameplay outcomes. The
+   presentation layer must contain purely cosmetic properties, including visual meshes, materials, textures, colour
+   variations, decorative geometry, and cosmetic bevels. Changes to purely cosmetic properties must not alter the
+   gameplay map fingerprint or invalidate gameplay replays. Changes that affect gameplay must update the authoritative
+   map definition and its fingerprint. Ensure that visual geometry accurately communicates the underlying gameplay
+   geometry. Use a standardized presentation interface that supports both hand-authored and procedurally generated
+   maps. Avoid renderer-specific reconstruction logic that depends on a particular map layout or generation method.
+   Preserve deterministic presentation generation where practical. Support independent visual versioning if exact
+   historical visual reproduction becomes necessary."
