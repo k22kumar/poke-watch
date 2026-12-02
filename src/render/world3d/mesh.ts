@@ -33,6 +33,8 @@ export interface BuiltChunk {
    *  variant (a waiting station's muted surfaces, strokes); the model's own chunks are 'world', 'base' */
   layer: Layer;
   variant: Variant;
+  /** G1c: a chunk outside the world layer that casts shadows all the same (a tree's canopy) */
+  cast?: boolean;
 }
 
 export interface WorldBuild {
@@ -74,7 +76,7 @@ function planeTone(nx: number, ny: number, nz: number, d: number): number {
 }
 
 /** a terrain chunk with the role the renderer draws it as (a model role, or a render-side role) */
-type StyledChunk = Omit<SurfaceChunk, 'role'> & { role?: StyleRole; from?: MaterialRole; layer?: Layer; variant?: Variant };
+type StyledChunk = Omit<SurfaceChunk, 'role'> & { role?: StyleRole; from?: MaterialRole; layer?: Layer; variant?: Variant; cast?: boolean };
 
 /** a model's chunks less the triangles the skins name (src/world/presentation.ts Skin.faces): what the builders replace */
 export function unskinned(model: WorldModel, skins: Skin[]): SurfaceChunk[] {
@@ -137,7 +139,7 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
   // of the faces it keeps, so it does not depend on how a surface was split into triangles or chunks
   const base: StyledChunk[] = o.skins ? unskinned(model, o.skins) : withEndgrain(model);
   const extra: StyledChunk[] = (o.parts?.(field) ?? []).filter((p) => p.idx.length).map((p) => ({
-    cx: 0, cz: 0, material: 'terrain', role: p.role, layer: p.layer, variant: p.variant, positions: Float32Array.from(p.pos), indices: Uint32Array.from(p.idx),
+    cx: 0, cz: 0, material: 'terrain', role: p.role, layer: p.layer, variant: p.variant, positions: Float32Array.from(p.pos), indices: Uint32Array.from(p.idx), ...(p.cast ? { cast: true } : {}),
   }));
   const terrain = [...base.filter((c) => c.material !== 'liquid'), ...extra];
   const liquids = base.filter((c) => c.material === 'liquid');
@@ -226,15 +228,21 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
     }
     bakeMs += now() - b0;
     triangles += idx.length / 3; vertices += n;
-    chunks.push({ kind: 'terrain', role, cx: c.cx, cz: c.cz, positions: new Float32Array(pos), normals: new Float32Array(nrm), indices: new Uint32Array(idx), sky, lamp, facet, depth, layer: c.layer ?? 'world', variant: c.variant ?? 'base' });
+    chunks.push({ kind: 'terrain', role, cx: c.cx, cz: c.cz, positions: new Float32Array(pos), normals: new Float32Array(nrm), indices: new Uint32Array(idx), sky, lamp, facet, depth, layer: c.layer ?? 'world', variant: c.variant ?? 'base', ...(c.cast ? { cast: true } : {}) });
   });
 
-  // liquids: flat, facing up (a liquid surface is level); open sky unless something is drawn over it
+  // liquids: flat, facing up (a liquid surface is level); open sky unless something is drawn over it. The depth channel
+  // holds the liquid's depth under the vertex (G1c: a binding may draw its shallows lighter; a material with no shallow
+  // colour never reads it): the shallowest of the model's liquid volumes that reach the vertex
+  const pools = model.volumes.filter((v) => v.kind === 'liquid');
   for (const c of liquids) {
     const P = c.positions, n = P.length / 3;
     inputVertices += n;
-    const nrm = new Float32Array(n * 3), sky = new Float32Array(n), lamp = new Float32Array(n * 3);
+    const nrm = new Float32Array(n * 3), sky = new Float32Array(n), lamp = new Float32Array(n * 3), deep = new Float32Array(n);
     for (let i = 0; i < n; i++) {
+      let dmin = Infinity;
+      for (const v of pools) if (P[i * 3] >= v.box.min[0] - 1e-3 && P[i * 3] <= v.box.max[0] + 1e-3 && P[i * 3 + 2] >= v.box.min[2] - 1e-3 && P[i * 3 + 2] <= v.box.max[2] + 1e-3 && Math.abs(P[i * 3 + 1] - v.box.max[1]) < 0.05) dmin = Math.min(dmin, v.box.max[1] - v.box.min[1]);
+      deep[i] = Number.isFinite(dmin) ? dmin : 0;
       nrm[i * 3 + 1] = 1;
       sky[i] = skyVisibility(field, P[i * 3], P[i * 3 + 1], P[i * 3 + 2], 0, 1, 0);
       for (const L of lamps) {
@@ -243,7 +251,7 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
       }
     }
     triangles += c.indices.length / 3; vertices += n;
-    chunks.push({ kind: 'liquid', liquid: c.liquid ?? 'water', cx: c.cx, cz: c.cz, positions: P, normals: nrm, indices: c.indices, sky, lamp, facet: new Float32Array(n), depth: new Float32Array(n), layer: 'world', variant: 'base' });
+    chunks.push({ kind: 'liquid', liquid: c.liquid ?? 'water', cx: c.cx, cz: c.cz, positions: P, normals: nrm, indices: c.indices, sky, lamp, facet: new Float32Array(n), depth: deep, layer: 'world', variant: 'base' });
   }
   const t3 = now();
   return { chunks, field, stats: { triangles, vertices, inputVertices, ms: { field: t1 - t0, normals: t3 - t2 - bakeMs, bake: bakeMs }, lamps: lamps.length, maxLampOverlap: maxOverlap } };

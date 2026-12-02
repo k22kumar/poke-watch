@@ -141,10 +141,12 @@ export function worldMaterial(m: RoleMaterial, P: PaintBlock, W: WorldLight, nor
   return mat;
 }
 
-/** a liquid's material: the same family, transparent, self-lit by its `emissive` share */
-export function liquidMaterial(colour: [number, number, number], emissive: number, opacity: number, r: Ramp, W: WorldLight): NodeMaterial {
+/** a liquid's material: the same family, transparent, self-lit by its `emissive` share. `shallow` (G1c): the colour
+ *  where the liquid is shallow, blended to `colour` by the vertex's baked liquid depth (render/world3d/mesh.ts) */
+export function liquidMaterial(colour: [number, number, number], emissive: number, opacity: number, r: Ramp, W: WorldLight, shallow?: { colour: [number, number, number]; depth: number }): NodeMaterial {
   const mat = new WorldNodeMaterial(() => new WorldLighting(r, W, [1, 1, 1]));
-  const c = vec3(...lin(colour));
+  const deep = vec3(...lin(colour));
+  const c: N = shallow ? mix(vec3(...lin(shallow.colour)), deep, clamp(attribute('aDepth', 'float').div(Math.max(0.05, shallow.depth)), 0, 1)) : deep;
   mat.colorNode = vec4(c, opacity);
   if (emissive > 0) (mat as N).emissiveNode = c.mul(emissive);
   mat.transparent = true; mat.depthWrite = false;

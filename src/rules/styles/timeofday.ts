@@ -79,7 +79,7 @@ export const sunSine = (hour: number) => dsin(((hour - 6) / 12) * Math.PI);
 /** `o.hour` and `o.share` anchor the keyframes at another fixed hour or key share (a map's `look`, the look sheet's
  *  sweep); the anchor is calibrated at that hour either way. `o.ambient` sets the ambient fill's share apart from the
  *  key's (else 1 − share), so an open top takes share + ambient */
-export function keysFor(b: BiomeBinding, o: { hour?: number; share?: number; ambient?: number } = {}): LightKey[] {
+export function keysFor(b: BiomeBinding, o: { hour?: number; share?: number; ambient?: number; teamAxis?: [number, number] } = {}): LightKey[] {
   const hor = hexRgb(b.sky.hor), zen = hexRgb(b.sky.zen), ground = hexRgb(b.roles.ground);
   const split = BINDING_SPLIT[b.id];
   const fixed = o.hour ?? FIXED_HOUR[b.light], share = o.share ?? split?.share ?? KEY_SHARE[b.light];
@@ -90,7 +90,11 @@ export function keysFor(b: BiomeBinding, o: { hour?: number; share?: number; amb
   const up = norm(mixc(zen, hor, 0.5)), side = norm(hor), down = norm(mulc(ground, 0.5));
   // a key share asked for alone (a look layer, the dev parameter) keeps the calibrated split, 1 − share
   const amb = o.ambient ?? (o.share !== undefined ? 1 - share : split?.ambient ?? 1 - share);
-  const open: Six = six((i) => mulc(i === 2 ? up : i === 3 ? down : side, amb * (i === 3 ? 0.5 : 1)));
+  // G1c: a designed binding may lean its side fill toward the key light's bearing at the fixed hour (ambientLean)
+  const lean = b.ambientLean, ax = o.teamAxis ?? [0, 1], kd = keyLightDir(fixed, ax), kl = dhypot(kd[0], kd[2]) || 1, fx = kd[0] / kl, fz = kd[2] / kl;
+  const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 0], [0, 0], [0, 1], [0, -1]];
+  const leanOf = (i: number) => (lean && i !== 2 && i !== 3 ? 1 + lean[0] * (DIRS[i][0] * fx + DIRS[i][1] * fz) + lean[1] * (DIRS[i][0] * -fz + DIRS[i][1] * fx) : 1);
+  const open: Six = six((i) => mulc(i === 2 ? up : i === 3 ? down : side, amb * (i === 3 ? 0.5 : 1) * leanOf(i)));
   const anchor: LightKey = {
     hour: fixed,
     sun: { colour: norm(b.world), intensity: share / s },
@@ -182,7 +186,7 @@ export function mapTime(b: BiomeBinding, stagings: [number, number][] = [], o: {
     const dx = stagings[1][0] - stagings[0][0], dz = stagings[1][1] - stagings[0][1], l = dhypot(dx, dz);
     if (l > 1e-6) axis = [dx / l, dz / l];
   }
-  return { keys: keysFor(b, o), hour: o.hour ?? FIXED_HOUR[b.light], teamAxis: axis };
+  return { keys: keysFor(b, { ...o, teamAxis: axis }), hour: o.hour ?? FIXED_HOUR[b.light], teamAxis: axis };
 }
 
 /** the dev URL parameter (D12): ?tod=<hour> (0 ≤ h < 24; '9:30' also reads), else the map's fixed hour */

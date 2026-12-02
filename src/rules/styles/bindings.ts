@@ -17,8 +17,13 @@ export type Hex = string;
  *  (MODEL_VERSION 3); the renderer still splits it out of adapter maps' trunk chunks (src/render/world3d/mesh.ts
  *  withEndgrain), which carry no endgrain of their own.
  *  G1b's dressing and cues (presentation only, never a model role): `blossom` (a ground-cover tuft's flower), `grass`
- *  (tall grass over a concealment volume), `plate` and `glyph` (a waiting station's ground plate and its icon) */
-export const RENDER_ROLES = ['blossom', 'grass', 'plate', 'glyph'] as const;
+ *  (tall grass over a concealment volume), `plate` and `glyph` (a waiting station's ground plate and its icon).
+ *  G1c's concept language (presentation only; drawn only by the concept builders, src/render/world3d/concept.ts): `moss`
+ *  (a cap or a lip on a rock or cliff top, bamboo stalks), `petal` (a daisy's petals), `worn` (bare ground where feet go:
+ *  a decal on walkable ground), `foam` (a shore's foam line, ripples, a waterfall's splash, clouds, snow), `fall` (a
+ *  waterfall's sheet and the stream it feeds, in the backdrop), `far` (a far mountain), `ruin` (ruined built stone, in
+ *  the backdrop) and `berry` (a berry tree's fruit) */
+export const RENDER_ROLES = ['blossom', 'grass', 'plate', 'glyph', 'moss', 'petal', 'worn', 'foam', 'fall', 'far', 'ruin', 'berry'] as const;
 export type RenderRole = (typeof RENDER_ROLES)[number];
 /** every role the world style shades */
 export type StyleRole = MaterialRole | RenderRole;
@@ -30,11 +35,26 @@ export const BLOSSOM: Hex = '#f0d070';
 export const PLATE_TONE: Hex = '#7d8590';
 export const GLYPH_TONE: Hex = '#34323a';
 
+/** the concept roles' colours on a transcribed binding (G1c: the concept builders may draw on any binding, as the
+ *  sheet's c-shape variant does on `meadow`); a designed binding sets its own */
+export const CONCEPT_TONES: Pick<Record<RenderRole, Hex>, 'moss' | 'petal' | 'worn' | 'foam' | 'fall' | 'far' | 'ruin' | 'berry'> = {
+  moss: '#7fae4a', petal: '#f8f6ea', worn: '#d9c08a', foam: '#eef4fc', fall: '#7fb6ea', far: '#93a0c0', ruin: '#b4b0a8', berry: '#d3462d',
+};
+
 export interface LiquidLook {
   colour: Hex;
   /** 0..1: self-lit share (lava, glowing water: today's `waterGlow`) */
   emissive: number;
+  /** G1c: the colour where the liquid is shallow, and the depth (m) at which it reaches `colour`; absent: one colour */
+  shallow?: { colour: Hex; depth: number };
 }
+
+/** Top treatments (docs/WORLDGEN3D.md Q23.3): what an exposed top of a role carries so it reads apart from its sides,
+ *  "chosen per biome and role, from a closed list that includes `none`". `moss` (G1c): a moss cap on a rock's top and
+ *  a moss lip over a stone ledge's edge, drawn by the concept builders. A treatment is a binding's choice because its
+ *  tone must clear mark 1 against that binding's stone (on `meadow`'s pale rock no green does) */
+export const TOP_TREATMENTS = ['none', 'moss'] as const;
+export type TopTreatment = (typeof TOP_TREATMENTS)[number];
 
 export interface BiomeBinding {
   id: string;
@@ -52,6 +72,13 @@ export interface BiomeBinding {
   vignette: { amount: number; colour: [number, number, number] };
   /** the anchor's light class: how the key light splits from the ambient fill at the map's fixed time */
   light: 'day' | 'night' | 'cave';
+  /** G1c, designed bindings: how much the side ambient leans. [toward, across]: a side facing the key light's bearing
+   *  takes 1 + toward of the side fill, one facing away 1 − toward, and the two sides across it 1 ± across, so facets at
+   *  different bearings take different tones (STYLE_NOTES 3: a face differs from its neighbour by which way it faces).
+   *  The up colour is untouched, so an open top still shows its base colour. Absent: every side takes the same fill */
+  ambientLean?: [number, number];
+  /** G1c: the top treatment of each role that has one (absent: `none`) */
+  topTreatment?: Partial<Record<MaterialRole, TopTreatment>>;
 }
 
 interface Src {
@@ -72,7 +99,7 @@ const bind = (id: string, s: Src): BiomeBinding => ({
     cover: s.cover, foliage: s.foliage, trunk: s.trunk, endgrain: ENDGRAIN,
     objective: s.path, hazard: s.soil,
   },
-  renderRoles: { blossom: BLOSSOM, grass: s.foliage, plate: PLATE_TONE, glyph: GLYPH_TONE },
+  renderRoles: { blossom: BLOSSOM, grass: s.foliage, plate: PLATE_TONE, glyph: GLYPH_TONE, ...CONCEPT_TONES },
   liquids: { water: { colour: s.water, emissive: s.glow ? 0.6 : 0 }, lava: LAVA },
   sky: { hor: s.hor, zen: s.zen, fogNear: s.fogNear, fogFar: s.fogFar, fog: s.fogK },
   world: s.world, actor: s.actor, vignette: { amount: s.vignette, colour: s.vignetteCol }, light: s.light,
@@ -91,7 +118,42 @@ export const BIOME_BINDINGS: Record<string, BiomeBinding> = {
   tropic: bind('tropic', { ground: '#58b04c', path: '#cfae72', soil: '#b08a5a', rock: '#d8d4c8', cliff: '#93805f', floor: '#e8c890', cover: '#b8b0a0', foliage: '#4ea83e', trunk: '#7a5838', water: '#27b6c4', glow: false, hor: '#d6efe0', zen: '#5fb4e6', fogNear: 28, fogFar: 125, fogK: 0.85, world: [1.02, 1.03, 0.98], actor: [1, 1, 1], vignette: 0, vignetteCol: [0, 0, 0], light: 'day' }),
 };
 
-export const bindingFor = (artKey: string): BiomeBinding => BIOME_BINDINGS[artKey] ?? BIOME_BINDINGS.meadow;
+/**
+ * Designed bindings (task G1c): art keys whose colours were chosen from frames, not transcribed from the tile tables, so
+ * they stand beside BIOME_BINDINGS (which holds one transcription per old art key, tests/styles.test.ts) and no tile map
+ * names one. `basin` is the 3D training range's concept look: every colour is read off the owner's concept art
+ * (docs/reference/range-concept; docs/looksheet/2026-12-02-concept/STYLE_NOTES.md "Colour") as the tone a lit, open top
+ * shows. Provisional until the owner picks from the concept sheet; the range still names `meadow` (src/rules/maps/range.ts)
+ * and reaches this binding by the dev parameter `art=basin`.
+ */
+export const DESIGNED_BINDINGS: Record<string, BiomeBinding> = {
+  basin: {
+    id: 'basin',
+    roles: {
+      // one mauve stone in three depths (the rock sheet's lit top, the scenes' ledges and their far cliffs)
+      rock: '#e3bdac', cliff: '#caa5a2', cover: '#d8b2aa', wall: '#c4a0a6', roof: '#cfaaa8', floor: '#ecd0bc', bed: '#c8b8a2',
+      // yellow-green grass, warm light dirt, and a redder, deeper earth for soft soil (the art's middle dirt tone): it
+      // reads apart from the grass, the paths and worn ground, and its top still reads apart from the stone beside it
+      ground: '#aecb38', path: '#efc080', soil: '#dc9462', objective: '#efc080', hazard: '#dc9462',
+      foliage: '#7dae2b', trunk: '#d0905a', endgrain: '#f3d9a4', trim: '#b98456',
+    },
+    renderRoles: {
+      // (the plate is a pale blue-grey here: G1b's slate sits inside the mauve stone's side tones)
+      blossom: '#f9c10e', grass: '#4f8f3a', plate: '#bccbe0', glyph: GLYPH_TONE,
+      moss: '#a3c43a', petal: '#fbfaf0', worn: '#f0cd92', foam: '#eef4fc', fall: '#9ad4f6', far: '#8d95c3', ruin: '#b9aeb8', berry: '#d3462d',
+    },
+    liquids: { water: { colour: '#1088ae', emissive: 0, shallow: { colour: '#19bcc0', depth: 1.6 } }, lava: LAVA },
+    // a clear blue sky with haze at the horizon; the haze, not white, is what far things fade to
+    sky: { hor: '#a4cffa', zen: '#267aee', fogNear: 70, fogFar: 240, fog: 0.5 },
+    world: [1, 0.86, 0.64], actor: [1.03, 1.01, 0.97], vignette: { amount: 0, colour: [0, 0, 0] }, light: 'day',
+    ambientLean: [0.24, 0.1],
+    topTreatment: { rock: 'moss', cliff: 'moss' },
+  },
+};
+
+export const bindingFor = (artKey: string): BiomeBinding => BIOME_BINDINGS[artKey] ?? DESIGNED_BINDINGS[artKey] ?? BIOME_BINDINGS.meadow;
+/** is `artKey` a binding's own key (a transcribed or a designed one)? */
+export const isArtKey = (artKey: string | null | undefined): artKey is string => !!artKey && (Object.prototype.hasOwnProperty.call(BIOME_BINDINGS, artKey) || Object.prototype.hasOwnProperty.call(DESIGNED_BINDINGS, artKey));
 
 /** '#rrggbb' → 0..1 sRGB */
 export const hexRgb = (h: Hex): [number, number, number] => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];

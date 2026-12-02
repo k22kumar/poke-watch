@@ -41,8 +41,18 @@ export interface RoleShading {
   ink: number;
 }
 
+/** The builders' shape language (task G1c): which set of render-side builders skins a generated map and which dressing
+ *  set `dress` places. `block` is G1b's (faceted blocks inside the proxy, tufts, a ring of trees): what ships. `concept`
+ *  follows the owner's concept art (src/rules/styles/concept.ts): reached by the dev parameter `shapes=concept` until
+ *  the owner picks from the concept sheet (docs/looksheet/2026-12-02-concept) */
+export const SHAPE_LANGUAGES = ['block', 'concept'] as const;
+export type ShapeLanguage = (typeof SHAPE_LANGUAGES)[number];
+export const isShapeLanguage = (s: string | null | undefined): s is ShapeLanguage => !!s && (SHAPE_LANGUAGES as readonly string[]).includes(s);
+
 /** the shape block (Q23): render-side geometry treatments. I2a reads only creaseAngle; the rest are G1b's builders' */
 export interface ShapeBlock {
+  /** which builders and which dressing set (G1c) */
+  language: ShapeLanguage;
   /** degrees: faces meeting at a sharper angle keep separate normals (normal mode `crease`) */
   creaseAngle: number;
   /** m: the chamfer width of kit pieces (G1b) */
@@ -51,7 +61,8 @@ export interface ShapeBlock {
   irregularity: number;
   /** m: the default minimum thickness of dressing and backdrop archetypes (Q23.7) */
   minThickness: number;
-  /** strokes per m² of painted accents (G1b, Q23.6) */
+  /** strokes per m² of painted accents (G1b, Q23.6). In the `concept` language it is the ceiling: a face takes this
+   *  density times the wear field's value there (src/rules/styles/concept.ts WEAR), so most faces take none */
   strokeDensity: number;
 }
 
@@ -137,13 +148,17 @@ export const STYLE_PROFILES: Record<ProfileId, StyleProfile> = {
       cover: flat(), foliage: flat(), trunk: flat(), endgrain: flat(),
       objective: flat(), hazard: flat(),
     },
-    renderRoles: { blossom: flat(), grass: flat(), plate: flat(), glyph: flat({ ink: 0 }) },
+    renderRoles: {
+      blossom: flat(), grass: flat(), plate: flat(), glyph: flat({ ink: 0 }),
+      // G1c's concept roles: flat like the rest; thin and far things take no ink (a line round a petal or a cloud is noise)
+      moss: flat(), petal: flat({ ink: 0 }), worn: flat({ ink: 0 }), foam: flat({ ink: 0 }), fall: flat({ ink: 0 }), far: flat({ ink: 0 }), ruin: flat(), berry: flat({ ink: 0 }),
+    },
     liquid: { ramp: { bands: 0, soft: 0 }, opacity: 0.78, flow: 0 },
     // G1b's builders read chamfer, irregularity, minimum thickness and stroke density (generated maps only; the tile
     // adapter's boxes are drawn as the model's chunks). Neutral values, provisional until the owner picks from the shape
     // sheet (docs/looksheet/2026-12-01-shape): a 5 cm chamfer on exposed kit edges (the kit tolerance), half the
     // archetypes' envelope used by their facets, no strokes
-    shape: { creaseAngle: 30, chamfer: 0.05, irregularity: 0.5, minThickness: 0.1, strokeDensity: 0 },
+    shape: { language: 'block', creaseAngle: 30, chamfer: 0.05, irregularity: 0.5, minThickness: 0.1, strokeDensity: 0 },
     // the owner's look-sheet pick (2026-11-27, docs/looksheet p1i1): the facet tone locked to orientation (+0.06 tops,
     // −0.06 sides, Q23.3) and the moderate set: vertical gradient 0.25, edge light 0.12, strata 0.08 on steep faces
     paint: { facetTone: 0.06, facetMode: 'oriented', verticalGradient: 0.25, edgeLight: 0.12, strata: 0.08, strataSpacing: 0.5 },

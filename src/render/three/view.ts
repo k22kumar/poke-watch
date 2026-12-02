@@ -49,7 +49,7 @@ export const createThreeView: CreateThreeView = async (host) => {
   const T: Record<string, number> = { start: performance.now() };
   const B = await createBackend(host.canvas, backendPick(P0.get('backend')), perf);
   const R = B.renderer;
-  const shadows = P0.get('shadow') !== '0';
+  const shadows = P0.get('shadow') !== '0', canopyShadows = P0.get('canopyshadow') !== '0';
   R.shadowMap.enabled = shadows; R.shadowMap.type = PCFShadowMap;
   R.setClearColor(0x000000, 0);
   T.renderer = performance.now();
@@ -131,7 +131,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     const GS = builders;
     built = buildWorld(w.model, {
       normalMode: (r) => S.roles[r].normal, creaseAngle: S.creaseAngle, lamps: P0.get('lamps') === '0' ? [] : w.lamps,
-      ...(P ? { skins: P.skins, parts: (f: TopField) => presentationParts(w.model, P, S.shape, f, GS) } : {}),
+      ...(P ? { skins: P.skins, parts: (f: TopField) => presentationParts(w.model, P, S.shape, f, GS, S.topTreatment) } : {}),
     });
     const byRole = new Map<string, NodeMaterial>();
     const normalsNeeded = S.passes.some((id) => PASS_NEEDS[id].normals);
@@ -150,20 +150,23 @@ export const createThreeView: CreateThreeView = async (host) => {
       if (!mat) {
         if (c.kind === 'liquid') {
           const L = S.liquids[c.liquid!] ?? S.liquids.water;
-          mat = liquidMaterial(hexToRgb(L.colour), L.emissive, S.liquid.opacity, S.liquid.ramp, W);
+          mat = liquidMaterial(hexToRgb(L.colour), L.emissive, S.liquid.opacity, S.liquid.ramp, W, L.shallow ? { colour: hexToRgb(L.shallow.colour), depth: L.shallow.depth } : undefined);
         } else {
           const R0 = S.roles[c.role!], R = c.variant === 'base' ? R0 : { ...R0, base: variantColour(R0.base, c.variant) };
           // props and dressing dissolve between the lens and the Pokémon (F97, D16)
           const lens = LENS_PASSES.has(c.role!) || c.layer === 'dressing' ? LD : undefined;
           mat = worldMaterial(R, S.paint, W, normalsNeeded, lens, gen);
-          // strokes lie on their face's plane: drawn over it by a depth offset, never lifted off it (G1b)
+          // strokes lie on their face's plane: drawn over it by a depth offset, never lifted off it (G1b); so do
+          // decals (G1c: a moss cap, worn ground, a foam line), under any stroke on the same face
           if (c.variant === 'stroke') { mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -4; }
+          if (c.variant === 'decal') { mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -2; }
         }
         byRole.set(id, mat); mats.push(mat);
       }
       const mesh = new Mesh(g, mat);
-      // the world casts shadows; dressing and cues only receive them; the backdrop neither (Q17.8)
-      mesh.castShadow = c.kind !== 'liquid' && c.layer === 'world'; mesh.receiveShadow = c.layer !== 'backdrop';
+      // the world casts shadows; dressing and cues only receive them; the backdrop neither (Q17.8). G1c: a part marked
+      // `cast` (a tree's canopy in the concept language) casts too, unless ?canopyshadow=0; a decal casts nothing
+      mesh.castShadow = c.kind !== 'liquid' && c.variant !== 'decal' && (c.layer === 'world' || (!!c.cast && canopyShadows)); mesh.receiveShadow = c.layer !== 'backdrop';
       scene.add(mesh); worldMeshes.push(mesh);
     }
     CU.light.set(...S.actor);
@@ -372,7 +375,8 @@ export const createThreeView: CreateThreeView = async (host) => {
     calls: st.calls, triangles: st.tris, creaturesDrawn: drawn, world: built?.stats ?? null, bench: benchStats,
     // G1b: the map's source and its presentation (generated maps): the builders' triangles, by layer, the shape block
     mesh: built && builders?.used.size ? {
-      source: worldSource, front: true, builders: Object.fromEntries(builders.used), shape: style?.shape,
+      source: worldSource, front: true, builders: Object.fromEntries(builders.used), shape: style?.shape, language: style?.shape.language,
+      casters: built.chunks.filter((c) => c.cast).reduce((n, c) => n + c.indices.length / 3, 0), materials: mats.length,
       layers: built.chunks.reduce<Record<string, number>>((a, c) => ({ ...a, [c.layer]: (a[c.layer] ?? 0) + c.indices.length / 3 }), {}),
       strokes: built.chunks.filter((c) => c.variant === 'stroke').reduce((n, c) => n + c.indices.length / 3, 0),
       muted: built.chunks.filter((c) => c.variant === 'muted').reduce((n, c) => n + c.indices.length / 3, 0),

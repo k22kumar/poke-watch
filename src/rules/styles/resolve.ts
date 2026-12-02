@@ -3,10 +3,11 @@
 // The `look` and overlay layers have no producer yet (a recipe's look section is G1a's, overlays are Q14g's); their
 // shape here is what they may override, so they plug in without a change to the renderer.
 import { MATERIAL_ROLES, type MaterialRole } from '../materialroles';
-import { RENDER_ROLES, bindingFor, hexRgb, type BiomeBinding, type LiquidLook, type StyleRole } from './bindings';
+import { RENDER_ROLES, bindingFor, hexRgb, type BiomeBinding, type LiquidLook, type StyleRole, type TopTreatment } from './bindings';
 import { POST_PASS_IDS, type PostPassId } from './passes';
-import { STYLE_PROFILES, type BloomParams, type InkParams, type PaintBlock, type ProfileId, type RoleShading, type ShapeBlock, type StyleProfile } from './profiles';
+import { STYLE_PROFILES, isShapeLanguage, type BloomParams, type InkParams, type PaintBlock, type ProfileId, type RoleShading, type ShapeBlock, type StyleProfile } from './profiles';
 import { mapTime, type LightKey, type MapTime } from './timeofday';
+import { BINDING_LOOKS } from './looks';
 
 /** a role's resolved material: the profile's shading plus the binding's colour */
 export interface RoleMaterial extends RoleShading {
@@ -30,8 +31,11 @@ export interface LookLayer {
   ambientShare?: number;
   /** grading on every keyframe */
   grade?: Partial<LightKey['grade']>;
-  /** the shape block's builder numbers (G1b: chamfer, irregularity, strokes; the shape sheet's variants) */
+  /** the shape block's builder numbers (G1b: chamfer, irregularity, strokes; the shape sheet's variants) and its
+   *  language (G1c) */
   shape?: Partial<ShapeBlock>;
+  /** the liquids' opacity and flow (the owner's 0.78 and 0 are the profile's; G1c's sheet shows the art's water) */
+  liquid?: Partial<Pick<StyleProfile['liquid'], 'opacity' | 'flow'>>;
 }
 
 export interface ResolvedStyle {
@@ -44,6 +48,8 @@ export interface ResolvedStyle {
   creaseAngle: number;
   /** the shape block the render-side builders read (G1b), after the layers */
   shape: ShapeBlock;
+  /** the binding's top treatments by role (Q23.3; G1c), `none` where it names none */
+  topTreatment: Partial<Record<MaterialRole, TopTreatment>>;
   /** the built pass list: the profile's, minus passes at zero weight (Q23) */
   passes: PostPassId[];
   ink: InkParams;
@@ -62,7 +68,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 export const passWeight = (id: PostPassId, s: { ink: InkParams; bloom: BloomParams; paint: PaintBlock }) => (id === 'ink' ? Math.max(s.ink.weight, s.paint.edgeLight) : s.bloom.strength);
 
 export function resolve(profileId: ProfileId, artKey: string, opts: { look?: LookLayer; overlay?: LookLayer; stagings?: [number, number][] } = {}): ResolvedStyle {
-  const P = STYLE_PROFILES[profileId], B = bindingFor(artKey), layers = [opts.look, opts.overlay].filter((l): l is LookLayer => !!l);
+  // a designed binding's own look layer (G1c, looks.ts) sits between the binding and the map's look
+  const P = STYLE_PROFILES[profileId], B = bindingFor(artKey), layers = [BINDING_LOOKS[B.id], opts.look, opts.overlay].filter((l): l is LookLayer => !!l);
   const log: string[] = [];
   const C = P.constraints;
   const guard = (field: string, v: number, lo: number, hi: number) => { const c = clamp(v, lo, hi); if (c !== v) log.push(`${field}: ${v} → ${c}`); return c; };
@@ -105,5 +112,9 @@ export function resolve(profileId: ProfileId, artKey: string, opts: { look?: Loo
   shape.chamfer = guard('shape.chamfer', shape.chamfer, 0, 0.05);
   shape.irregularity = guard('shape.irregularity', shape.irregularity, 0, 1);
   shape.strokeDensity = guard('shape.strokeDensity', shape.strokeDensity, 0, 8);
-  return { profile: profileId, binding: B.id, roles, liquids: B.liquids, liquid: P.liquid, paint, creaseAngle: P.shape.creaseAngle, shape, passes, ink, bloom, time, vignette: B.vignette, actor: B.actor, log };
+  if (!isShapeLanguage(shape.language)) { log.push(`shape.language: ${String(shape.language)} → ${P.shape.language}`); shape.language = P.shape.language; }
+  let liquid = P.liquid;
+  for (const L of layers) if (L.liquid) liquid = { ...liquid, ...L.liquid };
+  if (liquid !== P.liquid) liquid = { ...liquid, opacity: guard('liquid.opacity', liquid.opacity, 0.2, 1) };
+  return { profile: profileId, binding: B.id, roles, liquids: B.liquids, liquid, paint, creaseAngle: P.shape.creaseAngle, shape, topTreatment: B.topTreatment ?? {}, passes, ink, bloom, time, vignette: B.vignette, actor: B.actor, log };
 }

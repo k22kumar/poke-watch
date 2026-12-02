@@ -5,13 +5,17 @@
 //             camera with each species (Tynamo, the lowest eye; Charmander; Hariyama), plus the plants beyond the near
 //             fade from Tynamo's eye
 //   shape     the shape sheet's frames: one pose per variant of the shape block (dev parameters chamfer, irr, strokes)
-// usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape> [--backend webgpu|webgl] [--query 'k=v&…'] [filter]
+//   concept   the concept sheet's frames (task G1c, docs/looksheet/2026-12-02-concept): four variants over six poses with
+//             Charmander, d-concept also with Tynamo and Hariyama, and each named variable with and without
+//   pose      one frame from anywhere: --at x,z --look x,z [--species id] [--name file], with --query's parameters
+// usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape|concept|pose> [--backend webgpu|webgl] [--query 'k=v&…'] [filter]
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[1] : d);
 const backend = opt('--backend', 'webgpu'), extra = opt('--query', '');
+const poseAt = opt('--at', ''), poseLook = opt('--look', ''), poseSpecies = opt('--species', 'charmander'), poseName = opt('--name', 'pose');
 const [file, out, what = 'probe', filter] = argv;
 mkdirSync(out, { recursive: true });
 
@@ -38,6 +42,24 @@ const SHAPES = [
   { id: 'd-bold-strokes', q: 'chamfer=0.05&irr=1&strokes=1.5' },
 ];
 const SHAPE_POSES = [STATIONS[2], STATIONS[3], STATIONS[11]];
+// the concept sheet (G1c): G1b's three poses, the pond, the spawn looking at the firing field, and a view toward the
+// backdrop (the east cliffs and the waterfall, over the play edge)
+const BACKDROP_POSE = { id: 'backdrop', at: [-30, 42], look: [-78, 42] };
+const CONCEPT_POSES = [STATIONS[2], STATIONS[3], STATIONS[11], STATIONS[5], STATIONS[0], BACKDROP_POSE];
+const CONCEPT = [
+  { id: 'a-today', q: '' },
+  { id: 'b-colour', q: 'art=basin' },
+  { id: 'c-shape', q: 'shapes=concept&irr=1&strokes=0.55' },
+  { id: 'd-concept', q: 'look=concept' },
+];
+// named variables, each on d-concept: the frame with the variable moved (the d-concept frame of the same pose is its pair)
+const CONCEPT_VARS = [
+  { id: 'no-ink', q: 'look=concept&ink=0', pose: STATIONS[2] },
+  { id: 'art-water', q: 'look=concept&wopacity=0.62', pose: STATIONS[5] },
+  { id: 'no-worn', q: 'look=concept&worn=0', pose: STATIONS[0] },
+  { id: 'key-072', q: 'look=concept&key=0.72', pose: STATIONS[0] },
+  { id: 'no-canopy-shadow', q: 'look=concept&canopyshadow=0', pose: { id: 'tree', at: [-41, 44], look: [-44, 50] } },
+];
 
 const b = await chromium.launch({ headless: false, args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
 const rows = [];
@@ -105,6 +127,43 @@ if (what === 'probe') {
     const r = await report(p);
     rows.push({ id: v.id, query: v.q, mesh: r.mesh, logs });
     console.log(`${v.id}: ${JSON.stringify(r.mesh?.builders ?? {})}`);
+    await p.close();
+  }
+}
+else if (what === 'pose') {
+  const { p, logs } = await open(poseSpecies, '');
+  await pose(p, { at: poseAt.split(',').map(Number), look: poseLook.split(',').map(Number) });
+  await p.waitForTimeout(450);
+  await p.screenshot({ path: `${out}/${poseName}.jpg`, type: 'jpeg', quality: 82 });
+  const fade = await p.evaluate(() => { const b = window.pokewatch.renderer.subjectBox?.(); return b ? { dissolve: b.dissolve, depth: b.depth } : null; });
+  console.log(`${poseName}: subject ${JSON.stringify(fade)}`);
+  rows.push({ id: poseName, fade, logs });
+  await p.close();
+}
+else if (what === 'concept') {
+  // (the wait lets a station message from the pose before fade out)
+  const shoot = async (p, s, name) => { await pose(p, s); await p.waitForTimeout(450); await p.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 82 }); };
+  for (const v of CONCEPT) {
+    if (filter && !v.id.includes(filter) && !filter.startsWith('pose:')) continue;
+    for (const sp of v.id === 'd-concept' ? SPECIES : ['charmander']) {
+      const { p, logs } = await open(sp, v.q);
+      for (const s of CONCEPT_POSES) { if (filter?.startsWith('pose:') && !s.id.includes(filter.slice(5))) continue; await shoot(p, s, `${v.id}-${s.id}${sp === 'charmander' ? '' : '-' + sp}`); }
+      if (sp === 'charmander') {
+        // the tree, for the canopy and its shadow (d-concept's pair for the no-canopy-shadow frame)
+        if (v.id === 'd-concept' && !filter?.startsWith('pose:')) await shoot(p, CONCEPT_VARS[4].pose, 'd-concept-tree');
+        const r = await report(p);
+        rows.push({ id: v.id, query: v.q, mesh: r.mesh, world: r.world, calls: r.calls, triangles: r.triangles, boot: r.boot, logs });
+        console.log(`${v.id}: ${r.calls} calls, ${r.triangles} triangles, layers ${JSON.stringify(r.mesh?.layers ?? {})}`);
+        if (logs.length) console.log('  console: ' + logs.slice(0, 6).join(' | '));
+      }
+      await p.close();
+    }
+  }
+  if (!filter || filter === 'vars') for (const v of CONCEPT_VARS) {
+    const { p, logs } = await open('charmander', v.q);
+    await shoot(p, v.pose, `d-concept-${v.id}-${v.pose.id}`);
+    rows.push({ id: `d-concept-${v.id}`, query: v.q, logs });
+    console.log(`d-concept-${v.id}`);
     await p.close();
   }
 }

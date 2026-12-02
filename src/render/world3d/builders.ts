@@ -15,27 +15,32 @@
 import type { MaterialRole } from '../../rules/materialroles';
 import { archetypeOf } from '../../rules/archetypes';
 import { ARCHETYPE_BUILDER, CANOPY, KIT_BUILDER, KIT_TOLERANCE, PLATE, STAIR_RISE, TALL_GRASS, type BuilderId } from '../../rules/styles/builders';
-import type { StyleRole } from '../../rules/styles/bindings';
+import type { StyleRole, TopTreatment } from '../../rules/styles/bindings';
 import type { ShapeBlock } from '../../rules/styles/profiles';
 import type { CueId } from '../../rules/stationcues';
 import type { DressInstance } from '../../world/gen/dress';
 import type { Skin } from '../../world/presentation';
 import { GLYPHS } from './glyphs';
+import { CONCEPT_ARCHETYPE_BUILDER, CONCEPT_KIT_BUILDER } from '../../rules/styles/builders';
+import { conceptDressing, conceptSkin } from './concept';
 import { boxSolid, cut, envelopeCut, norm, shapeRng, type Box3, type Face, type V3 } from './solid';
 import type { TopField } from './topfield';
 
 /** what a part is drawn as: the world (casts shadows), dressing and cues (receive only), the backdrop (no shadows) */
 export type Layer = 'world' | 'dressing' | 'backdrop' | 'cue';
-/** a material variant of a role: its own colour, desaturated for a waiting station's surfaces, darkened for strokes */
-export type Variant = 'base' | 'muted' | 'stroke';
+/** a material variant of a role: its own colour, desaturated for a waiting station's surfaces, darkened for strokes;
+ *  `decal` (G1c) is the role's own colour drawn on the face under it with a depth offset, as a stroke is (a moss cap, worn
+ *  ground, a foam line) */
+export type Variant = 'base' | 'muted' | 'stroke' | 'decal';
 
-export interface Part { role: StyleRole; layer: Layer; variant: Variant; pos: number[]; idx: number[] }
+/** `cast` (G1c): a part outside the world layer that casts shadows all the same (a tree's canopy) */
+export interface Part { role: StyleRole; layer: Layer; variant: Variant; pos: number[]; idx: number[]; cast?: boolean }
 
 /** a role's base colour (0..1 sRGB) in a variant: a waiting station's surfaces 40 % desaturated and lifted a little
  *  (the owner's "restrained, desaturated colours", answer 2; no stronger, or soil and ground collapse into one grey and
  *  the affordance groups stop reading apart: scripts/rangelint.ts), strokes darker than the face they sit on; provisional */
 export function variantColour(c: [number, number, number], v: Variant): [number, number, number] {
-  if (v === 'base') return c;
+  if (v === 'base' || v === 'decal') return c;
   const l = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
   if (v === 'muted') return c.map((x) => (x + (l - x) * 0.4) * 0.94 + 0.06) as [number, number, number];
   return c.map((x) => x * 0.62) as [number, number, number];
@@ -47,11 +52,16 @@ export class GeoSink {
   /** builders that ran, by id, and the triangles each wrote */
   readonly used = new Map<BuilderId, number>();
   tris = 0;
-  part(role: StyleRole, layer: Layer, variant: Variant = 'base'): Part {
-    const k = `${role}|${layer}|${variant}`;
+  part(role: StyleRole, layer: Layer, variant: Variant = 'base', cast = false): Part {
+    const k = `${role}|${layer}|${variant}${cast ? '|cast' : ''}`;
     let p = this.parts.get(k);
-    if (!p) this.parts.set(k, (p = { role, layer, variant, pos: [], idx: [] }));
+    if (!p) this.parts.set(k, (p = cast ? { role, layer, variant, pos: [], idx: [], cast } : { role, layer, variant, pos: [], idx: [] }));
     return p;
+  }
+  /** a thin face seen from both sides (a leaf, a blade, a petal): the face and its reverse */
+  both(p: Part, pts: V3[], n: V3) {
+    this.face(p, { n, pts });
+    this.face(p, { n: [-n[0], -n[1], -n[2]], pts });
   }
   /** a convex face, fanned, wound to face its normal (Newell's normal decides the order) */
   face(p: Part, f: Face) {
@@ -79,16 +89,20 @@ export interface BuildCtx {
   field: TopField;
   /** the spaces whose surfaces are muted (a waiting station's own space) */
   muted: ReadonlySet<string>;
+  /** G1c: the wear field at a point (src/rules/styles/concept.ts wearAt over the map's markers); absent: no wear */
+  wear?: (x: number, z: number) => number;
+  /** G1c: the binding's top treatments by role (Q23.3; ResolvedStyle.topTreatment); absent: none */
+  topTreatment?: Partial<Record<string, TopTreatment>>;
 }
 
-const UP: V3 = [0, 1, 0];
-const isTop = (n: V3) => n[1] > 0.5;
+export const UP: V3 = [0, 1, 0];
+export const isTop = (n: V3) => n[1] > 0.5;
 
 /** a solid's faces into the sink: tops in `top`, the rest in `side`, the hidden underside dropped unless `under` */
-function emitSolid(G: GeoSink, faces: Face[], top: StyleRole, side: StyleRole, layer: Layer, variant: Variant, under = false) {
+export function emitSolid(G: GeoSink, faces: Face[], top: StyleRole, side: StyleRole, layer: Layer, variant: Variant, under = false, cast = false) {
   for (const f of faces) {
     if (!under && f.n[1] < -0.9) continue;
-    G.face(G.part(isTop(f.n) ? top : side, layer, variant), f);
+    G.face(G.part(isTop(f.n) ? top : side, layer, variant, cast), f);
   }
 }
 
@@ -156,9 +170,9 @@ function exposed(F: TopField, s: Skin, dir: V3): boolean {
   return pts.every(([x, z]) => { const h = F.at(x, z); return !Number.isFinite(h) || h < y1 - 0.1; });
 }
 
-const SIDES: V3[] = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+export const SIDES: V3[] = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
 
-function kitBox(G: GeoSink, s: Skin, C: BuildCtx) {
+export function kitBox(G: GeoSink, s: Skin, C: BuildCtx) {
   const variant: Variant = C.muted.has(s.space) ? 'muted' : 'base';
   const y0 = s.under ? s.min[1] : s.base;
   let faces = boxSolid({ min: [s.min[0], y0, s.min[2]], max: [s.max[0], s.max[1], s.max[2]] });
@@ -243,7 +257,7 @@ function startOf(s: Skin, grown: Box3): Face[] {
   return boxSolid({ min: [grown.min[0], grown.min[1], grown.min[2]], max: [grown.max[0], s.max[1], grown.max[2]] });
 }
 
-const jitter = (rnd: () => number, v: V3, a: number): V3 => norm([v[0] + (rnd() - 0.5) * a, v[1] + (rnd() - 0.5) * a, v[2] + (rnd() - 0.5) * a]);
+export const jitter = (rnd: () => number, v: V3, a: number): V3 => norm([v[0] + (rnd() - 0.5) * a, v[1] + (rnd() - 0.5) * a, v[2] + (rnd() - 0.5) * a]);
 
 /** a faceted rock (owner's answer 1): broad bevels on the vertical corners, some top edges and top corners, slightly
  *  tilted sides and top; every cut between the grown and the shrunk proxy */
@@ -287,7 +301,7 @@ function facet(G: GeoSink, s: Skin, C: BuildCtx, which: 'rock' | 'wood' | 'hedge
 }
 
 /** a faceted blob in a box: every corner and some edges cut, for canopies and backdrop crowns */
-function blob(box: Box3, rnd: () => number, depth: number): Face[] {
+export function blob(box: Box3, rnd: () => number, depth: number): Face[] {
   const c: V3 = [(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2];
   const inner: Box3 = { min: box.min.map((v, i) => c[i] + (v - c[i]) * 0.45) as V3, max: box.max.map((v, i) => c[i] + (v - c[i]) * 0.45) as V3 };
   let F = boxSolid(box);
@@ -334,11 +348,14 @@ function pillar(G: GeoSink, s: Skin, C: BuildCtx) {
   emitSolid(G, F, s.top, s.side, 'world', variant);
 }
 
-/** skin one piece by its registry entry */
+/** skin one piece by its registry entry, in the shape block's language (G1c: `concept` takes its own mappings, and a
+ *  builder both languages share runs from here) */
 export function buildSkin(G: GeoSink, s: Skin, C: BuildCtx): BuilderId {
-  const id: BuilderId = s.kind === 'archetype' ? ARCHETYPE_BUILDER[s.archetype!] : KIT_BUILDER[s.kind];
+  const concept = C.shape.language === 'concept';
+  const id: BuilderId = s.kind === 'archetype' ? (concept ? CONCEPT_ARCHETYPE_BUILDER : ARCHETYPE_BUILDER)[s.archetype!] : (concept ? CONCEPT_KIT_BUILDER : KIT_BUILDER)[s.kind];
   if (!id) throw new Error(`builders: no builder for ${s.kind} ${s.archetype ?? ''}`);
   const t0 = G.tris;
+  if (concept && conceptSkin(G, s, C, id)) { G.count(id, t0); return id; }
   const f = IMPL[id];
   if (!f) throw new Error(`builders: '${id}' does not skin pieces`);
   f(G, s, C);
@@ -393,6 +410,9 @@ function backdropTree(G: GeoSink, d: DressInstance) {
 
 export function buildDressing(G: GeoSink, d: DressInstance, C: BuildCtx, backdrop: boolean): BuilderId {
   const t0 = G.tris;
+  // G1c: a concept dressing archetype is written under its builder's own id (src/world/gen/dress.ts)
+  const cid = conceptDressing(G, d, C, backdrop);
+  if (cid) { G.count(cid, t0); return cid; }
   if (backdrop) { backdropTree(G, d); G.count('backdrop-tree', t0); return 'backdrop-tree'; }
   tuft(G, d, C); G.count('tuft', t0); return 'tuft';
 }
