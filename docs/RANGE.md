@@ -21,7 +21,8 @@ Map id `range`, the meadow's palette. An open firing field north of the spawn wh
 ## The 3D range (`src/rules/maps/range.ts`, task G1a)
 
 The range the cutover ships (D9), as authored space IR (docs/WORLDGEN3D.md Q22): map id `range`, 128 × 128 m, played
-with `rules.world.source = 'mesh'` on the 3D stack (both flags; headless until G1b wires the page, ROADMAP F147). Its
+with `rules.world.source = 'mesh'` on the 3D stack (both flags). The page opens it with `?mesh=range` (G1b: physics, the
+navmesh and the three.js scene come on with it; docs/RENDER3D.md "The 3D range (G1b)"). Its
 replay baseline is X1a's. The familiar areas keep today's places (owner, G1a answer 1): the spawn at (0, 10), the firing
 field and the targets north of it, the terrace (2.00 m) and its stairs to the west, the jump block (1.45 m) to the east,
 four cover rocks (1.45 m: answer 3), the pond south-east (now three tiers), the tall grass west of the spawn, the three
@@ -35,7 +36,10 @@ throwables beside the spawn. The new stations stand round them, each a named sta
 | east: water | underwater-passage (a submerged passage and an air pocket; waits for dive) |
 | south: hazards and the future abilities, off the practice route (answer 2) | breakables (a stump, a log, a tree), timed-hazard, lethal-edge (a railed pit with a kill volume), feature, spawn-barrier, item, sandbox, soft-soil, burrow-exit, climb, flight-course, flight-perch, cave (each but the lethal edge waits for its task) |
 
-A station that waits names its task in its record (`waits`); G1b draws the "not active yet" cue from it. The walk from
+A station that waits names its task in its record (`waits`) and what it is presented as waiting for (`cue`,
+src/rules/stationcues.ts; G1b, the owner's answer 2): a low ground plate with the ability's icon and a hatched rim, its
+own space muted, and a message at the top of the screen when a player comes within 4 m: the station's name, "not active
+yet", and why. When the ability lands, its cue joins `CUES_LIVE` and the station turns active. The walk from
 the spawn takes 0.5–15.0 s for a Medium body (docs/tasks/G1a.md). `range-slice` is the owner's first checkpoint, a 96 ×
 80 m piece of the core.
 

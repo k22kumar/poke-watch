@@ -2082,6 +2082,31 @@ In short, against the decisions above:
 - **Q22.** The 3D range is `range` in `src/rules/maps/range.ts`: the familiar core in its places and 37 stations in all
   (docs/RANGE.md "The 3D range").
 
+## What G1b built and settled (2026-12-01)
+
+G1b's record is docs/tasks/G1b.md (the owner's answers 1–3 of 2026-12-01, decided without asking, the measurements);
+the renderer side is docs/RENDER3D.md "The 3D range (G1b)".
+
+- **Q23 "Open items": the kit-piece list.** The owner's answer 3: "Keep the placed-piece presentation data separate from
+  the authoritative gameplay map definition." `emit` writes a skin list beside the model (`Emitted.skins`,
+  src/world/presentation.ts): one record per box and ramp piece with its kind, space, archetype, quarter turn, box,
+  roles and the render-chunk triangles it wrote. With `dress`'s output and the stations' presentation states it forms
+  the presentation record, versioned on its own (`PRESENTATION_VERSION` 1). No `MODEL_VERSION` or `WORLD_VERSION`
+  change; the goldens did not move (`range` 6170447a390f2134, `range-slice` c2dcd2c4864ab720). G2a's generated maps get
+  their skins from the same `emit`.
+- **Q15.7, Q15.8.** The rocks keep their box proxy (the owner's answer 1, read as option A: faceted forms inside the
+  box's 10 cm envelope). Every archetype visual is a convex solid cut between the grown and the shrunk proxy, so it
+  fills the one and stays inside the other by construction; the phantom-cover lint confirms it per piece at every shape
+  variant. A grate (the rail) is drawn open by kind and is not compared. The tree's canopy is dressing above
+  everything's clear height.
+- **Q14.1, Q23 "Registries".** The builders' ids and mappings are src/rules/styles/builders.ts; the implementations a
+  `Record` in src/render/world3d/builders.ts.
+- **Q16.7, Q18.6, Q23.3.** The range's readability lints run headless (class F): tops against sides, the affordance
+  groups, roster camouflage, phantom cover and phantom concealment (scripts/lib/rangelint.ts, gated in
+  tests/rangelint.test.ts). One known pair: the meadow binding's soil against its path and floor (ROADMAP F151).
+- **Q17.8.** Halo emitters bake into the lamp channel; mist, steam and shaft are not drawn yet (no map writes one,
+  F152).
+
 ## Open items
 
 **Decisions still the owner's.**
@@ -2173,6 +2198,7 @@ In short, against the decisions above:
 - The camera probe per size class in a 3.70 m space (Q7b, hosted on the range: Q22a).
 - The generation-time baseline per recipe; the Q20 targets are targets until then.
 - Where the kit-piece list for the render-side skins travels (Q23): G1 settles it with the first mesh builders.
+  *(Answered by the owner, G1b, 2026-12-01: beside the model, as presentation data that is never hashed; below.)*
 - *(D13 and D14, 2026-11-25.)* G1a takes the measurements above that need no renderer, and pins the 1.20 m narrow
   clear-width rung with a test (Q7). The kit-piece list is G1b's.
 
