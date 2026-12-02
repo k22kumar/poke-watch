@@ -4,8 +4,8 @@ The investigation and design proposal of task G0b (docs/tasks/G0b.md; ROADMAP D2
 the owner's review before any foundational change is built. It changes no decision, contract, version, golden or test:
 every restriction in docs/WORLDGEN3D.md stands until the owner's review rules otherwise (D25).
 
-Written 2026-12-02 on `main` `89df470`. The measurements ran on the spike branch `spike/g0b-shapes` (pushed, never
-merged) on the reference machine (Apple M3 Max, Node 24). Each one names its command; the raw output is in
+Written 2026-12-02 on `main` `89df470`. The measurements ran on the spike branch `spike/g0b-shapes` (pushed at `4997c50`,
+never merged) on the reference machine (Apple M3 Max, Node 24). Each one names its command; the raw output is in
 `docs/g0b/` on the spike branch.
 
 ## Contents
@@ -37,7 +37,7 @@ merged) on the reference machine (Apple M3 Max, Node 24). Each one names its com
   rocks as boxes (1.274 against 1.223 ms; the gate is 2 ms); the navmesh never routed a group through a gap its body
   could not take (0 of 198 gaps); enemies clipped 0.000 m (the limit is 0.06 m); every map gave the same fingerprint in
   Node and Chromium. The yard is playable at `?mesh=shapeyard` on the spike build.
-- **Seven questions** for the owner close the document (part 9); three are costly to undo and go to a grilling.
+- **Seven questions** for the owner close the document (part 9); four are costly to undo and go to a grilling.
 
 ## 1. The use cases
 
@@ -98,11 +98,11 @@ case is sorted here.
 
 Two implementation details found while building the spike also need a ruling, because they are where an irregular shape
 first breaks today's code:
-- **Floor occupancy (F160).** `emit` keeps the navmesh out from under a box by subtracting the box's rectangle from the floor's
+- **Floor occupancy (F166).** `emit` keeps the navmesh out from under a box by subtracting the box's rectangle from the floor's
   walkable face (src/world/gen/emit.ts `topOf`). Recast fills no solid, so a floor under any other shape stays walkable
   navmesh to a body shorter than the shape. The spike marks the inside of every closed convex part as not walkable in
   the navmesh build (src/nav/build.ts on the spike); "Measurements" has its cost.
-- **The camera's props (F159).** The lens passes props (`cover`, `foliage`, `trunk`) only when they are boxes
+- **The camera's props (F165).** The lens passes props (`cover`, `foliage`, `trunk`) only when they are boxes
   (src/render/rigworld.ts `PropIndex`), so a convex cover piece would stop the lens where a box one is passed.
 
 ## 3. The capabilities
@@ -228,7 +228,7 @@ level.
 
 **Readers.** Physics: query-only colliders per prism, as today's liquid boxes. Navigation: a walkable face under a
 liquid region deeper than the wade tier is not walkable for a non-swimmer. This is D10-3 generalised: on the spike, the
-navmesh has polygons on the yard pool's terrain bed under its level (F158). The sim: contact by
+navmesh has polygons on the yard pool's terrain bed under its level (F164). The sim: contact by
 point in prism and under the level. The renderer: the liquid surface is the region's polygon at its level.
 
 **Validation.** Q9's bank bands, sampled along the shore line (where the terrain crosses the level); depth tiers per
@@ -264,6 +264,11 @@ a new role (Q16.6c).
 
 **Readers.** As today: physics and navigation read the flags and the area bytes; the sim reads `MaterialId` and the
 states; the renderer reads the presentation.
+
+**Validation.** The archetype and recipe validator (Q14.7's `validateRecipe`) refuses a field that names no registry
+entry, and a kind that contradicts its material (a `screen` whose material stops bodies). The phantom-concealment lint
+(Q15.8) checks that a `screen` or `foliage` piece hides on screen what it blocks in the sim. Every state is validated as
+Q10f says (all base, all changed, each single), with R2's bands on each state's parts.
 
 ### The brief's prompts, answered
 
@@ -314,8 +319,8 @@ gate measures it on the finished map), **design guideline** (authors follow it; 
   height." A top just under or over a body leaves it "hidden by a hair" or "showing by a hair": nobody can tell which.
   With the tilt ranges (G1a "Facts") the legal tops shrank to "≤ 0.45, 1.40–1.45, 1.95–2.10 and ≥ 3.70 m".
 - **Still relevant?** The ambiguity is real. Measured (part 6, cover study): for 240 species, the share whose body top
-  or eye lies within ±0.10 m of a cover top is 13 % at 1.45 m, 5 % at 2.00 m and 0 % at 3.70 m, but 30–43 % of the
-  heroes at 0.90–1.05 m. But Q15c asks for the opposite of a ladder: "Support partial exposure, partial concealment and
+  or eye lies within ±0.10 m of a cover top is 13 % at 1.45 m, 5 % at 2.00 m and 0 % at 3.70 m, but 40–43 % of the
+  heroes (29–35 % of all species) at 0.90–1.05 m. But Q15c asks for the opposite of a ladder: "Support partial exposure, partial concealment and
   partial cover rather than unnecessarily binary states", "standardize physical rules, not physical outcomes". And the
   rule applies to every solid's top, so a natural rock cannot be 1.2 m tall.
 - **Guarantee or implementation?** The guarantee is readability (can I tell if I am covered?). The ladder is one way to
@@ -367,9 +372,10 @@ gate measures it on the finished map), **design guideline** (authors follow it; 
   turned 0°, 20° and 45°:
   - The navmesh was never more permissive than the body: no gap routed a group through where one of its classes could
     not pass.
-  - In 134 gaps the body passed and its group's navmesh was shut. A body passes at about its footprint diameter (Tiny
-    0.60, Small 0.80–0.85, Medium 0.90–0.95, Large 1.30–1.35, Extra Large 1.70–1.75 m); the navmesh opens for the narrow
-    group at 1.15–1.30 m, for Large at 1.55–1.65 m and for Extra Large at 1.95–2.00 m. In that band a player passes and
+  - In 134 gaps the body passed and its group's navmesh was shut. A body passes at about its footprint diameter (flat
+    faces: Tiny 0.60–0.64, Small 0.80–0.85, Medium 0.92–0.95, Large 1.34–1.36, Extra Large 1.71–1.77 m; a bulge lets a
+    Small through at 0.64–0.68 m); the navmesh opens for the narrow group at 1.15–1.34 m, for Large at 1.56–1.63 m and
+    for Extra Large at 1.95–2.05 m. In that band a player passes and
     the enemies of their group cannot follow.
   - Turning the gap moves the navmesh's threshold: a 1.20 m neck (the narrow rung) is open straight and shut at 20° and
     45° (the narrow group opens at 1.25–1.34 m there); a nominal 1.60 m neck turned 20° (1.58 m on the lattice) is shut
@@ -387,7 +393,7 @@ gate measures it on the finished map), **design guideline** (authors follow it; 
 - **Performance.** Validation only: one navmesh query per group and one body sweep per class for each gap, on the map's
   own navmesh and physics world (the judges script built a fixture per gap; a map builds both once).
 - **Recommended direction.** Validation criterion (2), with the rungs kept as generation targets where routes are
-  required or gated. A turned gap on a required route adds 0.15 m to its rung (measured; F161), or is measured; it is never assumed.
+  required or gated. A turned gap on a required route adds 0.15 m to its rung (measured; F167), or is measured; it is never assumed.
 
 ### R4 Rectangular spaces, axis-aligned colliders, quarter turns only
 
@@ -434,13 +440,19 @@ gate measures it on the finished map), **design guideline** (authors follow it; 
   between the lens and the Pokémon, not the ones ahead of it.
 - **Guarantee or implementation?** Accurate collision and information (what hides on screen blocks sight in the sim).
   The 0.23 m number is derived from it.
+- **Level ground.** G1c's branch records F161, "The decoration limit assumes level ground", for this review: the limit is
+  measured from the plant's own ground, so a body standing lower (in a pond, in a pit) can be covered by a plant on the
+  bank above it. G1c lowers the limit beside a drop as a provisional rule. The direction below covers it: the limit is
+  a validation criterion measured from the lowest walkable ground within view of the plant (the phantom-concealment
+  lint's samples), and G1c's eased rule is the generation rule that meets it.
 - **Alternatives.** 1. Keep. 2. Taller plants as the `screen` kind: a concealment region that blocks sight in the sim and
   stops nothing else (R7). 3. Draw actors through dressing (an x-ray): rejected for readability and the look.
 - **Implementation cost.** 2 is C3 plus the sim's screen rule (I4).
 - **Performance.** A screen adds a sight-only query per sight ray (CL-Q7's gate counts: 580 queries a pass at 500
   enemies).
 - **Recommended direction.** Hard constraint for dressing, kept. Taller vegetation is not dressing: it is a `screen` or
-  `foliage` piece (R7). The number follows the lowest eye, as G1a answer 4 set it.
+  `foliage` piece (R7). The number follows the lowest eye, as G1a answer 4 set it, measured from the lowest walkable
+  ground in view of the plant (G1c's F161), as a validation criterion of the phantom-concealment lint.
 
 ### R7 A tall plant or object must be a gameplay kind (mandatory collision for taller vegetation)
 
@@ -515,7 +527,7 @@ gate measures it on the finished map), **design guideline** (authors follow it; 
   and shores are curved, and streams step down in cascades.
 - **Guarantee or implementation?** Level: guarantee (predictable swimming). Rectangle: implementation.
 - **Alternatives.** C3 regions (convex prisms at a level, terrain for the bed and shore); one region per cascade step.
-- **Implementation cost.** The region shape (C3), the navmesh rule for faces under a liquid (F158), the
+- **Implementation cost.** The region shape (C3), the navmesh rule for faces under a liquid (F164), the
   bank-band check along the shore line: about two days, part with I4.
 - **Performance.** A sensor hull per prism instead of a box: one more point test per contact query.
 - **Recommended direction.** Drop the rectangle; keep one flat level per region (hard constraint).
@@ -535,23 +547,78 @@ gate measures it on the finished map), **design guideline** (authors follow it; 
 
 ### Restrictions the use cases ran into
 
-- **R13 Floor occupancy by rectangle subtraction** (`emit`'s `topOf`; F160). Original problem: Recast fills no solid, so the
-  floor under a box must be cut from the walkable faces. Implementation restriction: any non-box solid leaves walkable
-  navmesh inside it. Alternative built on the spike: the navmesh build marks the inside of every closed part not walkable
-  (height bins of 0.1 m). Measured: the navmesh build rises 34 % on 212 rocks (312 → 417 ms), and no polygon was left
-  inside a rock (class A "pits" passed for every group). Direction: replace (hard constraint, in the navmesh).
-- **R14 The lens passes box props only** (src/render/rigworld.ts `PropIndex`; F159). Implementation restriction: a convex
-  `cover`, `foliage` or `trunk` piece would stop the lens where a box one is passed. Direction: the prop index reads
-  parts (C1).
-- **R15 Ramp cheeks** (G1a decided without asking 9: walls to 3.70 m along every ramp, so no slope's side meets walkable
-  ground inside the step band). A tilted rock or a root has open sides. Direction: keep cheeks as a generation rule for
-  kit ramps; natural slopes are checked by R2's band on their emitted faces.
-- **R16 Gameplay pieces are not walkable navmesh** (`walk: false` on archetype proxies; Q15.6 treats jumpable tops as
-  landing spots in validation only). Natural terraces of rock, stepping stones and root bridges must be walkable to
-  enemies too. Direction: walkability per part from its faces' slope and the piece's flag (C1), with R2's bands.
-- **R17 A space's every level change is an explicit link with flat landings** (Q5.4). Natural ground changes level by
-  slopes inside one space (terrain, a walkable rock top). Direction: keep for changes between spaces; inside a space the
-  bands (R2) govern.
+R13 to R17 were not on the brief's list. The spike and the use cases ran into them.
+
+### R13 Floor occupancy by rectangle subtraction
+
+- **Set by:** `emit`'s `topOf` (src/world/gen/emit.ts); F166.
+- **Original problem.** Recast fills no solid, so the floor under a box must be cut from the walkable faces, or a body
+  shorter than the box finds walkable navmesh inside it.
+- **Still relevant?** The problem is; the rectangle is not: any non-box solid leaves walkable navmesh inside it.
+- **Guarantee or implementation?** Implementation restriction (the guarantee is accurate collision for the navmesh).
+- **Alternatives.** 1. Cut floor faces by convex polygons in `emit` (polygon clipping and triangulation per floor). 2.
+  Mark the inside of every closed part not walkable in the navmesh build (built on the spike: height bins of 0.1 m,
+  `markConvexPolyArea`). 3. Test each span's top for inside-ness (needs the heightfield's spans in JS).
+- **Implementation cost.** 2: about 30 lines on the spike (src/nav/build.ts).
+- **Performance.** Measured: the navmesh build rises 34 % on 212 rocks (312 → 417 ms); no polygon was left inside a rock
+  (class A "pits" passed for every group).
+- **Recommended direction.** Replace with 2: a hard constraint, owned by the navmesh build.
+
+### R14 The lens passes box props only
+
+- **Set by:** src/render/rigworld.ts `PropIndex` (I2b; the owner's 2026-11-18 rule that props never stop the lens);
+  F165.
+- **Original problem.** The lens must pass props and dissolve them, and the index tested boxes only because props were
+  boxes.
+- **Still relevant?** The rule is; the box test is not: a convex `cover`, `foliage` or `trunk` piece would stop the lens
+  where a box one is passed.
+- **Guarantee or implementation?** Implementation restriction (the guarantee is camera usability).
+- **Alternatives.** The index tests a point against a part's planes (C1's hull planes), or against the part's bounding
+  box first and its planes second.
+- **Implementation cost.** Hours (an estimate; not measured).
+- **Performance.** A plane test per prop near the lens ray; not measured. The lens casts a handful of rays a frame
+  (rigworld.ts).
+- **Recommended direction.** Replace (part of N1): the prop index reads parts.
+
+### R15 Ramp cheeks
+
+- **Set by:** G1a "Decided without asking" 9: walls to 3.70 m along every ramp and stair flight.
+- **Original problem.** No side of a slope meets walkable ground inside the step dead band (Q6.2).
+- **Still relevant?** For kit ramps, yes. A tilted rock or a root has open sides, and the yard's slope wedges have none.
+- **Guarantee or implementation?** The band is the guarantee (R2); cheeks are one way to meet it.
+- **Alternatives.** Cheeks everywhere; or R2's band checked on the slope's emitted side faces against the ground beside
+  them.
+- **Implementation cost.** None for kit ramps; the band check on part faces is R2's (about a day, with C1).
+- **Performance.** Generation only.
+- **Recommended direction.** Generation constraint for kit ramps; natural slopes are checked by R2's backstop.
+
+### R16 Gameplay pieces are not walkable navmesh
+
+- **Set by:** `walk: false` on archetype proxies (src/world/gen/build.ts); Q15.6 treats jumpable tops as landing spots
+  in validation only.
+- **Original problem.** Rocks are cover, not floors; an enemy should not path over them.
+- **Still relevant?** For cover rocks, yes. Natural terraces of rock, stepping stones and root bridges must be walkable
+  to enemies too.
+- **Guarantee or implementation?** Implementation choice (the guarantees are predictable movement and R2's bands).
+- **Alternatives.** A walkable flag per archetype, with walkability per face from its slope (built on the spike:
+  `walk: true` on the slope ladder).
+- **Implementation cost.** In N1 (the spike's `emitConvex`: a few lines).
+- **Performance.** More walkable faces mean more navmesh polygons; not measured separately (the yard's navmesh builds in
+  143 ms).
+- **Recommended direction.** Replace: walkability per archetype, per face by slope, inside R2's bands.
+
+### R17 Every level change between spaces is an explicit link with flat landings
+
+- **Set by:** Q5.4.
+- **Original problem.** No portal hides a height difference beyond the step band; landings are sized from the largest
+  body.
+- **Still relevant?** Between spaces, yes. Natural ground changes level by slopes inside one space (terrain, a walkable
+  rock top).
+- **Guarantee or implementation?** Guarantee (predictable movement) between spaces.
+- **Alternatives.** None needed.
+- **Implementation cost.** None.
+- **Performance.** None.
+- **Recommended direction.** Hard constraint, kept, between spaces; inside a space R2's bands govern.
 
 ## 5. The stations as habitat features
 
@@ -608,8 +675,8 @@ form; the cave can be C1 chamber parts before Q4's SDF builder (Q4d's fallback).
 
 ## 6. Measurements
 
-All on the spike branch `spike/g0b-shapes` at `1bdad4c` (the yard as measured; `0ffb00e` first built it), Apple M3
-Max, Node 24.21.0, headless or headed Chromium 158. Every command below runs in a checkout of the spike branch (the
+All on the spike branch `spike/g0b-shapes`: the code measured is `0ffb00e`; `1bdad4c` and `4997c50` add only the
+record and the raw output. Apple M3 Max, Node 24.21.0, headless or headed Chromium 158. Every command below runs in a checkout of the spike branch (the
 scripts under `scripts/g0b/` and `tools/g0b-yard.mjs` exist only there). Raw output: `docs/g0b/` on the spike branch. The spike adds, for measurement only: a convex-part
 piece in the space IR (`IRShape`), an exact integer hull (`src/world/gen/hull.ts`), a `HullCollider` in the model, its
 Rapier build and 64-bit heights, the navmesh's "inside a closed part is not walkable" marking, and four maps: the
@@ -622,16 +689,16 @@ determinism guard, tests/determinism.test.ts).
 
 ### The maps
 
-`npx tsx scripts/g0b/gen.ts` (generation, median of 5) and `npx tsx scripts/g0b/budget.ts <map>` (one map per process:
+`npx tsx scripts/g0b/gen.ts` (generation, median of 5; `docs/g0b/gen.txt`) and `npx tsx scripts/g0b/budget.ts <map>` (one map per process:
 the Rapier build and memory with Rapier's start-up, the navmesh build for the three width groups, median of 3):
 
 | Map | Generation | Colliders | Render triangles | Model | Rapier build, memory | Navmesh build |
 |---|---|---|---|---|---|---|
-| range (as shipped) | 13.1 ms | 162 (159 boxes, 3 trimeshes) | 2,868 | 158 KB | 29.2 ms, +0.31 MB | 299 ms |
+| range (as shipped) | 16.8 ms | 162 (159 boxes, 3 trimeshes) | 2,868 | 158 KB | 29.2 ms, +0.31 MB | 299 ms |
 | shapeyard | 5.7 ms | 61 (50 hulls, 9 boxes, 2 terrain) | 2,302 | 166 KB | 30.6 ms, +0.38 MB | 143 ms |
-| rockfield-box (212 rocks as boxes) | 68.1 ms | 213 | 3,634 | 144 KB | 26.9 ms, +0.19 MB | 312 ms |
-| rockfield (212 rocks as hulls) | 40.7 ms | 213 | 7,226 | 278 KB | 39.1 ms, +1.13 MB | 417 ms |
-| rockfield-mesh (closed trimeshes) | 41.3 ms | 213 | 7,226 | 278 KB | 36.9 ms, +1.19 MB | 412 ms |
+| rockfield-box (212 rocks as boxes) | 70.4 ms | 213 | 3,634 | 144 KB | 26.9 ms, +0.19 MB | 312 ms |
+| rockfield (212 rocks as hulls) | 39.9 ms | 213 | 7,226 | 278 KB | 39.1 ms, +1.13 MB | 417 ms |
+| rockfield-mesh (closed trimeshes) | 38.7 ms | 213 | 7,226 | 278 KB | 36.9 ms, +1.19 MB | 412 ms |
 
 Against the recorded numbers: G1a recorded the range's generation at 12.5–17 ms and its navmesh build at entry at
 307–353 ms; both agree. The Rapier build here includes Rapier's start-up in a fresh process (about 25 ms); warm, in one
@@ -639,7 +706,7 @@ process (shapecost below), it is 1.4 ms for the boxes and 6.6 ms for the hulls (
 
 Read: hulls cost the navmesh build 34 % more (the inside marking), Rapier 0.94 MB and about 5–12 ms more, and the
 renderer twice the triangles of boxes (7,226 against a 150,000 budget). The boxes' generation is slower than the
-hulls' (68 against 41 ms) because `emit` subtracts 212 rectangles from the floor (R13).
+hulls' (70 against 40 ms) because `emit` subtracts 212 rectangles from the floor (R13).
 
 ### Collision cost
 
@@ -743,7 +810,7 @@ each yard piece and at 8 points of the rockfield. 54 pursuits, 37,100 grounded t
 (F120's limit is 0.06 m; G1a's range: 0.025 m). 48 arrive. The 6 that do not (to the hollow and the pool beside it)
 end with the enemy dead on the way. The navmesh has polygons on the pool's bed under its level (y −0.53 to −0.78 under
 a level of −0.30 m; scripts/g0b/dbg.ts), so the likely cause is a route across the water; it was not traced pursuit by
-pursuit. That is a finding (F158), not a clipping failure.
+pursuit. That is a finding (F164), not a clipping failure.
 
 ### The camera
 
@@ -771,7 +838,7 @@ required routes are acceptable with pull-in; combat spaces keep the clearance.
 `npx tsx scripts/g0b/coverstudy.ts`, from the anatomy table (240 species with sim bodies, 58 heroes): for each cover
 top from 0.45 to 3.70 m, per size class, the share fully hidden (top at least 0.10 m over the body), the share showing,
 the median share of the body showing, and the share whose eye is over the top. Excerpt (full table in
-`docs/g0b/cover.json`):
+`docs/g0b/coverstudy.txt` and `docs/g0b/cover.json`):
 
 | Top | Hidden / shows / eye over (Tiny) | Small | Medium | Large | Extra Large | Unclear: all, heroes |
 |---|---|---|---|---|---|---|
@@ -823,9 +890,14 @@ has the same fingerprint in both engines.
 
 ### Budgets in the browser
 
-`node tools/g0b-yard.mjs <build>/index.html <out> --species charmander` (headed Chromium, WebGPU, 1280 × 720): the yard's
-world is 19,613 triangles drawn; its world build took 80 ms at load (normals 12.7 ms, bakes 34.3 ms); GPU time p95
-0.71–1.6 ms over the yard's poses (the 4.0 ms budget, I2a).
+`node tools/g0b-yard.mjs <build>/index.html <out> --species charmander` (headed Chromium, WebGPU, 1280 × 720, one
+Pokémon and the range's four targets, no crowd; `docs/g0b/frames/report-charmander.json`): the yard's world is 19,593
+triangles drawn (23,300 in the frame); its world build took 81 ms at load (normals 13.2 ms, bakes 33.9 ms); the GPU
+timer's p95 over its running window read 0.71–1.09 ms across 16 of the 17 poses (the first pose had no reading).
+
+G1b recorded the range at GPU p95 1.41 ms on WebGL 2 and 1.84 ms on WebGPU at 1920 × 1080 with S2's 240-actor crowd
+(the 4.0 ms budget, I2a). The yard's run is not comparable: a smaller window and no crowd. It shows only that the yard's
+hulls draw well inside the budget; a crowd frame on a natural map is N2's measurement.
 
 ### The playable check
 
@@ -844,6 +916,23 @@ What to look for (the brief's "needs play"):
 - Walking through the tall grass, does the screen still tell you what can see you? (The grass hides nothing in the sim
   yet: the screen rule is I4's.)
 
+### Decided without asking (the spike's methods)
+
+Engineering choices on the spike only (nothing of it merges). Each can be undone, is covered by the measurement it
+serves, and has a measured result.
+1. **The exact hull by brute force** over point triples, in integers. Alternative: quickhull (more code, the same
+   result). At a few dozen points a part it is fast enough: the rockfield's 212 hulls generate in 40 ms.
+2. **The navmesh's inside marking in 0.1 m height bins** with `markConvexPolyArea`. Alternatives: R13's 1 and 3.
+   Result: +34 % navmesh build on 212 rocks; no polygon left inside a rock.
+3. **The judges' fixture:** a 28 × 28 m field, the walls past the plan's edge (so the gap is the only way), the navmesh
+   at offsets 0, 3 and 6 cm (rungcheck uses ten: three keep the run short, and "mixed" answers are reported), the body
+   aimed at the gap's centre for 240 ticks at 4 m/s (16 m: it crosses the 6 m to the far side with room to spare).
+4. **The camera probe:** 3–5 sample points a place, 8 headings, the floor read below a reference height per place (the
+   seam's highest-surface read put bodies on the den's slab and the tunnel's roof).
+5. **The yard capture** at 1280 × 720 with no crowd, Charmander for every pose and Tynamo and Hariyama under the arch and
+   the leaning rock; two den frames were dropped (the capture tool's pose put the Pokémon on the slab, the same reading
+   as F153).
+
 ## 7. Coordination
 
 Every existing or planned item that shares a dependency with the proposal: who builds the shared piece once, and what
@@ -856,7 +945,7 @@ the others reuse.
 | Stacked spaces and footprints (F149, G2a) | C2 polygon outlines and stacking | G2a (it owns `plan` and `embed`) or N4 before it | River Gorge's "over" and "under" routes (Q11); root bridges and arches on the range |
 | The camera (F138, F154, docs/CAMERA.md) | the lens probe over parts (R14); clearance by space role (R9) | N2 (the prop index over parts) | every enclosed natural space; F138's room-size decision reads part 6's camera table |
 | Scale and cover (F90, F94) | the "unclear cover" measure (R1); free heights | N3 | I4's partial cover (F90); the anatomy table's dimensions (Q15c) |
-| Hazards, surface states, destructibles, liquids, concealment (I4, Q9, Q21, F95, F155) | C3 regions (liquids, screens, hazards); C5 states as per-state parts; the navmesh rule under liquids (F158) | N5 (regions), N6 (screens) | I4's liquid rules, burning grass, breakables, the timed hazard; the dam feature |
+| Hazards, surface states, destructibles, liquids, concealment (I4, Q9, Q21, F95, F155) | C3 regions (liquids, screens, hazards); C5 states as per-state parts; the navmesh rule under liquids (F164) | N5 (regions), N6 (screens) | I4's liquid rules, burning grass, breakables, the timed hazard; the dam feature |
 | Burrowing, climbing, flight, diving (Q8–Q10, F141, F151) | C5 face properties (burrowable, climbable) from material and slope; C3 soil outlines; C1 perches | N5, N7 | each ability's task switches its station on; F141's small-only tunnel becomes a measured-fit question (C4) |
 | The signal language (I2c) | Q15.8: what hides a signal on screen blocks sight in the sim | the colliders (C1) and screens (C3) | I2c's occlusion rules read the same `blocksSight`; no separate signal geometry |
 | The look (G1c, F152) | the builders take shapes as data | G1c (builders), N1 (the part lists) | G1c draws today's boxes now and the parts later with no builder change; emitters (F152) for the waterfall's mist |
@@ -865,7 +954,7 @@ the others reuse.
 Two dependencies are easy to miss:
 - **The navmesh's floor occupancy** (R13) is shared by every non-box solid. Build it once, in the navmesh (as the spike
   does), not per builder.
-- **The navmesh under liquids** (F158) is shared by every liquid with a terrain or part bed: the pool, streams, the
+- **The navmesh under liquids** (F164) is shared by every liquid with a terrain or part bed: the pool, streams, the
   underwater passage, Gorge's river.
 
 ## 8. The proposal
@@ -941,7 +1030,7 @@ Choices inside the architecture, for the review:
 | Work | Label |
 |---|---|
 | C1 parts in the IR, the exact hull, `HullCollider`, Rapier hulls, 64-bit heights from hull triangles, the hash | foundational |
-| The navmesh's inside rule (R13) and under-liquid rule (F158) | foundational |
+| The navmesh's inside rule (R13) and under-liquid rule (F164) | foundational |
 | The band backstop and point-wise clearance over parts; the prop index; the phantom lints over parts | foundational |
 | C2 polygon spaces and stacking (F149) | foundational |
 | C3 regions: liquids, screens, hazards, soil, barriers as prisms | foundational |
@@ -967,7 +1056,7 @@ Choices inside the architecture, for the review:
   - tests/presentation.test.ts:30, "the skins name every chunk triangle a box or ramp wrote": parts join boxes and
     ramps (structural). :52 and :67, the envelope tests: extended to parts.
   - tests/rangelint.test.ts:29, phantom cover: over parts.
-  - tests/worldgen.test.ts:101, "never under a liquid (D10-3)": extended to terrain and part beds (F158; behaviour
+  - tests/worldgen.test.ts:101, "never under a liquid (D10-3)": extended to terrain and part beds (F164; behaviour
     strengthened, not relaxed).
   - tests/envelope.test.ts:39–46, the legal tops: unchanged while R1 stays; if the owner narrows R1 to designated cover,
     `topFault`'s scope narrows and the test's subject is named in that task's brief.
@@ -1006,11 +1095,11 @@ core is 435 lines over 9 files (`git diff --stat main..spike/g0b-shapes -- src`)
 | Step | Work | Needs | Label | Cost | Rests on |
 |---|---|---|---|---|---|
 | N1 | Convex parts in the contract: IR parts, the exact hull, `HullCollider` (`MODEL_VERSION` 4), Rapier hulls and 64-bit heights, the navmesh inside rule, the hash, `emit`'s backstops over parts, the prop index; no map uses parts; the goldens move once | — | foundational | 3–4 days | the spike's 435 lines; +4 % tick, +34 % navmesh build, +0.94 MB at 212 hulls |
-| N2 | The readers: builders over part lists (with G1c), the skins, the phantom lints over parts | N1, G1c | foundational | 1–2 days | G1b's `envelopeCut` already works on any convex solid |
+| N2 | The readers: builders over part lists (with G1c), the skins, the phantom lints over parts | N1, G1c | foundational | 1–2 days | an estimate; no measurement checked it (G1b's `envelopeCut` already works on any convex solid) |
 | N3 | Measured fit and unclear cover: class A fit agreement, class D unclear cover (report-only), turned-neck rung tests | N1 | foundational | 2 days | the judges script (198 gaps) and the cover study |
-| N4 | Stacked spaces and polygon outlines (F149): polygon floors, stacking with point-wise solid, the camera report per space | N1 | foundational | 3–4 days | the model already holds polygon footprints (`Space.footprint`); the IR does not |
-| N5 | Regions: liquids, soil, hazards and barriers as prisms; the under-liquid rule (F158); bank bands along shores; cascades | N1 | foundational | 2–3 days | the yard's pool (F158) |
-| N6 | Screens: concealment regions that block the sim's sight; tall grass active | N5 | foundational | 1–2 days (or in I4) | Q12.9's rule; CL-Q7's query counts |
+| N4 | Stacked spaces and polygon outlines (F149): polygon floors, stacking with point-wise solid, the camera report per space | N1 | foundational | 3–4 days | an estimate; no measurement checked it (the model already holds polygon footprints, `Space.footprint`; the IR does not) |
+| N5 | Regions: liquids, soil, hazards and barriers as prisms; the under-liquid rule (F164); bank bands along shores; cascades | N1 | foundational | 2–3 days | the yard's pool (F164) |
+| N6 | Screens: concealment regions that block the sim's sight; tall grass active | N5 | foundational | 1–2 days (or in I4) | an estimate; no measurement checked it (Q12.9's rule; CL-Q7's query counts) |
 | N7 | Shape generators and natural patterns: rock, slab, log, chain; cluster, scree, edge; seeded variation | N1, N3 | foundational (generators), habitat-specific (recipes) | 2–3 days | the yard's `rock()` and arch and tunnel chains |
 | G1d | The range as a habitat | N1–N7, the owner's evaluation (on hold) | habitat-specific | the owner's | — |
 
@@ -1053,7 +1142,8 @@ gap is where it looks.
 - **A (recommended): one shared shape system.** Every natural object is built from a few solid pieces that are also
   what you see. Why: it is the general capability you asked for, and it measured cheap. Cost: about 4 % more game work
   with 500 enemies; maps take a little longer to load (the enemies' path map takes about a third longer to build); every
-  map's fingerprint is re-recorded once; about 3–4 days for the first step.
+  map's check number (a number the tests use to notice any change to a map's shape) is recorded again once, a routine
+  step; about 3–4 days for the first step.
 - **B: keep blocks and add special pieces.** Each new kind of object (a log, an arch, a root) gets its own piece. Cost:
   nothing now; rocks stay blocky, and each new object is new work later.
 - **C: the whole map as one shape.** Most freedom of form. Cost: about 7 % more game work, and objects can no longer
@@ -1115,19 +1205,25 @@ so in most positions. Is that acceptable for places off the main paths?
 **6. Water shapes**
 
 Should pools, streams and small waterfalls take natural shapes (curved shores, stepped streams with dams) when the shape
-system is built? Swimming itself would not change until the hazards work.
+system is built? Example: a stream winds across the clearing and steps down in two small falls into a pool whose shore
+follows the ground. Swimming itself would not change until the hazards work.
 - **A (recommended): yes, with the shape system.** Why: the concept's basin is built around water. Cost: 2–3 days;
   it also fixes a fault the yard showed (enemies' paths over the bed of deep water).
 - **B: with the hazards work.** Cost: water stays rectangular until then.
 
-*For the record:* R11, C3; Q9; F158; N5.
+*For the record:* R11, C3; Q9; F164; N5.
 
-**7. When to build the shape system** *(costly to undo)*
+**7. What comes first: the shape system or the cutover** *(costly to undo)*
 
-Build the shared shape system before the 3D range becomes the game (the cutover), or after?
-- **A (recommended): before the cutover.** Why: the range's fingerprint changes once, and no replay needs re-recording,
-  because the cutover records the range's replays anyway. Natural rocks still wait for your layout review.
-- **B: after the cutover.** Cost: the range ships with blocks, and its replays are re-recorded again when natural objects
-  arrive.
+The cutover is the step that makes the 3D range the game everyone plays. The shape system's first three steps take about
+6–8 days of work (part 8). Example: with the cutover first, you play the 3D range with today's block rocks as the main
+game, and natural rocks arrive in a later update. Either way, the range's check number changes twice (once when the shape
+system lands, once with the natural layout), and natural rocks still wait for your layout review.
+- **A (recommended): the shape system first, then the cutover.** Why: the natural layout can then come before the
+  cutover, so the range's replays (scripted play-throughs the tests repeat to catch unintended changes) are recorded
+  once, on the natural range. Cost: the cutover waits about 6–8 days of work, and longer if it also waits for the
+  natural layout.
+- **B: the cutover first.** Why: the 3D range becomes the game sooner. Cost: the range's replays are recorded at the
+  cutover and again when the natural layout arrives (a routine step, done twice).
 
 *For the record:* the migration in part 8; X1a, G1d; D9, D25.
