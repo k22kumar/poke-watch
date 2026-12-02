@@ -7,12 +7,25 @@
 // npx tsx scripts/toplint.ts --holdouts [--json]  the shipped profile on the hold-out maps
 // npx tsx scripts/toplint.ts --holdout-sweep [--json]  the cave and night sweep, one table per hold-out map
 // npx tsx scripts/toplint.ts --key-sweep [--json]  Chargestone's key sweep: ambient held, the key light raised in steps
+// npx tsx scripts/toplint.ts --range [--json]  G1b: every top/side role pair the 3D range draws (its builders' skins, the
+//                                               terrain patch, the canopies, the plates; muted variants too), mark 1
 import type { StyleRole } from '../src/rules/styles/bindings';
 import { resolve } from '../src/rules/styles/resolve';
 import { devLayer } from '../src/render/world3d/devlayer';
 import { lightAt } from '../src/render/world3d/lighting';
 import { faceTone, topSideGap } from '../src/render/world3d/tones';
 import { HOLD_OUT_MAPS, HOLD_OUT_SWEEP, KEY_SWEEP, MARK1_ROLES, SIDE_OF, LOOK_MAPS as TUNING_MAPS, LOOK_VARIANTS as GRID } from './lib/looksheet';
+
+if (process.argv.includes('--range')) {
+  const { rangeLintCtx, topSide } = await import('./lib/rangelint');
+  const r = topSide(rangeLintCtx());
+  if (process.argv.includes('--json')) console.log(JSON.stringify(r));
+  else {
+    console.log(`the 3D range at its fixed hour: ${r.pass ? 'pass' : 'FAIL'} (${r.threshold})`);
+    for (const x of r.rows) console.log(`  ${`${x.top} on ${x.side}${x.variant === 'base' ? '' : ' (' + x.variant + ')'}`.padEnd(28)} ${String(x.gap).padStart(5)}  shadowed top L* ${x.shadowTop}${x.pass ? '' : '  FAIL'}`);
+  }
+  process.exit(r.pass ? 0 : 1);
+}
 
 // --holdouts: the shipped profile on the hold-out maps' bindings (after the owner's pick)
 const holdouts = process.argv.includes('--holdouts');

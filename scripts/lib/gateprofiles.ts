@@ -128,6 +128,12 @@ export const GATES: Record<string, GateDef> = {
     run: ['{python}', '-I', 'tests/browser/range.py', '{build}/index.html', '{run}/range-three', '--query', 'render=three'],
     script: 'tests/browser/range.py', needs: ['build'], browser: 'python', est: 90, note: ['^(PASS|FAILED: .*)$'],
   },
+  'range-3d': {
+    id: 'range-3d', what: 'the merge check on the 3D range: every flag on (physics, navigation, the mesh world, the three.js scene)',
+    from: 'ROADMAP G1b; docs/tasks/G1b.md scope 8',
+    run: ['{python}', '-I', 'tests/browser/range.py', '{build}/index.html', '{run}/range-3d', '--query', 'mesh=range&physics=rapier&nav=navmesh&render=three'],
+    script: 'tests/browser/range.py', needs: ['build'], browser: 'python', est: 120, note: ['^(PASS|FAILED: .*)$'],
+  },
   'habplay-raid': {
     id: 'habplay-raid', what: 'spawn → objective → retreat on every habitat, raid party live',
     from: 'CLAUDE.md Habitat maps (gates after habitat, hazard or objective code)',
@@ -165,8 +171,8 @@ export const PROFILES: Record<ProfileName, string[]> = {
   nav: [...BASE, 'navwalk-3d', 'stuckwatch-3d', 'navhash', 'perf-sim-3d'],
   // G1a's: the generator's own gate, and the walkers, the watch and the cost on what it generates
   world: [...BASE, 'worldcheck', 'navwalk-3d', 'stuckwatch-3d', 'navhash', 'perf-sim-3d'],
-  // I2a's
-  render: [...BASE, 'three-signal', 'range-three'],
+  // I2a's; G1b's 3D range and its lints
+  render: [...BASE, 'three-signal', 'range-three', 'range-3d'],
   // habitat hazards and objectives (tile), and G2b's Hold
   hazards: [...BASE, 'habplay-raid', 'hazplay', 'holdplay'],
   full: [],

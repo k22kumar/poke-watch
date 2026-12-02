@@ -5,7 +5,7 @@
 import { MATERIAL_ROLES, type MaterialRole } from '../materialroles';
 import { RENDER_ROLES, bindingFor, hexRgb, type BiomeBinding, type LiquidLook, type StyleRole } from './bindings';
 import { POST_PASS_IDS, type PostPassId } from './passes';
-import { STYLE_PROFILES, type BloomParams, type InkParams, type PaintBlock, type ProfileId, type RoleShading, type StyleProfile } from './profiles';
+import { STYLE_PROFILES, type BloomParams, type InkParams, type PaintBlock, type ProfileId, type RoleShading, type ShapeBlock, type StyleProfile } from './profiles';
 import { mapTime, type LightKey, type MapTime } from './timeofday';
 
 /** a role's resolved material: the profile's shading plus the binding's colour */
@@ -30,6 +30,8 @@ export interface LookLayer {
   ambientShare?: number;
   /** grading on every keyframe */
   grade?: Partial<LightKey['grade']>;
+  /** the shape block's builder numbers (G1b: chamfer, irregularity, strokes; the shape sheet's variants) */
+  shape?: Partial<ShapeBlock>;
 }
 
 export interface ResolvedStyle {
@@ -40,6 +42,8 @@ export interface ResolvedStyle {
   liquid: StyleProfile['liquid'];
   paint: PaintBlock;
   creaseAngle: number;
+  /** the shape block the render-side builders read (G1b), after the layers */
+  shape: ShapeBlock;
   /** the built pass list: the profile's, minus passes at zero weight (Q23) */
   passes: PostPassId[];
   ink: InkParams;
@@ -96,5 +100,10 @@ export function resolve(profileId: ProfileId, artKey: string, opts: { look?: Loo
     };
   });
   const passes = P.passes.filter((id) => POST_PASS_IDS.includes(id) && passWeight(id, { ink, bloom, paint }) > 0);
-  return { profile: profileId, binding: B.id, roles, liquids: B.liquids, liquid: P.liquid, paint, creaseAngle: P.shape.creaseAngle, passes, ink, bloom, time, vignette: B.vignette, actor: B.actor, log };
+  let shape = { ...P.shape };
+  for (const L of layers) shape = { ...shape, ...L.shape };
+  shape.chamfer = guard('shape.chamfer', shape.chamfer, 0, 0.05);
+  shape.irregularity = guard('shape.irregularity', shape.irregularity, 0, 1);
+  shape.strokeDensity = guard('shape.strokeDensity', shape.strokeDensity, 0, 8);
+  return { profile: profileId, binding: B.id, roles, liquids: B.liquids, liquid: P.liquid, paint, creaseAngle: P.shape.creaseAngle, shape, passes, ink, bloom, time, vignette: B.vignette, actor: B.actor, log };
 }

@@ -6,6 +6,9 @@ import type { SimContext } from '../sim/types';
 import type { WorldModel } from '../world/model';
 import type { Outline } from './framing';
 import type { LampEmitter } from './world3d/bake';
+import type { Presentation } from '../world/presentation';
+import type { Emitter } from '../world/gen/dress';
+import type { CuePlace } from './world3d/present3d';
 
 /** the lens the page's camera rig set this frame (render/renderer.ts `cam3`); the scene draws from it */
 export interface ThreeCamera {
@@ -62,6 +65,12 @@ export interface ThreeWorld {
   /** the biome art key (world/tiles.ts `ArenaMap.gen.loc.art`, else the biome id): its binding (rules/styles) */
   artKey: string;
   lamps: LampEmitter[];
+  /** a generated map's presentation record (task G1b: skins, dressing, station states); absent on a tile adapter map */
+  presentation?: Presentation;
+  /** the atmosphere emitters other than halos (mist, steam, shaft), drawn as soft cards */
+  atmosphere?: Emitter[];
+  /** where each inactive station's plate stands (the page's station message reads them) */
+  cues?: CuePlace[];
 }
 
 export interface ThreeHost {

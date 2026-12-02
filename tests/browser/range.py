@@ -5,7 +5,8 @@
 #   npx playwright install chromium         (only if the Chromium build is not downloaded yet)
 #   .venv/bin/python -I tests/browser/range.py <path/to/index.html> <outdir> [WxH] [--query k=v&...]
 # --query adds URL parameters to every page load (e.g. --query physics=rapier: the run on Rapier, task I1a; --query
-# nav=navmesh: enemies steer by the navmesh, task I3).
+# nav=navmesh: enemies steer by the navmesh, task I3; --query mesh=range&physics=rapier&nav=navmesh&render=three: the 3D
+# range on the whole 3D stack, task G1b).
 # Exits 1 when a step fails, printing what it saw. Console errors and page errors are listed at the end and fail it too.
 import sys, time, json, os
 from playwright.sync_api import sync_playwright
@@ -97,6 +98,13 @@ with sync_playwright() as p:
         nv = pg.evaluate("() => { const c = window.pokewatch.ctx, B = c && c.nav; return { engine: c && c.rules.nav.engine, boot: window.pokewatchNav || null, builds: B ? B.builds : 0, polys: B && B.nav ? B.nav.graphs.map((g) => g.n) : [], answers: B ? B.answers : null }; }")
         print('nav', json.dumps(nv))
         check(nv['engine'] == 'navmesh' and nv['boot'] is not None and nv['builds'] == 1 and len(nv['polys']) == 3 and min(nv['polys']) > 0, 'nav: the run built its navmeshes on recast-navigation (initialised at boot)')
+    if 'mesh=range' in query:
+        # task G1b: the run plays the generated 3D range (rules.world.source 'mesh'), and the scene draws it through its
+        # presentation record (the builders), front faces only
+        mw = pg.evaluate("() => { const c = window.pokewatch.ctx, W = c && c.world, t = window.pokewatchThree ? window.pokewatchThree.report() : null; return { source: c && c.rules.world.source, map: c && c.rules.world.map, model: W && W.model ? W.model.meta.source : null, colliders: W && W.model ? W.model.colliders.length : 0, scene: t && t.mesh ? { source: t.mesh.source, front: t.mesh.front, builders: Object.keys(t.mesh.builders || {}).length, triangles: t.world ? t.world.triangles : 0 } : null }; }")
+        print('mesh', json.dumps(mw))
+        check(mw['source'] == 'mesh' and mw['map'] == 'range' and mw['model'] == 'authored:range' and mw['colliders'] > 0, 'mesh: the run plays the generated 3D range')
+        check(bool(mw['scene']) and mw['scene']['source'] == 'authored:range' and mw['scene']['front'] and mw['scene']['builders'] >= 10 and mw['scene']['triangles'] > 0, 'mesh: the scene draws the range through its builders, front faces only')
 
     # quit to the title, then Caterpie: hold F (Touch) for a Breakthrough into Metapod
     pg.evaluate("() => window.pokewatch.ui.hooks.quit()")

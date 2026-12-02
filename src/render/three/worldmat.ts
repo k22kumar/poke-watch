@@ -8,7 +8,7 @@
 //   - emissive for self-lit liquids.
 // The liquid kind is the same family with transparency (Q18.3). Normal modes are the geometry's (render/world3d/mesh.ts).
 // Every value here comes from a ResolvedStyle (rules/styles) or the LightUniforms of the one time-of-day path.
-import { DoubleSide, LightingModel, NodeMaterial, Vector3 } from 'three/webgpu';
+import { DoubleSide, FrontSide, LightingModel, NodeMaterial, Vector3 } from 'three/webgpu';
 import { Discard, Fn, attribute, clamp, diffuseColor, dot, float, floor, fract, length, max, min, mix, mod, mrt, normalView, normalWorld, packNormalToRGB, positionWorld, screenCoordinate, select, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
 import type { Ramp } from '../../rules/styles/profiles';
 import type { RoleMaterial } from '../../rules/styles/resolve';
@@ -130,12 +130,14 @@ function painted(base: [number, number, number], P: PaintBlock): N {
 export const normalTarget = (ink: number): N => (vec4 as N)(packNormalToRGB(normalView), ink);
 
 /** one role's opaque world material; `normals`: the pipeline has a normal target (a built pass needs it); `lens`: a prop
- *  role, which dissolves between the lens and the Pokémon */
-export function worldMaterial(m: RoleMaterial, P: PaintBlock, W: WorldLight, normals = false, lens?: LensDissolve): NodeMaterial {
+ *  role, which dissolves between the lens and the Pokémon; `front`: back faces culled (G1b, F148: generated maps, whose
+ *  faces `emit` and the builders wind outward) */
+export function worldMaterial(m: RoleMaterial, P: PaintBlock, W: WorldLight, normals = false, lens?: LensDissolve, front = false): NodeMaterial {
   const mat = new WorldNodeMaterial(() => new WorldLighting(m.ramp, W, m.shadowTint));
   mat.colorNode = lens ? dissolved(lens, vec4(painted(m.base, P), 1)) : vec4(painted(m.base, P), 1);
   if (normals) mat.mrtNode = mrt({ normal: normalTarget(m.ink) });
-  mat.side = DoubleSide; // the adapter's side faces are not consistently wound (ROADMAP F104)
+  // the adapter's side faces are not consistently wound (ROADMAP F104): DoubleSide until X1b deletes it
+  mat.side = front ? FrontSide : DoubleSide;
   return mat;
 }
 

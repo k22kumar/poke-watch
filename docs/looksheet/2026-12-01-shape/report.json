@@ -1,0 +1,150 @@
+[
+ {
+  "id": "a-flat",
+  "query": "chamfer=0&irr=0&strokes=0",
+  "mesh": {
+   "source": "authored:range",
+   "front": true,
+   "builders": {
+    "kit-box": 1462,
+    "kit-stairs": 88,
+    "kit-ramp": 8,
+    "facet-rock": 40,
+    "facet-wood": 52,
+    "tree": 174,
+    "rail": 512,
+    "tuft": 17300,
+    "backdrop-tree": 8660,
+    "tall-grass": 672,
+    "station-plate": 4516
+   },
+   "shape": {
+    "creaseAngle": 30,
+    "chamfer": 0,
+    "irregularity": 0,
+    "minThickness": 0.1,
+    "strokeDensity": 0
+   },
+   "layers": {
+    "world": 3120,
+    "dressing": 18124,
+    "backdrop": 8660,
+    "cue": 4516
+   },
+   "strokes": 0,
+   "muted": 80
+  },
+  "logs": []
+ },
+ {
+  "id": "b-neutral",
+  "query": "chamfer=0.05&irr=0.5&strokes=0",
+  "mesh": {
+   "source": "authored:range",
+   "front": true,
+   "builders": {
+    "kit-box": 2719,
+    "kit-stairs": 88,
+    "kit-ramp": 8,
+    "facet-rock": 198,
+    "facet-wood": 52,
+    "tree": 174,
+    "rail": 512,
+    "tuft": 17300,
+    "backdrop-tree": 8660,
+    "tall-grass": 672,
+    "station-plate": 4516
+   },
+   "shape": {
+    "creaseAngle": 30,
+    "chamfer": 0.05,
+    "irregularity": 0.5,
+    "minThickness": 0.1,
+    "strokeDensity": 0
+   },
+   "layers": {
+    "world": 4535,
+    "dressing": 18124,
+    "backdrop": 8660,
+    "cue": 4516
+   },
+   "strokes": 0,
+   "muted": 136
+  },
+  "logs": []
+ },
+ {
+  "id": "c-bold",
+  "query": "chamfer=0.05&irr=1&strokes=0",
+  "mesh": {
+   "source": "authored:range",
+   "front": true,
+   "builders": {
+    "kit-box": 2719,
+    "kit-stairs": 88,
+    "kit-ramp": 8,
+    "facet-rock": 211,
+    "facet-wood": 52,
+    "tree": 174,
+    "rail": 512,
+    "tuft": 17300,
+    "backdrop-tree": 8660,
+    "tall-grass": 672,
+    "station-plate": 4516
+   },
+   "shape": {
+    "creaseAngle": 30,
+    "chamfer": 0.05,
+    "irregularity": 1,
+    "minThickness": 0.1,
+    "strokeDensity": 0
+   },
+   "layers": {
+    "world": 4548,
+    "dressing": 18124,
+    "backdrop": 8660,
+    "cue": 4516
+   },
+   "strokes": 0,
+   "muted": 136
+  },
+  "logs": []
+ },
+ {
+  "id": "d-bold-strokes",
+  "query": "chamfer=0.05&irr=1&strokes=1.5",
+  "mesh": {
+   "source": "authored:range",
+   "front": true,
+   "builders": {
+    "kit-box": 54599,
+    "kit-stairs": 88,
+    "kit-ramp": 8,
+    "facet-rock": 351,
+    "facet-wood": 108,
+    "tree": 174,
+    "rail": 512,
+    "tuft": 17300,
+    "backdrop-tree": 8660,
+    "tall-grass": 672,
+    "station-plate": 4516
+   },
+   "shape": {
+    "creaseAngle": 30,
+    "chamfer": 0.05,
+    "irregularity": 1,
+    "minThickness": 0.1,
+    "strokeDensity": 1.5
+   },
+   "layers": {
+    "world": 56624,
+    "dressing": 18124,
+    "backdrop": 8660,
+    "cue": 4516
+   },
+   "strokes": 52076,
+   "muted": 136
+  },
+  "logs": []
+ }
+]

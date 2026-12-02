@@ -81,8 +81,9 @@ One TSL node material for every opaque world surface (Q18.2 as superseded by Q23
 - **Liquids:** the same family, transparent (the profile's opacity), self-lit by the binding's `emissive` share (lava,
   today's glowing water). Flow is a profile number, 0 today.
 - **No image textures.** Nothing samples an authored texture; only the creature atlases (sprite art is exempt, Q23.6).
-- Materials are `DoubleSide`: the adapter's tops are wound up, but about a fifth of its side faces fail an outward
-  test (range 871 of 4,454, River Gorge 2,889 of 12,074), and back faces get the flipped normal.
+- Materials are `DoubleSide` on adapter maps: the adapter's tops are wound up, but about a fifth of its side faces fail
+  an outward test (range 871 of 4,454, River Gorge 2,889 of 12,074), and back faces get the flipped normal. Generated
+  maps take `FrontSide` (G1b, F148): `emit` and the builders wind every face outward.
 
 ## World meshes
 
@@ -340,6 +341,97 @@ I2a's native-resolution figure). The rise is the effects, the signal pass now bu
 crowd fills more of the frame). Bytes: `dist/index.html` 2,058,643 B (`main` 2,047,635), the side file 892,972 B (`main`
 884,074).
 
+## The 3D range (G1b)
+
+`?mesh=range` plays the generated 3D training range (`rules.world.source = 'mesh'`, `rules.world.map = 'range'`) and
+turns on everything it needs with it: physics on Rapier, navigation on the navmesh and this scene (decided without
+asking: one parameter to play it). Off until X1a. With every flag off the page draws what it drew: the flag-off,
+tile `render=three` and tile physics-and-navigation frames are byte-identical to `main`'s (checked 2026-12-01).
+
+**What the page reads off the mesh world.** The page renderer and the HUD read the run's world as a tile `World`
+(`height`, `support`, `map`, `biome`, `half`, `hazards`, `cells`, `propField`, `hab`, `inTallGrass`). The mesh world
+answers each (src/sim/meshworld.ts "the page's reads"): heights and support from Rapier, tall grass from the model's
+concealment volumes, the rest inert (no surface states, no prop overlay, no habitat). No sim system calls them. One
+difference: `height(x, z)` without a reference height reads the highest surface, so a damage number over a covered
+camera room stands on its roof (ROADMAP F153).
+
+**The presentation record** (src/world/presentation.ts; the owner's answer 3, docs/tasks/G1b.md): cosmetic data beside
+the WorldModel, never hashed, one interface for authored and generated maps, with its own `PRESENTATION_VERSION`.
+
+- **Skins:** `emit` writes one per box and ramp piece: its kind (floor, wall, roof, block, cheek, ramp, stairs,
+  archetype), its space, its archetype and quarter turn, its box, its top and side roles, and the render-chunk triangles
+  it wrote (`faces`). The renderer draws the builder's mesh in place of exactly those triangles; the chunks stay the
+  collision-true surface the bakes and the lints read. On the range every triangle but the hill patch (928) and the
+  liquids (12) belongs to a skin (`npx tsx scripts/skinreport.ts`).
+- **Dressing:** `dress`'s instances, backdrop and emitters.
+- **Stations:** each station's presentation state (src/rules/stationcues.ts): a station whose record carries a `cue`
+  (beside its free-text `waits`) is inactive until its ability is in `CUES_LIVE`; then it turns active with no other
+  change.
+
+**The builders** (src/render/world3d/builders.ts; ids and mappings in src/rules/styles/builders.ts, Q23 "Registries"):
+
+| Builder | Skins | What it draws |
+|---|---|---|
+| `kit-box` | floors, walls, roofs, blocks, cheeks | the box from where its sides show, a 45° chamfer of the shape block's width (at most the kit tolerance, 0.05 m) on each top edge with a drop beside it and on each vertical edge between two such sides |
+| `kit-ramp`, `kit-stairs` | ramps, stair flights | the slope as it collides; stairs as treads of 0.10 m about the slope (no point more than 0.05 m off it) |
+| `facet-rock` | rock, boulder | a box cut by planes: the vertical corners, some top edges and top corners, slightly tilted sides and top; each cut between the proxy grown and shrunk by the tolerance, its depth from the shape block's irregularity (solid.ts `envelopeCut`) |
+| `facet-wood` | stump, log | an octagon across the long axis, the cut tops `endgrain` |
+| `tree` | tree | the trunk an octagon filling its 3.70 m proxy; the canopy three faceted blobs above everything's clear height (dressing above reach, drawn as dressing) |
+| `hedge`, `pillar` | (none on the range) | a rounder faceted block; a chamfered column |
+| `rail` | rail | posts every 1.5 m and two bars, open as a grate reads |
+| `tuft` | `dress`'s `flowers` | three chunky blades and an 8-triangle blossom, never taller than the instance's height |
+| `backdrop-tree` | the backdrop | a trunk and a faceted crown, 8–12 m, no shadows |
+| `tall-grass` | concealment volumes | crossed blades inside the volume's box, to its top (Q15.4 `screen`) |
+| `station-plate` | inactive stations | a hexagonal slab 1.1 m across, 0.05 m thick, a hatched rim and the ability's icon in 0.03 m raised strokes (src/render/world3d/glyphs.ts) |
+
+The rocks' faceted blocks are temporary development geometry (owner, 2026-12-02): the next task redesigns them as
+natural formations with collision to match (ROADMAP F157). Faces are planar (a convex solid cut by half-spaces), so
+flat shading gives one tone per face: "a small number of
+large, intentionally shaped polygonal faces" (the owner's answer 1). Strokes (`strokeDensity` per m²) are cracks on rock,
+cliff and wall sides and grain on trunk sides: short two-segment strips on their face's plane, 3 cm in from its edges,
+drawn with a polygon offset.
+
+**Layers and variants.** Each part is drawn as the world (casts and receives shadows), dressing and cues (receive only)
+or the backdrop (neither). A part's colour variant is its role's (`base`), a waiting station's own space desaturated by
+0.4 and lifted 0.06 (`muted`), or darkened to 0.62 (`stroke`). Props and dressing pass the lens dissolve (F97, D16).
+
+**Front faces only** on generated maps (F148): `emit` and the builders wind every face outward, so world materials take
+`FrontSide`. Adapter maps keep `DoubleSide` until X1b (F104).
+
+**Inactive stations** (the owner's answer 2): a plate on the station's marker, or, for a station a walker cannot reach
+or one under a liquid, on the walkable ground just outside it toward the spawn; the station's own space muted; and,
+within `CUE_MESSAGE_RADIUS` (4 m) of the plate or inside that space, a message at the top of the screen: "<station> ·
+not active yet" and the reason (`STATION_CUES`). The icon, the hatched rim and the message tell it, never colour alone.
+Nothing is a collider; the plate stands 0.08 m, under the 0.23 m decoration limit.
+
+**Emitters.** A `halo` emitter bakes into the lamp channel (`HALO`, provisional); `mist`, `steam` and `shaft` reach the
+scene (`ThreeWorld.atmosphere`) but are not drawn yet: no map writes one (F152). The range writes none: 0 emitters, the
+overlap bound (≤ 4 at a vertex) holds trivially (F105).
+
+**The readability lints** (class F; scripts/lib/rangelint.ts; gated in tests/rangelint.test.ts; `npx tsx
+scripts/rangelint.ts`), on the range at 11:00:
+
+| Lint | Rule | Result (2026-12-01) |
+|---|---|---|
+| tops against sides | every exposed top/side pair drawn, muted ones too: ΔL\* ≥ 12 (mark 1); `toplint.ts --range` | pass; the lowest is trunk on trunk, 12.8 |
+| affordance groups | walkable, blocking, soil, the concealment screens, the station cue and water: no two camouflaged (ΔL\* < 12 and ΔE < 20) | pass but the known pair walkable / soil (ΔE 7.8: the meadow binding's soil against its path and floor, F151); `hazard` and the `climbable` cue are not drawn on the range (F155) |
+| roster camouflage | the range's targets and the featured heroes against every role they stand before: under half of a sprite's opaque pixels camouflaged (provisional) | pass; the worst is Snorlax against rock sides, 29 % |
+| phantom cover | rays aimed into each piece's shrunk proxy hit its drawn mesh within its tolerance of the proxy; ramps against their slope; grates not compared (drawn open by kind) | pass, 153 pieces, at every shape variant |
+| phantom concealment | a body the drawn world hides (4 of 5 points) is one the sim's sight is blocked from (a sight-blocking collider or a concealment volume), outside a 0.1 m band; dressing covers no point; a grate's bars and posts (at most a fifth of its face) never hide a body | pass: 12,252 lens and body pairs, 0 phantom, 20 in the band, 0 covered by dressing |
+
+**The numbers** (the reference machine, 2026-12-01):
+
+- Frame, `tools/s2perf.mjs` with S2's 240-actor crowd, 1920 × 1080: GPU p95 **1.41 ms** on the WebGL 2 backend, **1.84
+  ms** on WebGPU (budget 4.0); CPU render p95 0.7 ms; 56 draw calls, about 43,600 triangles with the crowd.
+- Triangles by layer: world 4,535 (budget 150,000), dressing 18,124 (250,000), backdrop 8,660 (150,000), cues 4,516,
+  strokes 0 shipped (52,076 at 1.5 per m², budget 120,000).
+- Load in Chrome: field 3.7 ms, builders and normals 26 ms, bakes 64 ms; the world build 168 ms in all. In Node
+  (`npx tsx scripts/rangebuild.ts`): 157 ms.
+- Bytes: `dist/index.html` 2,132,149 → 2,144,097 B (+11,948); the side file 894,948 → 914,807 B (+19,859).
+
+**The shape sheet**: docs/looksheet/2026-12-01-shape (four variants, all passing their marks; b-neutral ships,
+provisional). **The station set**: docs/looksheet/2026-12-01-stations.
+
 ## Dev parameters
 
 With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend), `profile=lowpoly`, `tod=<hour>`,
@@ -349,7 +441,8 @@ With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 back
 `strata=<s>`, `bands=<n>`, `soft=<band edge softness, default 0.15>`, `key=<key share at the fixed hour>`,
 `amb=<ambient share at the fixed hour, apart from the key; absent: 1 − key>`,
 `grade=<lift>,<gamma>,<gain>,<saturation>`. Checks and benches: `signalcheck=1`, `bench3=backdrop:<n>,cards:<n>,strokes:<n>`.
-`window.pokewatchThree` has `report()`, `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.
+With `?mesh=range` (G1b): `chamfer=<m>`, `irr=<0..1>`, `strokes=<per m²>` (the shape block, through the dev layer).
+`window.pokewatchThree` has `report()` (its `mesh` field: the map's source, the builders' triangles, the layers), `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.
 
 ## Measuring
 
@@ -369,6 +462,11 @@ With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 back
 - `npx tsx scripts/camlab.ts [--species a,b|ladder] [--physics rapier] [--gate]`: the rig through one scripted
   exercise beside the range's terrace wall (clipping, shifts, pull-in, fade).
 - `tools/s2perf.mjs` also prints the information gate's time per frame (`gateMs`).
+- `node tools/range3d.mjs <build>/index.html <out> <probe|stations|shape>`: the 3D range (G1b): a probe, the station set
+  and the shape sheet's frames.
+- `npx tsx scripts/rangelint.ts [lint] [--shape c,i,s]`: the 3D range's readability lints; `npx tsx scripts/toplint.ts
+  --range`: mark 1 on the range; `npx tsx scripts/rangebuild.ts`: the range's builders, triangles and load cost in
+  Node; `npx tsx scripts/skinreport.ts`: the skin list's coverage.
 - Build privately for any of them: `node scripts/build.mjs --out <dir>`.
 
 ## Look values
@@ -469,7 +567,21 @@ With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 back
 picked on 2026-11-27 (below). Still open: the ramp (bands return later as a feel question), the normal mode per role
 (flat today) and the shadow tint per role (white today).
 
+**Provisional since G1b (2026-12-01), for the owner's check by eye** (docs/looksheet/2026-12-01-shape and -stations):
+
+- The shape block: chamfer 0.05 m, irregularity 0.5, minimum thickness 0.1 m, no strokes (the sheet's b-neutral). The
+  owner picks from the shape sheet.
+- The render-side roles' colours on every binding: `blossom` #f0d070, `plate` #7d8590 (a cool slate: it reads apart
+  from the ground, the paths and the muted soil), `glyph` #34323a; `grass` takes the binding's foliage.
+- A waiting station's muted surfaces: 40 % desaturated, lifted 0.06 (a stronger mute merged soil and ground into one
+  grey, so the affordance groups stopped reading apart).
+- The halo emitter's lamp: sRGB (1, 0.82, 0.55), intensity 1.2 (no map writes a halo yet).
+- The pond: opacity 0.78 and flow 0, unchanged (the frames show it).
+
 ## Decided without asking (D10)
+
+G1b's choices are in docs/tasks/G1b.md "Decided without asking".
+
 
 Each is undoable without moving a recorded decision or a shipped baseline, covered by a test or gate, and measurable.
 

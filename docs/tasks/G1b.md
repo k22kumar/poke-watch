@@ -211,3 +211,154 @@ exact page address with every parameter. Give the path to the shape sheet and th
 that opens it.
 
 Set the row to its end state on the branch.
+
+## Answers (owner, 2026-12-01, before code)
+
+Recorded as given, lightly trimmed. The questions were put in game terms; question 2 was revised before asking: a
+signpost taller than the decoration limit (G1a answer 4: about 0.23 m in reachable space) would break that rule, so the
+options were a ground plate, a solid signpost (a map change) or a muted tone only.
+
+1. **The rocks' shape** (open question 1). The owner answered with an art direction, not a letter: "Chunky, stylized
+   low-poly 3D fantasy game art with painterly faceted shading. Use bold, solid forms, simplified natural geometry,
+   balanced asymmetry and a small number of large, intentionally shaped polygonal faces. Maintain crisp edges with
+   selective broad bevels. Use predominantly flat-color surfaces with subtle hand-painted tonal variation. Clearly
+   distinguish adjacent faces through controlled shading. Use restrained warm highlights, cool-tinted shadows and
+   harmonious colors. Prioritize strong silhouettes, natural-looking forms, material readability and visual simplicity.
+   Avoid fine geometric details, excessive surface fragmentation, realistic textures, visible texture noise, heavy
+   outlines and excessive geometric regularity. Achieve a balance between geometric simplicity and natural
+   irregularity." The owner offered an asset sheet for style cues.
+   - **Read as option A** (faceted forms inside the box's 10 cm envelope; no collider change, no golden move), with
+     answer 3's "visual geometry accurately communicates the underlying gameplay geometry". The faceted look applies
+     to every archetype visual, not only the rocks. Look values the direction touches (the shadow tint, warm and cool)
+     stay the owner's to pick from frames (docs/RENDER3D.md "Look values").
+2. **The "not active yet" cue** (open question 2): "Use the ground plate and muted-colour approach with contextual
+   feedback. Use a consistent visual language to communicate inactive practice stations. Place a low-profile,
+   non-collidable ground marker with an icon that represents the required ability. Use restrained, desaturated colours
+   to distinguish inactive stations from active stations. When a player approaches an inactive station, display a
+   subtle contextual message that identifies the station and explains why it is unavailable. Do not rely on colour
+   alone to communicate availability. Do not introduce physical obstacles, cover, or projectile collision solely to
+   communicate a station's availability. Implement this as a reusable station-state presentation system rather than a
+   station-specific solution. Ensure that stations can transition to their active presentation when their
+   corresponding abilities become available. Preserve the existing environmental art direction and decoration height
+   constraints."
+3. **Where the kit-piece skin list travels** (open question G): "Option 1. Keep the placed-piece presentation data
+   separate from the authoritative gameplay map definition. Apply separation of concerns based on gameplay
+   consequences. The authoritative map definition must contain all properties that affect collision, traversal,
+   navigation, elevation, line of sight, combat, environmental interactions, and other gameplay outcomes. The
+   presentation layer must contain purely cosmetic properties, including visual meshes, materials, textures, colour
+   variations, decorative geometry, and cosmetic bevels. Changes to purely cosmetic properties must not alter the
+   gameplay map fingerprint or invalidate gameplay replays. Changes that affect gameplay must update the authoritative
+   map definition and its fingerprint. Ensure that visual geometry accurately communicates the underlying gameplay
+   geometry. Use a standardized presentation interface that supports both hand-authored and procedurally generated
+   maps. Avoid renderer-specific reconstruction logic that depends on a particular map layout or generation method.
+   Preserve deterministic presentation generation where practical. Support independent visual versioning if exact
+   historical visual reproduction becomes necessary."
+
+### Answers after review round 1 (owner, 2026-12-02)
+
+4. **Soft soil against the path (F151): decide at burrowing.** Soil does nothing until burrowing is built; the
+   affordance lint keeps the pair listed by identity until then.
+5. **The rocks' shape, confirming answer 1:** "Yes, but I want the rocks to look like natural geological formations
+   rather than geometric blocks disguised as rocks. Prioritize consistency between the visible geometry and collision
+   geometry so players can reliably judge cover, movement, and line of sight. Use irregular, faceted shapes with natural
+   variation in proportions, angles, slopes, fractures, and surface contours. Avoid excessive rounding, artificial
+   symmetry, and uniformly box-shaped silhouettes. The rocks should feel like they formed naturally within the
+   environment while remaining mechanically readable and reliable during combat. If necessary, adapt the collision
+   geometry to the natural shape rather than forcing every rock to conform to a rectangular collision box."
+6. **When (asked because answer 5 needs the collision reshaped, a map change):** "Merge the current 3D training range so
+   I can evaluate the gameplay, movement, camera, combat, and spatial layout first. Treat the existing faceted blocks as
+   temporary development geometry, not final environmental assets. In the next task, redesign the rocks using natural
+   geological formations and corresponding collision geometry. Prioritize: natural, irregular shapes and silhouettes;
+   consistency between visual and collision geometry; reliable cover, traversal, climbing, and line of sight; meaningful
+   variation in height, slopes, size, and orientation; opportunities for creative movement and tactical environmental
+   use. Do not treat the existing rectangular collision boundaries as permanent design constraints. Allow the
+   environment and collision geometry to evolve together based on gameplay testing and natural environmental design."
+   Recorded as ROADMAP F157. G1b merges with the faceted blocks as temporary development geometry.
+
+## Record (2026-12-01)
+
+Branch `feat/g1b-range-render`, from `main` `9adfc7b`. Owner's frames: docs/looksheet/2026-12-01-shape and
+docs/looksheet/2026-12-01-stations. The renderer's side: docs/RENDER3D.md "The 3D range (G1b)".
+
+### What was built
+
+| Piece | Where |
+|---|---|
+| `?mesh=<map>` (all flags on with it) | src/main.ts |
+| the mesh world's page reads | src/sim/meshworld.ts ("the page's reads") |
+| the presentation record and the skin list | src/world/presentation.ts, src/world/gen/emit.ts (`skinsOf`), src/world/gen/present.ts |
+| station states and messages | src/rules/stationcues.ts, `cue` on the range's 16 waiting stations (src/rules/maps/range.ts), src/ui/ui.ts `stationCue`, src/ui/style.css |
+| the builders and their registry | src/render/world3d/{solid,builders,glyphs,present3d}.ts, src/rules/styles/builders.ts |
+| the scene on a generated map | src/render/threeload.ts, src/render/threehost.ts, src/render/three/view.ts, src/render/three/worldmat.ts (`FrontSide`), src/render/world3d/mesh.ts (`unskinned`, layers, variants) |
+| render-side roles `blossom`, `grass`, `plate`, `glyph`; the shape block in the resolved style and the dev layer | src/rules/styles/{bindings,profiles,resolve}.ts, src/render/world3d/devlayer.ts |
+| the readability lints | scripts/lib/rangelint.ts, scripts/lib/png.ts, scripts/rangelint.ts, `scripts/toplint.ts --range`; tests/rangelint.test.ts |
+| invariant tests | tests/presentation.test.ts |
+| the `range-3d` gate; range.py's mesh assertions | scripts/lib/gateprofiles.ts, tests/browser/range.py |
+| tools | tools/range3d.mjs, scripts/rangebuild.ts, scripts/skinreport.ts |
+
+### Deviations from the brief
+
+- **Emitters (scope 2):** halos bake into the lamp channel; `mist`, `steam` and `shaft` are passed to the scene but not
+  drawn, because no map writes one (F152).
+- **Mark 1 (scope 6):** `scripts/toplint.ts` gained `--range` (every pair the range draws) instead of changing its
+  default output, which gates the tile maps' look sheet.
+- **The station message (answer 2)** adds one small element to the HUD (`#stationcue`, top centre). The HUD's layout is
+  unchanged.
+
+### Decided without asking (D10)
+
+Each can be undone without moving a recorded decision, a contract or a shipped baseline; a test or gate covers it; it
+has a measured criterion.
+
+1. **`?mesh=<map>` turns on physics, navigation and the three.js scene with it.** Alternative: refuse with a console
+   message unless the other flags are given. One parameter is what the owner types. Gate: `range-3d` (range.py asserts the
+   mesh world, Rapier, the navmesh and the builders).
+2. **The mesh world answers the page's tile reads itself** (`height`, `support`, `map`, `biome`, `inTallGrass`; the rest
+   inert). Alternative: a page-side facade at each of about 40 call sites in the page renderer and the HUD. No sim system
+   calls them. Gates: `range-3d`; the flag-off, tile `render=three` and tile physics frames byte-identical to `main`'s.
+3. **A skin names its chunk triangles by range** (`faces`: chunk, first triangle, count), recorded as `emit` writes them.
+   Alternatives: a centroid test against the pieces' boxes (fragile at shared faces), a model field (a contract change).
+   Test: every chunk triangle is named once, but the 928 of the hill patch and the 12 of the liquids.
+4. **A skin's space, archetype and turn come from the ids `build` writes** (`floor:<space>:<i>`, `piece:<id>:<i>`, …)
+   instead of new fields on the build pieces. Same test.
+5. **Archetype visuals are convex solids cut between the grown and the shrunk proxy** (solid.ts `envelopeCut`), so
+   Q15.7 holds by construction at any irregularity. Alternative: a hull of jittered points (needs a hull algorithm and a
+   separate check). Tests: the envelope test at irregularity 0, 0.5 and 1; the phantom-cover lint.
+6. **The kit tolerance is 0.05 m** (the archetypes' smallest, the rail's), and a kit chamfer only on an exposed edge (the
+   top field 0.3 m out lower than the top by 0.1 m). Test: every kit vertex within it; the phantom-cover lint.
+7. **Stairs are drawn as 0.10 m treads about the slope** they collide as (no point more than 0.05 m off). Same lint.
+8. **A grate (the rail) is drawn open** (posts and two bars), not filling its proxy, and the lints do not compare it:
+   its kind lets shots and sight through, and its bars and posts cover at most about a fifth of its face.
+9. **A station's cue is a typed field (`cue`) beside `waits`**, with `CUES_LIVE` deciding its state. Alternative: parse
+   the free-text `waits`. Test: `waits` and `cue` go together; the state follows `CUES_LIVE`.
+10. **A plate for a station a walker cannot reach, or one under a liquid, stands on the walkable ground just outside it
+    toward the spawn.** Test: every plate on walkable ground, none in a liquid.
+11. **The message shows within 4 m of the plate or inside the station's own space** (`CUE_MESSAGE_RADIUS`), at the top
+    centre. Captured: the pond and the soil pen show their messages; the core stations show none.
+12. **The muted variant is 40 % desaturation and a 0.06 lift.** First built at 80 % and 0.12; the affordance lint
+    measured muted soil against muted ground at ΔE 6.9 (camouflaged), so muting must not erase the groups. Gate: the
+    affordance lint.
+13. **The lints' provisional numbers** (no recorded threshold): a sprite is camouflaged against a role when half its
+    opaque pixels are (measured worst: Snorlax against rock sides, 29 %); a body is hidden on screen when 4 of 5 sample
+    points are covered; a 0.1 m band round sight-blocking proxies (the largest tolerance); lenses at 0.33 and 1.6 m over
+    walkable ground, 3 and 7 m off, in 8 directions; bodies 0.55, 1.2 and 1.84 m tall at every marker and 1.4 m off every
+    piece. Gate: tests/rangelint.test.ts.
+14. **Mark 1 lints exposed tops only:** a liquid space's floor (its bed, under the liquid) is left out.
+15. **Strokes lie on their face's plane**, 3 cm in from its edges, drawn with a polygon offset: lifted 4 mm, they crossed
+    the grown envelope on the boldest facets (0.104 m against 0.10). Gate: the phantom-cover lint at d-bold-strokes.
+16. **The frames are JPEG at quality 82** (about 130 KB each; the earlier sheets average 147 KB as PNG).
+
+### Measurements
+
+- **Frame** (`tools/s2perf.mjs`, S2's 240-actor crowd, 1920 × 1080, the reference machine): GPU p95 1.41 ms on the WebGL 2
+  backend, 1.84 ms on WebGPU (budget 4.0 ms); CPU render p95 0.7 ms; 56 draw calls.
+- **Triangles by layer:** world 4,535, dressing 18,124, backdrop 8,660 (budget 150,000), cues 4,516; strokes 0 as shipped
+  (52,076 at 1.5 per m²: budget 120,000). By builder (as shipped): kit-box 2,719, kit-stairs 88, kit-ramp 8, facet-rock
+  198, facet-wood 52, tree 174, rail 512, tuft 17,300, backdrop-tree 8,660, tall-grass 672, station-plate 4,516.
+- **Load** (Chrome, WebGPU): the top field 3.7 ms, the builders and normals 26 ms, the bakes 64 ms; the world build
+  168 ms. In Node, 157 ms.
+- **Bytes:** `dist/index.html` 2,132,149 → 2,144,097 B (+11,948); the side file 894,948 → 914,807 B (+19,859).
+- **The lints:** mark 1 lowest 12.8 (trunk on trunk); the affordance groups pass but the known pair (F151); camouflage
+  worst 29 %; phantom cover 153 pieces pass at every shape variant; phantom concealment 12,252 pairs, 0 phantom, 20 in the
+  band, 0 covered by dressing.
+- **Emitters:** none on the range; the overlap bound holds (F105).

@@ -45,18 +45,36 @@ import { loadSettings, SETTINGS_DEFAULT } from './ui/settings';
 import { cries } from './assets/cries';
 import { artLoader } from './assets/loader';
 import { matchArt, wholeLine } from './sim/matchart';
+import { AUTHORED_MAPS } from './rules/maps/range';
+import { CUE_MESSAGE_RADIUS } from './rules/stationcues';
+import { cueNear } from './render/world3d/present3d';
+import type { ThreeWorld } from './render/threehost';
 
 const params = new URLSearchParams(location.search);
+/** ?mesh=<map>: plays an authored 3D map (rules.world.source 'mesh', rules.world.map; task G1b, ROADMAP F147): `range` is
+ *  the 3D training range. The mesh world runs only on the whole 3D stack, so it turns on ?physics=rapier, ?nav=navmesh
+ *  and ?render=three with it (decided without asking, G1b: one parameter to play it). Off until X1a */
+const meshParam = params.get('mesh');
+const meshMap = meshParam !== null && Object.prototype.hasOwnProperty.call(AUTHORED_MAPS, meshParam) ? meshParam : null;
+if (meshParam !== null && !meshMap) console.warn(`?mesh=${meshParam}: no authored 3D map by that name; known maps: ${Object.keys(AUTHORED_MAPS).join(', ')}`);
 /** ?physics=rapier: runs answer the spatial aim, line of sight, spatial shots and beams on Rapier (rules.physics.engine, task I1a; enemy and planar shots stay on tiles; default the
  *  tile column model). Rapier is fetched and initialised once at boot, and only then; createRun stays synchronous */
-const physicsEngine = params.get('physics') === 'rapier' ? 'rapier' : 'tiles';
+const physicsEngine = meshMap || params.get('physics') === 'rapier' ? 'rapier' : 'tiles';
 /** ?nav=navmesh: enemies steer by recast-navigation navmeshes (rules.nav.engine, task I3; default the tile flow fields).
  *  Independent of ?physics. recast-navigation is fetched and initialised once at boot, and only then */
-const navEngine = params.get('nav') === 'navmesh' ? 'navmesh' : 'flow';
+const navEngine = meshMap || params.get('nav') === 'navmesh' ? 'navmesh' : 'flow';
 /** ?render=three: the three.js scene draws the frame (task I2a, docs/RENDER3D.md; the flag stays off until X1a). Its
  *  side file is fetched once at boot, and only then; the page's renderer keeps the camera, projections and HUD hooks */
-const renderEngine = params.get('render') === 'three' ? 'three' : 'tiles';
+const renderEngine = meshMap || params.get('render') === 'three' ? 'three' : 'tiles';
 let three: ThreeView | null = null;
+/** the scene's map for a run (bootThree): the station message reads its plates (G1b) */
+let threeWorld: ((c: SimContext) => ThreeWorld) | null = null;
+/** the station message (task G1b; owner's answer 2): near a waiting station's plate, its name and why it waits */
+const stationCueTick = (c: SimContext) => {
+  if (!threeWorld) return;
+  const w = threeWorld(c);
+  ui.stationCue(w.cues ? cueNear(w.cues, w.model, c.player.x, c.player.z, CUE_MESSAGE_RADIUS) : null);
+};
 /** a run being replaced or dropped frees what it owns outside the JS heap (its physics world: S1 §6) */
 const dropRun = (c: SimContext | null) => { if (c) disposeRun(c); };
 /** ?evolve=<seconds>: the dev Breakthrough trigger (sim/evolution.ts), once per run; -1 = none */
@@ -296,7 +314,7 @@ function startRun(mode: Mode, species: string, seed: number) {
   const wg = range && !named ? { ...worldgenOverrides(world, loc), arena: 'range' } : worldgenOverrides(world, loc);
   dropRun(ctx); ctx = null;
   try {
-    ctx = createRun({ seed, species, mode, ruleOverrides: { combat: { mode: (params.get('combat') as typeof settings.combat) ?? settings.combat }, worldgen: wg, physics: { engine: physicsEngine }, nav: { engine: navEngine } } as never, targets: range ? (named ? HABITAT_TARGETS : RANGE_TARGETS) : undefined });
+    ctx = createRun({ seed, species, mode, ruleOverrides: { combat: { mode: (params.get('combat') as typeof settings.combat) ?? settings.combat }, worldgen: wg, physics: { engine: physicsEngine }, nav: { engine: navEngine }, ...(meshMap ? { world: { source: 'mesh', map: meshMap } } : {}) } as never, targets: range ? (named ? HABITAT_TARGETS : RANGE_TARGETS) : undefined });
   } catch (e) {
     // a habitat seed whose every attempt and every known fallback failed: say so before any match starts
     failMap(e);
@@ -522,6 +540,7 @@ function frame(now: number) {
   const tR = performance.now();
   perf.sim = perf.sim * 0.9 + (tSim1 - tSim0) * 0.1; perf.render = perf.render * 0.9 + (tR - tSim1) * 0.1;
   ui.update(c, real, fps);
+  stationCueTick(c);
   ui.drawNumbers(renderer.nums, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale);
   if (ctx) drawAwareness(ctx);
   if (ctx && debugCaps) ui.capsDebug(ctx, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale);
@@ -581,7 +600,7 @@ function advance(seconds: number, opts: { bot?: boolean; input?: Partial<InputFr
     }
     audioTick(per);
     draw(c, 1, per, ctx ? per : 0);
-    if (ctx) { ui.update(c, per, 60); ui.drawNumbers(renderer.nums, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); drawAwareness(c); if (debugCaps) ui.capsDebug(c, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); }
+    if (ctx) { ui.update(c, per, 60); stationCueTick(c); ui.drawNumbers(renderer.nums, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); drawAwareness(c); if (debugCaps) ui.capsDebug(c, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); }
     lab?.update(true);
   }
 }
@@ -609,6 +628,7 @@ async function boot() {
   if (renderEngine === 'three') {
     const { view, ms, url, world } = await bootThree(canvas, params, (id) => renderer.sheetInfo(id));
     three = view;
+    threeWorld = world;
     renderer.present = false;
     // the game's camera (task I2b, render/rig3d.ts; docs/CAMERA.md "The game's camera") frames the three.js scene; the
     // tile renderer keeps its ChaseRig

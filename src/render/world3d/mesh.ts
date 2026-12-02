@@ -3,13 +3,15 @@
 // normals here, across chunk borders, by each role's normal mode (`flat`, `crease` at the profile's crease angle,
 // `smooth`), and bakes the per-vertex channels the world material reads: sky visibility, the lamp channel, a facet
 // tone and the depth below the local top. Pure arrays, no three: src/render/three wraps them in geometry.
-import type { MaterialRole } from '../../rules/materialroles';
+import { MATERIAL_ROLES as MODEL_ROLES, type MaterialRole } from '../../rules/materialroles';
 import type { StyleRole } from '../../rules/styles/bindings';
 import type { NormalMode } from '../../rules/styles/profiles';
 import type { SurfaceChunk, WorldModel } from '../../world/model';
 import { isAdapterModel } from '../../world/adapter';
 import { LAMP_EPS, lampFalloff, skyVisibility, type LampEmitter } from './bake';
 import { TopField } from './topfield';
+import type { Skin } from '../../world/presentation';
+import type { Layer, Part, Variant } from './builders';
 
 export interface BuiltChunk {
   kind: 'terrain' | 'liquid';
@@ -27,6 +29,10 @@ export interface BuiltChunk {
   facet: Float32Array;
   /** per vertex: m below the top of the column the face belongs to (0 on tops) */
   depth: Float32Array;
+  /** G1b: how it is drawn (world casts shadows; dressing and cues receive them; the backdrop neither) and its colour
+   *  variant (a waiting station's muted surfaces, strokes); the model's own chunks are 'world', 'base' */
+  layer: Layer;
+  variant: Variant;
 }
 
 export interface WorldBuild {
@@ -48,6 +54,10 @@ export interface BuildOptions {
   /** degrees */
   creaseAngle: number;
   lamps?: LampEmitter[];
+  /** G1b, generated maps: the skins whose chunk triangles the builders replace, and the builders' parts (built once the
+   *  top field exists: what a kit edge is exposed to) */
+  skins?: Skin[];
+  parts?: (field: TopField) => Part[];
 }
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : 0);
@@ -64,7 +74,22 @@ function planeTone(nx: number, ny: number, nz: number, d: number): number {
 }
 
 /** a terrain chunk with the role the renderer draws it as (a model role, or a render-side role) */
-type StyledChunk = Omit<SurfaceChunk, 'role'> & { role?: StyleRole; from?: MaterialRole };
+type StyledChunk = Omit<SurfaceChunk, 'role'> & { role?: StyleRole; from?: MaterialRole; layer?: Layer; variant?: Variant };
+
+/** a model's chunks less the triangles the skins name (src/world/presentation.ts Skin.faces): what the builders replace */
+export function unskinned(model: WorldModel, skins: Skin[]): SurfaceChunk[] {
+  const drop = new Map<number, [number, number][]>();
+  for (const s of skins) for (const [c, first, n] of s.faces) { let l = drop.get(c); if (!l) drop.set(c, (l = [])); l.push([first, n]); }
+  return model.surfaces.map((c, i) => {
+    const d = drop.get(i);
+    if (!d) return c;
+    const gone = new Uint8Array(c.indices.length / 3);
+    for (const [first, n] of d) gone.fill(1, first, first + n);
+    const keep: number[] = [];
+    for (let t = 0; t < gone.length; t++) if (!gone[t]) keep.push(c.indices[t * 3], c.indices[t * 3 + 1], c.indices[t * 3 + 2]);
+    return { ...c, indices: Uint32Array.from(keep) };
+  }).filter((c) => c.indices.length > 0);
+}
 
 /**
  * The render-side endgrain role (owner, 2026-11-27; docs/RENDER3D.md "Look values"): the up-facing faces of a `trunk`
@@ -110,7 +135,12 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
   // face normals (unnormalised: their length is twice the area) of every terrain triangle, and the corners at each
   // distinct position across every terrain chunk with their angle: a vertex normal is the corner-angle-weighted mean
   // of the faces it keeps, so it does not depend on how a surface was split into triangles or chunks
-  const terrain = withEndgrain(model).filter((c) => c.material !== 'liquid');
+  const base: StyledChunk[] = o.skins ? unskinned(model, o.skins) : withEndgrain(model);
+  const extra: StyledChunk[] = (o.parts?.(field) ?? []).filter((p) => p.idx.length).map((p) => ({
+    cx: 0, cz: 0, material: 'terrain', role: p.role, layer: p.layer, variant: p.variant, positions: Float32Array.from(p.pos), indices: Uint32Array.from(p.idx),
+  }));
+  const terrain = [...base.filter((c) => c.material !== 'liquid'), ...extra];
+  const liquids = base.filter((c) => c.material === 'liquid');
   const faceN: Float32Array[] = [];
   const corners = new Map<string, number[]>(); // position → [chunk, face, corner angle, …] triples
   terrain.forEach((c, ci) => {
@@ -138,7 +168,7 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
   const t2 = now();
   let bakeMs = 0;
   terrain.forEach((c, ci) => {
-    const role = c.role ?? 'ground', mode = o.normalMode(c.from ?? (role as MaterialRole));
+    const role = c.role ?? 'ground', mode = (MODEL_ROLES as readonly string[]).includes(c.from ?? role) ? o.normalMode(c.from ?? (role as MaterialRole)) : 'flat';
     const P = c.positions, I = c.indices, F = faceN[ci];
     inputVertices += P.length / 3;
     const pos: number[] = [], nrm: number[] = [], idx: number[] = [];
@@ -196,12 +226,11 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
     }
     bakeMs += now() - b0;
     triangles += idx.length / 3; vertices += n;
-    chunks.push({ kind: 'terrain', role, cx: c.cx, cz: c.cz, positions: new Float32Array(pos), normals: new Float32Array(nrm), indices: new Uint32Array(idx), sky, lamp, facet, depth });
+    chunks.push({ kind: 'terrain', role, cx: c.cx, cz: c.cz, positions: new Float32Array(pos), normals: new Float32Array(nrm), indices: new Uint32Array(idx), sky, lamp, facet, depth, layer: c.layer ?? 'world', variant: c.variant ?? 'base' });
   });
 
   // liquids: flat, facing up (a liquid surface is level); open sky unless something is drawn over it
-  for (const c of model.surfaces) {
-    if (c.material !== 'liquid') continue;
+  for (const c of liquids) {
     const P = c.positions, n = P.length / 3;
     inputVertices += n;
     const nrm = new Float32Array(n * 3), sky = new Float32Array(n), lamp = new Float32Array(n * 3);
@@ -214,7 +243,7 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
       }
     }
     triangles += c.indices.length / 3; vertices += n;
-    chunks.push({ kind: 'liquid', liquid: c.liquid ?? 'water', cx: c.cx, cz: c.cz, positions: P, normals: nrm, indices: c.indices, sky, lamp, facet: new Float32Array(n), depth: new Float32Array(n) });
+    chunks.push({ kind: 'liquid', liquid: c.liquid ?? 'water', cx: c.cx, cz: c.cz, positions: P, normals: nrm, indices: c.indices, sky, lamp, facet: new Float32Array(n), depth: new Float32Array(n), layer: 'world', variant: 'base' });
   }
   const t3 = now();
   return { chunks, field, stats: { triangles, vertices, inputVertices, ms: { field: t1 - t0, normals: t3 - t2 - bakeMs, bake: bakeMs }, lamps: lamps.length, maxLampOverlap: maxOverlap } };

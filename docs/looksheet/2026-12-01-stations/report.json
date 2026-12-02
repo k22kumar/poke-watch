@@ -1,0 +1,182 @@
+[
+ {
+  "id": "spawn-north-tynamo",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "firing-field-tynamo",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "cover-rocks-tynamo",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "terrace-tynamo",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "jump-block-tynamo",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "pond-tynamo",
+  "cue": "Diving pool · not active yetDiving is not in the game yet.",
+  "logs": []
+ },
+ {
+  "id": "tall-grass-tynamo",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "throwables-tynamo",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "ramp-step-wall-tynamo",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "north-gaps-tynamo",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "waiting-south-tynamo",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "waiting-flight-tynamo",
+  "cue": "Soft soil · not active yetBurrowing is not in the game yet.",
+  "logs": []
+ },
+ {
+  "id": "spawn-north-charmander",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "firing-field-charmander",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "cover-rocks-charmander",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "terrace-charmander",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "jump-block-charmander",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "pond-charmander",
+  "cue": "Diving pool · not active yetDiving is not in the game yet.",
+  "logs": []
+ },
+ {
+  "id": "tall-grass-charmander",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "throwables-charmander",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "ramp-step-wall-charmander",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "north-gaps-charmander",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "waiting-south-charmander",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "waiting-flight-charmander",
+  "cue": "Soft soil · not active yetBurrowing is not in the game yet.",
+  "logs": []
+ },
+ {
+  "id": "spawn-north-hariyama",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "firing-field-hariyama",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "cover-rocks-hariyama",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "terrace-hariyama",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "jump-block-hariyama",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "pond-hariyama",
+  "cue": "Diving pool · not active yetDiving is not in the game yet.",
+  "logs": []
+ },
+ {
+  "id": "tall-grass-hariyama",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "throwables-hariyama",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "ramp-step-wall-hariyama",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "north-gaps-hariyama",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "waiting-south-hariyama",
+  "cue": null,
+  "logs": []
+ },
+ {
+  "id": "waiting-flight-hariyama",
+  "cue": "Soft soil · not active yetBurrowing is not in the game yet.",
+  "logs": []
+ }
+]

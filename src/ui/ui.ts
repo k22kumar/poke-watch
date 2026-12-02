@@ -579,6 +579,19 @@ export class UI {
     setTimeout(() => this.hud.vignette.classList.remove('hurt'), 180);
   }
 
+  /** the station message (task G1b; owner's answer 2): a waiting station's name and why it is not active, while the
+   *  player stands near it; null hides it. Text, so availability never rests on colour alone */
+  stationCue(c: { name: string; label: string; reason: string } | null) {
+    let el = document.getElementById('stationcue');
+    if (!c) { if (el?.classList.contains('show')) el.classList.remove('show'); return; }
+    if (!el) { el = h('div', { id: 'stationcue', role: 'status', 'aria-live': 'polite' }); this.root.append(el); }
+    if (el.dataset.name !== c.name) {
+      el.dataset.name = c.name;
+      el.replaceChildren(h('b', {}, `${c.label} · not active yet`), h('small', {}, c.reason));
+    }
+    el.classList.add('show');
+  }
+
   update(ctx: SimContext, dt: number, _fps: number) {
     const H = this.hud;
     const P = ctx.player;

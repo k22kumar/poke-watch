@@ -137,10 +137,13 @@ export const STYLE_PROFILES: Record<ProfileId, StyleProfile> = {
       cover: flat(), foliage: flat(), trunk: flat(), endgrain: flat(),
       objective: flat(), hazard: flat(),
     },
-    renderRoles: {},
+    renderRoles: { blossom: flat(), grass: flat(), plate: flat(), glyph: flat({ ink: 0 }) },
     liquid: { ramp: { bands: 0, soft: 0 }, opacity: 0.78, flow: 0 },
-    // provisional: S2's crease-free tile boxes need none of the G1b numbers yet
-    shape: { creaseAngle: 30, chamfer: 0, irregularity: 0, minThickness: 0.1, strokeDensity: 0 },
+    // G1b's builders read chamfer, irregularity, minimum thickness and stroke density (generated maps only; the tile
+    // adapter's boxes are drawn as the model's chunks). Neutral values, provisional until the owner picks from the shape
+    // sheet (docs/looksheet/2026-12-01-shape): a 5 cm chamfer on exposed kit edges (the kit tolerance), half the
+    // archetypes' envelope used by their facets, no strokes
+    shape: { creaseAngle: 30, chamfer: 0.05, irregularity: 0.5, minThickness: 0.1, strokeDensity: 0 },
     // the owner's look-sheet pick (2026-11-27, docs/looksheet p1i1): the facet tone locked to orientation (+0.06 tops,
     // −0.06 sides, Q23.3) and the moderate set: vertical gradient 0.25, edge light 0.12, strata 0.08 on steep faces
     paint: { facetTone: 0.06, facetMode: 'oriented', verticalGradient: 0.25, edgeLight: 0.12, strata: 0.08, strataSpacing: 0.5 },

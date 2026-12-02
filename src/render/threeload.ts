@@ -7,6 +7,24 @@ import { fromArenaMap } from '../world/adapter';
 import type { ArenaMap } from '../world/tiles';
 import { THREE_GLOBAL, type CreateThreeView, type ThreeHost, type ThreeSheet, type ThreeView, type ThreeWorld } from './threehost';
 import { tileLamps } from './world3d/tilelamps';
+import { MeshWorld } from '../sim/meshworld';
+import { AUTHORED_MAPS } from '../rules/maps/range';
+import { authoredModel } from '../world/gen';
+import { presentAuthored } from '../world/gen/present';
+import { HALO } from '../rules/styles/builders';
+import { cuePlaces } from './world3d/present3d';
+import { TopField } from './world3d/topfield';
+
+/** a mesh world's map for the scene (task G1b, ROADMAP F147): the generated model the run plays, its style binding, its
+ *  presentation record, its halo emitters as lamps and its other atmosphere emitters */
+function meshThreeWorld(ctx: SimContext, W: MeshWorld): ThreeWorld {
+  const map = AUTHORED_MAPS[ctx.rules.world.map];
+  const e = authoredModel(map, ctx.rules);
+  if (e.model !== W.model) throw new Error('threeload: the mesh world is not the authored map\'s model');
+  const presentation = presentAuthored(map, e, ctx.rules), em = presentation.dressing.emitters;
+  const lamps = em.filter((q) => q.kind === 'halo').map((q) => ({ position: q.position, colour: HALO.colour, radius: q.radius, intensity: HALO.intensity }));
+  return { model: W.model, artKey: map.style, lamps, presentation, atmosphere: em.filter((q) => q.kind !== 'halo'), cues: cuePlaces(W.model, presentation, TopField.of(W.model)) };
+}
 
 /** the side file's URL, relative to the page (scripts/build.mjs, scripts/dev.mjs) */
 declare const __THREE_URL__: string;
@@ -38,6 +56,10 @@ export async function bootThree(under: HTMLCanvasElement, params: URLSearchParam
     world(ctx: SimContext) {
       const m = ctx.world.map;
       let w = cache.get(m);
+      if (!w && (ctx.world as unknown) instanceof MeshWorld) {
+        w = meshThreeWorld(ctx, ctx.world as unknown as MeshWorld);
+        cache.set(m, w);
+      }
       if (!w) {
         const artKey = m.gen?.loc?.art ?? ctx.world.biome.id;
         w = { model: fromArenaMap(m), artKey, lamps: tileLamps(m, artKey, (x, z) => ctx.world.height(x, z)) };
