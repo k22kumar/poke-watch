@@ -35,7 +35,7 @@ import { Rig3D } from './rig3d';
 import { lawFor } from '../rules/framing';
 import { InfoGate } from './gate';
 import { SignalList, damageText, fillSignals, hitFeedbackShown, type SignalTransient } from './signalfill';
-import { SIGNAL_LOOK, type Pattern } from '../rules/signals';
+import { SIGNAL_KINDS, SIGNAL_LOOK, SIGNALS, type Pattern, type SignalKind } from '../rules/signals';
 import { teamPalettes } from '../rules/teamcolours';
 import { rigWorldFor, type RigWorld } from './rigworld';
 import { anatomyOf } from '../rules/anatomy';
@@ -252,6 +252,29 @@ export class Renderer {
   private sigT: SignalTransient[] = [];
   /** how signals look: the player's team colours and pulse choice, the look block (main.ts sets it from Settings) */
   signalStyle: ThreeFrame['signalStyle'] = { palettes: teamPalettes('standard'), pulse: true, look: SIGNAL_LOOK };
+  /** ?signalcheck (tools/three-signal.mjs, I2c): one mark of every scene kind 4 m ahead of the lens, facing it, at full
+   *  strength, and where each one's coloured stroke falls on screen (signalProbe) */
+  signalCheck = false;
+  private checkPts: { kind: SignalKind; at: [number, number, number] }[] = [];
+  signalProbe(): { kind: SignalKind; x: number; y: number }[] {
+    return this.checkPts.flatMap((c) => { const p = this.project(...c.at); return p ? [{ kind: c.kind, x: Math.round(p[0]), y: Math.round(p[1]) }] : []; });
+  }
+  private fillCheck() {
+    const c = this.cam3, sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), sp = Math.sin(c.pitch), cp = Math.cos(c.pitch);
+    const fwd = [cp * sy, -sp, cp * cy], right = [-cy, 0, sy], up = [sp * sy, cp, sp * cy];
+    const kinds = (SIGNAL_KINDS as readonly SignalKind[]).filter((k) => SIGNALS[k].face !== 'dom' && SIGNALS[k].shape !== 'silhouette');
+    this.checkPts = [];
+    kinds.forEach((k, j) => {
+      // two rows of five below the screen's centre, clear of the check's own cards (render/three/view.ts)
+      const col = (j % 5) - 2, row = Math.floor(j / 5), R0 = 0.65;
+      const at = [0, 1, 2].map((a) => c.eye[a] + fwd[a] * 5 + right[a] * col * 1.6 - up[a] * (0.8 + row * 1.5)) as [number, number, number];
+      this.sig.push(k, undefined, at[0], at[1], at[2], R0, { face: 1 });
+      // a point on the coloured stroke (render/three/signals.ts, the provisional widths): a bracket's corner; inside a
+      // notched rim's tooth (0.05 rad: the rim at 0.989); a doubled stroke's outer half, clear of its seam; else the middle
+      const u = SIGNALS[k].shape === 'bracket' ? [0.9, 0.75] : SIGNALS[k].side === 'hostile' ? [0.9235 * Math.cos(0.05), 0.9235 * Math.sin(0.05)] : SIGNALS[k].side === 'neutral' ? [0.9555, 0] : [0.935, 0];
+      this.checkPts.push({ kind: k, at: [0, 1, 2].map((a) => at[a] + right[a] * u[0] * R0 + up[a] * u[1] * R0) as [number, number, number] });
+    });
+  }
   /** the look sheet's dev pattern for telegraphs (?sigpat=) */
   telegraphPattern: Pattern | undefined;
   /** the gate's share of the enemy that stood at (x, z): a kill event names no slot, and the freed slot keeps its last
@@ -899,7 +922,8 @@ export class Renderer {
     // the signals (I2c): the registry's kinds from sim state, the gate and the transients
     for (let k = this.sigT.length - 1; k >= 0; k--) { const t = this.sigT[k]; t.life -= dt; if (t.life <= 0) this.sigT.splice(k, 1); }
     { const W = ctx.world;
-      fillSignals(ctx, { gate: this.gate?.vis ?? null, alpha, px, py, pz, height: (x, z, r) => W.height(x, z, r), aim: this.aim, transients: this.sigT, telegraphPattern: this.telegraphPattern, cx: this.camX, cz: this.camZ }, this.sig); }
+      fillSignals(ctx, { gate: this.gate?.vis ?? null, alpha, px, py, pz, height: (x, z, r) => W.height(x, z, r), aim: this.aim, transients: this.sigT, telegraphPattern: this.telegraphPattern, cx: this.camX, cz: this.camZ }, this.sig);
+      if (this.signalCheck) this.fillCheck(); }
     this.px.update(simDt);
     this.px.beginFx();
     this.queuePixelFx(ctx, alpha);

@@ -3,8 +3,9 @@
 // RenderPipeline. It draws from the page renderer's lens and reads sim state, never writes it.
 //
 // Dev URL parameters (docs/RENDER3D.md "Dev parameters"): backend, profile, tod (D12), shadow, perf, the dev
-// experiment layer of Q18.4a (ink, inkshare, bloom, bloomres, edge, facet, vgrad, strata, bands, soft, grade), lamps=0, signalcheck
-// and bench3.
+// experiment layer of Q18.4a (ink, inkshare, bloom, bloomres, edge, facet, vgrad, strata, bands, soft, grade), lamps=0, signalcheck,
+// bench3, and sigwall=wall|prop (I2c: a slab between the lens and the Pokémon, a wall or a dissolving prop, for the
+// silhouette's frames).
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry,
   InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, AdditiveBlending, type NodeMaterial,
@@ -372,6 +373,28 @@ export const createThreeView: CreateThreeView = async (host) => {
     }
   };
 
+  // ---- dev: a slab between the lens and the Pokémon (?sigwall=wall|prop, the silhouette's frames, I2c) -------------
+  let slab: Mesh | null = null;
+  const placeSlab = (cam: ThreeCamera) => {
+    const kind = P0.get('sigwall');
+    if (!kind || !style) return;
+    if (!slab) {
+      const g = new BoxGeometry(2.4, 1.6, 0.3);
+      g.setAttribute('aSky', new BufferAttribute(new Float32Array(g.attributes.position.count).fill(1), 1));
+      g.setAttribute('aLamp', new BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
+      g.setAttribute('aFacet', new BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+      g.setAttribute('aDepth', new BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+      const prop = kind === 'prop';
+      const m = worldMaterial(style.roles[prop ? 'cover' : 'cliff'], style.paint, W, false, prop ? LD : undefined);
+      slab = new Mesh(g, m); scene.add(slab);
+    }
+    // a wall stands 0.8 m in front of the Pokémon, a prop 1.2 m from the lens (where the near-lens dissolve works)
+    const s = cam.subject, e = cam.eye, dx = e[0] - s[0], dz = e[2] - s[2], L = Math.hypot(dx, dz) || 1;
+    const d = P0.get('sigwall') === 'prop' ? L - 1.2 : 0.8;
+    slab.position.set(s[0] + (dx / L) * d, cam.feet[1] + 0.8, s[2] + (dz / L) * d);
+    slab.rotation.set(0, Math.atan2(dx, dz), 0);
+  };
+
   // ---- the frame ------------------------------------------------------------------------------------------------
   const st = { iv: [] as number[], cpu: [] as number[], gpu: [] as number[], calls: 0, tris: 0 };
   let last = -1, w0 = 1, h0 = 1, benched = false;
@@ -416,6 +439,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       CU.right.set(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)); CU.fwd.set(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
       CU.cam.set(cam.eye[0], cam.eye[1], cam.eye[2]); CU.uLean.value = cam.leanFrom;
       LD.set(cam.eye, cam.feet, cam.subject);
+      placeSlab(cam);
       if (benchCards) {
         // camera right and up for the camera-facing cards
         camera.updateMatrixWorld();

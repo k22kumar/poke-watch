@@ -126,6 +126,8 @@ function applySignalStyle() {
   const dev = signalLookFrom(params);
   renderer.signalStyle = { palettes: teamPalettes(params.get('team') ?? settings.teamColours, settings.ownColour, settings.hostileColour), pulse: signalsPulse(settings.signalPulse, !!reducedMotion?.matches), look: dev.look };
   renderer.telegraphPattern = dev.telegraphPattern;
+  // the signal check reads full-strength strokes: no pulse (tools/three-signal.mjs)
+  if (params.has('signalcheck')) { renderer.signalCheck = true; renderer.signalStyle.pulse = false; }
 }
 reducedMotion?.addEventListener?.('change', () => applySignalStyle());
 

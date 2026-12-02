@@ -14,7 +14,7 @@
 // gate, not the depth buffer, hides the second: Q15.8); "silhouette through cover", the own Pokémon's x-ray, draws in
 // its own pass and is laid over the graded frame where the world hides it ("the own silhouette" below).
 import { NoToneMapping, RenderPipeline, SRGBColorSpace, Vector3, type Camera, type Scene, type WebGPURenderer } from 'three/webgpu';
-import { Fn, abs, convertToTexture, getViewPosition, floor, ivec2, step, mod, reference, screenCoordinate, clamp, dot, float, length, max, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, pow, renderOutput, screenUV, smoothstep, textureSize, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, If, abs, convertToTexture, getViewPosition, floor, ivec2, step, mod, reference, screenCoordinate, clamp, dot, float, length, max, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, pow, renderOutput, screenUV, smoothstep, textureSize, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { PASS_NEEDS, type PostPassId } from '../../rules/styles/passes';
 import type { ResolvedStyle } from '../../rules/styles/resolve';
@@ -158,23 +158,30 @@ export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: S
     const sil0 = Fn(() => {
       const px = floor(screenCoordinate.xy);
       const here: N = ivec2(px);
-      const base = floor(px.div(4)).mul(4);
-      let seen: N = float(0);
-      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
-        const at: N = ivec2(base.add(vec2(i, j)));
-        seen = seen.add(covered(at).sub(hidden(at)));
-      }
-      const draw = hidden(here).mul(step(seen, float(SEEN_THROUGH - 0.5)));
-      // the keyline: a pixel next to a hidden silhouette pixel that is not one itself
-      let ring: N = float(0);
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ring = max(ring, hidden(ivec2(px.add(vec2(dx, dy)))));
-      const edge = ring.mul(float(1).sub(hidden(here))).mul(step(seen, float(SEEN_THROUGH - 0.5)));
-      // today's checker of the own colour and white (billboard.ts), now the team colour and the light keyline tone
-      const q: N = mod(px, 2.0);
-      const chk = mix(sil.uLight, sil.uOwn, step(abs(q.x.sub(q.y)), float(0.5)));
-      const dark = dot(xc.load(here).rgb, vec3(0.299, 0.587, 0.114)).lessThan(0.0035); // the sprite's outline (sRGB 0.04)
-      const c = dark.select(sil.uDark, chk);
-      return v4(c, max(draw, edge.mul(0.9))).add(v4(sil.uDark.sub(c).mul(edge.mul(float(1).sub(draw))), 0));
+      const out: N = v4(0).toVar();
+      // only pixels on or next to the card do the block test (five loads elsewhere): it is the frame's costliest step
+      let near: N = covered(here);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) near = max(near, covered(ivec2(px.add(vec2(dx, dy)))));
+      If(near.greaterThan(0.5), () => {
+        const base = floor(px.div(4)).mul(4);
+        let seen: N = float(0);
+        for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+          const at: N = ivec2(base.add(vec2(i, j)));
+          seen = seen.add(covered(at).sub(hidden(at)));
+        }
+        const draw = hidden(here).mul(step(seen, float(SEEN_THROUGH - 0.5)));
+        // the keyline: a pixel next to a hidden silhouette pixel that is not one itself
+        let ring: N = float(0);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ring = max(ring, hidden(ivec2(px.add(vec2(dx, dy)))));
+        const edge = ring.mul(float(1).sub(hidden(here))).mul(step(seen, float(SEEN_THROUGH - 0.5)));
+        // today's checker of the own colour and white (billboard.ts), now the team colour and the light keyline tone
+        const q: N = mod(px, 2.0);
+        const chk = mix(sil.uLight, sil.uOwn, step(abs(q.x.sub(q.y)), float(0.5)));
+        const dark = dot(xc.load(here).rgb, vec3(0.299, 0.587, 0.114)).lessThan(0.0035); // the sprite's outline (sRGB 0.04)
+        const c = dark.select(sil.uDark, chk);
+        out.assign(v4(c, max(draw, edge.mul(0.9))).add(v4(sil.uDark.sub(c).mul(edge.mul(float(1).sub(draw))), 0)));
+      });
+      return out;
     })();
     disp = mix(disp, sil0.rgb, sil0.a);
   }
