@@ -705,8 +705,14 @@ The first push of G1a's tests (`d9dfad7`) failed both workflows. Fixed on `fix/c
   makes that NaN with the sign bit set (`fff8…`), arm64 without (`7ff8…`); Rapier's `Cylinder` panics (`unreachable`)
   on any sign-negative half-height, `-NaN` included, so the test crashed on the x64 runner only (Node 22 and 24 alike;
   darwin-arm64 and linux-arm64 pass). `RenderSink.tri` now drops a face of no area at its f32 corners; render chunks
-  are not in `gameplayHash`, so no golden moved. Pinned by "render chunks hold no zero-area face".
-- **F169. Physics queries take NaN, and on x64 a NaN size panics** [I1c's owner; the next physics task]: `PhysicsWorld`
+  are not in `gameplayHash`, so no golden moved. Pinned by "render chunks hold no zero-area face". Render triangles
+  (worldcheck, `d9dfad7` → branch): `range` 2,868 → 2,864, `range-slice` 294 → 292; colliders, walkable faces and both
+  goldens unchanged (the 2,868 in docs/NATURAL_ENVIRONMENTS.md and docs/tasks/G1a.md predates this). Decided without
+  asking (D10): the skip sits in `tri`, before the chunk and skin bookkeeping. Rejected: one triangle from `wall()` where
+  an end meets the base (covers only that caller), or a guard in the reader that normalises (leaves the bad face in the
+  model). Why: one place covers every caller of `quad`, `flat` and `wall`, the `facesOf` ranges stay contiguous, and
+  render chunks are not hashed.
+- **F169. Physics queries take NaN, and on x64 a NaN size panics** [engineering]: `PhysicsWorld`
   passes sizes straight to Rapier's shape constructors (`cylinder(r, h)`, cached by `${r}|${h}`). A NaN radius or
   half-height crashes the run on x64 and passes on arm64, so a NaN reaching the sim is a platform-dependent crash, not a
   determinism report. Also: branch gates run on the owner's arm64 Mac only; x64 runs first at the deploy. Options: assert
@@ -714,7 +720,10 @@ The first push of G1a's tests (`d9dfad7`) failed both workflows. Fixed on `fix/c
 - **F170. `scripts/hashrule.ts` judged a merge by its first parent** [done]: main's merge of G1a (`ad56e46`) brought
   `range` and `range-slice`, which `5d6aca9` had recorded with its reason line, and the rule failed the merge for the
   missing line. A record some parent holds at the same hash is no longer the commit's change; a merge that writes a hash
-  no parent holds still owes the line and the bump (`tests/hashrule.test.ts`).
+  no parent holds still owes the line and the bump (`tests/hashrule.test.ts`). Decided without asking (D10): such a
+  record is measured against the first parent that holds the map, so it counts as "moved" (reason line plus a version
+  bump or a new requirements stamp), not "recorded" (reason line only). Rejected: the looser "recorded" label against
+  the first parent. Why: a hand-resolved fixture changes a hash a branch already justified, which is a move.
 
 ### Found in G0b (2026-12-02)
 
