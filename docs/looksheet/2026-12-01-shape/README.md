@@ -64,4 +64,6 @@ Notes for the pick:
 
 ## The owner's pick
 
-Not yet made. b-neutral ships, provisional.
+Not yet made. b-neutral ships, provisional. The owner (2026-12-02) calls the faceted rocks temporary development
+geometry: the next task redesigns them as natural formations with collision to match (ROADMAP F157). The chamfer and
+stroke values still apply to the kit pieces.

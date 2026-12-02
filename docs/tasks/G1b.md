@@ -254,6 +254,27 @@ options were a ground plate, a solid signpost (a map change) or a muted tone onl
    Preserve deterministic presentation generation where practical. Support independent visual versioning if exact
    historical visual reproduction becomes necessary."
 
+### Answers after review round 1 (owner, 2026-12-02)
+
+4. **Soft soil against the path (F151): decide at burrowing.** Soil does nothing until burrowing is built; the
+   affordance lint keeps the pair listed by identity until then.
+5. **The rocks' shape, confirming answer 1:** "Yes, but I want the rocks to look like natural geological formations
+   rather than geometric blocks disguised as rocks. Prioritize consistency between the visible geometry and collision
+   geometry so players can reliably judge cover, movement, and line of sight. Use irregular, faceted shapes with natural
+   variation in proportions, angles, slopes, fractures, and surface contours. Avoid excessive rounding, artificial
+   symmetry, and uniformly box-shaped silhouettes. The rocks should feel like they formed naturally within the
+   environment while remaining mechanically readable and reliable during combat. If necessary, adapt the collision
+   geometry to the natural shape rather than forcing every rock to conform to a rectangular collision box."
+6. **When (asked because answer 5 needs the collision reshaped, a map change):** "Merge the current 3D training range so
+   I can evaluate the gameplay, movement, camera, combat, and spatial layout first. Treat the existing faceted blocks as
+   temporary development geometry, not final environmental assets. In the next task, redesign the rocks using natural
+   geological formations and corresponding collision geometry. Prioritize: natural, irregular shapes and silhouettes;
+   consistency between visual and collision geometry; reliable cover, traversal, climbing, and line of sight; meaningful
+   variation in height, slopes, size, and orientation; opportunities for creative movement and tactical environmental
+   use. Do not treat the existing rectangular collision boundaries as permanent design constraints. Allow the
+   environment and collision geometry to evolve together based on gameplay testing and natural environmental design."
+   Recorded as ROADMAP F157. G1b merges with the faceted blocks as temporary development geometry.
+
 ## Record (2026-12-01)
 
 Branch `feat/g1b-range-render`, from `main` `9adfc7b`. Owner's frames: docs/looksheet/2026-12-01-shape and

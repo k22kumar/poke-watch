@@ -384,7 +384,9 @@ the WorldModel, never hashed, one interface for authored and generated maps, wit
 | `tall-grass` | concealment volumes | crossed blades inside the volume's box, to its top (Q15.4 `screen`) |
 | `station-plate` | inactive stations | a hexagonal slab 1.1 m across, 0.05 m thick, a hatched rim and the ability's icon in 0.03 m raised strokes (src/render/world3d/glyphs.ts) |
 
-Faces are planar (a convex solid cut by half-spaces), so flat shading gives one tone per face: "a small number of
+The rocks' faceted blocks are temporary development geometry (owner, 2026-12-02): the next task redesigns them as
+natural formations with collision to match (ROADMAP F157). Faces are planar (a convex solid cut by half-spaces), so
+flat shading gives one tone per face: "a small number of
 large, intentionally shaped polygonal faces" (the owner's answer 1). Strokes (`strokeDensity` per m²) are cracks on rock,
 cliff and wall sides and grain on trunk sides: short two-segment strips on their face's plane, 3 cm in from its edges,
 drawn with a polygon offset.
