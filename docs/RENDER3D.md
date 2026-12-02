@@ -461,7 +461,9 @@ art. What it sets beyond colours:
 - **Water:** a shallow colour and the depth at which it reaches the deep colour (`LiquidLook.shallow`). The world build
   bakes each liquid vertex's depth from the model's liquid volumes; a binding with no shallow colour never reads it.
 - **Top treatments** (`topTreatment`, WORLDGEN3D Q23.3: "chosen per biome and role, from a closed list that includes
-  `none`"): `moss` on `rock` and `cliff`. On `meadow` no green clears mark 1 against its pale rock, so it chooses none.
+  `none`"): `moss` on `rock` and `cliff`, and `worn` (worn ground) on `ground`. `meadow` chooses none: no green clears
+  mark 1 against its pale rock, and a dirt tone reads as its soft soil (F151). The concept builders draw a moss cap, a
+  moss lip or worn ground only where the binding chooses it.
 - **Sky and haze:** a clear blue sky; far things fade to the horizon's blue (fog from 70 m to 240 m, amount 0.5).
 
 The owner's values are untouched on it: 11:00, key share 0.65, facet tone ±0.06 by orientation, the paint set, the ink,
@@ -502,22 +504,28 @@ The ramp, the stair flight, the rail, the tall grass and the station plate are G
 
 **Lints.** `scripts/lib/rangelint.ts` takes the sheet's variants (`CONCEPT_VARIANTS`; `npx tsx scripts/rangelint.ts
 --variant d-concept`, `npx tsx scripts/toplint.ts --range --variant d-concept`). Mark 1 adds the top treatments' pairs
-(a top over its own lip, moss over stone, a log's cut end). `worn` joins the walkable group. On a binding other than
-the map's own no affordance pair is exempt. `tests/conceptlook.test.ts` gates the variants and the builders' rules.
+(a top over its own lip, moss over stone, a log's cut end). Worn ground is walkable, so it is compared with every
+group but walkable, in rows of its own that are never exempt: it cannot pass under walkable's known pair
+(`AFFORDANCE_MEMBERS`). On a binding other than the map's own no affordance pair is exempt. `tests/conceptlook.test.ts` gates the variants and the builders' rules.
 
 **The numbers** (the reference machine, 2026-12-02; `d-concept` against today's look):
 
-- Frame, `tools/s2perf.mjs` with S2's 240-actor crowd, GPU p95: **1.66 ms** on WebGL 2 and 2.04 ms on WebGPU at 1920 ×
-  1080 (today 1.49 and 1.86); 2.35 ms and 3.57 ms at 2560 × 1440 (today 2.38 and 3.25). Budget 4.0 ms. 76 draw calls
-  (today 56), about 135,100 triangles with the crowd (today 43,600).
+- Frame, `tools/s2perf.mjs` with S2's 240-actor crowd, GPU p95, two runs (the sheet's perf-run1.jsonl and
+  perf-run2.jsonl). Run 1, a quiet machine, the build one commit before the last: **1.66 ms** on WebGL 2 and 2.04 ms
+  on WebGPU at 1920 × 1080 (today's look 1.49 and 1.86); 2.35 ms and 3.57 ms at 2560 × 1440 (today 2.38 and 3.25). Run
+  2, the final build, on a machine that was not quiet (its screen saver was drawing on the same GPU): 2.33 and 2.70 ms
+  at 1080p (today 2.28 and 2.62); 3.00 and 4.24 ms at 1440p (today 3.04 and 4.11). Budget 4.0 ms on WebGL 2 at 1080p:
+  held in both runs. The concept look costs 0.05 to 0.17 ms over today's there. 74 draw calls (today 58), about 135,100
+  triangles with the crowd (today 43,600).
 - Triangles by layer: world 35,067 (budget 150,000), dressing 19,806 (250,000; 578 instances of 6,000), backdrop
   39,724 (150,000), cues 4,516, strokes 214 (120,000).
-- Load in Chrome, the world build: 242 ms (field 6.7, builders and normals 56, bakes 110). Today's look: 110 ms, down
-  from 131: the build no longer makes the corner table that only the crease and smooth normal modes read, and it skips
-  the horizon search for a vertex more than 15.3 m past the field's edge (the search gives exactly 1 there).
-- Bytes: `dist/index.html` 2,144,097 → 2,166,848 B (+22,751); the side file 914,807 → 945,856 B (+31,049).
-- The lints on `d-concept`: mark 1 lowest 13.8 (muted soil on cliff); no affordance pair camouflaged, none exempt;
-  camouflage worst 36 % (Charmander on soil); phantom cover 153 pieces pass; phantom concealment 12,252 pairs, 0
+- Load in Chrome, the world build (the sheet's report.json): 252 ms (field 3.5, builders and normals 63.8, bakes
+  114.3). Today's look: 110 ms; a probe of `main` (`89df470`) on the same day gave 131. The build no longer makes the
+  corner table that only the crease and smooth normal modes read, and it skips the horizon search for a vertex more
+  than 15.3 m past the field's edge (the search gives exactly 1 there).
+- Bytes: `dist/index.html` 2,144,097 → 2,166,863 B (+22,766); the side file 914,807 → 945,922 B (+31,115).
+- The lints on `d-concept`: mark 1 lowest 13.8 (muted soil on cliff); no affordance pair camouflaged, none exempt
+  (worn ground against soil ΔL\* 15.3, ΔE 21.6); camouflage worst 36 % (Charmander on soil); phantom cover 153 pieces pass; phantom concealment 12,252 pairs, 0
   phantom, 0 covered by dressing.
 
 ## Dev parameters
@@ -676,7 +684,7 @@ picked on 2026-11-27 (below). Still open: the ramp (bands return later as a feel
 (docs/looksheet/2026-12-02-concept; none of these is drawn without a dev parameter):
 
 - Every colour of the `basin` binding, its sky and haze, its shadow tints, its leaning side fill ([0.24, 0.1]), its
-  shallow-water colour and its moss top treatment.
+  shallow-water colour and its top treatments (moss on stone, worn ground).
 - On `basin`: soft soil is the art's middle dirt tone, `#dc9462` (a darker soil failed mark 1 against the stone beside
   it; F151 stays the owner's at burrowing), and the station plate is a pale blue-grey, `#bccbe0` (G1b's slate sits
   inside the mauve stone's side tones).

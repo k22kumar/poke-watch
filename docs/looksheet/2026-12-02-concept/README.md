@@ -84,35 +84,63 @@ Measured 2026-12-02 on the reference machine (Apple M3 Max, headed Chrome for Te
 |---|---|---|---|---|
 | 1. Mark 1, lowest ΔL\* (≥ 12) | 12.8 (trunk on trunk), 18 pairs | 13.8 (muted soil on cliff), 18 pairs | 12.8 (trunk on trunk), 21 pairs | 13.8 (muted soil on cliff), 26 pairs |
 | 2. Signal (10 runs, both backends) | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 |
-| 3. GPU p95, WebGL 2, 1080p (≤ 4.0 ms) | 1.49 ms | 1.56 ms | 1.75 ms | 1.66 ms |
+| 3. GPU p95, WebGL 2, 1080p (≤ 4.0 ms), run 2 (run 1) | 2.28 ms (1.49) | 2.13 ms (1.56) | 2.41 ms (1.75) | 2.33 ms (1.66) |
 | 4. Phantom cover | pass, 153 pieces | pass, 153 | pass, 153 | pass, 153 |
-| 5. Affordance | pass; the known pair only (walkable against soil, F151) | pass; no pair exempt | pass; the known pair only | pass; no pair exempt |
+| 5. Affordance | pass; the known pair only (walkable against soil, F151) | pass; no pair exempt | pass; the known pair only; no worn ground is drawn | pass; no pair exempt; worn ground against soil ΔL\* 15.3, ΔE 21.6 |
 | 6. Roster camouflage, worst (< 50 %) | 29 % (Snorlax, rock sides) | 36 % (Charmander, soil top) | 29 % | 36 % (Charmander, soil top) |
 | 7. Phantom concealment | 0 of 12,252 pairs; dressing covers 0 | 0; 0 | 0; 0 | 0; 0 |
 | 8. Dressing faults | 0 (865 in reach, 48 backdrop) | 0 | 0 (578 in reach, 286 backdrop) | 0 |
-| 9. Triangles: world / dressing / backdrop / strokes | 4,535 / 18,124 / 8,660 / 0 | the same | 34,994 / 19,806 / 39,724 / 214 | 35,067 / 19,806 / 39,724 / 214 |
+| 9. Triangles: world / dressing / backdrop / strokes | 4,535 / 18,124 / 8,660 / 0 | the same | 34,652 / 19,806 / 39,724 / 214 | 35,067 / 19,806 / 39,724 / 214 |
 | Passes | yes | yes | yes | yes |
 
 Every variant passes every mark. Budgets: world 150,000, dressing 250,000 (and 6,000 instances), backdrop 150,000,
-strokes 120,000. The map fingerprints did not move. The page with no variant parameter draws the same frames as `main`
-(the page with every flag off, the tile `render=three` page and `?mesh=range`: byte-identical captures).
+strokes 120,000. The map fingerprints did not move.
+
+**Worn ground and moss are a binding's choice** (its top treatments). `basin` chooses both. `meadow` chooses neither, so
+`c-shape` draws no worn ground and no moss: on `meadow` a dirt tone reads as soft soil (worn against soil ΔL\* 4.8, ΔE
+7.5: camouflaged) and no green clears mark 1 against its pale rock (gap 4.0). Worn ground is linted against soil in a
+row of its own, so it cannot pass under the known pair of mark 5.
+
+**The same frames as `main`.** The page with no variant parameter was captured on a build of `main` (`89df470`) and on a
+build of this branch: the page with every flag off, the tile `render=three` page, and `?mesh=range`. Each pair of PNGs
+is byte-identical. Method: `node tools/cap.mjs <build>/index.html <scenes.json> <out> <scene>`, **one scene to a browser
+run**. Captured after other scenes in the same run, the `?mesh=range` and the tile `render=three` frames differ from
+their lone captures on `main` itself, so a comparison made that way reads a move that is not there (ROADMAP F163).
 
 **Frame time** (`tools/s2perf.mjs`, S2's 240-actor crowd, GPU ms p50 / p95; the budget is 4.0 ms p95 on WebGL 2 at
-1080p):
+1080p). Two runs, both on the reference machine:
 
-| | WebGL 2, 1920 × 1080 | WebGPU, 1920 × 1080 | WebGL 2, 2560 × 1440 | WebGPU, 2560 × 1440 | Draw calls, triangles |
+- **Run 2** ([perf-run2.jsonl](perf-run2.jsonl)) is the final build of this branch. The machine was not quiet: when the
+  run ended its screen saver was drawing on the same GPU. Every p95 is higher than run 1's, today's look included.
+- **Run 1** ([perf-run1.jsonl](perf-run1.jsonl)) is a quiet machine and the build one commit earlier: it draws 36 more
+  triangles on the four rocks, and on `c-shape` the 342 triangles of worn ground that variant no longer draws.
+
+Read each run across its own rows: the concept look against today's look in the same conditions.
+
+| Run 2 (final build) | WebGL 2, 1920 × 1080 | WebGPU, 1920 × 1080 | WebGL 2, 2560 × 1440 | WebGPU, 2560 × 1440 | Draw calls, triangles |
+|---|---|---|---|---|---|
+| a-today | 1.29 / 2.28 | 1.11 / 2.62 | 1.68 / 3.04 | 2.17 / 4.11 | 58, 43,627 |
+| d-concept | 1.34 / 2.33 | 1.26 / 2.70 | 1.61 / 3.00 | 1.61 / 4.24 | 74, 135,070 |
+
+| Run 1 (quiet machine) | WebGL 2, 1920 × 1080 | WebGPU, 1920 × 1080 | WebGL 2, 2560 × 1440 | WebGPU, 2560 × 1440 | Draw calls, triangles |
 |---|---|---|---|---|---|
 | a-today | 1.15 / 1.49 | 1.61 / 1.86 | 1.81 / 2.38 | 2.25 / 3.25 | 56, 43,619 |
 | d-concept | 1.24 / 1.66 | 1.89 / 2.04 | 1.76 / 2.35 | 2.34 / 3.57 | 76, 135,146 |
 
-The canopy's shadow costs nothing measurable (1.65 ms without it, 1.66 with it). G1b measured a-today at 1.41 ms
-(WebGL 2) and 1.84 ms (WebGPU) at 1080p.
+- On the budget's baseline (WebGL 2, 1080p) the concept look costs 0.05 ms (run 2) to 0.17 ms (run 1) of p95 over
+  today's look, and every variant is under 4.0 ms in both runs.
+- WebGPU at 2560 × 1440 read over 4.0 ms in run 2 for today's look and the concept look alike (4.11 and 4.24); in run 1
+  both were under (3.25 and 3.57). That figure is listed, not budgeted (ROADMAP F123).
+- The canopy's shadow costs nothing measurable: 2.33 ms without it and with it (run 2), 1.65 and 1.66 (run 1).
+- G1b measured a-today at 1.41 ms (WebGL 2) and 1.84 ms (WebGPU) at 1080p.
 
-**Load** (Chrome, WebGPU; the world build): a-today 110 ms (131 on `main`: this task stopped building a table the flat
-normals never read). d-concept 242 ms: field 6.7, builders and normals 56, bakes 110.
+**Load** (Chrome, WebGPU; the world build, from this sheet's `report.json`): a-today 110 ms (field 3.9, builders and
+normals 22.9, bakes 58.6); d-concept 252 ms (field 3.5, builders and normals 63.8, bakes 114.3). A probe of `main`
+(`89df470`) with `tools/range3d.mjs … probe` on the same day gave 131 ms for today's look: this task stopped building a
+table the flat normals never read.
 
-**Bytes:** `dist/index.html` 2,144,097 → 2,166,848 B (+22,751; the limit is 3 MB). The three side file 914,807 →
-945,856 B (+31,049).
+**Bytes:** `dist/index.html` 2,144,097 → 2,166,863 B (+22,766; the limit is 3 MB). The three side file 914,807 →
+945,922 B (+31,115).
 
 ## Frames
 

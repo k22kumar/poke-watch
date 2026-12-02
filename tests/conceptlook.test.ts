@@ -15,7 +15,7 @@ import { ARCHETYPES } from '../src/rules/archetypes';
 import { defaultRules, type Rules } from '../src/rules/defaults';
 import { envelope } from '../src/rules/envelope';
 import { MATERIAL_ROLES } from '../src/rules/materialroles';
-import { BIOME_BINDINGS, DESIGNED_BINDINGS, RENDER_ROLES, bindingFor, isArtKey } from '../src/rules/styles/bindings';
+import { BIOME_BINDINGS, DESIGNED_BINDINGS, RENDER_ROLES, TOP_TREATMENTS, bindingFor, isArtKey } from '../src/rules/styles/bindings';
 import { CONCEPT_ARCHETYPE_BUILDER, CONCEPT_BUILDERS, CONCEPT_DRESSING, KIT_TOLERANCE, MESH_BUILDERS } from '../src/rules/styles/builders';
 import { RENDER_BUDGET } from '../src/rules/styles/budgets';
 import { WEAR, wearAt } from '../src/rules/styles/concept';
@@ -160,14 +160,19 @@ test('concept builders: kit pieces stay within the kit tolerance of their collid
 
 test('concept builders: dressing in reach stays under the decoration limit, the backdrop stays outside the camera keep-out, every concept builder runs', () => {
   const G = new GeoSink();
-  const treat = resolve('lowpoly', 'basin').topTreatment;
-  assert.deepEqual(treat, { rock: 'moss', cliff: 'moss' });
+  // top treatments are a binding's choice from the closed list (which treatment a binding picks is a look value, not
+  // pinned here): a transcribed binding chooses none
+  for (const v of Object.values(resolve('lowpoly', 'basin').topTreatment)) assert.ok((TOP_TREATMENTS as readonly string[]).includes(v!));
   assert.deepEqual(resolve('lowpoly', 'meadow').topTreatment, {}, 'a transcribed binding chooses no top treatment');
+  const treat = { rock: 'moss', cliff: 'moss', ground: 'worn' } as const;
   const parts = presentationParts(e.model, P, shape, field, G, treat);
   assert.deepEqual(parts, presentationParts(e.model, P, shape, field, undefined, treat), 'deterministic');
-  // a moss cap or lip is the binding's choice: with none chosen, no world surface is drawn as moss
-  assert.ok(parts.some((p) => p.role === 'moss' && p.layer === 'world'));
-  assert.ok(!presentationParts(e.model, P, shape, field).some((p) => p.role === 'moss' && p.layer === 'world'));
+  // with a treatment chosen it is drawn; with none chosen no world surface is drawn as moss, and no worn ground at all
+  // (on a binding that does not choose it, worn ground's tone would read as soft soil: the brief's rule, ROADMAP F151)
+  assert.ok(parts.some((p) => p.role === 'moss' && p.layer === 'world') && parts.some((p) => p.role === 'worn'));
+  const bare = presentationParts(e.model, P, shape, field);
+  assert.ok(!bare.some((p) => p.role === 'moss' && p.layer === 'world') && !bare.some((p) => p.role === 'worn'));
+  assert.ok(P.dressing.instances.some((d) => d.archetype === 'worn-patch'), 'the set places worn ground; the binding decides whether it is drawn');
   const b = e.model.bounds, g = E.camera.keepOut;
   const reach = (x: number, z: number) => x > b.min[0] - g && x < b.max[0] + g && z > b.min[2] - g && z < b.max[2] + g;
   for (const p of parts) {
@@ -234,11 +239,18 @@ test('concept sheet: d-concept passes the readability lints with no exempt pair;
   const D = CONCEPT_VARIANTS['d-concept']();
   assert.deepEqual(D.known, []);
   const t = topSide(D);
-  for (const pair of ['ground/ground', 'moss/rock', 'endgrain/endgrain']) assert.ok(t.rows.some((x) => `${x.top}/${x.side}` === pair), `${pair} is linted (a top treatment)`);
+  for (const pair of ['ground/ground', 'endgrain/endgrain']) assert.ok(t.rows.some((x) => `${x.top}/${x.side}` === pair), `${pair} is linted (a top treatment)`);
+  // whatever the binding chooses is linted: a moss treatment's top over its stone, and worn ground against soil
+  const chosen = Object.values(D.S.topTreatment);
+  if (chosen.includes('moss')) assert.ok(t.rows.some((x) => x.top === 'moss' && x.side !== 'moss'), 'moss over stone is linted');
   assert.deepEqual(t.rows.filter((x) => !x.pass), []);
   const a = affordance(D);
   assert.deepEqual(a.rows.filter((x) => !x.pass), [], 'no pair camouflaged, none exempt');
   assert.deepEqual(a.known, []);
+  // worn ground is a row of its own against every group but walkable: it cannot pass under walkable's known pair
+  assert.ok(chosen.includes('worn'), 'the sheet\'s d-concept draws worn ground');
+  const worn = a.rows.filter((x) => x.a === 'worn ground');
+  assert.ok(worn.some((x) => x.b === 'soil' && x.pass) && !worn.some((x) => x.b === 'walkable'), 'worn ground reads apart from soil, by its own row');
   assert.deepEqual(camouflage(D).rows.filter((x) => !x.pass), []);
   const pc = phantomCover(D);
   assert.ok(pc.rows.length >= 140);
@@ -256,6 +268,10 @@ test('concept sheet: b-colour and c-shape pass mark 1, the affordance lint and t
     assert.deepEqual(topSide(C).rows.filter((x) => !x.pass), [], `${id}: mark 1`);
     const a = affordance(C);
     assert.deepEqual(a.rows.filter((x) => !x.pass).map((x) => `${x.a}|${x.b}`), C.known, `${id}: the failing pairs are exactly the known ones`);
+    // a variant on a binding that does not choose worn ground draws none (c-shape, on `meadow`), so nothing new sits
+    // under the known pair; one that draws it lints it in its own rows
+    assert.equal(a.rows.some((x) => x.a === 'worn ground'), C.parts.some((p) => p.role === 'worn'), `${id}: worn ground is linted where it is drawn`);
+    if (C.S.binding === 'meadow') assert.ok(!C.parts.some((p) => p.role === 'worn'), `${id}: no worn ground on meadow`);
     assert.deepEqual(phantomCover(C).rows.filter((x) => !x.pass), [], `${id}: phantom cover`);
     const c = concealment(C);
     assert.equal(c.phantom + c.dressingCovers, 0, `${id}: ${[...c.examples, ...c.covers].join('\n')}`);

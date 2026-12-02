@@ -43,9 +43,9 @@
    "vertices": 78639,
    "inputVertices": 73609,
    "ms": {
-    "field": 3.4000000059604645,
-    "normals": 21.30000001192093,
-    "bake": 57.79999998211861
+    "field": 3.9000000059604645,
+    "normals": 22.900000035762787,
+    "bake": 58.59999996423721
    },
    "lamps": 0,
    "maxLampOverlap": 0
@@ -53,10 +53,10 @@
   "calls": 44,
   "triangles": 40709,
   "boot": {
-   "start": 184,
-   "renderer": 187,
-   "world": 107,
-   "firstRender": 985
+   "start": 163,
+   "renderer": 167,
+   "world": 110,
+   "firstRender": 956
   },
   "logs": []
  },
@@ -104,9 +104,9 @@
    "vertices": 78639,
    "inputVertices": 73609,
    "ms": {
-    "field": 3.5,
-    "normals": 23.199999928474426,
-    "bake": 59.10000005364418
+    "field": 3.7999999821186066,
+    "normals": 23.799999952316284,
+    "bake": 57.90000003576279
    },
    "lamps": 0,
    "maxLampOverlap": 0
@@ -114,10 +114,10 @@
   "calls": 44,
   "triangles": 40709,
   "boot": {
-   "start": 181,
-   "renderer": 184,
-   "world": 110,
-   "firstRender": 829
+   "start": 148,
+   "renderer": 151,
+   "world": 109,
+   "firstRender": 800
   },
   "logs": []
  },
@@ -140,7 +140,7 @@
     "leaf-clump": 5592,
     "pebbles": 6392,
     "fern": 1194,
-    "worn-patch": 342,
+    "worn-patch": 0,
     "nest": 372,
     "stone-ring": 483,
     "shore-foam": 414,
@@ -169,9 +169,9 @@
    },
    "language": "concept",
    "casters": 324,
-   "materials": 40,
+   "materials": 39,
    "layers": {
-    "world": 34994,
+    "world": 34652,
     "dressing": 19806,
     "backdrop": 39724,
     "cue": 4516
@@ -180,13 +180,13 @@
    "muted": 1026
   },
   "world": {
-   "triangles": 99040,
-   "vertices": 197712,
-   "inputVertices": 186520,
+   "triangles": 98698,
+   "vertices": 196686,
+   "inputVertices": 185494,
    "ms": {
-    "field": 3.300000011920929,
-    "normals": 61.499999940395355,
-    "bake": 112.60000005364418
+    "field": 3.9000000059604645,
+    "normals": 58.5,
+    "bake": 112.19999998807907
    },
    "lamps": 0,
    "maxLampOverlap": 0
@@ -194,10 +194,10 @@
   "calls": 62,
   "triangles": 129613,
   "boot": {
-   "start": 176,
-   "renderer": 180,
-   "world": 246,
-   "firstRender": 981
+   "start": 155,
+   "renderer": 159,
+   "world": 248,
+   "firstRender": 958
   },
   "logs": []
  },
@@ -265,8 +265,8 @@
    "inputVertices": 186725,
    "ms": {
     "field": 3.5,
-    "normals": 58.30000001192093,
-    "bake": 111.30000001192093
+    "normals": 63.800000071525574,
+    "bake": 114.29999992251396
    },
    "lamps": 0,
    "maxLampOverlap": 0
@@ -274,10 +274,10 @@
   "calls": 53,
   "triangles": 127763,
   "boot": {
-   "start": 178,
-   "renderer": 180,
-   "world": 242,
-   "firstRender": 962
+   "start": 154,
+   "renderer": 157,
+   "world": 252,
+   "firstRender": 961
   },
   "logs": []
  },

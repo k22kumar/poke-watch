@@ -27,6 +27,9 @@ export interface DressInstance {
   size?: [number, number];
   extent?: number;
   seed?: number;
+  /** G1c: a small whole number whose meaning is the archetype's own (a cliff's row, 0 the nearer; 1 on a far peak that
+   *  carries snow) */
+  tag?: number;
 }
 /** an atmosphere emitter (Q17.8: halo, mist, steam, shaft) */
 export interface Emitter { kind: 'halo' | 'mist' | 'steam' | 'shaft'; position: Vec3; radius: number }

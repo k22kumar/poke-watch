@@ -290,7 +290,7 @@ function waterfall(G: GeoSink, d: DressInstance, rnd: Rnd) {
 
 /** a far mountain: rings of facets up to a peak, pale above its snow line */
 function farPeak(G: GeoSink, d: DressInstance, rnd: Rnd) {
-  const [x, y, z] = d.position, H = d.height, R = d.size?.[0] ?? 30, snow = (d.size?.[1] ?? 0) > 0, n = 7, ph = rnd() * TAU;
+  const [x, y, z] = d.position, H = d.height, R = d.size?.[0] ?? 30, snow = d.tag === 1, n = 7, ph = rnd() * TAU;
   const rock = G.part('far', 'backdrop'), cap = G.part(snow ? 'foam' : 'far', 'backdrop');
   const ox = (rnd() - 0.5) * R * 0.3, oz = (rnd() - 0.5) * R * 0.3;
   const ring = (k: number, t: number, r: number) => Array.from({ length: n }, (_, i) => { const a = ph + ((i + k * 0.5) / n) * TAU, rr = r * (0.82 + 0.3 * rnd()); return [x + ox * t + Math.cos(a) * rr, y + H * t, z + oz * t + Math.sin(a) * rr] as V3; });
@@ -363,10 +363,12 @@ const IMPL: Record<string, (G: GeoSink, d: DressInstance, rnd: Rnd) => void> = {
   'basin-floor': basinFloor, cliff, 'forest-tree': forestTree, bamboo, 'berry-tree': berryTree, 'great-tree': greatTree, waterfall, 'far-peak': farPeak, cloud, 'ruin-pillar': ruinPillar, 'ruin-arch': ruinArch,
 };
 
-/** build one concept dressing instance by its archetype (its builder's id) */
-export function dressConcept(G: GeoSink, d: DressInstance, _C: BuildCtx, _backdrop: boolean): void {
+/** build one concept dressing instance by its archetype (its builder's id). Worn ground is drawn only where the binding
+ *  chooses it as `ground`'s top treatment (src/rules/styles/bindings.ts): elsewhere its tone would read as soft soil */
+export function dressConcept(G: GeoSink, d: DressInstance, C: BuildCtx, _backdrop: boolean): void {
   const f = IMPL[d.archetype];
   if (!f) throw new Error(`conceptdress: no builder for '${d.archetype}'`);
+  if (d.archetype === 'worn-patch' && C.topTreatment?.ground !== 'worn') return;
   f(G, d, shapeRng(keyOf(d)));
 }
 

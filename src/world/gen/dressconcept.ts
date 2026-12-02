@@ -175,7 +175,7 @@ export function dressConceptSet(M: WorldModel, map: AuthoredMap, E: Envelope, rn
         const h = pick(BACKDROP.cliff.height) + (row === 1 ? pick(BACKDROP.cliff.back) : 0), dist = g + off + d / 2;
         const cx = sx + tx * (u + w / 2) + ox * dist, cz = sz + tz * (u + w / 2) + oz * dist, seed = Math.floor(rng.next() * 1e9);
         const gap = si === 3 && row === 0 && cz > wz - 5 - w / 2 && cz < wz + 5 + w / 2;
-        if (!gap) cliffs.push({ archetype: 'cliff', position: [cx, floorY, cz], yaw, height: h - floorY, size: [w, d], seed, extent: row });
+        if (!gap) cliffs.push({ archetype: 'cliff', position: [cx, floorY, cz], yaw, height: h - floorY, size: [w, d], seed, tag: row });
         u += w * (0.82 + 0.12 * rng.next());
       }
     }
@@ -190,7 +190,7 @@ export function dressConceptSet(M: WorldModel, map: AuthoredMap, E: Envelope, rn
     if (wide >= 1.6) out.backdrop.push({ archetype, position: [x, c.position[1] + c.height, z], yaw, height: h, size: [wide, wide], seed });
   };
   for (const c of cliffs) {
-    if (c.extent === 1 && rng.next() > 0.7) continue;
+    if (c.tag === 1 && rng.next() > 0.7) continue;
     const n = Math.round(pick(BACKDROP.treesPerCliff));
     for (let k = 0; k < n; k++) { const h = 7 + 6 * rng.next(); onTop('forest-tree', c, h, h * 0.62); }
   }
@@ -200,10 +200,10 @@ export function dressConceptSet(M: WorldModel, map: AuthoredMap, E: Envelope, rn
   const gz = b.min[2] - (g + 30);
   out.backdrop.push({ archetype: 'great-tree', position: [b.min[0] + span[0] * 0.44, 4, gz], yaw: rng.next() * TAU, height: BACKDROP.greatTree, size: [40, 40], seed: Math.floor(rng.next() * 1e9) });
   // the waterfall's own cliff, in the gap, and the fall down its face
-  out.backdrop.push({ archetype: 'cliff', position: [wx - 6, floorY, wz], yaw: Math.PI / 2, height: 14 - floorY, size: [13, 12], seed: Math.floor(rng.next() * 1e9), extent: 0 });
+  out.backdrop.push({ archetype: 'cliff', position: [wx - 6, floorY, wz], yaw: Math.PI / 2, height: 14 - floorY, size: [13, 12], seed: Math.floor(rng.next() * 1e9), tag: 0 });
   out.backdrop.push({ archetype: 'waterfall', position: [wx + 0.3, 14, wz], yaw: Math.PI / 2, height: 14 - floorY, size: [4.2, 3], seed: Math.floor(rng.next() * 1e9) });
   // far mountains to the north, clouds all round
-  for (const p of BACKDROP.peaks) out.backdrop.push({ archetype: 'far-peak', position: [b.min[0] + span[0] * (0.5 + p.along), floorY, b.min[2] - p.off], yaw: rng.next() * TAU, height: p.height, size: [p.radius, p.snow ? 1 : 0], seed: Math.floor(rng.next() * 1e9) });
+  for (const p of BACKDROP.peaks) out.backdrop.push({ archetype: 'far-peak', position: [b.min[0] + span[0] * (0.5 + p.along), floorY, b.min[2] - p.off], yaw: rng.next() * TAU, height: p.height, size: [p.radius, p.radius], tag: p.snow ? 1 : 0, seed: Math.floor(rng.next() * 1e9) });
   const mx = (b.min[0] + b.max[0]) / 2, mz = (b.min[2] + b.max[2]) / 2;
   for (let k = 0; k < BACKDROP.clouds; k++) {
     // on a square ring past the keep-out (a cloud's plan lies outside it too), by its bearing from the map's middle
@@ -213,7 +213,7 @@ export function dressConceptSet(M: WorldModel, map: AuthoredMap, E: Envelope, rn
   }
   // a small handful of ruins on the far west cliffs: broken pillars and one arch bridge
   const rx = b.min[0] - (g + BACKDROP.cliff.off[1] + 16), ry = 20;
-  out.backdrop.push({ archetype: 'cliff', position: [rx - 4, floorY, mz - 22], yaw: Math.PI / 2, height: ry - floorY, size: [44, 14], seed: Math.floor(rng.next() * 1e9), extent: 1 });
+  out.backdrop.push({ archetype: 'cliff', position: [rx - 4, floorY, mz - 22], yaw: Math.PI / 2, height: ry - floorY, size: [44, 14], seed: Math.floor(rng.next() * 1e9), tag: 1 });
   for (let k = 0; k < BACKDROP.pillars; k++) out.backdrop.push({ archetype: 'ruin-pillar', position: [rx + 1.5 * rng.next(), ry, mz - 38 + k * 6.5 + rng.next()], yaw: rng.next() * TAU, height: 3.5 + 3.5 * rng.next(), seed: Math.floor(rng.next() * 1e9) });
   for (let k = 0; k < BACKDROP.arches; k++) out.backdrop.push({ archetype: 'ruin-arch', position: [rx, ry, mz - 10 + k * 14], yaw: Math.PI / 2, height: 7.5, size: [11, 1.6], seed: Math.floor(rng.next() * 1e9) });
   return out;

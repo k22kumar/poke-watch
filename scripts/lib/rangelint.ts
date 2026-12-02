@@ -142,8 +142,7 @@ export function topSide(C: RangeLintCtx) {
 /** Q16.7's groups and Q16.7(b)'s cue set, as the range draws them: each member's drawn tone (a top for what is walked
  *  on, a side for what blocks) */
 export const AFFORDANCE: Record<string, { roles: StyleRole[]; face: 'top' | 'side' }> = {
-  // (`worn`, G1c: bare ground drawn on walkable ground; it is walkable and must not read as soil)
-  walkable: { roles: ['ground', 'path', 'floor', 'worn'], face: 'top' },
+  walkable: { roles: ['ground', 'path', 'floor'], face: 'top' },
   blocking: { roles: ['cliff', 'wall'], face: 'side' },
   soil: { roles: ['soil'], face: 'top' },
   hazard: { roles: ['hazard'], face: 'top' },
@@ -157,6 +156,13 @@ export const AFFORDANCE: Record<string, { roles: StyleRole[]; face: 'top' | 'sid
  *  path (#dcc596) and floor (#e8c890), transcribed from the tile tables (I2a), camouflaged at base colour (ΔE 8.5;
  *  ROADMAP F151, the owner's look question). A pair that starts to pass, or a new failure, fails the lint */
 export const AFFORDANCE_KNOWN: string[] = ['walkable|soil'];
+
+/** G1c: a thing drawn on a group's surfaces that shares the group's affordance (worn ground is walkable ground). It is
+ *  compared with every other group in rows of its own, so it can never pass under its group's known pair (the brief:
+ *  worn ground "must not read as `soil`"), and it is not compared with its own group */
+export const AFFORDANCE_MEMBERS: Record<string, { role: StyleRole; of: string; face: 'top' | 'side' }> = {
+  'worn ground': { role: 'worn', of: 'walkable', face: 'top' },
+};
 
 export function affordance(C: RangeLintCtx) {
   const drawn = new Set<string>([...C.parts.map((p) => p.role), ...C.model.surfaces.map((c) => c.role ?? '')]);
@@ -174,6 +180,17 @@ export function affordance(C: RangeLintCtx) {
     let mL = Infinity, mE = Infinity, ok = true;
     for (const x of G[i].tones) for (const y of G[j].tones) { const d = dE(x, y); mL = Math.min(mL, d.dL); mE = Math.min(mE, d.dE); if (camo(x, y)) ok = false; }
     rows.push({ a: G[i].id, b: G[j].id, minDL: +mL.toFixed(1), minDE: +mE.toFixed(1), pass: ok });
+  }
+  // the members (G1c): each against every group but its own, never exempt
+  for (const [id, m] of Object.entries(AFFORDANCE_MEMBERS)) {
+    if (!drawn.has(m.role)) continue;
+    const mine = toneOf({ id, roles: [m.role], face: m.face });
+    for (const g of G) {
+      if (g.id === m.of) continue;
+      let mL = Infinity, mE = Infinity, ok = true;
+      for (const x of mine) for (const y of g.tones) { const d = dE(x, y); mL = Math.min(mL, d.dL); mE = Math.min(mE, d.dE); if (camo(x, y)) ok = false; }
+      rows.push({ a: id, b: g.id, minDL: +mL.toFixed(1), minDE: +mE.toFixed(1), pass: ok });
+    }
   }
   const notDrawn = groups.filter((g) => !g.roles.length).map((g) => g.id);
   const known = rows.filter((r) => !r.pass && C.known.includes(`${r.a}|${r.b}`)).map((r) => `${r.a}|${r.b}`);

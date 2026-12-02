@@ -239,7 +239,11 @@ side: docs/RENDER3D.md "The range's concept look (G1c)". This file stays as the 
   envelope gives 0.20 m of relief on a 2.0 m block, and a whole top can tilt about 2° inside it (the rock sheet's tops
   tilt 5° to 15°). ROADMAP F157.
 - **Worn ground (scope 4).** Patches and chains of patches, not continuous paths: worn ground keeps 2 m clear of every
-  target, station and throwable (the zero-density keep-outs). It passes the affordance lint and reads apart from soil.
+  target, station and throwable (the zero-density keep-outs). On `basin` it reads apart from soil (ΔL\* 15.3, ΔE 21.6,
+  in a lint row of its own, none exempt). **On `meadow` it is left out, as the brief says** (F151): a dirt tone there
+  is camouflaged against soil (ΔL\* 4.8, ΔE 7.5), so `c-shape` draws none. Review round 1 found that the first build
+  drew it on `c-shape` and passed only under the known pair walkable against soil; worn ground is now a top treatment
+  the binding chooses, and the lint gives it rows of its own.
 - **Mist (scope 5).** No `mist` emitter is written, so none is drawn: the waterfall's splash is solid shapes, as the
   art draws it. F152 is unchanged.
 - **Canopy shadows (scope 5).** Built and measured (no measurable cost). The range has one tree, so the art's dappled
@@ -272,9 +276,10 @@ has a measured criterion.
 6. **The side fill's lean** ([0.24 toward the key light, 0.1 across]) as binding data read by `keysFor`. A transcribed
    binding multiplies by 1 and is unchanged; an open top still takes its base colour. Measured: the rock's side tones
    run L\* 42 to 61 with it, 47 to 57 without. Test: four side tones on `basin`, one on `meadow`; the open-top rule.
-7. **Moss is a top treatment the binding chooses** (WORLDGEN3D Q23.3: "chosen per biome and role"). On `meadow` a moss
-   cap fails mark 1 against its pale rock (gap 4.0), so `c-shape` draws none. Test: no moss on a world surface without
-   the choice; mark 1 on every variant.
+7. **Moss and worn ground are top treatments the binding chooses** (WORLDGEN3D Q23.3: "chosen per biome and role").
+   On `meadow` a moss cap fails mark 1 against its pale rock (gap 4.0) and worn ground reads as soil, so `c-shape` draws
+   neither. Test: no moss on a world surface and no worn ground without the choice; mark 1 and the affordance lint on
+   every variant.
 8. **`basin`'s soil is the art's middle dirt tone** (`#dc9462`). A dark soil failed mark 1 against the stone beside it
    (−6.2). **Its station plate is a pale blue-grey** (`#bccbe0`): G1b's slate was camouflaged against the mauve stone's
    sides (ΔL\* 0.2, ΔE 9.2). Both are provisional; F151 stays the owner's. Gate: the affordance lint, no pair exempt.
@@ -299,10 +304,13 @@ has a measured criterion.
     fall was in shadow and read as a dark wall. Seen in frames.
 17. **The world build skips two things** whose results it did not use: the corner table (read only by the crease and
     smooth normal modes) and the horizon search for a vertex more than 15.3 m past the field's edge (the search gives
-    exactly 1 there). Today's look loads in 110 ms, was 131; the concept look in 242 ms. Tests: tests/world3d.test.ts
+    exactly 1 there). Today's look builds in 110 ms (131 in a probe of `main`); the concept look in 252 ms. Tests:
+    tests/world3d.test.ts
     (unchanged), conceptlook "the build skips the horizon search".
 18. **The lints**: `covers` lists what covered a body point; the known affordance pair applies on the map's own binding
-    only; `worn` joins the walkable group; mark 1 adds the top treatments' pairs.
+    only; mark 1 adds the top treatments' pairs; worn ground is compared with every group but walkable in rows of its
+    own, never exempt (`AFFORDANCE_MEMBERS`), so nothing new can pass under the known pair. Test: conceptlook "worn
+    ground reads apart from soil, by its own row", "worn ground is linted where it is drawn".
 
 ### Measurements
 
@@ -311,18 +319,22 @@ numbers (docs/tasks/G1b.md "Measurements"):
 
 | | G1b (2026-12-01) | a-today (this task) | d-concept | Budget |
 |---|---|---|---|---|
-| GPU p95, WebGL 2, 1920 × 1080 | 1.41 ms | 1.49 ms | 1.66 ms | 4.0 ms |
-| GPU p95, WebGPU, 1920 × 1080 | 1.84 ms | 1.86 ms | 2.04 ms | listed |
-| GPU p95, WebGL 2, 2560 × 1440 | not measured | 2.38 ms | 2.35 ms | listed |
-| GPU p95, WebGPU, 2560 × 1440 | not measured | 3.25 ms | 3.57 ms | listed |
-| Draw calls (with the crowd) | 56 | 56 | 76 | none |
+| GPU p95, WebGL 2, 1920 × 1080: run 2 (run 1) | 1.41 ms | 2.28 ms (1.49) | 2.33 ms (1.66) | 4.0 ms |
+| GPU p95, WebGPU, 1920 × 1080: run 2 (run 1) | 1.84 ms | 2.62 ms (1.86) | 2.70 ms (2.04) | listed |
+| GPU p95, WebGL 2, 2560 × 1440: run 2 (run 1) | not measured | 3.04 ms (2.38) | 3.00 ms (2.35) | listed |
+| GPU p95, WebGPU, 2560 × 1440: run 2 (run 1) | not measured | 4.11 ms (3.25) | 4.24 ms (3.57) | listed |
+| Draw calls (with the crowd, run 2) | 56 | 58 | 74 | none |
 | World triangles | 4,535 | 4,535 | 35,067 | 150,000 |
 | Dressing triangles (instances) | 18,124 (865) | 18,124 (865) | 19,806 (578) | 250,000 (6,000) |
 | Backdrop triangles | 8,660 | 8,660 | 39,724 | 150,000 |
 | Stroke triangles | 0 | 0 | 214 | 120,000 |
-| World build in Chrome | 168 ms | 110 ms | 242 ms | none |
-| `dist/index.html` | 2,144,097 B | 2,166,848 B | the same file | 3 MB |
-| The three side file | 914,807 B | 945,856 B | the same file | none |
+| World build in Chrome | 168 ms | 110 ms | 252 ms | none |
+| `dist/index.html` | 2,144,097 B | 2,166,863 B | the same file | 3 MB |
+| The three side file | 914,807 B | 945,922 B | the same file | none |
 
-G1b's 168 ms was its own run; `main` measured 131 ms on the day of this task.
+Sources: the frame times are the sheet's perf-run1.jsonl and perf-run2.jsonl. Run 2 is the final build on a machine
+that was not quiet (its screen saver was drawing on the same GPU when the run ended), so every figure is higher than
+run 1's, today's look included; run 1 is a quiet machine and the build one commit earlier. The triangles and the world
+build are the sheet's report.json. G1b's 168 ms was its own run; a probe of `main` (`89df470`) on the day of this task
+gave 131 ms.
 

@@ -36,7 +36,9 @@ export const PLATE_TONE: Hex = '#7d8590';
 export const GLYPH_TONE: Hex = '#34323a';
 
 /** the concept roles' colours on a transcribed binding (G1c: the concept builders may draw on any binding, as the
- *  sheet's c-shape variant does on `meadow`); a designed binding sets its own */
+ *  sheet's c-shape variant does on `meadow`); a designed binding sets its own. `moss` on a world surface and `worn` are
+ *  drawn only where the binding chooses them as a top treatment (below), so a transcribed binding's `worn` tone is
+ *  never seen */
 export const CONCEPT_TONES: Pick<Record<RenderRole, Hex>, 'moss' | 'petal' | 'worn' | 'foam' | 'fall' | 'far' | 'ruin' | 'berry'> = {
   moss: '#7fae4a', petal: '#f8f6ea', worn: '#d9c08a', foam: '#eef4fc', fall: '#7fb6ea', far: '#93a0c0', ruin: '#b4b0a8', berry: '#d3462d',
 };
@@ -52,8 +54,11 @@ export interface LiquidLook {
 /** Top treatments (docs/WORLDGEN3D.md Q23.3): what an exposed top of a role carries so it reads apart from its sides,
  *  "chosen per biome and role, from a closed list that includes `none`". `moss` (G1c): a moss cap on a rock's top and
  *  a moss lip over a stone ledge's edge, drawn by the concept builders. A treatment is a binding's choice because its
- *  tone must clear mark 1 against that binding's stone (on `meadow`'s pale rock no green does) */
-export const TOP_TREATMENTS = ['none', 'moss'] as const;
+ *  tone must clear mark 1 against that binding's stone (on `meadow`'s pale rock no green does). `worn` (G1c): bare
+ *  ground where feet go, drawn on `ground`. It too is a binding's choice: its tone must read apart from that binding's
+ *  soft soil (the affordance lint checks worn ground against soil on its own, with no exemption), and on `meadow`,
+ *  whose soil, path and floor are one beige family (ROADMAP F151), a dirt tone reads as soil, so none is drawn there */
+export const TOP_TREATMENTS = ['none', 'moss', 'worn'] as const;
 export type TopTreatment = (typeof TOP_TREATMENTS)[number];
 
 export interface BiomeBinding {
@@ -147,7 +152,7 @@ export const DESIGNED_BINDINGS: Record<string, BiomeBinding> = {
     sky: { hor: '#a4cffa', zen: '#267aee', fogNear: 70, fogFar: 240, fog: 0.5 },
     world: [1, 0.86, 0.64], actor: [1.03, 1.01, 0.97], vignette: { amount: 0, colour: [0, 0, 0] }, light: 'day',
     ambientLean: [0.24, 0.1],
-    topTreatment: { rock: 'moss', cliff: 'moss' },
+    topTreatment: { rock: 'moss', cliff: 'moss', ground: 'worn' },
   },
 };
 
