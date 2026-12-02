@@ -652,7 +652,7 @@ At p50: +0.2 to +0.4 ms on WebGL 2 (live +0.17 and +0.42, frozen +0.34 and +0.37
 +0.42 and +0.02, frozen +0.20 and +0.12). The first build put the silhouette's block test on every
 pixel (+1.0 ms at p50 frozen, WebGL 2), then gave the silhouette a pass of its own (+1.2 ms at p50 on WebGPU); the test
 now runs only on and near the card, and the card writes depth into the signal pass. The rule (≤ 4.0 ms p95 on WebGL 2) holds; the sheet's results.json has the
-per-variant numbers on both backends (WebGPU listed, F123). Bytes (the build at `0af1bfd`): `dist/index.html` 2,185,476 B (`main`
+per-variant numbers on both backends (WebGPU listed, F123). Bytes (the build at `6eee212`): `dist/index.html` 2,185,648 B (`main`
 2,167,045), the side file 957,303 B (`main` 945,967).
 
 **Flag off:** with `?render=three` off the game canvas is byte-identical to `main`'s on the range, River Gorge's Hold
