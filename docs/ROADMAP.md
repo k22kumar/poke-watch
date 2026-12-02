@@ -695,6 +695,27 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
 - **F139. The old HUD goes with the tile game** [X1b]: the console is the 3D game's HUD (owner, 2026-11-28). The old layout (the move strip, the corner card, the control hints: `src/ui/ui.ts`, `layout` `classic`), the `?hud=` parameter, the HUD lab's `Y` key and the classic reticle (`src/ui/reticle.ts`) are kept only because the tile game draws them. X1b deletes them with it.
 - **F140. Two browser gates started together can break each other's first page load** [GR; engineering]: in `npx tsx scripts/gates.ts --profile render` the signal check and the merge check launch headed Chromium in the same second; the signal check's first navigation was "interrupted by another navigation to about:blank" and it printed "0 of 0 ok" (2026-11-28, once in one run). Run alone on the same build it passes 10 of 10. Either stagger the browser gates or have the tool retry its first load.
 
+### Found in the deploy fix (2026-12-02)
+
+The first push of G1a's tests (`d9dfad7`) failed both workflows. Fixed on `fix/ci-x64-nan-hashrule`.
+
+- **F168. A ramp side drew a zero-area triangle, and x64 turned its normal into a Rapier panic** [done]: `RenderSink.wall`
+  drew a ramp side as a quad, and where one end's top meets the base two corners coincide (the range slice: 2 cliff
+  faces at x −28 and −26). `tests/worldgen.test.ts`'s outward check divides by the face's normal length, 0/0. V8 on x64
+  makes that NaN with the sign bit set (`fff8…`), arm64 without (`7ff8…`); Rapier's `Cylinder` panics (`unreachable`)
+  on any sign-negative half-height, `-NaN` included, so the test crashed on the x64 runner only (Node 22 and 24 alike;
+  darwin-arm64 and linux-arm64 pass). `RenderSink.tri` now drops a face of no area at its f32 corners; render chunks
+  are not in `gameplayHash`, so no golden moved. Pinned by "render chunks hold no zero-area face".
+- **F169. Physics queries take NaN, and on x64 a NaN size panics** [I1c's owner; the next physics task]: `PhysicsWorld`
+  passes sizes straight to Rapier's shape constructors (`cylinder(r, h)`, cached by `${r}|${h}`). A NaN radius or
+  half-height crashes the run on x64 and passes on arm64, so a NaN reaching the sim is a platform-dependent crash, not a
+  determinism report. Also: branch gates run on the owner's arm64 Mac only; x64 runs first at the deploy. Options: assert
+  finite sizes at the seam (one branch per query), or add an x64 Node job to the gate profile.
+- **F170. `scripts/hashrule.ts` judged a merge by its first parent** [done]: main's merge of G1a (`ad56e46`) brought
+  `range` and `range-slice`, which `5d6aca9` had recorded with its reason line, and the rule failed the merge for the
+  missing line. A record some parent holds at the same hash is no longer the commit's change; a merge that writes a hash
+  no parent holds still owes the line and the bump (`tests/hashrule.test.ts`).
+
 ### Found in G0b (2026-12-02)
 
 Found by the spike `spike/g0b-shapes` (docs/NATURAL_ENVIRONMENTS.md part 6). None affects a shipped map today: each
