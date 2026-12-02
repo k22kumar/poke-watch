@@ -118,7 +118,7 @@ export const GATES: Record<string, GateDef> = {
     run: [...TSX, 'scripts/worldcheck.ts'], script: 'scripts/worldcheck.ts', est: 120, note: ['^worldcheck: .*$'],
   },
   'three-signal': {
-    id: 'three-signal', what: 'signal colours survive grade, fog and bloom (headed Chromium, both backends)',
+    id: 'three-signal', what: 'signal colours survive grade, fog and bloom (Chrome\'s new headless mode on the real GPU, both backends)',
     from: 'ROADMAP I2a', run: ['node', 'tools/three-signal.mjs', '{build}/index.html'], script: 'tools/three-signal.mjs',
     needs: ['build'], browser: 'node', est: 90, judge: 'okLines',
   },

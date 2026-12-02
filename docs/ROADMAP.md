@@ -701,7 +701,7 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
 The owner asked why test runs opened many Chrome windows, slowed the Mac and took long (branch `chore/test-audit`;
 docs/TESTING.md holds the strategy that came out of it).
 
-- **F175. Test runs opened windows and saturated the machine** [done]: six tools launched headed Chromium for the real
+- **F175. Test runs opened windows and saturated the machine** [done]: seven tools launched headed Chromium for the real
   GPU (`three-signal`, a `render` gate, opened 10 to 20 windows per run, rerun by every review round). Chrome's new
   headless mode (`channel: 'chromium'`) has the real GPU on this Mac (ANGLE Metal, Apple M3 Max; WebGPU active;
   `three-signal` 10 of 10 ok in 8 s, no window), so every tool is headless and offers `--headed`. The gate runner used

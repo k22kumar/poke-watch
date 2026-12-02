@@ -126,7 +126,7 @@ test('gates: the parallel phase runs niced, the alone phase at normal priority; 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gates-sched-'));
   try {
     // each job prints its niceness, then its start and end times around a short wait
-    const prog = `console.log(require('os').getPriority()); const t = Date.now(); setTimeout(() => console.log(t, Date.now()), 300)`;
+    const prog = `console.log(require('os').getPriority()); const t = Date.now(); setTimeout(() => console.log(t, Date.now()), 1000)`;
     const job = (key: string, extra: Partial<Job> = {}): Job =>
       ({ key, argv: [process.execPath, '-e', prog], cwd: dir, log: path.join(dir, `${key}.log`), slots: 1, alone: false, est: 1, after: [], ...extra });
     await schedule([job('b1', { group: 'browser' }), job('b2', { group: 'browser' }), job('p1'), job('p2'), job('solo', { alone: true })], 8, { skip: () => false });

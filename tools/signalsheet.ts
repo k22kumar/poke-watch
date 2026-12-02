@@ -1,11 +1,12 @@
 // The signal sheet (task I2c; docs/looksheet/2026-12-02-signals/README.md): frames, contact sheets and pass marks.
-// Headed Chromium on the real GPU (as tools/range3d.mjs), WebGPU, 1280 × 720, the 3D canvas alone.
+// Chrome's new headless mode on the real GPU (as tools/range3d.mjs; no window, --headed shows it and passes it to
+// three-signal and s2perf), WebGPU, 1280 × 720, the 3D canvas alone.
 //   frames    per variant: every scene kind over the lint's three grounds, and in play on five maps
 //   contact   per variant: one sheet, a row per frame, columns colour, greyscale, protanopia, deuteranopia, tritanopia
 //   extras    the presets on one frame, the occlusion rule on one Raider, the own silhouette (F125)
 //   marks     the pass marks per variant (the lint, the signal check, the frame budget) into results.json
 //   jpeg      the committed form: every PNG to JPEG (macOS `sips`, quality normal), contact sheets 1400 px wide
-// usage: npx tsx tools/signalsheet.ts <build dir>/index.html <sheet dir> <frames|contact|extras|marks|jpeg> [--main <main build>/index.html]
+// usage: npx tsx tools/signalsheet.ts <build dir>/index.html <sheet dir> <frames|contact|extras|marks|jpeg> [--main <main build>/index.html] [--headed]
 // Order: frames, extras, contact, then jpeg (contact reads the PNG frames).
 import { chromium, type Page } from 'playwright';
 import { execFileSync } from 'node:child_process';
@@ -16,6 +17,8 @@ import { RENDERINGS, rendered } from '../src/render/signalcolour';
 const argv = process.argv.slice(2);
 const opt = (k: string, d = '') => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[1] : d);
 const mainBuild = opt('--main');
+const headed = argv.includes('--headed') && argv.splice(argv.indexOf('--headed'), 1).length > 0;
+const HEADED = headed ? ['--headed'] : [];
 const [file, out, what = 'frames'] = argv;
 mkdirSync(`${out}/frames`, { recursive: true });
 
@@ -31,7 +34,7 @@ const MAPS = [
 ];
 const GROUNDS = JSON.parse(execFileSync('npx', ['tsx', 'scripts/signallint.ts', '--grounds'], { encoding: 'utf8' })) as Record<'lightest' | 'darkest' | 'saturated', { hex: string; binding: string; role: string }>;
 
-const b = await chromium.launch({ headless: false, args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ headless: !headed, channel: 'chromium', args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
 
 async function open(q: string, build = file): Promise<Page> {
   const p = await b.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
@@ -138,10 +141,10 @@ if (what === 'marks') {
   for (const v of VARIANTS) {
     const lint = (() => { try { execFileSync('npx', ['tsx', 'scripts/signallint.ts', '--query', v.q], { stdio: 'pipe' }); return true; } catch { return false; } })();
     let sig = '', sigPass = false;
-    try { sig = execFileSync('node', ['tools/three-signal.mjs', file, '--query', v.q], { encoding: 'utf8' }); sigPass = true; } catch (e: any) { sig = String(e.stdout ?? e); }
+    try { sig = execFileSync('node', ['tools/three-signal.mjs', file, '--query', v.q, ...HEADED], { encoding: 'utf8' }); sigPass = true; } catch (e: any) { sig = String(e.stdout ?? e); }
     const perf: Record<string, unknown> = {};
     for (const be of ['webgl', 'webgpu']) {
-      const r = JSON.parse(execFileSync('node', ['tools/s2perf.mjs', file, `backend=${be}&res=1920x1080&live=1&${v.q}`, '8', '3'], { encoding: 'utf8' }).trim().split('\n').pop()!);
+      const r = JSON.parse(execFileSync('node', ['tools/s2perf.mjs', file, `backend=${be}&res=1920x1080&live=1&${v.q}`, '8', '3', ...HEADED], { encoding: 'utf8' }).trim().split('\n').pop()!);
       perf[be] = r.gpuMs;
     }
     const gpu = (perf.webgl as { p95: number } | null)?.p95 ?? Infinity;
