@@ -1,0 +1,182 @@
+== routes from the spawn to each yard piece
+  yard-leaning/tiny          arrived 8.0 s
+  yard-leaning/small         arrived 8.1 s
+  yard-leaning/medium        arrived 8.0 s
+  yard-leaning/large         arrived 7.6 s
+  yard-leaning/xl            arrived 7.9 s
+  yard-cluster/tiny          arrived 7.5 s
+  yard-cluster/small         arrived 7.7 s
+  yard-cluster/medium        arrived 7.6 s
+  yard-cluster/large         arrived 7.1 s
+  yard-cluster/xl            arrived 7.4 s
+  yard-arch/tiny             arrived 8.0 s
+  yard-arch/small            arrived 8.3 s
+  yard-arch/medium           arrived 8.2 s
+  yard-arch/large            arrived 8.0 s
+  yard-arch/xl               arrived 8.7 s
+  yard-tunnel/tiny           arrived 4.7 s
+  yard-tunnel/small          arrived 4.8 s
+  yard-tunnel/medium         arrived 4.7 s
+  yard-tunnel/large          arrived 4.5 s
+  yard-tunnel/xl             arrived 4.7 s
+  yard-den/tiny              arrived 5.2 s
+  yard-den/small             arrived 5.3 s
+  yard-den/medium            arrived 5.2 s
+  yard-den/large             arrived 4.9 s
+  yard-den/xl                arrived 5.1 s
+  yard-slopes/tiny           arrived 3.8 s
+  yard-slopes/small          arrived 3.9 s
+  yard-slopes/medium         arrived 3.8 s
+  yard-slopes/large          arrived 3.6 s
+  yard-slopes/xl             arrived 3.7 s
+  yard-cover/tiny            arrived 2.9 s
+  yard-cover/small           arrived 3.0 s
+  yard-cover/medium          arrived 2.9 s
+  yard-cover/large           arrived 2.8 s
+  yard-cover/xl              arrived 2.9 s
+  yard-plants/tiny           arrived 1.8 s
+  yard-plants/small          arrived 1.9 s
+  yard-plants/medium         arrived 1.8 s
+  yard-plants/large          arrived 1.7 s
+  yard-plants/xl             arrived 1.8 s
+  yard-hollow/tiny           arrived 5.6 s
+  yard-hollow/small          arrived 5.6 s
+  yard-hollow/medium         arrived 5.5 s
+  yard-hollow/large          arrived 5.3 s
+  yard-hollow/xl             arrived 5.4 s
+  yard-pool/tiny             arrived 5.3 s
+  yard-pool/small            arrived 5.1 s
+  yard-pool/medium           arrived 5.1 s
+  yard-pool/large            arrived 5.0 s
+  yard-pool/xl               arrived 4.9 s
+== straight lines: upward kicks, jitter, snag episodes (ticks), end (m from the line end)
+  cluster gap 1 (~1.75 m)/tiny             kicks 0  jitter 0  snags 0  left 0.28 m  top 0.00 m
+  cluster gap 1 (~1.75 m)/small            kicks 0  jitter 0  snags 0  left 0.29 m  top 0.00 m
+  cluster gap 1 (~1.75 m)/medium           kicks 0  jitter 0  snags 0  left 0.21 m  top 0.00 m
+  cluster gap 1 (~1.75 m)/large            kicks 0  jitter 0  snags 0  left 0.27 m  top 0.00 m
+  cluster gap 1 (~1.75 m)/xl               kicks 0  jitter 0  snags 0  left 0.21 m  top 0.00 m
+  cluster gap 2 (~1.59 m)/tiny             kicks 0  jitter 0  snags 0  left 0.28 m  top 0.00 m
+  cluster gap 2 (~1.59 m)/small            kicks 0  jitter 0  snags 0  left 0.29 m  top 0.00 m
+  cluster gap 2 (~1.59 m)/medium           kicks 0  jitter 0  snags 0  left 0.21 m  top 0.00 m
+  cluster gap 2 (~1.59 m)/large            kicks 0  jitter 0  snags 0  left 0.27 m  top 0.00 m
+  cluster gap 2 (~1.59 m)/xl               kicks 0  jitter 0  snags 1  left 6.27 m  top 0.00 m
+  cluster gap 3 (~1.45 m)/tiny             kicks 0  jitter 0  snags 0  left 0.28 m  top 0.00 m
+  cluster gap 3 (~1.45 m)/small            kicks 0  jitter 0  snags 0  left 0.29 m  top 0.00 m
+  cluster gap 3 (~1.45 m)/medium           kicks 0  jitter 0  snags 0  left 0.21 m  top 0.00 m
+  cluster gap 3 (~1.45 m)/large            kicks 0  jitter 0  snags 0  left 0.27 m  top 0.00 m
+  cluster gap 3 (~1.45 m)/xl               kicks 0  jitter 0  snags 1  left 6.48 m  top 0.00 m
+  cluster gap 4 (~1.82 m)/tiny             kicks 0  jitter 0  snags 0  left 0.28 m  top 0.00 m
+  cluster gap 4 (~1.82 m)/small            kicks 0  jitter 0  snags 0  left 0.29 m  top 0.00 m
+  cluster gap 4 (~1.82 m)/medium           kicks 0  jitter 0  snags 0  left 0.21 m  top 0.00 m
+  cluster gap 4 (~1.82 m)/large            kicks 0  jitter 0  snags 0  left 0.27 m  top 0.00 m
+  cluster gap 4 (~1.82 m)/xl               kicks 0  jitter 0  snags 0  left 0.21 m  top 0.00 m
+  cluster gap 5 (~2.23 m)/tiny             kicks 0  jitter 0  snags 0  left 0.28 m  top 0.00 m
+  cluster gap 5 (~2.23 m)/small            kicks 0  jitter 0  snags 0  left 0.29 m  top 0.00 m
+  cluster gap 5 (~2.23 m)/medium           kicks 0  jitter 0  snags 0  left 0.21 m  top 0.00 m
+  cluster gap 5 (~2.23 m)/large            kicks 0  jitter 0  snags 0  left 0.27 m  top 0.00 m
+  cluster gap 5 (~2.23 m)/xl               kicks 0  jitter 0  snags 0  left 0.21 m  top 0.00 m
+  through the arch/tiny                    kicks 0  jitter 0  snags 0  left 0.21 m  top 0.00 m
+  through the arch/small                   kicks 0  jitter 0  snags 0  left 0.23 m  top 0.00 m
+  through the arch/medium                  kicks 0  jitter 0  snags 0  left 0.24 m  top 0.00 m
+  through the arch/large                   kicks 0  jitter 0  snags 0  left 0.23 m  top 0.00 m
+  through the arch/xl                      kicks 0  jitter 0  snags 0  left 0.21 m  top 0.00 m
+  along the tunnel/tiny                    kicks 0  jitter 0  snags 0  left 0.30 m  top 0.00 m
+  along the tunnel/small                   kicks 0  jitter 0  snags 0  left 0.22 m  top 0.00 m
+  along the tunnel/medium                  kicks 0  jitter 0  snags 0  left 0.24 m  top 0.00 m
+  along the tunnel/large                   kicks 0  jitter 0  snags 0  left 0.22 m  top 0.00 m
+  along the tunnel/xl                      kicks 0  jitter 0  snags 0  left 0.26 m  top 0.00 m
+  into the den/tiny                        kicks 0  jitter 0  snags 0  left 0.20 m  top 0.00 m
+  into the den/small                       kicks 0  jitter 0  snags 0  left 0.26 m  top 0.00 m
+  into the den/medium                      kicks 0  jitter 0  snags 1  left 6.82 m  top 0.00 m
+  into the den/large                       kicks 0  jitter 0  snags 2  left 7.01 m  top 0.00 m
+  into the den/xl                          kicks 0  jitter 0  snags 1  left 7.28 m  top 0.00 m
+  under the leaning rock/tiny              kicks 0  jitter 0  snags 1  left 3.22 m  top 0.00 m
+  under the leaning rock/small             kicks 0  jitter 0  snags 1  left 3.45 m  top 0.00 m
+  under the leaning rock/medium            kicks 0  jitter 0  snags 1  left 3.64 m  top 0.00 m
+  under the leaning rock/large             kicks 0  jitter 0  snags 1  left 3.96 m  top 0.00 m
+  under the leaning rock/xl                kicks 0  jitter 0  snags 1  left 0.24 m  top 0.00 m
+  across the hollow/tiny                   kicks 0  jitter 0  snags 0  left 0.23 m  top 0.00 m
+  across the hollow/small                  kicks 0  jitter 0  snags 0  left 0.24 m  top 0.00 m
+  across the hollow/medium                 kicks 0  jitter 0  snags 0  left 0.28 m  top 0.00 m
+  across the hollow/large                  kicks 0  jitter 0  snags 0  left 0.25 m  top 0.00 m
+  across the hollow/xl                     kicks 0  jitter 0  snags 0  left 0.25 m  top 0.00 m
+  into the pool/tiny                       kicks 0  jitter 0  snags 0  left 0.24 m  top 0.00 m
+  into the pool/small                      kicks 0  jitter 0  snags 0  left 0.29 m  top 0.00 m
+  into the pool/medium                     kicks 0  jitter 0  snags 0  left 0.22 m  top 0.00 m
+  into the pool/large                      kicks 0  jitter 0  snags 0  left 0.25 m  top 0.00 m
+  into the pool/xl                         kicks 0  jitter 0  snags 0  left 0.30 m  top 0.00 m
+  over a cover block 0.70/tiny             kicks 0  jitter 5  snags 1  left 5.10 m  top 0.30 m
+  over a cover block 0.70/small            kicks 0  jitter 0  snags 1  left 5.20 m  top 0.00 m
+  over a cover block 0.70/medium           kicks 0  jitter 0  snags 1  left 5.26 m  top 0.00 m
+  over a cover block 0.70/large            kicks 0  jitter 0  snags 1  left 5.46 m  top 0.00 m
+  over a cover block 0.70/xl               kicks 0  jitter 0  snags 1  left 5.66 m  top 0.00 m
+  along the cover row/tiny                 kicks 0  jitter 0  snags 0  left 0.24 m  top 0.00 m
+  along the cover row/small                kicks 0  jitter 0  snags 0  left 0.23 m  top 0.00 m
+  along the cover row/medium               kicks 0  jitter 0  snags 0  left 0.29 m  top 0.00 m
+  along the cover row/large                kicks 0  jitter 0  snags 0  left 0.24 m  top 0.00 m
+  along the cover row/xl                   kicks 0  jitter 0  snags 0  left 0.21 m  top 0.00 m
+  diagonal through the cluster/tiny        kicks 0  jitter 0  snags 0  left 0.27 m  top 0.00 m
+  diagonal through the cluster/small       kicks 0  jitter 0  snags 0  left 0.26 m  top 0.00 m
+  diagonal through the cluster/medium      kicks 0  jitter 0  snags 0  left 0.26 m  top 0.00 m
+  diagonal through the cluster/large       kicks 0  jitter 0  snags 0  left 0.20 m  top 0.00 m
+  diagonal through the cluster/xl          kicks 0  jitter 0  snags 1  left 12.03 m  top 0.00 m
+== the slope ladder: the height each class reaches walking straight up (of 1.50 m), and the navmesh on its upper half
+  25° (run 3.22 m)  navmesh upper half (narrow large xl) ooo  reached: tiny 1.50, small 1.50, medium 1.50, large 1.50, xl 1.50
+  38° (run 1.92 m)  navmesh upper half (narrow large xl) ooo  reached: tiny 1.50, small 1.50, medium 1.50, large 1.50, xl 1.50
+  45° (run 1.50 m)  navmesh upper half (narrow large xl) ...  reached: tiny 1.50, small 1.50, medium 1.50, large 1.50, xl 1.50
+  55° (run 1.05 m)  navmesh upper half (narrow large xl) ...  reached: tiny 0.00, small 0.00, medium 0.00, large 0.00, xl 0.00
+== pursuit: an enemy of each group to the player at each piece; clipping depth (F120: at most 0.06 m)
+  yard-leaning/narrow          arrived 14.0 s; clipped 0 of 838, deepest 0.000 m
+  yard-leaning/large           arrived 14.0 s; clipped 0 of 839, deepest 0.000 m
+  yard-leaning/xl              arrived 14.9 s; clipped 0 of 894, deepest 0.000 m
+  yard-cluster/narrow          arrived 12.7 s; clipped 0 of 764, deepest 0.000 m
+  yard-cluster/large           arrived 13.1 s; clipped 0 of 785, deepest 0.000 m
+  yard-cluster/xl              arrived 13.9 s; clipped 0 of 835, deepest 0.000 m
+  yard-arch/narrow             arrived 12.5 s; clipped 0 of 751, deepest 0.000 m
+  yard-arch/large              arrived 12.9 s; clipped 0 of 772, deepest 0.000 m
+  yard-arch/xl                 arrived 13.7 s; clipped 0 of 821, deepest 0.000 m
+  yard-tunnel/narrow           arrived 8.9 s; clipped 0 of 536, deepest 0.000 m
+  yard-tunnel/large            arrived 8.1 s; clipped 0 of 484, deepest 0.000 m
+  yard-tunnel/xl               arrived 8.6 s; clipped 0 of 518, deepest 0.000 m
+  yard-den/narrow              arrived 8.6 s; clipped 0 of 518, deepest 0.000 m
+  yard-den/large               arrived 9.0 s; clipped 0 of 539, deepest 0.000 m
+  yard-den/xl                  arrived 9.6 s; clipped 0 of 573, deepest 0.000 m
+  yard-slopes/narrow           arrived 6.3 s; clipped 0 of 377, deepest 0.000 m
+  yard-slopes/large            arrived 6.4 s; clipped 0 of 387, deepest 0.000 m
+  yard-slopes/xl               arrived 6.9 s; clipped 0 of 412, deepest 0.000 m
+  yard-cover/narrow            arrived 4.7 s; clipped 0 of 282, deepest 0.000 m
+  yard-cover/large             arrived 4.8 s; clipped 0 of 290, deepest 0.000 m
+  yard-cover/xl                arrived 5.1 s; clipped 0 of 308, deepest 0.000 m
+  yard-plants/narrow           arrived 2.8 s; clipped 0 of 169, deepest 0.000 m
+  yard-plants/large            arrived 2.9 s; clipped 0 of 173, deepest 0.000 m
+  yard-plants/xl               arrived 3.1 s; clipped 0 of 184, deepest 0.000 m
+  yard-hollow/narrow           NOT (died); clipped 0 of 847, deepest 0.000 m
+  yard-hollow/large            NOT (died); clipped 0 of 717, deepest 0.000 m
+  yard-hollow/xl               NOT (died); clipped 0 of 734, deepest 0.000 m
+  yard-pool/narrow             NOT (died); clipped 0 of 675, deepest 0.000 m
+  yard-pool/large              NOT (died); clipped 0 of 687, deepest 0.000 m
+  yard-pool/xl                 NOT (died); clipped 0 of 715, deepest 0.000 m
+  rockfield-1/narrow           arrived 8.4 s; clipped 0 of 504, deepest 0.000 m
+  rockfield-1/large            arrived 9.6 s; clipped 0 of 578, deepest 0.000 m
+  rockfield-1/xl               arrived 10.3 s; clipped 0 of 618, deepest 0.000 m
+  rockfield-2/narrow           arrived 8.4 s; clipped 0 of 503, deepest 0.000 m
+  rockfield-2/large            arrived 8.7 s; clipped 0 of 523, deepest 0.000 m
+  rockfield-2/xl               arrived 9.3 s; clipped 0 of 557, deepest 0.000 m
+  rockfield-3/narrow           arrived 10.0 s; clipped 0 of 598, deepest 0.000 m
+  rockfield-3/large            arrived 10.8 s; clipped 0 of 646, deepest 0.000 m
+  rockfield-3/xl               arrived 11.6 s; clipped 0 of 693, deepest 0.000 m
+  rockfield-4/narrow           arrived 11.3 s; clipped 0 of 680, deepest 0.000 m
+  rockfield-4/large            arrived 11.8 s; clipped 0 of 709, deepest 0.000 m
+  rockfield-4/xl               arrived 12.6 s; clipped 0 of 754, deepest 0.000 m
+  rockfield-5/narrow           arrived 16.7 s; clipped 0 of 999, deepest 0.000 m
+  rockfield-5/large            arrived 17.3 s; clipped 0 of 1040, deepest 0.000 m
+  rockfield-5/xl               arrived 18.5 s; clipped 0 of 1111, deepest 0.000 m
+  rockfield-6/narrow           arrived 16.8 s; clipped 0 of 1008, deepest 0.000 m
+  rockfield-6/large            arrived 17.3 s; clipped 0 of 1039, deepest 0.000 m
+  rockfield-6/xl               arrived 18.5 s; clipped 0 of 1109, deepest 0.000 m
+  rockfield-7/narrow           arrived 16.1 s; clipped 0 of 967, deepest 0.000 m
+  rockfield-7/large            arrived 16.9 s; clipped 0 of 1012, deepest 0.000 m
+  rockfield-7/xl               arrived 18.0 s; clipped 0 of 1080, deepest 0.000 m
+  rockfield-8/narrow           arrived 15.7 s; clipped 0 of 944, deepest 0.000 m
+  rockfield-8/large            arrived 16.5 s; clipped 0 of 987, deepest 0.000 m
+  rockfield-8/xl               arrived 17.0 s; clipped 0 of 1017, deepest 0.000 m

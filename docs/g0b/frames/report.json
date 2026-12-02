@@ -1,0 +1,40 @@
+[
+ {
+  "id": "den-inside-tynamo",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 32,
+  "triangles": 21222,
+  "frameMs": {
+   "p50": 0.8,
+   "p95": 1.9,
+   "p99": 3
+  },
+  "gpuMs": null,
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.699999988079071,
+    "normals": 14.299999952316284,
+    "bake": 34.700000047683716
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 201,
+   "renderer": 204,
+   "world": 83,
+   "firstRender": 795
+  },
+  "player": [
+   -4,
+   1.636160703889113,
+   -10
+  ],
+  "logs": []
+ }
+]

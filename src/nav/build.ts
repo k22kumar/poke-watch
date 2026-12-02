@@ -23,6 +23,10 @@
 import type { RecastBuildContext, NavMesh, RecastHeightfield, RecastCompactHeightfield } from '@recast-navigation/core';
 import { recast } from './recast';
 import { dcos, dsin } from '../core/detmath';
+import { crossSection } from '../world/gen/hull';
+
+/** SPIKE G0b: the height bin of the inside marking (m) */
+const SOLID_BIN = 0.1;
 import { NAV_AREA, type Aabb, type BoxCollider, type OffMeshLink, type WorldModel } from '../world/model';
 
 /** Recast area ids (0..63; 0 is Recast's null area) */
@@ -85,6 +89,8 @@ export class NavSoup {
   readonly bounds: Aabb;
   readonly links: OffMeshLink[];
   readonly hazards: Aabb[];
+  /** SPIKE G0b: closed convex solids (hull colliders, closed trimeshes): their triangles and plan/height bounds */
+  readonly solids: { pos: Float32Array; idx: Uint32Array; min: [number, number, number]; max: [number, number, number] }[] = [];
   /** triangle counts: walkable faces first, then solids */
   readonly walkCount: number; readonly solidCount: number;
   private readonly pos: Float32Array;
@@ -113,6 +119,12 @@ export class NavSoup {
     for (const col of model.colliders) {
       if (col.shape === 'box') boxTris(col, inset, col.centre[1] - col.half[1] <= floor + 1e-6, pos, tris);
       else for (let t = 0; t < col.indices.length / 3; t++) insetTri(col.positions, col.indices[3 * t], col.indices[3 * t + 1], col.indices[3 * t + 2], inset, pos, tris, true);
+    }
+    for (const col of model.colliders) {
+      if (!(col.shape === 'hull' || (col.shape === 'trimesh' && col.closed))) continue;
+      const P = col.positions, mn: [number, number, number] = [Infinity, Infinity, Infinity], mx: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+      for (let v = 0; v < P.length; v += 3) for (let a = 0; a < 3; a++) { mn[a] = Math.min(mn[a], P[v + a]); mx[a] = Math.max(mx[a], P[v + a]); }
+      this.solids.push({ pos: P, idx: col.indices, min: mn, max: mx });
     }
     this.solidCount = tris.length / 3 - this.walkCount;
     this.pos = Float32Array.from(pos);
@@ -347,6 +359,22 @@ export class NavTiles {
       for (const o of this.obstacles.values()) {
         if (o.kind === 'cylinder') R.markCylinderArea(ctx, [o.x, o.y, o.z], o.r, o.h, 0, chf);
         else R.markBoxArea(ctx, o.min, o.max, 0, chf);
+      }
+      // SPIKE G0b: a closed solid's inside is not walkable (Recast fills no solid: the floor under a rock would be
+      // walkable to a body shorter than the rock). In height bins of SOLID_BIN m, a span whose floor lies in the bin is
+      // nulled when its column is inside the solid's cross-section at the bin's top (+ a hair): the top surface itself
+      // stays (above the hull there), the floor under an overhang stays (outside the section at the floor)
+      for (const S of this.soup.solids) {
+        if (S.max[0] < bmin[0] || S.min[0] > bmax[0] || S.max[2] < bmin[2] || S.min[2] > bmax[2]) continue;
+        for (let y = S.min[1] - SOLID_BIN; y < S.max[1]; y += SOLID_BIN) {
+          const poly = crossSection(S.pos, S.idx, y + SOLID_BIN + 1e-4);
+          if (poly.length < 3) continue;
+          const flat: number[] = [];
+          for (const [px, pz] of poly) flat.push(px, y + SOLID_BIN, pz);
+          const fa = new R.FloatArray(); fa.copy(Float32Array.from(flat));
+          R.markConvexPolyArea(ctx, fa, poly.length, y, y + SOLID_BIN, 0, chf);
+          fa.destroy();
+        }
       }
       mark('compact');
       if (!R.erodeWalkableArea(ctx, A.radius, chf)) throw new Error('nav: erodeWalkableArea');

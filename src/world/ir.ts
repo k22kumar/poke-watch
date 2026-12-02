@@ -179,6 +179,22 @@ export interface IRTerrain {
   surface: MaterialRole;
 }
 
+/** SPIKE G0b (spike/g0b-shapes, never merged): a gameplay-tier piece given as convex parts, each a point cloud in
+ *  lattice cells (plan x and z absolute, y above its space's floor). `build` takes each part's convex hull (exact, in
+ *  integers); `emit` writes one collider per part (a Rapier convex hull, a closed trimesh, or its bounding box for the
+ *  box comparison), its up-facing walkable faces as navInput when `walk`, and every face as a render face. */
+export interface IRShape {
+  id: string;
+  space: SpaceId;
+  kind: 'solid' | 'foliage' | 'grate';
+  /** the sides' role, and the up-facing faces' */
+  role: MaterialRole;
+  top?: MaterialRole;
+  parts: [Lat, Lat, Lat][][];
+  walk?: boolean;
+  as?: 'hull' | 'mesh' | 'box';
+}
+
 export interface SpaceIR {
   /** the plan bounds (cells) */
   plan: Rect;
@@ -187,6 +203,8 @@ export interface SpaceIR {
   links: IRLink[];
   blocks: IRBlock[];
   pieces: IRPiece[];
+  /** SPIKE G0b: convex-part pieces */
+  shapes?: IRShape[];
   volumes: IRVolume[];
   terrain: IRTerrain[];
   stations: IRStation[];

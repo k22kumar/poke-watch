@@ -1,0 +1,43 @@
+place / body: follow fits %, far bound fits %, shortest free arm (m), lens clearance overhead (min, m), samples
+  arch (under)                     tiny (Tynamo-like eye 0.33)  follow 1.16 m fits 100 %   far 1.93 m fits  83 %   shortest 1.37 m   overhead 2.77 m   (24)
+  arch (under)                     small                        follow 1.89 m fits  83 %   far 3.15 m fits  75 %   shortest 1.40 m   overhead 2.38 m   (24)
+  arch (under)                     medium                       follow 2.52 m fits  75 %   far 4.20 m fits  75 %   shortest 1.40 m   overhead 2.14 m   (24)
+  arch (under)                     large                        follow 3.57 m fits  75 %   far 5.95 m fits  75 %   shortest 1.42 m   overhead 1.74 m   (24)
+  arch (under)                     xl                           follow 5.04 m fits  75 %   far 8.40 m fits  75 %   shortest 1.45 m   overhead 1.18 m   (24)
+  arch (under)                     giant                        does not fit
+  tunnel (inside)                  tiny (Tynamo-like eye 0.33)  follow 1.16 m fits  63 %   far 1.93 m fits  31 %   shortest 0.58 m   overhead 2.17 m   (32)
+  tunnel (inside)                  small                        follow 1.89 m fits  31 %   far 3.15 m fits  25 %   shortest 0.56 m   overhead 1.78 m   (32)
+  tunnel (inside)                  medium                       follow 2.52 m fits  25 %   far 4.20 m fits  25 %   shortest 0.54 m   overhead 1.54 m   (32)
+  tunnel (inside)                  large                        follow 3.57 m fits  25 %   far 5.95 m fits  25 %   shortest 0.52 m   overhead 1.14 m   (32)
+  tunnel (inside)                  xl                           follow 5.04 m fits  21 %   far 8.40 m fits  21 %   shortest 0.00 m   overhead 0.58 m   (24)
+  tunnel (inside)                  giant                        does not fit
+  den (inside)                     tiny (Tynamo-like eye 0.33)  follow 1.16 m fits 100 %   far 1.93 m fits  75 %   shortest 1.45 m   overhead 0.57 m   (24)
+  den (inside)                     small                        follow 1.89 m fits  46 %   far 3.15 m fits  46 %   shortest 0.00 m   overhead 0.18 m   (24)
+  den (inside)                     medium                       does not fit
+  den (inside)                     large                        does not fit
+  den (inside)                     xl                           does not fit
+  den (inside)                     giant                        does not fit
+  leaning rock (under the lean)    tiny (Tynamo-like eye 0.33)  follow 1.16 m fits  71 %   far 1.93 m fits  71 %   shortest 0.13 m   overhead 0.75 m   (24)
+  leaning rock (under the lean)    small                        follow 1.89 m fits  75 %   far 3.15 m fits  75 %   shortest 0.14 m   overhead sky   (16)
+  leaning rock (under the lean)    medium                       follow 2.52 m fits  75 %   far 4.20 m fits  75 %   shortest 0.13 m   overhead 18.99 m   (8)
+  leaning rock (under the lean)    large                        does not fit
+  leaning rock (under the lean)    xl                           does not fit
+  leaning rock (under the lean)    giant                        does not fit
+  cluster (in the gaps)            tiny (Tynamo-like eye 0.33)  follow 1.16 m fits  60 %   far 1.93 m fits  60 %   shortest 0.00 m   overhead sky   (40)
+  cluster (in the gaps)            small                        follow 1.89 m fits  70 %   far 3.15 m fits  70 %   shortest 0.48 m   overhead sky   (40)
+  cluster (in the gaps)            medium                       follow 2.52 m fits  70 %   far 4.20 m fits  70 %   shortest 0.45 m   overhead 18.99 m   (40)
+  cluster (in the gaps)            large                        follow 3.57 m fits  78 %   far 5.95 m fits  73 %   shortest 0.56 m   overhead 18.59 m   (40)
+  cluster (in the gaps)            xl                           follow 5.04 m fits  88 %   far 8.40 m fits  88 %   shortest 0.93 m   overhead 18.03 m   (24)
+  cluster (in the gaps)            giant                        follow 5.40 m fits 100 %   far 9.00 m fits 100 %   shortest 9.00 m   overhead 16.74 m   (24)
+  hollow (bottom)                  tiny (Tynamo-like eye 0.33)  follow 1.16 m fits  25 %   far 1.93 m fits  25 %   shortest 0.00 m   overhead sky   (24)
+  hollow (bottom)                  small                        follow 1.89 m fits  92 %   far 3.15 m fits  25 %   shortest 1.66 m   overhead sky   (24)
+  hollow (bottom)                  medium                       follow 2.52 m fits 100 %   far 4.20 m fits   0 %   shortest 3.57 m   overhead 18.99 m   (8)
+  hollow (bottom)                  large                        follow 3.57 m fits 100 %   far 5.95 m fits   0 %   shortest 5.00 m   overhead 18.59 m   (8)
+  hollow (bottom)                  xl                           follow 5.04 m fits 100 %   far 8.40 m fits 100 %   shortest 8.40 m   overhead 18.03 m   (8)
+  hollow (bottom)                  giant                        follow 5.40 m fits 100 %   far 9.00 m fits 100 %   shortest 9.00 m   overhead 16.74 m   (8)
+  open field (reference)           tiny (Tynamo-like eye 0.33)  follow 1.16 m fits 100 %   far 1.93 m fits 100 %   shortest 1.93 m   overhead sky   (24)
+  open field (reference)           small                        follow 1.89 m fits 100 %   far 3.15 m fits 100 %   shortest 3.15 m   overhead sky   (24)
+  open field (reference)           medium                       follow 2.52 m fits 100 %   far 4.20 m fits  96 %   shortest 4.20 m   overhead 18.99 m   (24)
+  open field (reference)           large                        follow 3.57 m fits 100 %   far 5.95 m fits  88 %   shortest 4.20 m   overhead 18.59 m   (24)
+  open field (reference)           xl                           follow 5.04 m fits 100 %   far 8.40 m fits 100 %   shortest 8.40 m   overhead 18.03 m   (24)
+  open field (reference)           giant                        follow 5.40 m fits 100 %   far 9.00 m fits 100 %   shortest 9.00 m   overhead 16.74 m   (24)

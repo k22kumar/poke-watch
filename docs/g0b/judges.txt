@@ -1,0 +1,205 @@
+== slab, turned 0°   (navmesh: narrow large xl, o open . shut ~ mixed over offsets 0/3/6 cm; body: T S M L X, o passes)
+  0.60 (built 0.600)  nav ...  body o....  narrow shut, tiny passes
+  0.65 (built 0.650)  nav ...  body o....  narrow shut, tiny passes
+  0.70 (built 0.700)  nav ...  body o....  narrow shut, tiny passes
+  0.75 (built 0.750)  nav ...  body o....  narrow shut, tiny passes
+  0.80 (built 0.800)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.85 (built 0.850)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.90 (built 0.900)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.95 (built 0.950)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.00 (built 1.000)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.05 (built 1.050)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.10 (built 1.100)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.15 (built 1.150)  nav o..  body ooo..  
+  1.20 (built 1.200)  nav o..  body ooo..  
+  1.25 (built 1.250)  nav o..  body ooo..  
+  1.30 (built 1.300)  nav o..  body ooo..  
+  1.35 (built 1.350)  nav o..  body oooo.  large shut, large passes
+  1.40 (built 1.400)  nav o..  body oooo.  large shut, large passes
+  1.45 (built 1.450)  nav o..  body oooo.  large shut, large passes
+  1.50 (built 1.500)  nav o..  body oooo.  large shut, large passes
+  1.55 (built 1.550)  nav o~.  body oooo.  large mixed by offset
+  1.60 (built 1.600)  nav oo.  body oooo.  
+  1.65 (built 1.650)  nav oo.  body oooo.  
+  1.70 (built 1.700)  nav oo.  body oooo.  
+  1.75 (built 1.750)  nav oo.  body ooooo  xl shut, xl passes
+  1.80 (built 1.800)  nav oo.  body ooooo  xl shut, xl passes
+  1.85 (built 1.850)  nav oo.  body ooooo  xl shut, xl passes
+  1.90 (built 1.900)  nav oo.  body ooooo  xl shut, xl passes
+  1.95 (built 1.950)  nav ooo  body ooooo  
+  2.00 (built 2.000)  nav ooo  body ooooo  
+  2.05 (built 2.050)  nav ooo  body ooooo  
+  2.10 (built 2.100)  nav ooo  body ooooo  
+  2.15 (built 2.150)  nav ooo  body ooooo  
+  2.20 (built 2.200)  nav ooo  body ooooo  
+== slab, turned 20°   (navmesh: narrow large xl, o open . shut ~ mixed over offsets 0/3/6 cm; body: T S M L X, o passes)
+  0.60 (built 0.632)  nav ...  body o....  narrow shut, tiny passes
+  0.65 (built 0.632)  nav ...  body o....  narrow shut, tiny passes
+  0.70 (built 0.667)  nav ...  body o....  narrow shut, tiny passes
+  0.75 (built 0.726)  nav ...  body o....  narrow shut, tiny passes
+  0.80 (built 0.761)  nav ...  body o....  narrow shut, tiny passes
+  0.85 (built 0.854)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.90 (built 0.855)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.95 (built 0.948)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.00 (built 0.983)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.05 (built 1.042)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.10 (built 1.042)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.15 (built 1.170)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.20 (built 1.170)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.25 (built 1.264)  nav o..  body ooo..  
+  1.30 (built 1.264)  nav o..  body ooo..  
+  1.35 (built 1.358)  nav o..  body oooo.  large shut, large passes
+  1.40 (built 1.392)  nav o..  body oooo.  large shut, large passes
+  1.45 (built 1.486)  nav o..  body oooo.  large shut, large passes
+  1.50 (built 1.486)  nav o..  body oooo.  large shut, large passes
+  1.55 (built 1.521)  nav o..  body oooo.  large shut, large passes
+  1.60 (built 1.580)  nav o..  body oooo.  large shut, large passes
+  1.65 (built 1.615)  nav oo.  body oooo.  
+  1.70 (built 1.708)  nav oo.  body oooo.  
+  1.75 (built 1.709)  nav oo.  body ooooo  xl shut, xl passes
+  1.80 (built 1.802)  nav oo.  body ooooo  xl shut, xl passes
+  1.85 (built 1.802)  nav oo.  body ooooo  xl shut, xl passes
+  1.90 (built 1.896)  nav oo.  body ooooo  xl shut, xl passes
+  1.95 (built 1.896)  nav oo.  body ooooo  xl shut, xl passes
+  2.00 (built 2.024)  nav ooo  body ooooo  
+  2.05 (built 2.024)  nav ooo  body ooooo  
+  2.10 (built 2.118)  nav ooo  body ooooo  
+  2.15 (built 2.118)  nav ooo  body ooooo  
+  2.20 (built 2.212)  nav ooo  body ooooo  
+== slab, turned 45°   (navmesh: narrow large xl, o open . shut ~ mixed over offsets 0/3/6 cm; body: T S M L X, o passes)
+  0.60 (built 0.636)  nav ...  body o....  narrow shut, tiny passes
+  0.65 (built 0.636)  nav ...  body o....  narrow shut, tiny passes
+  0.70 (built 0.636)  nav ...  body o....  narrow shut, tiny passes
+  0.75 (built 0.778)  nav ...  body o....  narrow shut, tiny passes
+  0.80 (built 0.778)  nav ...  body o....  narrow shut, tiny passes
+  0.85 (built 0.849)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.90 (built 0.919)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  0.95 (built 0.919)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.00 (built 1.061)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.05 (built 1.061)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.10 (built 1.061)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.15 (built 1.202)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.20 (built 1.202)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.25 (built 1.202)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.30 (built 1.344)  nav o..  body oooo.  large shut, large passes
+  1.35 (built 1.344)  nav o..  body oooo.  large shut, large passes
+  1.40 (built 1.344)  nav o..  body oooo.  large shut, large passes
+  1.45 (built 1.485)  nav o..  body oooo.  large shut, large passes
+  1.50 (built 1.485)  nav o..  body oooo.  large shut, large passes
+  1.55 (built 1.485)  nav o..  body oooo.  large shut, large passes
+  1.60 (built 1.626)  nav oo.  body oooo.  
+  1.65 (built 1.626)  nav oo.  body oooo.  
+  1.70 (built 1.768)  nav oo.  body ooooo  xl shut, xl passes
+  1.75 (built 1.768)  nav oo.  body ooooo  xl shut, xl passes
+  1.80 (built 1.768)  nav oo.  body ooooo  xl shut, xl passes
+  1.85 (built 1.909)  nav oo.  body ooooo  xl shut, xl passes
+  1.90 (built 1.909)  nav oo.  body ooooo  xl shut, xl passes
+  1.95 (built 1.909)  nav oo.  body ooooo  xl shut, xl passes
+  2.00 (built 2.051)  nav ooo  body ooooo  
+  2.05 (built 2.051)  nav ooo  body ooooo  
+  2.10 (built 2.051)  nav ooo  body ooooo  
+  2.15 (built 2.192)  nav ooo  body ooooo  
+  2.20 (built 2.192)  nav ooo  body ooooo  
+== bulge, turned 0°   (navmesh: narrow large xl, o open . shut ~ mixed over offsets 0/3/6 cm; body: T S M L X, o passes)
+  0.60 (built 0.600)  nav ...  body o....  narrow shut, tiny passes
+  0.65 (built 0.650)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.70 (built 0.700)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.75 (built 0.750)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.80 (built 0.800)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.85 (built 0.850)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.90 (built 0.900)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  0.95 (built 0.950)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.00 (built 1.000)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.05 (built 1.050)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.10 (built 1.100)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.15 (built 1.150)  nav o..  body ooo..  
+  1.20 (built 1.200)  nav o..  body ooo..  
+  1.25 (built 1.250)  nav o..  body ooo..  
+  1.30 (built 1.300)  nav o..  body ooo..  
+  1.35 (built 1.350)  nav o..  body oooo.  large shut, large passes
+  1.40 (built 1.400)  nav o..  body oooo.  large shut, large passes
+  1.45 (built 1.450)  nav o..  body oooo.  large shut, large passes
+  1.50 (built 1.500)  nav o..  body oooo.  large shut, large passes
+  1.55 (built 1.550)  nav o~.  body oooo.  large mixed by offset
+  1.60 (built 1.600)  nav oo.  body oooo.  
+  1.65 (built 1.650)  nav oo.  body oooo.  
+  1.70 (built 1.700)  nav oo.  body oooo.  
+  1.75 (built 1.750)  nav oo.  body ooooo  xl shut, xl passes
+  1.80 (built 1.800)  nav oo.  body ooooo  xl shut, xl passes
+  1.85 (built 1.850)  nav oo.  body ooooo  xl shut, xl passes
+  1.90 (built 1.900)  nav oo.  body ooooo  xl shut, xl passes
+  1.95 (built 1.950)  nav ooo  body ooooo  
+  2.00 (built 2.000)  nav ooo  body ooooo  
+  2.05 (built 2.050)  nav ooo  body ooooo  
+  2.10 (built 2.100)  nav ooo  body ooooo  
+  2.15 (built 2.150)  nav ooo  body ooooo  
+  2.20 (built 2.200)  nav ooo  body ooooo  
+== bulge, turned 20°   (navmesh: narrow large xl, o open . shut ~ mixed over offsets 0/3/6 cm; body: T S M L X, o passes)
+  0.60 (built 0.556)  nav ...  body o....  narrow shut, tiny passes
+  0.65 (built 0.614)  nav ...  body o....  narrow shut, tiny passes
+  0.70 (built 0.684)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.75 (built 0.708)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.80 (built 0.778)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.85 (built 0.836)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.90 (built 0.872)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.95 (built 0.930)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.00 (built 1.000)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.05 (built 1.024)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.10 (built 1.094)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.15 (built 1.153)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.20 (built 1.188)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.25 (built 1.188)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.30 (built 1.246)  nav o..  body ooo..  
+  1.35 (built 1.317)  nav o..  body oooo.  large shut, large passes
+  1.40 (built 1.375)  nav o..  body oooo.  large shut, large passes
+  1.45 (built 1.411)  nav o..  body oooo.  large shut, large passes
+  1.50 (built 1.469)  nav o..  body oooo.  large shut, large passes
+  1.55 (built 1.505)  nav o..  body oooo.  large shut, large passes
+  1.60 (built 1.563)  nav o..  body oooo.  large shut, large passes
+  1.65 (built 1.633)  nav oo.  body oooo.  
+  1.70 (built 1.691)  nav oo.  body oooo.  
+  1.75 (built 1.727)  nav oo.  body ooooo  xl shut, xl passes
+  1.80 (built 1.785)  nav oo.  body ooooo  xl shut, xl passes
+  1.85 (built 1.855)  nav oo.  body ooooo  xl shut, xl passes
+  1.90 (built 1.879)  nav oo.  body ooooo  xl shut, xl passes
+  1.95 (built 1.949)  nav oo.  body ooooo  xl shut, xl passes
+  2.00 (built 2.007)  nav ooo  body ooooo  
+  2.05 (built 2.043)  nav ooo  body ooooo  
+  2.10 (built 2.043)  nav ooo  body ooooo  
+  2.15 (built 2.101)  nav ooo  body ooooo  
+  2.20 (built 2.171)  nav ooo  body ooooo  
+== bulge, turned 45°   (navmesh: narrow large xl, o open . shut ~ mixed over offsets 0/3/6 cm; body: T S M L X, o passes)
+  0.60 (built 0.566)  nav ...  body o....  narrow shut, tiny passes
+  0.65 (built 0.636)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.70 (built 0.707)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.75 (built 0.778)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.80 (built 0.778)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.85 (built 0.849)  nav ...  body oo...  narrow shut, tiny passes; narrow shut, small passes
+  0.90 (built 0.919)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  0.95 (built 0.990)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.00 (built 0.990)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.05 (built 1.061)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.10 (built 1.131)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.15 (built 1.131)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.20 (built 1.202)  nav ...  body ooo..  narrow shut, tiny passes; narrow shut, small passes; narrow shut, medium passes
+  1.25 (built 1.273)  nav o..  body ooo..  
+  1.30 (built 1.273)  nav o..  body ooo..  
+  1.35 (built 1.344)  nav o..  body oooo.  large shut, large passes
+  1.40 (built 1.414)  nav o..  body oooo.  large shut, large passes
+  1.45 (built 1.414)  nav o..  body oooo.  large shut, large passes
+  1.50 (built 1.485)  nav o..  body oooo.  large shut, large passes
+  1.55 (built 1.556)  nav oo.  body oooo.  
+  1.60 (built 1.626)  nav oo.  body oooo.  
+  1.65 (built 1.626)  nav oo.  body oooo.  
+  1.70 (built 1.697)  nav oo.  body oooo.  
+  1.75 (built 1.768)  nav oo.  body ooooo  xl shut, xl passes
+  1.80 (built 1.838)  nav oo.  body ooooo  xl shut, xl passes
+  1.85 (built 1.838)  nav oo.  body ooooo  xl shut, xl passes
+  1.90 (built 1.909)  nav oo.  body ooooo  xl shut, xl passes
+  1.95 (built 1.980)  nav ooo  body ooooo  
+  2.00 (built 1.980)  nav ooo  body ooooo  
+  2.05 (built 2.051)  nav ooo  body ooooo  
+  2.10 (built 2.121)  nav ooo  body ooooo  
+  2.15 (built 2.121)  nav ooo  body ooooo  
+  2.20 (built 2.192)  nav ooo  body ooooo  
+gaps with a judge disagreement: 134 of 198

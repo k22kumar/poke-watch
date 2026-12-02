@@ -172,6 +172,11 @@ export class PhysicsWorld {
         if (c.yaw !== 0) throw new Error('physics: yawed boxes are not built yet (the adapter writes yaw 0)');
         const mn = [c.centre[0] - c.half[0], c.centre[1] - c.half[1], c.centre[2] - c.half[2]], mx = [c.centre[0] + c.half[0], c.centre[1] + c.half[1], c.centre[2] + c.half[2]];
         add(box(mn, mx), kind, modes, false, [mn, mx]);
+      } else if (c.shape === 'hull') {
+        // SPIKE G0b: a convex hull from its vertices
+        const d = R.ColliderDesc.convexHull(c.positions);
+        if (!d) throw new Error('physics: a degenerate hull collider');
+        add(d, kind, modes, false, null);
       } else {
         // a generated map's trimesh is built with FIX_INTERNAL_EDGES (WORLDGEN3D Q3, Q3b: no snag or upward kick where
         // two triangles of one mesh meet); the tile adapter's stair ramps keep Rapier's default (no replay moves)
@@ -204,7 +209,7 @@ export class PhysicsWorld {
       level: Float64Array.from(level), liquid: Uint8Array.from(liquid),
     };
     const out = new PhysicsWorld(R, W, meta, byHandle, model.meta.source);
-    if (generated) out.exact = model.colliders.map((c) => (c.shape === 'trimesh' ? exactMesh(c.positions, c.indices) : null));
+    if (generated) out.exact = model.colliders.map((c) => (c.shape === 'trimesh' || c.shape === 'hull' ? exactMesh(c.positions, c.indices) : null));
     return out;
   }
 

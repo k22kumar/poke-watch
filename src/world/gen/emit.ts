@@ -15,7 +15,7 @@
 // Backstops: the step band between touching walkable faces, ramps against the faces beside them, clear heights of
 // covered spaces, the gap between any two body-stopping solids (no gap within the keep-away of a footprint), and the
 // class C counts (Q20.1).
-import type { Built, GenFailure, Piece, BoxPiece, RampPiece, TerrainPiece } from './build';
+import type { Built, GenFailure, Piece, BoxPiece, RampPiece, TerrainPiece, ConvexPiece } from './build';
 import { GenError } from './build';
 import { WORLD_VERSION } from './version';
 import { heightFault, riseFault, widthFault, type Envelope } from '../../rules/envelope';
@@ -85,6 +85,8 @@ class RenderSink {
     }
     this.tris++;
   }
+  /** SPIKE G0b: one triangle as given (wound outward by the caller) */
+  face(role: MaterialRole, a: V3, b: V3, c: V3) { this.tri(role, undefined, a, b, c); }
   /** a planar quad p0..p3 (in order round its edge), wound so its normal points along `out` */
   quad(role: MaterialRole | undefined, liquid: string | undefined, p: [V3, V3, V3, V3], out: V3) {
     const [a, b, c, d] = p;
@@ -263,6 +265,8 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen'>): Emitted 
         colliders.push({ shape: 'trimesh', positions: Float32Array.from(P), indices: Uint32Array.from(I), material: mat(p.surface), role: p.surface, blocksShots: true, blocksSight: true, foliage: false });
         kinds.push('terrain');
       }
+    } else if (p.k === 'convex') {
+      emitConvex(p, m, E, colliders, kinds, navPos, navIdx, R, mat);
     } else if (p.k === 'liquid') {
       const x0 = m(p.rect.x0), z0 = m(p.rect.z0), x1 = m(p.rect.x1), z1 = m(p.rect.z1), bed = m(p.bed), lev = m(p.level);
       volumes.push({ kind: 'liquid', box: { min: [x0, bed, z0], max: [x1, lev, z1] }, level: lev, element: p.element, liquid: p.liquid, bed });
@@ -332,6 +336,31 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen'>): Emitted 
   over('bytes', counts.bytes, Bg.bytes);
   if (fail.length) throw new GenError(fail);
   return { model, report: { map: map.id, counts, worldKinds: kinds }, skins };
+}
+
+/** SPIKE G0b: a convex part: one collider (a Rapier hull, or a closed trimesh), its up-facing faces within the walk slope
+ *  as navInput when it is walkable, every face as a render face (up-facing ones in its top role) */
+function emitConvex(p: ConvexPiece, m: (c: number) => number, E: Envelope, colliders: Collider[], kinds: GenReport['worldKinds'], navPos: number[], navIdx: number[], R: RenderSink, mat: (r: MaterialRole) => MaterialId) {
+  const P: number[] = [];
+  for (const q of p.pts) P.push(m(q[0]), m(q[1]), m(q[2]));
+  const solid = p.kind === 'solid', sight = p.kind !== 'grate';
+  const base = { material: mat(p.role), role: p.role, blocksShots: solid, blocksSight: sight, foliage: false };
+  colliders.push(p.as === 'mesh' ? { shape: 'trimesh', positions: Float32Array.from(P), indices: Uint32Array.from(p.tris), closed: true, ...base } : { shape: 'hull', positions: Float32Array.from(P), indices: Uint32Array.from(p.tris), ...base });
+  kinds.push('wall');
+  const cosWalk = Math.cos((E.slope.walk * Math.PI) / 180);
+  for (let t = 0; t < p.tris.length; t += 3) {
+    const a = p.pts[p.tris[t]], b = p.pts[p.tris[t + 1]], c = p.pts[p.tris[t + 2]];
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    const A: V3 = [m(a[0]), m(a[1]), m(a[2])], B: V3 = [m(b[0]), m(b[1]), m(b[2])], C: V3 = [m(c[0]), m(c[1]), m(c[2])];
+    const up = ny / len;
+    if (p.walk && up >= cosWalk) {
+      // navInput faces wind counter-clockwise from above (up-facing): the outward winding already is
+      const v = navPos.length / 3;
+      navPos.push(...A, ...B, ...C); navIdx.push(v, v + 1, v + 2);
+    }
+    R.face(up > 0.7 ? p.top : p.role, A, B, C);
+  }
 }
 
 /** The skin list (src/world/presentation.ts): one record per box and ramp piece, its space, archetype and turn read
