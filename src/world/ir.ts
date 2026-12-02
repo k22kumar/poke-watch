@@ -12,6 +12,7 @@
 // The IR's vocabulary (the kinds below) is versioned by WORLD_VERSION (src/world/gen/version.ts): a change that alters an
 // accepted map bumps it; an internal refactor that preserves every accepted map keeps it (answer 6).
 import type { CapabilityId, LiquidId, Medium, MarkerKind, SpaceId, SpaceRole, SpaceTag, TeamId } from './model';
+import type { CueId } from '../rules/stationcues';
 import type { MaterialRole } from '../rules/materialroles';
 import type { MaterialId } from '../rules/surfaces';
 import type { HeightRung, WidthGroup, WidthRung } from '../rules/envelope';
@@ -154,6 +155,8 @@ export interface IRStation {
   needs?: CapabilityId[];
   /** the task or ability its behaviour waits for (owner, answer 2): the station is built and marked, inactive until then */
   waits?: string;
+  /** what a waiting station is presented as waiting for (rules/stationcues.ts; presentation only, never hashed) */
+  cue?: CueId;
 }
 
 /** a plain marker (the spawn, a throwable's spot, a target's place, a landmark) on a space's floor */

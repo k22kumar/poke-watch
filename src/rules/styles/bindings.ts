@@ -15,13 +15,20 @@ export type Hex = string;
 /** Render-side roles: not MaterialRoles (the model's union, Q16) but faces the renderer picks out itself. None since
  *  G1a: `endgrain` (the cut-wood top of a stump or log, owner 2026-11-27, docs/looksheet "Endgrain") became a model role
  *  (MODEL_VERSION 3); the renderer still splits it out of adapter maps' trunk chunks (src/render/world3d/mesh.ts
- *  withEndgrain), which carry no endgrain of their own. The list stays as the place a later render-side role goes */
-export const RENDER_ROLES = [] as const;
+ *  withEndgrain), which carry no endgrain of their own.
+ *  G1b's dressing and cues (presentation only, never a model role): `blossom` (a ground-cover tuft's flower), `grass`
+ *  (tall grass over a concealment volume), `plate` and `glyph` (a waiting station's ground plate and its icon) */
+export const RENDER_ROLES = ['blossom', 'grass', 'plate', 'glyph'] as const;
 export type RenderRole = (typeof RENDER_ROLES)[number];
 /** every role the world style shades */
 export type StyleRole = MaterialRole | RenderRole;
 /** the endgrain colour on every binding: pale cut wood (proposed by Claude, 2026-11-27; the owner checks it by eye) */
 export const ENDGRAIN: Hex = '#d8c09a';
+/** G1b's provisional cue and dressing colours on every binding (proposed by Claude, 2026-12-01; the owner checks them by
+ *  eye from the station frames): a warm flower, and a plate in a restrained, desaturated stone with a dark icon */
+export const BLOSSOM: Hex = '#f0d070';
+export const PLATE_TONE: Hex = '#a8a59c';
+export const GLYPH_TONE: Hex = '#34323a';
 
 export interface LiquidLook {
   colour: Hex;
@@ -65,7 +72,7 @@ const bind = (id: string, s: Src): BiomeBinding => ({
     cover: s.cover, foliage: s.foliage, trunk: s.trunk, endgrain: ENDGRAIN,
     objective: s.path, hazard: s.soil,
   },
-  renderRoles: {},
+  renderRoles: { blossom: BLOSSOM, grass: s.foliage, plate: PLATE_TONE, glyph: GLYPH_TONE },
   liquids: { water: { colour: s.water, emissive: s.glow ? 0.6 : 0 }, lava: LAVA },
   sky: { hor: s.hor, zen: s.zen, fogNear: s.fogNear, fogFar: s.fogFar, fog: s.fogK },
   world: s.world, actor: s.actor, vignette: { amount: s.vignette, colour: s.vignetteCol }, light: s.light,

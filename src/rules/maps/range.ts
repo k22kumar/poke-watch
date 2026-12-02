@@ -94,10 +94,10 @@ function mound(nx: number, nz: number, peak: number): number[] {
 const RANGE_STATIONS: IRStation[] = [
   ...SLICE_STATIONS.filter((s) => s.id !== 'pond'),
   // the core's additions
-  { id: 'tall-grass', rule: 'tall grass hides a body on screen and in the sim (a concealment volume); Fire burns it', space: 'field', at: pt(-12, 21), reach: ALL, waits: 'I4 (concealment and burning)' },
-  { id: 'pond-wade', rule: 'the wade tier: 0.30 m deep', space: 'pond-wade', at: pt(20, 26), reach: [], needs: ['wade'], waits: 'I4 (wading, Q9)' },
+  { id: 'tall-grass', rule: 'tall grass hides a body on screen and in the sim (a concealment volume); Fire burns it', space: 'field', at: pt(-12, 21), reach: ALL, waits: 'I4 (concealment and burning)', cue: 'concealment' },
+  { id: 'pond-wade', rule: 'the wade tier: 0.30 m deep', space: 'pond-wade', at: pt(20, 26), reach: [], needs: ['wade'], waits: 'I4 (wading, Q9)', cue: 'wade' },
   { id: 'pond-swim', rule: 'the swim tier: swimming at the surface (the tile model\'s liquid rule until I4: D15)', space: 'pond-swim', at: pt(26, 26), reach: [], needs: ['swim'] },
-  { id: 'pond-dive', rule: 'the dive tier: 3.00 m deep', space: 'pond-dive', at: pt(32, 26), reach: [], needs: ['dive'], waits: 'dive (after X1c)' },
+  { id: 'pond-dive', rule: 'the dive tier: 3.00 m deep', space: 'pond-dive', at: pt(32, 26), reach: [], needs: ['dive'], waits: 'dive (after X1c)', cue: 'dive' },
   // movement (west)
   { id: 'ramp', rule: 'a required-route ramp at most grade 0.5, 5.00 m wide', space: 'ramp-deck', at: pt(-57, -30), reach: ALL },
   { id: 'step', rule: 'a 0.45 m step every Pokémon walks up', space: 'step-45', at: pt(-59, -9), reach: ALL },
@@ -114,21 +114,21 @@ const RANGE_STATIONS: IRStation[] = [
   { id: 'camera-room', rule: 'a camera-clearance room: short side 10.40 m (at least 10.18), ceiling 3.70 m (at least 3.66)', space: 'camera-room', at: pt(39.2, -56), reach: ALL },
   { id: 'camera-corridor', rule: 'a 5.00 m transit corridor, 3.70 m clear: the camera pulls in', space: 'camera-corridor', at: pt(52.5, -58), reach: ALL },
   // water (east)
-  { id: 'underwater-passage', rule: 'a submerged passage with an air pocket', space: 'channel-n', at: pt(54, 5), reach: [], needs: ['dive'], waits: 'dive (after X1c)' },
+  { id: 'underwater-passage', rule: 'a submerged passage with an air pocket', space: 'channel-n', at: pt(54, 5), reach: [], needs: ['dive'], waits: 'dive (after X1c)', cue: 'dive' },
   // hazards and the future abilities (south, off the practice route)
-  { id: 'breakables', rule: 'one breakable per strength tier: a stump, a log, a tree', space: 'field', at: pt(-50, 46), reach: ALL, waits: 'I4 (breaking)' },
-  { id: 'timed-hazard', rule: 'a timed hazard on a schedule with a warning', space: 'field', at: pt(-33, 54), reach: ALL, waits: 'I4 (timed hazards)' },
+  { id: 'breakables', rule: 'one breakable per strength tier: a stump, a log, a tree', space: 'field', at: pt(-50, 46), reach: ALL, waits: 'I4 (breaking)', cue: 'breaking' },
+  { id: 'timed-hazard', rule: 'a timed hazard on a schedule with a warning', space: 'field', at: pt(-33, 54), reach: ALL, waits: 'I4 (timed hazards)', cue: 'hazards' },
   { id: 'lethal-edge', rule: 'a railed edge over a kill volume: the rail stops walkers, shots and sight pass', space: 'field', at: pt(-18, 45), reach: ALL },
-  { id: 'feature', rule: 'one stateful feature', space: 'feature-pad', at: pt(-3, 49), reach: ALL, waits: 'stateful features (after X1c)' },
-  { id: 'spawn-barrier', rule: 'a team spawn barrier: the other team is stopped, shots and sight pass', space: 'field', at: pt(9, 58), reach: ALL, waits: 'G2b (the spawn barrier)' },
-  { id: 'item', rule: 'an item candidate', space: 'field', at: pt(16, 47), reach: ALL, waits: 'items (after X1c)' },
-  { id: 'sandbox', rule: 'open ground for temporary objects and elemental reactions', space: 'sandbox', at: pt(30, 52), reach: ALL, waits: 'I4 (temporary objects)' },
-  { id: 'soft-soil', rule: 'soft soil a burrower travels under', space: 'soil', at: pt(46, 48), reach: ALL, waits: 'burrow (after X1c)' },
-  { id: 'burrow-exit', rule: 'an underpass only a burrower reaches: its emergence patch and refill node', space: 'burrow-pen', at: pt(56, 48), reach: [], needs: ['burrow'], waits: 'burrow (after X1c)' },
-  { id: 'climb', rule: 'a climbable 3.70 m wall to a shelf', space: 'climb-shelf', at: pt(46, 59), reach: [], needs: ['climb'], waits: 'climb (after X1c)' },
-  { id: 'flight-course', rule: 'a flight course under the flight cap', space: 'field', at: pt(52, 56), reach: ALL, waits: 'flight (after X1c)' },
-  { id: 'flight-perch', rule: 'a refill perch only a flyer reaches', space: 'flight-perch', at: pt(58, 59), reach: [], needs: ['fly'], waits: 'flight (after X1c)' },
-  { id: 'cave', rule: 'a small SDF cave, added with the cave builder', space: 'field', at: pt(-60, 58), reach: ALL, waits: 'the cave builder (ROADMAP F102)' },
+  { id: 'feature', rule: 'one stateful feature', space: 'feature-pad', at: pt(-3, 49), reach: ALL, waits: 'stateful features (after X1c)', cue: 'features' },
+  { id: 'spawn-barrier', rule: 'a team spawn barrier: the other team is stopped, shots and sight pass', space: 'field', at: pt(9, 58), reach: ALL, waits: 'G2b (the spawn barrier)', cue: 'barrier' },
+  { id: 'item', rule: 'an item candidate', space: 'field', at: pt(16, 47), reach: ALL, waits: 'items (after X1c)', cue: 'items' },
+  { id: 'sandbox', rule: 'open ground for temporary objects and elemental reactions', space: 'sandbox', at: pt(30, 52), reach: ALL, waits: 'I4 (temporary objects)', cue: 'objects' },
+  { id: 'soft-soil', rule: 'soft soil a burrower travels under', space: 'soil', at: pt(46, 48), reach: ALL, waits: 'burrow (after X1c)', cue: 'burrow' },
+  { id: 'burrow-exit', rule: 'an underpass only a burrower reaches: its emergence patch and refill node', space: 'burrow-pen', at: pt(56, 48), reach: [], needs: ['burrow'], waits: 'burrow (after X1c)', cue: 'burrow' },
+  { id: 'climb', rule: 'a climbable 3.70 m wall to a shelf', space: 'climb-shelf', at: pt(46, 59), reach: [], needs: ['climb'], waits: 'climb (after X1c)', cue: 'climb' },
+  { id: 'flight-course', rule: 'a flight course under the flight cap', space: 'field', at: pt(52, 56), reach: ALL, waits: 'flight (after X1c)', cue: 'flight' },
+  { id: 'flight-perch', rule: 'a refill perch only a flyer reaches', space: 'flight-perch', at: pt(58, 59), reach: [], needs: ['fly'], waits: 'flight (after X1c)', cue: 'flight' },
+  { id: 'cave', rule: 'a small SDF cave, added with the cave builder', space: 'field', at: pt(-60, 58), reach: ALL, waits: 'the cave builder (ROADMAP F102)', cue: 'cave' },
 ];
 
 const RANGE_MARKERS: IRMarker[] = [

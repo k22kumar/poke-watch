@@ -28,6 +28,7 @@ import {
 } from '../model';
 import type { IRSpace } from '../ir';
 import { contains, overlaps, subtract, type R4 } from './rects';
+import type { Skin, SkinKind } from '../presentation';
 
 /** what emit measured, for the report and class C */
 export interface EmitCounts {
@@ -45,7 +46,8 @@ export interface GenReport {
   worldKinds: ('terrain' | 'wall' | 'deck')[];
 }
 
-export interface Emitted { model: WorldModel; report: GenReport }
+/** the model, its report, and the skin list beside it (docs/tasks/G1b.md answer 3: presentation, never hashed) */
+export interface Emitted { model: WorldModel; report: GenReport; skins: Skin[] }
 
 type V3 = [number, number, number];
 
@@ -53,6 +55,9 @@ type V3 = [number, number, number];
 class RenderSink {
   private readonly chunks = new Map<string, { cx: number; cz: number; role?: MaterialRole; liquid?: string; pos: number[]; idx: number[]; weld: Map<string, number> }>();
   tris = 0;
+  /** the piece whose faces are being written (null: none recorded), and each piece's triangles per chunk key */
+  owner: string | null = null;
+  private readonly owned = new Map<string, Map<string, [number, number]>>();
   constructor(private readonly x0: number, private readonly z0: number) {}
   /** the chunk-grid lines strictly inside (a, b) along an axis whose grid starts at o */
   cuts(a: number, b: number, o: number): number[] {
@@ -66,6 +71,12 @@ class RenderSink {
     const key = `${cx},${cz},${role ?? ''},${liquid ?? ''}`;
     let ch = this.chunks.get(key);
     if (!ch) { ch = { cx, cz, role, liquid, pos: [], idx: [], weld: new Map() }; this.chunks.set(key, ch); }
+    if (this.owner !== null) {
+      let o = this.owned.get(this.owner);
+      if (!o) this.owned.set(this.owner, (o = new Map()));
+      const r = o.get(key);
+      if (r) r[1]++; else o.set(key, [ch.idx.length / 3, 1]);
+    }
     for (const p of [a, b, c]) {
       const fx = Math.fround(p[0]), fy = Math.fround(p[1]), fz = Math.fround(p[2]), k = `${fx},${fy},${fz}`;
       let i = ch.weld.get(k);
@@ -101,6 +112,13 @@ class RenderSink {
       const P = (s: number, y: number): V3 => (alongX ? [s, y, c] : [c, y, s]);
       this.quad(role, undefined, [P(a, y0), P(b, y0), P(b, tb), P(a, ta)], alongX ? [0, 0, facing] : [facing, 0, 0]);
     }
+  }
+  /** a piece's triangles as [chunk index in chunkList's order, first triangle, count] (a piece's triangles in one chunk
+   *  are contiguous: pieces are written one after another) */
+  facesOf(owner: string): [number, number, number][] {
+    const keys = [...this.chunks.keys()].sort(), o = this.owned.get(owner);
+    if (!o) return [];
+    return [...o.entries()].map(([k, [first, n]]) => [keys.indexOf(k), first, n] as [number, number, number]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   }
   chunkList(): SurfaceChunk[] {
     const keys = [...this.chunks.keys()].sort();
@@ -163,6 +181,7 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen'>): Emitted 
   const topOf = (id: string, r: R4, y: number): R4[] => subtract(r, occupants.filter((o) => o.id !== id && o.y0 <= y && o.y1 > y + 1e-9 && overlaps(o.r, r)).map((o) => o.r));
 
   for (const p of pieces) {
+    R.owner = p.k === 'box' || p.k === 'ramp' ? p.id : null;
     if (p.k === 'box') {
       const x0 = m(p.min[0]), y0 = m(p.min[1]), z0 = m(p.min[2]), x1 = m(p.max[0]), y1 = m(p.max[1]), z1 = m(p.max[2]);
       const solid = p.kind === 'solid', sight = p.kind !== 'grate';
@@ -262,6 +281,9 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen'>): Emitted 
     }
   }
 
+  R.owner = null;
+  const skins = skinsOf(b, m, R);
+
   // the space IR's projection (Q2), sorted by id (Q2b)
   const spaceRec = (s: IRSpace): Space => {
     const r = s.rect;
@@ -309,7 +331,41 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen'>): Emitted 
   over('plan x (m)', counts.planX, Bg.plan); over('plan z (m)', counts.planZ, Bg.plan); over('vertical span (m)', counts.span, Bg.span);
   over('bytes', counts.bytes, Bg.bytes);
   if (fail.length) throw new GenError(fail);
-  return { model, report: { map: map.id, counts, worldKinds: kinds } };
+  return { model, report: { map: map.id, counts, worldKinds: kinds }, skins };
+}
+
+/** The skin list (src/world/presentation.ts): one record per box and ramp piece, its space, archetype and turn read
+ *  from the stable ids `build` writes ('floor:<space>:<i>', 'roof:<space>', 'wall:<space>:<edge>:<n>', 'block:<id>',
+ *  'cheek:<link>:<i>', 'piece:<piece>:<i>', 'ramp:<link>', 'stairs:<link>'), with the chunk triangles it wrote */
+function skinsOf(b: Built, m: (c: number) => number, R: RenderSink): Skin[] {
+  const ir = b.map.ir, out: Skin[] = [];
+  const blocks = new Map(ir.blocks.map((q) => [q.id, q])), links = new Map(ir.links.map((q) => [q.id, q])), placed = new Map(ir.pieces.map((q) => [q.id, q]));
+  for (const p of b.pieces) {
+    if (p.k !== 'box' && p.k !== 'ramp') continue;
+    const parts = p.id.split(':'), head = parts[0];
+    if (p.k === 'ramp') {
+      const l = links.get(parts.slice(1).join(':'))!, top = Math.max(p.from, p.to);
+      out.push({
+        id: p.id, kind: p.stairs ? 'stairs' : 'ramp', space: l.a, min: [m(p.rect.x0), m(p.bottom), m(p.rect.z0)], max: [m(p.rect.x1), m(top), m(p.rect.z1)],
+        base: m(p.base), under: false, top: p.role, side: p.side, ramp: { rise: p.rise, from: m(p.from), to: m(p.to) }, faces: R.facesOf(p.id),
+      });
+      continue;
+    }
+    const kind: SkinKind = head === 'piece' ? 'archetype' : (head as SkinKind);
+    const s: Skin = {
+      id: p.id, kind, space: '', min: [m(p.min[0]), m(p.min[1]), m(p.min[2])], max: [m(p.max[0]), m(p.max[1]), m(p.max[2])],
+      base: m(p.base), under: p.under, top: p.top, side: p.role, faces: R.facesOf(p.id),
+    };
+    if (head === 'floor' || head === 'roof' || head === 'wall') s.space = parts[1];
+    else if (head === 'block') s.space = blocks.get(parts.slice(1).join(':'))!.space;
+    else if (head === 'cheek') s.space = links.get(parts[1])!.a;
+    else if (head === 'piece') {
+      const q = placed.get(parts.slice(1, -1).join(':'))!;
+      Object.assign(s, { space: q.space, archetype: q.archetype, piece: q.id, part: Number(parts[parts.length - 1]), turn: q.turn });
+    }
+    out.push(s);
+  }
+  return out;
 }
 
 function countsOf(M: WorldModel, renderTris: number, span: number): EmitCounts {
