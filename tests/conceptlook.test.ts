@@ -247,10 +247,13 @@ test('concept sheet: d-concept passes the readability lints with no exempt pair;
   const a = affordance(D);
   assert.deepEqual(a.rows.filter((x) => !x.pass), [], 'no pair camouflaged, none exempt');
   assert.deepEqual(a.known, []);
-  // worn ground is a row of its own against every group but walkable: it cannot pass under walkable's known pair
-  assert.ok(chosen.includes('worn'), 'the sheet\'s d-concept draws worn ground');
-  const worn = a.rows.filter((x) => x.a === 'worn ground');
+  // worn ground is a row of its own against every group but walkable: it cannot pass under walkable's known pair.
+  // Checked with worn ground chosen outright (whether the binding itself chooses it is a look value, not pinned here):
+  // on this binding its tone reads apart from soil
+  const withWorn = { ...D, parts: presentationParts(D.model, D.presentation, D.S.shape, D.field, undefined, { ...D.S.topTreatment, ground: 'worn' }) };
+  const worn = affordance(withWorn).rows.filter((x) => x.a === 'worn ground');
   assert.ok(worn.some((x) => x.b === 'soil' && x.pass) && !worn.some((x) => x.b === 'walkable'), 'worn ground reads apart from soil, by its own row');
+  assert.equal(a.rows.some((x) => x.a === 'worn ground'), chosen.includes('worn'), 'worn ground is linted exactly when the binding draws it');
   assert.deepEqual(camouflage(D).rows.filter((x) => !x.pass), []);
   const pc = phantomCover(D);
   assert.ok(pc.rows.length >= 140);

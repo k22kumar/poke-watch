@@ -43,7 +43,7 @@ const SHAPES = [
 ];
 const SHAPE_POSES = [STATIONS[2], STATIONS[3], STATIONS[11]];
 // the concept sheet (G1c): G1b's three poses, the pond, the spawn looking at the firing field, and a view toward the
-// backdrop (the east cliffs and the waterfall, over the play edge)
+// backdrop (the west cliffs and the waterfall, over the play edge)
 const BACKDROP_POSE = { id: 'backdrop', at: [-30, 42], look: [-78, 42] };
 const CONCEPT_POSES = [STATIONS[2], STATIONS[3], STATIONS[11], STATIONS[5], STATIONS[0], BACKDROP_POSE];
 const CONCEPT = [

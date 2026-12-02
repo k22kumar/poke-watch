@@ -112,8 +112,9 @@ their lone captures on `main` itself, so a comparison made that way reads a move
 
 - **Run 2** ([perf-run2.jsonl](perf-run2.jsonl)) is the final build of this branch. The machine was not quiet: when the
   run ended its screen saver was drawing on the same GPU. Every p95 is higher than run 1's, today's look included.
-- **Run 1** ([perf-run1.jsonl](perf-run1.jsonl)) is a quiet machine and the build one commit earlier: it draws 36 more
-  triangles on the four rocks, and on `c-shape` the 342 triangles of worn ground that variant no longer draws.
+- **Run 1** ([perf-run1.jsonl](perf-run1.jsonl)) is a quiet machine and the build of commit `876964a`: before `e16901a`
+  tilted the rocks' whole tops (36 fewer triangles on the four rocks) and lightened the world build, and before
+  `ec147df` took worn ground off `c-shape` (342 triangles).
 
 Read each run across its own rows: the concept look against today's look in the same conditions.
 
@@ -134,13 +135,21 @@ Read each run across its own rows: the concept look against today's look in the 
 - The canopy's shadow costs nothing measurable: 2.33 ms without it and with it (run 2), 1.65 and 1.66 (run 1).
 - G1b measured a-today at 1.41 ms (WebGL 2) and 1.84 ms (WebGPU) at 1080p.
 
-**Load** (Chrome, WebGPU; the world build, from this sheet's `report.json`): a-today 110 ms (field 3.9, builders and
-normals 22.9, bakes 58.6); d-concept 252 ms (field 3.5, builders and normals 63.8, bakes 114.3). A probe of `main`
-(`89df470`) with `tools/range3d.mjs … probe` on the same day gave 131 ms for today's look: this task stopped building a
-table the flat normals never read.
+**Load** (Chrome, WebGPU; the world build, from this sheet's `report.json`, `boot.world` and `world.ms`):
+
+| | World build | Top field | Builders | Normals | Bakes |
+|---|---|---|---|---|---|
+| a-today | 105 ms | 3.6 | 19.5 | 20.8 | 56.5 |
+| d-concept | 224 ms | 3.3 | 60.1 | 51.6 | 103.3 |
+
+"Builders" is the skins' chunk triangles removed and the builders' parts made (`world.ms.parts`); "normals" is
+everything after that but the bakes. The four parts add up to the build but for a few milliseconds outside it. In Node
+(`npx tsx scripts/rangebuild.ts [--shapes concept]`) the builders take about 24 ms for today's look and 69 ms for the
+concept look. A probe of `main` (`89df470`) with `tools/range3d.mjs … probe` on the same day gave 131 ms for today's
+look: this task stopped building a table the flat normals never read.
 
 **Bytes:** `dist/index.html` 2,144,097 → 2,166,863 B (+22,766; the limit is 3 MB). The three side file 914,807 →
-945,922 B (+31,115).
+945,967 B (+31,160).
 
 ## Frames
 
@@ -169,7 +178,8 @@ Each line of STYLE_NOTES "What to call wrong in a frame", after the last capture
    tops tilt 5° to 15°). Its relief is 0.20 m on a 2.0 m block, so from play distance it still reads as a block with
    cut edges. The art's rocks need collision that follows the drawn shape (ROADMAP F157).
 4. No two rocks share a silhouette (tested).
-5. Wear marks stand on the cover rocks near the targets only: 214 triangles in all.
+5. Wear marks stand on the cover rocks near the targets only: 90 triangles in all. (The stroke count of mark 9, 214,
+   adds the 124 triangles of ring strokes on the cut ends of the stump and the log.)
 6. Ledges are rows of blocks in one to three bands.
 7. A grass top hangs an uneven lip over its stone. From above its edge is still the collider's straight line.
 8. Plants gather at feet (rocks, ledges, shores); the open field carries few.

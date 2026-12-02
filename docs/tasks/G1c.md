@@ -304,8 +304,9 @@ has a measured criterion.
     fall was in shadow and read as a dark wall. Seen in frames.
 17. **The world build skips two things** whose results it did not use: the corner table (read only by the crease and
     smooth normal modes) and the horizon search for a vertex more than 15.3 m past the field's edge (the search gives
-    exactly 1 there). Today's look builds in 110 ms (131 in a probe of `main`); the concept look in 252 ms. Tests:
-    tests/world3d.test.ts
+    exactly 1 there). Today's look builds in 105 ms (131 in a probe of `main`); the concept look in 224 ms. The build
+    now times the builders on their own (`stats.ms.parts`); before, their time was in none of its figures, and
+    scripts/rangebuild.ts printed a negative time for the normals. Tests: tests/world3d.test.ts
     (unchanged), conceptlook "the build skips the horizon search".
 18. **The lints**: `covers` lists what covered a body point; the known affordance pair applies on the map's own binding
     only; mark 1 adds the top treatments' pairs; worn ground is compared with every group but walkable in rows of its
@@ -328,13 +329,17 @@ numbers (docs/tasks/G1b.md "Measurements"):
 | Dressing triangles (instances) | 18,124 (865) | 18,124 (865) | 19,806 (578) | 250,000 (6,000) |
 | Backdrop triangles | 8,660 | 8,660 | 39,724 | 150,000 |
 | Stroke triangles | 0 | 0 | 214 | 120,000 |
-| World build in Chrome | 168 ms | 110 ms | 252 ms | none |
+| World build in Chrome | 168 ms | 105 ms | 224 ms | none |
+| of which the builders | not timed | 19.5 ms | 60.1 ms | none |
+| of which the normals | 26 ms | 20.8 ms | 51.6 ms | none |
+| of which the bakes | 64 ms | 56.5 ms | 103.3 ms | none |
 | `dist/index.html` | 2,144,097 B | 2,166,863 B | the same file | 3 MB |
-| The three side file | 914,807 B | 945,922 B | the same file | none |
+| The three side file | 914,807 B | 945,967 B | the same file | none |
 
 Sources: the frame times are the sheet's perf-run1.jsonl and perf-run2.jsonl. Run 2 is the final build on a machine
 that was not quiet (its screen saver was drawing on the same GPU when the run ended), so every figure is higher than
-run 1's, today's look included; run 1 is a quiet machine and the build one commit earlier. The triangles and the world
-build are the sheet's report.json. G1b's 168 ms was its own run; a probe of `main` (`89df470`) on the day of this task
+run 1's, today's look included; run 1 is a quiet machine and the build of `876964a` (before `e16901a`'s rock top and
+lighter world build, and before `ec147df` took worn ground off `c-shape`). The triangles and the world build are the
+sheet's report.json. Of the 214 stroke triangles 90 are wear marks and 124 are ring strokes on cut wood. G1b's 168 ms was its own run; a probe of `main` (`89df470`) on the day of this task
 gave 131 ms.
 

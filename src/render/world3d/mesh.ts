@@ -42,8 +42,11 @@ export interface WorldBuild {
   field: TopField;
   stats: {
     triangles: number; vertices: number; inputVertices: number;
-    /** load-time cost, ms (performance.now when present, else 0) */
-    ms: { field: number; normals: number; bake: number };
+    /** load-time cost, ms (performance.now when present, else 0). `parts` (G1c): the skins' chunk triangles removed
+     *  and the builders' parts made; `normals`: everything after that but the bakes (face and vertex normals, the
+     *  chunks' arrays). The four add up to the build. Until G1c `normals` started later and the builders' time was in
+     *  no field: a `normals` figure recorded before then (docs/tasks/G1b.md) holds no builder time */
+    ms: { field: number; parts: number; normals: number; bake: number };
     lamps: number;
     /** the most emitters reaching one vertex (Q20(c) as restated: docs/RENDER3D.md "Local light") */
     maxLampOverlap: number;
@@ -137,10 +140,12 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
   // face normals (unnormalised: their length is twice the area) of every terrain triangle, and the corners at each
   // distinct position across every terrain chunk with their angle: a vertex normal is the corner-angle-weighted mean
   // of the faces it keeps, so it does not depend on how a surface was split into triangles or chunks
+  const tb0 = now();
   const base: StyledChunk[] = o.skins ? unskinned(model, o.skins) : withEndgrain(model);
   const extra: StyledChunk[] = (o.parts?.(field) ?? []).filter((p) => p.idx.length).map((p) => ({
     cx: 0, cz: 0, material: 'terrain', role: p.role, layer: p.layer, variant: p.variant, positions: Float32Array.from(p.pos), indices: Uint32Array.from(p.idx), ...(p.cast ? { cast: true } : {}),
   }));
+  const tb1 = now();
   const terrain = [...base.filter((c) => c.material !== 'liquid'), ...extra];
   const liquids = base.filter((c) => c.material === 'liquid');
   const faceN: Float32Array[] = [];
@@ -172,7 +177,6 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
   const chunks: BuiltChunk[] = [];
   const SKY_REACH = 15.3, fx0 = field.x0 - SKY_REACH, fz0 = field.z0 - SKY_REACH, fx1 = field.x0 + field.nx * field.cell + SKY_REACH, fz1 = field.z0 + field.nz * field.cell + SKY_REACH;
   let triangles = 0, vertices = 0, inputVertices = 0, maxOverlap = 0;
-  const t2 = now();
   let bakeMs = 0;
   terrain.forEach((c, ci) => {
     const role = c.role ?? 'ground', mode = modeOf(c);
@@ -261,5 +265,5 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
     chunks.push({ kind: 'liquid', liquid: c.liquid ?? 'water', cx: c.cx, cz: c.cz, positions: P, normals: nrm, indices: c.indices, sky, lamp, facet: new Float32Array(n), depth: deep, layer: 'world', variant: 'base' });
   }
   const t3 = now();
-  return { chunks, field, stats: { triangles, vertices, inputVertices, ms: { field: t1 - t0, normals: t3 - t2 - bakeMs, bake: bakeMs }, lamps: lamps.length, maxLampOverlap: maxOverlap } };
+  return { chunks, field, stats: { triangles, vertices, inputVertices, ms: { field: t1 - t0, parts: tb1 - tb0, normals: t3 - tb1 - bakeMs, bake: bakeMs }, lamps: lamps.length, maxLampOverlap: maxOverlap } };
 }

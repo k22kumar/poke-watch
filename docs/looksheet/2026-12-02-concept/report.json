@@ -43,9 +43,10 @@
    "vertices": 78639,
    "inputVertices": 73609,
    "ms": {
-    "field": 3.9000000059604645,
-    "normals": 22.900000035762787,
-    "bake": 58.59999996423721
+    "field": 3.5999999940395355,
+    "parts": 19.5,
+    "normals": 20.80000001192093,
+    "bake": 56.5
    },
    "lamps": 0,
    "maxLampOverlap": 0
@@ -53,10 +54,10 @@
   "calls": 44,
   "triangles": 40709,
   "boot": {
-   "start": 163,
-   "renderer": 167,
-   "world": 110,
-   "firstRender": 956
+   "start": 151,
+   "renderer": 155,
+   "world": 105,
+   "firstRender": 898
   },
   "logs": []
  },
@@ -104,9 +105,10 @@
    "vertices": 78639,
    "inputVertices": 73609,
    "ms": {
-    "field": 3.7999999821186066,
-    "normals": 23.799999952316284,
-    "bake": 57.90000003576279
+    "field": 3.5,
+    "parts": 18.30000001192093,
+    "normals": 21.80000001192093,
+    "bake": 56.69999998807907
    },
    "lamps": 0,
    "maxLampOverlap": 0
@@ -114,10 +116,10 @@
   "calls": 44,
   "triangles": 40709,
   "boot": {
-   "start": 148,
-   "renderer": 151,
-   "world": 109,
-   "firstRender": 800
+   "start": 135,
+   "renderer": 138,
+   "world": 105,
+   "firstRender": 758
   },
   "logs": []
  },
@@ -184,9 +186,10 @@
    "vertices": 196686,
    "inputVertices": 185494,
    "ms": {
-    "field": 3.9000000059604645,
-    "normals": 58.5,
-    "bake": 112.19999998807907
+    "field": 3.7999999821186066,
+    "parts": 62.80000001192093,
+    "normals": 56.900000005960464,
+    "bake": 117.19999998807907
    },
    "lamps": 0,
    "maxLampOverlap": 0
@@ -194,10 +197,10 @@
   "calls": 62,
   "triangles": 129613,
   "boot": {
-   "start": 155,
-   "renderer": 159,
-   "world": 248,
-   "firstRender": 958
+   "start": 166,
+   "renderer": 170,
+   "world": 247,
+   "firstRender": 965
   },
   "logs": []
  },
@@ -264,9 +267,10 @@
    "vertices": 197844,
    "inputVertices": 186725,
    "ms": {
-    "field": 3.5,
-    "normals": 63.800000071525574,
-    "bake": 114.29999992251396
+    "field": 3.300000011920929,
+    "parts": 60.099999994039536,
+    "normals": 51.59999996423721,
+    "bake": 103.30000004172325
    },
    "lamps": 0,
    "maxLampOverlap": 0
@@ -274,10 +278,10 @@
   "calls": 53,
   "triangles": 127763,
   "boot": {
-   "start": 154,
-   "renderer": 157,
-   "world": 252,
-   "firstRender": 961
+   "start": 139,
+   "renderer": 142,
+   "world": 224,
+   "firstRender": 904
   },
   "logs": []
  },

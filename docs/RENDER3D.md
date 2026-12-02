@@ -426,7 +426,11 @@ scripts/rangelint.ts`), on the range at 11:00:
 - Triangles by layer: world 4,535 (budget 150,000), dressing 18,124 (250,000), backdrop 8,660 (150,000), cues 4,516,
   strokes 0 shipped (52,076 at 1.5 per m², budget 120,000).
 - Load in Chrome: field 3.7 ms, builders and normals 26 ms, bakes 64 ms; the world build 168 ms in all. In Node
-  (`npx tsx scripts/rangebuild.ts`): 157 ms.
+  (`npx tsx scripts/rangebuild.ts`): 157 ms. *(G1c, 2026-12-02: the 26 ms holds no builder time. The build's
+  `normals` clock started after the builders, the face normals and the corner table had run, so their time was in none
+  of the three figures: it is the rest of the 168 ms. Since G1c the build times the builders on their own,
+  `stats.ms.parts`, `normals` starts when they end, and the four figures add up to the build: "The range's concept look
+  (G1c)" below.)*
 - Bytes: `dist/index.html` 2,132,149 → 2,144,097 B (+11,948); the side file 894,948 → 914,807 B (+19,859).
 
 **The shape sheet**: docs/looksheet/2026-12-01-shape (four variants, all passing their marks; b-neutral ships,
@@ -511,7 +515,8 @@ group but walkable, in rows of its own that are never exempt: it cannot pass und
 **The numbers** (the reference machine, 2026-12-02; `d-concept` against today's look):
 
 - Frame, `tools/s2perf.mjs` with S2's 240-actor crowd, GPU p95, two runs (the sheet's perf-run1.jsonl and
-  perf-run2.jsonl). Run 1, a quiet machine, the build one commit before the last: **1.66 ms** on WebGL 2 and 2.04 ms
+  perf-run2.jsonl). Run 1, a quiet machine, the build of `876964a` (before the rocks' tops, the lighter world build
+  and `c-shape`'s worn ground changed): **1.66 ms** on WebGL 2 and 2.04 ms
   on WebGPU at 1920 × 1080 (today's look 1.49 and 1.86); 2.35 ms and 3.57 ms at 2560 × 1440 (today 2.38 and 3.25). Run
   2, the final build, on a machine that was not quiet (its screen saver was drawing on the same GPU): 2.33 and 2.70 ms
   at 1080p (today 2.28 and 2.62); 3.00 and 4.24 ms at 1440p (today 3.04 and 4.11). Budget 4.0 ms on WebGL 2 at 1080p:
@@ -519,11 +524,13 @@ group but walkable, in rows of its own that are never exempt: it cannot pass und
   triangles with the crowd (today 43,600).
 - Triangles by layer: world 35,067 (budget 150,000), dressing 19,806 (250,000; 578 instances of 6,000), backdrop
   39,724 (150,000), cues 4,516, strokes 214 (120,000).
-- Load in Chrome, the world build (the sheet's report.json): 252 ms (field 3.5, builders and normals 63.8, bakes
-  114.3). Today's look: 110 ms; a probe of `main` (`89df470`) on the same day gave 131. The build no longer makes the
-  corner table that only the crease and smooth normal modes read, and it skips the horizon search for a vertex more
-  than 15.3 m past the field's edge (the search gives exactly 1 there).
-- Bytes: `dist/index.html` 2,144,097 → 2,166,863 B (+22,766); the side file 914,807 → 945,922 B (+31,115).
+- Load in Chrome, the world build (the sheet's report.json): 224 ms: top field 3.3, builders 60.1, normals 51.6, bakes
+  103.3. Today's look: 105 ms: 3.6, 19.5, 20.8, 56.5; a probe of `main` (`89df470`) on the same day gave 131. The
+  builders are timed on their own since this task (`stats.ms.parts`: the skins' chunk triangles removed and the
+  builders' parts made), and `normals` is everything after them but the bakes. The build no longer makes the corner
+  table that only the crease and smooth normal modes read, and it skips the horizon search for a vertex more than
+  15.3 m past the field's edge (the search gives exactly 1 there).
+- Bytes: `dist/index.html` 2,144,097 → 2,166,863 B (+22,766); the side file 914,807 → 945,967 B (+31,160).
 - The lints on `d-concept`: mark 1 lowest 13.8 (muted soil on cliff); no affordance pair camouflaged, none exempt
   (worn ground against soil ΔL\* 15.3, ΔE 21.6); camouflage worst 36 % (Charmander on soil); phantom cover 153 pieces pass; phantom concealment 12,252 pairs, 0
   phantom, 0 covered by dressing.

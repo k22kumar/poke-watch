@@ -33,7 +33,7 @@ console.log(`${id}: shape ${JSON.stringify(shape)}`);
 console.log(`presentation v${P.version}: ${P.skins.length} skins, ${P.dressing.instances.length} dressing, ${P.dressing.backdrop.length} backdrop, ${P.dressing.emitters.length} emitters, ${P.stations.filter((s) => s.state === 'inactive').length} inactive stations`);
 console.log('builders (triangles):', Object.fromEntries(G.used));
 console.log(`world build: ${W.stats.triangles} triangles in ${W.chunks.length} chunks, by layer ${JSON.stringify(byLayer)}; ${W.stats.vertices} vertices`);
-console.log(`cost: total ${ms.toFixed(1)} ms = field ${W.stats.ms.field.toFixed(1)}, builders ${partsMs.toFixed(1)}, normals ${(W.stats.ms.normals - partsMs).toFixed(1)}, bakes ${W.stats.ms.bake.toFixed(1)}`);
+console.log(`cost: total ${ms.toFixed(1)} ms = field ${W.stats.ms.field.toFixed(1)}, builders ${W.stats.ms.parts.toFixed(1)} (the builders alone ${partsMs.toFixed(1)}), normals ${W.stats.ms.normals.toFixed(1)}, bakes ${W.stats.ms.bake.toFixed(1)}`);
 const strokes = W.chunks.filter((c) => c.variant === 'stroke').reduce((n, c) => n + c.indices.length / 3, 0);
 const backdrop = byLayer.backdrop ?? 0;
 console.log(`dressing instances by archetype: ${JSON.stringify([...P.dressing.instances, ...P.dressing.backdrop].reduce<Record<string, number>>((a, d) => ({ ...a, [d.archetype]: (a[d.archetype] ?? 0) + 1 }), {}))}`);
