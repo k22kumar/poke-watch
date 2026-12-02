@@ -53,7 +53,9 @@ F160), behind a wall, and behind a dissolving prop.
 
 ## Results (2026-12-02)
 
-Build: `feat/i2c-signal-language`, three 0.187.0, Apple M3 Max, headed Chrome for Testing, real GPU, WebGPU frames.
+Build: `feat/i2c-signal-language`, three 0.187.0, Apple M3 Max, headed Chrome for Testing, real GPU, WebGPU frames. The
+marks, the presets, the occlusion and the silhouette frames are from `467654c`; the variant frames (grounds and in play)
+from `c468216`, whose signals draw the same (the silhouette changed after it; none of those frames shows it).
 Marks: `npx tsx tools/signalsheet.ts <build>/index.html docs/looksheet/2026-12-02-signals marks` (`results.json` holds
 every number). The machine was shared with other work during the frame-time runs; paired runs against `main` are in
 docs/RENDER3D.md "Signals (I2c)".
@@ -62,14 +64,14 @@ docs/RENDER3D.md "Signals (I2c)".
 
 | Variant | Keyline | Underlay | Hostile area pattern | 1. Lint | 2. Signals | 3. GPU p50 / p95 WebGL 2, live (≤ 4.0) | WebGPU p50 / p95 | Result | Sheet |
 |---|---|---|---|---|---|---|---|---|---|
-| k0u0p0 | thin 0.025 | light 0.2 | dashes | pass | pass (20/20) | pass 2.03 / 2.53 | 4.41 / 6.55 | **pass** | [contact](contact-k0u0p0.jpg) |
-| k0u0p1 | thin 0.025 | light 0.2 | chevrons | pass | pass (20/20) | pass 1.95 / 2.49 | 4.76 / 6.76 | **pass** | [contact](contact-k0u0p1.jpg) |
-| k0u1p0 | thin 0.025 | strong 0.55 | dashes | pass | pass (20/20) | pass 2.02 / 2.51 | 4.57 / 6.45 | **pass** | [contact](contact-k0u1p0.jpg) |
-| k0u1p1 | thin 0.025 | strong 0.55 | chevrons | pass | pass (20/20) | pass 1.85 / 2.48 | 4.67 / 6.74 | **pass** | [contact](contact-k0u1p1.jpg) |
-| k1u0p0 | thick 0.06 | light 0.2 | dashes | pass | pass (20/20) | pass 1.9 / 2.51 | 4.64 / 6.54 | **pass** | [contact](contact-k1u0p0.jpg) |
-| k1u0p1 | thick 0.06 | light 0.2 | chevrons | pass | pass (20/20) | pass 1.93 / 2.48 | 4.61 / 6.53 | **pass** | [contact](contact-k1u0p1.jpg) |
-| k1u1p0 | thick 0.06 | strong 0.55 | dashes | pass | pass (20/20) | pass 1.98 / 2.51 | 4.9 / 6.72 | **pass** | [contact](contact-k1u1p0.jpg) |
-| k1u1p1 | thick 0.06 | strong 0.55 | chevrons | pass | pass (20/20) | pass 1.99 / 2.49 | 4.86 / 6.71 | **pass** | [contact](contact-k1u1p1.jpg) |
+| k0u0p0 | thin 0.025 | light 0.2 | dashes | pass | pass (20/20) | pass 1.99 / 2.67 | 3.6 / 5.02 | **pass** | [contact](contact-k0u0p0.jpg) |
+| k0u0p1 | thin 0.025 | light 0.2 | chevrons | pass | pass (20/20) | pass 2.04 / 2.67 | 3.68 / 5.15 | **pass** | [contact](contact-k0u0p1.jpg) |
+| k0u1p0 | thin 0.025 | strong 0.55 | dashes | pass | pass (20/20) | pass 2.04 / 2.66 | 3.75 / 5.2 | **pass** | [contact](contact-k0u1p0.jpg) |
+| k0u1p1 | thin 0.025 | strong 0.55 | chevrons | pass | pass (20/20) | pass 1.93 / 2.68 | 3.76 / 5.14 | **pass** | [contact](contact-k0u1p1.jpg) |
+| k1u0p0 | thick 0.06 | light 0.2 | dashes | pass | pass (20/20) | pass 1.99 / 2.68 | 3.74 / 5.12 | **pass** | [contact](contact-k1u0p0.jpg) |
+| k1u0p1 | thick 0.06 | light 0.2 | chevrons | pass | pass (20/20) | pass 2 / 2.73 | 3.81 / 5.18 | **pass** | [contact](contact-k1u0p1.jpg) |
+| k1u1p0 | thick 0.06 | strong 0.55 | dashes | pass | pass (20/20) | pass 1.87 / 2.61 | 3.61 / 5.06 | **pass** | [contact](contact-k1u1p0.jpg) |
+| k1u1p1 | thick 0.06 | strong 0.55 | chevrons | pass | pass (20/20) | pass 1.88 / 2.66 | 3.75 / 5.33 | **pass** | [contact](contact-k1u1p1.jpg) |
 
 **Reading a contact sheet.** Rows, top to bottom: every scene kind (a mark each: own marker, own coat, aim, guard, own
 warning; hostile warning, incoming, Raider tag; objective, hazard warning) over the lightest ground (a petal top, white,
@@ -84,7 +86,7 @@ greyscale, simulated protanopia, deuteranopia, tritanopia.
   enemies drawn); beside the rock, its body and tag (4 drawn).
 - `silhouette-pond-main.jpg`, `silhouette-pond-i2c.jpg`: F160 at G1c's pond pose: `main` stipples Charmander with
   nothing in front of it; this branch does not. `silhouette-wall.jpg`: a wall between the lens and the Pokémon: the
-  silhouette shows, with its dark keyline. `silhouette-prop.jpg`: a dissolving prop: no stipple (F125).
+  silhouette shows: the body's shape in the own colour's checker with a two-pixel dark keyline. `silhouette-prop.jpg`: a dissolving prop: no stipple (F125).
 
 The owner picks: a variant, or parts of one (the keyline, the underlay, the pattern), and the presets. Claude does not
 pick.
