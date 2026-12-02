@@ -27,7 +27,7 @@ export const ENDGRAIN: Hex = '#d8c09a';
 /** G1b's provisional cue and dressing colours on every binding (proposed by Claude, 2026-12-01; the owner checks them by
  *  eye from the station frames): a warm flower, and a plate in a restrained, desaturated stone with a dark icon */
 export const BLOSSOM: Hex = '#f0d070';
-export const PLATE_TONE: Hex = '#a8a59c';
+export const PLATE_TONE: Hex = '#7d8590';
 export const GLYPH_TONE: Hex = '#34323a';
 
 export interface LiquidLook {

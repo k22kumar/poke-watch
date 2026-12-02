@@ -20,17 +20,9 @@ import type { CreateThreeView, ThreeCamera, ThreeFrame, ThreeReport, ThreeSheet,
 import { devLayer } from '../world3d/devlayer';
 import { lightAt, type LightUniforms } from '../world3d/lighting';
 import { buildWorld, type WorldBuild } from '../world3d/mesh';
-import { GeoSink, type Variant } from '../world3d/builders';
+import { GeoSink, variantColour } from '../world3d/builders';
 import { presentationParts } from '../world3d/present3d';
 import type { TopField } from '../world3d/topfield';
-
-/** a role's colour in a variant (G1b): a waiting station's surfaces desaturated and lifted toward a pale grey (the owner's
- *  "restrained, desaturated colours", answer 2), strokes darker than the face they sit on; provisional */
-function variantColour(c: [number, number, number], v: Variant): [number, number, number] {
-  const l = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
-  if (v === 'muted') return c.map((x) => (x + (l - x) * 0.8) * 0.85 + 0.12) as [number, number, number];
-  return c.map((x) => x * 0.62) as [number, number, number];
-}
 import { ActorLamps } from '../world3d/bake';
 import { createBackend, backendPick } from './backend';
 import { CardBatch, CreatureUniforms, creatureMaterial } from './billboard';

@@ -31,6 +31,16 @@ export type Variant = 'base' | 'muted' | 'stroke';
 
 export interface Part { role: StyleRole; layer: Layer; variant: Variant; pos: number[]; idx: number[] }
 
+/** a role's base colour (0..1 sRGB) in a variant: a waiting station's surfaces 40 % desaturated and lifted a little
+ *  (the owner's "restrained, desaturated colours", answer 2; no stronger, or soil and ground collapse into one grey and
+ *  the affordance groups stop reading apart: scripts/rangelint.ts), strokes darker than the face they sit on; provisional */
+export function variantColour(c: [number, number, number], v: Variant): [number, number, number] {
+  if (v === 'base') return c;
+  const l = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+  if (v === 'muted') return c.map((x) => (x + (l - x) * 0.4) * 0.94 + 0.06) as [number, number, number];
+  return c.map((x) => x * 0.62) as [number, number, number];
+}
+
 /** triangles by role, layer and variant */
 export class GeoSink {
   readonly parts = new Map<string, Part>();
