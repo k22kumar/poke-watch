@@ -136,7 +136,8 @@ test('gates: the parallel phase runs niced, the alone phase at normal priority; 
       return { nice: Number(nice), a, b };
     };
     const own = os.getPriority();
-    for (const k of ['b1', 'b2', 'p1', 'p2']) assert.equal(read(k).nice, Math.min(19, own + NICE), `${k}: niced`);
+    // nice adds NICE to the parent's niceness, clamped at the OS maximum (19 on Linux, 20 on macOS)
+    for (const k of ['b1', 'b2', 'p1', 'p2']) assert.ok(read(k).nice >= Math.min(19, own + NICE), `${k}: niced (${read(k).nice}, runner ${own})`);
     assert.equal(read('solo').nice, own, 'the alone phase keeps normal priority');
     const [b1, b2, p1, p2] = ['b1', 'b2', 'p1', 'p2'].map(read);
     assert.ok(b1.b <= b2.a || b2.b <= b1.a, 'two browser gates never run at the same time');
