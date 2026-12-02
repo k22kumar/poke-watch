@@ -21,7 +21,6 @@ const POSES = [
   { id: 'tunnel-mouth', at: [22, 10], look: [23, 0] },
   { id: 'tunnel-inside', at: [22.6, 2], look: [23.2, -6], ref: 1 },
   { id: 'den', at: [-4, -6], look: [-4, -12] },
-  { id: 'den-inside', at: [-4, -10], look: [-4, -14], ref: 0.5 },
   { id: 'slopes', at: [-12, -8], look: [-12, 1] },
   { id: 'cover', at: [17, 22], look: [17, 13] },
   { id: 'cover-behind', at: [14.5, 12.5], look: [14.5, 22] },
@@ -76,4 +75,4 @@ for (const sp of speciesArg.split(',')) {
   await p.close();
 }
 await b.close();
-writeFileSync(`${out}/report.json`, JSON.stringify(rows, null, 1));
+writeFileSync(`${out}/report-${speciesArg.replace(/,/g, '-')}${filter ? '-' + filter : ''}.json`, JSON.stringify(rows, null, 1));

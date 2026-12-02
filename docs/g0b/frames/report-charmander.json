@@ -1,0 +1,696 @@
+[
+ {
+  "id": "overview-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 41,
+  "triangles": 23300,
+  "frameMs": {
+   "p50": 0.8,
+   "p95": 3.2,
+   "p99": 3.3
+  },
+  "gpuMs": null,
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   0,
+   0,
+   30
+  ],
+  "logs": []
+ },
+ {
+  "id": "leaning-rock-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 36,
+  "triangles": 21246,
+  "frameMs": {
+   "p50": 0.5,
+   "p95": 3.2,
+   "p99": 143.7
+  },
+  "gpuMs": {
+   "p50": 0.71,
+   "p95": 0.71
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   -16,
+   0,
+   -14
+  ],
+  "logs": []
+ },
+ {
+  "id": "leaning-under-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 34,
+  "triangles": 21210,
+  "frameMs": {
+   "p50": 0.5,
+   "p95": 1.8,
+   "p99": 143.7
+  },
+  "gpuMs": {
+   "p50": 0.71,
+   "p95": 0.97
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   -19.6,
+   0,
+   -19.2
+  ],
+  "logs": []
+ },
+ {
+  "id": "cluster-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 35,
+  "triangles": 21060,
+  "frameMs": {
+   "p50": 0.5,
+   "p95": 1.8,
+   "p99": 109.3
+  },
+  "gpuMs": {
+   "p50": 0.71,
+   "p95": 0.97
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   -2,
+   0,
+   -16
+  ],
+  "logs": []
+ },
+ {
+  "id": "cluster-gap-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 33,
+  "triangles": 20991,
+  "frameMs": {
+   "p50": 0.5,
+   "p95": 1.6,
+   "p99": 110.7
+  },
+  "gpuMs": {
+   "p50": 0.54,
+   "p95": 0.97
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   -5.2,
+   0,
+   -21
+  ],
+  "logs": []
+ },
+ {
+  "id": "arch-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 35,
+  "triangles": 21070,
+  "frameMs": {
+   "p50": 0.5,
+   "p95": 1.6,
+   "p99": 110.7
+  },
+  "gpuMs": {
+   "p50": 0.71,
+   "p95": 0.99
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   19,
+   0,
+   -12
+  ],
+  "logs": []
+ },
+ {
+  "id": "arch-under-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 34,
+  "triangles": 21052,
+  "frameMs": {
+   "p50": 0.5,
+   "p95": 1.4,
+   "p99": 110.7
+  },
+  "gpuMs": {
+   "p50": 0.71,
+   "p95": 0.99
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   19,
+   0,
+   -19
+  ],
+  "logs": []
+ },
+ {
+  "id": "tunnel-mouth-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 37,
+  "triangles": 21216,
+  "frameMs": {
+   "p50": 0.5,
+   "p95": 1.4,
+   "p99": 112.1
+  },
+  "gpuMs": {
+   "p50": 0.96,
+   "p95": 1
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   22,
+   0,
+   10
+  ],
+  "logs": []
+ },
+ {
+  "id": "tunnel-inside-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 35,
+  "triangles": 20962,
+  "frameMs": {
+   "p50": 0.5,
+   "p95": 1.4,
+   "p99": 112.1
+  },
+  "gpuMs": {
+   "p50": 0.96,
+   "p95": 1
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   22.6,
+   0,
+   2
+  ],
+  "logs": []
+ },
+ {
+  "id": "den-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 36,
+  "triangles": 21286,
+  "frameMs": {
+   "p50": 0.4,
+   "p95": 1.4,
+   "p99": 112.1
+  },
+  "gpuMs": {
+   "p50": 0.97,
+   "p95": 1.09
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   -4,
+   0,
+   -6
+  ],
+  "logs": []
+ },
+ {
+  "id": "slopes-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 46,
+  "triangles": 23981,
+  "frameMs": {
+   "p50": 0.4,
+   "p95": 1.4,
+   "p99": 111.3
+  },
+  "gpuMs": {
+   "p50": 0.96,
+   "p95": 1.09
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   -12,
+   0,
+   -8
+  ],
+  "logs": []
+ },
+ {
+  "id": "cover-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 37,
+  "triangles": 21430,
+  "frameMs": {
+   "p50": 0.4,
+   "p95": 1.4,
+   "p99": 111.3
+  },
+  "gpuMs": {
+   "p50": 0.96,
+   "p95": 1.09
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   17,
+   0,
+   22
+  ],
+  "logs": []
+ },
+ {
+  "id": "cover-behind-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 34,
+  "triangles": 21146,
+  "frameMs": {
+   "p50": 0.4,
+   "p95": 1.2,
+   "p99": 111.5
+  },
+  "gpuMs": {
+   "p50": 0.94,
+   "p95": 1.09
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   14.5,
+   0,
+   12.5
+  ],
+  "logs": []
+ },
+ {
+  "id": "plants-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 41,
+  "triangles": 23600,
+  "frameMs": {
+   "p50": 0.4,
+   "p95": 1.2,
+   "p99": 111.3
+  },
+  "gpuMs": {
+   "p50": 0.94,
+   "p95": 1.09
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   -10,
+   0,
+   22
+  ],
+  "logs": []
+ },
+ {
+  "id": "tall-grass-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 41,
+  "triangles": 23286,
+  "frameMs": {
+   "p50": 0.4,
+   "p95": 1.2,
+   "p99": 111.5
+  },
+  "gpuMs": {
+   "p50": 0.94,
+   "p95": 1.09
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   -6,
+   0,
+   17.5
+  ],
+  "logs": []
+ },
+ {
+  "id": "hollow-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 36,
+  "triangles": 21722,
+  "frameMs": {
+   "p50": 0.4,
+   "p95": 1.3,
+   "p99": 112.1
+  },
+  "gpuMs": {
+   "p50": 0.96,
+   "p95": 1.09
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   -30,
+   -0.15000000596046448,
+   6
+  ],
+  "logs": []
+ },
+ {
+  "id": "pool-charmander",
+  "source": "mesh",
+  "map": "shapeyard",
+  "backend": "WebGPU",
+  "calls": 44,
+  "triangles": 23821,
+  "frameMs": {
+   "p50": 0.4,
+   "p95": 1.3,
+   "p99": 112.1
+  },
+  "gpuMs": {
+   "p50": 0.94,
+   "p95": 1.09
+  },
+  "world": {
+   "triangles": 19593,
+   "vertices": 40047,
+   "inputVertices": 35955,
+   "ms": {
+    "field": 1.600000023841858,
+    "normals": 13.199999928474426,
+    "bake": 33.90000006556511
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 249,
+   "renderer": 258,
+   "world": 81,
+   "firstRender": 840
+  },
+  "player": [
+   -28,
+   0,
+   34
+  ],
+  "logs": []
+ }
+]
