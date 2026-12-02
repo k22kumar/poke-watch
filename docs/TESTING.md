@@ -29,7 +29,7 @@ not guard it as well.
 - A tool that needs the real GPU (WebGPU, GPU timings) uses Chrome's new headless mode: `channel: 'chromium'` in the
   launch options. Playwright's default headless shell has no GPU. Measured on 2026-12-02 (Apple M3 Max, Chromium 1254):
   new headless reports `ANGLE Metal Renderer: Apple M3 Max`, and `tools/three-signal.mjs` passes 10 of 10 on both
-  backends with no window.
+  backends with no window (32 of 32 after I2c added the signal kinds and the silhouette).
 - A tool may open a window only behind its own `--headed` flag. Use it only when the owner asks, or for a measurement
   that needs the display's vsync (`tools/stutter.mjs --headed`; `tools/s2perf.mjs --headed` for numbers comparable with
   the recorded S2 and D14 ones). Their JSON output says `headed`.

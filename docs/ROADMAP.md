@@ -713,7 +713,9 @@ docs/TESTING.md holds the strategy that came out of it).
   asking (D10): four free cores (alternatives: half the cores, which slows `full` more; `taskpolicy -b`, which confines
   work to the 4 efficiency cores); nice 10 (the middle of POSIX's 0–19; perf-sim excluded so its gate stays valid).
   Follow-up: `tools/s2perf.mjs` numbers from the new default are not comparable with the recorded S2 / D14 ones; pass
-  `--headed` when comparing.
+  `--headed` when comparing. Deviations from the plan: tools keep a new page per variant (reusing one page only saved
+  windows, which headless no longer opens); the movement profile was not run (the perf gate's alone path is unchanged
+  and pinned by the scheduler test).
 
 ### Found in the deploy fix (2026-12-02)
 
