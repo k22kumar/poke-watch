@@ -4,6 +4,9 @@
 // requirements stamp in the same record, and its message must carry a line `gameplayHash: <reason>`. A commit that only
 // adds a map's first record needs the reason line alone. Checked for every commit in a range; exit 1 on a breach. Run by
 // .github/workflows/worldhash.yml on pushes and pull requests.
+// A merge is judged against all its parents: a record some parent already holds with the same gameplayHash came in with
+// that parent's own commits, which the range checks, so the merge owes nothing for it. A merge that writes a hash no
+// parent holds (a hand-resolved fixture) owes the line like any commit (tests/hashrule.test.ts).
 // usage: npx tsx scripts/hashrule.ts <base> <head>
 import { execFileSync } from 'node:child_process';
 
@@ -15,11 +18,15 @@ if (!base || !head) { console.log('usage: npx tsx scripts/hashrule.ts <base> <he
 const commits = git('rev-list', '--reverse', `${base}..${head}`).split('\n').filter(Boolean);
 let bad = 0;
 for (const c of commits) {
-  const parent = git('rev-list', '--parents', '-n', '1', c).trim().split(' ')[1];
-  if (!parent) continue;
-  const before = JSON.parse(show(parent, FIX) ?? '{}'), after = JSON.parse(show(c, FIX) ?? '{}');
-  const moved = Object.keys(after).filter((id) => before[id] && before[id].gameplayHash !== after[id].gameplayHash);
-  const added = Object.keys(after).filter((id) => !before[id]);
+  const parents = git('rev-list', '--parents', '-n', '1', c).trim().split(' ').slice(1);
+  if (!parents.length) continue;
+  const parent = parents[0], befores = parents.map((p) => JSON.parse(show(p, FIX) ?? '{}')), after = JSON.parse(show(c, FIX) ?? '{}');
+  const changed = Object.keys(after).filter((id) => !befores.some((b) => b[id] && b[id].gameplayHash === after[id].gameplayHash));
+  // the record the change is measured from: the first parent's, else the first parent that holds the map
+  const before: Record<string, { gameplayHash: string; requirementsHash: string | null }> = {};
+  for (const id of changed) { const b = befores.find((x) => x[id]); if (b) before[id] = b[id]; }
+  const moved = changed.filter((id) => before[id]);
+  const added = changed.filter((id) => !before[id]);
   if (!moved.length && !added.length) continue;
   const msg = git('log', '-1', '--format=%B', c), reason = /^gameplayHash: \S/m.test(msg);
   const bumped = VERSIONS.some(([p, re]) => (show(parent, p)?.match(re)?.[1] ?? '') !== (show(c, p)?.match(re)?.[1] ?? ''));
