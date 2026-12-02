@@ -1,14 +1,15 @@
-// SPIKE G0b: a debugging probe (floor reads and body fit at given points of the yard)
+// SPIKE G0b: a debugging probe: is there navmesh on the yard pool's bed, under its level (−0.30 m)?
 import '../../tests/setup/physics';
 import '../../tests/setup/nav';
-import { worldOf, GROUND } from '../../src/sim/worldquery';
+import { worldOf } from '../../src/sim/worldquery';
 import { disposeRun } from '../../src/sim/run';
 import { meshRun } from '../lib/meshwalk';
 const ctx = meshRun('shapeyard', 'pichu');
 try {
-  const W = worldOf(ctx), P = ctx.physics!;
-  for (const [x, z] of [[-4, -10], [-4, -11.5], [-30, 0], [-29, 1], [10, 0]]) {
-    const a = W.surfaceAt(x, 0.6, z), g = W.surfaceAt(x, GROUND, z);
-    console.log(x, z, 'surfaceAt(0.6)', a, 'GROUND', g, 'clear tiny', P.bodyClear(ctx.world, x, a, z, 0.3, 0.552, 2e-3), 'medium', P.bodyClear(ctx.world, x, a, z, 0.46, 1.2, 2e-3));
+  const N = ctx.nav!.navFor(worldOf(ctx)), P = new Float64Array(3);
+  for (const [x, z] of [[-28, 22], [-26, 20], [-30, 24], [-24, 18]]) {
+    const out: string[] = [];
+    for (let g = 0; g < 3; g++) { const p = N.locate(g, x, -1.0, z, 0.6, P); out.push(p >= 0 ? `poly at y ${P[1].toFixed(2)}` : 'none'); }
+    console.log(`(${x}, ${z}) narrow/large/xl: ${out.join(' | ')}`);
   }
 } finally { disposeRun(ctx); }
