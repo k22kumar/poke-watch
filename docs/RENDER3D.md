@@ -518,7 +518,8 @@ group but walkable, in rows of its own that are never exempt: it cannot pass und
   perf-run2.jsonl). Run 1, a quiet machine, the build of `876964a` (before the rocks' tops, the lighter world build
   and `c-shape`'s worn ground changed): **1.66 ms** on WebGL 2 and 2.04 ms
   on WebGPU at 1920 × 1080 (today's look 1.49 and 1.86); 2.35 ms and 3.57 ms at 2560 × 1440 (today 2.38 and 3.25). Run
-  2, the final build, on a machine that was not quiet (its screen saver was drawing on the same GPU): 2.33 and 2.70 ms
+  2, the build of `ec147df` (it draws what the branch's last commit draws), on a machine that was not quiet (its
+  screen saver was drawing on the same GPU): 2.33 and 2.70 ms
   at 1080p (today 2.28 and 2.62); 3.00 and 4.24 ms at 1440p (today 3.04 and 4.11). Budget 4.0 ms on WebGL 2 at 1080p:
   held in both runs. The concept look costs 0.05 to 0.17 ms over today's there. 74 draw calls (today 58), about 135,100
   triangles with the crowd (today 43,600).

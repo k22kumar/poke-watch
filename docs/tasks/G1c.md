@@ -336,7 +336,8 @@ numbers (docs/tasks/G1b.md "Measurements"):
 | `dist/index.html` | 2,144,097 B | 2,166,863 B | the same file | 3 MB |
 | The three side file | 914,807 B | 945,967 B | the same file | none |
 
-Sources: the frame times are the sheet's perf-run1.jsonl and perf-run2.jsonl. Run 2 is the final build on a machine
+Sources: the frame times are the sheet's perf-run1.jsonl and perf-run2.jsonl. Run 2 is the build of `ec147df` (it
+draws what the branch's last commit draws; `4ae914d` changes only how the world build times itself) on a machine
 that was not quiet (its screen saver was drawing on the same GPU when the run ended), so every figure is higher than
 run 1's, today's look included; run 1 is a quiet machine and the build of `876964a` (before `e16901a`'s rock top and
 lighter world build, and before `ec147df` took worn ground off `c-shape`). The triangles and the world build are the

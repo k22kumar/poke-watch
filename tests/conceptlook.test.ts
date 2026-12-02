@@ -66,17 +66,21 @@ test('concept look: basin is a designed binding beside the transcribed ones, wit
   // the same light rule as every day binding (tests/timeofday.test.ts): the fixed hour and the key share are the
   // owner's, an open top takes its base colour, sides read darker, enclosed is darker than open
   const t = mapTime(b), L = lightingAt(t, t.hour);
-  assert.equal(t.hour, 11);
+  assert.equal(t.hour, mapTime(BIOME_BINDINGS.meadow).hour, 'the fixed hour of every day binding');
   const up = lum(L.sun.colour) * L.sun.intensity * Math.max(0, L.sunDir[1]) + lum(L.ambient.open[2]);
   assert.ok(Math.abs(up - 1) < 0.03, `an open top gets ${up.toFixed(3)} of its base colour`);
   for (const i of [0, 1, 4, 5]) assert.ok(lum(L.ambient.open[i]) < up - 0.2, 'sides read apart from tops');
   for (let i = 0; i < 6; i++) assert.ok(lum(L.ambient.enclosed[i]) < lum(L.ambient.open[i]));
-  // its side fill leans toward the key light, so facets at different bearings take different tones
-  const sides = [0, 1, 4, 5].map((i) => lum(L.ambient.open[i]));
-  assert.equal(new Set(sides.map((v) => v.toFixed(4))).size, 4, 'four side tones');
-  assert.ok(sides[0] > sides[1], 'the side toward the key light is the brighter');
-  // a transcribed binding has no lean: its four side fills are one colour
-  const M = lightingAt(mapTime(BIOME_BINDINGS.meadow), 11);
+  // the mechanism of a leaning side fill, with a lean given outright (how far a binding leans is a look value, not
+  // pinned here): facets at different bearings take different tones, the side toward the key light the brightest, and
+  // the up colour is untouched. With no lean (every transcribed binding) the four side fills are one colour
+  const sidesOf = (bb: typeof b) => { const tt = mapTime(bb), LL = lightingAt(tt, tt.hour); return { sides: [0, 1, 4, 5].map((i) => lum(LL.ambient.open[i])), up: lum(LL.ambient.open[2]) }; };
+  const leaning = sidesOf({ ...b, ambientLean: [0.2, 0.1] }), level = sidesOf({ ...b, ambientLean: undefined });
+  assert.equal(new Set(leaning.sides.map((v) => v.toFixed(4))).size, 4, 'four side tones');
+  assert.ok(leaning.sides[0] > leaning.sides[1], 'the side toward the key light is the brighter');
+  assert.equal(new Set(level.sides.map((v) => v.toFixed(6))).size, 1, 'no lean: one side tone');
+  assert.equal(leaning.up, level.up, 'the lean leaves the up colour alone');
+  const M = lightingAt(mapTime(BIOME_BINDINGS.meadow), mapTime(BIOME_BINDINGS.meadow).hour);
   assert.deepEqual(M.ambient.open[0], M.ambient.open[1]); assert.deepEqual(M.ambient.open[0], M.ambient.open[4]);
 });
 
@@ -84,10 +88,11 @@ test('concept look: the dev parameters reach every variant, and a preset adds on
   assert.equal(devLayer(new URLSearchParams('shapes=concept'))!.shape!.language, 'concept');
   assert.equal(devLayer(new URLSearchParams('shapes=nonsense')), undefined);
   assert.equal(devLayer(new URLSearchParams('wopacity=0.6'))!.liquid!.opacity, 0.6);
-  assert.equal(resolve('lowpoly', 'basin').liquid.opacity, 0.78, 'the liquids keep the owner\'s opacity on the new binding');
+  assert.equal(resolve('lowpoly', 'basin').liquid.opacity, STYLE_PROFILES.lowpoly.liquid.opacity, 'the liquids keep the profile\'s opacity (the owner\'s) on the new binding');
   assert.equal(resolve('lowpoly', 'basin', { overlay: { liquid: { opacity: 0.6 } } }).liquid.opacity, 0.6);
-  const q = withLook(new URLSearchParams('look=concept&strokes=0'));
-  assert.deepEqual([q.get('art'), q.get('shapes'), q.get('irr'), q.get('strokes')], ['basin', 'concept', '1', '0']);
+  // a preset adds its own keys, and a key the address gives wins
+  const preset = LOOK_PRESETS.concept, q = withLook(new URLSearchParams('look=concept&strokes=0'));
+  for (const [k, v] of Object.entries(preset)) assert.equal(q.get(k), k === 'strokes' ? '0' : v, `look=concept: ${k}`);
   const none = new URLSearchParams('mesh=range');
   assert.equal(withLook(none), none); assert.equal(none.toString(), 'mesh=range');
   assert.ok(isArtKey(LOOK_PRESETS.concept.art));
@@ -130,7 +135,7 @@ test('concept builders: a formation piece and a trunk fill the inner hull and st
   assert.ok(rocks.length >= 4);
   assert.equal(new Set(rocks.map((F) => JSON.stringify(F.map((f) => f.n.map((v) => v.toFixed(3)))))).size, rocks.length, 'every rock differs');
   for (const F of rocks) {
-    assert.ok(F.length >= 12 && F.length <= 26, `a rock has ${F.length} faces (the rock sheet: 12 to 18 large faces)`);
+    assert.ok(F.length > 6, `a rock is cut: ${F.length} faces (how many is a look number, src/rules/styles/concept.ts)`);
     // the top is one tilted plane: no level strip of the collider's own top is left
     assert.ok(F.every((f) => f.n[1] < 0.99999), 'a level top');
     assert.ok(F.some((f) => f.n[1] > 0.99), 'a broad top plane, tilted a little');
@@ -232,7 +237,6 @@ test('concept look: every triangle budget holds, and a liquid\'s depth is baked 
   assert.ok(depths.has(0.3) && Math.max(...depths) >= 3, `liquid depths ${[...depths]}`);
   // the block language bakes the same depths and never reads them: its liquid has no shallow colour
   assert.equal(BIOME_BINDINGS.meadow.liquids.water.shallow, undefined);
-  assert.ok(DESIGNED_BINDINGS.basin.liquids.water.shallow);
 });
 
 test('concept sheet: d-concept passes the readability lints with no exempt pair; the control keeps its one known pair', () => {

@@ -110,7 +110,8 @@ their lone captures on `main` itself, so a comparison made that way reads a move
 **Frame time** (`tools/s2perf.mjs`, S2's 240-actor crowd, GPU ms p50 / p95; the budget is 4.0 ms p95 on WebGL 2 at
 1080p). Two runs, both on the reference machine:
 
-- **Run 2** ([perf-run2.jsonl](perf-run2.jsonl)) is the final build of this branch. The machine was not quiet: when the
+- **Run 2** ([perf-run2.jsonl](perf-run2.jsonl)) is the build of commit `ec147df`, which draws what the branch's last
+  commit draws (`4ae914d` changes only how the world build times itself). The machine was not quiet: when the
   run ended its screen saver was drawing on the same GPU. Every p95 is higher than run 1's, today's look included.
 - **Run 1** ([perf-run1.jsonl](perf-run1.jsonl)) is a quiet machine and the build of commit `876964a`: before `e16901a`
   tilted the rocks' whole tops (36 fewer triangles on the four rocks) and lightened the world build, and before
@@ -118,12 +119,12 @@ their lone captures on `main` itself, so a comparison made that way reads a move
 
 Read each run across its own rows: the concept look against today's look in the same conditions.
 
-| Run 2 (final build) | WebGL 2, 1920 × 1080 | WebGPU, 1920 × 1080 | WebGL 2, 2560 × 1440 | WebGPU, 2560 × 1440 | Draw calls, triangles |
+| Run 2 (`ec147df`) | WebGL 2, 1920 × 1080 | WebGPU, 1920 × 1080 | WebGL 2, 2560 × 1440 | WebGPU, 2560 × 1440 | Draw calls, triangles |
 |---|---|---|---|---|---|
 | a-today | 1.29 / 2.28 | 1.11 / 2.62 | 1.68 / 3.04 | 2.17 / 4.11 | 58, 43,627 |
 | d-concept | 1.34 / 2.33 | 1.26 / 2.70 | 1.61 / 3.00 | 1.61 / 4.24 | 74, 135,070 |
 
-| Run 1 (quiet machine) | WebGL 2, 1920 × 1080 | WebGPU, 1920 × 1080 | WebGL 2, 2560 × 1440 | WebGPU, 2560 × 1440 | Draw calls, triangles |
+| Run 1 (`876964a`, quiet machine) | WebGL 2, 1920 × 1080 | WebGPU, 1920 × 1080 | WebGL 2, 2560 × 1440 | WebGPU, 2560 × 1440 | Draw calls, triangles |
 |---|---|---|---|---|---|
 | a-today | 1.15 / 1.49 | 1.61 / 1.86 | 1.81 / 2.38 | 2.25 / 3.25 | 56, 43,619 |
 | d-concept | 1.24 / 1.66 | 1.89 / 2.04 | 1.76 / 2.35 | 2.34 / 3.57 | 76, 135,146 |
