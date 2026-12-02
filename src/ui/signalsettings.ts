@@ -49,6 +49,8 @@ export function signalSection(
   seg: (label: string, opts: [string, string | number][], get: () => string | number, set: (v: any) => void) => HTMLElement[],
   btn: (label: string, onclick: () => void, cls?: string) => HTMLElement,
   changed: () => void,
+  /** rebuild the Settings screen (Reset colours: every control shows the reset values) */
+  rebuild: () => void = () => {},
 ): HTMLElement[] {
   const preview = h('canvas', { width: 360, height: 62, class: 'signal-preview', 'aria-label': 'Preview of your side and the enemy side in colour, greyscale and three kinds of colour blindness' }) as HTMLCanvasElement;
   const warn = h('p', { class: 'note warn', role: 'status' });
@@ -79,7 +81,7 @@ export function signalSection(
     h('div', { class: 'signal-preview-row' }, preview),
     warn,
     h('div', { class: 'row-btns' }, btn('Reset colours', () => {
-      S.teamColours = PRESET_DEFAULT; S.ownColour = toHex(PRESETS[PRESET_DEFAULT].own.main); S.hostileColour = toHex(PRESETS[PRESET_DEFAULT].hostile.main); refresh(); changed();
+      S.teamColours = PRESET_DEFAULT; S.ownColour = toHex(PRESETS[PRESET_DEFAULT].own.main); S.hostileColour = toHex(PRESETS[PRESET_DEFAULT].hostile.main); changed(); rebuild();
     }, 'btn small')),
     h('p', { class: 'note' }, 'Team colours change how signals look, never what you can see. Every signal keeps its shape, pattern and symbol, so no signal relies on colour alone. Pulsing never carries information: Off loses nothing.'),
   ];

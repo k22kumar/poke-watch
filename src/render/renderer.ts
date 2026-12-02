@@ -34,7 +34,7 @@ import { chaseFrameFor, chaseSubject } from './chaseinput';
 import { Rig3D } from './rig3d';
 import { lawFor } from '../rules/framing';
 import { InfoGate } from './gate';
-import { SignalList, damageText, fillSignals, hitFeedbackShown, type SignalTransient } from './signalfill';
+import { SignalList, damageText, fillSignals, hitFeedbackShown, latchShare, markShown, reactionShown, type SignalTransient } from './signalfill';
 import { SIGNAL_KINDS, SIGNAL_LOOK, SIGNALS, type Pattern, type SignalKind } from '../rules/signals';
 import { teamPalettes } from '../rules/teamcolours';
 import { rigWorldFor, type RigWorld } from './rigworld';
@@ -139,7 +139,7 @@ interface SpriteSet {
 interface Dying { sp: string; x: number; y: number; z: number; dir: number; frame: number; t: number; scale: number }
 interface Ribbon { ax: number; ay: number; az: number; bx: number; by: number; bz: number; w: number; c: [number, number, number]; life: number; max: number }
 interface Ring { x: number; z: number; r: number; c: [number, number, number]; life: number; max: number; kind: number; grow: boolean }
-interface Num { x: number; y: number; z: number; text: string; color: string; life: number; size: number; /** the enemy slot it marks (3D view: hidden with its body, I2c) */ slot?: number }
+interface Num { x: number; y: number; z: number; text: string; color: string; life: number; size: number; /** the enemy slot it marks while the enemy lives, and the gate share it last had (3D view: hidden with its body, I2c; render/signalfill.ts latchShare) */ slot?: number; share?: number }
 
 class Particles {
   cap = 6000; n = 0;
@@ -259,6 +259,8 @@ export class Renderer {
   signalProbe(): { kind: SignalKind; x: number; y: number }[] {
     return this.checkPts.flatMap((c) => { const p = this.project(...c.at); return p ? [{ kind: c.kind, x: Math.round(p[0]), y: Math.round(p[1]) }] : []; });
   }
+  /** where the own Pokémon's sight point falls on screen (the silhouette's check, tools/three-signal.mjs) */
+  subjectProbe(): [number, number] | null { const p = this.project(...this.cam3.subject); return p ? [Math.round(p[0]), Math.round(p[1])] : null; }
   private fillCheck() {
     const c = this.cam3, sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), sp = Math.sin(c.pitch), cp = Math.cos(c.pitch);
     const fwd = [cp * sy, -sp, cp * cy], right = [-cy, 0, sy], up = [sp * sy, cp, sp * cy];
@@ -292,7 +294,7 @@ export class Renderer {
   /** the damage numbers the overlay draws: in the 3D view a number on an enemy the eye no longer sees is left out */
   numsShown(): readonly Num[] {
     const G = this.gate;
-    return this.present || !G ? this.nums : this.nums.filter((n) => n.slot === undefined || hitFeedbackShown(G.vis, n.slot));
+    return this.present || !G ? this.nums : this.nums.filter(markShown);
   }
   readonly cam3: ThreeCamera = { eye: [0, 0, 0], yaw: Math.PI, pitch: 0, fov: 1, near: 0.3, far: 240, spriteStep: 0, leanFrom: 0, feet: [0, 0, 0], subject: [0, 0.7, 0] };
 
@@ -515,7 +517,7 @@ export class Renderer {
             const color = e.crit ? '#ffe14a' : e.eff > 1 ? '#ff8f5a' : e.eff < 1 ? '#b8c0cc' : '#ffffff';
             // the 3D view: the registry's variants carry a non-colour trait (rules/signals.ts damage), and the number
             // remembers its enemy so it hides with it
-            if (!this.present) { const d = damageText(e.amount, e.crit, e.eff); this.nums.push({ x: e.x + rnd(-0.3, 0.3), y: e.y + 0.2, z: e.z, text: d.text, color, life: 0.75, size: d.scale, slot: e.enemy }); }
+            if (!this.present) { const d = damageText(e.amount, e.crit, e.eff); this.nums.push({ x: e.x + rnd(-0.3, 0.3), y: e.y + 0.2, z: e.z, text: d.text, color, life: 0.75, size: d.scale, slot: e.enemy, share: this.gate?.vis[e.enemy] ?? 1 }); }
             else this.nums.push({ x: e.x + rnd(-0.3, 0.3), y: e.y + 0.2, z: e.z, text: String(Math.max(1, Math.round(e.amount))), color, life: 0.75, size: e.crit ? 1.3 : 1 });
           }
           break;
@@ -565,8 +567,13 @@ export class Renderer {
           }
           break;
         }
-        case 'ring': this.rings.push({ x: e.x, z: e.z, r: e.r, c: ELC[e.element], life: e.life, max: e.life, kind: 1, grow: true }); break;
+        case 'ring':
+          // the 3D view: an element ring on enemies the eye does not see (a healer's pulse, an overload) shows nothing (I2c)
+          if (!this.present && !reactionShown(ctx, this.gate?.vis ?? null, e.x, e.z, e.r)) break;
+          this.rings.push({ x: e.x, z: e.z, r: e.r, c: ELC[e.element], life: e.life, max: e.life, kind: 1, grow: true }); break;
         case 'react': {
+          // the 3D view: a reaction on enemies the eye does not see shows nothing (I2c)
+          if (!this.present && !reactionShown(ctx, this.gate?.vis ?? null, e.x, e.z, e.r)) break;
           const RC: Record<string, [number, number, number]> = { steam: [0.95, 0.97, 1], freeze: [0.6, 0.95, 1], shatter: [0.8, 1, 1], conduct: [1, 0.92, 0.25], overload: [1, 0.55, 0.2], cancel: [0.8, 0.8, 0.85] };
           const c = RC[e.kind] ?? [1, 1, 1];
           this.rings.push({ x: e.x, z: e.z, r: Math.max(1, e.r), c, life: e.deep ? 0.5 : 0.3, max: e.deep ? 0.5 : 0.3, kind: 1, grow: true });
@@ -662,7 +669,7 @@ export class Renderer {
           break;
         case 'ability':
           if (!this.present && !hitFeedbackShown(this.gate?.vis ?? null, e.enemy)) break;
-          if (this.nums.length < 60) this.nums.push({ x: e.x, y: ctx.world.height(e.x, e.z) + 2.4, z: e.z, text: e.name + '!', color: '#fff3a0', life: 1.1, size: 0.9, ...(this.present ? {} : { slot: e.enemy }) });
+          if (this.nums.length < 60) this.nums.push({ x: e.x, y: ctx.world.height(e.x, e.z) + 2.4, z: e.z, text: e.name + '!', color: '#fff3a0', life: 1.1, size: 0.9, ...(this.present ? {} : { slot: e.enemy, share: this.gate?.vis[e.enemy] ?? 1 }) });
           break;
       }
     }
@@ -920,6 +927,8 @@ export class Renderer {
         const cx = (M[0] * x + M[4] * y + M[8] * z + M[12]) / w, cy = (M[1] * x + M[5] * y + M[9] * z + M[13]) / w;
         return cx > -1.25 && cx < 1.25 && cy > -1.35 && cy < 1.35;
       });
+      // the DOM marks on enemies follow their enemy's share while it lives, then keep the last one (I2c)
+      for (const n of this.nums) latchShare(n, E.alive, this.gate.vis);
     }
     this.drawSprites(ctx, alpha, px, py, pz, dt, view, false);
     this.fillDecals(ctx, alpha, dt, px, py, pz);

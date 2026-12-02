@@ -586,8 +586,12 @@ and never carries meaning alone (Q23.4(a)); the player's pulse choice turns it o
 **The occlusion rules.** "Always visible" and "hidden by the world" marks draw over everything; the second takes its
 enemy's information-gate share (`render/gate.ts InfoGate.vis`), so it fades with the body over the gate's 0.1 s and is
 not packed at all at zero (`render/signalfill.ts`). The page applies the same gate to its DOM marks and effects: a hit on
-an enemy the eye does not see shows no sparks and no number, a number already shown leaves when its enemy goes out of
-sight, and a faint or an ability callout the eye does not see shows nothing (`Renderer.numsShown`, `hitFeedbackShown`).
+an enemy the eye does not see shows no sparks and no number, a number follows its enemy's share while the enemy lives
+and keeps the last one after a faint (so the killing blow's number stays), and a faint, an ability callout, a reaction
+(steam, freeze, shatter and the rest) or an element ring (a healer's pulse) on enemies the eye does not see shows
+nothing (`Renderer.numsShown`, `hitFeedbackShown`, `latchShare`, `reactionShown`; `tests/signalfill.test.ts`). A
+reaction or ring near the player, or on ground with no enemy in it, always shows. A hostile shot's muzzle puff stays: the shot it starts is an attack
+aimed at the player, never gated (CL-Q7), and shows where it came from in any case.
 "Silhouette through cover" is the own Pokémon: its card is drawn first in the signal scene, depth only (ordinary depth
 test, no colour), and the composite lays a checker of the own colour and the light keyline tone over the graded frame
 where the scene's depth is nearer than the card's (passes.ts). Where a prop dissolves in front of it (its screen
@@ -618,7 +622,12 @@ foliage).
 
 **The browser check** (`node tools/three-signal.mjs`): beside I2a's cards, one mark of every scene kind 5 m ahead
 (`?signalcheck`); each one's stroke reads its side's colour within ±6 in the plain run and that value within ±2 under a
-strong grade, night fog, bloom 2.5 and all at once, on both backends (20 of 20, 2026-12-02).
+strong grade, night fog, bloom 2.5 and all at once, on both backends. The own silhouette too: with a wall between the
+lens and the Pokémon (`?sigwall=wall`) the 60 × 60 px box at its sight point holds at least 300 pixels of the
+silhouette's two tones in every variant (within 20 % of the plain run), and with a dissolving prop (`?sigwall=prop`)
+fewer than 30 (2026-12-02: 3,600 and 0 on both backends; 32 of 32 lines ok). Not in it: the two DOM kinds
+(`damage`, `own-feedback`): they are drawn on the page's 2D overlay after the 3D frame, so no grade, fog or bloom reaches
+them by construction, and their meaning is in their text (`tests/signalfill.test.ts`).
 
 **Cost** (`tools/s2perf.mjs`, 1920 × 1080, S2's crowd live on the player, GPU ms p50 / p95, this machine, 2026-12-02,
 `main` at `fe3eb86` and this branch run alternately; the machine was shared with other work, so single runs moved by up
@@ -910,8 +919,13 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
     was built first and cost about 1.2 ms at p50 on WebGPU at 1080p (WebGL 2 0.2 ms), so the card writes depth only in the
     signal pass instead and the silhouette shows its shape and keyline, not the sprite's inner outline. Alternatives were
     a stencil bit written by props (cannot tell a dissolving prop from a far one) and a per-pixel depth write by
-    dissolving props (moves the prop dissolve's look). 4 of 16 is the lowest count that a 50 % screen door always exceeds and a solid wall never
-    reaches; the block test runs only on and next to the card (measured cost above).
+    dissolving props (moves the prop dissolve's look). The count: any threshold from 1 to 8 tells a 50 % screen door (8
+    seen pixels in a block) from a solid wall (0). A low one also turns the silhouette off in every block a wall's edge
+    crosses with only a pixel or two of the Pokémon showing beside it, which frays the silhouette's edge; a high one lets
+    a weak near-lens dissolve (under 50 % of a block) draw the stipple again. 4 of 16 (a quarter) sits between: a block at
+    a wall's edge keeps its silhouette with up to 3 seen pixels, and a dissolve of 25 % or more turns it off. Covered by
+    `tools/three-signal.mjs` (the `three-signal` gate): a wall shows the silhouette, a dissolving prop does not. The block
+    test runs only on and near the card (measured cost above).
 29. **(I2c) Settings → Signals shows only in the 3D view**, so the page without `?render=three` is unchanged (the brief's
     stop). The preset switch to Custom starts from the colours on screen.
 30. **(I2c) "Always visible" marks are not dimmed behind cover**: dimming would let dressing weaken a signal (Q23.4(c):

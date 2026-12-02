@@ -6,6 +6,10 @@
 // I2c: every signal kind the scene draws (rules/signals.ts) is drawn too, one mark each 5 m ahead of the lens; the pixel
 // on each one's coloured stroke must read its side's team colour (the standard preset) within ±STROKE_TOL in the plain
 // run, and the plain run's value within ±2 in every other variant.
+// The own silhouette (I2c, F125): with a wall between the lens and the Pokémon (?sigwall=wall), the 60 × 60 px box
+// around its sight point holds at least SIL_MIN pixels of the own colour or the light keyline tone (the silhouette's
+// checker), in every variant, within ±20 % of the plain run's count; with a dissolving prop instead (?sigwall=prop) it
+// holds fewer than SIL_MAX_PROP (no stipple).
 // usage: node tools/three-signal.mjs <build dir>/index.html [--query 'k=v&…']   (headed Chromium on the real GPU; exits 1
 // on a failure). --query adds parameters to every run (a look-sheet variant, docs/looksheet).
 import { chromium } from 'playwright';
@@ -19,6 +23,9 @@ const REF = [255, 102, 31], TOL = 2, STROKE_TOL = 6;
 const SIDE = { own: [0x8c, 0xf2, 0xff], hostile: [0xff, 0x38, 0x38], neutral: [0xff, 0xd2, 0x3a] };
 const KIND_SIDE = { 'own-marker': 'own', 'own-coat': 'own', aim: 'own', guard: 'own', 'own-telegraph': 'own', telegraph: 'hostile', incoming: 'hostile', raider: 'hostile', objective: 'neutral', 'hazard-warning': 'neutral' };
 const plain = {};
+const SIL_MIN = 300, SIL_MAX_PROP = 30, LIGHT = [245, 247, 255];
+const silCount = (img, at) => { let n = 0; for (let y = at[1] - 30; y < at[1] + 30; y++) for (let x = at[0] - 30; x < at[0] + 30; x++) { if (x < 0 || y < 0 || x >= img.width || y >= img.height) continue; const k = (y * img.width + x) * 4, c = [img.data[k], img.data[k + 1], img.data[k + 2]]; if ([SIDE.own, LIGHT].some((w) => c.every((v, i) => Math.abs(v - w[i]) <= 6))) n++; } return n; };
+const silPlain = {};
 const VARIANTS = [
   ['plain', ''],
   ['grade', '&grade=0.12,1.6,0.7,0.3'],
@@ -57,6 +64,23 @@ for (const backend of ['webgpu', 'webgl']) for (const [name, q] of VARIANTS) {
   if (bad.length || kinds.length !== Object.keys(KIND_SIDE).length) fails++;
   console.log(`${bad.length || kinds.length !== Object.keys(KIND_SIDE).length ? 'FAIL' : 'ok  '} ${''.padEnd(34)} ${name.padEnd(10)} ${kinds.length} signal kinds${bad.length ? ': ' + bad.join('; ') : ''}`);
   await p.close();
+  // the own silhouette behind a wall (every variant), and behind a dissolving prop (plain)
+  for (const w of name === 'plain' ? ['wall', 'prop'] : ['wall']) {
+    const s = await b.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    await s.goto(`file://${file}?capture=1&render=three&sigwall=${w}&go=1&mode=range&species=charmander&backend=${backend}${extra}${q}`);
+    await s.waitForFunction(() => window.pokewatch?.ready && !window.pokewatch.loading, null, { timeout: 90000 });
+    await s.evaluate(() => { window.pokewatch.advance(0.5, { frames: 30 }); for (const el of document.querySelectorAll('body *')) el.style.visibility = el.id === 'scene3d' ? 'visible' : 'hidden'; });
+    await s.waitForTimeout(100);
+    const at = await s.evaluate(() => window.pokewatch.renderer.subjectProbe());
+    const n = at ? silCount(decodePng(await s.screenshot()), at) : -1, key = backend + w;
+    let ok;
+    if (w === 'prop') ok = n >= 0 && n < SIL_MAX_PROP;
+    else if (name === 'plain') { silPlain[key] = n; ok = n >= SIL_MIN; }
+    else ok = n >= SIL_MIN && Math.abs(n - silPlain[key]) <= 0.2 * silPlain[key];
+    if (!ok) fails++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${''.padEnd(34)} ${name.padEnd(10)} silhouette behind a ${w}: ${n} pixels${w === 'wall' && name !== 'plain' ? ` (plain ${silPlain[key]})` : ''}`);
+    await s.close();
+  }
 }
 await b.close();
 process.exit(fails ? 1 : 0);

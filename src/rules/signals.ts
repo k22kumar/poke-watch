@@ -34,7 +34,7 @@ export const PATTERNS = ['solid', 'dash', 'chevron', 'dots', 'checker', 'stripe'
 export type Pattern = (typeof PATTERNS)[number];
 export const PULSES = ['none', 'slow', 'fast', 'beat'] as const;
 export type Pulse = (typeof PULSES)[number];
-/** the icons are code-made (Q23.6; render/three/signalicons.ts paints them): one per kind, and one per meaningful variant
+/** the icons are code-made (Q23.6; `iconAtlas` in render/three/signals.ts paints them): one per kind, and one per meaningful variant
  *  where the variant needs its own (the coat) */
 export const ICONS = ['none', 'you', 'cross', 'blocked', 'shield', 'spark', 'burst', 'warn', 'arrow', 'flag', 'hex', 'wave', 'flame', 'drop', 'flake', 'bolt'] as const;
 export type Icon = (typeof ICONS)[number];

@@ -146,6 +146,35 @@ export function fillSignals(ctx: SimContext, I: SignalInputs, out: SignalList) {
 /** a hit on enemy `slot`: whether its feedback (sparks, the number) may be drawn, by the gate's share at the event */
 export const hitFeedbackShown = (gate: Float32Array | null, slot: number): boolean => !gate || slot < 0 || gatedVis('damage', gate[slot] ?? 0) >= 0.5;
 
+/** a DOM mark on an enemy (a damage number, an ability callout): the enemy's slot while it lives, and the gate share it
+ *  last had. A number keeps the share its enemy had alive: a faint does not hide it, and a slot reused later does not
+ *  hand it another enemy's share */
+export interface EnemyMark { slot?: number; share?: number }
+/** one drawn frame, after the gate's update: follow the share while the enemy lives, then let go of the slot */
+export function latchShare(m: EnemyMark, alive: ArrayLike<number | boolean>, vis: ArrayLike<number>) {
+  if (m.slot === undefined) return;
+  if (alive[m.slot]) m.share = vis[m.slot] ?? 0;
+  else m.slot = undefined;
+}
+/** whether a DOM mark on an enemy is drawn (a mark that never named an enemy always is) */
+export const markShown = (m: EnemyMark): boolean => m.share === undefined || gatedVis('damage', m.share) >= 0.5;
+
+/** a reaction at (x, z) with radius r (coats meeting: steam, freeze, shatter, …): shown unless it happens on enemies the
+ *  eye does not see. A reaction near the player, or on the ground with no enemy in it, is always shown */
+export function reactionShown(ctx: SimContext, gate: ArrayLike<number> | null, x: number, z: number, r: number): boolean {
+  if (!gate) return true;
+  const P = ctx.player, near = r + 1;
+  if ((P.x - x) ** 2 + (P.z - z) ** 2 <= near * near) return true;
+  const E = ctx.enemies, reach = r + 0.6;
+  let any = false;
+  for (let i = 0; i < E.hi; i++) {
+    if (!E.alive[i] || (E.x[i] - x) ** 2 + (E.z[i] - z) ** 2 > reach * reach) continue;
+    any = true;
+    if ((gate[i] ?? 0) >= 0.5) return true;
+  }
+  return !any;
+}
+
 /** the damage number's text and size by the registry's variant (non-colour traits: Q23.4(a)) */
 export function damageText(amount: number, crit: boolean, eff: number): { text: string; scale: number; variant: 'plain' | 'crit' | 'super' | 'resisted' } {
   const variant = crit ? 'crit' : eff > 1 ? 'super' : eff < 1 ? 'resisted' : 'plain';

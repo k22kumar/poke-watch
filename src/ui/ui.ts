@@ -849,7 +849,7 @@ export class UI {
         // (third person never shakes: its lens is where the crosshair ray starts, docs/THIRD_PERSON.md "Camera")
         ...seg('Screen shake (fixed views)', [['Full', 1], ['Reduced', 0.35], ['Off', 0]], () => S.shake, (v) => { S.shake = v; }),
         ...toggle('Damage numbers', () => S.numbers, (v) => { S.numbers = v; })),
-      ...(this.hooks.signals3d ? signalSection(S, h, seg, (l, f, c) => btn(l, f, c), () => this.hooks.applySettings()) : []),
+      ...(this.hooks.signals3d ? signalSection(S, h, seg, (l, f, c) => btn(l, f, c), () => this.hooks.applySettings(), rebuild) : []),
       h('div', { class: 'row-btns' },
         btn('Reset to defaults', () => { this.hooks.resetSettings(); this.hooks.sound('back'); this.refreshHint(); rebuild(); }, 'btn small'),
         btn('Done', () => { this.show('screen-settings', false); this.show(back); this.focusDefault(back); }, 'btn primary')),

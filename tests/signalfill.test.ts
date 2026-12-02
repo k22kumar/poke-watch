@@ -8,7 +8,7 @@ import { NO_INPUT } from '../src/sim/types';
 import { RANGE } from '../src/mods';
 import { spawnEnemy } from '../src/sim/enemies';
 import { ROLE } from '../src/sim/pools';
-import { SignalList, damageText, fillSignals, gatedVis, hitFeedbackShown, type SignalInputs } from '../src/render/signalfill';
+import { SignalList, damageText, fillSignals, gatedVis, hitFeedbackShown, latchShare, markShown, reactionShown, type EnemyMark, type SignalInputs } from '../src/render/signalfill';
 import { SIGNALS, SIGNAL_KINDS, SIGNAL_STRIDE } from '../src/rules/signals';
 
 function run() {
@@ -78,4 +78,36 @@ test('the list packs the registry: every packed instance names a kind trait set 
   fillSignals(ctx, inputs(ctx, null, { transients: many }), out);
   assert.ok(out.count >= 200);
   assert.ok(out.data.length >= out.count * SIGNAL_STRIDE);
+});
+
+test('a number keeps the share its enemy had alive: the killing blow shows on a seen enemy, never on a hidden one', () => {
+  // the hit and the faint land in one tick: the number is made with the share of the frame before (render/renderer.ts)
+  const alive = new Uint8Array([1, 1]), vis = new Float32Array([1, 0]);
+  const seen: EnemyMark = { slot: 0, share: vis[0] }, hidden: EnemyMark = { slot: 1, share: vis[1] };
+  alive[0] = 0; alive[1] = 0; vis[0] = 0; vis[1] = 0; // the gate zeroes dead slots on its next update
+  latchShare(seen, alive, vis); latchShare(hidden, alive, vis);
+  assert.equal(markShown(seen), true, 'the killing blow on a seen enemy stays');
+  assert.equal(markShown(hidden), false, 'a hidden enemy\'s number never shows');
+  assert.equal(seen.slot, undefined, 'the dead slot is let go');
+  // the slot is reused by a hidden enemy: the old number does not follow it
+  alive[0] = 1; vis[0] = 0;
+  latchShare(seen, alive, vis);
+  assert.equal(markShown(seen), true);
+  // while its enemy lives, the number follows it out of sight
+  const live: EnemyMark = { slot: 0, share: 1 };
+  latchShare(live, alive, vis);
+  assert.equal(markShown(live), false);
+  assert.equal(markShown({}), true, 'a mark on no enemy is always drawn');
+});
+
+test('a reaction on enemies the eye does not see shows nothing; near the player or on bare ground it shows', () => {
+  const { ctx, a, b } = run();
+  const E = ctx.enemies, gate = new Float32Array(E.hi + 4), P = ctx.player;
+  assert.equal(reactionShown(ctx, gate, E.x[a], E.z[a], 1), false, 'on a hidden enemy');
+  gate[a] = 1;
+  assert.equal(reactionShown(ctx, gate, E.x[a], E.z[a], 1), true, 'on a seen enemy');
+  void b;
+  assert.equal(reactionShown(ctx, new Float32Array(E.hi + 4), P.x, P.z, 1), true, 'on the player');
+  assert.equal(reactionShown(ctx, new Float32Array(E.hi + 4), P.x + 30, P.z + 30, 0.5), true, 'on bare ground');
+  assert.equal(reactionShown(ctx, null, E.x[a], E.z[a], 1), true, 'no gate: the tile game');
 });
