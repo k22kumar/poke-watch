@@ -75,6 +75,9 @@ export interface SignalDef {
   occlusion: Occlusion;
   /** where it lies: flat on the ground, facing the screen, or a DOM mark over the view */
   face: 'ground' | 'screen' | 'dom';
+  /** the colour it takes: its side's team colour, or its own tones (FEEDBACK_TONES: the hit numbers' colour tells how
+   *  good a hit was, not whose side it is on; owner, 2026-12-02). Absent: 'team' */
+  colour?: 'team' | 'feedback';
   variants?: Record<string, SignalVariant>;
 }
 
@@ -123,7 +126,7 @@ export const SIGNALS: Record<SignalKind, SignalDef> = {
   },
   'own-feedback': {
     means: 'damage taken and health gained by your Pokémon', side: 'own', shape: 'text', icon: 'none',
-    keyline: true, underlay: false, pattern: 'solid', pulse: 'none', occlusion: 'always', face: 'dom',
+    keyline: true, underlay: false, pattern: 'solid', pulse: 'none', occlusion: 'always', face: 'dom', colour: 'feedback',
     variants: { hurt: { means: 'damage taken', text: '-{n}' }, heal: { means: 'health gained', text: '+{n}' } },
   },
   telegraph: {
@@ -144,7 +147,7 @@ export const SIGNALS: Record<SignalKind, SignalDef> = {
   },
   damage: {
     means: 'your hit landed on an enemy, and how well', side: 'hostile', shape: 'text', icon: 'none',
-    keyline: true, underlay: false, pattern: 'solid', pulse: 'none', occlusion: 'world', face: 'dom',
+    keyline: true, underlay: false, pattern: 'solid', pulse: 'none', occlusion: 'world', face: 'dom', colour: 'feedback',
     variants: {
       plain: { means: 'a hit', text: '{n}' },
       crit: { means: 'a critical hit', text: '{n}!', scale: 1.3 },
@@ -164,6 +167,13 @@ export const SIGNALS: Record<SignalKind, SignalDef> = {
     means: 'the ground here is about to turn dangerous (the tide)', side: 'neutral', shape: 'area', icon: 'wave',
     keyline: true, underlay: true, pattern: 'stripe', pulse: 'beat', occlusion: 'always', face: 'ground',
   },
+};
+
+/** the hit numbers' own tones, by variant (owner, 2026-12-02: they keep their colours whatever the team colours; their
+ *  meaning is also in their text and size). Today's tones (render/renderer.ts) */
+export const FEEDBACK_TONES: { damage: Record<'plain' | 'crit' | 'super' | 'resisted', string>; 'own-feedback': Record<'hurt' | 'heal', string> } = {
+  damage: { plain: '#ffffff', crit: '#ffe14a', super: '#ff8f5a', resisted: '#b8c0cc' },
+  'own-feedback': { hurt: '#ff5a5a', heal: '#7dff8a' },
 };
 
 /** the non-colour traits of a kind (or one of its variants) as a comparable record */

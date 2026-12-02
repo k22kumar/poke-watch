@@ -175,6 +175,15 @@ export function reactionShown(ctx: SimContext, gate: ArrayLike<number> | null, x
   return !any;
 }
 
+/** the gate share of the enemy that fainted at (x, z): a kill event names no slot, and the freed slot keeps its last
+ *  position until it is reused, so the dead slot standing exactly there is the one. No gate (the tile game), or no dead
+ *  slot there (already reused): 1, the faint is shown, as every faint was before I2c */
+export function faintShare(E: { hi: number; alive: ArrayLike<number | boolean>; x: ArrayLike<number>; z: ArrayLike<number> }, gate: ArrayLike<number> | null, x: number, z: number): number {
+  if (!gate) return 1;
+  for (let i = 0; i < E.hi; i++) if (!E.alive[i] && E.x[i] === x && E.z[i] === z) return gate[i] ?? 0;
+  return 1;
+}
+
 /** the damage number's text and size by the registry's variant (non-colour traits: Q23.4(a)) */
 export function damageText(amount: number, crit: boolean, eff: number): { text: string; scale: number; variant: 'plain' | 'crit' | 'super' | 'resisted' } {
   const variant = crit ? 'crit' : eff > 1 ? 'super' : eff < 1 ? 'resisted' : 'plain';

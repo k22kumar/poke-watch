@@ -567,7 +567,8 @@ environment cue, listed in `ENV_CUES` with the reserved traits it uses.
 
 The sides carry two non-colour traits each (`TEAM_TRAITS`): own a smooth edge and a solid stroke, hostile a notched
 edge and a dashed stroke, neutral a smooth edge and a doubled stroke. The damage numbers' variants are text: crit
-`12!` larger, super effective `12+`, resisted `(12)` smaller; their colours stay today's.
+`12!` larger, super effective `12+`, resisted `(12)` smaller; their colours stay today's whatever the team colours
+(owner, 2026-12-02: "Keep their own colours"; the registry's `colour: 'feedback'` and `FEEDBACK_TONES`).
 
 **No proximity threat ring** (owner, answer 2). The 3D view draws no arrows for nearby enemies, seen or not
 (`src/main.ts drawAwareness`). Enemy detection, incoming attack warnings, directional damage feedback and sound
@@ -640,7 +641,15 @@ to 1 ms):
 | 3 (two-pixel keyline) | | 1.95 / 3.60 | | 3.89 / 5.10 |
 | 4 (two-pixel keyline) | | 1.95 / 2.76 | | 3.96 / 5.48 |
 
-About +0.2 ms at p50 on WebGL 2 and +0.0 to +0.4 on WebGPU. The first build put the silhouette's block test on every
+The crowd frozen (the same tool without `live=1`; the final build, `main` and the branch alternately):
+
+| Run | `main`, WebGL 2 | I2c, WebGL 2 | `main`, WebGPU | I2c, WebGPU |
+|---|---|---|---|---|
+| 1 | 1.27 / 1.55 | 1.61 / 1.96 | 1.63 / 1.88 | 1.83 / 2.06 |
+| 2 | 1.22 / 1.54 | 1.59 / 1.95 | 1.60 / 1.86 | 1.72 / 2.01 |
+
+At p50: +0.2 to +0.4 ms on WebGL 2 (live +0.17 and +0.42, frozen +0.34 and +0.37), +0.0 to +0.4 on WebGPU (live
++0.42 and +0.02, frozen +0.20 and +0.12). The first build put the silhouette's block test on every
 pixel (+1.0 ms at p50 frozen, WebGL 2), then gave the silhouette a pass of its own (+1.2 ms at p50 on WebGPU); the test
 now runs only on and near the card, and the card writes depth into the signal pass. The rule (≤ 4.0 ms p95 on WebGL 2) holds; the sheet's results.json has the
 per-variant numbers on both backends (WebGPU listed, F123). Bytes (the build at `0af1bfd`): `dist/index.html` 2,185,476 B (`main`
@@ -931,6 +940,7 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
 30. **(I2c) "Always visible" marks are not dimmed behind cover**: dimming would let dressing weaken a signal (Q23.4(c):
     atmosphere and dressing never hide one); an objective seen through a cliff is the rule as recorded.
 31. **(I2c) A kill names no slot**: the page finds the fainted enemy's slot by its last position (a freed slot keeps it
-    until reused) to apply the gate to the fainting clip; ability callouts and hits use their event's slot.
+    until reused) to apply the gate to the fainting clip (`faintShare`, `tests/signalfill.test.ts`); with no dead slot
+    there it shows the faint, as before I2c. Ability callouts and hits use their event's slot.
 32. **(I2c) The signal check's marks** are drawn facing the lens 5 m ahead and read at a point on the stroke chosen per
     side (a notched rim's tooth, a doubled stroke's outer half, a bracket's corner).

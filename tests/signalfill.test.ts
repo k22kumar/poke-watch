@@ -8,7 +8,7 @@ import { NO_INPUT } from '../src/sim/types';
 import { RANGE } from '../src/mods';
 import { spawnEnemy } from '../src/sim/enemies';
 import { ROLE } from '../src/sim/pools';
-import { SignalList, damageText, fillSignals, gatedVis, hitFeedbackShown, latchShare, markShown, reactionShown, type EnemyMark, type SignalInputs } from '../src/render/signalfill';
+import { SignalList, damageText, fillSignals, gatedVis, faintShare, hitFeedbackShown, latchShare, markShown, reactionShown, type EnemyMark, type SignalInputs } from '../src/render/signalfill';
 import { SIGNALS, SIGNAL_KINDS, SIGNAL_STRIDE } from '../src/rules/signals';
 
 function run() {
@@ -110,4 +110,13 @@ test('a reaction on enemies the eye does not see shows nothing; near the player 
   assert.equal(reactionShown(ctx, new Float32Array(E.hi + 4), P.x, P.z, 1), true, 'on the player');
   assert.equal(reactionShown(ctx, new Float32Array(E.hi + 4), P.x + 30, P.z + 30, 0.5), true, 'on bare ground');
   assert.equal(reactionShown(ctx, null, E.x[a], E.z[a], 1), true, 'no gate: the tile game');
+});
+
+test('a faint the eye does not see shows nothing: the dead slot at the kill\'s position gives its share', () => {
+  const E = { hi: 3, alive: [1, 0, 0], x: [0, 5, 9], z: [0, 5, 9] };
+  assert.equal(faintShare(E, [1, 0, 1], 5, 5), 0, 'a hidden enemy\'s faint is not shown');
+  assert.equal(faintShare(E, [1, 0, 1], 9, 9), 1, 'a seen enemy\'s faint is shown');
+  assert.equal(faintShare(E, [0, 0, 0], 0, 0), 1, 'a live slot at the position is not the fainted one');
+  assert.equal(faintShare(E, [0, 0, 0], 3, 3), 1, 'no dead slot there (reused): shown, as recorded');
+  assert.equal(faintShare(E, null, 5, 5), 1, 'no gate: the tile game');
 });

@@ -317,6 +317,11 @@ Asked by `/next-task` in game terms, in one batch, before code. The owner's word
    modular and extensible. Allow future game modes and accessibility settings to reuse and extend the existing
    definitions without unnecessary duplication or premature abstraction."
 
+5. **Hit numbers and team colours** (asked after review round 2, 2026-12-02): "Keep their own colours" (the
+   recommended option). The damage numbers and the own Pokémon's loss and gain keep their own tones whatever the team
+   colours; their meaning is also in their text and size. The registry records it (`colour: 'feedback'`,
+   `FEEDBACK_TONES`).
+
 **What the answers change in the scope.**
 - The inventory's "threat edge" kind is gone. The 3D view draws no proximity threat ring. The tile game keeps it until
   X1b deletes it (D8: frozen; the brief's stop "the page with `?render=three` off draws anything different"). No new

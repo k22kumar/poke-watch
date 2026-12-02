@@ -3,7 +3,7 @@
 // sheet (docs/looksheet/2026-12-02-signals) and live in rules/signals.ts SIGNAL_LOOK.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENV_CUES, SIGNALS, SIGNAL_KINDS, SIGNAL_LOOK, TEAM_TRAITS, signalLookFrom, traitsOf } from '../src/rules/signals';
+import { ENV_CUES, FEEDBACK_TONES, SIGNALS, SIGNAL_KINDS, SIGNAL_LOOK, TEAM_TRAITS, signalLookFrom, traitsOf } from '../src/rules/signals';
 import { PRESETS, PRESET_IDS, teamPalettes, toHex } from '../src/rules/teamcolours';
 import { RENDERINGS, SIGNAL_THRESHOLDS, contrast, rendered, teamsApart } from '../src/render/signalcolour';
 import { LINT_BINDINGS, bindingGrounds, contrastRows, imitationFindings, signalLint, teamRows, traitFindings } from '../scripts/lib/signallint';
@@ -88,4 +88,10 @@ test('the dev look parameters are clamped and the defaults pass the lint', () =>
   assert.equal(signalLookFrom(new URLSearchParams('sigpat=nope')).telegraphPattern, undefined);
   assert.equal(SIGNAL_THRESHOLDS.keyline, 3);
   assert.equal(toHex([1, 0, 0.5]), '#ff0080');
+});
+
+test('the hit numbers keep their own tones (owner, 2026-12-02); every other kind takes its side\'s team colour', () => {
+  for (const k of SIGNAL_KINDS) assert.equal(SIGNALS[k].colour ?? 'team', k === 'damage' || k === 'own-feedback' ? 'feedback' : 'team', k);
+  assert.deepEqual(Object.keys(FEEDBACK_TONES.damage).sort(), Object.keys(SIGNALS.damage.variants!).sort());
+  assert.deepEqual(Object.keys(FEEDBACK_TONES['own-feedback']).sort(), Object.keys(SIGNALS['own-feedback'].variants!).sort());
 });

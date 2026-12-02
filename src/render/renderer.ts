@@ -34,8 +34,8 @@ import { chaseFrameFor, chaseSubject } from './chaseinput';
 import { Rig3D } from './rig3d';
 import { lawFor } from '../rules/framing';
 import { InfoGate } from './gate';
-import { SignalList, damageText, fillSignals, hitFeedbackShown, latchShare, markShown, reactionShown, type SignalTransient } from './signalfill';
-import { SIGNAL_KINDS, SIGNAL_LOOK, SIGNALS, type Pattern, type SignalKind } from '../rules/signals';
+import { SignalList, damageText, faintShare, fillSignals, hitFeedbackShown, latchShare, markShown, reactionShown, type SignalTransient } from './signalfill';
+import { FEEDBACK_TONES, SIGNAL_KINDS, SIGNAL_LOOK, SIGNALS, type Pattern, type SignalKind } from '../rules/signals';
 import { teamPalettes } from '../rules/teamcolours';
 import { rigWorldFor, type RigWorld } from './rigworld';
 import { anatomyOf } from '../rules/anatomy';
@@ -283,14 +283,6 @@ export class Renderer {
   }
   /** the look sheet's dev pattern for telegraphs (?sigpat=) */
   telegraphPattern: Pattern | undefined;
-  /** the gate's share of the enemy that stood at (x, z): a kill event names no slot, and the freed slot keeps its last
-   *  position until reused. 1 without a gate (every enemy seen) */
-  private shareAt(ctx: SimContext, x: number, z: number): number {
-    if (!this.gate) return 1;
-    const E = ctx.enemies;
-    for (let i = 0; i < E.hi; i++) if (!E.alive[i] && E.x[i] === x && E.z[i] === z) return this.gate.vis[i] ?? 0;
-    return 1;
-  }
   /** the damage numbers the overlay draws: in the 3D view a number on an enemy the eye no longer sees is left out */
   numsShown(): readonly Num[] {
     const G = this.gate;
@@ -517,14 +509,14 @@ export class Renderer {
             const color = e.crit ? '#ffe14a' : e.eff > 1 ? '#ff8f5a' : e.eff < 1 ? '#b8c0cc' : '#ffffff';
             // the 3D view: the registry's variants carry a non-colour trait (rules/signals.ts damage), and the number
             // remembers its enemy so it hides with it
-            if (!this.present) { const d = damageText(e.amount, e.crit, e.eff); this.nums.push({ x: e.x + rnd(-0.3, 0.3), y: e.y + 0.2, z: e.z, text: d.text, color, life: 0.75, size: d.scale, slot: e.enemy, share: this.gate?.vis[e.enemy] ?? 1 }); }
+            if (!this.present) { const d = damageText(e.amount, e.crit, e.eff); this.nums.push({ x: e.x + rnd(-0.3, 0.3), y: e.y + 0.2, z: e.z, text: d.text, color: FEEDBACK_TONES.damage[d.variant], life: 0.75, size: d.scale, slot: e.enemy, share: this.gate?.vis[e.enemy] ?? 1 }); }
             else this.nums.push({ x: e.x + rnd(-0.3, 0.3), y: e.y + 0.2, z: e.z, text: String(Math.max(1, Math.round(e.amount))), color, life: 0.75, size: e.crit ? 1.3 : 1 });
           }
           break;
         }
         case 'kill': {
           // the 3D view: an enemy fainting where the eye does not see it shows nothing (I2c)
-          if (!this.present && this.shareAt(ctx, e.x, e.z) < 0.5) break;
+          if (!this.present && faintShare(ctx.enemies, this.gate?.vis ?? null, e.x, e.z) < 0.5) break;
           const sp = SPECIES[e.species];
           const set = this.sheets.get(sp.id);
           if (set && this.dying.length < 120) this.dying.push({ sp: sp.id, x: e.x, y: e.y, z: e.z, dir: 0, frame: 0, t: 0, scale: sp.scale ?? 1 });
