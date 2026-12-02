@@ -1230,8 +1230,9 @@ follows the ground. Swimming itself would not change until the hazards work.
 The cutover is the step that makes the 3D range the game everyone plays. The natural range needs all seven shape-system
 steps (about 14–20 days of work, part 8) and then the layout task, which waits for your evaluation of the 3D range.
 Example: without waiting, you play the 3D range with today's block rocks as the main game, and they turn into natural
-rocks in a later update. The shape-system steps themselves change only the range's check number, never its replays
-(scripted play-throughs the tests repeat to catch unintended changes), so they can land before or after the cutover.
+rocks in a later update. Before the cutover, the shape-system steps change only the range's check number, never its
+replays (scripted play-throughs the tests repeat to catch unintended changes). After it, a step that changes play on
+the range (tall grass that hides you) changes its replays, as a planned, named change.
 - **A (recommended): decide at your layout review.** Why: you already set the layout's timing to be decided then
   (2026-12-02), and nothing has to wait for this answer: the shape-system steps start either way. Cost: none now.
 - **B: the cutover does not wait.** Why: the 3D range becomes the game soonest. Cost: the range's replays are recorded

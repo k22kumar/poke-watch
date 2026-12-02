@@ -810,7 +810,6 @@ appears when a map uses a shape or a liquid bed the range does not use yet.
   **G0b (2026-12-02):** answered for the owner's review in docs/NATURAL_ENVIRONMENTS.md R6: the limit is a validation
   criterion measured from the lowest walkable ground in view of the plant, and G1c's eased rule is the generation rule
   that meets it.
-
 - **F162. The art's shade needs canopies in reach** [G1d]: seven of the nine concept scenes have a canopy's shadow
   across the foreground. The range has one tree (the breakables station), and a canopy in reach is a gameplay-tier
   piece with a trunk proxy. The concept look's canopy casts a shadow at no measurable cost.
