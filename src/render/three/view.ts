@@ -26,7 +26,8 @@ import type { TopField } from '../world3d/topfield';
 import { ActorLamps } from '../world3d/bake';
 import { createBackend, backendPick } from './backend';
 import { CardBatch, CreatureUniforms, creatureMaterial } from './billboard';
-import { Grade, bayer4, buildPipeline, type FogCurve, type Pipeline } from './passes';
+import { Grade, SilhouetteTones, bayer4, buildPipeline, type FogCurve, type Pipeline } from './passes';
+import { SignalQuads, SignalUniforms, iconAtlas, signalMaterial } from './signals';
 import { LensDissolve, WorldLight, liquidMaterial, worldMaterial } from './worldmat';
 import { LENS_PASSES as LENS_ROLES } from '../../rules/lenspasses';
 import { EffectUniforms, atlasTexture, decalMaterial, decalQuads, fxMaterial, fxQuads, glowMaterial, glowQuads, ribbonMaterial, ribbonQuads, type Quads } from './effects';
@@ -57,9 +58,10 @@ export const createThreeView: CreateThreeView = async (host) => {
   const dev = devLayer(P0);
 
   const scene = new Scene();
-  // the signal scene, composited after grading (docs/RENDER3D.md "Pass order"): today the decals the page draws over
-  // everything (telegraphs, the aim marker, the guard ring), and the signal check's cards with ?signalcheck=1
-  const signals = new Scene();
+  // the signal scene, composited after grading (docs/RENDER3D.md "Pass order"): the signal language (I2c,
+  // render/three/signals.ts), the decals the page still draws over everything, and the signal check's cards with
+  // ?signalcheck=1. The own silhouette has a scene of its own: its card alone, with ordinary depth (passes.ts)
+  const signals = new Scene(), xrayScene = new Scene(), SIL = new SilhouetteTones();
   const camera = new PerspectiveCamera(64, 1, 0.3, 240);
   camera.rotation.order = 'YXZ';
 
@@ -174,7 +176,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     actorLamps = lampList.length ? new ActorLamps(built.field, lampList) : null;
     hour = hourFromParam(P0.get('tod'), S.time.hour);
     apply(lightAt(S.time, hour));
-    pipeline = buildPipeline(R, scene, signals, camera, S, G, { at: fogAt, colour: uFog } satisfies FogCurve);
+    pipeline = buildPipeline(R, scene, signals, camera, S, G, { at: fogAt, colour: uFog } satisfies FogCurve, xrayScene, SIL);
     map = ctx.world.map;
     T.world = performance.now() - t0;
     if (S.log.length) console.info('[three] style clamps:', S.log.join('; '));
@@ -201,11 +203,10 @@ export const createThreeView: CreateThreeView = async (host) => {
   let xray: { id: string; batch: CardBatch } | null = null;
   const xrayOf = (s: Sheet, id: string) => {
     if (xray?.id === id) return xray.batch;
-    if (xray) { scene.remove(xray.batch.mesh); xray.batch.geo.dispose(); }
-    const m = creatureMaterial(CU, s.tex, true);
+    if (xray) { xrayScene.remove(xray.batch.mesh); xray.batch.geo.dispose(); }
+    const m = creatureMaterial(CU, s.tex, true, true);
     const b = new CardBatch(1, m);
-    b.mesh.renderOrder = 10;
-    scene.add(b.mesh);
+    xrayScene.add(b.mesh);
     xray = { id, batch: b };
     return b;
   };
@@ -255,6 +256,9 @@ export const createThreeView: CreateThreeView = async (host) => {
   const glows = glowQuads(glowMaterial(EU), 4096), ribbons = ribbonQuads(ribbonMaterial(EU), 512);
   glows.mesh.renderOrder = 2; ribbons.mesh.renderOrder = 3;
   scene.add(decals.mesh, glows.mesh, ribbons.mesh); signals.add(decalsTop.mesh);
+  // the signal language (I2c): every kind in one instanced draw, coloured by the player's team colours
+  const SU = new SignalUniforms(), sigQ = new SignalQuads(signalMaterial(SU, EU, iconAtlas()));
+  signals.add(sigQ.mesh);
   let fx: { q: Quads; version: number; canvas: HTMLCanvasElement } | null = null;
   const fillEffects = (f: ThreeFrame) => {
     if (!fx || fx.version !== f.fxVersion || fx.canvas !== f.fxAtlas) {
@@ -263,6 +267,13 @@ export const createThreeView: CreateThreeView = async (host) => {
       scene.add(fx.q.mesh);
     }
     decals.fill(f.decals); decalsTop.fill(f.decalsTop); fx.q.fill(f.fx); glows.fill(f.glows); ribbons.fill(f.ribbons);
+    sigQ.fill(f.signals);
+  };
+  /** the signals' look this frame: the team colours and the pulse (Settings), the look block, the clock, the lens yaw */
+  const styleSignals = (f: ThreeFrame, time: number, yaw: number) => {
+    const st = f.signalStyle;
+    SU.set(st.look, st.palettes, st.pulse, time, yaw);
+    SIL.own.set(...st.palettes.own.main); SIL.light.set(...st.look.keyLight); SIL.dark.set(...st.look.keyDark);
   };
   const lampAt = (x: number, z: number, out: Float32Array, o: number) => actorLamps?.at(x, z, out, o);
   /** the creature cards from the page's lists: enemies, the fainting, the player (its fades and stair offset in) */
@@ -425,7 +436,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       // the camera basis for the effects' camera-facing cards
       camera.updateMatrixWorld();
       { const e = camera.matrixWorld.elements; EU.right.set(e[0], e[1], e[2]); EU.up.set(e[4], e[5], e[6]); EU.cam.set(cam.eye[0], cam.eye[1], cam.eye[2]); }
-      if (frame) { fillFromFrame(frame); fillEffects(frame); } else fillCreatures(ctx, alpha, cam);
+      if (frame) { fillFromFrame(frame); fillEffects(frame); styleSignals(frame, ctx.time, cam.yaw); } else fillCreatures(ctx, alpha, cam);
       const t0 = performance.now();
       // one node frame per drawn frame: PassNode renders once per frame id, and three advances the id only on its own
       // rAF tick, so capture mode (many frames in one task, pokewatch.advance) would redraw a stale scene pass

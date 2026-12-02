@@ -58,8 +58,6 @@ export interface SignalVariant {
   scale?: number;
   /** a DOM mark's text form: `{n}` is the number */
   text?: string;
-  /** the side's second colour instead of its first (never the only difference) */
-  alt?: boolean;
 }
 
 export interface SignalDef {
@@ -126,7 +124,7 @@ export const SIGNALS: Record<SignalKind, SignalDef> = {
   'own-feedback': {
     means: 'damage taken and health gained by your Pokémon', side: 'own', shape: 'text', icon: 'none',
     keyline: true, underlay: false, pattern: 'solid', pulse: 'none', occlusion: 'always', face: 'dom',
-    variants: { hurt: { means: 'damage taken', text: '-{n}' }, heal: { means: 'health gained', text: '+{n}', alt: true } },
+    variants: { hurt: { means: 'damage taken', text: '-{n}' }, heal: { means: 'health gained', text: '+{n}' } },
   },
   telegraph: {
     means: 'an enemy attack will land here', side: 'hostile', shape: 'area', icon: 'warn',
@@ -149,8 +147,8 @@ export const SIGNALS: Record<SignalKind, SignalDef> = {
     keyline: true, underlay: false, pattern: 'solid', pulse: 'none', occlusion: 'world', face: 'dom',
     variants: {
       plain: { means: 'a hit', text: '{n}' },
-      crit: { means: 'a critical hit', text: '{n}!', scale: 1.3, alt: true },
-      super: { means: 'super effective', text: '{n}+', scale: 1.15, alt: true },
+      crit: { means: 'a critical hit', text: '{n}!', scale: 1.3 },
+      super: { means: 'super effective', text: '{n}+', scale: 1.15 },
       resisted: { means: 'resisted', text: '({n})', scale: 0.85 },
     },
   },
@@ -224,10 +222,10 @@ export interface SignalLook {
   icon: number; iconMax: number;
 }
 export const SIGNAL_LOOK: SignalLook = {
-  keyline: 0.05, keyPx: 1.5, keyDark: [0.04, 0.05, 0.09], keyLight: [0.96, 0.97, 1],
-  underlay: 0.45, stroke: 0.08, strokePx: 2, fill: 0.28, period: 0.6,
+  keyline: 0.035, keyPx: 1, keyDark: [0.04, 0.05, 0.09], keyLight: [0.96, 0.97, 1],
+  underlay: 0.35, stroke: 0.06, strokePx: 1.5, fill: 0.22, period: 0.6,
   slow: 1.25, fast: 0.3, beat: 0.8,
-  icon: 0.42, iconMax: 0.7,
+  icon: 0.3, iconMax: 0.45,
 };
 
 /** the dev look parameters of the sheet's variants (docs/looksheet/2026-12-02-signals): `sigkey` keyline share,
@@ -240,6 +238,10 @@ export function signalLookFrom(p: { get(k: string): string | null }): { look: Si
   const pat = p.get('sigpat');
   return { look, telegraphPattern: pat && (PATTERNS as readonly string[]).includes(pat) ? (pat as Pattern) : undefined };
 }
+
+/** floats per instance in the 3D signal list (render/signalfill.ts packs, render/three/signals.ts reads):
+ *  x y z r | shape pattern icon prog | rot len vis side | edge stroke underlay pulse | part alt face scale */
+export const SIGNAL_STRIDE = 20;
 
 /** the index of a trait value in its closed list (the shader's id) */
 export const idOf = <T extends string>(list: readonly T[], v: T): number => list.indexOf(v);

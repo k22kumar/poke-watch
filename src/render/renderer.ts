@@ -34,6 +34,9 @@ import { chaseFrameFor, chaseSubject } from './chaseinput';
 import { Rig3D } from './rig3d';
 import { lawFor } from '../rules/framing';
 import { InfoGate } from './gate';
+import { SignalList, damageText, fillSignals, hitFeedbackShown, type SignalTransient } from './signalfill';
+import { SIGNAL_LOOK, type Pattern } from '../rules/signals';
+import { teamPalettes } from '../rules/teamcolours';
 import { rigWorldFor, type RigWorld } from './rigworld';
 import { anatomyOf } from '../rules/anatomy';
 import type { WorldModel } from '../world/model';
@@ -136,7 +139,7 @@ interface SpriteSet {
 interface Dying { sp: string; x: number; y: number; z: number; dir: number; frame: number; t: number; scale: number }
 interface Ribbon { ax: number; ay: number; az: number; bx: number; by: number; bz: number; w: number; c: [number, number, number]; life: number; max: number }
 interface Ring { x: number; z: number; r: number; c: [number, number, number]; life: number; max: number; kind: number; grow: boolean }
-interface Num { x: number; y: number; z: number; text: string; color: string; life: number; size: number }
+interface Num { x: number; y: number; z: number; text: string; color: string; life: number; size: number; /** the enemy slot it marks (3D view: hidden with its body, I2c) */ slot?: number }
 
 class Particles {
   cap = 6000; n = 0;
@@ -243,6 +246,27 @@ export class Renderer {
   frame3: ThreeFrame | null = null;
   private fxVersion = 0;
   /** the lens this frame's render() set, for the three.js scene (render/threehost.ts ThreeCamera) */
+  /** ?render=three (task I2c): this frame's signals (render/signalfill.ts) and the page's transient signal marks
+   *  (telegraph and line events) */
+  readonly sig = new SignalList();
+  private sigT: SignalTransient[] = [];
+  /** how signals look: the player's team colours and pulse choice, the look block (main.ts sets it from Settings) */
+  signalStyle: ThreeFrame['signalStyle'] = { palettes: teamPalettes('standard'), pulse: true, look: SIGNAL_LOOK };
+  /** the look sheet's dev pattern for telegraphs (?sigpat=) */
+  telegraphPattern: Pattern | undefined;
+  /** the gate's share of the enemy that stood at (x, z): a kill event names no slot, and the freed slot keeps its last
+   *  position until reused. 1 without a gate (every enemy seen) */
+  private shareAt(ctx: SimContext, x: number, z: number): number {
+    if (!this.gate) return 1;
+    const E = ctx.enemies;
+    for (let i = 0; i < E.hi; i++) if (!E.alive[i] && E.x[i] === x && E.z[i] === z) return this.gate.vis[i] ?? 0;
+    return 1;
+  }
+  /** the damage numbers the overlay draws: in the 3D view a number on an enemy the eye no longer sees is left out */
+  numsShown(): readonly Num[] {
+    const G = this.gate;
+    return this.present || !G ? this.nums : this.nums.filter((n) => n.slot === undefined || hitFeedbackShown(G.vis, n.slot));
+  }
   readonly cam3: ThreeCamera = { eye: [0, 0, 0], yaw: Math.PI, pitch: 0, fov: 1, near: 0.3, far: 240, spriteStep: 0, leanFrom: 0, feet: [0, 0, 0], subject: [0, 0.7, 0] };
 
   constructor(readonly canvas: HTMLCanvasElement) {
@@ -347,6 +371,7 @@ export class Renderer {
     this.px.parts = [];
     this.parts.n = 0; this.dying = []; this.rib = []; this.rings = []; this.nums = [];
     this.gate?.reset();
+    this.sigT.length = 0;
     this.camX = ctx.player.x; this.camY = ctx.player.y; this.camZ = ctx.player.z;
     this.leadX = this.leadZ = 0;
     this.rig.snapTo(ctx.player.x, ctx.player.y, ctx.player.z, this.chase ? this.rig.yaw : Math.PI);
@@ -452,17 +477,25 @@ export class Renderer {
     for (const e of events) {
       switch (e.t) {
         case 'hit': {
+          // the 3D view: a hit on an enemy the player's eye does not see shows nothing (I2c, owner 2026-12-02 answer 1)
+          if (!this.present && !hitFeedbackShown(this.gate?.vis ?? null, e.enemy)) break;
           const fx = ELEMENT_FX[e.element] ?? ELEMENT_FX.plain;
           const big = e.crit || e.eff > 1;
           this.px.spawn(big ? 'impactBig' : 'impact', e.x, e.y - 0.3, e.z, 0, 0, 0, big ? 0.16 : 0.1, big ? 2 : 1, 0, 0);
           const n = e.crit ? 4 : 2;
           for (let k = 0; k < n; k++) this.px.spawn(fx[1 + (k % 2)], e.x, e.y - 0.3, e.z, rnd(-4, 4), rnd(2, 5), rnd(-4, 4), rnd(0.25, 0.45), 1, 14, rnd(-8, 8));
           if (this.nums.length < 50 && (e.crit || this.nums.length < 24 || Math.random() < 0.2)) {
-            this.nums.push({ x: e.x + rnd(-0.3, 0.3), y: e.y + 0.2, z: e.z, text: String(Math.max(1, Math.round(e.amount))), color: e.crit ? '#ffe14a' : e.eff > 1 ? '#ff8f5a' : e.eff < 1 ? '#b8c0cc' : '#ffffff', life: 0.75, size: e.crit ? 1.3 : 1 });
+            const color = e.crit ? '#ffe14a' : e.eff > 1 ? '#ff8f5a' : e.eff < 1 ? '#b8c0cc' : '#ffffff';
+            // the 3D view: the registry's variants carry a non-colour trait (rules/signals.ts damage), and the number
+            // remembers its enemy so it hides with it
+            if (!this.present) { const d = damageText(e.amount, e.crit, e.eff); this.nums.push({ x: e.x + rnd(-0.3, 0.3), y: e.y + 0.2, z: e.z, text: d.text, color, life: 0.75, size: d.scale, slot: e.enemy }); }
+            else this.nums.push({ x: e.x + rnd(-0.3, 0.3), y: e.y + 0.2, z: e.z, text: String(Math.max(1, Math.round(e.amount))), color, life: 0.75, size: e.crit ? 1.3 : 1 });
           }
           break;
         }
         case 'kill': {
+          // the 3D view: an enemy fainting where the eye does not see it shows nothing (I2c)
+          if (!this.present && this.shareAt(ctx, e.x, e.z) < 0.5) break;
           const sp = SPECIES[e.species];
           const set = this.sheets.get(sp.id);
           if (set && this.dying.length < 120) this.dying.push({ sp: sp.id, x: e.x, y: e.y, z: e.z, dir: 0, frame: 0, t: 0, scale: sp.scale ?? 1 });
@@ -518,8 +551,16 @@ export class Renderer {
           break;
         }
         case 'block': this.rings.push({ x: e.x, z: e.z, r: 0.9, c: [0.85, 0.92, 1], life: 0.2, max: 0.2, kind: 1, grow: true }); break;
-        case 'telegraph': this.rings.push({ x: e.x, z: e.z, r: e.r, c: e.hostile ? [1, 0.2, 0.2] : [1, 0.85, 0.3], life: e.life, max: e.life, kind: 2, grow: false }); break;
+        case 'telegraph':
+          if (!this.present) { this.sigT.push({ kind: e.hostile ? 'telegraph' : 'own-telegraph', variant: e.hostile ? 'area' : undefined, x: e.x, z: e.z, r: e.r, life: e.life, max: e.life }); break; }
+          this.rings.push({ x: e.x, z: e.z, r: e.r, c: e.hostile ? [1, 0.2, 0.2] : [1, 0.85, 0.3], life: e.life, max: e.life, kind: 2, grow: false }); break;
         case 'line': {
+          if (!this.present) {
+            // a line attack's warning as a signal strip (I2c): centred on the line, its half-length along it
+            const dx = e.x2 - e.x1, dz = e.z2 - e.z1, L = Math.hypot(dx, dz) || 1;
+            this.sigT.push({ kind: 'telegraph', variant: 'line', x: (e.x1 + e.x2) / 2, z: (e.z1 + e.z2) / 2, r: e.width, len: L / 2, rot: Math.atan2(dz, dx), life: e.life, max: e.life });
+            break;
+          }
           const y0 = ctx.world.height(e.x1, e.z1) + 0.15, y1 = ctx.world.height(e.x2, e.z2) + 0.15;
           this.rib.push({ ax: e.x1, ay: y0, az: e.z1, bx: e.x2, by: y1, bz: e.z2, w: e.width, c: [1, 0.15, 0.15], life: e.life, max: e.life * 3 });
           break;
@@ -593,7 +634,8 @@ export class Renderer {
           if (this.nums.length < 60) this.nums.push({ x: P.x, y: P.y + 2.2, z: P.z, text: (MOVE_NAMES[e.key] ?? e.key) + '!', color: '#9fe7ff', life: 0.9, size: 1 });
           break;
         case 'ability':
-          if (this.nums.length < 60) this.nums.push({ x: e.x, y: ctx.world.height(e.x, e.z) + 2.4, z: e.z, text: e.name + '!', color: '#fff3a0', life: 1.1, size: 0.9 });
+          if (!this.present && !hitFeedbackShown(this.gate?.vis ?? null, e.enemy)) break;
+          if (this.nums.length < 60) this.nums.push({ x: e.x, y: ctx.world.height(e.x, e.z) + 2.4, z: e.z, text: e.name + '!', color: '#fff3a0', life: 1.1, size: 0.9, ...(this.present ? {} : { slot: e.enemy }) });
           break;
       }
     }
@@ -854,6 +896,10 @@ export class Renderer {
     }
     this.drawSprites(ctx, alpha, px, py, pz, dt, view, false);
     this.fillDecals(ctx, alpha, dt, px, py, pz);
+    // the signals (I2c): the registry's kinds from sim state, the gate and the transients
+    for (let k = this.sigT.length - 1; k >= 0; k--) { const t = this.sigT[k]; t.life -= dt; if (t.life <= 0) this.sigT.splice(k, 1); }
+    { const W = ctx.world;
+      fillSignals(ctx, { gate: this.gate?.vis ?? null, alpha, px, py, pz, height: (x, z, r) => W.height(x, z, r), aim: this.aim, transients: this.sigT, telegraphPattern: this.telegraphPattern, cx: this.camX, cz: this.camZ }, this.sig); }
     this.px.update(simDt);
     this.px.beginFx();
     this.queuePixelFx(ctx, alpha);
@@ -863,7 +909,7 @@ export class Renderer {
     this.fillGlows(ctx, alpha);
     this.fillRibbons(dt);
     const L = (b: InstanceBatch) => ({ data: b.data, count: b.count });
-    const f = this.frame3 ?? (this.frame3 = { sprites: new Map(), xray: null, decals: L(this.decals), decalsTop: L(this.decalsTop), fx: L(this.px.fx), fxAtlas: this.px.fxAtlas.canvas, fxVersion: this.fxVersion, glows: L(this.glows), ribbons: L(this.ribbons) });
+    const f = this.frame3 ?? (this.frame3 = { sprites: new Map(), xray: null, decals: L(this.decals), decalsTop: L(this.decalsTop), fx: L(this.px.fx), fxAtlas: this.px.fxAtlas.canvas, fxVersion: this.fxVersion, glows: L(this.glows), ribbons: L(this.ribbons), signals: { data: this.sig.data, count: this.sig.count }, signalStyle: this.signalStyle });
     f.sprites.clear();
     for (const [id, s] of this.sheets) if (s.batch.count && !s.placeholder) f.sprites.set(id, L(s.batch));
     let silId = '';
@@ -871,6 +917,7 @@ export class Renderer {
     f.xray = silId ? { id: silId, data: this.silData } : null;
     f.decals = L(this.decals); f.decalsTop = L(this.decalsTop); f.fx = L(this.px.fx); f.glows = L(this.glows); f.ribbons = L(this.ribbons);
     f.fxAtlas = this.px.fxAtlas.canvas; f.fxVersion = this.fxVersion;
+    f.signals = { data: this.sig.data, count: this.sig.count }; f.signalStyle = this.signalStyle;
   }
 
   /** damage numbers age */
@@ -1092,6 +1139,9 @@ export class Renderer {
   private fillDecals(ctx: SimContext, alpha: number, dt: number, px: number, py: number, pz: number) {
     const D = this.decals, T = this.decalsTop;
     D.begin(); T.begin();
+    // ?render=three (task I2c): the signals are the registry's, packed by render/signalfill.ts (fill3); this list keeps
+    // the effects. The tile path (`present`) draws exactly what it drew
+    const tile = this.present;
     const W = ctx.world;
     // layered maps: decals land on the surface at `ref` (the owner's feet: a deck above, or the ground under it)
     let ref: number | undefined;
@@ -1131,7 +1181,7 @@ export class Renderer {
         if (warn && TD.terrain[i] === 3) continue; // already water at low tide
         const k = TD.tiles[i], x = (k % W.w) - W.half + 0.5, z = ((k / W.w) | 0) - W.half + 0.5;
         if ((x - vx) ** 2 + (z - vz) ** 2 > r2) continue;
-        if (warn) put(T, x, z, 0.5, [0.3, 0.62, 1], 0.28 + 0.22 * Math.sin(this.time * 7 + (x + z) * 0.35), 5, 15, 0, 0, W.height(x, z));
+        if (warn) { if (tile) put(T, x, z, 0.5, [0.3, 0.62, 1], 0.28 + 0.22 * Math.sin(this.time * 7 + (x + z) * 0.35), 5, 15, 0, 0, W.height(x, z)); }
         else put(D, x, z, 0.5, [0.2, 0.42, 0.8], 0.62, 5, 15, 0, 0, W.height(x, z));
       }
     }
@@ -1158,34 +1208,34 @@ export class Renderer {
         ref = W.over ? B.y[b] : undefined;
         put(D, x, z, T.radius * 1.1, [0, 0, 0], 1, 0);
         // thrown at you: a red ring under it; yours: a white one
-        if (!hideO && B.team[b] !== 0 && Math.hypot(B.vx[b], B.vz[b]) > 4) put(D, x, z, T.radius * 1.45, B.team[b] === 2 ? [1, 0.3, 0.25] : [1, 1, 1], 0.75, 1, 0.14, 0, 0);
+        if (tile && !hideO && B.team[b] !== 0 && Math.hypot(B.vx[b], B.vz[b]) > 4) put(D, x, z, T.radius * 1.45, B.team[b] === 2 ? [1, 0.3, 0.25] : [1, 1, 1], 0.75, 1, 0.14, 0, 0);
       } }
     ref = W.over ? py : undefined;
     if (hideO) { const pArt0 = this.sheets.get(ctx.player.species.id)?.art; put(D, px, pz, [0.42, 0.55, 0.8][pArt0?.shadowSize ?? 1] ?? 0.55, [0, 0, 0], 1, 0, 0, 0, 0, W.height(px, pz, ref)); return; }
     // objectives (blueprint section 9): the Hold pad fills as it charges, the goal and the egg pulse, the
     // Hunt target wears a red ring and its Mender a green one
     { const O = ctx.objective, E = ctx.enemies, R = ctx.rules.objectives;
-      if (O && (O.phase === 'offer' || O.phase === 'active')) {
+      if (tile && O && (O.phase === 'offer' || O.phase === 'active')) {
         const pulse = 0.55 + 0.45 * Math.sin(this.time * 5);
         put(D, O.x, O.z, R.hold.radius, [1, 0.84, 0.3], O.phase === 'offer' ? 0.5 + 0.4 * pulse : 0.9, 2, 0.12, O.charge);
       } }
     // a Raider's orange tag
     { const E = ctx.enemies;
-      for (let i = 0; i < E.hi; i++) if (E.alive[i] && E.roles[i] & ROLE.raider) put(D, E.x[i], E.z[i], E.radius[i] * 1.5, [1, 0.6, 0.15], 0.85, 1, 0.14);
+      if (tile) for (let i = 0; i < E.hi; i++) if (E.alive[i] && E.roles[i] & ROLE.raider) put(D, E.x[i], E.z[i], E.radius[i] * 1.5, [1, 0.6, 0.15], 0.85, 1, 0.14);
     }
     const pArt = this.sheets.get(ctx.player.species.id)?.art;
     put(D, px, pz, [0.42, 0.55, 0.8][pArt?.shadowSize ?? 1] ?? 0.55, [0, 0, 0], 1, 0, 0, 0, 0, W.height(px, pz, ref));
-    { const m = ctx.player.m; if (m && m.coat) put(T, px, pz, 0.8, COAT_RING[m.coat], 0.9, 1, 0.16, 0, 0, W.height(px, pz, ref)); }
+    { const m = ctx.player.m; if (tile && m && m.coat) put(T, px, pz, 0.8, COAT_RING[m.coat], 0.9, 1, 0.16, 0, 0, W.height(px, pz, ref)); }
     // the active Pokémon's marker (art direction: own = cyan-white, never used by hostile signals): a ring at its
     // feet and a pip toward its facing, so it can be found in a swarm at a glance
-    { const gy = W.height(px, pz, ref), f = ctx.player.facing, OWN = [0.55, 0.95, 1];
+    if (tile) { const gy = W.height(px, pz, ref), f = ctx.player.facing, OWN = [0.55, 0.95, 1];
       put(D, px, pz, 0.72, OWN, 0.95, 1, 0.2, 0, 0, gy);
       put(D, px + Math.sin(f) * 0.86, pz + Math.cos(f) * 0.86, 0.13, OWN, 1, 4, 0, 0, 0, gy); }
     // Phase 2B: the sim's spatial aim (ctx.aim), when the primary is a direct shot through the chase crosshair: a marker
     // where the shot will actually stop (red, on the cover) or arrive (white, on the aim point), and three dots along its
     // real line from the muzzle. Drawn from sim state only; nothing here feeds back
     const A = ctx.aim;
-    if (this.aim.on && A.on) {
+    if (!tile) { /* the aim preview is a signal: render/signalfill.ts */ } else if (this.aim.on && A.on) {
       const bl = A.blocked, ex = bl ? A.bx : A.tx, ey = bl ? A.by : A.ty, ez = bl ? A.bz : A.tz, col = bl ? [1, 0.42, 0.37] : [1, 1, 1];
       if (A.hitKind || bl) { put(T, ex, ez, 0.45, col, 0.9, 1, 0.22, 0, 0, ey); put(T, ex, ez, 0.1, col, 0.95, 4, 0.2, 0, 0, ey); }
       for (const d of [1.2, 1.8, 2.4]) if (d < A.dist) put(D, A.ox + A.ux * d, A.oz + A.uz * d, 0.09, col, 0.7, 4, 0.2, 0, 0, A.oy + A.uy * d);
@@ -1199,7 +1249,7 @@ export class Renderer {
     }
     // Guard: a bright ring during the deflect window, a steady one while bracing
     { const Pl = ctx.player, G = ctx.rules.combat;
-      if (Pl.guardT >= 0) {
+      if (tile && Pl.guardT >= 0) {
         const win = Pl.guardT <= G.guardWindow;
         put(T, px, pz, win ? 1.5 : 1.15, win ? [1, 1, 1] : [0.55, 0.8, 1], win ? 0.95 : 0.7, 1, win ? 0.2 : 0.14, 0, 0, W.height(px, pz, ref));
       } }
@@ -1210,8 +1260,8 @@ export class Renderer {
       const c = ELC[ELEMENTS[Z.element[i]]];
       const k = Z.kind[i];
       const lifeF = Z.life[i] / Math.max(0.001, Z.maxLife[i]);
-      if (k === ZK.meteor) { put(T, Z.x[i], Z.z[i], Z.radius[i], [1, 0.85, 0.3], 0.9, 2, 0.2, 1 - Math.max(0, Z.delay[i]) / Z.maxLife[i]); continue; }
-      if (k === ZK.hostileSlam) { put(T, Z.x[i], Z.z[i], Z.radius[i], [1, 0.2, 0.2], 0.95, 2, 0.2, 1 - Math.max(0, Z.delay[i]) / 1.15); continue; }
+      if (k === ZK.meteor) { if (tile) put(T, Z.x[i], Z.z[i], Z.radius[i], [1, 0.85, 0.3], 0.9, 2, 0.2, 1 - Math.max(0, Z.delay[i]) / Z.maxLife[i]); continue; }
+      if (k === ZK.hostileSlam) { if (tile) put(T, Z.x[i], Z.z[i], Z.radius[i], [1, 0.2, 0.2], 0.95, 2, 0.2, 1 - Math.max(0, Z.delay[i]) / 1.15); continue; }
       if (k === ZK.dashHit) continue;
       if (k === ZK.steam) {
         put(D, Z.x[i], Z.z[i], Z.radius[i], [0.92, 0.95, 1], Math.min(1, lifeF * 2) * 0.55, 4);

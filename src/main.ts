@@ -42,7 +42,9 @@ import { HudLab } from './ui/hudlab';
 import { reticleSize, reticleSvg, type ReticleState } from './ui/reticle';
 import type { Rig3D } from './render/rig3d';
 import { CHASE_CONFIG, RETICLE_Y, cameraPreset } from './render/camera';
-import { loadSettings, SETTINGS_DEFAULT } from './ui/settings';
+import { loadSettings, SETTINGS_DEFAULT, signalsPulse } from './ui/settings';
+import { signalLookFrom } from './rules/signals';
+import { teamPalettes, toHex } from './rules/teamcolours';
 import { cries } from './assets/cries';
 import { artLoader } from './assets/loader';
 import { matchArt, wholeLine } from './sim/matchart';
@@ -116,8 +118,20 @@ const capture = params.has('capture');
 if (capture) { let s = 0x9e3779b9; Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const speed = Number(params.get('speed') ?? 1);
 
+/** the signals' look (task I2c): the player's team colours and pulse choice (Settings; 'auto' follows the system's
+ *  reduced-motion setting), and the look sheet's dev parameters (?sigkey, ?sigunder, ?sigpat) */
+const reducedMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+function applySignalStyle() {
+  if (!renderer) return;
+  const dev = signalLookFrom(params);
+  renderer.signalStyle = { palettes: teamPalettes(params.get('team') ?? settings.teamColours, settings.ownColour, settings.hostileColour), pulse: signalsPulse(settings.signalPulse, !!reducedMotion?.matches), look: dev.look };
+  renderer.telegraphPattern = dev.telegraphPattern;
+}
+reducedMotion?.addEventListener?.('change', () => applySignalStyle());
+
 function ui_applySettings() {
   applyMix();
+  applySignalStyle();
   input.setBindings(settings.keys, settings.pad); // R6c: the player's saved bindings (input/bindings.ts)
   if (ctx) ctx.rules.combat.mode = settings.combat;
   if (renderer) { renderer.quality = settings.quality; renderer.cam = cameraPreset(settings.camera); renderer.shakeScale = settings.shake; renderer.fovOffset = settings.fov; input.chase = renderer.chase; if (!renderer.chase) input.releaseLock(); resize(); }
@@ -151,6 +165,7 @@ const ui = new UI({
     else audio.chest();
   },
   applySettings: () => ui_applySettings(),
+  signals3d: renderEngine === 'three',
 
   tuning: () => ({
     rules: ctx?.rules ?? {},
@@ -467,7 +482,12 @@ function updateLockHint(c: SimContext | null) {
 function drawAwareness(c: SimContext) {
   const W = renderer.canvas.width, H = renderer.canvas.height;
   ui.objective(c, (x, y, z) => renderer.projectEdge(x, y, z), W, H, renderer.pixelScale);
-  if (renderer.chase && !paused && c.state === 'play') { ui.threatRing(renderer.threatRing(c), W, H); ui.selfCue(renderer.selfCue, W, H); }
+  // the 3D view draws no proximity threat ring (owner, 2026-12-02: nothing reveals an enemy because it is near); its self
+  // cue takes the player's own team colour (I2c). The tile game keeps both as they were until X1b (D8)
+  if (renderer.chase && !paused && c.state === 'play') {
+    if (renderEngine === 'three') ui.selfCue(renderer.selfCue, W, H, toHex(renderer.signalStyle.palettes.own.main));
+    else { ui.threatRing(renderer.threatRing(c), W, H); ui.selfCue(renderer.selfCue, W, H); }
+  }
 }
 
 let startPrev = false;
@@ -542,7 +562,7 @@ function frame(now: number) {
   perf.sim = perf.sim * 0.9 + (tSim1 - tSim0) * 0.1; perf.render = perf.render * 0.9 + (tR - tSim1) * 0.1;
   ui.update(c, real, fps);
   stationCueTick(c);
-  ui.drawNumbers(renderer.nums, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale);
+  ui.drawNumbers(renderer.numsShown(), (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale);
   if (ctx) drawAwareness(ctx);
   if (ctx && debugCaps) ui.capsDebug(ctx, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale);
   if (perfHud) perfHud.frame({ t: now, frame: rawMs, sim: tSim1 - tSim0, render: tR - tSim1, ui: performance.now() - tR, ticks: fr.steps, mouse: lookMoved });
@@ -601,7 +621,7 @@ function advance(seconds: number, opts: { bot?: boolean; input?: Partial<InputFr
     }
     audioTick(per);
     draw(c, 1, per, ctx ? per : 0);
-    if (ctx) { ui.update(c, per, 60); stationCueTick(c); ui.drawNumbers(renderer.nums, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); drawAwareness(c); if (debugCaps) ui.capsDebug(c, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); }
+    if (ctx) { ui.update(c, per, 60); stationCueTick(c); ui.drawNumbers(renderer.numsShown(), (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); drawAwareness(c); if (debugCaps) ui.capsDebug(c, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); }
     lab?.update(true);
   }
 }
@@ -626,6 +646,7 @@ async function boot() {
   renderer.shakeScale = settings.shake;
   renderer.fovOffset = settings.fov;
   input.chase = renderer.chase;
+  applySignalStyle();
   if (renderEngine === 'three') {
     const { view, ms, url, world } = await bootThree(canvas, params, (id) => renderer.sheetInfo(id));
     three = view;

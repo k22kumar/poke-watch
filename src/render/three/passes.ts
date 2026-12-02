@@ -9,10 +9,12 @@
 //
 // Signals are drawn after grading and never see the scene's fog (their scene has none) or bloom (it runs on the scene
 // pass only), so a signal's colour and luminance on screen do not change with a map's grade, fog or bloom (Q23 confirmed
-// point 6). tools/three-signal.mjs checks the pixels. Which signal kinds exist and how each meets the world's depth
-// (its occlusion rule, Q23.4c) is I2b's.
+// point 6). tools/three-signal.mjs checks the pixels. The signal kinds and their occlusion rules are I2c's
+// (rules/signals.ts): "always visible" and "hidden by the world" marks draw in the signal scene with no depth test (the
+// gate, not the depth buffer, hides the second: Q15.8); "silhouette through cover", the own Pokémon's x-ray, draws in
+// its own pass and is laid over the graded frame where the world hides it ("the own silhouette" below).
 import { NoToneMapping, RenderPipeline, SRGBColorSpace, Vector3, type Camera, type Scene, type WebGPURenderer } from 'three/webgpu';
-import { Fn, abs, convertToTexture, getViewPosition, floor, mod, reference, screenCoordinate, clamp, dot, float, length, max, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, pow, renderOutput, screenUV, smoothstep, textureSize, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, convertToTexture, getViewPosition, floor, ivec2, step, mod, reference, screenCoordinate, clamp, dot, float, length, max, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, pow, renderOutput, screenUV, smoothstep, textureSize, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { PASS_NEEDS, type PostPassId } from '../../rules/styles/passes';
 import type { ResolvedStyle } from '../../rules/styles/resolve';
@@ -107,8 +109,21 @@ export interface Pipeline {
   signals: boolean;
 }
 
-/** assemble the frame. `signals`: the signal scene, or null when nothing draws there (no pass is built for it) */
-export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: Scene | null, camera: Camera, S: ResolvedStyle, G: Grade, fog: FogCurve): Pipeline {
+/** the own silhouette's tones (sRGB 0..1), written once a frame: the own team colour, the light and the dark keyline */
+export class SilhouetteTones {
+  readonly own = new Vector3(0.55, 0.95, 1); readonly light = new Vector3(0.96, 0.97, 1); readonly dark = new Vector3(0.04, 0.05, 0.09);
+  readonly uOwn: N = uniform(this.own); readonly uLight: N = uniform(this.light); readonly uDark: N = uniform(this.dark);
+}
+
+/** the share of a 4 × 4 block's silhouette pixels that may still see through before the block counts as "seen through":
+ *  below it the world hides the Pokémon there; at or over it something in front is dissolving (F125). A prop's screen
+ *  door keeps half its pixels and its near-lens dissolve a growing share, so a block in front of one always has seen
+ *  pixels; a wall, a cliff or the ground has none. 4 of 16 (decided without asking, docs/RENDER3D.md "Signals (I2c)") */
+export const SEEN_THROUGH = 4;
+
+/** assemble the frame. `signals`: the signal scene, or null when nothing draws there (no pass is built for it).
+ *  `xray`: the own silhouette's scene (its card alone, ordinary depth), or null */
+export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: Scene | null, camera: Camera, S: ResolvedStyle, G: Grade, fog: FogCurve, xray: Scene | null = null, sil: SilhouetteTones = new SilhouetteTones()): Pipeline {
   const built = S.passes;
   const normals = built.some((id) => PASS_NEEDS[id].normals);
   const sp: N = pass(scene, camera);
@@ -128,6 +143,40 @@ export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: S
     const th = bayer4(g);
     const a = floor(smoothstep(0.55, 1.0, r).mul(V.amount * 4).add(th)).div(4);
     disp = mix(disp, vec3(...V.colour), a);
+  }
+  if (xray) {
+    // the own silhouette (I2c; F125): the own card drawn alone with its own depth, shown where the scene's depth is nearer
+    // (the world hides it), except where its 4 × 4 block has SEEN_THROUGH or more pixels that the scene does not hide:
+    // there a dissolving prop stands in front and the Pokémon already shows through it. A one-pixel dark keyline rings
+    // the drawn silhouette. Laid over the graded frame, so neither grade, fog nor bloom changes it (Q23 point 6)
+    const xp: N = pass(xray, camera);
+    const xc: N = xp.getTextureNode('output'), xd: N = xp.getTextureNode('depth'), sd: N = sp.getTextureNode('depth');
+    const near: N = reference('near', 'float', camera), far: N = reference('far', 'float', camera);
+    const vz = (t: N, at: N): N => (perspectiveDepthToViewZ as N)(t.load(at).r, near, far).negate();
+    const hidden = (at: N): N => step(float(0.5), xc.load(at).a).mul(step(vz(sd, at).add(0.05), vz(xd, at)));
+    const covered = (at: N): N => step(float(0.5), xc.load(at).a);
+    const sil0 = Fn(() => {
+      const px = floor(screenCoordinate.xy);
+      const here: N = ivec2(px);
+      const base = floor(px.div(4)).mul(4);
+      let seen: N = float(0);
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+        const at: N = ivec2(base.add(vec2(i, j)));
+        seen = seen.add(covered(at).sub(hidden(at)));
+      }
+      const draw = hidden(here).mul(step(seen, float(SEEN_THROUGH - 0.5)));
+      // the keyline: a pixel next to a hidden silhouette pixel that is not one itself
+      let ring: N = float(0);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ring = max(ring, hidden(ivec2(px.add(vec2(dx, dy)))));
+      const edge = ring.mul(float(1).sub(hidden(here))).mul(step(seen, float(SEEN_THROUGH - 0.5)));
+      // today's checker of the own colour and white (billboard.ts), now the team colour and the light keyline tone
+      const q: N = mod(px, 2.0);
+      const chk = mix(sil.uLight, sil.uOwn, step(abs(q.x.sub(q.y)), float(0.5)));
+      const dark = dot(xc.load(here).rgb, vec3(0.299, 0.587, 0.114)).lessThan(0.0035); // the sprite's outline (sRGB 0.04)
+      const c = dark.select(sil.uDark, chk);
+      return v4(c, max(draw, edge.mul(0.9))).add(v4(sil.uDark.sub(c).mul(edge.mul(float(1).sub(draw))), 0));
+    })();
+    disp = mix(disp, sil0.rgb, sil0.a);
   }
   let final: N = v4(disp, 1);
   if (signals) {

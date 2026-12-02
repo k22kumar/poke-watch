@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CAMERA_DEFAULT, cameraPreset } from '../src/render/camera';
-import { loadSettings, SETTINGS_DEFAULT } from '../src/ui/settings';
+import { loadSettings, SETTINGS_DEFAULT, signalsPulse } from '../src/ui/settings';
 
 test('a new player (nothing saved, unreadable storage) gets the third-person camera', () => {
   for (const saved of [{}, null, undefined, 'garbage', 42]) {
@@ -33,4 +33,19 @@ test('a camera the player picked after that is their choice and is kept; an unkn
   // and saving what was loaded, then loading it again, changes nothing (no migration loop)
   const once = loadSettings({ camera: 'classic', camV: 2, world: 'generated', worldV: 2 });
   assert.deepEqual(loadSettings(JSON.parse(JSON.stringify(once))), once);
+});
+
+test('signals (I2c): a saved team colour preset that is not known falls back to the default; bad picks too', () => {
+  assert.equal(SETTINGS_DEFAULT.teamColours, 'standard');
+  for (const teamColours of ['standard', 'protanopia', 'deuteranopia', 'tritanopia', 'custom']) assert.equal(loadSettings({ teamColours }).teamColours, teamColours);
+  for (const teamColours of ['retired-preset', 3, null, undefined]) assert.equal(loadSettings({ teamColours }).teamColours, 'standard');
+  const s = loadSettings({ teamColours: 'custom', ownColour: '#123456', hostileColour: 'red' });
+  assert.equal(s.ownColour, '#123456');
+  assert.equal(s.hostileColour, SETTINGS_DEFAULT.hostileColour);
+  assert.equal(loadSettings({ signalPulse: 'sometimes' }).signalPulse, 'auto');
+  // 'auto' follows the system's reduced-motion setting; the player's choice wins over it
+  assert.equal(signalsPulse('auto', true), false);
+  assert.equal(signalsPulse('auto', false), true);
+  assert.equal(signalsPulse('on', true), true);
+  assert.equal(signalsPulse('off', false), false);
 });

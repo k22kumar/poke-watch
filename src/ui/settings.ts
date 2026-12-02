@@ -2,6 +2,7 @@
 // can pin the camera default down. main.ts reads and writes localStorage around it.
 import { CAMERA_DEFAULT, CAMERA_PRESETS } from '../render/camera';
 import { DEFAULT_KEYS, DEFAULT_PAD, restoreUnbound, sanitizeKeyOverrides, sanitizePadOverrides, type KeyBindings, type PadBindings } from '../input/bindings';
+import { PRESETS, PRESET_DEFAULT, PRESET_IDS, isHex, toHex, type PresetId } from '../rules/teamcolours';
 
 export const SETTINGS_DEFAULT = { volume: 0.8, music: 0.55, master: 0.8, cries: 0.85, muted: false, quality: 1, numbers: true, camera: CAMERA_DEFAULT, shake: 1, combat: 'aimed' as 'aimed' | 'assist' | 'auto', sens: 1, invertY: false, fov: 0, camV: 2, world: 'locations' as 'authored' | 'locations', worldV: 2,
   /** Settings → World → Map: '' = the default region rotation, else a Pokémon location or habitat recipe (`id`, or
@@ -9,7 +10,12 @@ export const SETTINGS_DEFAULT = { volume: 0.8, music: 0.55, master: 0.8, cries: 
   map: '' as string, mapSeed: -1,
   /** Settings → Controls → Bindings (R6c, input/bindings.ts): only the actions the player changed, as keyboard codes and
    *  gamepad button indices. Defaults stay out of the save, so a default added later reaches an old save */
-  keys: {} as KeyBindings, pad: {} as PadBindings };
+  keys: {} as KeyBindings, pad: {} as PadBindings,
+  /** Settings → Signals (task I2c; owner 2026-12-02): the team colour preset, the two custom picks (used when the preset
+   *  is 'custom'), and whether signals pulse ('auto' follows the system's reduced-motion setting). Presentation only:
+   *  none of them changes what a player can see or detect */
+  teamColours: PRESET_DEFAULT as PresetId, ownColour: toHex(PRESETS[PRESET_DEFAULT].own.main), hostileColour: toHex(PRESETS[PRESET_DEFAULT].hostile.main),
+  signalPulse: 'auto' as 'auto' | 'on' | 'off' };
 type Settings = typeof SETTINGS_DEFAULT;
 
 /** The settings to use given what the browser saved (anything, or nothing). A new player gets the defaults, so the
@@ -33,5 +39,15 @@ export function loadSettings(saved: unknown): Settings {
   // an action left with no code gets its free defaults back (restoreUnbound)
   s.keys = restoreUnbound(DEFAULT_KEYS, sanitizeKeyOverrides(o.keys));
   s.pad = restoreUnbound(DEFAULT_PAD, sanitizePadOverrides(o.pad));
+  // signals (I2c): a preset that is not known falls back to the default, a pick that is not a colour to the default's
+  if (!(PRESET_IDS as readonly unknown[]).includes(o.teamColours)) s.teamColours = SETTINGS_DEFAULT.teamColours;
+  if (!isHex(o.ownColour)) s.ownColour = SETTINGS_DEFAULT.ownColour;
+  if (!isHex(o.hostileColour)) s.hostileColour = SETTINGS_DEFAULT.hostileColour;
+  if (!['auto', 'on', 'off'].includes(o.signalPulse as string)) s.signalPulse = 'auto';
   return s;
+}
+
+/** whether signals pulse: the player's choice, or with 'auto' the system's reduced-motion setting (owner, 2026-12-02) */
+export function signalsPulse(choice: 'auto' | 'on' | 'off', systemReducedMotion: boolean): boolean {
+  return choice === 'on' || (choice === 'auto' && !systemReducedMotion);
 }

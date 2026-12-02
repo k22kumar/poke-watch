@@ -9,6 +9,8 @@ import type { LampEmitter } from './world3d/bake';
 import type { Presentation } from '../world/presentation';
 import type { Emitter } from '../world/gen/dress';
 import type { CuePlace } from './world3d/present3d';
+import type { Side, SignalLook } from '../rules/signals';
+import type { TeamPalette } from '../rules/teamcolours';
 
 /** the lens the page's camera rig set this frame (render/renderer.ts `cam3`); the scene draws from it */
 export interface ThreeCamera {
@@ -53,6 +55,10 @@ export interface ThreeFrame {
   glows: ThreeList;
   /** beams and chains, 12 floats: ax ay az width | bx by bz alpha | r g b a */
   ribbons: ThreeList;
+  /** the signals (task I2c), rules/signals.ts SIGNAL_STRIDE floats each, packed by render/signalfill.ts from the registry */
+  signals: ThreeList;
+  /** how the signals look this frame: the player's team colours and pulse choice (Settings), the look block */
+  signalStyle: { palettes: Record<Side, TeamPalette>; pulse: boolean; look: SignalLook };
 }
 
 /** a creature sheet's draw facts as the page's renderer sized them (render/renderer.ts `sheetInfo`) */
