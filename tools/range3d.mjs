@@ -88,7 +88,7 @@ if (what === 'probe') {
     for (const s of STATIONS) {
       if (filter && !s.id.includes(filter)) continue;
       await pose(p, s);
-      await p.screenshot({ path: `${out}/${s.id}-${sp}.png` });
+      await p.screenshot({ path: `${out}/${s.id}-${sp}.jpg`, type: "jpeg", quality: 82 });
       const r = await report(p);
       rows.push({ id: `${s.id}-${sp}`, cue: r.cue, logs: logs.splice(0) });
       console.log(`${s.id}-${sp}${r.cue ? '  [' + r.cue + ']' : ''}`);
@@ -100,7 +100,7 @@ if (what === 'probe') {
     const { p, logs } = await open('charmander', v.q);
     for (const s of SHAPE_POSES) {
       await pose(p, s);
-      await p.screenshot({ path: `${out}/${v.id}-${s.id}.png` });
+      await p.screenshot({ path: `${out}/${v.id}-${s.id}.jpg`, type: "jpeg", quality: 82 });
     }
     const r = await report(p);
     rows.push({ id: v.id, query: v.q, mesh: r.mesh, logs });

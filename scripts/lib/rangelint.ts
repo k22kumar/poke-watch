@@ -19,6 +19,7 @@ import { ARCHETYPES } from '../../src/rules/archetypes';
 import { defaultRules, type Rules } from '../../src/rules/defaults';
 import { envelope } from '../../src/rules/envelope';
 import { resolve, type ResolvedStyle } from '../../src/rules/styles/resolve';
+import type { ShapeBlock } from '../../src/rules/styles/profiles';
 import { hexRgb, type StyleRole } from '../../src/rules/styles/bindings';
 import { KIT_TOLERANCE } from '../../src/rules/styles/builders';
 import { RANGE_TARGETS } from '../../src/rules/targets';
@@ -53,9 +54,10 @@ export interface RangeLintCtx {
   model: WorldModel; skins: Skin[]; muted: Set<string>; S: ResolvedStyle; L: LightUniforms; field: TopField; parts: Part[]; rules: Rules;
 }
 
-export function rangeLintCtx(): RangeLintCtx {
+/** the lints' inputs; `shape` overrides the profile's shape block (the shape sheet's variants) */
+export function rangeLintCtx(shape?: Partial<ShapeBlock>): RangeLintCtx {
   const rules = defaultRules as unknown as Rules, map = AUTHORED_MAPS.range, e = authoredModel(map, rules), P = presentAuthored(map, e, rules);
-  const S = resolve('lowpoly', map.style), L = lightAt(S.time, S.time.hour), field = TopField.of(e.model);
+  const S = resolve('lowpoly', map.style, shape ? { overlay: { shape } } : {}), L = lightAt(S.time, S.time.hour), field = TopField.of(e.model);
   return { model: e.model, skins: P.skins, muted: mutedSpaces(P), S, L, field, parts: presentationParts(e.model, P, S.shape, field), rules };
 }
 

@@ -156,6 +156,8 @@ export const createThreeView: CreateThreeView = async (host) => {
           // props and dressing dissolve between the lens and the Pokémon (F97, D16)
           const lens = LENS_PASSES.has(c.role!) || c.layer === 'dressing' ? LD : undefined;
           mat = worldMaterial(R, S.paint, W, normalsNeeded, lens, gen);
+          // strokes lie on their face's plane: drawn over it by a depth offset, never lifted off it (G1b)
+          if (c.variant === 'stroke') { mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -4; }
         }
         byRole.set(id, mat); mats.push(mat);
       }

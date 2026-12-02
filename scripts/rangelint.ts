@@ -1,8 +1,9 @@
 // The 3D range's readability lints (task G1b; scripts/lib/rangelint.ts): print each with its threshold and its worst rows.
-// npx tsx scripts/rangelint.ts [topSide|affordance|camouflage|phantomCover|concealment] [--json]
+// npx tsx scripts/rangelint.ts [topSide|affordance|camouflage|phantomCover|concealment] [--shape chamfer,irr,strokes] [--json]
 import { affordance, camouflage, concealment, phantomCover, rangeLintCtx, topSide } from './lib/rangelint';
 
-const C = rangeLintCtx(), only = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : null;
+const si = process.argv.indexOf('--shape'), sv = si > 0 ? process.argv.splice(si, 2)[1].split(',').map(Number) : null;
+const C = rangeLintCtx(sv ? { chamfer: sv[0], irregularity: sv[1], strokeDensity: sv[2] } : undefined), only = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : null;
 const LINTS = { topSide, affordance, camouflage, phantomCover, concealment } as const;
 const out: Record<string, unknown> = {};
 let ok = true;

@@ -95,10 +95,11 @@ function emitSolid(G: GeoSink, faces: Face[], top: StyleRole, side: StyleRole, l
 // ---- strokes (Q23.6): painted accents as geometry, by the shape block's density ----------------------------------
 
 const STROKE_ROLES = new Set<string>(['rock', 'cliff', 'wall', 'trunk']);
-/** cracks and grain on steep faces: short two-segment strokes 3 cm wide, 4 mm out from the face */
+/** cracks and grain on steep faces: short two-segment strokes 3 cm wide, on the face's plane (the scene draws them over
+ *  it with a polygon offset, so they never stand off the face and past the envelope) */
 function strokes(G: GeoSink, faces: Face[], role: StyleRole, layer: Layer, density: number, key: string) {
   if (!(density > 0) || !STROKE_ROLES.has(role)) return;
-  const rnd = shapeRng(`stroke:${key}`), P = G.part(role, layer, 'stroke'), w = 0.015, off = 0.004;
+  const rnd = shapeRng(`stroke:${key}`), P = G.part(role, layer, 'stroke'), w = 0.015, off = 0;
   for (const f of faces) {
     if (Math.abs(f.n[1]) > 0.5) continue;
     const a = f.pts[0];
@@ -119,6 +120,8 @@ function strokes(G: GeoSink, faces: Face[], role: StyleRole, layer: Layer, densi
       const p0: V3 = [c[0] + f.n[0] * off, c[1], c[2] + f.n[2] * off], d0 = dir(ang), d1 = dir(ang + bend);
       const p1: V3 = [p0[0] + d0[0] * len, p0[1] + d0[1] * len, p0[2] + d0[2] * len];
       const p2: V3 = [p1[0] + d1[0] * len * 0.7, p1[1] + d1[1] * len * 0.7, p1[2] + d1[2] * len * 0.7];
+      // a stroke stays on its face, 3 cm in from every edge (so it never reaches past the piece: Q15.7)
+      if (![p0, p1, p2].every((q) => insideFace(f, q, 0.03 + w))) continue;
       for (const [q0, q1, d] of [[p0, p1, d0], [p1, p2, d1]] as [V3, V3, V3][]) {
         const sx = f.n[1] * d[2] - f.n[2] * d[1], sy = f.n[2] * d[0] - f.n[0] * d[2], sz = f.n[0] * d[1] - f.n[1] * d[0];
         const s2: V3 = [sx * w, sy * w, sz * w];
@@ -126,6 +129,18 @@ function strokes(G: GeoSink, faces: Face[], role: StyleRole, layer: Layer, densi
       }
     }
   }
+}
+
+/** is p (on or near the face's plane) inside the convex face, at least `inset` m from every edge? */
+function insideFace(f: Face, p: V3, inset: number): boolean {
+  const P = f.pts;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], e: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    // the inward direction in the face's plane: n × e (the face winds counter-clockwise about n)
+    const inw = norm([f.n[1] * e[2] - f.n[2] * e[1], f.n[2] * e[0] - f.n[0] * e[2], f.n[0] * e[1] - f.n[1] * e[0]]);
+    if ((p[0] - a[0]) * inw[0] + (p[1] - a[1]) * inw[1] + (p[2] - a[2]) * inw[2] < inset) return false;
+  }
+  return true;
 }
 
 // ---- kit pieces --------------------------------------------------------------------------------------------------
