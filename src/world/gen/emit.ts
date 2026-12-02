@@ -67,7 +67,12 @@ class RenderSink {
     return out;
   }
   private tri(role: MaterialRole | undefined, liquid: string | undefined, a: V3, b: V3, c: V3) {
-    const cx = Math.floor(((a[0] + b[0] + c[0]) / 3 - this.x0) / SURFACE_CHUNK), cz = Math.floor(((a[2] + b[2] + c[2]) / 3 - this.z0) / SURFACE_CHUNK);
+    // a face of no area at the stored f32 corners is not drawn (a ramp side's quad whose end meets its base): it has no
+    // normal, and a reader that divides by its length gets NaN (x64's -NaN panics Rapier's shape constructors)
+    const f = Math.fround, ux = f(b[0]) - f(a[0]), uy = f(b[1]) - f(a[1]), uz = f(b[2]) - f(a[2]), vx = f(c[0]) - f(a[0]), vy = f(c[1]) - f(a[1]), vz = f(c[2]) - f(a[2]);
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    if (nx * nx + ny * ny + nz * nz === 0) return;
+    const cx =Math.floor(((a[0] + b[0] + c[0]) / 3 - this.x0) / SURFACE_CHUNK), cz = Math.floor(((a[2] + b[2] + c[2]) / 3 - this.z0) / SURFACE_CHUNK);
     const key = `${cx},${cz},${role ?? ''},${liquid ?? ''}`;
     let ch = this.chunks.get(key);
     if (!ch) { ch = { cx, cz, role, liquid, pos: [], idx: [], weld: new Map() }; this.chunks.set(key, ch); }
