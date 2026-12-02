@@ -11,8 +11,10 @@
 //              volume, an item candidate, or inside a camera-clearance space (Q2c)
 import { Rng, streamSeed } from '../../core/rng';
 import type { Envelope } from '../../rules/envelope';
+import type { ShapeLanguage } from '../../rules/styles/profiles';
 import type { AuthoredMap } from '../ir';
 import type { WorldModel, Vec3 } from '../model';
+import { dressConceptSet } from './dressconcept';
 
 export interface DressInstance {
   /** a dressing archetype id (G1b's registry: 'flowers', 'tuft', 'backdrop-tree', …) */
@@ -20,6 +22,14 @@ export interface DressInstance {
   position: Vec3;
   /** yaw (rad) and the height its visual envelope reaches above its floor (m) */
   yaw: number; height: number;
+  /** G1c, where an archetype needs them: its plan extents (m; a patch's radii, a cliff's width and depth, a foam line's
+   *  run), one more length (m; how far it reaches, a width), and its own seed (so two of a kind differ) */
+  size?: [number, number];
+  extent?: number;
+  seed?: number;
+  /** G1c: a small whole number whose meaning is the archetype's own (a cliff's row, 0 the nearer; 1 on a far peak that
+   *  carries snow) */
+  tag?: number;
 }
 /** an atmosphere emitter (Q17.8: halo, mist, steam, shaft) */
 export interface Emitter { kind: 'halo' | 'mist' | 'steam' | 'shaft'; position: Vec3; radius: number }
@@ -41,9 +51,11 @@ const inKeepOut = (K: ReturnType<typeof keepOuts>, x: number, z: number) =>
 /** Dress an authored map: ground cover on its open ground spaces (the dress stream; seed 0 for the range, Q22.2) and a
  *  ring of backdrop trees beyond the plan and the camera keep-out. `extra` draws are taken first (the stream-isolation
  *  test: tests/dress.test.ts) */
-export function dress(M: WorldModel, map: AuthoredMap, E: Envelope, seed = 0, extra = 0): Dressing {
+export function dress(M: WorldModel, map: AuthoredMap, E: Envelope, seed = 0, extra = 0, set: ShapeLanguage = 'block'): Dressing {
   const rng = new Rng(streamSeed(seed, 'dress')), K = keepOuts(M), out: Dressing = { instances: [], backdrop: [], emitters: [] };
   for (let k = 0; k < extra; k++) rng.next();
+  // G1c: the `concept` shape language places its own set (dressconcept.ts), on the same stream and under the same rules
+  if (set === 'concept') return dressConceptSet(M, map, E, rng, K);
   const b = M.bounds, PER = Math.round(1 / E.lattice);
   for (const s of map.ir.spaces) {
     if (s.medium !== 'air' || s.ceiling !== null || s.enclosure || s.terrain || (s.surface !== 'ground' && s.surface !== 'soil')) continue;

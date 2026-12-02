@@ -3,6 +3,7 @@
 import { MATERIAL_ROLES } from '../../rules/materialroles';
 import type { LookLayer } from '../../rules/styles/resolve';
 import { RENDER_ROLES } from '../../rules/styles/bindings';
+import { isShapeLanguage, type ShapeLanguage } from '../../rules/styles/profiles';
 
 /** the overlay a page URL asks for, or undefined when it asks for none */
 export function devLayer(q: URLSearchParams): LookLayer | undefined {
@@ -30,7 +31,11 @@ export function devLayer(q: URLSearchParams): LookLayer | undefined {
   if (q.has('chamfer')) shape.chamfer = num('chamfer');
   if (q.has('irr')) shape.irregularity = num('irr');
   if (q.has('strokes')) shape.strokeDensity = num('strokes');
+  // G1c: the shape language (the concept sheet's c-shape and d-concept): shapes=concept
+  if (isShapeLanguage(q.get('shapes'))) shape.language = q.get('shapes') as ShapeLanguage;
   if (Object.keys(shape).length) L.shape = shape;
+  // G1c: the liquids' opacity (the owner's 0.78 is the profile's; the sheet shows the art's water): wopacity=<0..1>
+  if (q.has('wopacity')) L.liquid = { opacity: num('wopacity')! };
   if (q.has('key')) L.keyShare = num('key');
   if (q.has('amb')) L.ambientShare = num('amb');
   return Object.keys(L).length ? L : undefined;

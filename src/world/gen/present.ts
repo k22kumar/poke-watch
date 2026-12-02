@@ -5,16 +5,20 @@
 import type { Rules } from '../../rules/defaults';
 import { envelope } from '../../rules/envelope';
 import { stationStateOf } from '../../rules/stationcues';
+import type { ShapeLanguage } from '../../rules/styles/profiles';
 import type { AuthoredMap } from '../ir';
 import { PRESENTATION_VERSION, type Presentation, type StationCue } from '../presentation';
 import { dress } from './dress';
 import type { Emitted } from './emit';
 
-const cache = new WeakMap<Emitted, Presentation>();
+const cache = new WeakMap<Emitted, Partial<Record<ShapeLanguage, Presentation>>>();
 
-/** an authored map's presentation record (cached per emitted model) */
-export function presentAuthored(map: AuthoredMap, e: Emitted, rules: Rules): Presentation {
-  let p = cache.get(e);
+/** an authored map's presentation record (cached per emitted model and shape language; G1c: `set` picks the dressing
+ *  set, the skins and the stations are the same in every language) */
+export function presentAuthored(map: AuthoredMap, e: Emitted, rules: Rules, set: ShapeLanguage = 'block'): Presentation {
+  let byLang = cache.get(e);
+  if (!byLang) cache.set(e, (byLang = {}));
+  let p = byLang[set];
   if (p) return p;
   const E = envelope(rules);
   const byName = new Map(e.model.markers.filter((m) => m.kind === 'station').map((m) => [m.name!, m]));
@@ -30,7 +34,7 @@ export function presentAuthored(map: AuthoredMap, e: Emitted, rules: Rules): Pre
     if (s.cue !== undefined) c.cue = s.cue;
     return c;
   });
-  p = { version: PRESENTATION_VERSION, skins: e.skins, dressing: dress(e.model, map, E), stations };
-  cache.set(e, p);
+  p = { version: PRESENTATION_VERSION, skins: e.skins, dressing: dress(e.model, map, E, 0, 0, set), stations };
+  byLang[set] = p;
   return p;
 }

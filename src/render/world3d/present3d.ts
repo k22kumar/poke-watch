@@ -7,6 +7,7 @@ import type { Presentation, StationCue } from '../../world/presentation';
 import { GeoSink, buildDressing, buildPlate, buildSkin, buildTallGrass, type BuildCtx, type Part } from './builders';
 import type { TopField } from './topfield';
 import { STATION_CUES, stationLabel } from '../../rules/stationcues';
+import { wearAt } from '../../rules/styles/concept';
 
 /** where an inactive station's plate stands: on its marker, or, for a station a walker cannot reach (a pool tier, a
  *  shelf, a pen) or one under a liquid, on the walkable ground just outside it toward the spawn */
@@ -54,9 +55,10 @@ export function cueNear(places: CuePlace[], model: WorldModel, x: number, z: num
 export const mutedSpaces = (P: Presentation): Set<string> => new Set(P.stations.filter((c) => c.state === 'inactive' && c.ownsSpace).map((c) => c.space));
 
 /** every builder part of a presentation; `G` reports the builders' triangle counts */
-export function presentationParts(model: WorldModel, P: Presentation, shape: ShapeBlock, field: TopField, G = new GeoSink()): Part[] {
+export function presentationParts(model: WorldModel, P: Presentation, shape: ShapeBlock, field: TopField, G = new GeoSink(), topTreatment?: BuildCtx['topTreatment']): Part[] {
   const muted = mutedSpaces(P);
-  const C: BuildCtx = { shape, field, muted };
+  // G1c: the wear field over the map's markers (wear marks stand near its sources and nowhere else)
+  const C: BuildCtx = { shape, field, muted, wear: (x, z) => wearAt(model.markers, x, z), ...(topTreatment ? { topTreatment } : {}) };
   for (const s of P.skins) buildSkin(G, s, C);
   for (const d of P.dressing.instances) buildDressing(G, d, C, false);
   for (const d of P.dressing.backdrop) buildDressing(G, d, C, true);

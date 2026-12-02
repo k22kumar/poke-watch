@@ -33,6 +33,8 @@ export interface BuiltChunk {
    *  variant (a waiting station's muted surfaces, strokes); the model's own chunks are 'world', 'base' */
   layer: Layer;
   variant: Variant;
+  /** G1c: a chunk outside the world layer that casts shadows all the same (a tree's canopy) */
+  cast?: boolean;
 }
 
 export interface WorldBuild {
@@ -40,8 +42,11 @@ export interface WorldBuild {
   field: TopField;
   stats: {
     triangles: number; vertices: number; inputVertices: number;
-    /** load-time cost, ms (performance.now when present, else 0) */
-    ms: { field: number; normals: number; bake: number };
+    /** load-time cost, ms (performance.now when present, else 0). `parts` (G1c): the skins' chunk triangles removed
+     *  and the builders' parts made; `normals`: everything after that but the bakes (face and vertex normals, the
+     *  chunks' arrays). The four add up to the build. Until G1c `normals` started later and the builders' time was in
+     *  no field: a `normals` figure recorded before then (docs/tasks/G1b.md) holds no builder time */
+    ms: { field: number; parts: number; normals: number; bake: number };
     lamps: number;
     /** the most emitters reaching one vertex (Q20(c) as restated: docs/RENDER3D.md "Local light") */
     maxLampOverlap: number;
@@ -74,7 +79,7 @@ function planeTone(nx: number, ny: number, nz: number, d: number): number {
 }
 
 /** a terrain chunk with the role the renderer draws it as (a model role, or a render-side role) */
-type StyledChunk = Omit<SurfaceChunk, 'role'> & { role?: StyleRole; from?: MaterialRole; layer?: Layer; variant?: Variant };
+type StyledChunk = Omit<SurfaceChunk, 'role'> & { role?: StyleRole; from?: MaterialRole; layer?: Layer; variant?: Variant; cast?: boolean };
 
 /** a model's chunks less the triangles the skins name (src/world/presentation.ts Skin.faces): what the builders replace */
 export function unskinned(model: WorldModel, skins: Skin[]): SurfaceChunk[] {
@@ -135,14 +140,20 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
   // face normals (unnormalised: their length is twice the area) of every terrain triangle, and the corners at each
   // distinct position across every terrain chunk with their angle: a vertex normal is the corner-angle-weighted mean
   // of the faces it keeps, so it does not depend on how a surface was split into triangles or chunks
+  const tb0 = now();
   const base: StyledChunk[] = o.skins ? unskinned(model, o.skins) : withEndgrain(model);
   const extra: StyledChunk[] = (o.parts?.(field) ?? []).filter((p) => p.idx.length).map((p) => ({
-    cx: 0, cz: 0, material: 'terrain', role: p.role, layer: p.layer, variant: p.variant, positions: Float32Array.from(p.pos), indices: Uint32Array.from(p.idx),
+    cx: 0, cz: 0, material: 'terrain', role: p.role, layer: p.layer, variant: p.variant, positions: Float32Array.from(p.pos), indices: Uint32Array.from(p.idx), ...(p.cast ? { cast: true } : {}),
   }));
+  const tb1 = now();
   const terrain = [...base.filter((c) => c.material !== 'liquid'), ...extra];
   const liquids = base.filter((c) => c.material === 'liquid');
   const faceN: Float32Array[] = [];
   const corners = new Map<string, number[]>(); // position → [chunk, face, corner angle, …] triples
+  const modeOf = (c: StyledChunk): NormalMode => { const role = c.role ?? 'ground'; return (MODEL_ROLES as readonly string[]).includes(c.from ?? role) ? o.normalMode(c.from ?? (role as MaterialRole)) : 'flat'; };
+  // the corner table is read only by the crease and smooth modes: a map whose every role is flat (the shipped profile)
+  // does not build it (G1c: the concept look draws about three times the triangles; the result is the same either way)
+  const needCorners = terrain.some((c) => modeOf(c) !== 'flat');
   terrain.forEach((c, ci) => {
     const P = c.positions, I = c.indices, F = new Float32Array(I.length);
     for (let t = 0; t < I.length; t += 3) {
@@ -150,7 +161,7 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
       const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
       const vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2];
       F[t] = uy * vz - uz * vy; F[t + 1] = uz * vx - ux * vz; F[t + 2] = ux * vy - uy * vx;
-      for (let k = 0; k < 3; k++) {
+      if (needCorners) for (let k = 0; k < 3; k++) {
         const v = I[t + k] * 3, p = I[t + ((k + 1) % 3)] * 3, q = I[t + ((k + 2) % 3)] * 3, kk = key(P[v], P[v + 1], P[v + 2]);
         const ax = P[p] - P[v], ay = P[p + 1] - P[v + 1], az = P[p + 2] - P[v + 2], bx = P[q] - P[v], by = P[q + 1] - P[v + 1], bz = P[q + 2] - P[v + 2];
         const la = Math.hypot(ax, ay, az), lb = Math.hypot(bx, by, bz);
@@ -164,11 +175,11 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
   });
 
   const chunks: BuiltChunk[] = [];
+  const SKY_REACH = 15.3, fx0 = field.x0 - SKY_REACH, fz0 = field.z0 - SKY_REACH, fx1 = field.x0 + field.nx * field.cell + SKY_REACH, fz1 = field.z0 + field.nz * field.cell + SKY_REACH;
   let triangles = 0, vertices = 0, inputVertices = 0, maxOverlap = 0;
-  const t2 = now();
   let bakeMs = 0;
   terrain.forEach((c, ci) => {
-    const role = c.role ?? 'ground', mode = (MODEL_ROLES as readonly string[]).includes(c.from ?? role) ? o.normalMode(c.from ?? (role as MaterialRole)) : 'flat';
+    const role = c.role ?? 'ground', mode = modeOf(c);
     const P = c.positions, I = c.indices, F = faceN[ci];
     inputVertices += P.length / 3;
     const pos: number[] = [], nrm: number[] = [], idx: number[] = [];
@@ -209,7 +220,9 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
     const sky = new Float32Array(n), lamp = new Float32Array(n * 3), facet = new Float32Array(n), depth = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], nx = nrm[i * 3], ny = nrm[i * 3 + 1], nz = nrm[i * 3 + 2];
-      sky[i] = skyVisibility(field, x, y, z, nx, ny, nz);
+      // past the field's edge by more than the horizon search reaches, nothing rises over a point: open sky, exactly
+      // what the search returns there (G1c: the backdrop's vertices)
+      sky[i] = x < fx0 || x > fx1 || z < fz0 || z > fz1 ? 1 : skyVisibility(field, x, y, z, nx, ny, nz);
       facet[i] = planeTone(nx, ny, nz, nx * x + ny * y + nz * z);
       // the column behind a steep face is the solid it belongs to
       const hl = Math.hypot(nx, nz), top = hl > 0.5 ? field.at(x - (nx / hl) * 0.26, z - (nz / hl) * 0.26) : y;
@@ -226,15 +239,21 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
     }
     bakeMs += now() - b0;
     triangles += idx.length / 3; vertices += n;
-    chunks.push({ kind: 'terrain', role, cx: c.cx, cz: c.cz, positions: new Float32Array(pos), normals: new Float32Array(nrm), indices: new Uint32Array(idx), sky, lamp, facet, depth, layer: c.layer ?? 'world', variant: c.variant ?? 'base' });
+    chunks.push({ kind: 'terrain', role, cx: c.cx, cz: c.cz, positions: new Float32Array(pos), normals: new Float32Array(nrm), indices: new Uint32Array(idx), sky, lamp, facet, depth, layer: c.layer ?? 'world', variant: c.variant ?? 'base', ...(c.cast ? { cast: true } : {}) });
   });
 
-  // liquids: flat, facing up (a liquid surface is level); open sky unless something is drawn over it
+  // liquids: flat, facing up (a liquid surface is level); open sky unless something is drawn over it. The depth channel
+  // holds the liquid's depth under the vertex (G1c: a binding may draw its shallows lighter; a material with no shallow
+  // colour never reads it): the shallowest of the model's liquid volumes that reach the vertex
+  const pools = model.volumes.filter((v) => v.kind === 'liquid');
   for (const c of liquids) {
     const P = c.positions, n = P.length / 3;
     inputVertices += n;
-    const nrm = new Float32Array(n * 3), sky = new Float32Array(n), lamp = new Float32Array(n * 3);
+    const nrm = new Float32Array(n * 3), sky = new Float32Array(n), lamp = new Float32Array(n * 3), deep = new Float32Array(n);
     for (let i = 0; i < n; i++) {
+      let dmin = Infinity;
+      for (const v of pools) if (P[i * 3] >= v.box.min[0] - 1e-3 && P[i * 3] <= v.box.max[0] + 1e-3 && P[i * 3 + 2] >= v.box.min[2] - 1e-3 && P[i * 3 + 2] <= v.box.max[2] + 1e-3 && Math.abs(P[i * 3 + 1] - v.box.max[1]) < 0.05) dmin = Math.min(dmin, v.box.max[1] - v.box.min[1]);
+      deep[i] = Number.isFinite(dmin) ? dmin : 0;
       nrm[i * 3 + 1] = 1;
       sky[i] = skyVisibility(field, P[i * 3], P[i * 3 + 1], P[i * 3 + 2], 0, 1, 0);
       for (const L of lamps) {
@@ -243,8 +262,8 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
       }
     }
     triangles += c.indices.length / 3; vertices += n;
-    chunks.push({ kind: 'liquid', liquid: c.liquid ?? 'water', cx: c.cx, cz: c.cz, positions: P, normals: nrm, indices: c.indices, sky, lamp, facet: new Float32Array(n), depth: new Float32Array(n), layer: 'world', variant: 'base' });
+    chunks.push({ kind: 'liquid', liquid: c.liquid ?? 'water', cx: c.cx, cz: c.cz, positions: P, normals: nrm, indices: c.indices, sky, lamp, facet: new Float32Array(n), depth: deep, layer: 'world', variant: 'base' });
   }
   const t3 = now();
-  return { chunks, field, stats: { triangles, vertices, inputVertices, ms: { field: t1 - t0, normals: t3 - t2 - bakeMs, bake: bakeMs }, lamps: lamps.length, maxLampOverlap: maxOverlap } };
+  return { chunks, field, stats: { triangles, vertices, inputVertices, ms: { field: t1 - t0, parts: tb1 - tb0, normals: t3 - tb1 - bakeMs, bake: bakeMs }, lamps: lamps.length, maxLampOverlap: maxOverlap } };
 }

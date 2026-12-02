@@ -87,6 +87,50 @@ export function envelopeCut(faces: Face[], n: V3, grown: Box3, shrunk: Box3, f: 
   return cut(faces, u, dNo - Math.min(1, f) * (dNo - dIn));
 }
 
+/**
+ * `envelopeCut` for any convex envelope (task G1c): cut `faces` by the plane of normal n placed a fraction `f` of the
+ * way from the outer point set's support (f = 0: no cut) to the inner point set's (f = 1: the plane touches the inner
+ * set). Whatever f, the solid keeps every inner point, so a piece cut only this way fills its inner hull.
+ */
+export function cutBetween(faces: Face[], n: V3, outer: V3[], inner: V3[], f: number): Face[] {
+  const u = norm(n), dNo = reach(outer, u), dIn = reach(inner, u);
+  if (!(f > 0) || dIn >= dNo) return faces;
+  return cut(faces, u, dNo - Math.min(1, f) * (dNo - dIn));
+}
+
+/**
+ * One convex piece of a formation (task G1c): the hull its drawn surface must stay inside (`outer`, as faces and as
+ * points) and the points it must contain (`inner`). A rock builder draws a formation from a list of these; today each
+ * is one proxy box of an archetype with its tolerance (`pieceOfBox`), and a later collision shape (ROADMAP F157, G0b)
+ * supplies its own hulls without a change to the builder.
+ */
+export interface ConvexPiece { outer: Face[]; outerPts: V3[]; innerPts: V3[] }
+
+/** a box with a tolerance as a convex piece: the box grown by `tol` in plan and below (its top is the box's own, so a
+ *  drawn top never stands higher than the surface a body stands on), and the box shrunk by `tol` */
+export function pieceOfBox(min: V3, max: V3, tol: number): ConvexPiece {
+  const grown: Box3 = { min: [min[0] - tol, min[1] - tol, min[2] - tol], max: [max[0] + tol, max[1], max[2] + tol] };
+  const shrunk: Box3 = { min: [min[0] + tol, min[1], min[2] + tol], max: [max[0] - tol, max[1] - tol, max[2] - tol] };
+  return { outer: boxSolid(grown), outerPts: boxCorners(grown), innerPts: boxCorners(shrunk) };
+}
+
+/** a convex prism: the plan polygon `poly` ([x, z], either winding) from y0 to y1, as outward faces */
+export function prismSolid(poly: [number, number][], y0: number, y1: number): Face[] {
+  const n = poly.length, out: Face[] = [];
+  let cx = 0, cz = 0;
+  for (const [x, z] of poly) { cx += x / n; cz += z / n; }
+  // the sink winds a face by its normal (GeoSink.face), so only the normals need to point out
+  out.push({ n: [0, 1, 0], pts: poly.map(([x, z]) => [x, y1, z] as V3) });
+  out.push({ n: [0, -1, 0], pts: poly.map(([x, z]) => [x, y0, z] as V3) });
+  for (let i = 0; i < n; i++) {
+    const p = poly[i], q = poly[(i + 1) % n], ex = q[0] - p[0], ez = q[1] - p[1];
+    let s: V3 = norm([-ez, 0, ex]);
+    if (s[0] * ((p[0] + q[0]) / 2 - cx) + s[2] * ((p[1] + q[1]) / 2 - cz) < 0) s = [-s[0], 0, -s[2]];
+    out.push({ n: s, pts: [[p[0], y0, p[1]], [p[0], y1, p[1]], [q[0], y1, q[1]], [q[0], y0, q[1]]] });
+  }
+  return out;
+}
+
 /** the solid's vertices */
 export const solidPoints = (faces: Face[]): V3[] => dedupe(faces.flatMap((f) => f.pts));
 

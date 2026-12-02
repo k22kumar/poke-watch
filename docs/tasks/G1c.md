@@ -210,3 +210,137 @@ Add a `## For you to do` section: the command that serves the build, the exact p
 parameter, and the path of the sheet and of the contact sheet, each with a command that opens it.
 
 Set the row to its end state on the branch.
+
+## Record (2026-12-02)
+
+Branch `feat/g1c-concept-look`, from `main` `89df470`. No owner question was open before code: the brief's direction
+of 2026-12-02 answered them. The sheet, its marks and its numbers: docs/looksheet/2026-12-02-concept. The renderer's
+side: docs/RENDER3D.md "The range's concept look (G1c)". This file stays as the task's record, as G1b's does.
+
+### What was built
+
+| Piece | Where |
+|---|---|
+| the style notes and the pass marks (committed before any capture, `ce4abc7`) | docs/looksheet/2026-12-02-concept/STYLE_NOTES.md, README.md |
+| the designed binding `basin`, top treatments, the leaning side fill, the shallow-water colour | src/rules/styles/bindings.ts, timeofday.ts (`keysFor`) |
+| a designed binding's look layer (shadow tints), the look preset | src/rules/styles/looks.ts, resolve.ts |
+| the shape language on the shape block; the concept language's numbers and the wear field | src/rules/styles/profiles.ts, concept.ts |
+| the concept builders' registry | src/rules/styles/builders.ts (`CONCEPT_BUILDERS`) |
+| the concept builders: formation, stone kit, bark, canopy, wear marks | src/render/world3d/concept.ts, solid.ts (`ConvexPiece`, `cutBetween`, `pieceOfBox`, `prismSolid`) |
+| the dressing, water and backdrop builders | src/render/world3d/conceptdress.ts |
+| the concept dressing set | src/world/gen/dressconcept.ts; `dress` and `presentAuthored` take the set |
+| the scene: decals, the canopy's shadow, the liquid's shallows, `art=`, `shapes=`, `look=`, `wopacity=`, `worn=`, `canopyshadow=` | src/render/three/view.ts, worldmat.ts, src/render/threeload.ts, src/render/world3d/devlayer.ts, mesh.ts, src/main.ts |
+| the lints and tools on the sheet's variants | scripts/lib/rangelint.ts, scripts/rangelint.ts, toplint.ts, rangebuild.ts, tools/range3d.mjs (`concept`, `pose`), tools/conceptsheet.mjs |
+| invariant tests | tests/conceptlook.test.ts (11 tests) |
+
+### Deviations from the brief
+
+- **Rocks (scope 3).** Built as the brief lists them. From play distance they still read as blocks with cut edges: the
+  envelope gives 0.20 m of relief on a 2.0 m block, and a whole top can tilt about 2° inside it (the rock sheet's tops
+  tilt 5° to 15°). ROADMAP F157.
+- **Worn ground (scope 4).** Patches and chains of patches, not continuous paths: worn ground keeps 2 m clear of every
+  target, station and throwable (the zero-density keep-outs). On `basin` it reads apart from soil (ΔL\* 15.3, ΔE 21.6,
+  in a lint row of its own, none exempt). **On `meadow` it is left out, as the brief says** (F151): a dirt tone there
+  is camouflaged against soil (ΔL\* 4.8, ΔE 7.5), so `c-shape` draws none. Review round 1 found that the first build
+  drew it on `c-shape` and passed only under the known pair walkable against soil; worn ground is now a top treatment
+  the binding chooses, and the lint gives it rows of its own.
+- **Mist (scope 5).** No `mist` emitter is written, so none is drawn: the waterfall's splash is solid shapes, as the
+  art draws it. F152 is unchanged.
+- **Canopy shadows (scope 5).** Built and measured (no measurable cost). The range has one tree, so the art's dappled
+  shade is not on the field. F162.
+- **The contact sheet (scope 6)** is a page with linked frames and a picture of it; three more sheets show the
+  variants, the three sizes and the named variables.
+- **Light (scope 2).** Beyond the shadow tint the binding sets one new value: how far the side fill leans toward the
+  key light. Without it every side facet away from the sun took one tone and a faceted rock read as a slab.
+- **The pond pose** shows the player's own Pokémon partly in its behind-the-world stipple in every variant, the control
+  included. F160.
+
+### Decided without asking (D10)
+
+Each can be undone without moving a recorded decision, a contract or a shipped baseline; a test or gate covers it; it
+has a measured criterion.
+
+1. **`basin` stands in its own list** (`DESIGNED_BINDINGS`), beside the transcribed bindings. tests/styles.test.ts
+   holds the transcribed list to the old art keys. Alternative: add it to that list (a test edit). Test: conceptlook
+   "basin is a designed binding".
+2. **A second builder list and a `language` on the shape block**, not new entries in G1b's list.
+   tests/presentation.test.ts holds that every registered G1b builder runs on the default range. Alternatives: branch
+   inside G1b's builders (hidden), or replace them now (changes the default before the pick). Test: every concept
+   builder runs on the range; G1b's rock, wood, tree, tuft and backdrop builders do not run in the concept language.
+3. **`dress` takes the set as a parameter**, the block set by default (tests/dress.test.ts holds its 48 backdrop
+   trees). Test: the default is the block set.
+4. **Dev parameters** `art`, `shapes`, `look` (a preset that adds only the keys the address leaves out), `wopacity`,
+   `worn`, `canopyshadow`. Test: conceptlook "the dev parameters".
+5. **Shadow tints as a look layer of the binding** (`BINDING_LOOKS`), applied by `resolve` between the binding and a
+   map's look. Alternative: a field on the binding (a second place for per-role shading). Test: `meadow` has none.
+6. **The side fill's lean** ([0.24 toward the key light, 0.1 across]) as binding data read by `keysFor`. A transcribed
+   binding multiplies by 1 and is unchanged; an open top still takes its base colour. Measured: the rock's side tones
+   run L\* 42 to 61 with it, 47 to 57 without. Test: four side tones on `basin`, one on `meadow`; the open-top rule.
+7. **Moss and worn ground are top treatments the binding chooses** (WORLDGEN3D Q23.3: "chosen per biome and role").
+   On `meadow` a moss cap fails mark 1 against its pale rock (gap 4.0) and worn ground reads as soil, so `c-shape` draws
+   neither. Test: no moss on a world surface and no worn ground without the choice; mark 1 and the affordance lint on
+   every variant.
+8. **`basin`'s soil is the art's middle dirt tone** (`#dc9462`). A dark soil failed mark 1 against the stone beside it
+   (−6.2). **Its station plate is a pale blue-grey** (`#bccbe0`): G1b's slate was camouflaged against the mauve stone's
+   sides (ΔL\* 0.2, ΔE 9.2). Both are provisional; F151 stays the owner's. Gate: the affordance lint, no pair exempt.
+9. **A formation is a list of convex pieces** (`ConvexPiece`: an outer hull and the points to contain), each cut only
+   between the two. A side's lean and turn are clamped inside the envelope's depth, and the top's tilt is as steep as
+   lets it lie under the whole hull top; otherwise a strip of the hull's own face stays and two such strips are
+   parallel. Test: the envelope at irregularity 0, 0.5 and 1; no two parallel sides; no level top.
+10. **A ledge is clad by the stretches that show**, sampled on the top field every half metre, and a stretch that does
+    not show is drawn as it collides. Alternative: G1b's all-or-nothing test per side (no lip on a pond's bank). Gate:
+    the phantom-cover lint, 153 pieces.
+11. **A log's cut ends are drawn as endgrain** with ring strokes (the model's side role there is `trunk`; no model
+    role changes). Mark 1 lints the pair.
+12. **The canopy is 4.4 m by 2.5 m** (G1b's is 2.6 by 2.2) and casts a shadow through a `cast` flag on its part. F154
+    (a canopy can hide a body from a lens above 3.75 m) grows with it; the concealment lint's lenses stay below.
+13. **Beside a drop a plant is lower**: the limit less the drop, eased back over 5 m. Reason and status: F161. Gate:
+    the concealment lint (dressing covers 0; before the rule it covered three points of one body, in the channel, seen
+    from the bank).
+14. **Past the play edge the ground lies at the bounds' floor**, 5 m down, not at the field's level. Reason: F159.
+15. **Worn ground, foam, caps and the far ground are in the world layer**, drawn with a depth offset (`decal`). The
+    dressing layer dissolves near the lens (F97), and the ground under a lens would vanish.
+16. **The waterfall stands on the west cliffs.** Their faces look toward the key light at 11:00; on the east side the
+    fall was in shadow and read as a dark wall. Seen in frames.
+17. **The world build skips two things** whose results it did not use: the corner table (read only by the crease and
+    smooth normal modes) and the horizon search for a vertex more than 15.3 m past the field's edge (the search gives
+    exactly 1 there). Today's look builds in 105 ms (131 in a probe of `main`); the concept look in 224 ms. The build
+    now times the builders on their own (`stats.ms.parts`); before, their time was in none of its figures, and
+    scripts/rangebuild.ts printed a negative time for the normals. Tests: tests/world3d.test.ts
+    (unchanged), conceptlook "the build skips the horizon search".
+18. **The lints**: `covers` lists what covered a body point; the known affordance pair applies on the map's own binding
+    only; mark 1 adds the top treatments' pairs; worn ground is compared with every group but walkable in rows of its
+    own, never exempt (`AFFORDANCE_MEMBERS`), so nothing new can pass under the known pair. Test: conceptlook "worn
+    ground reads apart from soil, by its own row", "worn ground is linted where it is drawn".
+
+### Measurements
+
+docs/looksheet/2026-12-02-concept/README.md "Results" holds the table per variant. Against the budgets and G1b's
+numbers (docs/tasks/G1b.md "Measurements"):
+
+| | G1b (2026-12-01) | a-today (this task) | d-concept | Budget |
+|---|---|---|---|---|
+| GPU p95, WebGL 2, 1920 × 1080: run 2 (run 1) | 1.41 ms | 2.28 ms (1.49) | 2.33 ms (1.66) | 4.0 ms |
+| GPU p95, WebGPU, 1920 × 1080: run 2 (run 1) | 1.84 ms | 2.62 ms (1.86) | 2.70 ms (2.04) | listed |
+| GPU p95, WebGL 2, 2560 × 1440: run 2 (run 1) | not measured | 3.04 ms (2.38) | 3.00 ms (2.35) | listed |
+| GPU p95, WebGPU, 2560 × 1440: run 2 (run 1) | not measured | 4.11 ms (3.25) | 4.24 ms (3.57) | listed |
+| Draw calls (with the crowd, run 2) | 56 | 58 | 74 | none |
+| World triangles | 4,535 | 4,535 | 35,067 | 150,000 |
+| Dressing triangles (instances) | 18,124 (865) | 18,124 (865) | 19,806 (578) | 250,000 (6,000) |
+| Backdrop triangles | 8,660 | 8,660 | 39,724 | 150,000 |
+| Stroke triangles | 0 | 0 | 214 | 120,000 |
+| World build in Chrome | 168 ms | 105 ms | 224 ms | none |
+| of which the builders | not timed | 19.5 ms | 60.1 ms | none |
+| of which the normals | 26 ms | 20.8 ms | 51.6 ms | none |
+| of which the bakes | 64 ms | 56.5 ms | 103.3 ms | none |
+| `dist/index.html` | 2,144,097 B | 2,166,863 B | the same file | 3 MB |
+| The three side file | 914,807 B | 945,967 B | the same file | none |
+
+Sources: the frame times are the sheet's perf-run1.jsonl and perf-run2.jsonl. Run 2 is the build of `ec147df` (it
+draws what the branch's last commit draws; `4ae914d` changes only how the world build times itself) on a machine
+that was not quiet (its screen saver was drawing on the same GPU when the run ended), so every figure is higher than
+run 1's, today's look included; run 1 is a quiet machine and the build of `876964a` (before `e16901a`'s rock top and
+lighter world build, and before `ec147df` took worn ground off `c-shape`). The triangles and the world build are the
+sheet's report.json. Of the 214 stroke triangles 90 are wear marks and 124 are ring strokes on cut wood. G1b's 168 ms was its own run; a probe of `main` (`89df470`) on the day of this task
+gave 131 ms.
+

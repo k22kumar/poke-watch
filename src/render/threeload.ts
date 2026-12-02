@@ -14,16 +14,28 @@ import { presentAuthored } from '../world/gen/present';
 import { HALO } from '../rules/styles/builders';
 import { cuePlaces } from './world3d/present3d';
 import { TopField } from './world3d/topfield';
+import { devLayer } from './world3d/devlayer';
+import { isArtKey } from '../rules/styles/bindings';
+import { isProfileId } from '../rules/styles/profiles';
+import { resolve } from '../rules/styles/resolve';
 
 /** a mesh world's map for the scene (task G1b, ROADMAP F147): the generated model the run plays, its style binding, its
  *  presentation record, its halo emitters as lamps and its other atmosphere emitters */
-function meshThreeWorld(ctx: SimContext, W: MeshWorld): ThreeWorld {
+function meshThreeWorld(ctx: SimContext, W: MeshWorld, params: URLSearchParams): ThreeWorld {
   const map = AUTHORED_MAPS[ctx.rules.world.map];
   const e = authoredModel(map, ctx.rules);
   if (e.model !== W.model) throw new Error('threeload: the mesh world is not the authored map\'s model');
-  const presentation = presentAuthored(map, e, ctx.rules), em = presentation.dressing.emitters;
+  // G1c, dev only: `art=<key>` draws the map on another binding (the concept sheet's `basin`), and the shape language the
+  // scene resolves (`shapes=`) picks the dressing set, so the page and the scene read the same presentation
+  const art = params.get('art'), artKey = isArtKey(art) ? art : map.style;
+  if (art !== null && !isArtKey(art)) console.warn(`?art=${art}: no binding by that name`);
+  const profile = params.get('profile'), language = resolve(isProfileId(profile) ? profile : 'lowpoly', artKey, { overlay: devLayer(params) }).shape.language;
+  let presentation = presentAuthored(map, e, ctx.rules, language);
+  // `worn=0`: the same look without worn ground (a named variable on the concept sheet)
+  if (params.get('worn') === '0') presentation = { ...presentation, dressing: { ...presentation.dressing, instances: presentation.dressing.instances.filter((d) => d.archetype !== 'worn-patch') } };
+  const em = presentation.dressing.emitters;
   const lamps = em.filter((q) => q.kind === 'halo').map((q) => ({ position: q.position, colour: HALO.colour, radius: q.radius, intensity: HALO.intensity }));
-  return { model: W.model, artKey: map.style, lamps, presentation, atmosphere: em.filter((q) => q.kind !== 'halo'), cues: cuePlaces(W.model, presentation, TopField.of(W.model)) };
+  return { model: W.model, artKey, lamps, presentation, atmosphere: em.filter((q) => q.kind !== 'halo'), cues: cuePlaces(W.model, presentation, TopField.of(W.model)) };
 }
 
 /** the side file's URL, relative to the page (scripts/build.mjs, scripts/dev.mjs) */
@@ -57,7 +69,7 @@ export async function bootThree(under: HTMLCanvasElement, params: URLSearchParam
       const m = ctx.world.map;
       let w = cache.get(m);
       if (!w && (ctx.world as unknown) instanceof MeshWorld) {
-        w = meshThreeWorld(ctx, ctx.world as unknown as MeshWorld);
+        w = meshThreeWorld(ctx, ctx.world as unknown as MeshWorld, params);
         cache.set(m, w);
       }
       if (!w) {

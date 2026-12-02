@@ -5,6 +5,7 @@ import { Input } from './input/input';
 import { MODES } from './mods';
 import type { Mode } from './mods/types';
 import { BIOMES, STAGES } from './rules/stages';
+import { withLook } from './rules/styles/looks';
 import { SPECIES_BY_ID } from './rules/species';
 import { Renderer } from './render/renderer';
 import { aimRayOf, lookDelta, runFrame } from './render/hostframe';
@@ -50,7 +51,7 @@ import { CUE_MESSAGE_RADIUS } from './rules/stationcues';
 import { cueNear } from './render/world3d/present3d';
 import type { ThreeWorld } from './render/threehost';
 
-const params = new URLSearchParams(location.search);
+const params = withLook(new URLSearchParams(location.search));
 /** ?mesh=<map>: plays an authored 3D map (rules.world.source 'mesh', rules.world.map; task G1b, ROADMAP F147): `range` is
  *  the 3D training range. The mesh world runs only on the whole 3D stack, so it turns on ?physics=rapier, ?nav=navmesh
  *  and ?render=three with it (decided without asking, G1b: one parameter to play it). Off until X1a */

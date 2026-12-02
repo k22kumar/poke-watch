@@ -17,11 +17,14 @@ import { faceTone, topSideGap } from '../src/render/world3d/tones';
 import { HOLD_OUT_MAPS, HOLD_OUT_SWEEP, KEY_SWEEP, MARK1_ROLES, SIDE_OF, LOOK_MAPS as TUNING_MAPS, LOOK_VARIANTS as GRID } from './lib/looksheet';
 
 if (process.argv.includes('--range')) {
-  const { rangeLintCtx, topSide } = await import('./lib/rangelint');
-  const r = topSide(rangeLintCtx());
+  // G1c: --variant <id> lints a variant of the concept sheet (its binding, its builders' top treatments)
+  const { CONCEPT_VARIANTS, rangeLintCtx, topSide } = await import('./lib/rangelint');
+  const vi = process.argv.indexOf('--variant'), variant = vi > 0 ? process.argv[vi + 1] : null;
+  if (variant && !CONCEPT_VARIANTS[variant]) { console.error(`no variant '${variant}': ${Object.keys(CONCEPT_VARIANTS).join(', ')}`); process.exit(2); }
+  const r = topSide(variant ? CONCEPT_VARIANTS[variant]() : rangeLintCtx());
   if (process.argv.includes('--json')) console.log(JSON.stringify(r));
   else {
-    console.log(`the 3D range at its fixed hour: ${r.pass ? 'pass' : 'FAIL'} (${r.threshold})`);
+    console.log(`the 3D range at its fixed hour${variant ? ` (${variant})` : ''}: ${r.pass ? 'pass' : 'FAIL'} (${r.threshold})`);
     for (const x of r.rows) console.log(`  ${`${x.top} on ${x.side}${x.variant === 'base' ? '' : ' (' + x.variant + ')'}`.padEnd(28)} ${String(x.gap).padStart(5)}  shadowed top L* ${x.shadowTop}${x.pass ? '' : '  FAIL'}`);
   }
   process.exit(r.pass ? 0 : 1);

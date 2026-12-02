@@ -20,7 +20,9 @@ import { defaultRules, type Rules } from '../../src/rules/defaults';
 import { envelope } from '../../src/rules/envelope';
 import { resolve, type ResolvedStyle } from '../../src/rules/styles/resolve';
 import type { ShapeBlock } from '../../src/rules/styles/profiles';
-import { hexRgb, type StyleRole } from '../../src/rules/styles/bindings';
+import { bindingFor, hexRgb, type StyleRole } from '../../src/rules/styles/bindings';
+import { LEDGE, WEAR } from '../../src/rules/styles/concept';
+import type { Presentation } from '../../src/world/presentation';
 import { KIT_TOLERANCE } from '../../src/rules/styles/builders';
 import { RANGE_TARGETS } from '../../src/rules/targets';
 import { FEATURED } from '../../src/rules/heroes';
@@ -52,14 +54,29 @@ export const LINT = {
 
 export interface RangeLintCtx {
   model: WorldModel; skins: Skin[]; muted: Set<string>; S: ResolvedStyle; L: LightUniforms; field: TopField; parts: Part[]; rules: Rules;
+  /** the affordance pairs known to fail on this binding (the map's own binding: AFFORDANCE_KNOWN; any other: none) */
+  known: string[];
+  /** the presentation the parts were built from (G1c: the concept language's dressing set differs) */
+  presentation: Presentation;
 }
 
-/** the lints' inputs; `shape` overrides the profile's shape block (the shape sheet's variants) */
-export function rangeLintCtx(shape?: Partial<ShapeBlock>): RangeLintCtx {
-  const rules = defaultRules as unknown as Rules, map = AUTHORED_MAPS.range, e = authoredModel(map, rules), P = presentAuthored(map, e, rules);
-  const S = resolve('lowpoly', map.style, shape ? { overlay: { shape } } : {}), L = lightAt(S.time, S.time.hour), field = TopField.of(e.model);
-  return { model: e.model, skins: P.skins, muted: mutedSpaces(P), S, L, field, parts: presentationParts(e.model, P, S.shape, field), rules };
+/** the lints' inputs; `shape` overrides the profile's shape block (the shape sheet's variants; G1c: its `language` picks
+ *  the builders and the dressing set), `o.art` the binding (G1c: the concept sheet's `basin`) */
+export function rangeLintCtx(shape?: Partial<ShapeBlock>, o: { art?: string } = {}): RangeLintCtx {
+  const rules = defaultRules as unknown as Rules, map = AUTHORED_MAPS.range, e = authoredModel(map, rules);
+  const S = resolve('lowpoly', o.art ?? map.style, shape ? { overlay: { shape } } : {}), L = lightAt(S.time, S.time.hour), field = TopField.of(e.model);
+  const P = presentAuthored(map, e, rules, S.shape.language);
+  return { model: e.model, skins: P.skins, muted: mutedSpaces(P), S, L, field, parts: presentationParts(e.model, P, S.shape, field, undefined, S.topTreatment), rules, known: S.binding === bindingFor(map.style).id ? AFFORDANCE_KNOWN : [], presentation: P };
 }
+
+/** the concept sheet's variants as lint inputs (docs/looksheet/2026-12-02-concept): the control, the new binding alone,
+ *  the new builders and dressing alone, and both */
+export const CONCEPT_VARIANTS: Record<string, () => RangeLintCtx> = {
+  'a-today': () => rangeLintCtx(),
+  'b-colour': () => rangeLintCtx(undefined, { art: 'basin' }),
+  'c-shape': () => rangeLintCtx({ language: 'concept', irregularity: 1, strokeDensity: WEAR.ceiling }),
+  'd-concept': () => rangeLintCtx({ language: 'concept', irregularity: 1, strokeDensity: WEAR.ceiling }, { art: 'basin' }),
+};
 
 // ---- colour -------------------------------------------------------------------------------------------------------
 
@@ -100,6 +117,18 @@ export function topSide(C: RangeLintCtx) {
   }
   // the terrain patch (ground over cliff skirts), the canopies and the plates
   add('ground', 'cliff', 'base'); add('foliage', 'foliage', 'base'); add('plate', 'plate', 'base');
+  // G1c, the concept language's top treatments (Q23.3): a top that hangs a lip of its own role over its side, a moss lip
+  // or cap on a stone top, a log's cut ends under its pale top, the backdrop's ledges
+  if (C.S.shape.language === 'concept') {
+    for (const s of C.skins) {
+      if (s.kind === 'archetype' || s.kind === 'ramp' || s.kind === 'stairs' || (s.kind === 'floor' && liquidSpaces.has(s.space))) continue;
+      const v: Variant = C.muted.has(s.space) ? 'muted' : 'base';
+      if (LEDGE.lipOwn.includes(s.top)) add(s.top, s.top, v);
+      else if (C.S.topTreatment[s.top] === 'moss') { add('moss', s.side, v); add('moss', 'moss', v); }
+    }
+    if (C.S.topTreatment.rock === 'moss') add('moss', 'rock', 'base');
+    add('endgrain', 'endgrain', 'base'); add('cliff', 'cliff', 'base');
+  }
   const rows = [...pairs.values()].map(({ top, side, variant }) => {
     const S = styleFor(styleFor(C.S, top, variant), side, variant);
     const g = topSideGap(S, C.L, top, side);
@@ -128,6 +157,13 @@ export const AFFORDANCE: Record<string, { roles: StyleRole[]; face: 'top' | 'sid
  *  ROADMAP F151, the owner's look question). A pair that starts to pass, or a new failure, fails the lint */
 export const AFFORDANCE_KNOWN: string[] = ['walkable|soil'];
 
+/** G1c: a thing drawn on a group's surfaces that shares the group's affordance (worn ground is walkable ground). It is
+ *  compared with every other group in rows of its own, so it can never pass under its group's known pair (the brief:
+ *  worn ground "must not read as `soil`"), and it is not compared with its own group */
+export const AFFORDANCE_MEMBERS: Record<string, { role: StyleRole; of: string; face: 'top' | 'side' }> = {
+  'worn ground': { role: 'worn', of: 'walkable', face: 'top' },
+};
+
 export function affordance(C: RangeLintCtx) {
   const drawn = new Set<string>([...C.parts.map((p) => p.role), ...C.model.surfaces.map((c) => c.role ?? '')]);
   // the range's ground cover between tiles: is `soil` drawn as a surface a body stands on? (the soft-soil pen's floor)
@@ -145,8 +181,19 @@ export function affordance(C: RangeLintCtx) {
     for (const x of G[i].tones) for (const y of G[j].tones) { const d = dE(x, y); mL = Math.min(mL, d.dL); mE = Math.min(mE, d.dE); if (camo(x, y)) ok = false; }
     rows.push({ a: G[i].id, b: G[j].id, minDL: +mL.toFixed(1), minDE: +mE.toFixed(1), pass: ok });
   }
+  // the members (G1c): each against every group but its own, never exempt
+  for (const [id, m] of Object.entries(AFFORDANCE_MEMBERS)) {
+    if (!drawn.has(m.role)) continue;
+    const mine = toneOf({ id, roles: [m.role], face: m.face });
+    for (const g of G) {
+      if (g.id === m.of) continue;
+      let mL = Infinity, mE = Infinity, ok = true;
+      for (const x of mine) for (const y of g.tones) { const d = dE(x, y); mL = Math.min(mL, d.dL); mE = Math.min(mE, d.dE); if (camo(x, y)) ok = false; }
+      rows.push({ a: id, b: g.id, minDL: +mL.toFixed(1), minDE: +mE.toFixed(1), pass: ok });
+    }
+  }
   const notDrawn = groups.filter((g) => !g.roles.length).map((g) => g.id);
-  const known = rows.filter((r) => !r.pass && AFFORDANCE_KNOWN.includes(`${r.a}|${r.b}`)).map((r) => `${r.a}|${r.b}`);
+  const known = rows.filter((r) => !r.pass && C.known.includes(`${r.a}|${r.b}`)).map((r) => `${r.a}|${r.b}`);
   return { id: 'affordance', threshold: `no pair camouflaged (ΔL* < ${LINT.camoL} and ΔE < ${LINT.camoE}), but the known pairs`, pass: rows.every((r) => r.pass || known.includes(`${r.a}|${r.b}`)), rows, known, notDrawn };
 }
 
@@ -171,6 +218,10 @@ export function camouflage(C: RangeLintCtx) {
     ...(['ground', 'path', 'floor', 'soil', 'endgrain', 'plate'] as StyleRole[]).map((role) => ({ role, face: 'top' as const })),
     ...(['cliff', 'wall', 'rock', 'trunk', 'foliage', 'grass', 'trim'] as StyleRole[]).map((role) => ({ role, face: 'side' as const })),
   ];
+  // G1c: what the concept language adds under or behind a body: worn ground and moss caps, a moss lip
+  const drawn = new Set<string>(C.parts.map((p) => p.role));
+  if (drawn.has('worn')) roles.push({ role: 'worn', face: 'top' });
+  if (drawn.has('moss')) roles.push({ role: 'moss', face: 'top' }, { role: 'moss', face: 'side' });
   const actor = C.S.actor;
   const rows: { species: string; role: string; share: number; pass: boolean }[] = [];
   for (const sp of species) {
@@ -267,7 +318,7 @@ const trisOf = (pos: ArrayLike<number>, idx: ArrayLike<number>, tag: string, out
  *  of its proxy's surface. Grates (a rail) are drawn open by kind (shots and sight pass) and are not compared; the tree's
  *  canopy is dressing above reach and is not the proxy's */
 export function phantomCover(C: RangeLintCtx, raysPer = 48) {
-  const ctx: BuildCtx = { shape: C.S.shape, field: C.field, muted: new Set() };
+  const ctx: BuildCtx = { shape: C.S.shape, field: C.field, muted: new Set(), topTreatment: C.S.topTreatment };
   const rows: { id: string; tol: number; rays: number; misses: number; worst: number; pass: boolean }[] = [];
   for (const s of C.skins) {
     if (s.kind === 'archetype' && ARCHETYPES[s.archetype!].kind === 'grate') continue;
@@ -356,7 +407,7 @@ export function concealment(C: RangeLintCtx) {
   for (const s of C.skins) if (s.kind === 'archetype' || s.kind === 'block') for (const f of SIDES) spots.push([(s.min[0] + s.max[0]) / 2 + f[0] * ((s.max[0] - s.min[0]) / 2 + 1.4), (s.min[2] + s.max[2]) / 2 + f[2] * ((s.max[2] - s.min[2]) / 2 + 1.4)]);
   const heights = [0.55, 1.2, 1.84];
   let pairs = 0, hiddenDrawn = 0, phantom = 0, dressingCovers = 0, banded = 0;
-  const examples: string[] = [];
+  const examples: string[] = [], covers: string[] = [];
   for (const [x, z] of spots) {
     const g = C.field.at(x, z);
     if (!Number.isFinite(g)) continue;
@@ -378,7 +429,13 @@ export function concealment(C: RangeLintCtx) {
           // a grate (a rail: role trim) is drawn open, as its kind lets sight through: its two bars and posts cover at
           // most about a fifth of its face (0.18 of 1.45 m in bars, 0.12 of every 1.5 m in posts), never a body
           const hit = DG.first(lens, d, L - 1e-3, (t) => t === 'world:trim');
-          if (hit) { covered++; by.push(hit.tag); if (hit.tag.startsWith('dressing:') && !hit.tag.endsWith(':grass') && !DG.first(lens, d, L - 1e-3, (t) => t.startsWith('dressing:'))) dressingCovers++; }
+          if (hit) {
+            covered++; by.push(hit.tag);
+            if (hit.tag.startsWith('dressing:') && !hit.tag.endsWith(':grass') && !DG.first(lens, d, L - 1e-3, (t) => t.startsWith('dressing:'))) {
+              dressingCovers++;
+              if (covers.length < 8) covers.push(`${hit.tag} ${hit.t.toFixed(2)} m from a lens at (${lens.map((v) => v.toFixed(2)).join(', ')}) toward (${q.map((v) => v.toFixed(2)).join(', ')})`);
+            }
+          }
         }
         if (covered < LINT.hiddenPoints) continue;
         hiddenDrawn++;
@@ -391,7 +448,7 @@ export function concealment(C: RangeLintCtx) {
       }
     }
   }
-  return { id: 'concealment', threshold: `no body hidden on screen (${LINT.hiddenPoints} of 5 points) that the sim sees, outside a proxy's tolerance band; dressing covers no point`, pass: phantom === 0 && dressingCovers === 0, pairs, hiddenDrawn, phantom, banded, dressingCovers, examples };
+  return { id: 'concealment', threshold: `no body hidden on screen (${LINT.hiddenPoints} of 5 points) that the sim sees, outside a proxy's tolerance band; dressing covers no point`, pass: phantom === 0 && dressingCovers === 0, pairs, hiddenDrawn, phantom, banded, dressingCovers, examples, covers };
 }
 
 export function rangeLints(C = rangeLintCtx()) {
