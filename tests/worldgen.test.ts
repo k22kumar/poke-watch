@@ -98,6 +98,22 @@ test('worldgen: render chunks are welded, at most 64 m on a side, of one role, w
   } finally { P.dispose(); }
 });
 
+// A zero-area render face has no normal: 0/0 is NaN, and x64 V8 makes it -NaN, which Rapier's Cylinder refuses with a
+// wasm panic (`unreachable`) where arm64's +NaN passes. The outward test above crashed on the x64 CI runner only.
+test('worldgen: render chunks hold no zero-area face (a ramp side whose end meets its base is one triangle)', () => {
+  for (const M of [gen(), gen(RANGE3D)]) {
+    for (const ch of M.surfaces) {
+      const p = ch.positions, I = ch.indices;
+      for (let t = 0; t < I.length; t += 3) {
+        const a = I[t] * 3, b = I[t + 1] * 3, d = I[t + 2] * 3;
+        const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[d] - p[a], vy = p[d + 1] - p[a + 1], vz = p[d + 2] - p[a + 2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        assert.ok(nx * nx + ny * ny + nz * nz > 0, `${M.meta.id} ${ch.role ?? ch.liquid} chunk ${ch.cx},${ch.cz} triangle ${t / 3} at (${p[a]}, ${p[a + 1]}, ${p[a + 2]}) has no area`);
+      }
+    }
+  }
+});
+
 test('worldgen: walkable faces stand on solid ground, never inside a solid and never under a liquid (D10-3)', () => {
   const M = gen(), N = M.navInput, P = PhysicsWorld.build(M);
   try {
