@@ -11,8 +11,9 @@
 // pass only), so a signal's colour and luminance on screen do not change with a map's grade, fog or bloom (Q23 confirmed
 // point 6). tools/three-signal.mjs checks the pixels. The signal kinds and their occlusion rules are I2c's
 // (rules/signals.ts): "always visible" and "hidden by the world" marks draw in the signal scene with no depth test (the
-// gate, not the depth buffer, hides the second: Q15.8); "silhouette through cover", the own Pokémon's x-ray, draws in
-// its own pass and is laid over the graded frame where the world hides it ("the own silhouette" below).
+// gate, not the depth buffer, hides the second: Q15.8); "silhouette through cover", the own Pokémon's x-ray, writes
+// its card's depth into the signal pass and is laid over the graded frame where the world hides it ("the own silhouette"
+// below).
 import { NoToneMapping, RenderPipeline, SRGBColorSpace, Vector3, type Camera, type Scene, type WebGPURenderer } from 'three/webgpu';
 import { Fn, If, abs, convertToTexture, getViewPosition, floor, ivec2, step, mod, reference, screenCoordinate, clamp, dot, float, length, max, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, pow, renderOutput, screenUV, smoothstep, textureSize, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -122,10 +123,12 @@ export class SilhouetteTones {
 export const SEEN_THROUGH = 4;
 
 /** assemble the frame. `signals`: the signal scene, or null when nothing draws there (no pass is built for it).
- *  `xray`: the own silhouette's scene (its card alone, ordinary depth), or null */
+ *  `silhouette`: the signal scene holds the own Pokémon's card, drawn first with ordinary depth and no colour, so the
+ *  signal pass's depth is the card's depth where it covers (no pass of its own: a pass costs about 1 ms on WebGPU at
+ *  1080p, measured 2026-12-02) */
 /** `ground` (the signal sheet, ?sigbg=rrggbb): a flat display colour in place of the graded scene, so the signals are
  *  seen against exactly the ground the lint names */
-export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: Scene | null, camera: Camera, S: ResolvedStyle, G: Grade, fog: FogCurve, xray: Scene | null = null, sil: SilhouetteTones = new SilhouetteTones(), ground: [number, number, number] | null = null): Pipeline {
+export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: Scene | null, camera: Camera, S: ResolvedStyle, G: Grade, fog: FogCurve, silhouette = false, sil: SilhouetteTones = new SilhouetteTones(), ground: [number, number, number] | null = null): Pipeline {
   const built = S.passes;
   const normals = built.some((id) => PASS_NEEDS[id].normals);
   const sp: N = pass(scene, camera);
@@ -147,24 +150,27 @@ export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: S
     disp = mix(disp, vec3(...V.colour), a);
   }
   if (ground) disp = vec3(...ground);
-  if (xray) {
-    // the own silhouette (I2c; F125): the own card drawn alone with its own depth, shown where the scene's depth is nearer
+  const sg: N = signals ? pass(signals, camera) : null;
+  if (silhouette && sg) {
+    // the own silhouette (I2c; F125): the own card's depth from the signal pass, shown where the scene's depth is nearer
     // (the world hides it), except where its 4 × 4 block has SEEN_THROUGH or more pixels that the scene does not hide:
-    // there a dissolving prop stands in front and the Pokémon already shows through it. A one-pixel dark keyline rings
+    // there a dissolving prop stands in front and the Pokémon already shows through it. A two-pixel dark keyline rings
     // the drawn silhouette. Laid over the graded frame, so neither grade, fog nor bloom changes it (Q23 point 6)
-    const xp: N = pass(xray, camera);
-    const xc: N = xp.getTextureNode('output'), xd: N = xp.getTextureNode('depth'), sd: N = sp.getTextureNode('depth');
+    const xd: N = sg.getTextureNode('depth'), sd: N = sp.getTextureNode('depth');
     const near: N = reference('near', 'float', camera), far: N = reference('far', 'float', camera);
     const vz = (t: N, at: N): N => (perspectiveDepthToViewZ as N)(t.load(at).r, near, far).negate();
-    const hidden = (at: N): N => step(float(0.5), xc.load(at).a).mul(step(vz(sd, at).add(0.05), vz(xd, at)));
-    const covered = (at: N): N => step(float(0.5), xc.load(at).a);
+    // the card covers a pixel where the signal pass's depth is nearer than its clear value
+    const covered = (at: N): N => step(xd.load(at).r, float(0.999999));
+    const hidden = (at: N): N => covered(at).mul(step(vz(sd, at).add(0.05), vz(xd, at)));
     const sil0 = Fn(() => {
       const px = floor(screenCoordinate.xy);
       const here: N = ivec2(px);
       const out: N = v4(0).toVar();
       // only pixels on or next to the card do the block test (five loads elsewhere): it is the frame's costliest step
+      // the keyline's reach: two pixels out (the card carries no outline of its own: depth only)
+      const RING = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]];
       let near: N = covered(here);
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) near = max(near, covered(ivec2(px.add(vec2(dx, dy)))));
+      for (const [dx, dy] of RING) near = max(near, covered(ivec2(px.add(vec2(dx, dy)))));
       If(near.greaterThan(0.5), () => {
         const base = floor(px.div(4)).mul(4);
         let seen: N = float(0);
@@ -175,13 +181,12 @@ export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: S
         const draw = hidden(here).mul(step(seen, float(SEEN_THROUGH - 0.5)));
         // the keyline: a pixel next to a hidden silhouette pixel that is not one itself
         let ring: N = float(0);
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ring = max(ring, hidden(ivec2(px.add(vec2(dx, dy)))));
+        for (const [dx, dy] of RING) ring = max(ring, hidden(ivec2(px.add(vec2(dx, dy)))));
         const edge = ring.mul(float(1).sub(hidden(here))).mul(step(seen, float(SEEN_THROUGH - 0.5)));
         // today's checker of the own colour and white (billboard.ts), now the team colour and the light keyline tone
         const q: N = mod(px, 2.0);
         const chk = mix(sil.uLight, sil.uOwn, step(abs(q.x.sub(q.y)), float(0.5)));
-        const dark = dot(xc.load(here).rgb, vec3(0.299, 0.587, 0.114)).lessThan(0.0035); // the sprite's outline (sRGB 0.04)
-        const c = dark.select(sil.uDark, chk);
+        const c = chk;
         out.assign(v4(c, max(draw, edge.mul(0.9))).add(v4(sil.uDark.sub(c).mul(edge.mul(float(1).sub(draw))), 0)));
       });
       return out;
@@ -192,7 +197,6 @@ export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: S
   if (signals) {
     // the signal pass is drawn over a clear target, so its colour is premultiplied by its alpha: unpremultiply before the
     // colour transform, then lay it over the graded frame (an opaque signal reads the same either way)
-    const sg: N = pass(signals, camera);
     const s: N = sg.getTextureNode('output');
     const a: N = clamp(s.a, 0, 1);
     const enc: N = (renderOutput as N)(v4(s.rgb.div(a.max(1e-4)), 1), NoToneMapping, SRGBColorSpace);

@@ -588,11 +588,13 @@ enemy's information-gate share (`render/gate.ts InfoGate.vis`), so it fades with
 not packed at all at zero (`render/signalfill.ts`). The page applies the same gate to its DOM marks and effects: a hit on
 an enemy the eye does not see shows no sparks and no number, a number already shown leaves when its enemy goes out of
 sight, and a faint or an ability callout the eye does not see shows nothing (`Renderer.numsShown`, `hitFeedbackShown`).
-"Silhouette through cover" is the own Pokémon: its card is drawn alone in a pass of its own with ordinary depth and laid
-over the graded frame where the scene's depth is nearer (passes.ts). Where a prop dissolves in front of it (its screen
+"Silhouette through cover" is the own Pokémon: its card is drawn first in the signal scene, depth only (ordinary depth
+test, no colour), and the composite lays a checker of the own colour and the light keyline tone over the graded frame
+where the scene's depth is nearer than the card's (passes.ts). Where a prop dissolves in front of it (its screen
 door, or its near-lens dissolve) the scene still holds the prop's kept pixels, so a 4 × 4 block with 4 or more pixels
 that the scene does not hide counts as "seen through" and draws no silhouette (F125; this also ends F160's stipple with
-nothing in front). A one-pixel dark keyline rings the drawn silhouette. Atmosphere and dressing never hide a signal.
+nothing in front). A two-pixel dark keyline rings the drawn silhouette; the sprite's own outline pixels are no longer
+drawn inside it (the card writes depth only). Atmosphere and dressing never hide a signal.
 
 **Team colours** (`src/rules/teamcolours.ts`; owner, answer 3): presets Standard (own `#8cf2ff` / white, hostile
 `#ff3838` / `#ff9a26`), red-green protanopia and deuteranopia (light blue against dark orange), blue-yellow tritanopia
@@ -618,18 +620,20 @@ foliage).
 (`?signalcheck`); each one's stroke reads its side's colour within ±6 in the plain run and that value within ±2 under a
 strong grade, night fog, bloom 2.5 and all at once, on both backends (20 of 20, 2026-12-02).
 
-**Cost** (`tools/s2perf.mjs`, 1920 × 1080, S2's crowd live on the player, WebGL 2, GPU ms p50 / p95, this machine,
-2026-12-02, `main` at `fe3eb86` and this branch run alternately, three pairs; the machine was shared with other work, so
-single runs moved by up to 1 ms):
+**Cost** (`tools/s2perf.mjs`, 1920 × 1080, S2's crowd live on the player, GPU ms p50 / p95, this machine, 2026-12-02,
+`main` at `fe3eb86` and this branch run alternately; the machine was shared with other work, so single runs moved by up
+to 1 ms):
 
-| Pair | `main` | I2c |
-|---|---|---|
-| 1 | 1.96 / 2.58 | 2.19 / 2.72 |
-| 2 | 1.98 / 2.49 | 2.20 / 3.13 |
-| 3 | 1.84 / 2.31 | 2.03 / 2.48 |
+| Run | `main`, WebGL 2 | I2c, WebGL 2 | `main`, WebGPU | I2c, WebGPU |
+|---|---|---|---|---|
+| 1 | 1.98 / 2.54 | 2.15 / 2.73 | 3.64 / 4.94 | 4.06 / 5.47 |
+| 2 | 1.72 / 2.36 | 2.14 / 2.67 | 3.62 / 4.87 | 3.64 / 5.00 |
+| 3 (two-pixel keyline) | | 1.95 / 3.60 | | 3.89 / 5.10 |
+| 4 (two-pixel keyline) | | 1.95 / 2.76 | | 3.96 / 5.48 |
 
-About +0.2 ms at p50. The first build put the silhouette's block test on every pixel (+1.0 ms at p50 frozen); the test
-now runs only on and next to the card. The rule (≤ 4.0 ms p95 on WebGL 2) holds; the sheet's results.json has the
+About +0.2 ms at p50 on WebGL 2 and +0.0 to +0.4 on WebGPU. The first build put the silhouette's block test on every
+pixel (+1.0 ms at p50 frozen, WebGL 2), then gave the silhouette a pass of its own (+1.2 ms at p50 on WebGPU); the test
+now runs only on and near the card, and the card writes depth into the signal pass. The rule (≤ 4.0 ms p95 on WebGL 2) holds; the sheet's results.json has the
 per-variant numbers on both backends (WebGPU listed, F123). Bytes: `dist/index.html` 2,184,630 B (`main` 2,167,045), the
 side file 957,352 B (`main` 945,967).
 
@@ -902,9 +906,11 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
     every other kind (or on every variant of it: the coat). The own marker's icon is its facing pip.
 27. **(I2c) The enemy's coat tint is an effect, not a signal**: it tells nothing about harm to the player, the player's
     side or an objective (the brief's sorting test), and it is drawn on the body, so it hides with the body.
-28. **(I2c) The silhouette's own pass and the 4-of-16 "seen through" block** (F125): alternatives were a stencil bit
-    written by props (cannot tell a dissolving prop from a far one) and a per-pixel depth write by dissolving props (moves
-    the prop dissolve's look). 4 of 16 is the lowest count that a 50 % screen door always exceeds and a solid wall never
+28. **(I2c) The silhouette's depth in the signal pass and the 4-of-16 "seen through" block** (F125): a pass of its own
+    was built first and cost about 1.2 ms at p50 on WebGPU at 1080p (WebGL 2 0.2 ms), so the card writes depth only in the
+    signal pass instead and the silhouette shows its shape and keyline, not the sprite's inner outline. Alternatives were
+    a stencil bit written by props (cannot tell a dissolving prop from a far one) and a per-pixel depth write by
+    dissolving props (moves the prop dissolve's look). 4 of 16 is the lowest count that a 50 % screen door always exceeds and a solid wall never
     reaches; the block test runs only on and next to the card (measured cost above).
 29. **(I2c) Settings → Signals shows only in the 3D view**, so the page without `?render=three` is unchanged (the brief's
     stop). The preset switch to Custom starts from the colours on screen.

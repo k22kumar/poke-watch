@@ -61,8 +61,8 @@ export const createThreeView: CreateThreeView = async (host) => {
   const scene = new Scene();
   // the signal scene, composited after grading (docs/RENDER3D.md "Pass order"): the signal language (I2c,
   // render/three/signals.ts), the decals the page still draws over everything, and the signal check's cards with
-  // ?signalcheck=1. The own silhouette has a scene of its own: its card alone, with ordinary depth (passes.ts)
-  const signals = new Scene(), xrayScene = new Scene(), SIL = new SilhouetteTones();
+  // ?signalcheck=1. The own silhouette's card is drawn there first, depth only (passes.ts)
+  const signals = new Scene(), SIL = new SilhouetteTones();
   const camera = new PerspectiveCamera(64, 1, 0.3, 240);
   camera.rotation.order = 'YXZ';
 
@@ -178,7 +178,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     hour = hourFromParam(P0.get('tod'), S.time.hour);
     apply(lightAt(S.time, hour));
     const bg = /^[0-9a-f]{6}$/i.test(P0.get('sigbg') ?? '') ? hexToRgb('#' + P0.get('sigbg')) : null;
-    pipeline = buildPipeline(R, scene, signals, camera, S, G, { at: fogAt, colour: uFog } satisfies FogCurve, xrayScene, SIL, bg);
+    pipeline = buildPipeline(R, scene, signals, camera, S, G, { at: fogAt, colour: uFog } satisfies FogCurve, true, SIL, bg);
     map = ctx.world.map;
     T.world = performance.now() - t0;
     if (S.log.length) console.info('[three] style clamps:', S.log.join('; '));
@@ -205,10 +205,11 @@ export const createThreeView: CreateThreeView = async (host) => {
   let xray: { id: string; batch: CardBatch } | null = null;
   const xrayOf = (s: Sheet, id: string) => {
     if (xray?.id === id) return xray.batch;
-    if (xray) { xrayScene.remove(xray.batch.mesh); xray.batch.geo.dispose(); }
+    if (xray) { signals.remove(xray.batch.mesh); xray.batch.geo.dispose(); }
     const m = creatureMaterial(CU, s.tex, true, true);
     const b = new CardBatch(1, m);
-    xrayScene.add(b.mesh);
+    b.mesh.renderOrder = -1;
+    signals.add(b.mesh);
     xray = { id, batch: b };
     return b;
   };

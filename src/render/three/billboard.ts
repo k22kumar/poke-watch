@@ -71,8 +71,8 @@ function cardNodes(U: CreatureUniforms) {
     vBelow: varying(iA.y.sub(worldPos.y)) as N };
 }
 
-/** `silhouette` (I2c): the own Pokémon's card for the silhouette pass (render/three/passes.ts): its plain sprite colour
- *  with ordinary depth, drawn alone; the composite decides where it shows and how it looks */
+/** `silhouette` (I2c): the own Pokémon's card in the signal scene (render/three/passes.ts): depth only, ordinary depth
+ *  test, no colour; the composite decides where it shows and how it looks */
 export function creatureMaterial(U: CreatureUniforms, tex: Texture, xray: boolean, silhouette = false): MeshBasicNodeMaterial {
   const { worldPos, vUV, vRect, vC, vTint, vBelow, vLamp } = cardNodes(U);
   const m = new MeshBasicNodeMaterial();
@@ -97,7 +97,7 @@ export function creatureMaterial(U: CreatureUniforms, tex: Texture, xray: boolea
     return vec4(mix(col, vec3(1.0), vC.x), 1.0);
   })();
   if (xray && !silhouette) { m.depthFunc = GreaterDepth; m.depthWrite = false; m.fog = false; }
-  if (silhouette) m.fog = false;
+  if (silhouette) { m.fog = false; m.colorWrite = false; }
   return m;
 }
 

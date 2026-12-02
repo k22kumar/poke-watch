@@ -55,7 +55,7 @@ About 530 sprites per arena.
 - Coat rings show only under your own Pokémon; creatures keep a tint (the elite, alpha and boss rings went with those roles).
 - The player gets a cyan ring (alpha 0.95) and a facing pip. The magnet radius ring drops to 0.1 alpha.
 - When the player is behind a tree, wall or crowd, an x-ray silhouette is drawn through it (a second draw with `depthFunc GREATER`). The sprite's dark outline is kept and the body is a cyan/white checker.
-- **The 3D view (I2c)** replaces these with the signal language of `src/rules/signals.ts` (docs/ART_BIBLE.md §8, docs/RENDER3D.md "Signals (I2c)"): keylined shapes with icons, side traits beside the player's team colours, drawn after grading. The silhouette there has its own pass and stays off where a dissolving prop already shows the Pokémon. The tile game keeps the rules above until X1b.
+- **The 3D view (I2c)** replaces these with the signal language of `src/rules/signals.ts` (docs/ART_BIBLE.md §8, docs/RENDER3D.md "Signals (I2c)"): keylined shapes with icons, side traits beside the player's team colours, drawn after grading. The silhouette there is the body's shape in the own colour with a dark keyline, drawn after grading, and stays off where a dissolving prop already shows the Pokémon. The tile game keeps the rules above until X1b.
 
 **Camera.** The camera is unchanged: the Wide preset, fixed north-up. The comparison in `docs/CAMERA.md` still holds. The occlusion problem it left open, a player hidden behind a canopy, is now handled by the silhouette rather than by fading trees. Fading trees would cost depth sorting and break the frame layer.
 
