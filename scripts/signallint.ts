@@ -1,10 +1,21 @@
 // The signal lint (task I2c; scripts/lib/signallint.ts): prints every check and exits 1 on a failure.
 // npx tsx scripts/signallint.ts [--json] [--query 'sigkey=…&sigunder=…']   (--query: a look-sheet variant)
 // npx tsx scripts/signallint.ts --info     adds the fills' contrast and the hero band (both for information only)
+// npx tsx scripts/signallint.ts --grounds  the sheet's three grounds across every binding (JSON)
 import { signalLookFrom } from '../src/rules/signals';
-import { fillContrast, heroBand, signalLint } from './lib/signallint';
+import { LINT_BINDINGS, bindingGrounds, fillContrast, heroBand, signalLint } from './lib/signallint';
 
 const argv = process.argv.slice(2);
+if (argv.includes('--grounds')) {
+  // the sheet's grounds: across every binding, the lightest, the darkest and the most saturated, as the screen shows them
+  const all = LINT_BINDINGS.map((b) => bindingGrounds(b));
+  const pick = (w: 'lightest' | 'darkest' | 'saturated', f: (g: (typeof all)[number]['lightest']) => number, max: boolean) =>
+    all.map((x) => x[w]).reduce((a, b) => ((max ? f(b) > f(a) : f(b) < f(a)) ? b : a));
+  const hex = (c: number[]) => c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+  const G = { lightest: pick('lightest', (g) => g.L, true), darkest: pick('darkest', (g) => g.L, false), saturated: pick('saturated', (g) => g.C, true) };
+  console.log(JSON.stringify(Object.fromEntries(Object.entries(G).map(([k, g]) => [k, { hex: hex(g.rgb), binding: g.binding, role: `${g.role} ${g.face}${g.lit ? '' : ' (shadow)'}`, L: +g.L.toFixed(1), C: +g.C.toFixed(1) }]))));
+  process.exit(0);
+}
 const q = argv.includes('--query') ? new URLSearchParams(argv[argv.indexOf('--query') + 1]) : new URLSearchParams();
 const { look } = signalLookFrom(q);
 const r = signalLint(look);

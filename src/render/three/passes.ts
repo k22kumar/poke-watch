@@ -123,7 +123,9 @@ export const SEEN_THROUGH = 4;
 
 /** assemble the frame. `signals`: the signal scene, or null when nothing draws there (no pass is built for it).
  *  `xray`: the own silhouette's scene (its card alone, ordinary depth), or null */
-export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: Scene | null, camera: Camera, S: ResolvedStyle, G: Grade, fog: FogCurve, xray: Scene | null = null, sil: SilhouetteTones = new SilhouetteTones()): Pipeline {
+/** `ground` (the signal sheet, ?sigbg=rrggbb): a flat display colour in place of the graded scene, so the signals are
+ *  seen against exactly the ground the lint names */
+export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: Scene | null, camera: Camera, S: ResolvedStyle, G: Grade, fog: FogCurve, xray: Scene | null = null, sil: SilhouetteTones = new SilhouetteTones(), ground: [number, number, number] | null = null): Pipeline {
   const built = S.passes;
   const normals = built.some((id) => PASS_NEEDS[id].normals);
   const sp: N = pass(scene, camera);
@@ -144,6 +146,7 @@ export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: S
     const a = floor(smoothstep(0.55, 1.0, r).mul(V.amount * 4).add(th)).div(4);
     disp = mix(disp, vec3(...V.colour), a);
   }
+  if (ground) disp = vec3(...ground);
   if (xray) {
     // the own silhouette (I2c; F125): the own card drawn alone with its own depth, shown where the scene's depth is nearer
     // (the world hides it), except where its 4 × 4 block has SEEN_THROUGH or more pixels that the scene does not hide:

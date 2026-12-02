@@ -126,8 +126,9 @@ function applySignalStyle() {
   const dev = signalLookFrom(params);
   renderer.signalStyle = { palettes: teamPalettes(params.get('team') ?? settings.teamColours, settings.ownColour, settings.hostileColour), pulse: signalsPulse(settings.signalPulse, !!reducedMotion?.matches), look: dev.look };
   renderer.telegraphPattern = dev.telegraphPattern;
-  // the signal check reads full-strength strokes: no pulse (tools/three-signal.mjs)
-  if (params.has('signalcheck')) { renderer.signalCheck = true; renderer.signalStyle.pulse = false; }
+  // the signal check reads full-strength strokes: no pulse (tools/three-signal.mjs); ?sigkinds draws the same grid of
+  // every kind without the check's cards (the signal sheet)
+  if (params.has('signalcheck') || params.has('sigkinds')) { renderer.signalCheck = true; renderer.signalStyle.pulse = false; }
 }
 reducedMotion?.addEventListener?.('change', () => applySignalStyle());
 

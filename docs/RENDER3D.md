@@ -536,6 +536,103 @@ group but walkable, in rows of its own that are never exempt: it cannot pass und
   (worn ground against soil ΔL\* 15.3, ΔE 21.6); camouflage worst 36 % (Charmander on soil); phantom cover 153 pieces pass; phantom concealment 12,252 pairs, 0
   phantom, 0 covered by dressing.
 
+## Signals (I2c)
+
+Task I2c (docs/tasks/I2c.md, with the owner's answers of 2026-12-02; WORLDGEN3D Q23.4). Behind `?render=three`, so the
+page without it draws exactly what it drew.
+
+**One registry** (`src/rules/signals.ts`; owner, answer 4): the signal kinds as an id union and a `Record` of
+declarations, read by every renderer (the scene's signal pass, the page's DOM marks in the 3D view, the lint). A kind
+declares what it tells the player, its side (own, hostile, neutral), its shape, its icon, the keyline, the underlay,
+its pattern, its pulse, its one occlusion rule and where it lies (the ground, facing the screen, or a DOM mark); a
+variant that carries meaning changes a non-colour trait. The sim never reads it. A signal is a mark that warns of harm
+to the player, or tells the player about their own Pokémon, a team or an objective; anything else is an effect or an
+environment cue, listed in `ENV_CUES` with the reserved traits it uses.
+
+| Kind | Side | Shape | Icon | Pattern | Pulse | Occlusion | Was (I2b, today's rule) |
+|---|---|---|---|---|---|---|---|
+| `own-marker` | own | ring + facing pip | you (the pip) | solid | none | always | a cyan ring and pip, world scene |
+| `own-silhouette` | own | silhouette | none (its shape) | checker | none | silhouette | the x-ray, world scene, `GreaterDepth` |
+| `own-coat` | own | ring | flame, drop, flake, bolt (per coat) | dots | none | always | a ring by colour per coat |
+| `aim` | own | reticle | cross; blocked: blocked, dashed | solid | none | always | white, red when blocked |
+| `guard` | own | ring | shield; deflect: spark, larger, solid | stripe | none | always | bright white, cyan while bracing |
+| `own-telegraph` | own | area | burst | dots | none | always | yellow |
+| `own-feedback` | own | text | none (its sign) | | none | always | red "−N", green "+N" |
+| `telegraph` | hostile | area; line: strip | warn; line: arrow, stripes | chevron | none | always | red, a red ribbon for a line |
+| `incoming` | hostile | bracket (screen) | arrow | solid | fast | always | the sprite's red flash; a red ring under a body |
+| `raider` | hostile | tag | flag | dash | none | world | an orange ring |
+| `damage` | hostile | text | none (its text) | | none | world | colour only (crit, super, resisted) |
+| `objective` | neutral | area | hex | solid; offered: dashed | offered: slow | always | yellow, pulsing |
+| `hazard-warning` | neutral | area | wave | stripe | beat | always | the tide's blue pulse |
+
+The sides carry two non-colour traits each (`TEAM_TRAITS`): own a smooth edge and a solid stroke, hostile a notched
+edge and a dashed stroke, neutral a smooth edge and a doubled stroke. The damage numbers' variants are text: crit
+`12!` larger, super effective `12+`, resisted `(12)` smaller; their colours stay today's.
+
+**No proximity threat ring** (owner, answer 2). The 3D view draws no arrows for nearby enemies, seen or not
+(`src/main.ts drawAwareness`). Enemy detection, incoming attack warnings, directional damage feedback and sound
+visualization are separate systems; an indicator is added only for a demonstrated readability, fairness or
+accessibility problem. The tile game keeps its ring until X1b (D8). The ring's history: docs/tasks/I2c.md "Answers".
+
+**The treatments** (`src/render/three/signals.ts`): every kind in one instanced draw in the signal scene, no depth test,
+composited after grading (Pass order, step 5). The radial coordinate is 1 at a mark's edge (a strip measures to its
+rectangle, a bracket to its square); from outside in: the dark keyline band, the coloured stroke (dashed or doubled by
+side), the light keyline band, then an area's pattern laid in metres and its progress fill, the dark underlay under it
+all; the icon from a code-made atlas (11 × 11 masks with a one-pixel dark outline, painted once at load, Q23.6) at the
+centre, turned to face the lens, or off the centre for the rings around the own Pokémon so nothing covers its feet.
+Widths are shares of the radius with a floor in pixels. The pulse is a share of the opacity on the kind's own period
+and never carries meaning alone (Q23.4(a)); the player's pulse choice turns it off.
+
+**The occlusion rules.** "Always visible" and "hidden by the world" marks draw over everything; the second takes its
+enemy's information-gate share (`render/gate.ts InfoGate.vis`), so it fades with the body over the gate's 0.1 s and is
+not packed at all at zero (`render/signalfill.ts`). The page applies the same gate to its DOM marks and effects: a hit on
+an enemy the eye does not see shows no sparks and no number, a number already shown leaves when its enemy goes out of
+sight, and a faint or an ability callout the eye does not see shows nothing (`Renderer.numsShown`, `hitFeedbackShown`).
+"Silhouette through cover" is the own Pokémon: its card is drawn alone in a pass of its own with ordinary depth and laid
+over the graded frame where the scene's depth is nearer (passes.ts). Where a prop dissolves in front of it (its screen
+door, or its near-lens dissolve) the scene still holds the prop's kept pixels, so a 4 × 4 block with 4 or more pixels
+that the scene does not hide counts as "seen through" and draws no silhouette (F125; this also ends F160's stipple with
+nothing in front). A one-pixel dark keyline rings the drawn silhouette. Atmosphere and dressing never hide a signal.
+
+**Team colours** (`src/rules/teamcolours.ts`; owner, answer 3): presets Standard (own `#8cf2ff` / white, hostile
+`#ff3838` / `#ff9a26`), red-green protanopia and deuteranopia (light blue against dark orange), blue-yellow tritanopia
+(light teal against crimson), and Custom (the player's two picks; the second colour is the pick lightened). Settings →
+Signals (`src/ui/signalsettings.ts`, shown in the 3D view only): the preset, the two pickers, a live preview in the five
+renderings, a warning when the pair fails the team check (the player may keep it), Reset colours, and Signal pulsing:
+Auto (follows the system's reduced-motion setting), On, Off. `loadSettings` drops an unknown preset or a bad pick to the
+default (`tests/settings.test.ts`). The neutral side keeps its own tone (`NEUTRAL`).
+
+**The lint** (class F, `scripts/lib/signallint.ts`, `npx tsx scripts/signallint.ts [--info] [--grounds]`, gated in
+`npm test` by `tests/signals.test.ts`): traits (each kind declares a shape, an icon and one occlusion rule; kinds differ
+by two or more static non-colour traits, the teams by two, meaningful variants by one); no imitation (an environment
+cue combines at most one reserved trait; G1b's station cue none); contrast (a keyline tone reaches **3:1** against the
+lightest, the darkest and the most saturated on-screen ground of every binding, colour, greyscale and three simulated
+deficiencies; Machado et al. 2009, severity 1); teams (every preset keeps own and hostile **ΔE ≥ 20** apart in all five).
+Measured 2026-12-02: every binding passes; the lowest keyline ratio is 5.12:1 (lava, protanopia); the presets' lowest
+team gap is 28.1 (protanopia preset, greyscale; standard 33.5). For information (`--info`): the standard fills reach
+only 1.21–1.45:1 on the worst ground, which is why the keyline carries contrast; the hero band (Q18.5 as superseded): the
+nearest surface to the standard hostile red is ΔE 11.6 (volcano, a berry top), to the own cyan ΔE 14.0 (chargestone,
+foliage).
+
+**The browser check** (`node tools/three-signal.mjs`): beside I2a's cards, one mark of every scene kind 5 m ahead
+(`?signalcheck`); each one's stroke reads its side's colour within ±6 in the plain run and that value within ±2 under a
+strong grade, night fog, bloom 2.5 and all at once, on both backends (20 of 20, 2026-12-02).
+
+**Cost** (`tools/s2perf.mjs`, 1920 × 1080, S2's crowd, GPU ms p50 / p95, this machine, 2026-12-02; `main` at
+`fe3eb86`):
+
+| Scene | `main`, WebGL 2 | I2c, WebGL 2 |
+|---|---|---|
+| crowd frozen | 1.21 / 1.43 | 1.15 / 1.62 |
+| crowd live, on the player | 2.00 / 2.78 | 1.65 / 2.60 |
+
+The first build put the silhouette's block test on every pixel: 2.21 / 2.52 frozen and 2.94 / 3.71 live on WebGL 2; the
+test now runs only on and next to the card. The rule (≤ 4.0 ms p95 on WebGL 2) holds. The sheet's results.json has the
+per-variant numbers on both backends (WebGPU listed, F123).
+
+**The sheet:** docs/looksheet/2026-12-02-signals (the owner picks; until then `SIGNAL_LOOK` and the presets ship as
+provisional, F171).
+
 ## Dev parameters
 
 With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend), `profile=lowpoly`, `tod=<hour>`,
@@ -545,6 +642,9 @@ With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 back
 `strata=<s>`, `bands=<n>`, `soft=<band edge softness, default 0.15>`, `key=<key share at the fixed hour>`,
 `amb=<ambient share at the fixed hour, apart from the key; absent: 1 − key>`,
 `grade=<lift>,<gamma>,<gain>,<saturation>`. Checks and benches: `signalcheck=1`, `bench3=backdrop:<n>,cards:<n>,strokes:<n>`.
+Signals (I2c): `sigkey=<keyline share>`, `sigunder=<underlay opacity>`, `sigpat=<a pattern>` (the hostile telegraph's
+area), `team=<preset>`, `sigkinds=1` (one mark of every scene kind, no pulse), `sigbg=rrggbb` (a flat ground behind
+the signals), `sigwall=wall|prop` (a slab between the lens and the Pokémon).
 With `?mesh=range` (G1b): `chamfer=<m>`, `irr=<0..1>`, `strokes=<per m²>` (the shape block, through the dev layer).
 With `?mesh=range` (G1c): `art=<binding>`, `shapes=<block|concept>`, `look=concept` (a preset), `wopacity=<0..1>` (the
 liquids' opacity), `worn=0` (no worn ground), `canopyshadow=0` ("The range's concept look" above).
@@ -556,7 +656,10 @@ liquids' opacity), `worn=0` (no worn ground), `canopyshadow=0` ("The range's con
   the game page with S2's 240-actor crowd frozen on its ring and the camera orbiting (`live=1` lets it walk), printing
   the scene's report.
 - `node tools/s2matrix.mjs <build>/index.html <out.jsonl> [groups]`: the matrix (both backends per line).
-- `node tools/three-signal.mjs <build>/index.html [--query …]`: the signal check.
+- `node tools/three-signal.mjs <build>/index.html [--query …]`: the signal check (I2a's cards and, since I2c, every
+  scene kind).
+- `npx tsx scripts/signallint.ts`: the signal lint (I2c); `npx tsx tools/signalsheet.ts`: the signal sheet's frames,
+  contact sheets and marks.
 - `npx tsx scripts/toplint.ts`: the top/side tone lint (Q23.3) over the look sheet's variants.
 - `npx tsx tools/looksheet.ts <build>/index.html <out>`: the look sheet's frames and marks (docs/looksheet).
 - `npx tsx scripts/trunktops.ts [seeds]`: the trunk tops a body can stand on, per map (docs/looksheet "Trunk").
@@ -777,3 +880,30 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
     clip space), and an enemy coming into view starts at its answer (no fade from nothing). Gate: `tests/gate.test.ts`.
 22. **(I2b) The actor tint's grid**: 1 m cells, 0.6 m over the top field, n·l = 1 toward each emitter. Alternative: the
     full lamp formula per actor per frame (up to 64 × 250 line tests a frame). Gate: `tests/actorlamps.test.ts`.
+23. **(I2c) The registry's shape**: one `Record` of kind declarations in `src/rules/signals.ts` (the owner's answer 4
+    asked for one typed registry), with the trait lists as closed `as const` arrays whose index is the shader's id, and
+    a separate `ENV_CUES` list for the lint. Alternative: per-renderer tables, rejected by the owner's answer.
+24. **(I2c) The thresholds**: the keyline's 3:1 is the brief's provisional WCAG 2.x non-text mark, kept; the team gap is
+    ΔE 20, the repo's camouflage line (`render/metrics.ts`, `rangelint` `camoE`), chosen against the measured standard
+    preset (33.5 in greyscale, its worst rendering) and the retuned deficiency presets (28.1 at worst). Alternatives:
+    ΔE 10 (passes a red against an orange in greyscale, too close) or 30 (fails the protanopia preset's greyscale).
+    Undone by a number in `SIGNAL_THRESHOLDS`; pinned by `tests/signals.test.ts`.
+25. **(I2c) The lint's grounds are every role and liquid a binding resolves**, top and four sides, lit and in full
+    shadow, open sky, before fog and vignette, after grading; a superset of what one map draws, so a binding passes for
+    any map that names it. Fog is left out because signals are read near the player, inside the fog's start.
+26. **(I2c) Icons**: a kind with a text or a silhouette shape is identified by its shape, so the lint requires an icon on
+    every other kind (or on every variant of it: the coat). The own marker's icon is its facing pip.
+27. **(I2c) The enemy's coat tint is an effect, not a signal**: it tells nothing about harm to the player, the player's
+    side or an objective (the brief's sorting test), and it is drawn on the body, so it hides with the body.
+28. **(I2c) The silhouette's own pass and the 4-of-16 "seen through" block** (F125): alternatives were a stencil bit
+    written by props (cannot tell a dissolving prop from a far one) and a per-pixel depth write by dissolving props (moves
+    the prop dissolve's look). 4 of 16 is the lowest count that a 50 % screen door always exceeds and a solid wall never
+    reaches; the block test runs only on and next to the card (measured cost above).
+29. **(I2c) Settings → Signals shows only in the 3D view**, so the page without `?render=three` is unchanged (the brief's
+    stop). The preset switch to Custom starts from the colours on screen.
+30. **(I2c) "Always visible" marks are not dimmed behind cover**: dimming would let dressing weaken a signal (Q23.4(c):
+    atmosphere and dressing never hide one); an objective seen through a cliff is the rule as recorded.
+31. **(I2c) A kill names no slot**: the page finds the fainted enemy's slot by its last position (a freed slot keeps it
+    until reused) to apply the gate to the fainting clip; ability callouts and hits use their event's slot.
+32. **(I2c) The signal check's marks** are drawn facing the lens 5 m ahead and read at a point on the stroke chosen per
+    side (a notched rim's tooth, a doubled stroke's outer half, a bracket's corner).

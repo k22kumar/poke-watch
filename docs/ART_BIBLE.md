@@ -122,6 +122,19 @@ Signals stay scarce:
 - Coat rings appear only under your own Pokémon; creatures show a coat as a tint.
 - The player always has a cyan ring and facing pip.
 
+**In the 3D view (task I2c; docs/RENDER3D.md "Signals (I2c)").** The rules above are the tile game's, until X1b. In the
+3D view the signals are one language, declared in `src/rules/signals.ts`:
+- Every signal has a two-tone keyline (a dark band outside its coloured stroke, a light one inside), a shape and an
+  icon of its own, and one occlusion rule. Ground warnings sit on a dark underlay. No signal relies on colour alone.
+- The side is in the stroke and the edge, not only the colour: yours smooth and solid, hostile notched and dashed,
+  the objective doubled. Colours are the player's team colours (Settings → Signals), white and cyan, red and orange by
+  default.
+- Signals are drawn after grading: no map's grade, fog or bloom changes them. Marks on an enemy the player's Pokémon
+  cannot see hide with its body; attack warnings and shots aimed at the player always show.
+- Environment colours are free, but an environment cue may borrow at most one reserved trait (the keyline, the
+  underlay, a signal pattern, a signal pulse, a signal icon, a team colour), and the station plates none.
+- No proximity ring: nothing points at an enemy because it is near.
+
 ## 9. UI
 
 - Boxes: cream `#f8f8f0` with a rounded double frame (white inner rule, slate `#3a4a62` outer, pale blue inset) — `--box-shadow` in `style.css`.

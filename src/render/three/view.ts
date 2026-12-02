@@ -4,8 +4,8 @@
 //
 // Dev URL parameters (docs/RENDER3D.md "Dev parameters"): backend, profile, tod (D12), shadow, perf, the dev
 // experiment layer of Q18.4a (ink, inkshare, bloom, bloomres, edge, facet, vgrad, strata, bands, soft, grade), lamps=0, signalcheck,
-// bench3, and sigwall=wall|prop (I2c: a slab between the lens and the Pokémon, a wall or a dissolving prop, for the
-// silhouette's frames).
+// bench3, sigwall=wall|prop (I2c: a slab between the lens and the Pokémon, a wall or a dissolving prop, for the
+// silhouette's frames) and sigbg=rrggbb (I2c: a flat ground colour behind the signals, the sheet's lint grounds).
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry,
   InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, AdditiveBlending, type NodeMaterial,
@@ -177,7 +177,8 @@ export const createThreeView: CreateThreeView = async (host) => {
     actorLamps = lampList.length ? new ActorLamps(built.field, lampList) : null;
     hour = hourFromParam(P0.get('tod'), S.time.hour);
     apply(lightAt(S.time, hour));
-    pipeline = buildPipeline(R, scene, signals, camera, S, G, { at: fogAt, colour: uFog } satisfies FogCurve, xrayScene, SIL);
+    const bg = /^[0-9a-f]{6}$/i.test(P0.get('sigbg') ?? '') ? hexToRgb('#' + P0.get('sigbg')) : null;
+    pipeline = buildPipeline(R, scene, signals, camera, S, G, { at: fogAt, colour: uFog } satisfies FogCurve, xrayScene, SIL, bg);
     map = ctx.world.map;
     T.world = performance.now() - t0;
     if (S.log.length) console.info('[three] style clamps:', S.log.join('; '));

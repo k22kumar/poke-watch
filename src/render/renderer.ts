@@ -271,7 +271,11 @@ export class Renderer {
       this.sig.push(k, undefined, at[0], at[1], at[2], R0, { face: 1 });
       // a point on the coloured stroke (render/three/signals.ts, the provisional widths): a bracket's corner; inside a
       // notched rim's tooth (0.05 rad: the rim at 0.989); a doubled stroke's outer half, clear of its seam; else the middle
-      const u = SIGNALS[k].shape === 'bracket' ? [0.9, 0.75] : SIGNALS[k].side === 'hostile' ? [0.9235 * Math.cos(0.05), 0.9235 * Math.sin(0.05)] : SIGNALS[k].side === 'neutral' ? [0.9555, 0] : [0.935, 0];
+      // the stroke band is [rim − keyline − stroke, rim − keyline] in the look in use (the sheet varies the keyline)
+      const L = this.signalStyle.look, mid = (rim: number) => rim - L.keyline - L.stroke / 2;
+      const notch = 1 - ((0.05 * 12) / (2 * Math.PI)) * 0.12, bracketRim = 1 - ((Math.atan2(0.75, 0.9) * 12) / (2 * Math.PI) % 1) * 0.12;
+      const u = SIGNALS[k].shape === 'bracket' ? [mid(bracketRim), 0.75] : SIGNALS[k].side === 'hostile' ? [mid(notch) * Math.cos(0.05), mid(notch) * Math.sin(0.05)]
+        : SIGNALS[k].side === 'neutral' ? [1 - L.keyline - L.stroke * 0.22, 0] : [mid(1), 0];
       this.checkPts.push({ kind: k, at: [0, 1, 2].map((a) => at[a] + right[a] * u[0] * R0 + up[a] * u[1] * R0) as [number, number, number] });
     });
   }
