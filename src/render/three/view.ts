@@ -20,6 +20,17 @@ import type { CreateThreeView, ThreeCamera, ThreeFrame, ThreeReport, ThreeSheet,
 import { devLayer } from '../world3d/devlayer';
 import { lightAt, type LightUniforms } from '../world3d/lighting';
 import { buildWorld, type WorldBuild } from '../world3d/mesh';
+import { GeoSink, type Variant } from '../world3d/builders';
+import { presentationParts } from '../world3d/present3d';
+import type { TopField } from '../world3d/topfield';
+
+/** a role's colour in a variant (G1b): a waiting station's surfaces desaturated and lifted toward a pale grey (the owner's
+ *  "restrained, desaturated colours", answer 2), strokes darker than the face they sit on; provisional */
+function variantColour(c: [number, number, number], v: Variant): [number, number, number] {
+  const l = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+  if (v === 'muted') return c.map((x) => (x + (l - x) * 0.8) * 0.85 + 0.12) as [number, number, number];
+  return c.map((x) => x * 0.62) as [number, number, number];
+}
 import { ActorLamps } from '../world3d/bake';
 import { createBackend, backendPick } from './backend';
 import { CardBatch, CreatureUniforms, creatureMaterial } from './billboard';
@@ -107,6 +118,8 @@ export const createThreeView: CreateThreeView = async (host) => {
   /** the actors' local-light tint (I2b), null on a map with no emitters */
   let actorLamps: ActorLamps | null = null;
   let worldMeshes: Mesh[] = [];
+  /** the builders' triangle counts for the last world build (G1b; the report) */
+  let builders: GeoSink | null = null, worldSource = '';
   const mats: NodeMaterial[] = [];
   const setWorld = (ctx: SimContext) => {
     const t0 = performance.now();
@@ -118,7 +131,16 @@ export const createThreeView: CreateThreeView = async (host) => {
     const stagings = w.model.markers.filter((m) => m.kind === 'staging').map((m) => [m.position[0], m.position[2]] as [number, number]);
     style = resolve(profile, w.artKey, { overlay: dev, stagings });
     const S = style;
-    built = buildWorld(w.model, { normalMode: (r) => S.roles[r].normal, creaseAngle: S.creaseAngle, lamps: P0.get('lamps') === '0' ? [] : w.lamps });
+    // G1b: a generated map is drawn through its presentation record (the builders' skins, dressing, tall grass and the
+    // station plates), front faces only (F148); an adapter map as its chunks, both sides, until X1b
+    const P = w.presentation, gen = !!P;
+    worldSource = w.model.meta.source;
+    builders = new GeoSink();
+    const GS = builders;
+    built = buildWorld(w.model, {
+      normalMode: (r) => S.roles[r].normal, creaseAngle: S.creaseAngle, lamps: P0.get('lamps') === '0' ? [] : w.lamps,
+      ...(P ? { skins: P.skins, parts: (f: TopField) => presentationParts(w.model, P, S.shape, f, GS) } : {}),
+    });
     const byRole = new Map<string, NodeMaterial>();
     const normalsNeeded = S.passes.some((id) => PASS_NEEDS[id].normals);
     for (const c of built.chunks) {
@@ -131,17 +153,23 @@ export const createThreeView: CreateThreeView = async (host) => {
       g.setAttribute('aDepth', new BufferAttribute(c.depth, 1));
       g.setIndex(new BufferAttribute(c.indices, 1));
       g.computeBoundingSphere();
-      const id = c.kind === 'liquid' ? `liquid:${c.liquid}` : c.role!;
+      const id = c.kind === 'liquid' ? `liquid:${c.liquid}` : `${c.role!}|${c.variant}|${c.layer === 'dressing' ? 'd' : ''}`;
       let mat = byRole.get(id);
       if (!mat) {
         if (c.kind === 'liquid') {
           const L = S.liquids[c.liquid!] ?? S.liquids.water;
           mat = liquidMaterial(hexToRgb(L.colour), L.emissive, S.liquid.opacity, S.liquid.ramp, W);
-        } else mat = worldMaterial(S.roles[c.role!], S.paint, W, normalsNeeded, LENS_PASSES.has(c.role!) ? LD : undefined);
+        } else {
+          const R0 = S.roles[c.role!], R = c.variant === 'base' ? R0 : { ...R0, base: variantColour(R0.base, c.variant) };
+          // props and dressing dissolve between the lens and the Pokémon (F97, D16)
+          const lens = LENS_PASSES.has(c.role!) || c.layer === 'dressing' ? LD : undefined;
+          mat = worldMaterial(R, S.paint, W, normalsNeeded, lens, gen);
+        }
         byRole.set(id, mat); mats.push(mat);
       }
       const mesh = new Mesh(g, mat);
-      mesh.castShadow = c.kind !== 'liquid'; mesh.receiveShadow = true;
+      // the world casts shadows; dressing and cues only receive them; the backdrop neither (Q17.8)
+      mesh.castShadow = c.kind !== 'liquid' && c.layer === 'world'; mesh.receiveShadow = c.layer !== 'backdrop';
       scene.add(mesh); worldMeshes.push(mesh);
     }
     CU.light.set(...S.actor);
@@ -348,6 +376,13 @@ export const createThreeView: CreateThreeView = async (host) => {
     frames: iv.length, frameMs: { p50: r2(q(iv, 0.5)), p95: r2(q(iv, 0.95)), p99: r2(q(iv, 0.99)) },
     cpuRenderMs: { p50: r2(q(cpu, 0.5)), p95: r2(q(cpu, 0.95)) }, gpuMs: gpu.length ? { p50: r2(q(gpu, 0.5)), p95: r2(q(gpu, 0.95)) } : null,
     calls: st.calls, triangles: st.tris, creaturesDrawn: drawn, world: built?.stats ?? null, bench: benchStats,
+    // G1b: the map's source and its presentation (generated maps): the builders' triangles, by layer, the shape block
+    mesh: built && builders?.used.size ? {
+      source: worldSource, front: true, builders: Object.fromEntries(builders.used), shape: style?.shape,
+      layers: built.chunks.reduce<Record<string, number>>((a, c) => ({ ...a, [c.layer]: (a[c.layer] ?? 0) + c.indices.length / 3 }), {}),
+      strokes: built.chunks.filter((c) => c.variant === 'stroke').reduce((n, c) => n + c.indices.length / 3, 0),
+      muted: built.chunks.filter((c) => c.variant === 'muted').reduce((n, c) => n + c.indices.length / 3, 0),
+    } : { source: worldSource, front: false },
     boot: Object.fromEntries(Object.entries(T).map(([k, v]) => [k, Math.round(v)])),
   });
 

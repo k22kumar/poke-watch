@@ -39,5 +39,8 @@ export const CANOPY = { gap: 0.05, width: 2.6, height: 2.2 };
 /** station plates (owner's answer 2): low, never cover (under the decoration limit, G1a answer 4) */
 export const PLATE = { radius: 1.1, thick: 0.05, glyph: 0.03, stroke: 0.08 };
 
+/** a halo emitter's lamp (Q17.8, Q18.9: baked into the lamp channel): colour (sRGB) and intensity; provisional */
+export const HALO = { colour: [1, 0.82, 0.55] as [number, number, number], intensity: 1.2 };
+
 /** tall grass (a concealment volume, Q15.4 `screen`): blades per m² and their width (m) */
 export const TALL_GRASS = { density: 7, width: 0.16 };

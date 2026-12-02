@@ -6,6 +6,7 @@ import type { WorldModel, Vec3 } from '../../world/model';
 import type { Presentation, StationCue } from '../../world/presentation';
 import { GeoSink, buildDressing, buildPlate, buildSkin, buildTallGrass, type BuildCtx, type Part } from './builders';
 import type { TopField } from './topfield';
+import { STATION_CUES, stationLabel } from '../../rules/stationcues';
 
 /** where an inactive station's plate stands: on its marker, or, for a station a walker cannot reach (a pool tier, a
  *  shelf, a pen) or one under a liquid, on the walkable ground just outside it toward the spawn */
@@ -33,6 +34,20 @@ export function cuePlaces(model: WorldModel, P: Presentation, field: TopField): 
     out.push({ cue: c, at: [x, y, z], facing: Math.hypot(fx, fz) > 1e-6 ? [fx, fz] : [0, -1] });
   }
   return out;
+}
+
+/** the inactive station whose plate is nearest (x, z) within `radius` m in plan (or inside its own space), or null: the
+ *  station message the page shows (owner's answer 2) */
+export function cueNear(places: CuePlace[], model: WorldModel, x: number, z: number, radius: number): { name: string; label: string; reason: string; cue: string } | null {
+  let best: CuePlace | null = null, bd = radius;
+  for (const p of places) {
+    const d = Math.hypot(p.at[0] - x, p.at[2] - z);
+    const sp = p.cue.ownsSpace ? model.spaces.find((s) => s.id === p.cue.space) : undefined;
+    const inside = !!sp && x > sp.footprint[0][0] && x < sp.footprint[2][0] && z > sp.footprint[0][1] && z < sp.footprint[2][1];
+    if (d < bd || (inside && !best)) { best = p; bd = Math.min(d, bd); }
+  }
+  if (!best) return null;
+  return { name: best.cue.name, label: stationLabel(best.cue.name), reason: STATION_CUES[best.cue.cue!].reason, cue: best.cue.cue! };
 }
 
 /** the spaces whose surfaces are muted: an inactive station's own space */

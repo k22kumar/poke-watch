@@ -25,6 +25,12 @@ export function devLayer(q: URLSearchParams): LookLayer | undefined {
     const [lift, gamma, gain, sat] = q.get('grade')!.split(',').map(Number);
     L.grade = { lift: [lift, lift, lift], gamma: [gamma, gamma, gamma], gain: [gain, gain, gain], saturation: sat };
   }
+  // the shape block (G1b's shape sheet): chamfer=<m>, irr=<0..1>, strokes=<per m²>
+  const shape: LookLayer['shape'] = {};
+  if (q.has('chamfer')) shape.chamfer = num('chamfer');
+  if (q.has('irr')) shape.irregularity = num('irr');
+  if (q.has('strokes')) shape.strokeDensity = num('strokes');
+  if (Object.keys(shape).length) L.shape = shape;
   if (q.has('key')) L.keyShare = num('key');
   if (q.has('amb')) L.ambientShare = num('amb');
   return Object.keys(L).length ? L : undefined;

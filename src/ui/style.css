@@ -177,6 +177,11 @@ input[type=text]:focus-visible { box-shadow: 0 0 0 2px var(--frame), 0 0 0 5px v
 #banner { position: absolute; top: 18%; left: 50%; transform: translate(-50%, 0) scale(.94); min-width: 280px; max-width: min(620px, 72vw); text-align: center; font-size: clamp(18px, 2.2vw, 24px); font-weight: 700; color: var(--ink); background: var(--paper); border-radius: 9px; box-shadow: var(--box); padding: 7px 18px 9px; pointer-events: none; opacity: 0; transition: opacity .2s, transform .2s; }
 #banner.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
 #banner small { display: block; font-size: 14px; color: var(--ink-soft); margin-top: 2px; }
+/* station message (G1b): a waiting station's name and why it is inactive, while the player is near it; subtle, top centre */
+#stationcue { position: absolute; top: 9%; left: 50%; transform: translate(-50%, -6px); max-width: min(520px, 80vw); text-align: center; color: #f4f2ea; background: rgba(28, 30, 40, .72); border-radius: 7px; padding: 5px 14px 6px; pointer-events: none; opacity: 0; transition: opacity .25s, transform .25s; font-size: 15px; }
+#stationcue.show { opacity: 1; transform: translate(-50%, 0); }
+#stationcue b { display: block; font-weight: 700; letter-spacing: .02em; }
+#stationcue small { display: block; font-size: 13px; opacity: .85; margin-top: 1px; }
 /* region plaque: adventure-style area sign (dark outline, themed border, light panel) */
 #plaque { position: absolute; top: 66px; right: 12px; transform: translateY(-160%); padding: 6px 24px 7px; font-size: 18px; font-weight: 700; border-radius: 7px; pointer-events: none; z-index: 2; white-space: nowrap; color: #2c3444;
   /* hidden whenever it is not shown: the translate alone left an empty plaque (title, hero pick) on screen */

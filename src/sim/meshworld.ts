@@ -123,6 +123,26 @@ export class MeshWorld implements WorldQuery {
   }
   private get P(): PhysicsWorld { return this.physics.worldFor(this); }
 
+  // ---- the page's reads (task G1b, ROADMAP F147): what the page renderer and the HUD read off a tile World (the run's
+  // ctx.world), answered on the mesh. No sim system calls them (the sim reads worldOf: tests/worldseam.test.ts); they
+  // never change the run. The tile-only reads answer inert: no surface states, no prop overlay, no habitat
+  get map(): ArenaMap { return this.tiles.map; }
+  get biome(): BiomeDef { return this.tiles.biome; }
+  get half(): number { return this.tiles.half; }
+  get hazards(): boolean { return this.tiles.hazards; }
+  get cells(): CellField { return this.tiles.cells; }
+  readonly propField = null;
+  readonly hab = null;
+  /** the surface under (x, z): from `ref` (feet, a shot) down when given, else the highest one */
+  height(x: number, z: number, ref?: number): number { return this.surfaceAt(x, ref === undefined ? GROUND : ref, z); }
+  /** the support under feet at `ref`, or −Infinity (World.support) */
+  support(x: number, z: number, ref?: number): number { return this.supportAt(x, ref === undefined ? GROUND : ref, z); }
+  /** inside a concealment volume's plan (the tall grass: the page draws the sprite in it, as on the tile range) */
+  inTallGrass(x: number, z: number): boolean {
+    for (const v of this.model.volumes) if (v.kind === 'concealment' && x >= v.box.min[0] && x < v.box.max[0] && z >= v.box.min[2] && z < v.box.max[2]) return true;
+    return false;
+  }
+
   /** the liquid volume over (x, z), or null */
   liquidVolumeAt(x: number, z: number): WorldModel['volumes'][number] | null {
     for (const v of this.liquids) if (x >= v.box.min[0] && x < v.box.max[0] && z >= v.box.min[2] && z < v.box.max[2]) return v;
