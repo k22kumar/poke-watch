@@ -412,9 +412,9 @@ scripts/rangelint.ts`), on the range at 11:00:
 | Lint | Rule | Result (2026-12-01) |
 |---|---|---|
 | tops against sides | every exposed top/side pair drawn, muted ones too: ΔL\* ≥ 12 (mark 1); `toplint.ts --range` | pass; the lowest is trunk on trunk, 12.8 |
-| affordance groups | walkable, blocking, soil, the concealment screens, the station cue and water: no two camouflaged (ΔL\* < 12 and ΔE < 20) | pass but the known pair walkable / soil (ΔE 7.8: the meadow binding's soil against its path and floor, F151); `hazard` is not drawn on the range |
+| affordance groups | walkable, blocking, soil, the concealment screens, the station cue and water: no two camouflaged (ΔL\* < 12 and ΔE < 20) | pass but the known pair walkable / soil (ΔE 7.8: the meadow binding's soil against its path and floor, F151); `hazard` and the `climbable` cue are not drawn on the range (F155) |
 | roster camouflage | the range's targets and the featured heroes against every role they stand before: under half of a sprite's opaque pixels camouflaged (provisional) | pass; the worst is Snorlax against rock sides, 29 % |
-| phantom cover | rays aimed into each piece's shrunk proxy hit its drawn mesh within its tolerance of the proxy; ramps against their slope; grates not compared (drawn open by kind) | pass, 157 pieces, at every shape variant |
+| phantom cover | rays aimed into each piece's shrunk proxy hit its drawn mesh within its tolerance of the proxy; ramps against their slope; grates not compared (drawn open by kind) | pass, 153 pieces, at every shape variant |
 | phantom concealment | a body the drawn world hides (4 of 5 points) is one the sim's sight is blocked from (a sight-blocking collider or a concealment volume), outside a 0.1 m band; dressing covers no point; a grate's bars and posts (at most a fifth of its face) never hide a body | pass: 12,252 lens and body pairs, 0 phantom, 20 in the band, 0 covered by dressing |
 
 **The numbers** (the reference machine, 2026-12-01):
@@ -422,10 +422,10 @@ scripts/rangelint.ts`), on the range at 11:00:
 - Frame, `tools/s2perf.mjs` with S2's 240-actor crowd, 1920 × 1080: GPU p95 **1.41 ms** on the WebGL 2 backend, **1.84
   ms** on WebGPU (budget 4.0); CPU render p95 0.7 ms; 56 draw calls, about 43,600 triangles with the crowd.
 - Triangles by layer: world 4,535 (budget 150,000), dressing 18,124 (250,000), backdrop 8,660 (150,000), cues 4,516,
-  strokes 0 shipped (56,544 at 1.5 per m², budget 120,000).
+  strokes 0 shipped (52,076 at 1.5 per m², budget 120,000).
 - Load in Chrome: field 3.7 ms, builders and normals 26 ms, bakes 64 ms; the world build 168 ms in all. In Node
   (`npx tsx scripts/rangebuild.ts`): 157 ms.
-- Bytes: `dist/index.html` 2,132,149 → 2,144,097 B (+11,948); the side file 894,948 → 914,401 B (+19,453).
+- Bytes: `dist/index.html` 2,132,149 → 2,144,097 B (+11,948); the side file 894,948 → 914,807 B (+19,859).
 
 **The shape sheet**: docs/looksheet/2026-12-01-shape (four variants, all passing their marks; b-neutral ships,
 provisional). **The station set**: docs/looksheet/2026-12-01-stations.

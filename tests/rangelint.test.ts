@@ -17,6 +17,7 @@ test('range lint: the affordance groups the range draws read apart, the known pa
   const r = affordance(C);
   assert.deepEqual(r.rows.filter((x) => !x.pass).map((x) => `${x.a}|${x.b}`), AFFORDANCE_KNOWN, 'the failing pairs are exactly the known ones');
   assert.ok(r.rows.some((x) => x.a === 'walkable' && x.b === 'station cue' && x.pass), 'the station plate reads apart from the ground');
+  assert.deepEqual(r.notDrawn, ['hazard', 'climbable'], 'the groups the range does not draw yet (ROADMAP F155)');
 });
 
 test('range lint: no range target or featured hero is camouflaged against a role it can stand before', () => {

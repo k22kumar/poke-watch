@@ -677,11 +677,15 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   is dressing above everything's clear height, and the phantom-concealment lint samples lenses up to 1.6 m over the
   ground. A large body's raised lens looking down, or a flyer, can look over a canopy at a body under it. The only tree on
   the range stands at the breakables station, off the practice route.
-- **F155. The `hazard` affordance group is not drawn on the range** [I4]: no surface takes the `hazard` role (the timed
-  hazard is a volume), so the lint cannot check that it reads apart; I4 draws its hazards.
+- **F155. The `hazard` group and the `climbable` cue are not drawn on the range** [I4; the climb task, after X1c]: no
+  surface takes the `hazard` role (the timed hazard is a volume), and no surface carries a climbable cue (the climbing
+  wall waits for climb), so the affordance lint lists both as not drawn and cannot check that they read apart. I4 draws
+  its hazards; the climb task its cue.
 - **F156. The shape block's values are provisional** [owner, before X1a]: chamfer 0.05 m, irregularity 0.5, no strokes
   (docs/looksheet/2026-12-01-shape, b-neutral). The owner picks; the owner's offered asset sheet would steer the next
-  round. Also provisional: the plate, glyph and blossom colours and the muted variant (docs/RENDER3D.md "Look values").
+  round. Also provisional: the plate, glyph and blossom colours and the muted variant (docs/RENDER3D.md "Look values"). For
+  I2c: the station plate already uses a hatched rim (three raised ticks per edge), so the signal patterns should not
+  take it.
 
 ### Found in G1a (2026-11-28)
 

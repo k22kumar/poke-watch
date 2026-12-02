@@ -332,12 +332,12 @@ has a measured criterion.
 - **Frame** (`tools/s2perf.mjs`, S2's 240-actor crowd, 1920 × 1080, the reference machine): GPU p95 1.41 ms on the WebGL 2
   backend, 1.84 ms on WebGPU (budget 4.0 ms); CPU render p95 0.7 ms; 56 draw calls.
 - **Triangles by layer:** world 4,535, dressing 18,124, backdrop 8,660 (budget 150,000), cues 4,516; strokes 0 as shipped
-  (56,544 at 1.5 per m²: budget 120,000). By builder (as shipped): kit-box 2,719, kit-stairs 88, kit-ramp 8, facet-rock
+  (52,076 at 1.5 per m²: budget 120,000). By builder (as shipped): kit-box 2,719, kit-stairs 88, kit-ramp 8, facet-rock
   198, facet-wood 52, tree 174, rail 512, tuft 17,300, backdrop-tree 8,660, tall-grass 672, station-plate 4,516.
 - **Load** (Chrome, WebGPU): the top field 3.7 ms, the builders and normals 26 ms, the bakes 64 ms; the world build
   168 ms. In Node, 157 ms.
-- **Bytes:** `dist/index.html` 2,132,149 → 2,144,097 B (+11,948); the side file 894,948 → 914,401 B (+19,453).
+- **Bytes:** `dist/index.html` 2,132,149 → 2,144,097 B (+11,948); the side file 894,948 → 914,807 B (+19,859).
 - **The lints:** mark 1 lowest 12.8 (trunk on trunk); the affordance groups pass but the known pair (F151); camouflage
-  worst 29 %; phantom cover 157 pieces pass at every shape variant; phantom concealment 12,252 pairs, 0 phantom, 20 in the
+  worst 29 %; phantom cover 153 pieces pass at every shape variant; phantom concealment 12,252 pairs, 0 phantom, 20 in the
   band, 0 covered by dressing.
 - **Emitters:** none on the range; the overlap bound holds (F105).

@@ -118,6 +118,8 @@ export const AFFORDANCE: Record<string, { roles: StyleRole[]; face: 'top' | 'sid
   soil: { roles: ['soil'], face: 'top' },
   hazard: { roles: ['hazard'], face: 'top' },
   concealment: { roles: ['grass'], face: 'side' },
+  // Q16.7(b)'s climbable cue: no surface draws it yet (the range's climbing wall waits for climb; ROADMAP F155)
+  climbable: { roles: [], face: 'side' },
   'station cue': { roles: ['plate'], face: 'top' },
 };
 
