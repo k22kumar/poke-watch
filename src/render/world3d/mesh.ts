@@ -145,6 +145,10 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
   const liquids = base.filter((c) => c.material === 'liquid');
   const faceN: Float32Array[] = [];
   const corners = new Map<string, number[]>(); // position → [chunk, face, corner angle, …] triples
+  const modeOf = (c: StyledChunk): NormalMode => { const role = c.role ?? 'ground'; return (MODEL_ROLES as readonly string[]).includes(c.from ?? role) ? o.normalMode(c.from ?? (role as MaterialRole)) : 'flat'; };
+  // the corner table is read only by the crease and smooth modes: a map whose every role is flat (the shipped profile)
+  // does not build it (G1c: the concept look draws about three times the triangles; the result is the same either way)
+  const needCorners = terrain.some((c) => modeOf(c) !== 'flat');
   terrain.forEach((c, ci) => {
     const P = c.positions, I = c.indices, F = new Float32Array(I.length);
     for (let t = 0; t < I.length; t += 3) {
@@ -152,7 +156,7 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
       const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
       const vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2];
       F[t] = uy * vz - uz * vy; F[t + 1] = uz * vx - ux * vz; F[t + 2] = ux * vy - uy * vx;
-      for (let k = 0; k < 3; k++) {
+      if (needCorners) for (let k = 0; k < 3; k++) {
         const v = I[t + k] * 3, p = I[t + ((k + 1) % 3)] * 3, q = I[t + ((k + 2) % 3)] * 3, kk = key(P[v], P[v + 1], P[v + 2]);
         const ax = P[p] - P[v], ay = P[p + 1] - P[v + 1], az = P[p + 2] - P[v + 2], bx = P[q] - P[v], by = P[q + 1] - P[v + 1], bz = P[q + 2] - P[v + 2];
         const la = Math.hypot(ax, ay, az), lb = Math.hypot(bx, by, bz);
@@ -166,11 +170,12 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
   });
 
   const chunks: BuiltChunk[] = [];
+  const SKY_REACH = 15.3, fx0 = field.x0 - SKY_REACH, fz0 = field.z0 - SKY_REACH, fx1 = field.x0 + field.nx * field.cell + SKY_REACH, fz1 = field.z0 + field.nz * field.cell + SKY_REACH;
   let triangles = 0, vertices = 0, inputVertices = 0, maxOverlap = 0;
   const t2 = now();
   let bakeMs = 0;
   terrain.forEach((c, ci) => {
-    const role = c.role ?? 'ground', mode = (MODEL_ROLES as readonly string[]).includes(c.from ?? role) ? o.normalMode(c.from ?? (role as MaterialRole)) : 'flat';
+    const role = c.role ?? 'ground', mode = modeOf(c);
     const P = c.positions, I = c.indices, F = faceN[ci];
     inputVertices += P.length / 3;
     const pos: number[] = [], nrm: number[] = [], idx: number[] = [];
@@ -211,7 +216,9 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
     const sky = new Float32Array(n), lamp = new Float32Array(n * 3), facet = new Float32Array(n), depth = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], nx = nrm[i * 3], ny = nrm[i * 3 + 1], nz = nrm[i * 3 + 2];
-      sky[i] = skyVisibility(field, x, y, z, nx, ny, nz);
+      // past the field's edge by more than the horizon search reaches, nothing rises over a point: open sky, exactly
+      // what the search returns there (G1c: the backdrop's vertices)
+      sky[i] = x < fx0 || x > fx1 || z < fz0 || z > fz1 ? 1 : skyVisibility(field, x, y, z, nx, ny, nz);
       facet[i] = planeTone(nx, ny, nz, nx * x + ny * y + nz * z);
       // the column behind a steep face is the solid it belongs to
       const hl = Math.hypot(nx, nz), top = hl > 0.5 ? field.at(x - (nx / hl) * 0.26, z - (nz / hl) * 0.26) : y;

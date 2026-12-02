@@ -1,0 +1,309 @@
+[
+ {
+  "id": "a-today",
+  "query": "",
+  "mesh": {
+   "source": "authored:range",
+   "front": true,
+   "builders": {
+    "kit-box": 2719,
+    "kit-stairs": 88,
+    "kit-ramp": 8,
+    "facet-rock": 198,
+    "facet-wood": 52,
+    "tree": 174,
+    "rail": 512,
+    "tuft": 17300,
+    "backdrop-tree": 8660,
+    "tall-grass": 672,
+    "station-plate": 4516
+   },
+   "shape": {
+    "language": "block",
+    "creaseAngle": 30,
+    "chamfer": 0.05,
+    "irregularity": 0.5,
+    "minThickness": 0.1,
+    "strokeDensity": 0
+   },
+   "language": "block",
+   "casters": 0,
+   "materials": 25,
+   "layers": {
+    "world": 4535,
+    "dressing": 18124,
+    "backdrop": 8660,
+    "cue": 4516
+   },
+   "strokes": 0,
+   "muted": 136
+  },
+  "world": {
+   "triangles": 35835,
+   "vertices": 78639,
+   "inputVertices": 73609,
+   "ms": {
+    "field": 3.4000000059604645,
+    "normals": 21.30000001192093,
+    "bake": 57.79999998211861
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "calls": 44,
+  "triangles": 40709,
+  "boot": {
+   "start": 184,
+   "renderer": 187,
+   "world": 107,
+   "firstRender": 985
+  },
+  "logs": []
+ },
+ {
+  "id": "b-colour",
+  "query": "art=basin",
+  "mesh": {
+   "source": "authored:range",
+   "front": true,
+   "builders": {
+    "kit-box": 2719,
+    "kit-stairs": 88,
+    "kit-ramp": 8,
+    "facet-rock": 198,
+    "facet-wood": 52,
+    "tree": 174,
+    "rail": 512,
+    "tuft": 17300,
+    "backdrop-tree": 8660,
+    "tall-grass": 672,
+    "station-plate": 4516
+   },
+   "shape": {
+    "language": "block",
+    "creaseAngle": 30,
+    "chamfer": 0.05,
+    "irregularity": 0.5,
+    "minThickness": 0.1,
+    "strokeDensity": 0
+   },
+   "language": "block",
+   "casters": 0,
+   "materials": 25,
+   "layers": {
+    "world": 4535,
+    "dressing": 18124,
+    "backdrop": 8660,
+    "cue": 4516
+   },
+   "strokes": 0,
+   "muted": 136
+  },
+  "world": {
+   "triangles": 35835,
+   "vertices": 78639,
+   "inputVertices": 73609,
+   "ms": {
+    "field": 3.5,
+    "normals": 23.199999928474426,
+    "bake": 59.10000005364418
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "calls": 44,
+  "triangles": 40709,
+  "boot": {
+   "start": 181,
+   "renderer": 184,
+   "world": 110,
+   "firstRender": 829
+  },
+  "logs": []
+ },
+ {
+  "id": "c-shape",
+  "query": "shapes=concept&irr=1&strokes=0.55",
+  "mesh": {
+   "source": "authored:range",
+   "front": true,
+   "builders": {
+    "stone-kit": 31717,
+    "kit-stairs": 88,
+    "kit-ramp": 8,
+    "formation": 340,
+    "bark-wood": 180,
+    "leaf-tree": 389,
+    "rail": 512,
+    "daisies": 2655,
+    "grass-tuft": 2122,
+    "leaf-clump": 5592,
+    "pebbles": 6392,
+    "fern": 1194,
+    "worn-patch": 342,
+    "nest": 372,
+    "stone-ring": 483,
+    "shore-foam": 414,
+    "ripple": 146,
+    "basin-floor": 216,
+    "cliff": 4462,
+    "forest-tree": 31800,
+    "bamboo": 728,
+    "berry-tree": 874,
+    "great-tree": 440,
+    "waterfall": 342,
+    "far-peak": 70,
+    "cloud": 828,
+    "ruin-pillar": 90,
+    "ruin-arch": 120,
+    "tall-grass": 672,
+    "station-plate": 4516
+   },
+   "shape": {
+    "language": "concept",
+    "creaseAngle": 30,
+    "chamfer": 0.05,
+    "irregularity": 1,
+    "minThickness": 0.1,
+    "strokeDensity": 0.55
+   },
+   "language": "concept",
+   "casters": 324,
+   "materials": 40,
+   "layers": {
+    "world": 34994,
+    "dressing": 19806,
+    "backdrop": 39724,
+    "cue": 4516
+   },
+   "strokes": 214,
+   "muted": 1026
+  },
+  "world": {
+   "triangles": 99040,
+   "vertices": 197712,
+   "inputVertices": 186520,
+   "ms": {
+    "field": 3.300000011920929,
+    "normals": 61.499999940395355,
+    "bake": 112.60000005364418
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "calls": 62,
+  "triangles": 129613,
+  "boot": {
+   "start": 176,
+   "renderer": 180,
+   "world": 246,
+   "firstRender": 981
+  },
+  "logs": []
+ },
+ {
+  "id": "d-concept",
+  "query": "look=concept",
+  "mesh": {
+   "source": "authored:range",
+   "front": true,
+   "builders": {
+    "stone-kit": 31790,
+    "kit-stairs": 88,
+    "kit-ramp": 8,
+    "formation": 340,
+    "bark-wood": 180,
+    "leaf-tree": 389,
+    "rail": 512,
+    "daisies": 2655,
+    "grass-tuft": 2122,
+    "leaf-clump": 5592,
+    "pebbles": 6392,
+    "fern": 1194,
+    "worn-patch": 342,
+    "nest": 372,
+    "stone-ring": 483,
+    "shore-foam": 414,
+    "ripple": 146,
+    "basin-floor": 216,
+    "cliff": 4462,
+    "forest-tree": 31800,
+    "bamboo": 728,
+    "berry-tree": 874,
+    "great-tree": 440,
+    "waterfall": 342,
+    "far-peak": 70,
+    "cloud": 828,
+    "ruin-pillar": 90,
+    "ruin-arch": 120,
+    "tall-grass": 672,
+    "station-plate": 4516
+   },
+   "shape": {
+    "language": "concept",
+    "creaseAngle": 30,
+    "chamfer": 0.05,
+    "irregularity": 1,
+    "minThickness": 0.1,
+    "strokeDensity": 0.55
+   },
+   "language": "concept",
+   "casters": 324,
+   "materials": 41,
+   "layers": {
+    "world": 35067,
+    "dressing": 19806,
+    "backdrop": 39724,
+    "cue": 4516
+   },
+   "strokes": 214,
+   "muted": 1099
+  },
+  "world": {
+   "triangles": 99113,
+   "vertices": 197844,
+   "inputVertices": 186725,
+   "ms": {
+    "field": 3.5,
+    "normals": 58.30000001192093,
+    "bake": 111.30000001192093
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "calls": 53,
+  "triangles": 127763,
+  "boot": {
+   "start": 178,
+   "renderer": 180,
+   "world": 242,
+   "firstRender": 962
+  },
+  "logs": []
+ },
+ {
+  "id": "d-concept-no-ink",
+  "query": "look=concept&ink=0",
+  "logs": []
+ },
+ {
+  "id": "d-concept-art-water",
+  "query": "look=concept&wopacity=0.62",
+  "logs": []
+ },
+ {
+  "id": "d-concept-no-worn",
+  "query": "look=concept&worn=0",
+  "logs": []
+ },
+ {
+  "id": "d-concept-key-072",
+  "query": "look=concept&key=0.72",
+  "logs": []
+ },
+ {
+  "id": "d-concept-no-canopy-shadow",
+  "query": "look=concept&canopyshadow=0",
+  "logs": []
+ }
+]

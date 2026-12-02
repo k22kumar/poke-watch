@@ -171,9 +171,12 @@ export function formationFaces(P: ConvexPiece, key: string, irr: number): { main
   for (const [a, b] of pairs) if (rnd() < 0.7) go(jitter(rnd, [a[0] + b[0], 1.1 + 0.5 * rnd(), a[2] + b[2]], 0.25), span(ROCK.topCorner, rnd()));
   // an undercut foot on some sides
   dirs.forEach((d, i) => { if (i !== sh && rnd() < ROCK.foot.chance) go(jitter(rnd, [d[0], -span(ROCK.foot.down, rnd()), d[2]], 0.15), span(ROCK.foot.depth, rnd())); });
-  // the top plane's tilt
-  const az = rnd() * Math.PI * 2;
-  go([Math.cos(az) * ROCK.topTilt, 1, Math.sin(az) * ROCK.topTilt], 0.25 + 0.6 * rnd());
+  // the top plane's tilt: it drops a share q of the envelope's depth across the piece, toward a bearing of its own. A
+  // plane moved in by q and no steeper than q × depth ÷ width lies under the whole of the outer hull's top, so no level
+  // strip of that top is left
+  const az = rnd() * Math.PI * 2, h: V3 = [Math.cos(az), 0, Math.sin(az)], q = k * span(ROCK.topTilt, rnd());
+  const across = reach(outer, h) + reach(outer, neg(h)), slope = (0.98 * q * (reach(outer, UP) - reach(inner, UP))) / Math.max(across, 1e-6);
+  if (q > 0) F = cutBetween(F, [h[0] * slope, 1, h[2] * slope], outer, inner, q);
 
   let shoulder: Face[] | null = null;
   if (sh >= 0 && k > 0.3) {

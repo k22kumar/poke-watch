@@ -432,6 +432,94 @@ scripts/rangelint.ts`), on the range at 11:00:
 **The shape sheet**: docs/looksheet/2026-12-01-shape (four variants, all passing their marks; b-neutral ships,
 provisional). **The station set**: docs/looksheet/2026-12-01-stations.
 
+## The range's concept look (G1c)
+
+The owner's concept art (docs/reference/range-concept) as the range's style reference, on today's layout and collision
+(ROADMAP D25, workstream 1). It is reached by dev parameters and changes nothing a player gets without them: the range
+still names `meadow`, the shape language defaults to `block`, and the page with no variant parameter draws the same
+frames as before (checked byte for byte: the page with every flag off, the tile `render=three` page, `?mesh=range`).
+The criteria are docs/looksheet/2026-12-02-concept/STYLE_NOTES.md; the sheet, its marks and its numbers are that
+folder's README. The owner picks from the sheet (ROADMAP F156).
+
+**Two switches, one preset.**
+
+| Parameter | What it does |
+|---|---|
+| `art=<key>` | draws a generated map on another binding. `basin` is the concept look's |
+| `shapes=concept` | the `concept` shape language: its builders and its dressing set (`shapes=block` is today's) |
+| `look=concept` | stands for `art=basin&shapes=concept&irr=1&strokes=0.55` (`LOOK_PRESETS`, src/rules/styles/looks.ts); a key the address gives wins |
+
+**The `basin` binding** (src/rules/styles/bindings.ts `DESIGNED_BINDINGS`). A designed binding stands beside the
+transcribed ones (`BIOME_BINDINGS` holds one per old art key). Every colour is the tone a lit, open top shows in the
+art. What it sets beyond colours:
+
+- **Shadow tints** (src/rules/styles/looks.ts `BINDING_LOOKS`: a look layer between the binding and a map's look):
+  stone turns violet in shadow, plants a deep green, earth and wood stay warm. No shadow is grey.
+- **A side fill that leans** (`ambientLean`, read by `keysFor`): a side facing the key light's bearing takes 1.24 of
+  the side fill, one facing away 0.76, the two across it 1.1 and 0.9. Facets at different bearings take different
+  tones. The up colour is untouched, so an open top still shows its base colour.
+- **Water:** a shallow colour and the depth at which it reaches the deep colour (`LiquidLook.shallow`). The world build
+  bakes each liquid vertex's depth from the model's liquid volumes; a binding with no shallow colour never reads it.
+- **Top treatments** (`topTreatment`, WORLDGEN3D Q23.3: "chosen per biome and role, from a closed list that includes
+  `none`"): `moss` on `rock` and `cliff`. On `meadow` no green clears mark 1 against its pale rock, so it chooses none.
+- **Sky and haze:** a clear blue sky; far things fade to the horizon's blue (fog from 70 m to 240 m, amount 0.5).
+
+The owner's values are untouched on it: 11:00, key share 0.65, facet tone ±0.06 by orientation, the paint set, the ink,
+the liquids' opacity 0.78.
+
+**The `concept` shape language** (`ShapeBlock.language`; numbers in src/rules/styles/concept.ts; builders in
+src/render/world3d/concept.ts and conceptdress.ts; ids in `CONCEPT_BUILDERS`, a second list beside G1b's until the
+pick). Every rule of G1b's builders holds, by construction:
+
+| Builder | Skins or instances | What it draws |
+|---|---|---|
+| `formation` | rock, boulder | a formation from a list of convex pieces (`ConvexPiece`, solid.ts; today one proxy box each): upright corners cut, sides that lean and turn so no two are parallel, bevels on three or four sides, top corners, an undercut foot, a top tilted as far as the envelope lets it (about 2°), and a stepped shoulder cut out of the outer hull. Every cut lies between the proxy grown and shrunk by the tolerance |
+| `stone-kit` | floors, walls, roofs, blocks, cheeks | each stretch of a side that shows is a row of stone blocks in one to three bands, each block's front turned and leaned within the kit tolerance; a `ground` top hangs a lip of pointed lobes over it, a stone top a moss lip where the binding chooses moss. A stretch that does not show is drawn as it collides. The top keeps the collider's height |
+| `bark-wood` | stump, log | bark facets round the axis, a root flare cut out of the outer hull, ring strokes on cut ends |
+| `leaf-tree` | tree | the same trunk, and a canopy of layered leaf pads above everything's clear height; the canopy casts a shadow (`?canopyshadow=0` turns it off) |
+| `leaf-clump`, `grass-tuft`, `daisies`, `fern`, `pebbles`, `nest`, `stone-ring` | dressing in reach | low forms, never taller than their instance |
+| `worn-patch`, `shore-foam`, `ripple` | dressing in reach | flat on the surface under them, drawn with a depth offset |
+| `basin-floor` | one instance | the ground past the play edge at the bounds' floor, with a stream |
+| `cliff`, `forest-tree`, `bamboo`, `berry-tree`, `great-tree`, `waterfall`, `far-peak`, `cloud`, `ruin-pillar`, `ruin-arch` | the backdrop | beyond the camera keep-out, no shadows |
+
+The ramp, the stair flight, the rail, the tall grass and the station plate are G1b's in both languages.
+
+- **Wear marks** (cracks and claw marks, as strokes on their face) follow a wear field (`WEAR`, `wearAt`): 1 at a
+  target, 0 at 9 m. The shape block's stroke density is the ceiling (0.55 on the sheet). On the range the marks stand
+  on the four cover rocks and nowhere else.
+- **Variants and layers.** `decal`: a role's own colour drawn on the face under it with a depth offset (a moss cap,
+  worn ground, foam). A part marked `cast` casts shadows outside the world layer (the canopy). Worn ground, foam, caps
+  and the far ground are in the world layer, because the dressing layer dissolves near the lens (F97).
+- **Dressing** (src/world/gen/dressconcept.ts, on the `dress` stream): plants gather at the foot of rocks and ledges
+  and along shores; the open ground carries few. Worn ground lies round the wear field's sources and in chains from
+  the spawn toward them, clear of every keep-out. **Beside a drop the limit is lower:** within 5 m of a lower standable
+  surface (a liquid, a pit) a plant is at most the decoration limit less the drop, eased back to the whole limit at
+  5 m. The concealment lint found the reason: a plant on a bank covered the low points of a body in the water from an
+  eye on the bank (ROADMAP F161).
+- **Beyond the play edge.** The ground lies at the bounds' floor (5 m under the field), so the edge stays today's
+  ledge. Cliffs in two rows stand at least 9.8 m beyond it. The waterfall stands on the west cliffs, whose faces look
+  toward the key light at 11:00. Its splash is solid shapes, as the art draws it: no `mist` emitter is written (F152).
+
+**Lints.** `scripts/lib/rangelint.ts` takes the sheet's variants (`CONCEPT_VARIANTS`; `npx tsx scripts/rangelint.ts
+--variant d-concept`, `npx tsx scripts/toplint.ts --range --variant d-concept`). Mark 1 adds the top treatments' pairs
+(a top over its own lip, moss over stone, a log's cut end). `worn` joins the walkable group. On a binding other than
+the map's own no affordance pair is exempt. `tests/conceptlook.test.ts` gates the variants and the builders' rules.
+
+**The numbers** (the reference machine, 2026-12-02; `d-concept` against today's look):
+
+- Frame, `tools/s2perf.mjs` with S2's 240-actor crowd, GPU p95: **1.66 ms** on WebGL 2 and 2.04 ms on WebGPU at 1920 ×
+  1080 (today 1.49 and 1.86); 2.35 ms and 3.57 ms at 2560 × 1440 (today 2.38 and 3.25). Budget 4.0 ms. 76 draw calls
+  (today 56), about 135,100 triangles with the crowd (today 43,600).
+- Triangles by layer: world 35,067 (budget 150,000), dressing 19,806 (250,000; 578 instances of 6,000), backdrop
+  39,724 (150,000), cues 4,516, strokes 214 (120,000).
+- Load in Chrome, the world build: 242 ms (field 6.7, builders and normals 56, bakes 110). Today's look: 110 ms, down
+  from 131: the build no longer makes the corner table that only the crease and smooth normal modes read, and it skips
+  the horizon search for a vertex more than 15.3 m past the field's edge (the search gives exactly 1 there).
+- Bytes: `dist/index.html` 2,144,097 → 2,166,848 B (+22,751); the side file 914,807 → 945,856 B (+31,049).
+- The lints on `d-concept`: mark 1 lowest 13.8 (muted soil on cliff); no affordance pair camouflaged, none exempt;
+  camouflage worst 36 % (Charmander on soil); phantom cover 153 pieces pass; phantom concealment 12,252 pairs, 0
+  phantom, 0 covered by dressing.
+
 ## Dev parameters
 
 With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend), `profile=lowpoly`, `tod=<hour>`,
@@ -442,6 +530,8 @@ With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 back
 `amb=<ambient share at the fixed hour, apart from the key; absent: 1 − key>`,
 `grade=<lift>,<gamma>,<gain>,<saturation>`. Checks and benches: `signalcheck=1`, `bench3=backdrop:<n>,cards:<n>,strokes:<n>`.
 With `?mesh=range` (G1b): `chamfer=<m>`, `irr=<0..1>`, `strokes=<per m²>` (the shape block, through the dev layer).
+With `?mesh=range` (G1c): `art=<binding>`, `shapes=<block|concept>`, `look=concept` (a preset), `wopacity=<0..1>` (the
+liquids' opacity), `worn=0` (no worn ground), `canopyshadow=0` ("The range's concept look" above).
 `window.pokewatchThree` has `report()` (its `mesh` field: the map's source, the builders' triangles, the layers), `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.
 
 ## Measuring
@@ -467,6 +557,10 @@ With `?mesh=range` (G1b): `chamfer=<m>`, `irr=<0..1>`, `strokes=<per m²>` (the 
 - `npx tsx scripts/rangelint.ts [lint] [--shape c,i,s]`: the 3D range's readability lints; `npx tsx scripts/toplint.ts
   --range`: mark 1 on the range; `npx tsx scripts/rangebuild.ts`: the range's builders, triangles and load cost in
   Node; `npx tsx scripts/skinreport.ts`: the skin list's coverage.
+- `node tools/range3d.mjs <build>/index.html <out> concept`: the concept sheet's frames (G1c); `… pose --at x,z --look
+  x,z [--species id] [--query …]`: one frame from anywhere. `node tools/conceptsheet.mjs <sheet dir>`: its contact
+  sheets. `npx tsx scripts/rangelint.ts --variant <id>`, `npx tsx scripts/toplint.ts --range --variant <id>`, `npx tsx
+  scripts/rangebuild.ts --shapes concept`: the lints and the build on a variant.
 - Build privately for any of them: `node scripts/build.mjs --out <dir>`.
 
 ## Look values
@@ -578,9 +672,23 @@ picked on 2026-11-27 (below). Still open: the ramp (bands return later as a feel
 - The halo emitter's lamp: sRGB (1, 0.82, 0.55), intensity 1.2 (no map writes a halo yet).
 - The pond: opacity 0.78 and flow 0, unchanged (the frames show it).
 
+**Provisional since G1c (2026-12-02), for the owner's pick from the concept sheet**
+(docs/looksheet/2026-12-02-concept; none of these is drawn without a dev parameter):
+
+- Every colour of the `basin` binding, its sky and haze, its shadow tints, its leaning side fill ([0.24, 0.1]), its
+  shallow-water colour and its moss top treatment.
+- On `basin`: soft soil is the art's middle dirt tone, `#dc9462` (a darker soil failed mark 1 against the stone beside
+  it; F151 stays the owner's at burrowing), and the station plate is a pale blue-grey, `#bccbe0` (G1b's slate sits
+  inside the mauve stone's side tones).
+- The `concept` language's numbers (src/rules/styles/concept.ts): the rocks' cuts, the ledges' blocks and lips, the
+  canopy's size (4.4 m by 2.5 m; G1b's is 2.6 by 2.2), the wear field, the plant density, the backdrop.
+- The sheet's named variables are shown and not applied: no ink, the water at opacity 0.62, no worn ground, key share
+  0.72, no canopy shadow.
+
 ## Decided without asking (D10)
 
-G1b's choices are in docs/tasks/G1b.md "Decided without asking".
+G1b's choices are in docs/tasks/G1b.md "Decided without asking". G1c's are in docs/tasks/G1c.md "Decided without
+asking".
 
 
 Each is undoable without moving a recorded decision or a shipped baseline, covered by a test or gate, and measurable.

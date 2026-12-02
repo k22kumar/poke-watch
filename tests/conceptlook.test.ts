@@ -26,6 +26,7 @@ import { lightingAt, mapTime } from '../src/rules/styles/timeofday';
 import { GeoSink, buildSkin, type BuildCtx } from '../src/render/world3d/builders';
 import { barkFaces, formationFaces } from '../src/render/world3d/concept';
 import { devLayer } from '../src/render/world3d/devlayer';
+import { skyVisibility } from '../src/render/world3d/bake';
 import { buildWorld } from '../src/render/world3d/mesh';
 import { presentationParts } from '../src/render/world3d/present3d';
 import { boxCorners, pieceOfBox, solidContains, solidPoints } from '../src/render/world3d/solid';
@@ -130,6 +131,9 @@ test('concept builders: a formation piece and a trunk fill the inner hull and st
   assert.equal(new Set(rocks.map((F) => JSON.stringify(F.map((f) => f.n.map((v) => v.toFixed(3)))))).size, rocks.length, 'every rock differs');
   for (const F of rocks) {
     assert.ok(F.length >= 12 && F.length <= 26, `a rock has ${F.length} faces (the rock sheet: 12 to 18 large faces)`);
+    // the top is one tilted plane: no level strip of the collider's own top is left
+    assert.ok(F.every((f) => f.n[1] < 0.99999), 'a level top');
+    assert.ok(F.some((f) => f.n[1] > 0.99), 'a broad top plane, tilted a little');
     const side = F.filter((f) => Math.abs(f.n[1]) < 0.5);
     for (const a of side) for (const b of side) assert.ok(a === b || a.n[0] * b.n[0] + a.n[1] * b.n[1] + a.n[2] * b.n[2] > -0.9995, 'two parallel sides');
   }
@@ -207,6 +211,16 @@ test('concept look: every triangle budget holds, and a liquid\'s depth is baked 
   assert.ok(by.world <= rules.gen.budgets.renderTris, `world ${by.world}`);
   assert.ok(by.dressing <= 250_000 && by.backdrop <= RENDER_BUDGET.backdrop.triangles, `dressing ${by.dressing}, backdrop ${by.backdrop}`);
   assert.ok(W.chunks.some((c) => c.cast), 'the canopy is a shadow caster');
+  // the build skips the horizon search for a vertex far past the field's edge: the search gives exactly 1 there
+  let far = 0;
+  for (const c of W.chunks) if (c.kind === 'terrain') for (let i = 0; i < c.sky.length; i++) {
+    const x = c.positions[i * 3], z = c.positions[i * 3 + 2];
+    if (x > field.x0 - 15.3 && x < field.x0 + field.nx * field.cell + 15.3 && z > field.z0 - 15.3 && z < field.z0 + field.nz * field.cell + 15.3) continue;
+    far++;
+    assert.equal(c.sky[i], 1);
+    if (far % 97 === 0) assert.equal(skyVisibility(W.field, x, c.positions[i * 3 + 1], z, c.normals[i * 3], c.normals[i * 3 + 1], c.normals[i * 3 + 2]), 1);
+  }
+  assert.ok(far > 1000, 'the backdrop has vertices past the search\'s reach');
   const liquid = W.chunks.filter((c) => c.kind === 'liquid');
   assert.ok(liquid.length > 0);
   const depths = new Set(liquid.flatMap((c) => [...c.depth].map((v) => +v.toFixed(2))));

@@ -22,8 +22,10 @@ export const ROCK = {
   foot: { chance: 0.5, down: [0.25, 0.5] as [number, number], depth: [0.5, 1] as [number, number] },
   /** sides lean in toward the top (the up share of the normal) and turn a little (the tangent share): no two parallel */
   lean: [0.06, 0.14] as [number, number], turn: 0.07, side: [0.75, 1] as [number, number],
-  /** the top plane's tilt (the horizontal share of its normal) */
-  topTilt: 0.1,
+  /** the top plane's tilt: the share of the envelope's depth it drops across the piece. The whole top tilts (no level
+   *  strip of the collider's own top is left), so the tilt is as steep as the envelope lets it be: about 2° on today's
+   *  rocks (the rock sheet's 5° to 15° waits for collision that follows the drawn shape, ROADMAP F157) */
+  topTilt: [0.65, 1] as [number, number],
   /** a stepped shoulder: a lower second mass against one side */
   shoulder: { chance: 0.75, height: [0.34, 0.62] as [number, number], span: [0.42, 0.72] as [number, number] },
   /** a moss cap on the top, where the binding's top treatment for the rock's role is `moss`: the share of rocks that
