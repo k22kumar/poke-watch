@@ -1,9 +1,10 @@
-// Frame cost of the three.js scene (?render=three) in HEADED Chromium on the real GPU. Ported from spike/s2-three (S2
+// Frame cost of the three.js scene (?render=three) in Chromium on the real GPU: Chrome's new headless mode (no window)
+// by default, --headed for a visible, display-paced window (the method of the recorded S2 / D14 numbers). Ported from spike/s2-three (S2
 // decision 6, F42) to the game page: the page boots the range (or a map) with the 3D scene, the tool spawns S2's crowd,
 // steps half a second so it is past its spawn dissolve, freezes the sim (?speed=0) unless `live`, turns the camera at
 // `orbit` deg/s, and prints one JSON line: the scene's report (frame, CPU render and GPU percentiles, draw calls,
 // triangles, the world build) after `seconds` of frames.
-// node tools/s2perf.mjs <build dir>/index.html '<query>' [seconds=8] [warm=3] [--shot out.png] [--uncapped]
+// node tools/s2perf.mjs <build dir>/index.html '<query>' [seconds=8] [warm=3] [--shot out.png] [--uncapped] [--headed]
 // The query is appended to ?render=three&perf=1&go=1&mode=range&species=charmander&. Its own keys: actors=<n> (default
 // 240), orbit=<deg/s> (default 20), live=1 (the sim runs and the crowd walks onto the player). Everything else goes to
 // the page (backend, map, mapseed, shadow, ink, bloom, bench3, …: docs/RENDER3D.md "Dev parameters").
@@ -13,6 +14,7 @@ const argv = process.argv.slice(2);
 const shot = argv.includes('--shot') ? argv[argv.indexOf('--shot') + 1] : null;
 const [file, query = '', secs = '8', warm = '3'] = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== '--shot');
 const uncapped = argv.includes('--uncapped');
+const headed = argv.includes('--headed');
 const q = new URLSearchParams(query);
 const actors = Number(q.get('actors') ?? 240), orbit = Number(q.get('orbit') ?? 20), live = q.get('live') === '1';
 for (const k of ['actors', 'orbit', 'live']) q.delete(k);
@@ -25,7 +27,7 @@ const CROWD = ['rattata', 'sandshrew', 'sentret', 'ekans', 'poliwag', 'gengar', 
 
 const args = ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'];
 if (uncapped) args.push('--disable-gpu-vsync', '--disable-frame-rate-limit');
-const b = await chromium.launch({ headless: false, args });
+const b = await chromium.launch({ headless: !headed, channel: 'chromium', args });
 const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
 const logs = [];
 p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(`${m.type()}: ${m.text()}`.slice(0, 300)); });
@@ -51,5 +53,5 @@ const gpu = await p.evaluate(async () => {
   const info = a?.info ?? {};
   return { webgpu: !!a, vendor: info.vendor, architecture: info.architecture, timestamp: a?.features?.has('timestamp-query') ?? false };
 });
-console.log(JSON.stringify({ query: q.toString(), res: `${w}x${h}`, actors, orbit, live, uncapped, ...r, gpu, logs: [...new Set(logs)].slice(0, 8), wall: Date.now() - t0 }));
+console.log(JSON.stringify({ query: q.toString(), res: `${w}x${h}`, actors, orbit, live, uncapped, headed, ...r, gpu, logs: [...new Set(logs)].slice(0, 8), wall: Date.now() - t0 }));
 await b.close();

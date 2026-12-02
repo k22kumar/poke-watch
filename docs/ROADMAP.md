@@ -694,7 +694,28 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
 - **F137. The replay tracks' aim bot frames from the far bound** [engineering; with X1a]: `scripts/lib/aimbot.ts` puts its lens at `cameraDistance` (the far bound) behind the eye with a fixed 1.25 m shoulder, "a test value only". The game's camera follows at 60 % of that. Moving the bot to `followDistance` moves the `-viewsight` and `-3d` replay hashes: one named re-record.
 - **F138. Rooms are sized for the far bound; the camera uses 60 % of it** [owner, with G1a: a map rule]: `cameraClearance` (short side 10.18 m, keep-out 9.30 m, ceiling 3.66 m) is unchanged and holds the camera (a test). Sizing rooms for the closer camera would make them smaller and is approved separately, after the largest body is tested in a measured doorway, corridor and low combat room (the camera review's step 8, not done).
 - **F139. The old HUD goes with the tile game** [X1b]: the console is the 3D game's HUD (owner, 2026-11-28). The old layout (the move strip, the corner card, the control hints: `src/ui/ui.ts`, `layout` `classic`), the `?hud=` parameter, the HUD lab's `Y` key and the classic reticle (`src/ui/reticle.ts`) are kept only because the tile game draws them. X1b deletes them with it.
-- **F140. Two browser gates started together can break each other's first page load** [GR; engineering]: in `npx tsx scripts/gates.ts --profile render` the signal check and the merge check launch headed Chromium in the same second; the signal check's first navigation was "interrupted by another navigation to about:blank" and it printed "0 of 0 ok" (2026-11-28, once in one run). Run alone on the same build it passes 10 of 10. Either stagger the browser gates or have the tool retry its first load.
+- **F140. Two browser gates started together can break each other's first page load** [done: testing audit F175, 2026-12-02: browser gates run one at a time, `tests/gates.test.ts`]: in `npx tsx scripts/gates.ts --profile render` the signal check and the merge check launch headed Chromium in the same second; the signal check's first navigation was "interrupted by another navigation to about:blank" and it printed "0 of 0 ok" (2026-11-28, once in one run). Run alone on the same build it passes 10 of 10. Either stagger the browser gates or have the tool retry its first load.
+
+### Found in the testing audit (2026-12-02)
+
+The owner asked why test runs opened many Chrome windows, slowed the Mac and took long (branch `chore/test-audit`;
+docs/TESTING.md holds the strategy that came out of it).
+
+- **F175. Test runs opened windows and saturated the machine** [done]: seven tools launched headed Chromium for the real
+  GPU (`three-signal`, a `render` gate, opened 10 to 20 windows per run, rerun by every review round). Chrome's new
+  headless mode (`channel: 'chromium'`) has the real GPU on this Mac (ANGLE Metal, Apple M3 Max; WebGPU active;
+  `three-signal` 10 of 10 ok in 8 s, no window), so every tool is headless and offers `--headed`. The gate runner used
+  every core at normal priority: it now leaves four cores free, runs its parallel phase under `nice -n 10` (perf-sim alone
+  at normal priority) and runs browser gates one at a time (F140). Guards: `tests/headless.test.ts`, `tests/gates.test.ts`.
+  Process (owner, 2026-12-02): a gate profile is the done gate (no `npm run check` after it); the reviewer reuses a clean
+  profile result of the same commit and reruns `base`; `npm run test:quick` skips the frozen tile suites while coding
+  (28 s wall, 223 s CPU against `npm test`'s 110 s, 471 s, measured with other sessions running). Decided without
+  asking (D10): four free cores (alternatives: half the cores, which slows `full` more; `taskpolicy -b`, which confines
+  work to the 4 efficiency cores); nice 10 (the middle of POSIX's 0–19; perf-sim excluded so its gate stays valid).
+  Follow-up: `tools/s2perf.mjs` numbers from the new default are not comparable with the recorded S2 / D14 ones; pass
+  `--headed` when comparing. Deviations from the plan: tools keep a new page per variant (reusing one page only saved
+  windows, which headless no longer opens); the movement profile was not run (the perf gate's alone path is unchanged
+  and pinned by the scheduler test).
 
 ### Found in the deploy fix (2026-12-02)
 

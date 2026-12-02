@@ -1,11 +1,15 @@
 // The gate runner (task GR, docs/tasks/GR.md; scripts/gates.ts): its data resolves to real files, and its JSON summary
-// keeps its schema. No gate is run here.
+// keeps its schema. No gate is run here (the scheduler test runs tiny node processes).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { GATES, PROFILES, PROFILE_NAMES } from '../scripts/lib/gateprofiles';
-import { JUDGES, checkSummary, judge, planProfile, recordedScenarios, summarize, type GateResult } from '../scripts/lib/gaterun';
+import {
+  FREE_CORES, JUDGES, NICE, checkSummary, defaultJobs, judge, planProfile, recordedScenarios, schedule, summarize,
+  type GateResult, type Job,
+} from '../scripts/lib/gaterun';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -106,4 +110,37 @@ test('gates: the checksum judge needs one row per scenario recorded in replays.j
   assert.equal(JUDGES.checksum(0, line('one') + line('two'), g, { scenarios: 3 }).ok, false);
   assert.equal(JUDGES.checksum(0, line('one') + line('two'), g, { scenarios: 2 }).ok, true);
   assert.equal(judge(GATES.typecheck, 0, '', root).ok, true, 'other judges are unchanged');
+});
+
+// ---- the runner keeps the machine usable (testing audit, 2026-12-02): free cores, lower priority, one browser at a time
+
+test('gates: the default --jobs leaves four cores free, and never drops under one', () => {
+  assert.equal(FREE_CORES, 4);
+  assert.equal(defaultJobs(16), 12);
+  assert.equal(defaultJobs(4), 1);
+  assert.equal(defaultJobs(1), 1);
+});
+
+test('gates: the parallel phase runs niced, the alone phase at normal priority; a group never overlaps (F140)', { skip: process.platform === 'win32' }, async () => {
+  for (const g of Object.values(GATES)) if (g.browser) assert.ok(!g.alone, `${g.id}: a browser gate runs in the parallel phase, in the browser group`);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gates-sched-'));
+  try {
+    // each job prints its niceness, then its start and end times around a short wait
+    const prog = `console.log(require('os').getPriority()); const t = Date.now(); setTimeout(() => console.log(t, Date.now()), 1000)`;
+    const job = (key: string, extra: Partial<Job> = {}): Job =>
+      ({ key, argv: [process.execPath, '-e', prog], cwd: dir, log: path.join(dir, `${key}.log`), slots: 1, alone: false, est: 1, after: [], ...extra });
+    await schedule([job('b1', { group: 'browser' }), job('b2', { group: 'browser' }), job('p1'), job('p2'), job('solo', { alone: true })], 8, { skip: () => false });
+    const read = (k: string) => {
+      const [nice, span] = fs.readFileSync(path.join(dir, `${k}.log`), 'utf8').trim().split('\n');
+      const [a, b] = span.split(' ').map(Number);
+      return { nice: Number(nice), a, b };
+    };
+    const own = os.getPriority();
+    // nice adds NICE to the parent's niceness, clamped at the OS maximum (19 on Linux, 20 on macOS)
+    for (const k of ['b1', 'b2', 'p1', 'p2']) assert.ok(read(k).nice >= Math.min(19, own + NICE), `${k}: niced (${read(k).nice}, runner ${own})`);
+    assert.equal(read('solo').nice, own, 'the alone phase keeps normal priority');
+    const [b1, b2, p1, p2] = ['b1', 'b2', 'p1', 'p2'].map(read);
+    assert.ok(b1.b <= b2.a || b2.b <= b1.a, 'two browser gates never run at the same time');
+    assert.ok(p1.a < p2.b && p2.a < p1.b, 'ungrouped jobs still run in parallel');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

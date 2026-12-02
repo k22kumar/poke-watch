@@ -2,7 +2,7 @@
 // three pass marks per variant (scripts/toplint.ts; tools/three-signal.mjs; tools/s2perf.mjs on the WebGL 2 backend,
 // WebGPU for information). Writes <out>/<map>-<variant>.png, <out>/results.json and prints the table.
 // npx tsx tools/looksheet.ts <build dir>/index.html <out dir> [--frames-only]
-// Headed Chromium on the real GPU. It never loads a hold-out map (scripts/lib/looksheet.ts LOOK_MAPS).
+// Chrome's new headless mode on the real GPU (no window); --headed shows it and passes it to three-signal and s2perf. It never loads a hold-out map (scripts/lib/looksheet.ts LOOK_MAPS).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,6 +11,8 @@ import { HOLD_OUT_MAPS, HOLD_OUT_SWEEP, KEY_SWEEP, LOOK_MAPS as TUNING_MAPS, LOO
 
 const [file, out] = process.argv.slice(2);
 const framesOnly = process.argv.includes('--frames-only');
+const headed = process.argv.includes('--headed');
+const HEADED = headed ? ['--headed'] : [];
 // --holdouts: the shipped profile (no variant parameters) on the hold-out maps, after the owner's pick
 // --holdout-sweep: the cave and night sweep on the hold-out maps (HOLD_OUT_SWEEP: frames, mark 1, GPU; no signal run)
 // --key-sweep: Chargestone's key sweep (scripts/toplint.ts --key-sweep's steps) and the night as applied on the dusk
@@ -26,9 +28,9 @@ const lightness: Record<string, number> = {};
 fs.mkdirSync(out, { recursive: true });
 
 // 1. frames: one pose per map (capture mode, the spawn, 1 s of ticks), the 3D canvas alone
-const b = await chromium.launch({ headless: false, args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ headless: !headed, channel: 'chromium', args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
 const browser = b.version();
-console.log(`browser: Chromium ${browser} (Playwright), headed, real GPU`);
+console.log(`browser: Chromium ${browser} (Playwright), ${headed ? 'headed' : 'new headless'}, real GPU`);
 for (const m of LOOK_MAPS) for (const pose of m.poses) for (const v of variantsOf(m)) {
   const p = await b.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
   await p.goto(`file://${path.resolve(file)}?capture=1&render=three&${m.query}${v.query ? '&' + v.query : ''}`);
@@ -72,7 +74,7 @@ if (sweep) {
       const perf: Record<string, unknown> = {};
       for (const be of ['webgl', 'webgpu']) {
         const q = `backend=${be}&res=1920x1080&${m.query.replace(/(^|&)(go|mode|species)=[^&]*/g, '').replace(/^&/, '')}${v.query ? '&' + v.query : ''}`;
-        perf[be] = JSON.parse(execFileSync('node', ['tools/s2perf.mjs', file, q, '8', '3'], { encoding: 'utf8', timeout: 180000 }).trim()).gpuMs;
+        perf[be] = JSON.parse(execFileSync('node', ['tools/s2perf.mjs', file, q, '8', '3', ...HEADED], { encoding: 'utf8', timeout: 180000 }).trim()).gpuMs;
       }
       const L = lint[m.id].find((x: any) => x.id === v.id);
       const lstar = Object.fromEntries(m.poses.map((pose) => [pose.id, lightness[`${m.id}-${pose.id}-${v.id}`]]));
@@ -89,11 +91,11 @@ const lint = JSON.parse(execFileSync('npx', ['tsx', 'scripts/toplint.ts', '--jso
 const results = [];
 for (const v of LOOK_VARIANTS) {
   let signal = true, signalOut = '';
-  try { signalOut = execFileSync('node', ['tools/three-signal.mjs', file, ...(v.query ? ['--query', v.query] : [])], { encoding: 'utf8', timeout: 600000 }); } catch (e: any) { signal = false; signalOut = String(e.stdout ?? e); }
+  try { signalOut = execFileSync('node', ['tools/three-signal.mjs', file, ...(v.query ? ['--query', v.query] : []), ...HEADED], { encoding: 'utf8', timeout: 600000 }); } catch (e: any) { signal = false; signalOut = String(e.stdout ?? e); }
   const perf: Record<string, unknown> = {};
   for (const m of LOOK_MAPS) for (const be of ['webgl', 'webgpu']) {
     const q = `backend=${be}&res=1920x1080&${m.query.replace(/(^|&)(go|mode|species)=[^&]*/g, '').replace(/^&/, '')}${v.query ? '&' + v.query : ''}`;
-    const r = JSON.parse(execFileSync('node', ['tools/s2perf.mjs', file, q, '8', '3'], { encoding: 'utf8', timeout: 180000 }).trim());
+    const r = JSON.parse(execFileSync('node', ['tools/s2perf.mjs', file, q, '8', '3', ...HEADED], { encoding: 'utf8', timeout: 180000 }).trim());
     perf[`${m.id}/${be}`] = r.gpuMs;
   }
   const L = lint.find((x: any) => x.id === v.id);

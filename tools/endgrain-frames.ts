@@ -3,12 +3,14 @@
 // Per map, the two stumps or logs nearest the spawn that have a clear stand point 3.5 m away on level ground: the
 // player stands there facing the prop (turned 0.3 rad so the sprite does not cover it), the camera at its gameplay
 // pitch. One build per label, so the same poses can be shot before and after.
-// npx tsx tools/endgrain-frames.ts <out dir> <label>=<build>/index.html [<label>=<build>/index.html …]
+// npx tsx tools/endgrain-frames.ts <out dir> <label>=<build>/index.html [<label>=<build>/index.html …] [--headed]
+// Chrome's new headless mode on the real GPU (no window); --headed shows it.
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
-const [out, ...builds] = process.argv.slice(2);
+const headed = process.argv.includes('--headed');
+const [out, ...builds] = process.argv.slice(2).filter((a) => a !== '--headed');
 const MAPS = [
   { id: 'gorge', query: 'go=1&mode=range&species=charmander&map=river-gorge&mapseed=1' },
   { id: 'dusklagoon', query: 'go=1&mode=range&species=charmander&map=cascade-lagoon/dusk&mapseed=1' },
@@ -37,7 +39,7 @@ const POSES = `(() => {
 })()`;
 
 fs.mkdirSync(out, { recursive: true });
-const b = await chromium.launch({ headless: false, args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ headless: !headed, channel: 'chromium', args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
 const record: unknown[] = [];
 for (const m of MAPS) for (const spec of builds) {
   const [label, file] = spec.split('=');

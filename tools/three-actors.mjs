@@ -1,13 +1,15 @@
 // I2b's look at actors, effects and the 3D rig under ?render=three (docs/RENDER3D.md "Actors and effects"): a few seeded
 // scenes on the training range, each a capture of the 3D canvas and the HUD over it, with the page's counts of what
-// the scene drew (window.pokewatchThree.report()). Headed Chromium on the real GPU, as tools/three-signal.mjs.
-// usage: node tools/three-actors.mjs <build dir>/index.html <out dir> [--backend webgpu|webgl] [--query 'k=v&…'] [filter]
+// the scene drew (window.pokewatchThree.report()). Chrome's new headless mode on the real GPU (no window;
+// --headed shows it), as tools/three-signal.mjs.
+// usage: node tools/three-actors.mjs <build dir>/index.html <out dir> [--backend webgpu|webgl] [--query 'k=v&…'] [--headed] [filter]
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[1] : d);
 const backend = opt('--backend', 'webgpu'), extra = opt('--query', '');
+const headed = argv.includes('--headed') && argv.splice(argv.indexOf('--headed'), 1).length > 0;
 const [file, out, filter] = argv;
 mkdirSync(out, { recursive: true });
 
@@ -27,7 +29,7 @@ const SCENES = [
   { id: 'turn', species: 'charmander', steps: ['renderer.look(1.6, 0)', 'advance(0.8, { frames: 48 })'] },
 ];
 
-const b = await chromium.launch({ headless: false, args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ headless: !headed, channel: 'chromium', args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
 const rows = [];
 for (const s of SCENES) {
   if (filter && !s.id.includes(filter)) continue;

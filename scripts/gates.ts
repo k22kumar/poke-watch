@@ -1,5 +1,6 @@
-// The gate runner (task GR, docs/tasks/GR.md): runs a profile's gates in parallel processes, capped by the CPU count,
-// then the perf gates alone, one at a time, so their timings stay clean.
+// The gate runner (task GR, docs/tasks/GR.md): runs a profile's gates in parallel processes at a lower priority, capped
+// by the CPU count less four, browser gates one at a time; then the perf gates alone, one at a time, so their timings
+// stay clean.
 //   npx tsx scripts/gates.ts --profile <base|movement|nav|world|render|hazards|full> [--jobs N] [--no-ref] [--base <commit>]
 //                            [--python <path>] [--list]
 // Prints a table and writes the JSON summary .gates/<commit>-<profile>.json (schema: scripts/lib/gaterun.ts checkSummary;
@@ -7,7 +8,9 @@
 // .gates/<commit>-<profile>/logs/. Exits 1 when a gate failed. A gate whose script a later task writes is listed "not built
 // yet"; a browser gate with no browser to drive is "skipped": neither is a pass (the summary's `complete` is false).
 // The gates and profiles are data: scripts/lib/gateprofiles.ts.
-//   --jobs N       CPU slots for the parallel phase (default: os.availableParallelism())
+//   --jobs N       CPU slots for the parallel phase (default: os.availableParallelism() - 4, at least 1: four cores stay
+//                  free). The parallel phase runs under `nice -n 10`; the alone phase at normal priority. Browser gates
+//                  run one at a time.
 //   --no-ref       skip the flag-off references
 //   --base <c>     the main commit the references are taken on (default: git merge-base HEAD main)
 //   --python <p>   the Python of tests/browser/*.py (default: $GATES_PYTHON, else .venv/bin/python)
@@ -20,7 +23,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { GATES, PROFILE_NAMES, type GateDef, type ProfileName } from './lib/gateprofiles';
 import {
-  COMPARES, browserMissing, judge, checkSummary, fill, git, planProfile, refPaths, schedule, shellLine, snapshot, summarize,
+  COMPARES, browserMissing, defaultJobs, judge, checkSummary, fill, git, planProfile, refPaths, schedule, shellLine, snapshot, summarize,
   type Ctx, type GateResult, type Job, type RefResult, type Summary,
 } from './lib/gaterun';
 
@@ -32,7 +35,7 @@ if (!profile || !PROFILE_NAMES.includes(profile)) {
   process.exit(2);
 }
 const root = path.resolve(import.meta.dirname, '..');
-const cap = Math.max(1, Number(opt('--jobs') ?? os.availableParallelism()));
+const cap = Math.max(1, Number(opt('--jobs') ?? defaultJobs(os.availableParallelism())));
 const head = git(root, 'rev-parse', '--short=12', 'HEAD') ?? 'nocommit';
 const dirty = (git(root, 'status', '--porcelain') ?? '') !== '';
 const name = `${head}${dirty ? '-dirty' : ''}-${profile}`;
@@ -85,7 +88,7 @@ for (const g of plan) {
 }
 const gateJobs: Job[] = plan.filter((g) => !results.has(g.id)).map((g) => ({
   key: g.id, argv: fill(g.run, ctx), cwd: root, log: path.join(runDir, 'logs', `${g.id}.log`), slots: g.slots ?? 1, alone: !!g.alone, est: g.est ?? 60,
-  after: g.needs ?? [],
+  after: g.needs ?? [], group: g.browser ? 'browser' : undefined,
 }));
 // alone order: the references first (they warm nothing the gate reads: separate processes), then the gates in profile order
 const jobs = [...refJobs, ...gateJobs];

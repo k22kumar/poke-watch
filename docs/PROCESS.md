@@ -94,12 +94,16 @@ Rules:
 
 ## Gates
 
-- Run gates with `npx tsx scripts/gates.ts --profile <name>`. The brief names the profile. The reviewer runs the same
-  profile itself.
+- Run gates with `npx tsx scripts/gates.ts --profile <name>`. The brief names the profile. Run it once per head commit.
+- The reviewer reuses the implementer's result when all of these hold: `.gates/<head>-<profile>.json` exists, its
+  `commit` is the branch head (no `-dirty`), `ok` and `complete` are true, and no gate in it is in doubt. Then the
+  reviewer reads that file and reruns only `--profile base` as its own check. Otherwise the reviewer reruns the whole
+  profile. (Owner, 2026-12-02; docs/TESTING.md.)
 - "GATES PASS, INCOMPLETE" is not a pass. The brief must allow every gate that was skipped or not built yet. Otherwise
   it is a FIX or an owner question.
 - Known-failure gates compare by identity (map, seed, episode, position, tick), never by count.
-- `npm run check` is still the done gate (CLAUDE.md "Commands").
+- A gate profile includes everything `npm run check` runs, so a passing profile is the done gate. Do not run
+  `npm run check` again after it. Without a profile, `npm run check` is the done gate (CLAUDE.md "Commands").
 
 ## F-numbers and D-numbers
 

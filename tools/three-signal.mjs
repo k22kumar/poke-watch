@@ -10,8 +10,9 @@
 // around its sight point holds at least SIL_MIN pixels of the own colour or the light keyline tone (the silhouette's
 // checker), in every variant, within ±20 % of the plain run's count; with a dissolving prop instead (?sigwall=prop) it
 // holds fewer than SIL_MAX_PROP (no stipple).
-// usage: node tools/three-signal.mjs <build dir>/index.html [--query 'k=v&…']   (headed Chromium on the real GPU; exits 1
-// on a failure). --query adds parameters to every run (a look-sheet variant, docs/looksheet).
+// usage: node tools/three-signal.mjs <build dir>/index.html [--query 'k=v&…'] [--headed]   (Chrome's new headless mode on
+// the real GPU: no window; --headed shows it; exits 1 on a failure). --query adds parameters to every run (a look-sheet
+// variant, docs/looksheet).
 import { chromium } from 'playwright';
 import { decodePng } from '../scripts/lib/png.mjs';
 
@@ -33,7 +34,7 @@ const VARIANTS = [
   ['bloom', '&bloom=2.5'],
   ['all', '&grade=-0.1,0.6,1.4,1.8&tod=22&bloom=2.5&ink=1'],
 ];
-const b = await chromium.launch({ headless: false, args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ headless: !argv.includes('--headed'), channel: 'chromium', args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
 let fails = 0;
 for (const backend of ['webgpu', 'webgl']) for (const [name, q] of VARIANTS) {
   const p = await b.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });

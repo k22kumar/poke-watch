@@ -2,14 +2,16 @@
 // step the sim from the tool: the game runs its own requestAnimationFrame loop, and this script times it from outside,
 // so the same measurement runs on any build (the current one and the survivor-final tag alike).
 //
-//   node tools/stutter.mjs <html> <label> "<query>" [seconds=20] [turn=1.2] [--headless] [--pos=x,y] [--size=w,h]
+//   node tools/stutter.mjs <html> <label> "<query>" [seconds=20] [turn=1.2] [--headed] [--pos=x,y] [--size=w,h]
 //
 // --pos places the window (screen points from the main display's top-left), so a run can be pinned to one display
 // when the machine has several with different refresh rates. --warm=<s> sets the warm-up (default 3; 0 times the first
 // seconds of the run, when sprites, shaders and effects are used for the first time). --heap adds a sampling heap
 // profile of the recorded seconds (CDP HeapProfiler): the functions that allocate the most, for the GC rate.
 //
-// It opens a visible Chromium window (headless Chromium has no real vsync and, on most machines, no real GPU), waits
+// --headed opens a visible Chromium window: the real measurement (headless Chromium has no real vsync). Without it the
+// run is Chrome's new headless mode on the real GPU (no window, no display pacing): a smoke run, its frame intervals are
+// not the display's. The JSON line says which (headed). It waits
 // for pokewatch.ready and 3 s of warm-up, then records <seconds> of frames while the bot plays (?autoplay) and the
 // camera turns at <turn> rad/s through renderer.look (a steady turn, one step per frame, so the mouse's own cadence is
 // not part of the number). Per frame: the rAF interval, the main loop's JS time, renderer.render's JS time, and the
@@ -17,14 +19,15 @@
 import { chromium } from 'playwright';
 
 const [file, label, query, secArg, turnArg] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const headless = process.argv.includes('--headless');
+const headless = !process.argv.includes('--headed');
 const opt = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
 const [vw, vh] = (opt('size') ?? '1600,900').split(',').map(Number);
 const seconds = Number(secArg ?? 20), turn = Number(turnArg ?? 1.2);
-if (!file || !query) { console.error('usage: node tools/stutter.mjs <html> <label> "<query>" [seconds] [turn rad/s] [--headless]'); process.exit(2); }
+if (!file || !query) { console.error('usage: node tools/stutter.mjs <html> <label> "<query>" [seconds] [turn rad/s] [--headed]'); process.exit(2); }
 
 const b = await chromium.launch({
   headless,
+  channel: 'chromium',
   args: ['--allow-file-access-from-files', ...(opt('pos') ? [`--window-position=${opt('pos')}`] : []), `--window-size=${vw},${vh + 120}`, '--enable-precise-memory-info', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--autoplay-policy=no-user-gesture-required'],
 });
 const p = await b.newPage({ viewport: { width: vw, height: vh } });
@@ -109,7 +112,7 @@ const hist = [0, 0, 0, 0]; for (const t of r.ticks) if (t >= 0) hist[Math.min(3,
 // a frame that stands out: over 1.8x the display's median interval (and over 12 ms)
 const lim = Math.max(12, med * 1.8);
 const out = {
-  label, gpu, seconds, viewport: `${vw}x${vh}`, frames: r.f.length, fps: +(1000 / mean).toFixed(1), map: r.map, alive: r.alive, state: r.state,
+  label, headed: !headless, gpu, seconds, viewport: `${vw}x${vh}`, frames: r.f.length, fps: +(1000 / mean).toFixed(1), map: r.map, alive: r.alive, state: r.state,
   frameMs: { p50: med, p95: q(r.f, 0.95), p99: q(r.f, 0.99), max: q(r.f, 1), sd: +sd.toFixed(2) },
   hitches: r.f.filter((v) => v > lim).length, over25: r.f.filter((v) => v > 25).length, over50: r.f.filter((v) => v > 50).length,
   // the main loop's JS time and the part of it in renderer.render (the rest: sim ticks, HUD, audio)
