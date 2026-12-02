@@ -1,0 +1,154 @@
+[
+ {
+  "id": "k0u0p0",
+  "query": "sigkey=0.025&sigunder=0.2&sigpat=dash",
+  "lint": true,
+  "signals": true,
+  "signalLines": 20,
+  "gpu": {
+   "webgl": {
+    "p50": 2.03,
+    "p95": 2.53
+   },
+   "webgpu": {
+    "p50": 4.41,
+    "p95": 6.55
+   }
+  },
+  "budget": true,
+  "pass": true
+ },
+ {
+  "id": "k0u0p1",
+  "query": "sigkey=0.025&sigunder=0.2&sigpat=chevron",
+  "lint": true,
+  "signals": true,
+  "signalLines": 20,
+  "gpu": {
+   "webgl": {
+    "p50": 1.95,
+    "p95": 2.49
+   },
+   "webgpu": {
+    "p50": 4.76,
+    "p95": 6.76
+   }
+  },
+  "budget": true,
+  "pass": true
+ },
+ {
+  "id": "k0u1p0",
+  "query": "sigkey=0.025&sigunder=0.55&sigpat=dash",
+  "lint": true,
+  "signals": true,
+  "signalLines": 20,
+  "gpu": {
+   "webgl": {
+    "p50": 2.02,
+    "p95": 2.51
+   },
+   "webgpu": {
+    "p50": 4.57,
+    "p95": 6.45
+   }
+  },
+  "budget": true,
+  "pass": true
+ },
+ {
+  "id": "k0u1p1",
+  "query": "sigkey=0.025&sigunder=0.55&sigpat=chevron",
+  "lint": true,
+  "signals": true,
+  "signalLines": 20,
+  "gpu": {
+   "webgl": {
+    "p50": 1.85,
+    "p95": 2.48
+   },
+   "webgpu": {
+    "p50": 4.67,
+    "p95": 6.74
+   }
+  },
+  "budget": true,
+  "pass": true
+ },
+ {
+  "id": "k1u0p0",
+  "query": "sigkey=0.06&sigunder=0.2&sigpat=dash",
+  "lint": true,
+  "signals": true,
+  "signalLines": 20,
+  "gpu": {
+   "webgl": {
+    "p50": 1.9,
+    "p95": 2.51
+   },
+   "webgpu": {
+    "p50": 4.64,
+    "p95": 6.54
+   }
+  },
+  "budget": true,
+  "pass": true
+ },
+ {
+  "id": "k1u0p1",
+  "query": "sigkey=0.06&sigunder=0.2&sigpat=chevron",
+  "lint": true,
+  "signals": true,
+  "signalLines": 20,
+  "gpu": {
+   "webgl": {
+    "p50": 1.93,
+    "p95": 2.48
+   },
+   "webgpu": {
+    "p50": 4.61,
+    "p95": 6.53
+   }
+  },
+  "budget": true,
+  "pass": true
+ },
+ {
+  "id": "k1u1p0",
+  "query": "sigkey=0.06&sigunder=0.55&sigpat=dash",
+  "lint": true,
+  "signals": true,
+  "signalLines": 20,
+  "gpu": {
+   "webgl": {
+    "p50": 1.98,
+    "p95": 2.51
+   },
+   "webgpu": {
+    "p50": 4.9,
+    "p95": 6.72
+   }
+  },
+  "budget": true,
+  "pass": true
+ },
+ {
+  "id": "k1u1p1",
+  "query": "sigkey=0.06&sigunder=0.55&sigpat=chevron",
+  "lint": true,
+  "signals": true,
+  "signalLines": 20,
+  "gpu": {
+   "webgl": {
+    "p50": 1.99,
+    "p95": 2.49
+   },
+   "webgpu": {
+    "p50": 4.86,
+    "p95": 6.71
+   }
+  },
+  "budget": true,
+  "pass": true
+ }
+]

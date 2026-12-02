@@ -50,3 +50,41 @@ deuteranopia and tritanopia (computed from the captured frame, `src/render/signa
 **Also shown, once:** each team colour preset on one frame (the shipped neutral look); the occlusion rules on one Raider
 (behind cover, then in view); the own silhouette before and after F125 (`main` against this branch at G1c's pond pose,
 F160), behind a wall, and behind a dissolving prop.
+
+## Results (2026-12-02)
+
+Build: `feat/i2c-signal-language`, three 0.187.0, Apple M3 Max, headed Chrome for Testing, real GPU, WebGPU frames.
+Marks: `npx tsx tools/signalsheet.ts <build>/index.html docs/looksheet/2026-12-02-signals marks` (`results.json` holds
+every number). The machine was shared with other work during the frame-time runs; paired runs against `main` are in
+docs/RENDER3D.md "Signals (I2c)".
+
+**8 of 8 variants pass every mark.**
+
+| Variant | Keyline | Underlay | Hostile area pattern | 1. Lint | 2. Signals | 3. GPU p50 / p95 WebGL 2, live (≤ 4.0) | WebGPU p50 / p95 | Result | Sheet |
+|---|---|---|---|---|---|---|---|---|---|
+| k0u0p0 | thin 0.025 | light 0.2 | dashes | pass | pass (20/20) | pass 2.03 / 2.53 | 4.41 / 6.55 | **pass** | [contact](contact-k0u0p0.jpg) |
+| k0u0p1 | thin 0.025 | light 0.2 | chevrons | pass | pass (20/20) | pass 1.95 / 2.49 | 4.76 / 6.76 | **pass** | [contact](contact-k0u0p1.jpg) |
+| k0u1p0 | thin 0.025 | strong 0.55 | dashes | pass | pass (20/20) | pass 2.02 / 2.51 | 4.57 / 6.45 | **pass** | [contact](contact-k0u1p0.jpg) |
+| k0u1p1 | thin 0.025 | strong 0.55 | chevrons | pass | pass (20/20) | pass 1.85 / 2.48 | 4.67 / 6.74 | **pass** | [contact](contact-k0u1p1.jpg) |
+| k1u0p0 | thick 0.06 | light 0.2 | dashes | pass | pass (20/20) | pass 1.9 / 2.51 | 4.64 / 6.54 | **pass** | [contact](contact-k1u0p0.jpg) |
+| k1u0p1 | thick 0.06 | light 0.2 | chevrons | pass | pass (20/20) | pass 1.93 / 2.48 | 4.61 / 6.53 | **pass** | [contact](contact-k1u0p1.jpg) |
+| k1u1p0 | thick 0.06 | strong 0.55 | dashes | pass | pass (20/20) | pass 1.98 / 2.51 | 4.9 / 6.72 | **pass** | [contact](contact-k1u1p0.jpg) |
+| k1u1p1 | thick 0.06 | strong 0.55 | chevrons | pass | pass (20/20) | pass 1.99 / 2.49 | 4.86 / 6.71 | **pass** | [contact](contact-k1u1p1.jpg) |
+
+**Reading a contact sheet.** Rows, top to bottom: every scene kind (a mark each: own marker, own coat, aim, guard, own
+warning; hostile warning, incoming, Raider tag; objective, hazard warning) over the lightest ground (a petal top, white,
+`chargestone`), the darkest (a station glyph's side in shadow, `basin`) and the most saturated (lava, `meadow`); then in
+play on the tile range, River Gorge, Chargestone Cave, the dusk lagoon and the generated 3D range. Columns: colour,
+greyscale, simulated protanopia, deuteranopia, tritanopia.
+
+**Also on the sheet** (`frames/`):
+- `preset-*.jpg` and `contact-presets.jpg`: the four presets on the generated range, the shipped neutral look (rows:
+  standard, protanopia, deuteranopia, tritanopia).
+- `occlusion-hidden.jpg`, `occlusion-seen.jpg`: a Raider behind the 1.45 m cover rock draws nothing, body or tag (3
+  enemies drawn); beside the rock, its body and tag (4 drawn).
+- `silhouette-pond-main.jpg`, `silhouette-pond-i2c.jpg`: F160 at G1c's pond pose: `main` stipples Charmander with
+  nothing in front of it; this branch does not. `silhouette-wall.jpg`: a wall between the lens and the Pokémon: the
+  silhouette shows, with its dark keyline. `silhouette-prop.jpg`: a dissolving prop: no stipple (F125).
+
+The owner picks: a variant, or parts of one (the keyline, the underlay, the pattern), and the presets. Claude does not
+pick.

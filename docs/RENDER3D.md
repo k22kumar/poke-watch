@@ -618,17 +618,24 @@ foliage).
 (`?signalcheck`); each one's stroke reads its side's colour within ±6 in the plain run and that value within ±2 under a
 strong grade, night fog, bloom 2.5 and all at once, on both backends (20 of 20, 2026-12-02).
 
-**Cost** (`tools/s2perf.mjs`, 1920 × 1080, S2's crowd, GPU ms p50 / p95, this machine, 2026-12-02; `main` at
-`fe3eb86`):
+**Cost** (`tools/s2perf.mjs`, 1920 × 1080, S2's crowd live on the player, WebGL 2, GPU ms p50 / p95, this machine,
+2026-12-02, `main` at `fe3eb86` and this branch run alternately, three pairs; the machine was shared with other work, so
+single runs moved by up to 1 ms):
 
-| Scene | `main`, WebGL 2 | I2c, WebGL 2 |
+| Pair | `main` | I2c |
 |---|---|---|
-| crowd frozen | 1.21 / 1.43 | 1.15 / 1.62 |
-| crowd live, on the player | 2.00 / 2.78 | 1.65 / 2.60 |
+| 1 | 1.96 / 2.58 | 2.19 / 2.72 |
+| 2 | 1.98 / 2.49 | 2.20 / 3.13 |
+| 3 | 1.84 / 2.31 | 2.03 / 2.48 |
 
-The first build put the silhouette's block test on every pixel: 2.21 / 2.52 frozen and 2.94 / 3.71 live on WebGL 2; the
-test now runs only on and next to the card. The rule (≤ 4.0 ms p95 on WebGL 2) holds. The sheet's results.json has the
-per-variant numbers on both backends (WebGPU listed, F123).
+About +0.2 ms at p50. The first build put the silhouette's block test on every pixel (+1.0 ms at p50 frozen); the test
+now runs only on and next to the card. The rule (≤ 4.0 ms p95 on WebGL 2) holds; the sheet's results.json has the
+per-variant numbers on both backends (WebGPU listed, F123). Bytes: `dist/index.html` 2,184,630 B (`main` 2,167,045), the
+side file 957,352 B (`main` 945,967).
+
+**Flag off:** with `?render=three` off the game canvas is byte-identical to `main`'s on the range, River Gorge's Hold
+and a numbers scene (`tools/cap.mjs`, one scene per browser run, F163); the page screenshot with its DOM overlays does
+not repeat on `main` itself (two runs of `main` differ), and the branch's matches one of `main`'s runs in each scene.
 
 **The sheet:** docs/looksheet/2026-12-02-signals (the owner picks; until then `SIGNAL_LOOK` and the presets ship as
 provisional, F171).
