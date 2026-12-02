@@ -278,3 +278,68 @@ exact page address with every parameter (`render=three`, and the generated range
 the path to the look sheet's contact sheets, each with a command that opens it.
 
 Set the row to its end state on the branch.
+
+## Answers (owner, 2026-12-02)
+
+Asked by `/next-task` in game terms, in one batch, before code. The owner's words as given.
+
+1. **Marks on an enemy your Pokémon cannot see:** "Hide with the body" (option A). The Raider tag, enemy status and
+   damage feedback (sparks, numbers) take the occlusion rule "hidden by the world". Attack warnings and shots aimed at
+   the player stay always visible (CL-Q7).
+2. **The arrows at the edge of the screen:** "Remove automatic proximity-based enemy arrows from the default gameplay
+   experience, including arrows for unobstructed enemies outside the camera's field of view. This experience will be
+   for certain pokemon who have some extra sensory capability or special events taht happen only (i have not fully
+   fleshed this out yet). Investigate whether the existing threat ring is a legacy feature from an earlier game mode or
+   design direction. Identify its original purpose and any remaining dependencies. Do not automatically reveal enemy
+   presence or direction solely because an enemy is nearby. Preserve the gameplay value of situational awareness,
+   positioning, flanking, concealment, environmental interactions and Pokémon-specific sensory capabilities. Treat
+   enemy detection, incoming attack warnings, directional damage feedback and sound visualization as separate systems.
+   Evaluate whether the camera, directional audio, attack telegraphs and existing combat feedback provide sufficient
+   situational awareness without the proximity arrows. Introduce additional indicators only when they solve a
+   demonstrated gameplay readability, fairness or accessibility problem. Do not commit to the 16-metre detection
+   radius, 16-sector ring or existing indicator design without an established requirement."
+3. **The colour options in Settings:** "Choose presets + free colour pickers, including the pulse switch. Provide the
+   standard palette, protanopia, deuteranopia, tritanopia and custom colour options. Allow players to configure
+   friendly and enemy colours independently. Provide a live preview and a reset-to-default option. Warn players when
+   their selected colours may be difficult to distinguish, but allow them to override the warning. Retain distinct
+   shapes and patterns across all colour settings. Apply team colours consistently to all relevant gameplay signals.
+   Never rely on colour alone to communicate essential information. Allow players to disable signal pulsing without
+   losing any gameplay information. Respect the system-level reduced-motion preference by default. Test readability
+   across representative environments, lighting conditions, combat effects and colour vision deficiencies. Use
+   automated checks as development aids, not substitutes for playtesting with affected players. Keep colour
+   customisation separate from the artistic colours of Pokémon, environments and elemental effects. Ensure these
+   settings change presentation only and do not alter gameplay information, visibility rules or detection mechanics."
+4. **G, the shape of the signal-kind table:** "Use one shared, typed signal registry as the single source of truth for
+   signal definitions. Keep presentation independent of gameplay rules and information-access restrictions. Allow each
+   renderer to adapt signals to its context while preserving their meaning and visual identity. Ensure all renderers
+   respect InfoGate and cannot reveal unauthorized information. Validate completeness at compile time. Test actual
+   rendered output for readability, accessibility, consistency and information leakage. Keep the architecture simple,
+   modular and extensible. Allow future game modes and accessibility settings to reuse and extend the existing
+   definitions without unnecessary duplication or premature abstraction."
+
+5. **Hit numbers and team colours** (asked after review round 2, 2026-12-02): "Keep their own colours" (the
+   recommended option). The damage numbers and the own Pokémon's loss and gain keep their own tones whatever the team
+   colours; their meaning is also in their text and size. The registry records it (`colour: 'feedback'`,
+   `FEEDBACK_TONES`).
+
+**What the answers change in the scope.**
+- The inventory's "threat edge" kind is gone. The 3D view draws no proximity threat ring. The tile game keeps it until
+  X1b deletes it (D8: frozen; the brief's stop "the page with `?render=three` off draws anything different"). No new
+  attack-direction indicator is added: the owner allows one only for a demonstrated problem. Enemy detection, incoming
+  attack warnings, directional damage feedback and sound visualization are separate systems (none of the last three
+  has an indicator today). The sensory-Pokémon idea goes to `/design`.
+- Scope item 4 grows: presets Standard, protanopia, deuteranopia, tritanopia and Custom; own and hostile colours
+  picked independently; a live preview; reset to default; a warning that can be overridden; a pulse switch whose
+  default follows the system's reduced-motion setting.
+- The information gate covers every renderer of a "hidden by the world" mark: the scene's marks, the DOM damage
+  numbers, the hit sparks and the fainting clip of an enemy the eye does not see. A test checks for leaks.
+
+**The threat ring, investigated (answer 2).** It came with the third-person chase camera of the survivor game
+(`046a5b5`, 2026-11-14): "A low lens sees less of what is behind and beside the Pokémon, so hostiles near and out of
+frame are reported as a ring of sectors" (`src/render/camera.ts`, "Awareness"). It was built for the survivor game's
+swarms, and the pivot kept it unchanged (docs/hero-shooter-pivot.md §6 UI: "Keep ... awareness/threat ring").
+docs/THIRD_PERSON.md leans on it: "The view does not widen for a fight. Awareness of what is off screen is the threat
+ring's job". Dependencies: `src/main.ts` draws it each frame in the chase view (`renderer.threatRing` →
+`ui.threatRing`); `RING` and `ringAdd` in `src/render/camera.ts` and their test in `tests/chase.test.ts`; `bearingOf`
+is shared with the objective's edge arrow (`Renderer.projectEdge`), which stays. No sim system, bot or test of play
+reads it.

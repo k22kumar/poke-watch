@@ -71,7 +71,9 @@ function cardNodes(U: CreatureUniforms) {
     vBelow: varying(iA.y.sub(worldPos.y)) as N };
 }
 
-export function creatureMaterial(U: CreatureUniforms, tex: Texture, xray: boolean): MeshBasicNodeMaterial {
+/** `silhouette` (I2c): the own Pokémon's card in the signal scene (render/three/passes.ts): depth only, ordinary depth
+ *  test, no colour; the composite decides where it shows and how it looks */
+export function creatureMaterial(U: CreatureUniforms, tex: Texture, xray: boolean, silhouette = false): MeshBasicNodeMaterial {
   const { worldPos, vUV, vRect, vC, vTint, vBelow, vLamp } = cardNodes(U);
   const m = new MeshBasicNodeMaterial();
   m.positionNode = worldPos;
@@ -82,6 +84,7 @@ export function creatureMaterial(U: CreatureUniforms, tex: Texture, xray: boolea
       // F41 (I2b): the rows a PMD sprite draws below its anchor sit in the ground the Pokémon stands on; the x-ray shows
       // only what stands over its feet, so the ground under it never draws them through
       Discard(vBelow.greaterThan(0.02));
+      if (silhouette) return vec4(c.rgb, 1.0);
       const q: N = mod(floor(screenCoordinate.xy), 2.0);
       const chk = select(q.x.equal(q.y), U.uSil.rgb, vec3(0.92, 1.0, 1.0));
       return vec4(select(dot(c.rgb, vec3(0.299, 0.587, 0.114)).lessThan(0.04), vec3(0.04, 0.1, 0.16), chk), 1.0);
@@ -93,7 +96,8 @@ export function creatureMaterial(U: CreatureUniforms, tex: Texture, xray: boolea
     const col = min(c.rgb.mul(vTint).mul(U.uLight.add(vLamp.mul(U.uLamp))), vec3(1.0));
     return vec4(mix(col, vec3(1.0), vC.x), 1.0);
   })();
-  if (xray) { m.depthFunc = GreaterDepth; m.depthWrite = false; m.fog = false; }
+  if (xray && !silhouette) { m.depthFunc = GreaterDepth; m.depthWrite = false; m.fog = false; }
+  if (silhouette) { m.fog = false; m.colorWrite = false; }
   return m;
 }
 

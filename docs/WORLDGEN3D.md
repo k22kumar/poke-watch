@@ -1990,6 +1990,19 @@ the seven that were put as questions: one is corrected, one is settled, five are
 
 **Where the work lands.** ROADMAP rows I2a, I2b and G1 carry the pointers. *(Since D13, 2026-11-25: I2a, I2b, G1a and G1b; `storybook` and the running cycle have rows of their own, SB and TD.)*
 
+**What I2c built (2026-12-02; decision 4, D16).** The signal language, behind `?render=three` until X1a: one typed
+registry of the signal kinds with each kind's shape, icon, keyline, underlay, pattern, pulse, side and one occlusion
+rule (`src/rules/signals.ts`; the kinds Q23's "Also confirmed" point gave I2b, written by I2c since D16); the treatments
+in the signal scene after grading; team colours as a player setting with Standard, protanopia, deuteranopia and
+tritanopia presets and Custom (`src/rules/teamcolours.ts`); the two class F lints (traits and no imitation; contrast in
+colour, greyscale and three simulated deficiencies). Record: docs/RENDER3D.md "Signals (I2c)". The owner's answers of
+2026-12-02 (docs/tasks/I2c.md "Answers"): marks on an enemy the eye does not see hide with its body (the Raider tag,
+enemy status, damage feedback: "hidden by the world"); no proximity threat ring; one shared registry; presets, custom
+colours and a pulse switch. **Decision 4's open thresholds, answered (provisional, D10):** a keyline tone reaches 3:1
+(WCAG 2.x non-text) against every binding's lightest, darkest and most saturated ground in all five renderings; own and
+hostile stay ΔE ≥ 20 apart in every rendering for every preset. The hero band is measured and reported
+(`scripts/signallint.ts --info`), not enforced.
+
 ## WorldModel contract changes (consolidated)
 
 Everything the decisions above add to `src/world/model.ts`, in one place for G1. The field names and exact shapes

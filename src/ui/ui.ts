@@ -32,6 +32,7 @@ import { tagLineOf } from '../rules/tags';
 import { drawText, textWidth } from '../overworld/font';
 import { registry } from '../assets/registry';
 import { CAMERA_PRESETS } from '../render/camera';
+import { signalSection, type SignalSettings } from './signalsettings';
 import { TYPE_OF, typeBadge, itemIcon, glyphImg, ICON_LICENSE } from './pixicons';
 import { WEIGHT_NAMES } from '../rules/species';
 import { loadInfo } from '../world/replay';
@@ -58,7 +59,7 @@ function h(tag: string, attrs: Attrs = {}, ...kids: Kid[]): HTMLElement {
 }
 const btn = (label: Kid | Kid[], onclick: () => void, cls = 'btn', extra: Attrs = {}) => h('button', { type: 'button', class: cls, onclick, ...extra }, ...(Array.isArray(label) ? label : [label]));
 
-interface UISettings { volume: number; music: number; master: number; cries: number; muted: boolean; quality: number; numbers: boolean; camera: string; shake: number; combat: 'aimed' | 'assist' | 'auto'; sens: number; invertY: boolean; fov: number; world: 'authored' | 'locations'; map: string; mapSeed: number; keys: KeyBindings; pad: PadBindings }
+interface UISettings extends SignalSettings { volume: number; music: number; master: number; cries: number; muted: boolean; quality: number; numbers: boolean; camera: string; shake: number; combat: 'aimed' | 'assist' | 'auto'; sens: number; invertY: boolean; fov: number; world: 'authored' | 'locations'; map: string; mapSeed: number; keys: KeyBindings; pad: PadBindings }
 interface UIHooks {
   start(mode: Mode, species: string, seed: number): void;
   /** `via`: 'click' from the Resume button (a user gesture, so the mouse can be captured in it), 'key' from Esc / Backspace
@@ -86,6 +87,8 @@ interface UIHooks {
   sizeRules(): SizeRules;
   /** restart the current run (same mode and seed) as another species; false when there is no run or it is not selectable */
   become(id: string): boolean;
+  /** the 3D view draws the game (?render=three until X1a): Settings shows the Signals section (task I2c) */
+  signals3d?: boolean;
 }
 
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -846,6 +849,7 @@ export class UI {
         // (third person never shakes: its lens is where the crosshair ray starts, docs/THIRD_PERSON.md "Camera")
         ...seg('Screen shake (fixed views)', [['Full', 1], ['Reduced', 0.35], ['Off', 0]], () => S.shake, (v) => { S.shake = v; }),
         ...toggle('Damage numbers', () => S.numbers, (v) => { S.numbers = v; })),
+      ...(this.hooks.signals3d ? signalSection(S, h, seg, (l, f, c) => btn(l, f, c), () => this.hooks.applySettings(), rebuild) : []),
       h('div', { class: 'row-btns' },
         btn('Reset to defaults', () => { this.hooks.resetSettings(); this.hooks.sound('back'); this.refreshHint(); rebuild(); }, 'btn small'),
         btn('Done', () => { this.show('screen-settings', false); this.show(back); this.focusDefault(back); }, 'btn primary')),
@@ -1132,7 +1136,7 @@ export class UI {
    *  pale-cyan marker (the x-ray silhouette's colour) on the screen edge toward it, fading in as it leaves the frame.
    *  `cue` is Renderer.selfCue: a unit screen direction (y down) and an opacity. Drawn after threatRing, on the same
    *  overlay, smaller than its chevrons and kept clear of the move bar */
-  selfCue(cue: { dx: number; dy: number; alpha: number } | null, W: number, Hh: number) {
+  selfCue(cue: { dx: number; dy: number; alpha: number } | null, W: number, Hh: number, own = '#8cf2ff') {
     if (!cue || cue.alpha <= 0) return;
     const c = this.fx2d, m = 12;
     const k = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(cue.dx)), (Hh / 2 - m - 34) / Math.max(1e-3, Math.abs(cue.dy)));
@@ -1142,12 +1146,12 @@ export class UI {
     c.translate(Math.round(W / 2 + cue.dx * k), Math.round(Hh / 2 + cue.dy * k)); c.rotate(Math.atan2(cue.dy, cue.dx));
     // a ring with a short point: "you are this way", distinct from the hostile chevrons and the objective arrow
     c.fillStyle = '#20283a'; c.beginPath(); c.arc(-2, 0, 5, 0, Math.PI * 2); c.moveTo(7, 0); c.lineTo(0, -4); c.lineTo(0, 4); c.fill();
-    c.fillStyle = '#8cf2ff'; c.beginPath(); c.arc(-2, 0, 3, 0, Math.PI * 2); c.moveTo(5, 0); c.lineTo(1, -2.5); c.lineTo(1, 2.5); c.fill();
+    c.fillStyle = own; c.beginPath(); c.arc(-2, 0, 3, 0, Math.PI * 2); c.moveTo(5, 0); c.lineTo(1, -2.5); c.lineTo(1, 2.5); c.fill();
     c.fillStyle = '#20283a'; c.beginPath(); c.arc(-2, 0, 1.2, 0, Math.PI * 2); c.fill();
     c.restore();
   }
 
-  drawNumbers(nums: { x: number; y: number; z: number; text: string; color: string; life: number; size: number }[], project: (x: number, y: number, z: number) => [number, number] | null, W: number, H: number, scale: number) {
+  drawNumbers(nums: readonly { x: number; y: number; z: number; text: string; color: string; life: number; size: number }[], project: (x: number, y: number, z: number) => [number, number] | null, W: number, H: number, scale: number) {
     const c = this.fx2d;
     const cv = c.canvas;
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px'; cv.style.imageRendering = 'pixelated'; }
