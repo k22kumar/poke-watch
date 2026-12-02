@@ -37,7 +37,7 @@ never merged) on the reference machine (Apple M3 Max, Node 24). Each one names i
   rocks as boxes (1.274 against 1.223 ms; the gate is 2 ms); the navmesh never routed a group through a gap its body
   could not take (0 of 198 gaps); enemies clipped 0.000 m (the limit is 0.06 m); every map gave the same fingerprint in
   Node and Chromium. The yard is playable at `?mesh=shapeyard` on the spike build.
-- **Seven questions** for the owner close the document (part 9); four are costly to undo and go to a grilling.
+- **Seven questions** for the owner close the document (part 9); three are costly to undo and go to a grilling.
 
 ## 1. The use cases
 
@@ -195,8 +195,9 @@ archetype (top or side by the face's slope). The kind's three flags (Q15.4) are 
 - Sight and shots: rays and sweeps meet the collider; `blocksShots` and `blocksSight` as today.
 - The camera: the lens probe casts against colliders. The prop list (`PropIndex`) must accept parts, not only boxes.
 - The renderer: the builders draw from the part list (G1c already writes its rock builder "from a list of convex
-  pieces"). The visual envelope is the part grown and shrunk by the archetype's tolerance (Q15.7), which G1b's
-  `envelopeCut` builds for any convex solid.
+  pieces"). The visual envelope is the part grown and shrunk by the archetype's tolerance (Q15.7). G1b's
+  `envelopeCut` cuts between box envelopes only; G1c's `cutBetween` (src/render/world3d/solid.ts) cuts between any two
+  convex point sets, so it serves parts.
 - The hash: the points (integers) and the triangles' indices.
 
 **Validation.** The hull is exact; a part with fewer than four points off one plane is a typed failure. Determinism: the
@@ -404,8 +405,9 @@ gate measures it on the finished map), **design guideline** (authors follow it; 
 - **Guarantee or implementation?** Implementation restriction. No guarantee rests on it.
 - **Alternatives.** Yawed boxes (the model already has `yaw`; physics refuses it today); convex parts (C1); polygon
   space outlines (C2).
-- **Implementation cost.** Physics: build yawed cuboids and hulls (a few lines on the spike); the controller's exact
-  path reads hull triangles (F70's mesh: done on the spike). Navigation: the inside marking (done on the spike). `emit`:
+- **Implementation cost.** Physics: build hulls (a few lines on the spike) and, if kept, yawed cuboids (not built: the
+  spike's physics still refuses a yawed box; yawed cuboids were measured on their own in Rapier, scripts/g0b/
+  shapecost.ts); the controller's exact path reads hull triangles (F70's mesh: done on the spike). Navigation: the inside marking (done on the spike). `emit`:
   floor cuts and the gap backstop generalised from rectangles (C1, C4). The camera's prop list. About two days.
 - **Performance.** Measured: a yawed box costs 1.1 times an axis-aligned box per ray, 1.3–1.4 times per shape cast.
 - **Recommended direction.** Drop. Replaced by C1 and C2; rectangles stay as their simplest case.
@@ -424,8 +426,9 @@ gate measures it on the finished map), **design guideline** (authors follow it; 
 - **Implementation cost.** C1, plus the phantom-cover lint over parts (G1b's lint casts rays at the proxy: it needs the
   part's planes, an hour or two).
 - **Performance.** Measured: a 16-point hull costs 1.8 times a box per ray and 1.5–1.6 times per shape cast; on the
-  rockfield the crowd's tick p95 rose 4 % (1.223 → 1.274 ms) and the partner's controller cost fell (rocks are smaller
-  than their boxes, so fewer moves meet them).
+  rockfield the crowd's tick p95 rose 4 % (1.223 → 1.274 ms; perf-sim.txt), and the partner's resolver rose too (mean
+  15.6 → 16.2 µs, p95 24.1 → 27.8 µs; perf-sim.txt). The six bench walkers' controller cost fell (17.1 → 14.8 µs a
+  body-tick; shapecost.txt): rocks are smaller than their boxes, so fewer of those walkers' moves meet one.
 - **Recommended direction.** Hard constraint, kept: colliders from proxies, the drawn shape within the tolerance. The
   proxy becomes convex parts with a budget per piece (proposed: at most 8 parts and 32 points per part, a class C
   count) instead of 1–4 boxes.
@@ -440,7 +443,7 @@ gate measures it on the finished map), **design guideline** (authors follow it; 
   between the lens and the Pokémon, not the ones ahead of it.
 - **Guarantee or implementation?** Accurate collision and information (what hides on screen blocks sight in the sim).
   The 0.23 m number is derived from it.
-- **Level ground.** G1c's branch records F161, "The decoration limit assumes level ground", for this review: the limit is
+- **Level ground.** ROADMAP F161 (G1c), "The decoration limit assumes level ground", for this review: the limit is
   measured from the plant's own ground, so a body standing lower (in a pond, in a pit) can be covered by a plant on the
   bank above it. G1c lowers the limit beside a drop as a provisional rule. The direction below covers it: the limit is
   a validation criterion measured from the lowest walkable ground within view of the plant (the phantom-concealment
@@ -675,8 +678,9 @@ form; the cave can be C1 chamber parts before Q4's SDF builder (Q4d's fallback).
 
 ## 6. Measurements
 
-All on the spike branch `spike/g0b-shapes`: the code measured is `0ffb00e`; `1bdad4c` and `4997c50` add only the
-record and the raw output. Apple M3 Max, Node 24.21.0, headless or headed Chromium 158. Every command below runs in a checkout of the spike branch (the
+All on the spike branch `spike/g0b-shapes`: the code measured is `0ffb00e`. `1bdad4c` adds the record's copy and
+changes the debugging probe scripts/g0b/dbg.ts (it now checks the pool's bed, which produced dbg.txt); `4997c50` adds the
+raw output and changes tools/g0b-yard.mjs (it names its report per run and drops the den-inside pose). Apple M3 Max, Node 24.21.0, headless or headed Chromium 158. Every command below runs in a checkout of the spike branch (the
 scripts under `scripts/g0b/` and `tools/g0b-yard.mjs` exist only there). Raw output: `docs/g0b/` on the spike branch. The spike adds, for measurement only: a convex-part
 piece in the space IR (`IRShape`), an exact integer hull (`src/world/gen/hull.ts`), a `HullCollider` in the model, its
 Rapier build and 64-bit heights, the navmesh's "inside a closed part is not walkable" marking, and four maps: the
@@ -759,8 +763,15 @@ Tauros, Feraligatr):
   into the den, under the leaning rock, across the hollow, into the pool, over and along the cover row, diagonally
   through the cluster): **0 upward kicks**, and jitter on one walk only: a Tiny against the 0.70 m cover block (5
   ticks), which also rolled 0.30 m up its face before it stopped. 0.70 m lies in the step dead band (R2): this is the
-  fault the band exists to prevent. Every other stop is a body meeting a gap or a ceiling it does not fit: an Extra
-  Large at the cluster's 1.45 and 1.59 m gaps, Medium and up at the den's 1.00 m ceiling.
+  fault the band exists to prevent. The stops, every one (`docs/g0b/yardwalk.json`):
+  - **Over the 0.70 m cover block:** all five classes stop at it, 5.10–5.66 m short of the line's end (0.70 m is above
+    the 0.60 m step: a wall to every walker).
+  - **Into the den:** Medium, Large and Extra Large stop at its 1.00 m ceiling (6.82–7.28 m short).
+  - **The cluster:** an Extra Large stops at the 1.45 and 1.59 m gaps and on the diagonal (6.27–12.03 m short).
+  - **Under the leaning rock:** the line runs into the rock's base. Tiny, Small, Medium and Large stop 3.22–3.96 m short:
+    each where the lean meets its height (a Tiny reaches the base; a Large stops 0.74 m sooner, its head under the
+    overhang). An Extra Large meets the overhang, slides round the rock, and ends 0.24 m from the line's end after 171
+    ticks. That slide was not traced; it is the kind of slide the brief asks the owner to look for in the yard.
 - **Seams:** no snag at a joint between parts (the arch's five, the tunnel's eighteen, the slope wedges against their
   platforms).
 - **The slope band on tilted faces** (the slope ladder: 1.50 m wedges authored at 25°, 38°, 45° and 55°):
@@ -853,7 +864,7 @@ the median share of the body showing, and the share whose eye is over the top. E
 
 **The proposed measure, "unclear cover":** the share of the roster (and of the heroes) whose body top or eye lies within
 ±0.10 m (the keep-away) of a cover top: for them, a step, a tilt or a posture flips "hidden" or "sees over". The ladder's
-rungs score 13 %, 5 % and 0 %; the worst heights are 0.85–1.05 m (up to 43 % of the heroes). Per map, a class D gate
+rungs score 13 %, 5 % and 0 %; the worst heights are 0.90–1.05 m (40–43 % of the heroes). Per map, a class D gate
 would cap the share of combat-space sight samples that are unclear.
 
 ### Low eyes
@@ -1090,12 +1101,13 @@ Choices inside the architecture, for the review:
 ### The implementation sequence
 
 Each step is task-sized. Costs are estimates; each names the measured number it rests on. The spike's version of N1's
-core is 435 lines over 9 files (`git diff --stat main..spike/g0b-shapes -- src`), without tests, guards or detmath.
+core is 217 added lines over 7 files (`git diff --numstat 89df470 0ffb00e -- src`, less the yard map
+src/rules/maps/shapeyard.ts and its registration in range.ts), without tests, guards or detmath.
 
 | Step | Work | Needs | Label | Cost | Rests on |
 |---|---|---|---|---|---|
-| N1 | Convex parts in the contract: IR parts, the exact hull, `HullCollider` (`MODEL_VERSION` 4), Rapier hulls and 64-bit heights, the navmesh inside rule, the hash, `emit`'s backstops over parts, the prop index; no map uses parts; the goldens move once | — | foundational | 3–4 days | the spike's 435 lines; +4 % tick, +34 % navmesh build, +0.94 MB at 212 hulls |
-| N2 | The readers: builders over part lists (with G1c), the skins, the phantom lints over parts | N1, G1c | foundational | 1–2 days | an estimate; no measurement checked it (G1b's `envelopeCut` already works on any convex solid) |
+| N1 | Convex parts in the contract: IR parts, the exact hull, `HullCollider` (`MODEL_VERSION` 4), Rapier hulls and 64-bit heights, the navmesh inside rule, the hash, `emit`'s backstops over parts, the prop index; no map uses parts; the goldens move once | — | foundational | 3–4 days | the spike's 217 lines of core; +4 % tick, +34 % navmesh build, +0.94 MB at 212 hulls |
+| N2 | The readers: builders over part lists (with G1c), the skins, the phantom lints over parts | N1, G1c | foundational | 1–2 days | an estimate; no measurement checked it (G1c's `cutBetween` already cuts between any two convex point sets) |
 | N3 | Measured fit and unclear cover: class A fit agreement, class D unclear cover (report-only), turned-neck rung tests | N1 | foundational | 2 days | the judges script (198 gaps) and the cover study |
 | N4 | Stacked spaces and polygon outlines (F149): polygon floors, stacking with point-wise solid, the camera report per space | N1 | foundational | 3–4 days | an estimate; no measurement checked it (the model already holds polygon footprints, `Space.footprint`; the IR does not) |
 | N5 | Regions: liquids, soil, hazards and barriers as prisms; the under-liquid rule (F164); bank bands along shores; cascades | N1 | foundational | 2–3 days | the yard's pool (F164) |
@@ -1213,17 +1225,18 @@ follows the ground. Swimming itself would not change until the hazards work.
 
 *For the record:* R11, C3; Q9; F164; N5.
 
-**7. What comes first: the shape system or the cutover** *(costly to undo)*
+**7. Does the cutover wait for the natural range?**
 
-The cutover is the step that makes the 3D range the game everyone plays. The shape system's first three steps take about
-6–8 days of work (part 8). Example: with the cutover first, you play the 3D range with today's block rocks as the main
-game, and natural rocks arrive in a later update. Either way, the range's check number changes twice (once when the shape
-system lands, once with the natural layout), and natural rocks still wait for your layout review.
-- **A (recommended): the shape system first, then the cutover.** Why: the natural layout can then come before the
-  cutover, so the range's replays (scripted play-throughs the tests repeat to catch unintended changes) are recorded
-  once, on the natural range. Cost: the cutover waits about 6–8 days of work, and longer if it also waits for the
-  natural layout.
-- **B: the cutover first.** Why: the 3D range becomes the game sooner. Cost: the range's replays are recorded at the
-  cutover and again when the natural layout arrives (a routine step, done twice).
+The cutover is the step that makes the 3D range the game everyone plays. The natural range needs all seven shape-system
+steps (about 14–20 days of work, part 8) and then the layout task, which waits for your evaluation of the 3D range.
+Example: without waiting, you play the 3D range with today's block rocks as the main game, and they turn into natural
+rocks in a later update. The shape-system steps themselves change only the range's check number, never its replays
+(scripted play-throughs the tests repeat to catch unintended changes), so they can land before or after the cutover.
+- **A (recommended): decide at your layout review.** Why: you already set the layout's timing to be decided then
+  (2026-12-02), and nothing has to wait for this answer: the shape-system steps start either way. Cost: none now.
+- **B: the cutover does not wait.** Why: the 3D range becomes the game soonest. Cost: the range's replays are recorded
+  at the cutover and again when the natural layout arrives (a routine step, done twice).
+- **C: the cutover waits for the natural range.** Why: the range's replays are recorded once, on the natural range.
+  Cost: the cutover waits for about 14–20 days of shape-system work, then the layout task.
 
 *For the record:* the migration in part 8; X1a, G1d; D9, D25.
