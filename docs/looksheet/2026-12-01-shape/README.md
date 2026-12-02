@@ -33,7 +33,7 @@ A variant passes only when every mark holds:
 
 The chamfer is capped at the kit tolerance (0.05 m), so no variant above 0.05 m is possible without a larger kit
 tolerance. Frames: Charmander, the game camera at 11:00, three poses (the cover rocks, the terrace, the south waiting
-stations): `<variant>-<pose>.png`. Command: `node tools/range3d.mjs <build>/index.html <dir> shape`.
+stations): `<variant>-<pose>.jpg`. Command: `node tools/range3d.mjs <build>/index.html <dir> shape`.
 
 ## Results
 
