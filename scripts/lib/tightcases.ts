@@ -1,0 +1,203 @@
+// Task CT (docs/tasks/CT.md): the game's camera in the tight places of the 3D range (`?mesh=range`,
+// src/rules/maps/range.ts), as scripted input tracks, and the measure scripts/camtight.ts prints and
+// tests/rig3d-tight.test.ts pins.
+//
+// Each case walks the player from the spawn to its start (`place`, no camera), then runs `ticks` ticks of `input` with
+// the rig looking along `yaw` (rad: π looks north, −z; 0 south). `measure` rides the rig on the run tick by tick with
+// the page's frame (render/renderer.ts: the feet as drawn, the sim's support flag, the anatomy table's eye and height,
+// the size class's outline, the species' own law) and the page's probe (render/rigworld.ts rigWorldFor over the run's
+// world seam and the map's model), and records per frame what the owner saw go wrong (2026-12-02): the lens's distance
+// to the origin (a first-person moment is the lens at the eye), its fade, whether the lens is behind a solid seen from
+// the origin or under the ground, how far the origin sits under the eye, and the lens's move from the last frame.
+import '../../tests/setup/physics';
+import '../../tests/setup/nav';
+import { createRun, disposeRun, step } from '../../src/sim/run';
+import { RANGE } from '../../src/mods';
+import { NO_INPUT, type InputFrame, type SimContext } from '../../src/sim/types';
+import { worldOf } from '../../src/sim/worldquery';
+import type { MeshWorld } from '../../src/sim/meshworld';
+import { anatomyOf } from '../../src/rules/anatomy';
+import { SPECIES_BY_ID } from '../../src/rules/species';
+import { lawFor } from '../../src/rules/framing';
+import { bodyOf } from '../../src/rules/sizing';
+import { classOutline } from '../../src/render/framing';
+import { Rig3D, gapFade } from '../../src/render/rig3d';
+import { rigWorldFor } from '../../src/render/rigworld';
+import { RayHit, SK } from '../../src/world/sight';
+
+export interface TightCase {
+  id: string;
+  /** what the case does, in a line */
+  note: string;
+  yaw: number;
+  ticks: number;
+  place(ctx: SimContext): void;
+  input(ctx: SimContext, t: number): Partial<InputFrame>;
+}
+
+/** walk at (x, z) at full stick; null within `stop` m */
+export function toward(ctx: SimContext, x: number, z: number, stop = 0.25): Partial<InputFrame> | null {
+  const P = ctx.player, dx = x - P.x, dz = z - P.z, L = Math.hypot(dx, dz);
+  return L < stop ? null : { mx: dx / L, mz: dz / L };
+}
+
+/** walk the waypoints from where the player stands, then stand still for `settle` ticks */
+export function walk(ctx: SimContext, pts: readonly [number, number][], settle = 30, cap = 1800) {
+  let i = 0;
+  for (let t = 0; t < cap && i < pts.length; t++) {
+    const f = toward(ctx, pts[i][0], pts[i][1]);
+    if (!f) { i++; continue; }
+    step(ctx, { ...NO_INPUT, ...f });
+  }
+  if (i < pts.length) throw new Error(`tightcases: did not reach ${pts[i]} (at ${ctx.player.x.toFixed(2)}, ${ctx.player.z.toFixed(2)})`);
+  for (let t = 0; t < settle; t++) step(ctx, NO_INPUT);
+}
+
+const jumpAt = (t: number, at: number): Partial<InputFrame> => (t === at ? { jump: true, jumpPressed: true } : t > at && t < at + 14 ? { jump: true, jumpPressed: false } : { jumpPressed: false });
+
+// the terrace stairs: x −28..−26 between their cheeks (walls 3.70 m tall), rising north from z 0 to the terrace at z −4
+// (2.00 m)
+const STAIR_X = -27;
+// rock-1: centre (−5.5, −3.5), 2.0 m along x, 1.5 m along z, 1.45 m tall (its collider; archetypes.ts rock)
+const ROCK: [number, number] = [-5.5, -3.5];
+
+/** jump at rock-1 from heading `k` × 45°, jumping at tick `jt`, the view looking along the approach, then walk along
+ *  the edge it reached, one way and back */
+export function rockSweep(k: number, jt: number): TightCase {
+  const a = (k * Math.PI) / 4, ux = Math.sin(a), uz = Math.cos(a), [cx, cz] = ROCK;
+  return {
+    id: `rock-sweep-${k}-${jt}`, note: `approach the rock heading ${k * 45}°, jump at tick ${jt}, walk along its edge`, yaw: a, ticks: 220,
+    place: (ctx) => walk(ctx, [[cx - ux * 4.2, cz - uz * 4.2]]),
+    input: (ctx, t) => t < 60 ? { ...(toward(ctx, cx - ux * 0.6, cz - uz * 0.5, 0.05) ?? {}), ...jumpAt(t, jt) }
+      : { ...(toward(ctx, cx - ux * 0.6 + uz * (t < 140 ? 1.5 : -1.5), cz - uz * 0.5 - ux * (t < 140 ? 1.5 : -1.5), 0.05) ?? {}), jumpPressed: false },
+  };
+}
+
+/** every rock sweep: 8 headings × 3 jump times */
+export const rockSweeps = (): TightCase[] => [0, 1, 2, 3, 4, 5, 6, 7].flatMap((k) => [2, 8, 14].map((jt) => rockSweep(k, jt)));
+
+export function tightCases(): TightCase[] {
+  return [
+    {
+      id: 'stairs-up', note: 'walk up the terrace stairs between their cheeks, looking up them', yaw: Math.PI, ticks: 150,
+      place: (ctx) => walk(ctx, [[-20, 5], [STAIR_X, 4]]),
+      input: (ctx) => toward(ctx, STAIR_X, -9) ?? {},
+    },
+    {
+      id: 'stairs-dash', note: 'walk up the stairs and dash on the flight', yaw: Math.PI, ticks: 150,
+      place: (ctx) => walk(ctx, [[-20, 5], [STAIR_X, 4]]),
+      input: (ctx, t) => ({ ...(toward(ctx, STAIR_X, -9) ?? {}), dash: ctx.player.z < 0.6 && ctx.player.z > 0 && t < 120 }),
+    },
+    {
+      id: 'stairs-down', note: 'walk down the flight from the terrace, looking down it', yaw: 0, ticks: 150,
+      place: (ctx) => walk(ctx, [[-20, 5], [STAIR_X, 4], [STAIR_X, -8]]),
+      input: (ctx) => toward(ctx, STAIR_X, 5) ?? {},
+    },
+    {
+      id: 'stairs-down-dash', note: 'dash down the flight from the terrace', yaw: 0, ticks: 120,
+      place: (ctx) => walk(ctx, [[-20, 5], [STAIR_X, 4], [STAIR_X, -8]]),
+      input: (ctx, t) => ({ ...(toward(ctx, STAIR_X, 5) ?? {}), dash: ctx.player.z > -4.6 && ctx.player.z < -4 && t < 100 }),
+    },
+    {
+      id: 'rock-side', note: 'jump onto the rock from its east side, land on the east edge, walk off the far side', yaw: -Math.PI / 2, ticks: 200,
+      place: (ctx) => walk(ctx, [[-2, -3.5]]),
+      input: (ctx, t) => ({ ...(toward(ctx, t < 90 ? -4.85 : -9, -3.5, 0.05) ?? {}), ...jumpAt(t, 6) }),
+    },
+    // jump onto the rock's east edge (x −4.50) from the east, landing at x `lx`, then walk along the edge north and
+    // back south: the body near the edge, partly over it
+    ...[-4.95, -4.8, -4.7, -4.6].map((lx): TightCase => ({
+      id: `rock-along${lx}`, note: `land on the rock's east edge at x ${lx} and walk along it`, yaw: -Math.PI / 2, ticks: 260,
+      place: (ctx) => walk(ctx, [[-1.5, -3.2]]),
+      input: (ctx, t) => {
+        if (t < 70) return { ...(toward(ctx, lx, -3.2, 0.05) ?? {}), ...jumpAt(t, 4) };
+        return { ...(toward(ctx, lx, t < 160 ? -4.0 : -3.0, 0.05) ?? {}), jumpPressed: false };
+      },
+    })),
+    // the pond: the wade tier x 18..22 (bed −0.55), the swim tier x 22..30 (bed −1.20), the dive tier x 30..34
+    // (bed −3.25), z 20..32, the surface at −0.25 (the tile model's liquid rule: a body floats at it, D15)
+    {
+      id: 'pond', note: 'walk into the pond and on into the deep tier', yaw: 0, ticks: 360,
+      place: (ctx) => walk(ctx, [[16, 12], [20, 17]]),
+      input: (ctx, t) => (t < 120 ? toward(ctx, 20, 26) : toward(ctx, 32, 26)) ?? {},
+    },
+    {
+      id: 'pond-jump', note: 'run at the pond and jump in from the bank', yaw: Math.PI / 2, ticks: 240,
+      place: (ctx) => walk(ctx, [[16, 12], [14, 26]]),
+      input: (ctx, t) => ({ ...(toward(ctx, 33, 26) ?? {}), ...jumpAt(t, 30) }),
+    },
+    {
+      id: 'pond-dash', note: 'dash into the pond from the bank, swim across, dash out onto the far bank', yaw: Math.PI / 2, ticks: 200,
+      place: (ctx) => walk(ctx, [[16, 12], [15, 26]]),
+      input: (ctx, t) => ({ ...(toward(ctx, 33, 26) ?? {}), dash: t === 20 || t === 120 }),
+    },
+    {
+      id: 'pond-descend', note: 'swim into the pond holding descend', yaw: 0, ticks: 300,
+      place: (ctx) => walk(ctx, [[16, 12], [24, 17]]),
+      input: (ctx) => ({ ...(toward(ctx, 26, 27) ?? {}), my: -1 }),
+    },
+  ];
+}
+
+export interface TightRow {
+  t: number; x: number; y: number; z: number; grounded: boolean;
+  /** the lens's distance to the origin (m) */
+  dist: number;
+  /** the arm and the shoulder in use (m) */
+  arm: number; side: number;
+  /** the origin under the eye (m: the anatomy table's eye over the feet less the origin's) */
+  drop: number;
+  /** the lens's distance to the body and the body's fade */
+  gap: number; fade: number;
+  /** the lens is behind a solid seen from the origin; under the ground; under a liquid's surface */
+  behind: boolean; under: boolean; wet: boolean;
+  /** the lens's move since the last frame (m) */
+  jump: number;
+  /** the stair offset in use (m) */
+  step: number;
+  /** the law's shoulder for the body (m) */
+  shoulder: number;
+}
+
+const MESH = { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map: 'range' } };
+const SOLID = SK.bounds | SK.wall | SK.deck | SK.terrain;
+const H = new RayHit();
+
+/** ride the rig on case `c` with `species` (a fresh mesh-range run, freed after) */
+export function measure(c: TightCase, species: string): TightRow[] {
+  const ctx: SimContext = createRun({ mode: RANGE, seed: 1, species, ruleOverrides: MESH as never });
+  const rows: TightRow[] = [];
+  try {
+    const P = ctx.player, W = worldOf(ctx), M = ctx.world as unknown as MeshWorld;
+    c.place(ctx);
+    const def = SPECIES_BY_ID[species], an = anatomyOf(def, ctx.rules), out = classOutline(bodyOf(def, ctx.rules.size).visualM);
+    const rig = new Rig3D(), probe = rigWorldFor(ctx, M.model);
+    rig.snapTo(P.x, P.y, P.z, c.yaw);
+    let last: number[] | null = null;
+    for (let t = 0; t < c.ticks; t++) {
+      step(ctx, { ...NO_INPUT, ...c.input(ctx, t) } as InputFrame);
+      // the renderer's feet: over a fall it holds the last safe height (render/renderer.ts `cy`)
+      const cy = P.y < P.safeY && P.hzRecover === 'fall' ? Math.max(P.y, P.safeY) : P.y;
+      rig.update({ dt: 1 / 60, x: P.x, y: cy, z: P.z, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: out, law: lawFor(species), lookYaw: 0, lookPitch: 0, probe });
+      const o = rig.origin, e = rig.eye, dx = e[0] - o[0], dy = e[1] - o[1], dz = e[2] - o[2], d = Math.hypot(dx, dy, dz);
+      const behind = d > 1e-3 && W.raycast(o[0], o[1], o[2], dx / d, dy / d, dz / d, d, SOLID, H, 0, 0, 0);
+      // under the ground: a ray down from well above the lens meets a surface above it
+      const top = 30, under = W.raycast(e[0], e[1] + top, e[2], 0, -1, 0, top, SK.terrain | SK.deck | SK.wall, H, 0, 0, 0) && H.y > e[1] + 1e-3;
+      const lv = M.liquidVolumeAt(e[0], e[2]), wet = !!lv && e[1] < lv.level!;
+      const jump = last ? Math.hypot(e[0] - last[0], e[1] - last[1], e[2] - last[2]) : 0;
+      last = [e[0], e[1], e[2]];
+      rows.push({ t, x: P.x, y: P.y, z: P.z, grounded: P.grounded, dist: d, arm: rig.boomUsed, side: rig.shoulderUsed, drop: an.eye.up - (o[1] - P.y), gap: rig.lensGap, fade: gapFade(rig.lensGap), behind, under, wet, jump, step: rig.stepOffset, shoulder: rig.shoulderWant });
+    }
+  } finally { disposeRun(ctx); }
+  return rows;
+}
+
+/** a case's run in numbers */
+export interface TightSummary { minDist: number; near: number; faded: number; behind: number; under: number; wet: number; maxDrop: number; maxJump: number; jumps: number; maxStep: number; shoulder: number }
+export function summarise(rows: readonly TightRow[]): TightSummary {
+  const cnt = (f: (r: TightRow) => boolean) => rows.filter(f).length, max = (f: (r: TightRow) => number) => Math.max(...rows.map(f));
+  return {
+    minDist: Math.min(...rows.map((r) => r.dist)), near: cnt((r) => r.dist < 0.5), faded: cnt((r) => r.fade > 0.5),
+    behind: cnt((r) => r.behind), under: cnt((r) => r.under), wet: cnt((r) => r.wet),
+    maxDrop: max((r) => r.drop), maxJump: max((r) => r.jump), jumps: cnt((r) => r.jump > 0.5), maxStep: max((r) => Math.abs(r.step)), shoulder: rows[0]?.shoulder ?? 0,
+  };
+}

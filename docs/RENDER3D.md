@@ -250,7 +250,8 @@ the aim and the HUD read it unchanged.
   own point would clip; it goes back out over 0.45 s after 0.25 s of room (today's boomTime). Held in or on its way
   out, a lens whose point is within the clearance of a solid beside the arm goes on out to the first clear point
   (`RIG3D.outStep`, `outSteps`; F130, fixed 2026-11-28). Coming all the way in, the lens ends at the eye: it never
-  shows more than the sight origin.
+  shows more than the sight origin. *(Task CT, 2026-12-02: the shoulder and the arm are chosen together, the shoulder's
+  hand needs only what the eye reaches, and the arm's clear point is searched along all of it: "Tight places" below.)*
 - **The clip test** is what the clearance protects: the slice of the view between the lens and its near plane, five
   rays from the lens to the near plane's centre and corners (a 16:9 frame with margin). The near plane is
   `FRAMING.lensClear` (0.30 m), down to half the eye's height for a low eye, never under 0.10 m (`RIG3D.nearFrac`,
@@ -258,27 +259,80 @@ the aim and the HUD read it unchanged.
 - **Fade:** the player's own Pokémon dissolves by the lens's distance to its body, today's thresholds (from 0.95 m, 75 %
   by 0.45 m, 95 % at the near plane; `gapFade`), and by the keep-out depth as today (`fadeFor`).
 - **Stairs:** today's render-only stair smoothing (CHASE_CONFIG.step); the eye and every sim query ride the feet 1:1.
+  Since task CT every probe starts from the feet as the sim has them, and the offset is applied to the composed lens
+  last, cut so that it never takes the lens into the clearance of a solid or the origin under the feet.
 
 **Measured** (`npx tsx scripts/rigstats.ts [filter] [--species id]`: the rig rides each replay track, looking along the
-track's crosshair heading; this machine, 2026-11-28, the game's camera). Fade share while moving / stationary, pull-in
+track's crosshair heading; this machine, 2026-12-02, after task CT). Fade share while moving / stationary, pull-in
 share, hops (the arm in use changing by over 1 m in a tick), and the ticks the lens rests within its clearance of a
-solid, over 3,601 ticks. In brackets: the first law (D = 3.5 × height), measured 2026-11-27.
+solid, over 3,601 ticks. In brackets: the game's camera before CT, measured 2026-11-28.
 
 | Track (3D stack: both flags) | Body (eye) | Fade moving | Fade stationary | Pulled in | Hops | Within the clearance |
 |---|---|---|---|---|---|---|
-| range-charmander-3d | Charmander (0.81 m) | 1.2 % (0.0) | 0.0 % (0.0) | 14.9 % (19.0) | 1 (3) | 0 |
-| range-charmander-3d | Tynamo (0.33 m) | 2.6 % (2.2) | 0.0 % (0.0) | 4.8 % (7.7) | 0 (1) | 0 |
-| range-charmander-3d | Hariyama (2.06 m) | 3.2 % (4.0) | 0.0 % (0.0) | 17.4 % (18.0) | 2 (3) | 0 |
-| gorge-hold-3d | Tauros (1.33 m) | 5.1 % (3.8) | 3.4 % (3.0) | 93.3 % (97.3) | 22 (29) | 0 |
-| gorge-hold-3d | Tynamo (0.33 m) | 63.5 % (56.8) | 37.1 % (24.2) | 97.1 % (96.7) | 4 (9) | 0 |
-| gorge-hold-3d | Hariyama (2.06 m) | 0.0 % (0.0) | 0.0 % (0.0) | 9.3 % (10.1) | 1 (2) | 0 |
+| range-charmander-3d | Charmander (0.81 m) | 0.0 % (1.2) | 0.0 % (0.0) | 10.2 % (14.9) | 0 (1) | 0 |
+| range-charmander-3d | Tynamo (0.33 m) | 2.4 % (2.6) | 0.0 % (0.0) | 5.1 % (4.8) | 0 (0) | 0 |
+| range-charmander-3d | Hariyama (2.06 m) | 0.0 % (3.2) | 0.0 % (0.0) | 17.3 % (17.4) | 1 (2) | 0 |
+| gorge-hold-3d | Tauros (1.33 m) | 1.4 % (5.1) | 0.0 % (3.4) | 91.7 % (93.3) | 24 (22) | 0 |
+| gorge-hold-3d | Tynamo (0.33 m) | 52.7 % (63.5) | 14.9 % (37.1) | 96.1 % (97.1) | 6 (4) | 0 |
+| gorge-hold-3d | Hariyama (2.06 m) | 0.0 % (0.0) | 0.0 % (0.0) | 9.4 % (9.3) | 2 (1) | 0 |
+
+All sixteen replay tracks (their own bodies): fading while moving 1.8 % (11.8 % before CT), stationary 7.7 % (10.4 %),
+pulled in 40.5 % (43.2 %), hops 132 (163).
 
 All sixteen replay tracks: the lens rests within its clearance on 0 of 57,616 ticks (the first law, before F130's
 fix: 2 on each River Gorge and Cinder Crater track, 35 on Shoal Grotto). `--gate` exits 1 on any.
 
 CL-Q9's line is 5.5 % fading while moving; its report on the 3D range waits for G1b and moves to X1a (F100). On the
-adapter's River Gorge the lowest eye fades over half the time it moves (ROADMAP F121). The probe costs 15–31 µs a frame
-in Node on the 3D stack (17–29 rays; 2–5 µs on tiles).
+adapter's River Gorge the lowest eye fades over half the time it moves (ROADMAP F121). The probe costs 12–53 µs a frame
+in Node on Rapier (15–66 rays; 2–8 µs on tiles; 15–31 µs before CT, which tries more shoulders on frames
+with the arm pulled in).
+
+### Tight places (task CT)
+
+The owner played the 3D range on 2026-12-02 and saw the camera go to a first-person view on the stairs between walls
+(walking and dashing), sink into the Pokémon or the ground, jolt at rock edges and break when going into the water
+(docs/tasks/CT.md). `npx tsx scripts/camtight.ts [case,…] [--species …] [--sweep] [--trace]` rides the rig on scripted
+tracks of those places (`scripts/lib/tightcases.ts`: the page's frame and probe on a real mesh-range run) and
+`tests/rig3d-tight.test.ts` pins them. Causes, found headless before any change:
+
+1. **The stair offset started the probes inside the ground.** The stair smoothing lets the lens lag up to `step.max`
+   (0.6 m) behind a fast climb. The rig composed from the offset feet, so on a dash up the stairs (12 m/s up the slope)
+   or out of the pond onto its bank the overhang probe started under the surface, read the ground as a ceiling and
+   pulled the origin down into it; the shoulder and the arm, probed from there, came all the way in. The lens sat at
+   the eye, under the ground, for 20–25 frames, then took about half a second to ease out. Every body; the owner's
+   cases 1 (dashing), 2 and 4. *Fix:* every probe starts from the feet as the sim has them; the offset is applied to
+   the composed lens last, never under the feet (`RIG3D.minOrigin`) and cut to what keeps the lens out of the
+   clearance of a solid (the sprite's offset is cut with it).
+2. **The shoulder first, then the arm.** The stairs' cheeks are walls 3.70 m tall, 2.00 m apart. At the top and the
+   foot of the flight the shoulder sprang back to its full width where the wall beside it ended, and the arm, now
+   running along the wall, came all the way in to the hand: the lens 0.66 m from Charmander's head, the body faded
+   57 % (case 1, walking). And `RigWorld.free` stopped looking for a clear point after 1 m of arm and gave 0, so an arm
+   running along a slope or a wall for its last metre came all the way in however much of it was clear. *Fix:* the
+   shoulders `RIG3D.sideTries` (1, 0.75, 0.5, 0.25, 0 of what the eye reaches) are tried and the one that leaves the
+   lens farthest from the eye is wanted, the full one first (in the open, one probe as before); a shoulder still on
+   its way in whose arm is shorter than the wanted one's takes the jump instead of the arm; `free` searches the whole
+   arm (5 cm steps for the first metre, then 0.25 m).
+3. **The shoulder hopped on its hand's clearance.** The shoulder's hand had to keep the lens clearance (0.30 m), though
+   the lens is metres behind it, so walking past a rock's corner within 0.3 m of the shoulder's line snapped the lens up
+   to 1.8 m sideways in a frame, and back out (case 3). *Fix:* the hand needs only what the eye reaches along the
+   shoulder (`RigWorld.reach`, 0.1 m short of a solid); only the lens keeps the clearance, and a hop stops at the
+   farthest share the eye reaches.
+4. **Water.** The sim floats a body at the surface (D15): nothing goes down into the pond on the 3D range today. The
+   abrupt moment was climbing out: cause 1 on the bank. The surface still stops the lens as before.
+
+| Case (scripts/camtight.ts, Charmander, Tynamo, Tauros, Hariyama: 52 runs) | Before | After |
+|---|---|---|
+| Frames with the body faded over half (the lens within about 0.6 m of it) | 224 | 0 |
+| Frames with the lens under the ground | 83 | 0 |
+| Frames with the lens behind a solid seen from the eye | 2 | 0 |
+| The largest move of the lens in one frame | 5.75 m | 1.75 m |
+| Rock-1 from 8 headings × 3 jump times, Charmander, Tynamo, Tauros (72 runs): runs with a move over 0.5 m in a frame; the largest | 51; 1.79 m | 33; 1.19 m |
+
+What is left is recorded hops: a shoulder that must come in because the eye cannot reach its hand (a rock's corner
+crossing its line; a giant's 2.38 m shoulder entering the 2.00 m flight), up to the shoulder's width, and the lowest
+eyes over water (ROADMAP F188, F189). Where there is truly no room behind, the camera keeps CL's fallback: it comes in
+toward the eye and the body fades (the owner, 2026-12-02: "Keep the current fallback behavior so I can evaluate the
+remaining genuine camera obstruction cases").
 
 ## Camera lab (task CR)
 
@@ -951,3 +1005,23 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
     there it shows the faint, as before I2c. Ability callouts and hits use their event's slot.
 32. **(I2c) The signal check's marks** are drawn facing the lens 5 m ahead and read at a point on the stroke chosen per
     side (a notched rim's tooth, a doubled stroke's outer half, a bracket's corner).
+33. **(CT) Probes from the feet as the sim has them; the stair offset applied last**, cut by four bisections of
+    `near()` and never under the feet: alternatives were dropping the smoothing on slopes (the mesh stairs collide as a
+    slope) or clamping the offset to a fixed fraction of the eye. The recorded smoothing (`CHASE_CONFIG.step`) stays as
+    it is; only where it would show the inside of a solid is it cut. Gate: `tests/rig3d-tight.test.ts` (stairs-dash,
+    pond-dash), `scripts/rigstats.ts --gate`.
+34. **(CT) Shoulder and arm chosen together** from `RIG3D.sideTries` (five shares of what the eye reaches; the longest
+    lens wins, the full shoulder first and alone when its arm is free), rather than a finer search (more probes) or
+    keeping the shoulder-then-arm order and slowing the arm instead. Gate: `tests/rig3d-tight.test.ts` (stairs-up,
+    stairs-down), the F130 test, `rigstats --gate` (0 clips); the probe costs 12–53 µs a frame on Rapier (15–31 before).
+35. **(CT) The shoulder's hand needs only the eye's reach** (`RigWorld.reach`, 0.1 m short of a solid), not the lens
+    clearance; a hop stops at the farthest share the eye reaches. Judging the lens by the line from the eye to the lens
+    instead (which would also remove the hops at a rock's corner) is F188. Gate: `tests/rig3d-tight.test.ts` (the rock
+    sweep and rock-side).
+36. **(CT) `RigWorld.free` searches the whole arm** (5 cm steps for the first metre, then `FAR_STEP` 0.25 m, then four
+    bisections) instead of giving 0 after 1 m. Gate: `tests/rig3d-tight.test.ts`, `rigstats --gate`.
+37. **(CT) The acceptance per case** (`tests/rig3d-tight.test.ts`): no frame faded over half (`gapFade` > 0.5, the lens
+    within about 0.6 m of the body) where the world leaves room, which is the fade's own 75 % threshold and above; no
+    lens under the ground or behind a solid from the origin; the origin's drop under the eye at most the eye less
+    `RIG3D.minOrigin`; no move of the lens in a frame over the law's shoulder for the body (the largest a recorded
+    shoulder hop can be). Numbers before and after: "Tight places" above.

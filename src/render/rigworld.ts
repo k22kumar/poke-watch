@@ -18,6 +18,10 @@ const LENS_MASK = SK.bounds | SK.wall | SK.deck | SK.terrain | SK.liquid;
 /** wall props are solid only up to their top on the tile World (bare walls stay infinite), as everywhere they are drawn */
 const LENS_FLAGS = QF.tops;
 const CELL = 4;
+/** free(): past the first metre of back-off, the search steps this far down the arm (m; task CT) */
+const FAR_STEP = 0.25;
+/** reach(): the shoulder's hand stops this short of a solid (m; task CT) */
+const REACH_MARGIN = 0.1;
 
 /** the prop boxes of a model (the colliders whose role the lens passes), bucketed on a CELL m grid */
 export class PropIndex {
@@ -105,16 +109,29 @@ export class RigWorld implements RigProbe {
     if (!(len > 0)) return 0;
     let t = this.ray(ox, oy, oz, dx, dy, dz, len);
     if (t < len) t = Math.max(0, t - this.clear);
-    // back off in 5 cm steps from a point still within the clearance of something beside it (at most 1 m, then bisect)
+    // back off from a point still within the clearance of something beside it: in 5 cm steps for the first metre, then
+    // in FAR_STEP steps down the rest of the arm, then bisect. (Until task CT the search stopped after 1 m and gave
+    // 0: an arm running along a slope or a wall for its last metre came all the way in to the eye, however much of it
+    // was clear)
     if (t > 0 && this.near(ox + dx * t, oy + dy * t, oz + dz * t)) {
-      let lo = 0, hi = t, found = false;
-      for (let s = t - 0.05; s > 0 && t - s <= 1; s -= 0.05) if (!this.near(ox + dx * s, oy + dy * s, oz + dz * s)) { lo = s; found = true; break; }
+      let lo = 0, hi = t, found = false, st = 0.05;
+      for (let s = t - st; s > 0; s -= st) {
+        if (!this.near(ox + dx * s, oy + dy * s, oz + dz * s)) { lo = s; found = true; break; }
+        if (t - s >= 1) st = FAR_STEP;
+      }
       if (!found) return 0;
-      hi = Math.min(t, lo + 0.05);
+      hi = Math.min(t, lo + st);
       for (let k = 0; k < 4; k++) { const q = (lo + hi) / 2; if (this.near(ox + dx * q, oy + dy * q, oz + dz * q)) hi = q; else lo = q; }
       t = lo;
     }
     return t;
+  }
+
+  /** the eye's reach along a ray: the first solid that is not a prop, less REACH_MARGIN (rig3d.ts RigProbe.reach) */
+  reach(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, len: number): number {
+    if (!(len > 0)) return 0;
+    const t = this.ray(ox, oy, oz, dx, dy, dz, len);
+    return t < len ? Math.max(0, t - REACH_MARGIN) : len;
   }
 
   up(ox: number, oy: number, oz: number, len: number): number {
