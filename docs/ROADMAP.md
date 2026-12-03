@@ -118,7 +118,7 @@ G1b (render side) and "G2" reads G2a (headless) or G2b, by the scopes in the tab
 | EA2a | Environment art: Pokémon stand in the world | done (2026-12-03; the owner's verdict: keep `shade`, made the default by EA2a-P) | Record: docs/RENDER3D.md "Pokémon in the world's light" (the brief went with EA2a-P). `feat/ea2a-actor-light`. Built behind `?actorlight=today\|cast\|shade\|world` (off by default until EA2a-P; every frame without it byte-identical to `main`'s): the card casts the shadow of its own pixel silhouette from a sun-facing copy, darkens in the sun's shadow (in sun exactly today's light), a soft contact disc under the feet, today's oval only beyond the shadow map's reach. Data and presets in `src/rules/actorlight.ts` with `al*` overrides; record docs/RENDER3D.md "Pokémon in the world's light"; sheet docs/looksheet/2026-12-03-actorlight (marks before capture). Recommended `shade` (a quarter darker in shade, the darkest the camouflage lint allows in full shade, F208); `world` (as dark as the ground) offered for comparison. Tests `tests/actorlight.test.ts`. F206–F209. |
 | EA2a-P | Pokémon in the world's light: `shade` becomes the default | done (2026-12-03) | `feat/ea2a-p-shade-default`. Record: docs/RENDER3D.md "Pokémon in the world's light" (decisions 45–47) and docs/looksheet/2026-12-03-actorlight "EA2a-P" (the brief, written by `/design` on `main` e20d215, went with the task). The owner's verdict (2026-12-03), asked which treatment: "the recommended shade one"; asked whether every player sees it by default: "Make it the default". Every 3D view draws `shade` with no parameter (own silhouette shadow, a quarter darker in shade, the contact disc, the oval only beyond the shadow map or with `?shadow=0`); the `today` preset and the unlit card's branches in `view.ts` are gone; `cast`, `world` and the `al*` overrides stay as dev parameters (an override alone moves the default; an unknown name draws the default). `tests/actorlight.test.ts` pins the default (the brief's named assertion changes). Frame check: 20 of 20 frames with no parameter equal `main` 7570199's `actorlight=shade` frames pixel for pixel, the 60 preset frames are unchanged, marks 2 and 3 equal EA2a's, `?shadow=0` leaves the card exactly as before; GPU p95 1.96 ms on the 3D range (1.88 before). F215. Render lane. |
 | EA2b | Environment art: the pipeline, materials, light and the art bench | done (2026-12-03; the owner reviewed the first contact sheet the same day: refine, D33, round 2 is EA2b-R) | `feat/ea2b-art-pipeline`. Behind `?envart=1` (the art bench turns it on itself; every frame without it byte-identical to `main`'s, sheet mark 0): asset-family records (`src/rules/envart.ts`), a Blender script pinned to 5.3.0 and the first family, the bench marker, our own EAM1 file (6,956 B against 15,608 B as `.glb`; D10), the build copying `content/env/*.eam` to `dist/art/env/` content-hashed, the loader and instanced draw (`src/render/three/envassets.ts`); the material base on the one family: contact occlusion, the ground's blend of grass, dirt, moss and bank, world-space colour variation, the lit-top tint (`ENV_TERMS`, a dev parameter each); the art bench `?mesh=artbench` (outside `AUTHORED_MAPS`, so no golden or replay moved) with four poses after concept pictures 04, 07 and 09. Marks (docs/looksheet/2026-12-03-envbase, written before any frame): 0, 2, 3, 4, 5 pass; 1 fails as written (two clauses: a term's change at the low pose, and the top rows holding trees and the wall, not sky); 6 not run. Frame cost +0.29 ms at the median (1080p WebGL 2; the first ground spacing, 0.5 m, was +0.47 and failed), world build 145 ms. Record: docs/RENDER3D.md "Environment art (EA2b)". Deviations: the light and atmosphere are only the fixed hour and a fog multiple as data (the sun's height, the sky gradient and aerial perspective are not: F219). F217–F222. |
-| EA2b-R | Environment art: the ground and the light, refined (round 2) | queued, foundation; render lane | D33 (the owner's review of EA2b's sheet, 2026-12-03: refine). Brief: docs/tasks/EA2b-R.md. On the bench only, behind `?envart=1`: paths as exposed soil with crisp irregular edges and varying width, grass variation in layers from moisture, slope, height and exposure, the wall foot as separate occlusion, shadow, wall moss and damp terms, a lower sun with warm light and cool shade as independent data (today's light kept as a preset), the banks as soil bands on today's shape; pass marks set against the concept's measured values before any frame; small, medium and large Pokémon cameras, close views, a hold-out pose. Gate profile `render`. Ends with the owner's review of the round's sheet (M2, round 2). |
+| EA2b-R | Environment art: the ground and the light, refined (round 2) | done (2026-12-03; the owner's review of the round's sheets is open: docs/looksheet/2026-12-03-envbase2/sheet-a.jpg to sheet-d.jpg) | `feat/ea2b-r-ground-light`. D33. Record: docs/RENDER3D.md "Environment art (EA2b-R)"; the sheet, its marks (set against the concept pictures' measured values before any frame), the owner's review of round 1 and the results: docs/looksheet/2026-12-03-envbase2. On the bench only, behind `?envart=1`, and the range is byte-identical (mark 0). The ground is painted per pixel from a map-wide field baked at load: paths of exposed soil with sharp, ragged edges and a changing width, grass by moisture, height and closeness, a wall's foot as contact, damp and moss on the ground and on the wall's base, a bank's dry and wet soil. The light is data through the one time-of-day path: a lower sun with long shadows, a warm key and a cool fill, each value apart (presets `today` and `concept`; `envcard=neutral`). Round 1 stays reachable as `envround=1&envlight=today`, byte-identical to EA2b. Marks: 0, 1, 2, 3, 7, 8, 9 and 10 pass; 4 fails as written (its points read no shadow; a corrected point gives 0.519 against 0.55 to 0.75, cool shift 23.2); 5 passes 2 of 4 clauses; 6 passes at the tuning poses and fails at the held-out one (the card covers its rows). Seen in the frames: the paths, the bank's bands, the long cool shadows and the wall's moss read at gameplay distance; the contact and the damp do not (incomplete, F224); the meadow still reads as one field (composition, F229). Frame cost +0.22 ms at the median (round 1 +0.29), triangles 23,301 (round 1 86,153). F223–F229. |
 | EA2c | Environment art: trees, plants and the great tree | on hold (owner, 2026-12-03, D33 answer 2: after EA2b-R and the owner's review of its sheet); then queued, foundation | Picked by `/next-task` on 2026-12-03. Asked whether the plants should wait for the review of the ground and light they stand on, the owner answered "I review the ground sheet first"; the review's verdict was refine (D33), and the plants follow the refined round. Plants at wall feet and banks ("where two things meet") are this task's. Brief: docs/tasks/EA2c.md. Vegetation families by Blender script; the great tree's trunk and canopy; the AI trial's report before any download (EA1 answer 1). Milestone M4. |
 | EA2d | Environment art: rocks, cliffs and roots on the shape system | queued, foundation; after SH1 and EA2b | Brief: docs/tasks/EA2d.md. The drawn form of the shape system's natural pieces, one shape source; prototypes before SH3 allowed, placement after the owner's sign-off (D32). Milestone M6. D33 answer 3 (2026-12-03): the bench pond's bank rocks and roots are this task's, as real obstacles and cover on shape-system parts, with their collision and traversal properties in data. |
 | EA2e | Environment art: the look of water | queued, foundation; after EA2b | Brief: docs/tasks/EA2e.md. Pool, stream, falls and splash shaders drawn from the shape system's water volumes (D31 item 6). Milestone M6. |
@@ -374,7 +374,7 @@ docs/reference/range-concept).
   not attempt to reproduce the entire appearance of the concept art through terrain shaders alone. Implement each
   improvement at the appropriate system layer." "If an effect is technically implemented but visually negligible, treat
   it as incomplete." Verification on "representative gameplay cameras used by small, medium and large Pokémon", with
-  closer views. The point-by-point feedback is in docs/tasks/EA2b-R.md. Answers:
+  closer views. The point-by-point feedback is in docs/looksheet/2026-12-03-envbase2/README.md "The owner's review of round 1". Answers:
   1. Light: "Use the lower sun with longer shadows, warm sunlight, and cool blue-violet shade. Include the current
      lighting for comparison. Keep the sun angle, light colour, shadow colour, and intensity independently configurable
      so we can experiment without committing to fixed values. Do not change the training range until the visual
@@ -938,7 +938,9 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
 
 ### Found in EA2a (2026-12-03)
 
-- **F206. At the fixed hour a Pokémon's own shadow lies almost under its feet** [EA2b (light as data) or TD; the
+- **F206. At the fixed hour a Pokémon's own shadow lies almost under its feet** — **on the bench, a lower sun** (EA2b-R,
+  2026-12-03, D33 answer 1: the concept light stands 40° up; the range keeps 11:00 until the owner approves the direction)
+  [EA2b (light as data) or TD; the
   owner]: the range's sun stands 75° up at 11:00 (`meadow`, `basin`), so a card's cast shadow is about a quarter of its
   height long and its sprite shape hardly shows; at `tod=16` it reads clearly (docs/looksheet/2026-12-03-actorlight
   `low-sun`). The sun's height is the light's, not the card's.
@@ -961,6 +963,38 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   3D view, by default.
 
 
+### Found in EA2b-R (2026-12-03)
+
+- **F223. Mark 4 read no shadow at either written point** [the next EA2 sheet that marks the light]: (−26, −5.4) lies on
+  the stair's cheek (the stairs stand at x −28 to −26), and the held-out (−13.3, −1.6) lies outside the rock's shadow
+  under the concept sun. A corrected point, (−23, −5.3), 0.7 m from the terrace's south face, gives 0.519 of the sun's L\*
+  (band 0.55 to 0.75) with a cool shift of 23.2. Near a wall the occlusion and the enclosed sky fill darken the shade
+  beyond the light alone. The bench has no shadow on open ground except the Pokémon's own, so the light's open-ground
+  ratio is not measured in a frame. Worked from the light's values: a flat open top under the concept light takes key 0.715
+  and fill 0.42, a shade of about 0.37 of the lit luminance. A sheet with canopies (EA2c) has open-ground shade to measure.
+- **F224. The contact and the damp at a wall's foot are measurable but hard to see at the gameplay camera** [owner, after
+  the round's review; EA2c's plants at the foot]: taking either away moves 7.4 % and 3.6 % of the close view's pixels, but
+  at the sheet's size neither reads as its own phenomenon. At 0.4 m from the wall the moss covers the damp (ΔE76 1.8,
+  mark 5). The foot in the terrace's shade is dark: L\* 26 against 67 in open sun. By the owner's rule these two are
+  incomplete. Plants at the foot are EA2c's; a stronger contact line darkens the foot further.
+- **F225. The held-out pond pose puts the Pokémon over its bank rows** [the next sheet's poses]: at `h-pond-east` the card
+  stands over the near bank's measuring rows, so mark 6 reads the card's orange there. The far bank shows the bands. A
+  held-out pose needs its rows checked against the card's place before any frame.
+- **F226. Geodude against rock sides in full shade sits on the camouflage line** [F208; the owner, if the shade changes]:
+  under the concept light the row reads 50.8 % (line 50 %) at fills 1.05 to 1.15 and 1.25 to 1.3, and passes at 1.0 and
+  1.2. One cluster of the sprite's pixels crosses the line. The shipped preset uses 1.2.
+- **F227. Round 1 is kept for the comparison** [the task after the owner's ruling on round 2]: `envround=1` keeps round 1's
+  per-vertex blend (`groundBlend`), the ground's refinement (`refine`, `groundCell`) and the hash noise reachable, with
+  their tests. Remove them when the owner rules on round 2 (the tests whose subject is round 1's bake go with them, named
+  in that task's brief).
+- **F228. Mark 5's "wall terms off" clause misjudged the base** [the next sheet's marks]: with the wall's terms off, the
+  wall's base still differs from 1.5 m up by ΔE76 9.2. In round 1 it is 10.4, from the profile's vertical gradient and the
+  per-vertex occlusion. A clause that isolates the moss compares against that baseline, not against zero.
+- **F229. The open meadow still reads as one field, and the concept light looks like today's on lit ground** [EA2c, EA2d,
+  EA2f; owner after review]: the concept's sunlit grass is nearly uniform too (ΔE 3.8 across its clearing). Its variety
+  comes from canopy shade, tufts, flowers and rocks, which the bench does not have (composition). On lit grass the warm key
+  and the cooler fill nearly cancel. The light's difference shows in shade and in the long shadows, not in sun.
+
 ### Found in EA2b (2026-12-03)
 
 - **F217. The sheet's mark 1 mistook the top rows for sky** [EA2c's sheet; `/design` if the owner wants it]: at the bench's
@@ -968,14 +1002,20 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   identical" fails for `colour` (0.9 to 31 %) and for `ao` at the wall pose (9.7 %). A corrected mark masks the sky by its
   colour or by depth. Also its 2 % clause fails at the low Tynamo pose (1.2 % and 1.1 %), where the lens sees mostly sky and
   far ground. The marks stand as written (docs/looksheet/2026-12-03-envbase).
-- **F218. The camouflage lint was not rerun on the base's ground colours** [the next EA2 task that changes ground colours;
+- **F218. The camouflage lint was not rerun on the base's ground colours** — **done for round 2** (EA2b-R, 2026-12-03:
+  `camouflage` takes extra ground tops; `tests/envart.test.ts` lints round 2's eight ground colours under the concept light
+  and today's, in sun and in full shade; F226). [the next EA2 task that changes ground colours;
   docs/ENVIRONMENT_ART.md 6.7]: `scripts/lib/rangelint.ts` reads the range's model and bindings. The blend's four colours
   (moss green, bank soil, dirt) and the variation's extremes are new ground behind the roster; the brief named the lints
   (6.7). Mark 6 of the sheet: not run.
-- **F219. Light and atmosphere are only partly data** [EA2c or TD; F206]: `ATMOSPHERE` holds the map's fixed hour and a fog
+- **F219. Light and atmosphere are only partly data** — **narrowed** (EA2b-R, 2026-12-03: the sun's height and turn, its
+  colour and strength, and the shade's colour and strength are data on the bench, `LightOverride`; the sky gradient and the
+  aerial perspective curve remain the binding's) [EA2c or TD; F206]: `ATMOSPHERE` holds the map's fixed hour and a fog
   multiple. The sun's height (F206: a Pokémon's shadow lies almost under its feet at 11:00), the sky gradient and the aerial
   perspective curve remain the time-of-day table's and the binding's. Moving the sun is a look the owner decides.
-- **F220. The ground refinement triples the ground's triangles and the shadow pass pays for it** [EA2b+; any map that turns
+- **F220. The ground refinement triples the ground's triangles and the shadow pass pays for it** — **gone in round 2**
+  (EA2b-R, 2026-12-03: the ground is painted per pixel from the field, not refined, 23,301 triangles on the bench; round 1
+  keeps it, F227) [EA2b+; any map that turns
   the base on]: 22,127 → 86,153 triangles on the bench at 0.75 m (+0.29 ms). The 80,000-triangle budgets of the model do not
   count render chunks, but the frame's 4.0 ms does. A bigger map, or the range with `?envart=1`, was not measured; the range
   has not been looked at with the base on (dev only, off by default).
