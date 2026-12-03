@@ -139,6 +139,9 @@ Off by default. The name is a D10 choice, for example `rules.collision.actors`, 
 `full`. Every flag-off hash stays as recorded. With the flag on: no new TRAPPED in stuckwatch, and navwalk passes on its
 known list.
 
+Allowed missing gate (amended 2026-12-03 by the conductor after review round 1): `holdplay` is "not built yet"; G2b
+writes it. Every other gate of `full` must pass.
+
 ## Stop conditions
 
 - A flag-off hash moves.
@@ -190,8 +193,12 @@ it works and how to tune it: `docs/COLLISION.md`.
 3. **The Reflex dash is the `other` context** (block and slide), not `dash`. It is an evade, not an attack; a move's
    dash (Tackle) is `dash`. One table entry changes it.
 4. **The narrow-passage exception is a queue clock.** No measure of "a narrow passage" exists on the navmesh; instead a
-   Pokémon held up by its own side for 0.75 s in a row keeps a soft spacing with them. It covers every jam. Numbers:
-   the crowd probe (10 chasers round the player) reaches the player within 0.2 m and never enters it.
+   Pokémon held up by its own side for 0.75 s in a row keeps a soft spacing with them, for as long as it is still
+   pressed against them (the clock runs on every tick its move meets its own side, blocked or let through, and resets
+   on a tick it meets none). It covers every jam. Numbers: the crowd probe (10 chasers round the player) reaches the
+   player within 0.2 m and never enters it; the queue probe (a file of 8 Rattata behind a standing Tauros) holds the
+   soft spacing for 30 ticks or more in a row (review round 1 found it lasting one tick; fixed, and the probe fails on
+   the old code with 1 tick).
 5. **Overlap exception for teammates only.** Opponents that overlap are never pushed deeper (a move that would is
    clipped where it starts); any move apart is free. With it on for opponents too, a 10-chaser crowd sank 1.0 m into
    the player.

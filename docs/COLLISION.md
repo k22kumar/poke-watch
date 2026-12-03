@@ -65,7 +65,7 @@ answer of 2026-12-03 for a dash into a packed corridor: "Shove front one, stop".
 |---|---|---|
 | `teammates` | off | Teammates pass through each other. The owner, 2026-12-03: "Solid, pass-through as a switch". |
 | `overlap` | on | Teammates that already overlap (a spawn, a landing) keep a soft spacing instead of blocking. Opponents that overlap are never pushed deeper. |
-| `queue` | on | A Pokémon held up by its own side for 0.75 s in a row stops blocking on them and keeps a soft spacing, so a queue in a narrow place never deadlocks. |
+| `queue` | on | A Pokémon held up by its own side for 0.75 s in a row stops blocking on them and keeps a soft spacing while it is still pressed against them, so a queue in a narrow place never deadlocks. Its clock resets on a tick it meets none of its own side. |
 | `flyers` | off | A hovering Pokémon and a walking one pass each other. Off: they meet where their heights overlap. |
 
 "Soft spacing" is the enemies' existing spacing force (`rules.enemy.separationForce`).

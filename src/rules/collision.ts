@@ -96,7 +96,7 @@ export const COLLISION_DEFAULT = {
   exceptions: {
     teammates: { on: false, pair: 'teammates', then: 'pass', about: 'teammates pass through each other (the owner, 2026-12-03: solid by default, this is the switch)' },
     overlap: { on: true, pair: 'teammates', overlapping: true, then: 'soft', about: 'two teammates that already overlap (a spawn, a landing) are not held together: the soft spacing parts them. Opponents that overlap are never pushed deeper: a move that would is clipped where it starts, and any move apart is free' },
-    queue: { on: true, pair: 'teammates', blockedFor: 0.75, contexts: ['move'], then: 'soft', about: 'a Pokémon held up by its own side for this long in a narrow place stops blocking on them and keeps a soft spacing, so a queue never deadlocks' },
+    queue: { on: true, pair: 'teammates', blockedFor: 0.75, contexts: ['move'], then: 'soft', about: 'a Pokémon held up by its own side for this long in a narrow place stops blocking on them and keeps a soft spacing while it stays pressed against them (the clock resets on a tick it meets none of its side), so a queue never deadlocks' },
     flyers: { on: false, pair: 'any', flyingVsGround: true, then: 'pass', about: 'a hovering Pokémon and a walking one pass each other (off: their bodies meet where their heights overlap)' },
   } as Record<string, CollisionException>,
   /** the mass (kg) of a Pokémon with no canonical weight */

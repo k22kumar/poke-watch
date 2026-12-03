@@ -169,3 +169,28 @@ test('collision: a crowd chasing the player never ends inside it, and keeps reac
     assert.ok(ctx.contactStats.blocks > 0, 'the crowd was blocked at the player');
   } finally { disposeRun(ctx); }
 });
+
+test('collision: a file held up behind its own front goes soft and stays soft while pressed (the queue exception), never inside the player', () => {
+  const ctx = meshRun('tauros', { actors: true });
+  try {
+    settle(ctx);
+    const P = ctx.player, E = ctx.enemies, ids: number[] = [];
+    // a file of eight Rattata north of the player, one behind another, all chasing it
+    for (let k = 0; k < 8; k++) { const i = spawnEnemy(ctx, 'rattata', P.x, P.z - 2.5 - k * 0.75); if (i >= 0) { E.dmg[i] = 0; ids.push(i); } }
+    const Q = ctx.rules.collision.exceptions.queue.blockedFor!;
+    let longest = 0, least = Infinity;
+    const run = new Map<number, number>();
+    for (let t = 0; t < 600; t++) {
+      step(ctx, NO_INPUT);
+      for (const i of ids) {
+        if (!E.alive[i]) continue;
+        const r = E.blockT[i] >= Q ? (run.get(i) ?? 0) + 1 : 0;
+        run.set(i, r); longest = Math.max(longest, r);
+        least = Math.min(least, gap(ctx, i));
+      }
+    }
+    assert.ok(longest >= 30, `a held-up Rattata stays in the queue's soft spacing for half a second or more (longest ${longest} ticks)`);
+    assert.ok(ctx.contactStats.softs > 0, 'the queue exception let teammates through');
+    assert.ok(least > -0.02, `none inside the player (least gap ${least.toFixed(4)} m)`);
+  } finally { disposeRun(ctx); }
+});

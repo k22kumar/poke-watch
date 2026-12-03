@@ -165,9 +165,12 @@ function shove(ctx: SimContext, other: number, nx: number, nz: number, v: number
 /** the exception a contact meets, or null; counted (task PC's stats) */
 const FACTS: ContactFacts = { teammates: false, overlapping: false, flyingVsGround: false, context: 'move', blockedByTeam: 0, blockedByFoe: 0 };
 let D_MOVER = 0, D_CONTEXT: ContactContext = 'move', D_BLOCKT = 0, D_CTX: SimContext | null = null;
+/** the move met a teammate this tick (blocking or let through): the queue exception's clock keeps running while it does */
+let D_TEAM = false;
 function excepted(c: Contact): boolean {
   const ctx = D_CTX!, S = ctx.contactStats, mover = D_MOVER;
   S.contacts++;
+  if ((mover === PLAYER) === (c.other === PLAYER)) D_TEAM = true;
   // the player's side and the enemies' side (one player today: every enemy is the player's opponent)
   const teammates = (mover === PLAYER) === (c.other === PLAYER);
   const f = FACTS;
@@ -192,7 +195,7 @@ const END: [number, number] = [0, 0];
  *  end) */
 function settle(ctx: SimContext, mover: number, x0: number, z0: number, x1: number, z1: number, y: number, h: number, r: number, context: ContactContext, blockT: number, moveKey: string | undefined): CollisionResponse | null {
   END[0] = x1; END[1] = z1; SECOND.other = -2;
-  D_CTX = ctx; D_MOVER = mover; D_CONTEXT = context; D_BLOCKT = blockT;
+  D_CTX = ctx; D_MOVER = mover; D_CONTEXT = context; D_BLOCKT = blockT; D_TEAM = false;
   if (!firstContact(ctx, mover, x0, z0, x1, z1, y, h, r, FIRST, BLOCKS)) return null;
   const resp = responseFor(ctx.rules.collision, context, moveKey);
   const skin = ctx.rules.collision.skin;
@@ -265,11 +268,13 @@ export function collideEnemy(ctx: SimContext, i: number, ox: number, oz: number,
     : dhypot(E.kx[i], E.kz[i]) > C.knockMin ? 'knock'
     : E.state[i] === THROWING || (sp.behaviour === 'charger' && E.state[i] === 1) ? 'other' : 'move';
   const resp = settle(ctx, i, ox, oz, nx, nz, E.y[i], E.tall[i], E.radius[i], context, E.blockT[i], undefined);
-  if (!resp) { E.blockT[i] = 0; return; }
+  // the queue exception's clock: it runs while the move meets its own side (blocked by them, or let through by an
+  // exception), so a queue that went soft stays soft while it is still pressed against them; it resets when free
+  if (!resp) { E.blockT[i] = D_TEAM ? E.blockT[i] + dt : 0; return; }
   report(ctx, i, FIRST, context, resp, (E.vx[i] + E.kx[i]) * -FIRST.nx + (E.vz[i] + E.kz[i]) * -FIRST.nz, 0);
   if (resp.stop && charging) { E.state[i] = 0; E.attackCd[i] = ctx.rules.enemy.chargeCooldown; }
   // held up by its own side (the queue exception's clock)
-  if (FIRST.other !== PLAYER) E.blockT[i] += dt; else E.blockT[i] = 0;
+  E.blockT[i] = FIRST.other !== PLAYER || D_TEAM ? E.blockT[i] + dt : 0;
   out[0] = Math.fround(END[0]); out[1] = Math.fround(END[1]);
   E_VEL.vx = E.vx[i]; E_VEL.vz = E.vz[i]; E_VEL.kx = E.kx[i]; E_VEL.kz = E.kz[i];
   killInto(E_VEL, FIRST.nx, FIRST.nz);
