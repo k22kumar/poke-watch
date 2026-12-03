@@ -6,12 +6,12 @@
 //   mark 3  shade pose: each preset's card median linear luminance over today's, within 0.05 of 1 − shade
 // The card's pixels: the mask frame (the card flashed toward white, nothing else moved) against the frame with no
 // parameter: every pixel that brightened by more than 60 in each channel.
-// usage: npx tsx scripts/actorsheet.ts <frames dir> <main frames dir> <sheet dir> [--holdout]
+// usage: npx tsx tools/actorsheet.ts <frames dir> <main frames dir> <sheet dir> [--holdout]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { decodePng, type Rgba } from './lib/png';
+import { decodePng, type Rgba } from '../scripts/lib/png';
 import { ACTOR_LIGHT, ACTOR_LIGHT_PRESETS, shadeTint, type ActorLightPreset } from '../src/rules/actorlight';
-import { rangeLintCtx } from './lib/rangelint';
+import { rangeLintCtx } from '../scripts/lib/rangelint';
 
 const args = process.argv.slice(2);
 const holdout = args.includes('--holdout');

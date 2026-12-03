@@ -11,7 +11,7 @@
 //   actorlight  the actor-light sheet's frames (task EA2a, docs/looksheet/2026-12-03-actorlight): every preset of
 //             src/rules/actorlight.ts (and no parameter) × four species × its poses, each as <preset>-<pose>-<species>
 //             .png (measured) and .jpg (viewed), plus mask-<pose>-<species>.png (the card flashed white, no parameter):
-//             the card's pixels for scripts/actorsheet.ts. Filter `holdout` captures the hold-out poses instead;
+//             the card's pixels for tools/actorsheet.ts. Filter `holdout` captures the hold-out poses instead;
 //             --presets a,b picks the presets (`none`: no parameter)
 // usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape|concept|pose|actorlight> [--backend webgpu|webgl] [--query 'k=v&…'] [--headed] [filter]
 import { chromium } from 'playwright';
