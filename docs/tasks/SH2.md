@@ -3,10 +3,9 @@
 **Type:** production implementation behind a default-off switch (D32 item 7). It ends "ready to play" for the owner's
 walk 1; the switch stays off by default until the owner approves after play.
 
-**Written:** 2026-12-03, main 57c7f22. SH0 refines this brief from its design before the task starts (D24); start only
-from the refined brief.
+**Written:** 2026-12-03, main 06aef66 (refined by SH0 from docs/SHAPES.md; first written at 57c7f22).
 
-**Assumes:** D31, D32; SH0 (docs/SHAPES.md), SH1 merged; PC built, reviewed, merged and technically validated (D32 item
+**Assumes:** D31, D32; SH0 (docs/SHAPES.md); SH1 merged; PC built, reviewed, merged and technically validated (D32 item
 5; the owner's play verdict on PC is not required); D27, D30.
 
 ## Goal
@@ -17,26 +16,61 @@ able to reliably infer where they can move, stand, climb, fall, take cover and a
 
 ## Scope
 
-1. **Review PC first.** Read PC's merged code. Verify the shared collision and movement contracts are correct and
-   stable before building on them (D32 item 5); record what the shape system uses and any fault found.
-2. **The integration**, as SH0 designs it: the contract change (`MODEL_VERSION` bump: the goldens move once, planned,
-   with `gameplayHash:` lines; replays print "as recorded"), physics colliders from the shape pieces, navigation over
-   them (the inside rule), sight and shots through the same representation, the camera's probes, the renderer's
-   builders over the pieces.
-3. **The test ground, one level** (SH0's layout): an irregular faceted boulder with a walkable top, a natural overhang
-   that gives cover, connected terraces with slopes and ledges, a gap or drop to fall from; range targets (dummies and
-   walkers) that route around and over them. A dev page parameter opens it; the range is unchanged. Today's plain look.
-4. **The switch.** The shape system's switch, off by default, and its URL parameter; it plays apart from and together
-   with PC's switch.
-5. **Tests and checks:** a test that proves the switched path ran; fit-measure tests on the test ground's objects;
-   navwalk and stuckwatch on the test ground for every size class; the benchmarks SH0 defines, against their targets;
-   frames of each feature, looked at (docs/TESTING.md, headless).
-6. **The validation set:** representative Pokémon of each size class and movement capability (SH0's list).
+1. **Review PC first** (docs/SHAPES.md section 7). Read PC's merged code. Check the five items of section 7's list
+   (the mover's `stepUp` for shoved bodies, a shove under an overhang, the crowd cost with both switches, PC's soft
+   spacing in narrow places, any PC change in `src/physics/`). Record what the shape system uses and any fault found.
+2. **The contract change** (section 10): `HullCollider`, `TrimeshCollider.closed`, `BoxCollider.yaw` honoured,
+   `Collider.object`, `WorldModel.objects`, `MODEL_VERSION` 3 → 4; `IRObject` and the part forms in the IR; the hash.
+   The goldens move once (`range`, `range-slice`), planned, with `gameplayHash:` lines; `shapeground` joins
+   `AUTHORED_MAPS` and its golden is recorded once, an additive key in tests/fixtures/worldhashes.json, checked in Node
+   and Chromium (`scripts/worldhash.ts`); every replay prints "as recorded".
+   The tests named in section 10 item 7 change as it says, and only those.
+   Wire SH1's shape tunables (`src/rules/shapes.ts`) into `defaultRules` as `rules.shapes`.
+3. **`build` and `emit` over objects:** SH1's generators and parts; one collider per part by form; walkable faces as
+   navInput; render faces by role; the objects and their collider runs and tiles; the class C budgets (parts, points,
+   exact meshes); `emit`'s backstops over parts (the band, the point-wise clearance under overhead parts).
+4. **Physics:** rotated cuboids (the rotation from detmath), hulls, closed meshes; the controller's 64-bit triangles for
+   every non-axis solid; **the roll fix F202** (every solid part's top in the step-up's carry, terrain excluded),
+   measured as on the spike (`scripts/sh0/stack.ts`: a turned 0.45 m step climbed to the axis step's height within
+   1e-6 m by Tiny, Medium and XL).
+5. **Navigation:** the inside rule: convex parts and turned boxes by cross-sections, closed meshes by SH1's inside runs
+   (section 3.4). A test that no navmesh polygon lies inside a part.
+6. **The camera:** `PropIndex` reads parts (F165); the lens probe over the colliders (no change).
+7. **The renderer:** builders draw each form from its parts in today's plain look; `cutBetween` for parts.
+8. **The test ground, the west half** (section 11): `shapeground`, opened by `?mesh=shapeground`: the boulder, the
+   turned cover boulder, the overhang, the three terraces with slope, stair and ledges, the drop; two dummies and a
+   walker; the range unchanged.
+9. **The switch** (section 12): `rules.world.shapes`, off by default, `?shapes=1`. Off: a run or page refuses to load a
+   map that has any part other than an axis box (a turned box, a convex part or an exact mesh); the refusal sits where a
+   run or the page loads a map, never in the generator, so worldhash and worldcheck build every map. Test that all four
+   combinations with PC's switch load and run.
+10. **Tests and checks:** a test that proves the switched path ran (the test ground loads with the switch on, refuses
+    with it off); the fit measure on the test ground's objects, reported per object and function (report only; no
+    pass mark is pinned); navwalk and stuckwatch on the test ground for every size class, both flags on; the judges
+    (C4) on its openings; the benchmarks of section 9: the crowd at 500 on the test ground against the same layout as
+    axis boxes (tick p95 at most 10 % above), navmesh build (at most 1.5 × the boxes' layout), the renderer's frame
+    cost headless (`channel: 'chromium'`) with the range's crowd against the 4.0 ms GPU budget; frames of each feature,
+    looked at (docs/TESTING.md, headless).
+11. **The validation set** (section 11): Pichu, Totodile, Croconaw, Tauros, Feraligatr, and one hero with glide (the
+    only traversal kind a hero can have today; name it from the species table and src/rules/traversal.ts).
 
 ## Out of scope
 
-Stacked surfaces and spaces (SH3), objects that change (SH4), water, tall grass hiding, the map checker's reports, the
-range, the pool basin, final art.
+Stacked surfaces and overlapping routes (SH3), objects that change (SH4), water, tall grass hiding, the map checker's
+reports, the range's layout, the pool basin, final art.
+
+## Records to read
+
+docs/SHAPES.md (all); docs/tasks/PC.md and PC's merged record; docs/NATURAL_ENVIRONMENTS.md part 6; docs/OVERHAUL_3D.md
+"WorldModel", "Physics (I1a)", "Movement (I1b)", "Navigation (I3)"; docs/LOCOMOTION.md "Resolvers"; docs/CAMERA.md;
+docs/RENDER3D.md; the spike `spike/sh0-shapes` (`src/physics/world.ts`, `src/physics/controller.ts`, `src/nav/build.ts`,
+`scripts/sh0/`).
+
+## Open questions
+
+- **Decide now:** none.
+- **Can wait:** generator parameters (tuned on the map); the fit tunables (the walk).
+- **Needs play (walk 1):** the "what to look for" lines below.
 
 ## What to look for (walk 1)
 
