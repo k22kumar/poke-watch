@@ -12,6 +12,7 @@ import { worldOf, type WorldQuery } from '../sim/worldquery';
 import { QF, RayHit, SK } from '../world/sight';
 import type { Collider, WorldModel } from '../world/model';
 import type { RigProbe } from './rig3d';
+import { insideRuns } from '../world/shapes/mesh';
 
 /** the world kinds that stop the lens */
 const LENS_MASK = SK.bounds | SK.wall | SK.deck | SK.terrain | SK.liquid;
@@ -23,31 +24,48 @@ const FAR_STEP = 0.25;
 /** reach(): the shoulder's hand stops this short of a solid (m; task CT) */
 const REACH_MARGIN = 0.1;
 
-/** the prop boxes of a model (the colliders whose role the lens passes), bucketed on a CELL m grid */
+/** the props of a model (the colliders whose role the lens passes), bucketed on a CELL m grid: boxes (axis or turned)
+ *  and, since SH2 (ROADMAP F165), a shape object's hulls and closed meshes */
+type Prop = { kind: 'box'; c: [number, number, number]; h: [number, number, number]; cs: number; sn: number } | { kind: 'solid'; pos: Float32Array; idx: Uint32Array };
 export class PropIndex {
   private readonly cells = new Map<number, number[]>();
-  private readonly boxes: { c: [number, number, number]; h: [number, number, number]; cs: number; sn: number }[] = [];
+  private readonly props: Prop[] = [];
   constructor(model: WorldModel, roles: readonly string[] = FRAMING.lensPasses) {
     const pass = new Set(roles);
-    model.colliders.forEach((c: Collider) => {
-      if (!pass.has(c.role) || c.shape !== 'box') return;
-      const id = this.boxes.length, r = Math.hypot(c.half[0], c.half[2]);
-      this.boxes.push({ c: c.centre, h: c.half, cs: Math.cos(c.yaw), sn: Math.sin(c.yaw) });
-      for (let i = Math.floor((c.centre[0] - r) / CELL); i <= Math.floor((c.centre[0] + r) / CELL); i++)
-        for (let j = Math.floor((c.centre[2] - r) / CELL); j <= Math.floor((c.centre[2] + r) / CELL); j++) {
+    const index = (id: number, x0: number, z0: number, x1: number, z1: number) => {
+      for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
+        for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
           const k = i * 65536 + j, l = this.cells.get(k);
           if (l) l.push(id); else this.cells.set(k, [id]);
         }
+    };
+    model.colliders.forEach((c: Collider) => {
+      if (!pass.has(c.role)) return;
+      const id = this.props.length;
+      if (c.shape === 'box') {
+        const r = Math.hypot(c.half[0], c.half[2]);
+        this.props.push({ kind: 'box', c: c.centre, h: c.half, cs: Math.cos(c.yaw), sn: Math.sin(c.yaw) });
+        index(id, c.centre[0] - r, c.centre[2] - r, c.centre[0] + r, c.centre[2] + r);
+      } else if (c.shape === 'hull' || (c.shape === 'trimesh' && c.closed)) {
+        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+        for (let v = 0; v < c.positions.length; v += 3) { x0 = Math.min(x0, c.positions[v]); x1 = Math.max(x1, c.positions[v]); z0 = Math.min(z0, c.positions[v + 2]); z1 = Math.max(z1, c.positions[v + 2]); }
+        this.props.push({ kind: 'solid', pos: c.positions, idx: c.indices });
+        index(id, x0, z0, x1, z1);
+      }
     });
   }
-  get size() { return this.boxes.length; }
-  /** is the point inside (within `tol` m of) a prop box? */
+  get size() { return this.props.length; }
+  /** is the point inside (within `tol` m of) a prop? A box is tested in its own turned frame; a hull or closed mesh by its
+   *  inside runs on the vertical line through the point (within `tol` in height) */
   has(x: number, y: number, z: number, tol = 0.02): boolean {
     const l = this.cells.get(Math.floor(x / CELL) * 65536 + Math.floor(z / CELL));
     if (!l) return false;
     for (const id of l) {
-      const b = this.boxes[id], dx = x - b.c[0], dz = z - b.c[2];
-      const lx = dx * b.cs - dz * b.sn, lz = dx * b.sn + dz * b.cs;
+      const b = this.props[id];
+      if (b.kind === 'solid') { if (insideRuns(b.pos, b.idx, x, z).some(([lo, hi]) => y >= lo - tol && y <= hi + tol)) return true; continue; }
+      // the box's own frame: the inverse of its yaw (a corner is centre + (lx cos − lz sin, lx sin + lz cos))
+      const dx = x - b.c[0], dz = z - b.c[2];
+      const lx = dx * b.cs + dz * b.sn, lz = -dx * b.sn + dz * b.cs;
       if (Math.abs(lx) <= b.h[0] + tol && Math.abs(y - b.c[1]) <= b.h[1] + tol && Math.abs(lz) <= b.h[2] + tol) return true;
     }
     return false;

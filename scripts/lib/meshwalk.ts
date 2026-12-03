@@ -22,8 +22,10 @@ const GI: Record<WidthGroup, number> = { narrow: 0, large: 1, xl: 2 };
 /** no spawns, no objectives, no far-enemy relocation (navwalk's `calm`) */
 const CALM = { enemy: { despawnDistance: 1e9, holdRelocate: 1e9 }, ...(process.env.MESHWALK_RULES ? JSON.parse(process.env.MESHWALK_RULES) : {}) };
 
+/** a run on the mesh map (the shape switch on, task SH2: a map with shape objects loads only with it, and a map without
+ *  them plays the same either way) */
 export function meshRun(map: string, species: string): SimContext {
-  const ctx = createRun({ mode: RANGE, seed: 1, species, ruleOverrides: { ...CALM, physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map } } as never });
+  const ctx = createRun({ mode: RANGE, seed: 1, species, ruleOverrides: { ...CALM, physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map, shapes: true } } as never });
   const E = ctx.enemies;
   for (let e = 0; e < E.hi; e++) if (E.alive[e]) E.kill(e);
   return ctx;

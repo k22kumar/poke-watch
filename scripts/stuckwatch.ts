@@ -19,6 +19,9 @@
 //   the tile World until I1c
 //   --known <file> (I1c, owner 2026-11-27): the both-flags gate, no TRAPPED but at a listed site (map, seed, tile; any
 //   partner, any time; tests/fixtures/stuckwatch-known.json); a TRAPPED anywhere else fails (exit 1)
+//   mesh:<map> (task SH2): watches an authored 3D map (src/rules/maps: `mesh:shapeground`, the shape test ground) on the
+//   mesh world, with the shape switch on; it needs both flags (--physics rapier --nav navmesh). The escape probe reads
+//   support and liquids through the world seam there (no tile World), a liquid's surface from the physics world
 //   --save <file> writes this run's TRAPPED episodes (JSON); --compare <file> matches them against a saved run by
 //   identity and fails (exit 1) on any TRAPPED the saved run does not have. I1b's gate (owner, 2026-11-25): no flag-on
 //   TRAPPED the flag-off run with the same nav setting does not also have. An episode's identity: map, seed, partner
@@ -76,13 +79,17 @@ export function escapeOf(ctx: SimContext): { free: number; room: number; trapped
   const W = ctx.world, P = ctx.player, R = ctx.rules.player, r = partnerFootprint(P.species, ctx.rules), st = R.stepHeight, tall = partnerHeight(P.species, ctx.rules);
   const climb = st + (R.jumpVelocity * R.jumpVelocity) / (2 * R.gravity);
   const contact = ctx.rules.hazards.contact;
+  // a mesh map (SH2: `mesh:<map>`) has no tile World: its support and liquids come through the world seam, a liquid's
+  // surface from the physics world
+  const mesh = ctx.rules.world.source === 'mesh', WQ = mesh ? worldOf(ctx) : W, PW = mesh ? ctx.physics!.worldFor(WQ) : null;
   const standable = (x: number, z: number, feet: number) => {
-    const g = W.support(x, z, feet);
-    const kind = W.liquidAt(x, z, g === -Infinity ? feet : g, contact);
+    const g = mesh ? WQ.supportAt(x, feet, z) : W.support(x, z, feet);
+    const y = g === -Infinity ? feet : g, kind = mesh ? WQ.liquidContact(x, y, z, contact) : W.liquidAt(x, z, y, contact);
     if (kind) {
       if (!safeIn(ctx, kind, P.species)) return -Infinity;
       // swimming: a liquid it is safe in carries it at the surface, floor or none
-      const k = W.tile(x, z), top = W.map.wlevel ? W.map.wlevel[k] : WATER_Y;
+      let top: number;
+      if (PW) { PW.liquidAt(x, y - 1e-3, z); top = PW.level; } else { const k = W.tile(x, z); top = W.map.wlevel ? W.map.wlevel[k] : WATER_Y; }
       return g === -Infinity ? top : Math.max(g, top);
     }
     return g;
@@ -144,7 +151,8 @@ export function escapeOf(ctx: SimContext): { free: number; room: number; trapped
 
 export function watch(map: string, seed: number, seconds: number, species = 'totodile', extra: object = {}): StuckReport {
   const nav = NAV_ENGINE === 'navmesh' ? { nav: { ...(extra as { nav?: object }).nav, engine: 'navmesh' } } : {};
-  const ctx: SimContext = createRun({ seed, species, mods: [crowd(120)], ruleOverrides: { worldgen: { mode: 'generated', regionSeed: seed, locations: { meadow: map, dusk: map, badlands: map, frost: map } }, ...extra, ...nav, ...(COLLIDE ? { collision: { actors: true, preset: COLLIDE } } : {}) } as never });
+  const where = map.startsWith('mesh:') ? { world: { source: 'mesh', map: map.slice(5), shapes: true } } : { worldgen: { mode: 'generated', regionSeed: seed, locations: { meadow: map, dusk: map, badlands: map, frost: map } } };
+  const ctx: SimContext = createRun({ seed, species, mods: [crowd(120)], ruleOverrides: { ...where, ...extra, ...nav, ...(COLLIDE ? { collision: { actors: true, preset: COLLIDE } } : {}) } as never });
   const W = ctx.world, P = ctx.player, E = ctx.enemies, R: StuckReport = { map, seed, species, playerStuck: 0, playerPinned: 0, playerTrapped: 0, enemyStuck: 0, holding: 0, samples: 0, notes: [], hash: '', trapped: [] };
   const WIN = 300; // ticks (5 s)
   let pAnchor: [number, number, number] | null = null, pTrying = 0, pPath = 0, pLx = P.x, pLz = P.z;

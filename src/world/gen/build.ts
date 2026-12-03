@@ -16,7 +16,11 @@
 //             its cheeks, walls along both sides to the clear height of everything (3.70 m) over the lower floor
 //   proxy     an archetype's proxy boxes on a space's floor
 //   volume    a hazard, kill, concealment or barrier box; a liquid space's liquid
-//   marker    the spawn, throwables, target places, landmarks, and every station
+//   object    a shape object (docs/SHAPES.md 3.1; task SH2): its parts from its generator or as given, in its own frame
+//             (cells), checked against the form budgets (rules.shapes.budget) and each exact mesh closed with its reason;
+//             one `part` piece per part with the object's pose and floor. The small-part rule (SHAPES 4.3) marks the
+//             parts it drops (drawn, never collided)
+//   marker    the spawn, throwables, target places, landmarks, and every station; one `on` an object stands on its top
 // Every box but an overhead slab stands on the bounds floor (its bottom buried, as the adapter's columns: src/nav/build.ts
 // then rasterises only its sides) and records `base`, the floor its visible sides start from.
 import type { AuthoredMap, Edge, IRSpace, Lat, Rect } from '../ir';
@@ -27,6 +31,15 @@ import { archetypeOf, type ArchetypeKind } from '../../rules/archetypes';
 import type { MarkerKind, TeamId, VolumeKind } from '../model';
 import { contains, overlaps, subtract } from './rects';
 import { dcos, dsin } from '../../core/detmath';
+import type { IRObject } from '../ir';
+import type { ObjectCategory } from '../model';
+import type { ShapeRules } from '../../rules/worldshapes';
+import { SHAPE_RULES } from '../../rules/worldshapes';
+import { generate } from '../shapes/generators';
+import { convexHull, hullColumn, HullError } from '../shapes/hull';
+import { closedMesh, insideRuns, meshBudget } from '../shapes/mesh';
+import { boxCorners, partBounds, type Part, type Pose } from '../shapes/parts';
+import { budgetReport, smallParts } from '../shapes/forms';
 
 /** a typed generator failure (Q1c, Q6.5): which stage and gate, and where */
 export interface GenFailure { stage: 'build' | 'emit' | 'validate'; gate: string; where: string; detail: string }
@@ -79,11 +92,34 @@ export interface MarkerPiece { k: 'marker'; kind: MarkerKind; at: [Lat, Lat, Lat
  *  cells of `cell` lattice cells, heights per vertex, skirts down to the bounds floor round its edge */
 export interface TerrainPiece { k: 'terrain'; id: string; rect: Rect; nx: number; nz: number; cell: Lat; heights: Lat[]; surface: MaterialRole; side: MaterialRole; bottom: Lat }
 
-export type Piece = BoxPiece | RampPiece | LiquidPiece | VolumePiece | MarkerPiece | TerrainPiece;
+/** One part of a shape object (SHAPES 3.1): the part in the object's own frame (cells, heights above `floor`), placed by
+ *  the object's pose. `collide` false: the small-part rule dropped it (drawn detail only, SHAPES 4.3) */
+export interface PartPiece {
+  k: 'part';
+  /** 'object:<object id>:<part index>' */
+  id: string;
+  object: string; index: number; space: string;
+  category: ObjectCategory;
+  part: Part;
+  pose: Pose;
+  /** the object's space's floor (cells): every part height adds to it */
+  floor: Lat;
+  top: MaterialRole; side: MaterialRole; under: MaterialRole;
+  kind: ArchetypeKind;
+  walk: boolean;
+  collide: boolean;
+}
+
+export type Piece = BoxPiece | RampPiece | LiquidPiece | VolumePiece | MarkerPiece | TerrainPiece | PartPiece;
+
+/** a shape object as built: its parts' pieces in order, and the parts the small-part rule dropped (class C reports them) */
+export interface BuiltObject { id: string; category: ObjectCategory; space: string; pose: Pose; floor: Lat; parts: PartPiece[]; dropped: number[] }
 
 export interface Built {
   map: AuthoredMap;
   pieces: Piece[];
+  /** the shape objects, in the IR's order (emit sorts them by id) */
+  objects: BuiltObject[];
   /** the bounds floor (cells): a metre under the lowest floor */
   bottom: Lat;
   /** the highest top any piece reaches (cells) */
@@ -93,8 +129,39 @@ export interface Built {
 const cells = (E: Envelope, m: number) => Math.round(m / E.lattice);
 const isInt = (n: number) => Number.isInteger(n);
 
+/** an object's parts from its shape source (throws the generator's or the hull's error) */
+export function partsOf(o: Pick<IRObject, 'shape'>): Part[] {
+  return 'gen' in o.shape ? generate(o.shape.gen, o.shape.params, o.shape.seed) : o.shape.parts;
+}
+
+/** the top (cells, the object's frame: above its floor) of an object's parts over the world plan point (x, z) (cells),
+ *  or -Infinity where none covers it. The pose is inverted with detmath */
+export function objectTopAt(parts: readonly Part[], pose: Pose, x: number, z: number): number {
+  const c = pose.yaw ? dcos(pose.yaw) : 1, s = pose.yaw ? dsin(pose.yaw) : 0, dx = x - pose.at[0], dz = z - pose.at[1];
+  const ox = dx * c + dz * s, oz = -dx * s + dz * c;
+  let top = -Infinity;
+  for (const p of parts) {
+    if (p.form === 'box') {
+      // a turned box: the point in the box's own turned frame about its plan centre
+      const C = boxCorners(p), [lo, hi] = partBounds(p);
+      if (p.yaw) {
+        const ux = [C[1][0] - C[0][0], C[1][2] - C[0][2]], uz = [C[4][0] - C[0][0], C[4][2] - C[0][2]];
+        const px = ox - C[0][0], pz = oz - C[0][2], a = (px * ux[0] + pz * ux[1]) / (ux[0] * ux[0] + ux[1] * ux[1]), b = (px * uz[0] + pz * uz[1]) / (uz[0] * uz[0] + uz[1] * uz[1]);
+        if (a >= 0 && a <= 1 && b >= 0 && b <= 1) top = Math.max(top, hi[1]);
+      } else if (ox >= lo[0] && ox <= hi[0] && oz >= lo[2] && oz <= hi[2]) top = Math.max(top, hi[1]);
+    } else if (p.form === 'convex') {
+      const col = hullColumn(convexHull(p.pts), ox, oz);
+      if (col) top = Math.max(top, col[1]);
+    } else {
+      const runs = insideRuns(p.pts.flat(), p.tris, ox, oz);
+      if (runs.length) top = Math.max(top, runs[runs.length - 1][1]);
+    }
+  }
+  return top;
+}
+
 /** Build the pieces of an authored map's space IR (Q22.1: the range enters the pipeline here). Throws GenError. */
-export function build(map: AuthoredMap, E: Envelope): Built {
+export function build(map: AuthoredMap, E: Envelope, S: ShapeRules = SHAPE_RULES): Built {
   const ir = map.ir, out: Piece[] = [], fail: GenFailure[] = [];
   const bad = (gate: string, where: string, detail: string) => fail.push({ stage: 'build', gate, where, detail });
   const spaces = new Map<string, IRSpace>();
@@ -259,6 +326,61 @@ export function build(map: AuthoredMap, E: Envelope): Built {
     });
   }
 
+  // shape objects (SHAPES 3.1, 3.2, 3.4, 4.3): parts in the object's own frame, checked, one piece each
+  const objects: BuiltObject[] = [], objIds = new Set<string>(), meshes: { tris: number[] }[] = [];
+  for (const o of ir.objects ?? []) {
+    const s = space(o.space, o.id);
+    if (objIds.has(o.id)) bad('ids', o.id, 'a second object with this id');
+    objIds.add(o.id);
+    if (!isInt(o.at[0]) || !isInt(o.at[1])) bad('object', o.id, 'its origin is off the lattice');
+    let parts: Part[];
+    try { parts = partsOf(o); } catch (e) { bad('object', o.id, e instanceof Error ? e.message : String(e)); continue; }
+    if (!parts.length) { bad('object', o.id, 'no parts'); continue; }
+    const B = budgetReport(parts, S);
+    for (const over of B.over) bad('budget', o.id, over);
+    let ok = true;
+    parts.forEach((p, i) => {
+      try {
+        if (p.form === 'box') {
+          if (![...p.min, ...p.max].every(isInt) || !(p.min[0] < p.max[0] && p.min[1] < p.max[1] && p.min[2] < p.max[2])) throw new Error('a box part is not a box of whole cells');
+        } else if (p.form === 'convex') convexHull(p.pts);
+        else {
+          if (!p.why || !p.why.trim()) throw new Error('an exact mesh without its reason (SHAPES 3.2 rule 3)');
+          const m = closedMesh(p, S);
+          if (!m.ok) throw new Error(`an exact mesh refused: ${m.failures.map((f) => f.detail).join('; ')}`);
+          meshes.push(p);
+        }
+      } catch (e) { ok = false; bad(e instanceof HullError ? 'hull' : 'part', `${o.id}/${i}`, e instanceof Error ? e.message : String(e)); }
+    });
+    if (!ok) continue;
+    const pose: Pose = { at: [o.at[0], o.at[1]], yaw: o.yaw };
+    // the small-part rule's envelope: the object's walk-against ceiling (SHAPES 4.2 term 3), the tolerance a part may
+    // stand outside the part it sits on and still be drawn detail
+    const dropped = smallParts(parts, S, E.lattice, S.fit.ceiling.walkAgainst).map((q) => q.index);
+    const built: BuiltObject = { id: o.id, category: o.category, space: s.id, pose, floor: s.floor, parts: [], dropped };
+    parts.forEach((part, i) => {
+      const p: PartPiece = {
+        k: 'part', id: `object:${o.id}:${i}`, object: o.id, index: i, space: s.id, category: o.category, part, pose, floor: s.floor,
+        top: o.roles.top, side: o.roles.side, under: o.roles.under ?? o.roles.side, kind: o.kind, walk: !!o.walk, collide: !dropped.includes(i),
+      };
+      built.parts.push(p);
+      keep(p);
+      highest = Math.max(highest, s.floor + partBounds(part)[1][1]);
+    });
+    objects.push(built);
+  }
+  const MB = meshBudget(meshes, S);
+  for (const f of MB.failures) bad('budget', map.id, f.detail);
+  const objectById = new Map(objects.map((o) => [o.id, o]));
+  /** a marker or station standing on an object: the object's top over its plan point, in whole cells at or above it */
+  const onTop = (on: string, at: [Lat, Lat], where: string): Lat | null => {
+    const o = objectById.get(on);
+    if (!o) { bad('ids', where, `no object '${on}'`); return null; }
+    const t = objectTopAt(o.parts.filter((q) => q.collide).map((q) => q.part), o.pose, at[0], at[1]);
+    if (t === -Infinity) { bad('object', where, `not over object '${on}'`); return null; }
+    return o.floor + Math.ceil(t - 1e-9);
+  };
+
   // volumes
   for (const v of ir.volumes) { rectOk(v.rect, v.id); keep({ k: 'volume', id: v.id, kind: v.kind, rect: v.rect, y0: v.y0, y1: v.y1, element: v.element, schedule: v.schedule, team: v.team }); }
 
@@ -276,16 +398,18 @@ export function build(map: AuthoredMap, E: Envelope): Built {
   for (const m of ir.markers) {
     const s = space(m.space, m.name ?? m.kind);
     if (m.name !== undefined) { if (ids.has(m.name)) bad('ids', m.name, 'a second marker with this name'); ids.add(m.name); }
-    keep({ k: 'marker', kind: m.kind, at: [m.at[0], floorAt(s, m.at[0], m.at[1]), m.at[1]], name: m.name, value: m.value });
+    const y = m.on !== undefined ? onTop(m.on, m.at, m.name ?? m.kind) : floorAt(s, m.at[0], m.at[1]);
+    if (y !== null) keep({ k: 'marker', kind: m.kind, at: [m.at[0], y, m.at[1]], name: m.name, value: m.value });
   }
   for (const st of ir.stations) {
     const s = space(st.space, st.id);
     if (ids.has(st.id)) bad('ids', st.id, 'a second station or marker with this name');
     ids.add(st.id);
-    keep({ k: 'marker', kind: 'station', at: [st.at[0], floorAt(s, st.at[0], st.at[1]), st.at[1]], name: st.id });
+    const y = st.on !== undefined ? onTop(st.on, st.at, st.id) : floorAt(s, st.at[0], st.at[1]);
+    if (y !== null) keep({ k: 'marker', kind: 'station', at: [st.at[0], y, st.at[1]], name: st.id });
   }
   if (!ir.markers.some((m) => m.kind === 'spawn')) bad('markers', map.id, 'no spawn marker');
 
   if (fail.length) throw new GenError(fail);
-  return { map, pieces: out, bottom: B, top: highest };
+  return { map, pieces: out, objects, bottom: B, top: highest };
 }

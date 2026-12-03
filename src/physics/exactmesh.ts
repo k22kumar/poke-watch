@@ -16,7 +16,7 @@ export interface ExactMesh {
 
 const BUCKET = 2;
 
-export function exactMesh(positions: Float32Array, indices: Uint32Array): ExactMesh {
+export function exactMesh(positions: Float32Array | Float64Array, indices: Uint32Array): ExactMesh {
   const pos = Float64Array.from(positions), n = indices.length / 3;
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (let v = 0; v < pos.length; v += 3) { x0 = Math.min(x0, pos[v]); x1 = Math.max(x1, pos[v]); z0 = Math.min(z0, pos[v + 2]); z1 = Math.max(z1, pos[v + 2]); }

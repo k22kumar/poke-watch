@@ -32,6 +32,20 @@ export const RANGE_TARGETS: TargetSet = {
   ],
 };
 
+/** the shape test ground's set (task SH2; docs/SHAPES.md section 11; src/rules/maps/shapeground.ts, spawn at (0, 2)): a
+ *  dummy behind the boulder, a dummy under the overhang, and a strafing walker on the terraces */
+export const SHAPEGROUND_TARGETS: TargetSet = {
+  id: 'shapeground',
+  targets: [
+    { species: 'geodude', kind: 'dummy', from: 'spawn', dx: -8, dz: -16.6 },
+    { species: 'geodude', kind: 'dummy', from: 'spawn', dx: -17.9, dz: -2 },
+    { species: 'rattata', kind: 'strafe', from: 'spawn', dx: -10.5, dz: 7.5 },
+  ],
+};
+
+/** the target set of an authored 3D map other than the range (rules.world.map), when it has its own */
+export const MESH_TARGETS: Readonly<Record<string, TargetSet>> = { shapeground: SHAPEGROUND_TARGETS };
+
 /** a habitat map's set: on the contest and on team B's staging (the Hold's two ends) */
 export const HABITAT_TARGETS: TargetSet = {
   id: 'habitat',

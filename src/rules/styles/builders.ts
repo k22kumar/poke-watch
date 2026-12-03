@@ -21,13 +21,18 @@ export const CONCEPT_BUILDERS = [
   // the backdrop and the ground beyond the play edge
   'basin-floor', 'cliff', 'forest-tree', 'bamboo', 'berry-tree', 'great-tree', 'waterfall', 'far-peak', 'cloud', 'ruin-pillar', 'ruin-arch',
 ] as const;
+/** The shape system's builders (task SH2): a shape object's part, drawn from its own faces in today's plain look in both
+ *  languages. A list of its own because the range has no shape objects: the test ground (?mesh=shapeground) uses it */
+export const SHAPE_BUILDERS = ['part-solid'] as const;
 /** G1b's ids (the `block` language) and every id */
 export type BlockBuilderId = (typeof MESH_BUILDERS)[number];
-export type BuilderId = BlockBuilderId | (typeof CONCEPT_BUILDERS)[number];
+export type BuilderId = BlockBuilderId | (typeof CONCEPT_BUILDERS)[number] | (typeof SHAPE_BUILDERS)[number];
 
 /** a kit piece's builder by its skin kind (archetype pieces go by ARCHETYPE_BUILDER) */
-export const KIT_BUILDER: Record<Exclude<SkinKind, 'archetype'>, BlockBuilderId> = {
+export const KIT_BUILDER: Record<Exclude<SkinKind, 'archetype'>, BlockBuilderId | (typeof SHAPE_BUILDERS)[number]> = {
   floor: 'kit-box', wall: 'kit-box', roof: 'kit-box', block: 'kit-box', cheek: 'kit-box', ramp: 'kit-ramp', stairs: 'kit-stairs',
+  // a shape object's part (SH2): drawn from its own faces in today's plain look
+  part: 'part-solid',
 };
 
 /** an archetype's builder (src/rules/archetypes.ts) */
@@ -42,6 +47,7 @@ export const DRESSING_BUILDER: Record<string, BlockBuilderId> = { flowers: 'tuft
  *  writes each concept dressing archetype under its builder's own id) */
 export const CONCEPT_KIT_BUILDER: Record<Exclude<SkinKind, 'archetype'>, BuilderId> = {
   floor: 'stone-kit', wall: 'stone-kit', roof: 'stone-kit', block: 'stone-kit', cheek: 'stone-kit', ramp: 'kit-ramp', stairs: 'kit-stairs',
+  part: 'part-solid',
 };
 export const CONCEPT_ARCHETYPE_BUILDER: Record<string, BuilderId> = {
   rock: 'formation', boulder: 'formation', stump: 'bark-wood', log: 'bark-wood', tree: 'leaf-tree', hedge: 'hedge', rail: 'rail', pillar: 'pillar',

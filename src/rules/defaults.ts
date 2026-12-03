@@ -1,5 +1,6 @@
 import { LEDGE_DEFAULT, TRAVERSAL_TEMPLATES } from './traversal';
 import { COLLISION_DEFAULT } from './collision';
+import { SHAPE_RULES } from './worldshapes';
 // Every tunable number lives here. Systems read ctx.rules, never literals.
 // Values tagged [C] are confirmed from PokéBonk's shipped bundle (see docs/archive/ANALYSIS.md),
 // [I] inferred, [B] Poke-Watch's own choice where the original is unknown.
@@ -38,6 +39,10 @@ export const defaultRules = {
     source: 'tiles' as 'tiles' | 'mesh',
     /** with source 'mesh': the authored map the run plays (src/rules/maps: 'range' is the 3D training range) */
     map: 'range',
+    /** the shape switch (task SH2, D32 item 7; docs/SHAPES.md section 12; `?shapes=1`): off, a run refuses to load a map
+     *  with any part other than an axis box (a turned box, a convex part or an exact mesh). The readers' new paths act
+     *  only where parts exist, so a map without them plays the same either way. Off until the owner approves after play */
+    shapes: false,
   },
   // The 3D overhaul's physics flag (docs/OVERHAUL_3D.md "Migration rules", task I1a): 'rapier' answers the world half of
   // the spatial aim, line of sight, the spatial player shots (traj 1) and beams with src/physics (Rapier, built from the
@@ -719,6 +724,9 @@ export const defaultRules = {
   /** Pokémon collision (task PC, D27): bodies solid to each other, responses as data (src/rules/collision.ts). A gameplay
    *  experiment: `actors` is off by default and works on the 3D stack only (is3D) */
   collision: COLLISION_DEFAULT,
+  /** the shape system's tunables (docs/SHAPES.md 3.2, 3.4, 4.2, 4.3; src/rules/worldshapes.ts): the form budgets, the fit
+   *  measure, the small-part rule. The library in src/world/shapes reads them from here (task SH2) */
+  shapes: SHAPE_RULES,
   mode: {
     id: 'default', // the mode's id (src/mods); the survivor difficulty multiplier went with the survivor modes (Q48)
   },

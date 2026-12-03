@@ -438,6 +438,7 @@ the WorldModel, never hashed, one interface for authored and generated maps, wit
 | `tuft` | `dress`'s `flowers` | three chunky blades and an 8-triangle blossom, never taller than the instance's height |
 | `backdrop-tree` | the backdrop | a trunk and a faceted crown, 8–12 m, no shadows |
 | `tall-grass` | concealment volumes | crossed blades inside the volume's box, to its top (Q15.4 `screen`) |
+| `part-solid` | a shape object's part (SH2; none on the range, `?mesh=shapeground&shapes=1`) | the part's own faces, the collider's geometry: an axis or turned box, a convex hull or an exact mesh, tops in the top role, the rest in the side role, an overhead part's underside shown; the kit's strokes on steep faces (today's plain look; docs/SHAPES.md 3.9) |
 | `station-plate` | inactive stations | a hexagonal slab 1.1 m across, 0.05 m thick, a hatched rim and the ability's icon in 0.03 m raised strokes (src/render/world3d/glyphs.ts) |
 
 The rocks' faceted blocks are temporary development geometry (owner, 2026-12-02): the next task redesigns them as
@@ -1064,7 +1065,8 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
     once: instant pull-in changed the arm by over 1 m in a tick 117 times a minute on the River Gorge 3D track, the
     capped rule 29. Gate: `tests/rig3d.test.ts`, `scripts/rigstats.ts` (hops).
 20. **(I2b) Props are told apart by the model**, not by the engine: a ray that meets a solid inside a prop collider's box
-    (`PropIndex`, roles in `src/rules/lenspasses.ts`) is continued past it, on both engines. Gate: `tests/rig3d.test.ts`
+    (`PropIndex`, roles in `src/rules/lenspasses.ts`; since SH2 also a shape object's hull or closed mesh, tested by its
+    inside runs, and a turned box in its own frame: ROADMAP F165) is continued past it, on both engines. Gate: `tests/rig3d.test.ts`
     (a trunk does not stop the lens, a cliff does, on tiles and Rapier).
 21. **(I2b) The gate's in-view test** is the enemy's middle inside the frame with a margin (±1.25 wide, ±1.35 high in
     clip space), and an enemy coming into view starts at its answer (no fade from nothing). Gate: `tests/gate.test.ts`.

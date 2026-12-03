@@ -40,6 +40,38 @@ import { SK, CF, QF, RayHit, RANK } from '../world/sight';
 import type { WorldModel } from '../world/model';
 import { isAdapterModel } from '../world/adapter';
 import { exactMesh, meshHeight, type ExactMesh } from './exactmesh';
+import { dcos, dsin } from '../core/detmath';
+import type { Collider } from '../world/model';
+
+/** a box's twelve triangles over corner q (bit 0 x, bit 1 y, bit 2 z), wound outward (src/world/shapes/parts.ts BOX_TRIS) */
+const BOX_TRIS = Uint32Array.from([0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3, 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6]);
+
+/** a turned box's corners in 64-bit (metres) from its record's centre, half extents and yaw, with detmath (SHAPES 3.3) */
+function turnedCorners(c: { centre: readonly number[]; half: readonly number[]; yaw: number }): Float64Array {
+  const cs = dcos(c.yaw), sn = dsin(c.yaw), pos = new Float64Array(24);
+  for (let q = 0; q < 8; q++) {
+    const lx = q & 1 ? c.half[0] : -c.half[0], ly = q & 2 ? c.half[1] : -c.half[1], lz = q & 4 ? c.half[2] : -c.half[2];
+    pos[3 * q] = c.centre[0] + lx * cs - lz * sn; pos[3 * q + 1] = c.centre[1] + ly; pos[3 * q + 2] = c.centre[2] + lx * sn + lz * cs;
+  }
+  return pos;
+}
+
+/** the controller's 64-bit mesh of a generated map's collider (ROADMAP F70): a trimesh's or a hull's triangles, a turned
+ *  box's twelve; null for an axis box (its f64 bounds are exact already) */
+function exactOf(c: Collider): ExactMesh | null {
+  if (c.shape === 'box') return c.yaw !== 0 ? exactMesh(turnedCorners(c), BOX_TRIS) : null;
+  return exactMesh(c.positions, c.indices);
+}
+
+/** a shape object's solid part (SHAPES 3.3, F202): a turned box, a hull or a closed mesh; never terrain or a ramp */
+const isSolidPart = (c: Collider) => c.shape === 'hull' || (c.shape === 'trimesh' && !!c.closed) || (c.shape === 'box' && c.yaw !== 0);
+
+/** the highest vertex of a mesh (its top for the roll, F202) */
+function meshTop(M: ExactMesh): number {
+  let t = -Infinity;
+  for (let v = 1; v < M.pos.length; v += 3) if (M.pos[v] > t) t = M.pos[v];
+  return t;
+}
 
 type RWorld = InstanceType<Rapier['World']>;
 type RCollider = InstanceType<Rapier['Collider']>;
@@ -144,6 +176,10 @@ export class PhysicsWorld {
   private exact: (ExactMesh | null)[] = [];
   /** the exact mesh of the collider with Rapier handle h, or null */
   private readonly meshOf = (h: number): ExactMesh | null => { const id = this.byHandle.get(h); return id === undefined ? null : this.exact[id] ?? null; };
+  /** F202 (SH2): each solid part's top (its highest vertex) by collider index, NaN for every other collider: the roll
+   *  carries a body over any solid part whose top lies within its step, as over an axis box */
+  private tops: number[] = [];
+  private readonly topOf = (h: number): number => { const id = this.byHandle.get(h); return id === undefined ? NaN : this.tops[id] ?? NaN; };
 
   private constructor(R: Rapier, W: RWorld, meta: Meta, byHandle: Map<number, number>, source: string) {
     this.R = R; this.W = W; this.meta = meta; this.byHandle = byHandle; this.source = source;
@@ -169,9 +205,22 @@ export class PhysicsWorld {
     model.colliders.forEach((c, i) => {
       const kind = extra.kinds ? extra.kinds[i] : SK.terrain, modes = modesOf(c.blocksShots, c.blocksSight, c.foliage) | MOVES;
       if (c.shape === 'box') {
-        if (c.yaw !== 0) throw new Error('physics: yawed boxes are not built yet (the adapter writes yaw 0)');
+        if (c.yaw !== 0) {
+          // a turned box (SHAPES 3.3) stays Rapier's cuboid, its rotation from detmath. The model's yaw turns +x toward +z
+          // (a corner is centre + (lx cos − lz sin, lx sin + lz cos)), which is a right-handed turn about +y by −yaw: the
+          // quaternion (0, sin(−yaw/2), 0, cos(yaw/2)). (The SH0 spike used +yaw/2 and so turned Rapier's box the other
+          // way from the model's: tests/shapeground.test.ts, "physics: a turned box is Rapier's cuboid turned as the model turns it", pins the agreement)
+          const hy = c.yaw / 2;
+          add(R.ColliderDesc.cuboid(c.half[0], c.half[1], c.half[2]).setTranslation(c.centre[0], c.centre[1], c.centre[2]).setRotation({ x: 0, y: -dsin(hy), z: 0, w: dcos(hy) }), kind, modes, false, null);
+          return;
+        }
         const mn = [c.centre[0] - c.half[0], c.centre[1] - c.half[1], c.centre[2] - c.half[2]], mx = [c.centre[0] + c.half[0], c.centre[1] + c.half[1], c.centre[2] + c.half[2]];
         add(box(mn, mx), kind, modes, false, [mn, mx]);
+      } else if (c.shape === 'hull') {
+        // a convex part (SHAPES 3.2): Rapier builds the hull from the vertices
+        const d = R.ColliderDesc.convexHull(c.positions);
+        if (!d) throw new Error('physics: a degenerate hull collider');
+        add(d, kind, modes, false, null);
       } else {
         // a generated map's trimesh is built with FIX_INTERNAL_EDGES (WORLDGEN3D Q3, Q3b: no snag or upward kick where
         // two triangles of one mesh meet); the tile adapter's stair ramps keep Rapier's default (no replay moves)
@@ -204,7 +253,25 @@ export class PhysicsWorld {
       level: Float64Array.from(level), liquid: Uint8Array.from(liquid),
     };
     const out = new PhysicsWorld(R, W, meta, byHandle, model.meta.source);
-    if (generated) out.exact = model.colliders.map((c) => (c.shape === 'trimesh' ? exactMesh(c.positions, c.indices) : null));
+    if (generated) {
+      out.exact = model.colliders.map(exactOf);
+      out.tops = model.colliders.map((c, i) => (isSolidPart(c) ? meshTop(out.exact[i]!) : NaN));
+      // the parts over each axis box's plan (boxPlanHas)
+      const parts: [number, number, number, number, number][] = [];
+      model.colliders.forEach((c, i) => {
+        if (c.object === undefined) return;
+        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+        const P = c.shape === 'box' ? (c.yaw ? turnedCorners(c) : Float64Array.from([c.centre[0] - c.half[0], 0, c.centre[2] - c.half[2], c.centre[0] + c.half[0], 0, c.centre[2] + c.half[2]])) : c.positions;
+        for (let v = 0; v < P.length; v += 3) { x0 = Math.min(x0, P[v]); x1 = Math.max(x1, P[v]); z0 = Math.min(z0, P[v + 2]); z1 = Math.max(z1, P[v + 2]); }
+        parts.push([i, x0, z0, x1, z1]);
+      });
+      if (parts.length) model.colliders.forEach((c, i) => {
+        if (c.shape !== 'box' || c.yaw !== 0) return;
+        const o = i * 3, list: number[] = [];
+        for (const [j, x0, z0, x1, z1] of parts) if (j !== i && x1 > meta.lo[o] && x0 < meta.hi[o] && z1 > meta.lo[o + 2] && z0 < meta.hi[o + 2]) list.push(x0, z0, x1, z1);
+        if (list.length) out.partsOver.set(i, Float64Array.from(list));
+      });
+    }
     return out;
   }
 
@@ -382,12 +449,19 @@ export class PhysicsWorld {
 
   /** I1c: the box whose f64 top the last support query returned (-1: a mesh, a hull or a contact height) */
   supBox = -1;
-  /** I1c: does box collider id's plan contain (x, z) strictly (1e-9 inside its f64 bounds)? false for a mesh or hull */
+  /** I1c: does box collider id's plan contain (x, z) strictly (1e-9 inside its f64 bounds)? false for a mesh or hull.
+   *  SH2: false too over the plan bounds of a shape object's part that overlaps the box (a rock on the floor box), so the
+   *  enemies' ground-ray reuse (sim/enemy3d.ts) never carries the floor's top across a part that rises from it */
   boxPlanHas(id: number, x: number, z: number): boolean {
     const M = this.meta, o = id * 3;
     if (id < 0 || !(M.lo[o] === M.lo[o])) return false;
-    return x > M.lo[o] + 1e-9 && x < M.hi[o] - 1e-9 && z > M.lo[o + 2] + 1e-9 && z < M.hi[o + 2] - 1e-9;
+    if (!(x > M.lo[o] + 1e-9 && x < M.hi[o] - 1e-9 && z > M.lo[o + 2] + 1e-9 && z < M.hi[o + 2] - 1e-9)) return false;
+    const P = this.partsOver.get(id);
+    if (P) for (let k = 0; k < P.length; k += 4) if (x >= P[k] && x <= P[k + 2] && z >= P[k + 1] && z <= P[k + 3]) return false;
+    return true;
   }
+  /** SH2: per axis box collider, the plan bounds (x0, z0, x1, z1) of the shape object parts that overlap its plan */
+  private partsOver = new Map<number, Float64Array>();
 
   /** I1c: supportBelow for what stops a body (MODE_MOVE: liquids at their surface, the stair wedges, a wall's column),
    *  clocked: an enemy's ground ray, the seam's heights on the 3D stack */
@@ -468,13 +542,13 @@ export class PhysicsWorld {
    *  are read when the controller is made (one set per world: rules.physics.controller of the run). */
   moveCharacter(io: CharacterMove, rules: ControllerRules): void {
     const clock = PhysicsWorld.clock, t0 = clock ? clock() : 0;
-    (this.kit ??= new CharacterKit(this.R, this.world(), rules, ((MOVES << 16) | MOVE_KINDS) >>> 0, this.bodySupport, this.colliderBox, this.kitHandles, this.meshOf)).move(io);
+    (this.kit ??= new CharacterKit(this.R, this.world(), rules, ((MOVES << 16) | MOVE_KINDS) >>> 0, this.bodySupport, this.colliderBox, this.kitHandles, this.meshOf, this.topOf)).move(io);
     if (clock) this.stats.ms += clock() - t0;
   }
 
   /** I1b: is a body's capsule (footprint r, height h, feet at (x, y, z)), shrunk by `shrink`, clear of what stops bodies? */
   characterClear(x: number, y: number, z: number, r: number, h: number, shrink: number, rules: ControllerRules): boolean {
-    return (this.kit ??= new CharacterKit(this.R, this.world(), rules, ((MOVES << 16) | MOVE_KINDS) >>> 0, this.bodySupport, this.colliderBox, this.kitHandles, this.meshOf)).clearAt(x, y, z, r, h, shrink);
+    return (this.kit ??= new CharacterKit(this.R, this.world(), rules, ((MOVES << 16) | MOVE_KINDS) >>> 0, this.bodySupport, this.colliderBox, this.kitHandles, this.meshOf, this.topOf)).clearAt(x, y, z, r, h, shrink);
   }
 
   /** the controller's counters (null before its first move) */
@@ -495,7 +569,7 @@ export class PhysicsWorld {
     const M = from.meta;
     const meta: Meta = { kind: M.kind.slice(), sensor: M.sensor.slice(), lo: M.lo.slice(), hi: M.hi.slice(), level: M.level.slice(), liquid: M.liquid.slice() };
     const out = new PhysicsWorld(R, W, meta, new Map(from.byHandle), from.source);
-    out.exact = from.exact;
+    out.exact = from.exact; out.tops = from.tops; out.partsOver = from.partsOver;
     // the capsule colliders are in the snapshot: the restored controller reuses them by handle
     out.kitHandles = from.kit ? from.kit.handles() : from.kitHandles;
     return out;

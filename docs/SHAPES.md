@@ -18,7 +18,7 @@ docs/NATURAL_ENVIRONMENTS.md parts 3, 4, 6, 8 and 9.
 
 1. In short
 2. The requirements
-3. The authoritative representation (3.8: the library as built, SH1)
+3. The authoritative representation (3.8: the library as built, SH1; 3.9: the integration as built, SH2)
 4. Collision fidelity: the fit measure
 5. Object identity and run-time change
 6. Stacked surfaces and spaces
@@ -355,6 +355,113 @@ baseline (nothing in the game reads the library yet), and each has a test.
    rock's envelope and would drop parts outside it). Criterion: a low part inside the grown support drops; on the
    ground, or outside the envelope, it stays. Covered by "small parts: ...".
 
+### 3.9 The integration as built (SH2)
+
+SH2 (2026-12-03) wired the library into the game, behind the shape switch (section 12), and built the test ground's west
+half (section 11). Tests: `tests/shapeworld.test.ts` (build, emit, hash, the backstops over parts, the skins, the
+switch's map test), `tests/shapeground.test.ts` (physics, F202, navigation's inside rule, the lens, the switch with PC's,
+the validation set). Reports: `scripts/shapebench.ts`, `scripts/shapejudges.ts`, `scripts/shapefit.ts`; the watch
+`npx tsx scripts/stuckwatch.ts mesh:shapeground 3 --physics rapier --nav navmesh` (the gate `stuckwatch-shapes`).
+
+| Reader | Where | What it does now |
+|---|---|---|
+| The IR | src/world/ir.ts | `IRObject` (3.1) and `ShapeSource`; `SpaceIR.objects`; a marker or station `on` an object stands on its top |
+| `build` | src/world/gen/build.ts | an object's parts from its generator or as given; the form budgets, a closed mesh with its reason, the map's mesh budget; the small-part rule's drops; one `part` piece per part |
+| `emit` | src/world/gen/emit.ts | one collider per part by form, naming its object; walkable faces as navInput; render faces by role; `WorldModel.objects` (pose, collider run, nav tiles); the step band and the point-wise clearance over parts |
+| The model | src/world/model.ts | `HullCollider`, `TrimeshCollider.closed`, `BoxCollider.yaw` honoured, `Collider.object`, `WorldModel.objects`; `MODEL_VERSION` 4 |
+| The hash | src/world/hash.ts | a collider's object, the closed flag, hulls as positions and indices, the objects after the breakables |
+| Physics | src/physics/world.ts | turned cuboids, hulls, closed meshes; 64-bit triangles for every non-axis solid; each solid part's top for the roll; no ground-ray reuse over a part |
+| The controller | src/physics/controller.ts | F202: the roll leaves out every solid part whose top lies within the step |
+| Navigation | src/nav/build.ts | the inside rule: cross-sections for convex parts and turned boxes, column runs for closed meshes |
+| The camera | src/render/rigworld.ts | `PropIndex` reads hulls and closed meshes (F165); a turned box tested in its own frame |
+| The renderer | src/render/world3d/builders.ts | the `part` skin and its builder `part-solid` (`SHAPE_BUILDERS`): any form drawn from its own faces, today's plain look |
+| The switch | src/sim/run.ts, src/main.ts | `rules.world.shapes` (`?shapes=1`); `needsShapes` (src/world/gen/index.ts) refuses a map with any part other than an axis box where a run or the page loads it |
+| The tunables | src/rules/defaults.ts | `rules.shapes` from `SHAPE_RULES` |
+
+Where the build differs from, or settles, the design above:
+1. **Rapier turns a box the other way from the model unless told.** The model's yaw turns +x toward +z (a corner is
+   centre + (lx cos − lz sin, lx sin + lz cos)); that is a right-handed turn about +y by −yaw, so the cuboid's quaternion
+   is (0, sin(−yaw/2), 0, cos(yaw/2)). The spike used +yaw/2: its cuboids were turned against the model's corners, which
+   the straight step of 3.3 did not show. Found on the test ground's worn stair (a body stopped 4.6 cm short of a
+   turned step's model edge); `tests/shapeground.test.ts` pins the agreement at the four corners.
+2. **The enemies' ground-ray reuse** (sim/enemy3d.ts, the owner's ray budget of 2026-11-27) reuses a box's exact top while
+   a walker stays on the same flat polygon over that box's plan. A part standing on the floor box broke that: a walker
+   crossing the 0.45 m ledge kept the floor's height and clipped 0.45 m into it. `boxPlanHas` now answers false over the
+   plan bounds of any part that overlaps the box, so the walker casts again there. No shipped map has parts: every replay
+   as recorded.
+3. **The backstops over parts.** The step band at every walkable part region's rim compares the rim with the walkable
+   surface a body would step to beyond it (5 cm out in plan, the nearest in height that no solid buries); a rim under
+   another solid, or a steep side whose floor lies inside the rock, is no contact. The point-wise clearance runs under
+   every overhead part (one whose lowest point is above its floor) on a 0.25 m grid. The top ladder and the gap rungs
+   are not applied to parts (D31 answers 2 and 3). One consequence: a slope or a stair between two levels sweeps every
+   rise up to its height along an open side, so it needs walls beside it, as a ramp has cheeks (F213).
+4. **The test ground's numbers** (section 11) that the backstops refuse were changed: the 0.70 m ledge is 0.80 m (a wall
+   to every walker, a jump: still), the overhang is 2.0 m clear (the `large` rung), not 2.4 m, and its slab is level; the
+   slope and the stair have walls beside them. The boulder's flattened top is the `rock` generator's own top cap: the
+   player stands on it (every hero of the validation set), but after erosion it is under Recast's smallest region, so
+   no group's navmesh reaches it (F211). The hollow under the drop (1.2 m below the ground, so the drop from the top
+   terrace is 3.6 m) has a ramp back up between cheeks.
+5. **`WorldModel.objects` is optional** (absent: none), so the tile adapter and the test fixtures that build a model by
+   hand need no change; every reader takes absent as empty.
+6. **The validation set's glider** is Charizard (the hero pick's first glider, `glider` from its legacy flying flag).
+7. **`cutBetween` is not called for parts.** The brief's scope 7 names it; today's plain look draws each part's own faces
+   (the fit measure reads 0.000 on every object, 9.4), so nothing is cut. `cutBetween` (src/render/world3d/solid.ts)
+   already cuts any convex point set, so the concept builders can cut a part's faces when the art needs it (EA2d), with
+   no change to it.
+
+**PC (section 7), read on `main` at `094eb07`:**
+1. `moveBodyBy` passes `stepUp` to the mover, and a shove becomes the other body's knockback, which its next ordinary
+   move carries through the mover: a shoved body steps onto a low part as a walking body does (F202 measured on turned
+   boxes, axis boxes and hulls alike).
+2. A shove or a jump under an overhang: the controller's ceiling cut stops the body at the part's underside (tested
+   under a slab 2.0 m up).
+3. The crowd with both switches on: section 9.4.
+4. PC's soft spacing in narrow passages, with the crowd of 120 (`npx tsx scripts/stuckwatch.ts mesh:shapeground 3
+   --physics rapier --nav navmesh`, and again with `--collide mass`): PC off, no stuck player or enemy; PC on, no stuck
+   enemy over 9,053 enemy-seconds and no TRAPPED, but 8 player episodes pinned by the crowd (5 s with under 2 m walked,
+   every one with a way out): solid bodies hold the player in a crowd, which is PC's own question for the owner ("Do
+   crowds jam?"), not the shapes'.
+5. PC changed no file in `src/physics/`.
+No fault in PC's shared contracts.
+
+**Decided without asking in SH2 (D10).** Each can be undone without moving a recorded decision, a contract other
+systems read, or a shipped baseline (no shipped map has a part; every replay as recorded), and each has a test or gate.
+1. **The test ground's changed numbers** (item 4): 0.80 m for the 0.70 m ledge, 2.0 m for the 2.4 m overhang, walls
+   beside the slope and the stair, the hollow at −1.2 m with a ramp. Alternative: the brief's numbers, refused by the
+   backstops it asks for (scope 3). Criterion: every map passes `emit`, worldcheck and the watch. Covered by
+   `tests/shapeworld.test.ts` ("the test ground ...") and the `worldcheck` gate.
+2. **The band over parts against the surface 5 cm beyond the rim** (item 3). Alternatives: at the rim itself (an open
+   ambiguity at every boundary), or rectangles only (misses every part). Criterion: a 0.70 m ledge and an open-sided
+   slope are refused, 0.45 m, 0.80 m and a slope between walls pass. Covered by "shape objects: emit's backstops ...".
+3. **An overhead part is one whose lowest point is above its floor**, clearance on a 0.25 m grid. Alternative: every
+   part's column (a rock's 2 % bulge at its base would read a clearance a few centimetres high). Criterion: a slab 2.4 m
+   up is refused, 2.0 m passes. Covered by the same test.
+4. **The small-part rule's envelope is the walk-against ceiling** (`rules.shapes.fit.ceiling.walkAgainst`, 0.05 m).
+   Alternative: the object's own tolerance from the fit measure (needs the bodies at build). Criterion: a thin part inside
+   its support's grown envelope is dropped (drawn, no collider, counted); on the ground, or outside the envelope, it
+   stays; no part of the test ground drops (on the lattice only the thinness term can drop one: F214). Covered by "shape objects: the small-part rule ..." in
+   `tests/shapeworld.test.ts`.
+5. **`WorldModel.objects` optional** (item 5). Alternative: required, which edits a test fixture outside section 10's
+   list. Covered by typecheck and `tests/shapeworld.test.ts`.
+6. **Stations `on` objects** (the IR's `on`): the top over the station's plan point, rounded up to the lattice.
+   Alternative: stations only on space floors (no station on a terrace). Covered by "a marker or station `on` ...".
+7. **The part builder in its own list `SHAPE_BUILDERS`.** Alternative: in `MESH_BUILDERS`, whose test asks that the range
+   uses every entry. Covered by "presentation: the part skins ...".
+8. **The ground-ray reuse fix** (item 2). Alternative: no reuse on maps with parts (more rays everywhere). Criterion:
+   F120's 6 cm clipping limit on every pursuit of the test ground. Covered by the `worldcheck` gate and "physics: the
+   enemies' ground-ray reuse ...".
+9. **The watch on mesh maps** (`mesh:<map>` in scripts/stuckwatch.ts) and its gate `stuckwatch-shapes` in the `world`
+   profile. Alternative: worldcheck's walkers alone (no live crowd). Criterion: 0 TRAPPED.
+10. **No navmesh polygon inside a part, within the climb.** The polygon-by-polygon test of scope 5 refuses a polygon
+   point inside a part more than the navmesh's climb (0.6 m) under the part's top there. Alternative: no tolerance, which
+   3.4 found inconclusive for a part within the climb (a 0.45 m step joins the floor round it in one region, whose
+   polygon reads its height from vertices on either). Criterion: with the inside rule off the test fails on a turned
+   1.2 m box and a hull (checked); with it on, every polygon of every group passes on a yard of every form and on the
+   test ground. Covered by "navigation: no navmesh polygon lies inside a part ..." in `tests/shapeground.test.ts`.
+
+The switch's page parameter `?shapes=1` shares its name with G1c's dev parameter `shapes=<language>`; `1` is no
+language, so the two never meet, but one page cannot take both: F212, not a decision.
+
 ## 4. Collision fidelity: the fit measure
 
 D32 item 3: no universal tolerance; tolerances by object scale, Pokémon size, gameplay function and cost.
@@ -617,6 +724,48 @@ design.
 | one object change rebuilds only the tiles it touches, within one frame | physics 0.1–0.6 ms on the change's tick; navigation 1–4 tiles at 5–11 ms each (a corner change 21–22 ms in one go) | **moves**: physics, sight and shots on the change's tick; navigation from a deterministic queue, one tile per tick, complete in as many ticks as tiles touched (1–4 for an object under about 11 m); each tick's added cost under one frame (16.7 ms) and judged by SH4 against the crowd gate's p99 |
 | (new) the renderer's frame cost | CPU frame p95 2.0–2.4 ms with 31–36 k world triangles (headless, no crowd); no GPU timer headless; G0b's headed yard read 0.71–1.09 ms GPU p95 | no target set yet: SH2 measures the test ground with the range's crowd against the 4.0 ms GPU budget (I2a), with a GPU timer that works headless or the owner's headed run on request |
 
+### 9.4 The test ground (SH2)
+
+Measured on the branch (Apple M3 Max, Node 24), 2026-12-03; each line names its command.
+
+| What | The test ground | The same layout as axis boxes | Target | Verdict |
+|---|---|---|---|---|
+| Crowd at 500, both flags, tick p95 / p99, min of 3 (`PERF_RULES='{"world":{"source":"mesh","map":"<map>","shapes":true}}' npx tsx scripts/shapebench.ts crowd 500 --repeat 3 --physics rapier --nav navmesh`) | 1.268 / 1.566 ms | 1.186 / 1.373 ms | p95 at most 10 % above the boxes | **holds**: +6.9 %; both pass the 2 / 3 ms gate |
+| Physics' share per tick, mean | 0.400 ms (37.3 %) | 0.353 ms (36.0 %) | | |
+| Crowd at 500 with PC's switch on too (`--collide mass`, hazards off: F199's command) | 3.682 / 4.877 ms | 3.844 / 4.573 ms | | the shapes add nothing measurable (−4 %); both maps are over the 2 / 3 ms gate with PC on, as F199 found on the range (1.2 ms of detection in a packed jam), more so on a 48 × 40 m map |
+| Navmesh build, 3 groups, median of 5 (`npx tsx scripts/shapebench.ts nav`) | 44.5 ms | 40.2 ms | at most 1.5 × the boxes | **holds**: 1.11 × |
+| Renderer, Chrome's new headless mode on the real GPU, 1280 × 720, S2's 240-actor crowd frozen, the camera turning, on `main` with EA2a-P's shade as the default look (`node tools/s2perf.mjs <build>/index.html 'mesh=shapeground&shapes=1&backend=webgpu'`, then `backend=webgl`) | GPU p95 1.28 ms on WebGPU, 1.32 ms on WebGL 2; CPU render p95 1.3–1.4 ms; 41–44 calls, 15,821 triangles (before the rebase, unlit cards: GPU p95 1.01–1.42 ms) | the range, the same command on WebGPU: GPU p95 1.52 ms, 71 calls, 44,135 triangles | 4.0 ms GPU p95 (I2a) | **holds** |
+
+The box layout is `shapeground-box` (scripts/shapebench.ts): every part replaced by its world bounding box on the lattice.
+SH0 found no GPU timer headless with tools/g0b-yard.mjs; tools/s2perf.mjs turns on the page's `perf=1`, and its timer
+reads in Chrome's new headless mode.
+
+**Frames, looked at** (`node tools/range3d.mjs <build>/index.html <out> pose --map shapeground --at x,z --look x,z
+[--species id] --name <feature>`, headless, WebGPU; a private build of the integration commit, 38cacb1 on the branch, before the rebase onto
+EA2a-P, so the cards are unlit; the boulder again after it, with shade, drew the same): the boulder and its step from the
+south-east (a faceted grey rock, its step touching it, a target behind); the turned cover boulder; the overhang from the
+east (the slab resting on its rock, a dummy under it); "under the overhang" with Tauros, which the pose tool sets on the
+highest surface there, so the frame shows Tauros standing on the slab's top (the walkers reach the floor under it:
+worldcheck's `overhang` station); the terraces and the slope from the east (the slope between its walls, the stair
+beyond, the strafing walker on the first terrace); the stair from the first terrace (the camera close, the Pokémon
+faded as the subject rule does); the drop from the top terrace; the hollow between the ramp's cheek and the terraces'
+3.6 m back face; the boulder's top with Charmander on it; the 0.45 m ledge; an overview with Feraligatr. Every feature
+drew in today's plain look from its parts, with no console error; in these frames nothing floated or showed a gap at a
+part's base.
+
+**Walkers, the watch and the judges.** `npx tsx scripts/worldcheck.ts shapeground`: class A (every station reached and
+left by every group it names; the 0.80 m ledge's jump; the hollow's ramp both ways; no pits) and class C pass; the trainer
+of every size class (Pichu, Totodile, Croconaw, Tauros, Feraligatr) arrives at every station its group must reach, and an
+enemy of every width group pursues to each with at most F120's 6 cm of clipping (deepest 0.000 m). `npx tsx
+scripts/stuckwatch.ts mesh:shapeground 3 --physics rapier --nav navmesh`: no stuck player or enemy, no TRAPPED, over
+18,229 enemy-seconds. `npx tsx scripts/shapejudges.ts`: the slope, the stair and the ramp let every group and every
+class through; under the overhang every class but Extra Large passes and no group's navmesh but Extra Large's is
+missing there: no dangerous disagreement.
+
+**The fit measure** (`npx tsx scripts/shapefit.ts`): every object reads 0.000 m on every function, against tolerances of
+0.028–0.030 m (stand on, walk against) and the 0.005 m floor (take cover, shoot past: the lowest class's cover room is
+0): today's plain look draws the parts themselves. It reads more once EA2d draws its own meshes.
+
 ## 10. The contract change
 
 All in SH2 (the first task allowed into shared code, after PC):
@@ -638,7 +787,10 @@ All in SH2 (the first task allowed into shared code, after PC):
 7. **Tests whose assertions change** (structural follows the new shape; behavioural stays; docs/PROCESS.md "Tests"):
    tests/worldmodel.test.ts's "version 3" (becomes 4); tests/fixtures/worldhashes.json (re-recorded at the bump);
    tests/presentation.test.ts's chunk-ownership test (parts join boxes and ramps). No test asserts physics' refusal of
-   a yawed box (checked: no test names it). All other changes are additive.
+   a yawed box (checked: no test names it). All other changes are additive. *(As built, SH2: the chunk-ownership test
+   needed no change, the range having no parts; a new test checks the part skins on the test ground. Two more copies of
+   the range golden take its new value with the bump: tests/presentation.test.ts (the fingerprint after building every
+   part) and tests/conceptlook.test.ts (with and without the concept art key).)*
 
 ## 11. The test ground
 

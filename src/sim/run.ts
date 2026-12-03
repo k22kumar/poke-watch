@@ -36,7 +36,7 @@ import { PhysicsBridge } from './physseam';
 import { NavBridge } from './navseam';
 import { MeshWorld } from './meshworld';
 import { mapById } from '../rules/maps';
-import { authoredModel } from '../world/gen';
+import { authoredModel, needsShapes } from '../world/gen';
 
 interface RunOptions {
   seed: number;
@@ -149,6 +149,8 @@ function meshWorldFor(ctx: SimContext, biome: BiomeDef): MeshWorld {
   const rules = ctx.rules, id = rules.world.map, map = mapById(id);
   if (!is3D(rules) || !ctx.physics || !ctx.nav) throw new Error('rules.world.source mesh needs rules.physics.engine rapier and rules.nav.engine navmesh (the 3D stack)');
   if (!map) throw new Error(`rules.world.map: no authored map '${id}'`);
+  // the shape switch (SH2; docs/SHAPES.md section 12): with it off, a map with any part other than an axis box is refused
+  if (!rules.world.shapes && needsShapes(map)) throw new Error(`rules.world.map '${id}' has shape objects (turned boxes, convex parts or exact meshes): it needs rules.world.shapes (the page: ?shapes=1)`);
   const { model, report } = authoredModel(map, rules);
   return new MeshWorld(rules, model, report, biome, ctx.physics);
 }

@@ -348,6 +348,25 @@ function pillar(G: GeoSink, s: Skin, C: BuildCtx) {
   emitSolid(G, F, s.top, s.side, 'world', variant);
 }
 
+/** a shape object's part (task SH2; docs/SHAPES.md 3.6): its own faces (the collider's geometry, `Skin.solid`), drawn flat
+ *  in today's plain look, tops in the top role and the rest in the side role (an overhead part shows its underside), with
+ *  the kit's strokes on steep faces. Any form draws the same way: an axis or turned box, a convex hull, an exact mesh */
+function partSolid(G: GeoSink, s: Skin, C: BuildCtx) {
+  const S = s.solid;
+  if (!S) throw new Error(`builders: part ${s.id} has no solid`);
+  const variant: Variant = C.muted.has(s.space) ? 'muted' : 'base', faces: Face[] = [], P = S.pos;
+  for (let t = 0; t < S.tris.length; t += 3) {
+    const a = 3 * S.tris[t], b = 3 * S.tris[t + 1], c = 3 * S.tris[t + 2];
+    const A: V3 = [P[a], P[a + 1], P[a + 2]], B: V3 = [P[b], P[b + 1], P[b + 2]], D: V3 = [P[c], P[c + 1], P[c + 2]];
+    const u: V3 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v: V3 = [D[0] - A[0], D[1] - A[1], D[2] - A[2]];
+    const n: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if (!(Math.hypot(n[0], n[1], n[2]) > 1e-12)) continue;
+    faces.push({ pts: [A, B, D], n: norm(n) });
+  }
+  emitSolid(G, faces, s.top, s.side, 'world', variant, s.under);
+  strokes(G, faces, s.side, 'world', C.shape.strokeDensity, s.id);
+}
+
 /** skin one piece by its registry entry, in the shape block's language (G1c: `concept` takes its own mappings, and a
  *  builder both languages share runs from here) */
 export function buildSkin(G: GeoSink, s: Skin, C: BuildCtx): BuilderId {
@@ -374,6 +393,7 @@ const IMPL: Partial<Record<BuilderId, (G: GeoSink, s: Skin, C: BuildCtx) => void
   tree: (G, s, C) => tree(G, s, C),
   rail,
   pillar,
+  'part-solid': partSolid,
 };
 
 // ---- dressing, the backdrop and the concealment screens -----------------------------------------------------------

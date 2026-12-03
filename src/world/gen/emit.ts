@@ -12,10 +12,18 @@
 // Render faces are wound outward (ROADMAP F104), split at the SURFACE_CHUNK grid and welded per chunk and role.
 // Metres: a cell count c is c / (1 / lattice), the nearest f64 to the exact value (1.45 m is 29 / 20, not 29 × 0.05).
 //
+//   parts   (shape objects, SH2; docs/SHAPES.md 3.2, 3.6) one collider per part by form: an axis box, a turned box (a
+//           BoxCollider with its yaw), a convex hull (HullCollider) or a closed exact mesh (TrimeshCollider, `closed`),
+//           each naming its object; its up-facing faces within the walk slope as navInput when the object is walkable;
+//           every face as a render face (tops, sides and an overhead part's underside by the object's roles). A part the
+//           small-part rule dropped is drawn and never collides. The objects' records (pose, collider run, nav tiles)
 // Backstops: the step band between touching walkable faces, ramps against the faces beside them, clear heights of
 // covered spaces, the gap between any two body-stopping solids (no gap within the keep-away of a footprint), and the
-// class C counts (Q20.1).
-import type { Built, GenFailure, Piece, BoxPiece, RampPiece, TerrainPiece } from './build';
+// class C counts (Q20.1). Over parts (SH2): the step band at the rim of every walkable part region against the walkable
+// surface beside it, and the point-wise clearance under every overhead part (a part whose lowest point is above its
+// floor). The top ladder and the gap rungs are not applied to parts (D31 answers 2 and 3: any height outside fight
+// areas; gaps by the judges, a report).
+import type { Built, GenFailure, Piece, BoxPiece, RampPiece, TerrainPiece, PartPiece } from './build';
 import { GenError } from './build';
 import { WORLD_VERSION } from './version';
 import { heightFault, riseFault, widthFault, type Envelope } from '../../rules/envelope';
@@ -29,10 +37,17 @@ import {
 import type { IRSpace } from '../ir';
 import { contains, overlaps, subtract, type R4 } from './rects';
 import type { Skin, SkinKind } from '../presentation';
+import type { WorldObject } from '../model';
+import { dcos, dsin } from '../../core/detmath';
+import { insideRuns } from '../shapes/mesh';
+import { BOX_TRIS, ownTriangles, posePoint, partBounds } from '../shapes/parts';
 
 /** what emit measured, for the report and class C */
 export interface EmitCounts {
   colliders: number; boxes: number; trimeshes: number; trimeshTris: number;
+  /** shape objects (SH2): their parts, the parts the small-part rule dropped, turned boxes, hulls (and their points),
+   *  exact meshes */
+  objects: number; parts: number; dropped: number; turned: number; hulls: number; hullPoints: number; meshes: number;
   navTris: number; renderTris: number; links: number; volumes: number; markers: number; bytes: number;
   /** plan size (m) and the vertical span from the lowest floor to the highest top (m) */
   planX: number; planZ: number; span: number;
@@ -90,6 +105,8 @@ class RenderSink {
     }
     this.tris++;
   }
+  /** one triangle as given (wound outward by the caller) */
+  face(role: MaterialRole, a: V3, b: V3, c: V3) { this.tri(role, undefined, a, b, c); }
   /** a planar quad p0..p3 (in order round its edge), wound so its normal points along `out` */
   quad(role: MaterialRole | undefined, liquid: string | undefined, p: [V3, V3, V3, V3], out: V3) {
     const [a, b, c, d] = p;
@@ -157,7 +174,60 @@ function rampTop(r: RampPiece, m: (c: number) => number): { x0: number; z0: numb
   return { x0, z0, x1, z1, h };
 }
 
-export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen'>): Emitted {
+/** a part's world geometry (metres, f64): its triangles wound outward, and its collider */
+export interface PartGeometry { pos: number[]; tris: number[]; collider: Collider }
+
+type PartBase = { material: string; role: MaterialRole; blocksShots: boolean; blocksSight: boolean; foliage: boolean; object: string };
+
+/** A part piece's collider and world triangles (SHAPES 3.2, 3.3): an axis box when neither the pose nor the part turns
+ *  it; a turned box keeps Rapier's cuboid (its yaw the pose's plus the part's) and its triangles come from that record's
+ *  centre, half extents and yaw with detmath, as every reader computes them; a convex part is its exact hull; a mesh is
+ *  closed. Metres are cells / (1 / lattice) as everywhere in emit */
+export function partGeometry(p: PartPiece, PER: number, base: PartBase): PartGeometry {
+  const q = p.part, m = (c: number) => c / PER;
+  if (q.form === 'box') {
+    const yaw = p.pose.yaw + (q.yaw ?? 0);
+    let centre: V3, half: V3;
+    if (yaw === 0) {
+      // an axis box: centre and half extents from its corners, as a box piece's
+      const x0 = m(p.pose.at[0] + q.min[0]), x1 = m(p.pose.at[0] + q.max[0]), z0 = m(p.pose.at[1] + q.min[2]), z1 = m(p.pose.at[1] + q.max[2]);
+      const y0 = m(p.floor + q.min[1]), y1 = m(p.floor + q.max[1]);
+      centre = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; half = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2];
+    } else {
+      const c = posePoint((q.min[0] + q.max[0]) / 2, 0, (q.min[2] + q.max[2]) / 2, p.pose, 1), y0 = m(p.floor + q.min[1]), y1 = m(p.floor + q.max[1]);
+      centre = [m(c[0]), (y0 + y1) / 2, m(c[2])]; half = [m(q.max[0] - q.min[0]) / 2, (y1 - y0) / 2, m(q.max[2] - q.min[2]) / 2];
+    }
+    const pos = boxCornersOf(centre, half, yaw).flat();
+    return { pos, tris: [...BOX_TRIS], collider: { shape: 'box', centre, half, yaw, ...base } };
+  }
+  const own = ownTriangles(q), pos: number[] = [];
+  for (let i = 0; i < own.pos.length; i += 3) {
+    const w = posePoint(own.pos[i], own.pos[i + 1], own.pos[i + 2], p.pose, 1);
+    pos.push(m(w[0]), m(p.floor + w[1]), m(w[2]));
+  }
+  const positions = Float32Array.from(pos), indices = Uint32Array.from(own.tris);
+  return { pos, tris: own.tris, collider: q.form === 'convex' ? { shape: 'hull', positions, indices, ...base } : { shape: 'trimesh', positions, indices, closed: true, ...base } };
+}
+
+/** a box's eight corners (metres) from its centre, half extents and yaw, with detmath; corner q: bit 0 x, bit 1 y, bit 2 z */
+export function boxCornersOf(centre: readonly number[], half: readonly number[], yaw: number): V3[] {
+  const c = yaw ? dcos(yaw) : 1, s = yaw ? dsin(yaw) : 0, out: V3[] = [];
+  for (let q = 0; q < 8; q++) {
+    const lx = q & 1 ? half[0] : -half[0], ly = q & 2 ? half[1] : -half[1], lz = q & 4 ? half[2] : -half[2];
+    out.push(yaw ? [centre[0] + lx * c - lz * s, centre[1] + ly, centre[2] + lx * s + lz * c] : [centre[0] + lx, centre[1] + ly, centre[2] + lz]);
+  }
+  return out;
+}
+
+/** a triangle's unit normal's y (0 for a degenerate one) */
+function upOf(P: readonly number[], a: number, b: number, c: number): number {
+  const ux = P[3 * b] - P[3 * a], uy = P[3 * b + 1] - P[3 * a + 1], uz = P[3 * b + 2] - P[3 * a + 2];
+  const vx = P[3 * c] - P[3 * a], vy = P[3 * c + 1] - P[3 * a + 1], vz = P[3 * c + 2] - P[3 * a + 2];
+  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.sqrt(nx * nx + ny * ny + nz * nz);
+  return l > 0 ? ny / l : 0;
+}
+
+export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen' | 'nav'>): Emitted {
   const { map, pieces } = b, ir = map.ir, PER = Math.round(1 / E.lattice), m = (c: number) => c / PER;
   const fail: GenFailure[] = [];
   const bad = (gate: string, where: string, detail: string) => fail.push({ stage: 'emit', gate, where, detail });
@@ -183,10 +253,45 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen'>): Emitted 
     if (p.k === 'box') occupants.push({ id: p.id, r: { x0: m(p.min[0]), z0: m(p.min[2]), x1: m(p.max[0]), z1: m(p.max[2]) }, y0: m(p.min[1]), y1: m(p.max[1]) });
     else if (p.k === 'ramp') occupants.push({ id: p.id, r: { x0: m(p.rect.x0), z0: m(p.rect.z0), x1: m(p.rect.x1), z1: m(p.rect.z1) }, y0: m(p.bottom), y1: m(Math.max(p.from, p.to)) });
   }
+  // an axis-box part occupies the floor as a box does (turned boxes, hulls and meshes are kept off the navmesh by
+  // navigation's inside rule instead: src/nav/build.ts)
+  for (const p of pieces) {
+    if (p.k !== 'part' || !p.collide || p.part.form !== 'box' || p.pose.yaw !== 0 || p.part.yaw) continue;
+    const q = p.part, A = p.pose.at;
+    occupants.push({ id: p.id, r: { x0: m(A[0] + q.min[0]), z0: m(A[1] + q.min[2]), x1: m(A[0] + q.max[0]), z1: m(A[1] + q.max[2]) }, y0: m(p.floor + q.min[1]), y1: m(p.floor + q.max[1]) });
+  }
   const topOf = (id: string, r: R4, y: number): R4[] => subtract(r, occupants.filter((o) => o.id !== id && o.y0 <= y && o.y1 > y + 1e-9 && overlaps(o.r, r)).map((o) => o.r));
+  const cosWalk = dcos((E.slope.walk * Math.PI) / 180);
+  /** each object's collider run, and the part geometry the backstops and the skins read */
+  const runs = new Map<string, [number, number]>(), geometry = new Map<string, PartGeometry>();
 
   for (const p of pieces) {
-    R.owner = p.k === 'box' || p.k === 'ramp' ? p.id : null;
+    R.owner = p.k === 'box' || p.k === 'ramp' || p.k === 'part' ? p.id : null;
+    if (p.k === 'part') {
+      const solid = p.kind === 'solid', sight = p.kind !== 'grate';
+      const G = partGeometry(p, PER, { material: mat(p.side), role: p.side, blocksShots: solid, blocksSight: sight, foliage: false, object: p.object });
+      geometry.set(p.id, G);
+      let run = runs.get(p.object);
+      if (!run) runs.set(p.object, (run = [colliders.length, 0]));
+      if (p.collide) { colliders.push(G.collider); kinds.push(partBounds(p.part)[0][1] > 0 ? 'deck' : 'wall'); run[1]++; }
+      const axis = G.collider.shape === 'box' && G.collider.yaw === 0;
+      for (let t = 0; t < G.tris.length; t += 3) {
+        const a = G.tris[t], bq = G.tris[t + 1], c = G.tris[t + 2], up = upOf(G.pos, a, bq, c);
+        // an axis box's top is written as a box piece's below (less what stands on it)
+        if (axis && up > 0.5) continue;
+        const A: V3 = [G.pos[3 * a], G.pos[3 * a + 1], G.pos[3 * a + 2]], B3: V3 = [G.pos[3 * bq], G.pos[3 * bq + 1], G.pos[3 * bq + 2]], C3: V3 = [G.pos[3 * c], G.pos[3 * c + 1], G.pos[3 * c + 2]];
+        if (p.walk && p.collide && up >= cosWalk) { const v = navPos.length / 3; navPos.push(...A, ...B3, ...C3); navIdx.push(v, v + 1, v + 2); }
+        R.face(up >= cosWalk ? p.top : up < -0.7 ? p.under : p.side, A, B3, C3);
+      }
+      if (axis && G.collider.shape === 'box') {
+        const C = G.collider, x0 = C.centre[0] - C.half[0], x1 = C.centre[0] + C.half[0], z0 = C.centre[2] - C.half[2], z1 = C.centre[2] + C.half[2], y1 = C.centre[1] + C.half[1];
+        for (const q of topOf(p.id, { x0, z0, x1, z1 }, y1)) {
+          if (p.walk && p.collide) navQuad([[q.x0, y1, q.z0], [q.x0, y1, q.z1], [q.x1, y1, q.z1], [q.x1, y1, q.z0]]);
+          R.flat(p.top, undefined, q.x0, q.z0, q.x1, q.z1, y1, 1);
+        }
+      }
+      continue;
+    }
     if (p.k === 'box') {
       const x0 = m(p.min[0]), y0 = m(p.min[1]), z0 = m(p.min[2]), x1 = m(p.max[0]), y1 = m(p.max[1]), z1 = m(p.max[2]);
       const solid = p.kind === 'solid', sight = p.kind !== 'grate';
@@ -287,7 +392,7 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen'>): Emitted 
   }
 
   R.owner = null;
-  const skins = skinsOf(b, m, R);
+  const skins = skinsOf(b, m, R, geometry);
 
   // the space IR's projection (Q2), sorted by id (Q2b)
   const spaceRec = (s: IRSpace): Space => {
@@ -327,8 +432,14 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen'>): Emitted 
     spaces, portals, features: [], breakables, cells,
   };
 
-  backstops(b, E, m, bad);
-  const counts = countsOf(model, R.tris, m(b.top) - m(Math.min(...ir.spaces.map((s) => s.floor))));
+  // the shape objects (SHAPES 5.1), sorted by id: each one's pose, its collider run and the nav tiles it touches
+  if (b.objects.length) model.objects = b.objects.map((o): WorldObject => {
+    const run = runs.get(o.id) ?? [colliders.length, 0];
+    return { id: o.id, category: o.category, pose: { x: m(o.pose.at[0]), z: m(o.pose.at[1]), y: m(o.floor), yaw: o.pose.yaw }, colliders: [run[0], run[1]], navTiles: navTilesOf(colliders.slice(run[0], run[0] + run[1]), bounds, rules.nav), state: 0 };
+  }).sort(byId);
+
+  backstops(b, E, m, bad, geometry, cosWalk);
+  const counts = countsOf(model, R.tris, m(b.top) - m(Math.min(...ir.spaces.map((s) => s.floor))), b);
   const Bg = rules.gen.budgets;
   const over = (what: string, n: number, cap: number) => { if (n > cap) fail.push({ stage: 'emit', gate: 'budget', where: map.id, detail: `${what} ${n} over ${cap}` }); };
   over('colliders', counts.colliders, Bg.colliders); over('trimesh triangles', counts.trimeshTris, Bg.trimeshTris);
@@ -342,10 +453,20 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen'>): Emitted 
 /** The skin list (src/world/presentation.ts): one record per box and ramp piece, its space, archetype and turn read
  *  from the stable ids `build` writes ('floor:<space>:<i>', 'roof:<space>', 'wall:<space>:<edge>:<n>', 'block:<id>',
  *  'cheek:<link>:<i>', 'piece:<piece>:<i>', 'ramp:<link>', 'stairs:<link>'), with the chunk triangles it wrote */
-function skinsOf(b: Built, m: (c: number) => number, R: RenderSink): Skin[] {
+function skinsOf(b: Built, m: (c: number) => number, R: RenderSink, geometry: Map<string, PartGeometry>): Skin[] {
   const ir = b.map.ir, out: Skin[] = [];
   const blocks = new Map(ir.blocks.map((q) => [q.id, q])), links = new Map(ir.links.map((q) => [q.id, q])), placed = new Map(ir.pieces.map((q) => [q.id, q]));
   for (const p of b.pieces) {
+    if (p.k === 'part') {
+      // a shape object's part (SH2): its bounds, and its solid (world metres) the part builder draws
+      const G = geometry.get(p.id)!, lo: V3 = [Infinity, Infinity, Infinity], hi: V3 = [-Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < G.pos.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], G.pos[i + k]); hi[k] = Math.max(hi[k], G.pos[i + k]); }
+      out.push({
+        id: p.id, kind: 'part', space: p.space, piece: p.object, part: p.index, min: lo, max: hi, base: lo[1], under: partBounds(p.part)[0][1] > 0,
+        top: p.top, side: p.side, faces: R.facesOf(p.id), solid: { pos: G.pos.slice(), tris: G.tris.slice() },
+      });
+      continue;
+    }
     if (p.k !== 'box' && p.k !== 'ramp') continue;
     const parts = p.id.split(':'), head = parts[0];
     if (p.k === 'ramp') {
@@ -373,13 +494,39 @@ function skinsOf(b: Built, m: (c: number) => number, R: RenderSink): Skin[] {
   return out;
 }
 
-function countsOf(M: WorldModel, renderTris: number, span: number): EmitCounts {
-  let boxes = 0, trimeshes = 0, trimeshTris = 0, bytes = 0;
-  for (const c of M.colliders) if (c.shape === 'box') boxes++; else { trimeshes++; trimeshTris += c.indices.length / 3; bytes += c.positions.byteLength + c.indices.byteLength; }
+/** the nav tiles (tx, tz) a run of colliders touches, with the tile border: src/nav/build.ts NavTiles.tilesTouching's
+ *  rule on I3's tiling (rules.nav: tileSize × cs metres from the bounds' corner; the border the widest group's radius
+ *  plus 3 cells), sorted by tile index */
+export function navTilesOf(cols: readonly Collider[], bounds: { min: V3; max: V3 }, nav: Rules['nav']): [number, number][] {
+  const tcs = nav.tileSize * nav.cs, pad = (Math.max(...Object.values(nav.groups).map((g) => g.radius)) + 3) * nav.cs;
+  const tw = Math.max(1, Math.ceil((bounds.max[0] - bounds.min[0]) / tcs - 1e-9)), th = Math.max(1, Math.ceil((bounds.max[2] - bounds.min[2]) / tcs - 1e-9));
+  const seen = new Set<number>();
+  for (const c of cols) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    const pts: readonly number[] = c.shape === 'box' ? boxCornersOf(c.centre, c.half, c.yaw).flat() : Array.from(c.positions);
+    for (let i = 0; i < pts.length; i += 3) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); z0 = Math.min(z0, pts[i + 2]); z1 = Math.max(z1, pts[i + 2]); }
+    const i0 = Math.max(0, Math.floor((x0 - pad - bounds.min[0]) / tcs)), i1 = Math.min(tw - 1, Math.floor((x1 + pad - bounds.min[0]) / tcs));
+    const j0 = Math.max(0, Math.floor((z0 - pad - bounds.min[2]) / tcs)), j1 = Math.min(th - 1, Math.floor((z1 + pad - bounds.min[2]) / tcs));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) seen.add(j * tw + i);
+  }
+  return [...seen].sort((a, b) => a - b).map((k) => [k % tw, Math.floor(k / tw)]);
+}
+
+function countsOf(M: WorldModel, renderTris: number, span: number, b: Built): EmitCounts {
+  let boxes = 0, trimeshes = 0, trimeshTris = 0, bytes = 0, turned = 0, hulls = 0, hullPoints = 0, meshes = 0;
+  for (const c of M.colliders) {
+    if (c.shape === 'box') { boxes++; if (c.yaw !== 0) turned++; continue; }
+    bytes += c.positions.byteLength + c.indices.byteLength;
+    if (c.shape === 'hull') { hulls++; hullPoints += c.positions.length / 3; continue; }
+    trimeshes++; trimeshTris += c.indices.length / 3;
+    if (c.closed) meshes++;
+  }
   for (const s of M.surfaces) bytes += s.positions.byteLength + s.indices.byteLength;
   bytes += M.navInput.positions.byteLength + M.navInput.indices.byteLength + M.navInput.areas.byteLength + 64 * (M.colliders.length + M.volumes.length + M.markers.length);
+  const parts = b.objects.reduce((n, o) => n + o.parts.length, 0), dropped = b.objects.reduce((n, o) => n + o.dropped.length, 0);
   return {
-    colliders: M.colliders.length, boxes, trimeshes, trimeshTris, navTris: M.navInput.indices.length / 3, renderTris,
+    colliders: M.colliders.length, boxes, trimeshes, trimeshTris, objects: b.objects.length, parts, dropped, turned, hulls, hullPoints, meshes,
+    navTris: M.navInput.indices.length / 3, renderTris,
     links: M.navInput.links.length, volumes: M.volumes.length, markers: M.markers.length, bytes,
     planX: M.bounds.max[0] - M.bounds.min[0], planZ: M.bounds.max[2] - M.bounds.min[2], span,
   };
@@ -390,7 +537,30 @@ interface WalkFace { id: string; x0: number; z0: number; x1: number; z1: number;
 /** a body-stopping solid for the gap check: plan rectangle and its vertical extent */
 interface Solid { id: string; x0: number; z0: number; x1: number; z1: number; base: number; top: number; space?: string }
 
-function backstops(b: Built, E: Envelope, m: (c: number) => number, bad: (gate: string, where: string, detail: string) => void) {
+/** a walkable region of a part (its up-facing faces within the walk slope) and its rim: the edges no other walkable
+ *  face of the same part shares */
+interface PartWalk { id: string; pos: number[]; tris: number[]; rim: [number, number, number][]; x0: number; z0: number; x1: number; z1: number }
+
+/** how far beyond a walkable part region's rim the band looks for the surface a body would step to (m) */
+const RIM_OUT = 0.05;
+
+/** the height (m) of a triangle soup's faces over plan point (x, z) nearest `near`, or NaN where none covers it */
+function soupHeight(pos: readonly number[], tris: readonly number[], x: number, z: number, near: number): number {
+  let best = NaN;
+  for (let t = 0; t < tris.length; t += 3) {
+    const a = 3 * tris[t], b = 3 * tris[t + 1], c = 3 * tris[t + 2];
+    const ax = pos[a], az = pos[a + 2], bx = pos[b], bz = pos[b + 2], cx = pos[c], cz = pos[c + 2];
+    const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (d === 0) continue;
+    const w0 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, w1 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w2 = 1 - w0 - w1;
+    if (w0 < -1e-9 || w1 < -1e-9 || w2 < -1e-9) continue;
+    const h = w0 * pos[a + 1] + w1 * pos[b + 1] + w2 * pos[c + 1];
+    if (best !== best || Math.abs(h - near) < Math.abs(best - near)) best = h;
+  }
+  return best;
+}
+
+function backstops(b: Built, E: Envelope, m: (c: number) => number, bad: (gate: string, where: string, detail: string) => void, geometry: Map<string, PartGeometry>, cosWalk: number) {
   const walk: WalkFace[] = [], solids: Solid[] = [], overhead: Solid[] = [], solidBottom = new Map<string, number>();
   for (const p of b.pieces as Piece[]) {
     if (p.k === 'box') {
@@ -448,6 +618,10 @@ function backstops(b: Built, E: Envelope, m: (c: number) => number, bad: (gate: 
       if (f) { bad('clearance', `${w.id} under ${o.id}`, `${f} at (${x.toFixed(2)}, ${z.toFixed(2)})`); i = j = 5; }
     }
   }
+  // ---- over parts (SH2) ----
+  const parts = b.objects.flatMap((o) => o.parts.filter((p) => p.collide));
+  if (parts.length) partBackstops(parts, walk, solids, geometry, cosWalk, E, bad);
+
   // gaps (Q6.4, Q17.3): two solids that both rise a wall's height over the floor between them leave a gap clear of every
   // footprint threshold (a clean rung or sealed)
   for (let i = 0; i < solids.length; i++) for (let j = i + 1; j < solids.length; j++) {
@@ -462,5 +636,91 @@ function backstops(b: Built, E: Envelope, m: (c: number) => number, bad: (gate: 
     if (g > E.widths.any + E.keepAway) continue;
     const f = widthFault(E, g);
     if (f) bad('gap', `${A.id} | ${B.id}`, f);
+  }
+}
+
+/** The backstops over parts (SH2; module header): the step band at every walkable part region's rim, and the point-wise
+ *  clearance under every overhead part */
+function partBackstops(parts: PartPiece[], walk: WalkFace[], solids: Solid[], geometry: Map<string, PartGeometry>, cosWalk: number, E: Envelope, bad: (gate: string, where: string, detail: string) => void) {
+  const E9 = 1e-9;
+  // each collide part's solid (its inside runs answer "is this point buried") and its walkable region
+  const solid = parts.map((p) => ({ id: p.id, G: geometry.get(p.id)! }));
+  const buried = (x: number, y: number, z: number, skip: string) =>
+    solid.some((q) => q.id !== skip && insideRuns(q.G.pos, q.G.tris, x, z).some(([lo, hi]) => y > lo + 1e-6 && y < hi - 1e-6))
+    || solids.some((q) => x > q.x0 + E9 && x < q.x1 - E9 && z > q.z0 + E9 && z < q.z1 - E9 && y < q.top - 1e-6 && y > q.base - 1e-6 && !walk.some((w) => w.id === q.id));
+  const regions: PartWalk[] = [];
+  for (const p of parts) {
+    if (!p.walk) continue;
+    const G = geometry.get(p.id)!, tris: number[] = [];
+    for (let t = 0; t < G.tris.length; t += 3) if (upOf(G.pos, G.tris[t], G.tris[t + 1], G.tris[t + 2]) >= cosWalk) tris.push(G.tris[t], G.tris[t + 1], G.tris[t + 2]);
+    if (!tris.length) continue;
+    const key = (v: number) => `${G.pos[3 * v]},${G.pos[3 * v + 1]},${G.pos[3 * v + 2]}`, count = new Map<string, number>();
+    const edges: [number, number, number][] = [];
+    for (let t = 0; t < tris.length; t += 3) for (let k = 0; k < 3; k++) {
+      const u = tris[t + k], v = tris[t + ((k + 1) % 3)], e = [key(u), key(v)].sort().join('|');
+      count.set(e, (count.get(e) ?? 0) + 1); edges.push([u, v, t]);
+    }
+    const rim = edges.filter(([u, v]) => count.get([key(u), key(v)].sort().join('|')) === 1);
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const t of tris) { x0 = Math.min(x0, G.pos[3 * t]); x1 = Math.max(x1, G.pos[3 * t]); z0 = Math.min(z0, G.pos[3 * t + 2]); z1 = Math.max(z1, G.pos[3 * t + 2]); }
+    regions.push({ id: p.id, pos: G.pos, tris, rim, x0, z0, x1, z1 });
+  }
+  /** the walkable heights over (x, z) other than region `skip`'s: rectangles, ramps, terrain and the other regions */
+  const surfacesAt = (x: number, z: number, near: number, skip: string): number[] => {
+    const out: number[] = [];
+    for (const w of walk) if (x >= w.x0 - E9 && x <= w.x1 + E9 && z >= w.z0 - E9 && z <= w.z1 + E9) out.push(w.h(x, z));
+    for (const r of regions) if (r.id !== skip && x >= r.x0 - E9 && x <= r.x1 + E9 && z >= r.z0 - E9 && z <= r.z1 + E9) { const h = soupHeight(r.pos, r.tris, x, z, near); if (h === h) out.push(h); }
+    return out;
+  };
+  // the step band (Q6.2) at each region's rim: the rim's height against the walkable surface a body would step to beyond
+  // it (RIM_OUT m out in plan; of the surfaces there no solid buries, the nearest in height), sampled every 0.1 m along
+  // each rim edge. A rim under another solid is no contact, and neither is a steep side: beyond the rim of a rock's top
+  // the floor lies inside the rock. A slope's open side sweeps every rise up to its height, so a slope between two levels
+  // needs walls beside it (as a ramp's cheeks)
+  for (const r of regions) {
+    let faulted = false;
+    for (const [u, v, t0] of r.rim) {
+      if (faulted) break;
+      const ax = r.pos[3 * u], ay = r.pos[3 * u + 1], az = r.pos[3 * u + 2], bx = r.pos[3 * v], by = r.pos[3 * v + 1], bz = r.pos[3 * v + 2];
+      const L = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+      if (!(L > E9)) continue;
+      // the outward plan normal: away from the owning triangle's centroid
+      const w = r.tris[t0 + 0] === u || r.tris[t0 + 0] === v ? (r.tris[t0 + 1] === u || r.tris[t0 + 1] === v ? r.tris[t0 + 2] : r.tris[t0 + 1]) : r.tris[t0 + 0];
+      let ox = (bz - az) / L, oz = -(bx - ax) / L;
+      if (ox * (r.pos[3 * w] - ax) + oz * (r.pos[3 * w + 2] - az) > 0) { ox = -ox; oz = -oz; }
+      const n = Math.max(1, Math.ceil(L / 0.1));
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, h = ay + (by - ay) * t;
+        if (buried(x, h + 0.01, z, r.id)) continue;
+        const qx = x + ox * RIM_OUT, qz = z + oz * RIM_OUT;
+        const others = surfacesAt(qx, qz, h, r.id).filter((o) => !buried(qx, o + 0.01, qz, ''));
+        if (!others.length) continue;
+        const o = others.reduce((p, q) => (Math.abs(q - h) < Math.abs(p - h) ? q : p));
+        const f = riseFault(E, h - o);
+        if (f) { bad('band', `${r.id} rim`, `${f} at (${x.toFixed(2)}, ${z.toFixed(2)})`); faulted = true; break; }
+      }
+    }
+  }
+  // the point-wise clearance (Q5a, Q7) under every overhead part, a part whose lowest point is above its floor: over every
+  // walkable surface under it, the gap to its underside is a clean rung (never within the keep-away of a body's height),
+  // sampled on a 0.25 m grid; a surface buried in a solid, or a gap a solid fills, is no room to stand in
+  for (const p of parts) {
+    if (!(partBounds(p.part)[0][1] > 0)) continue;
+    const G = geometry.get(p.id)!;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < G.pos.length; i += 3) { x0 = Math.min(x0, G.pos[i]); x1 = Math.max(x1, G.pos[i]); z0 = Math.min(z0, G.pos[i + 2]); z1 = Math.max(z1, G.pos[i + 2]); }
+    const nx = Math.max(1, Math.ceil((x1 - x0) / 0.25)), nz = Math.max(1, Math.ceil((z1 - z0) / 0.25));
+    let faulted = false;
+    for (let i = 0; i <= nx && !faulted; i++) for (let j = 0; j <= nz && !faulted; j++) {
+      const x = x0 + ((x1 - x0) * i) / nx, z = z0 + ((z1 - z0) * j) / nz, runs = insideRuns(G.pos, G.tris, x, z);
+      if (!runs.length) continue;
+      const under = runs[0][0];
+      for (const h of surfacesAt(x, z, under, '')) {
+        const clear = under - h;
+        if (!(clear > E9) || buried(x, h + 0.01, z, p.id) || buried(x, (h + under) / 2, z, p.id)) continue;
+        const f = heightFault(E, clear);
+        if (f) { bad('clearance', `under ${p.id}`, `${f} at (${x.toFixed(2)}, ${z.toFixed(2)})`); faulted = true; break; }
+      }
+    }
   }
 }

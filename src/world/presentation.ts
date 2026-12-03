@@ -16,8 +16,8 @@ import type { Vec3 } from './model';
 /** bumped when a field's meaning changes (the visual record's own version; the model's MODEL_VERSION is separate) */
 export const PRESENTATION_VERSION = 1;
 
-/** what a skin is: a kit piece (Q5) or an archetype's proxy box (Q15) */
-export type SkinKind = 'floor' | 'wall' | 'roof' | 'block' | 'cheek' | 'ramp' | 'stairs' | 'archetype';
+/** what a skin is: a kit piece (Q5), an archetype's proxy box (Q15) or a shape object's part (SH2) */
+export type SkinKind = 'floor' | 'wall' | 'roof' | 'block' | 'cheek' | 'ramp' | 'stairs' | 'archetype' | 'part';
 
 /**
  * One placed piece as the renderer skins it. Its box (or a ramp's bounds) is the collider's, so a builder knows the
@@ -31,7 +31,8 @@ export interface Skin {
   kind: SkinKind;
   /** the space the piece belongs to (a floor's, a wall's or a roof's room, a block's, a proxy's; a ramp's lower) */
   space: string;
-  /** archetype pieces: the archetype, the placed piece's id, the proxy box's index and the piece's quarter turn */
+  /** archetype pieces: the archetype, the placed piece's id, the proxy box's index and the piece's quarter turn; a shape
+   *  object's part: the object's id (`piece`) and the part's index (`part`) */
   archetype?: string;
   piece?: string;
   part?: number;
@@ -48,6 +49,8 @@ export interface Skin {
   ramp?: { rise: Edge; from: number; to: number };
   /** the render-chunk triangles it wrote: [chunk index in model.surfaces, first triangle, count] */
   faces: [number, number, number][];
+  /** a shape object's part (SH2): its closed surface in world metres, wound outward (the collider's own geometry) */
+  solid?: { pos: number[]; tris: number[] };
 }
 
 /** a station's presentation state (owner's answer 2): inactive until its ability lands, then active */

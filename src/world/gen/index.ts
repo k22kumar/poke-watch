@@ -4,7 +4,7 @@
 import type { AuthoredMap } from '../ir';
 import type { Rules } from '../../rules/defaults';
 import { envelope } from '../../rules/envelope';
-import { build } from './build';
+import { build, partsOf } from './build';
 import { emit, type Emitted } from './emit';
 
 export { GenError, type GenFailure } from './build';
@@ -14,7 +14,18 @@ export { WORLD_VERSION } from './version';
 /** an authored map's WorldModel and report under these rules (throws GenError on a failed build or backstop) */
 export function generateAuthored(map: AuthoredMap, rules: Rules): Emitted {
   const E = envelope(rules);
-  return emit(build(map, E), E, rules);
+  return emit(build(map, E, rules.shapes), E, rules);
+}
+
+/** Does the map need the shape switch (task SH2; docs/SHAPES.md section 12)? True when an object has any part other than
+ *  an axis box: a turned box (by its own yaw or the object's), a convex part or an exact mesh. A run (src/sim/run.ts) and
+ *  the page (src/main.ts) refuse such a map with rules.world.shapes off; the generator builds every map either way */
+export function needsShapes(map: AuthoredMap): boolean {
+  return (map.ir.objects ?? []).some((o) => {
+    let parts;
+    try { parts = partsOf(o); } catch { return true; }
+    return parts.some((p) => p.form !== 'box' || !!p.yaw || o.yaw !== 0);
+  });
 }
 
 const cache = new WeakMap<Rules['gen'], Map<string, Emitted>>();
