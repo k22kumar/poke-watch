@@ -351,7 +351,7 @@ export function parseRules(text: string): ParsedRules {
       if (key === 'reload') {
         const v = head![2].trim().toLowerCase();
         if (v === 'now' || v === 'restart') reload = v;
-        else throw new ReadError(`"reload" is "now" or "restart", not "${v}".`);
+        else throw new ReadError(`"reload" is "now" or "restart", not "${v}". The game uses "now".`);
         continue;
       }
       if (key === 'rule') {
@@ -383,4 +383,4 @@ export function parseRules(text: string): ParsedRules {
 }
 
 /** one problem as one plain line, for the screen and the console */
-export const problemText = (p: Problem) => `Balance rules, line ${p.line}${p.rule ? ` (rule "${p.rule}")` : ''}: ${p.message}${p.message.includes('changes nothing') ? '' : ' The rule is skipped.'}`;
+export const problemText = (p: Problem) => `Balance rules, line ${p.line}${p.rule ? ` (rule "${p.rule}")` : ''}: ${p.message}${!p.rule || p.message.includes('changes nothing') ? '' : ' The rule is skipped.'}`;

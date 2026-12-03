@@ -156,7 +156,7 @@ Built on `feat/br-balance-rules`. How-to: docs/BALANCE_RULES.md.
   it (`__BALANCE__`); `npm run dev` serves a copy as `dist/balance.txt` and the page reads it once a second
   (`src/ui/balancelive.ts`), with an on-screen note on each save (`ui.banner`).
 - The "why" view: `?balance=why` (`src/ui/balanceview.ts`) and `pokewatch.balance()` in the console.
-- Tests: `tests/balance.test.ts` (19), with the owner's four examples as probes in `tests/fixtures/balance-probes.txt`.
+- Tests: `tests/balance.test.ts` (23), with the owner's four examples as probes in `tests/fixtures/balance-probes.txt`.
 
 **The parameters** (registry rows; every per-Pokémon value of `rules.hero`, `rules.player`, the locomotion and the
 stats paths, and what was left out):
@@ -195,11 +195,13 @@ is covered by `tests/balance.test.ts`; each has a measurable criterion.
 5. *Bounds per value* (for example run speed 0–20 m/s, dash count 0–6, ledge rise at most the 0.6 m step), applied only
    to a value a rule touched. Criterion: the stacking test; a base outside bounds is never clamped.
 6. *The "why" view as a URL parameter* (`?balance=why`) with the console call, like the other dev overlays
-   (`?hudlab`, `?debug=caps`), rather than a key binding.
+   (`?hudlab`, `?debug=caps`), rather than a key binding. Criterion: the test of the view's text (matched rule, a
+   changed value against its base, the file's problems).
 7. *The reload switch lives in the file* (`reload: now | restart`), so the owner's "decide later" is answered in the
    same place the rules are written; shipped as `now`.
 8. *Live reload by polling* `dist/balance.txt` once a second in dev builds only, rather than esbuild's live-reload
-   event stream, which reloads the whole page and would end the match.
+   event stream, which reloads the whole page and would end the match. Criterion: the live-reload test (a changed file
+   fires one change, an unchanged one none), and the headless browser check in the report.
 
 **Behaviour to know.** `dash speed` also moves dash-shaped moves (they travel at `rules.player.dashSpeed`); a rule on
 health keeps the Pokémon's share of health; a Breakthrough or a swap to a Pokémon with fewer dash charges clamps the

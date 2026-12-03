@@ -6,7 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { activeRules, applyParam, attrsOf, BALANCE_PARAMS, curveAt, EMPTY_RULES, fingerprint, matchRules, type BalanceAttrs, type ParamId, type RuleSet } from '../src/rules/balance';
-import { parseRules } from '../src/rules/balancefile';
+import { parseRules, problemText } from '../src/rules/balancefile';
+import { BalanceFile, summary } from '../src/ui/balancelive';
+import { render as renderWhy } from '../src/ui/balanceview';
 import { lineageOf } from '../src/rules/lineage';
 import { defaultRules } from '../src/rules/defaults';
 import { SPECIES, SPECIES_BY_ID } from '../src/rules/species';
@@ -355,4 +357,51 @@ test('the "why" view names each matched rule and every value against its base', 
   assert.equal(accel.value, accel.base * 1.25);
   assert.deepEqual(accel.applied.map((a) => a.rule), ['Specific species receive individual movement modifiers']);
   assert.equal(v.rows.length, PLAYER_PARAMS.length);
+});
+
+// ------------------------------------------------------------------------------------------------ the browser side, headless
+
+test('the on-screen note names a problem even when it skipped no rule; only a rule\'s problem says the rule is skipped', () => {
+  const bad = parseRules('reload: soon\nrule: a\n  run speed + 5%');
+  assert.equal(bad.set.reload, 'now', 'a bad reload line falls back to now');
+  assert.match(summary(bad), /^1 rule on, Balance rules, line 1: "reload" is "now" or "restart", not "soon"\. The game uses "now"\.$/);
+  const outside = parseRules('dash count + 1\nrule: a\n  run speed + 5%');
+  assert.match(summary(outside), /line 1: this line is outside a rule/);
+  assert.doesNotMatch(problemText(outside.problems[0]), /skipped/);
+  const typo = parseRules('rule: t\n  when: species is charmandr\n  run speed + 1');
+  assert.match(problemText(typo.problems[0]), /The rule is skipped\.$/);
+  assert.equal(summary(parseRules(SHIPPED)), '0 rules on');
+});
+
+test('the "why" view (?balance=why) lists the matched rule, a changed value against its base, and the file\'s problems', () => {
+  const p = parseRules(`${PROBES}\nrule: typo\n  when: species is charmandr\n  run speed + 1`);
+  const ctx = run('tauros', p.set);
+  const text = renderWhy(whyOf(ctx), p);
+  assert.match(text, /^Balance rules for Tauros {2}\(rule set [0-9a-f]{8}\)/);
+  assert.match(text, /Rules that match: .*Specific species receive individual movement modifiers/);
+  assert.match(text, /\n\* acceleration +20 +base +16 1\/s +<- Specific species receive individual movement modifiers \(mul 1\.25\)/);
+  assert.match(text, /\n {2}gravity +30 +base +30 m\/s²\n/);
+  assert.match(text, /! Balance rules, line \d+ \(rule "typo"\): there is no Pokémon called "charmandr"/);
+});
+
+test('live reload: a poll with a changed file updates the rules and fires onChange once; an unchanged file fires nothing', async () => {
+  const saved = globalThis.fetch;
+  let served = SHIPPED;
+  globalThis.fetch = (async () => new Response(served)) as typeof fetch;
+  try {
+    const f = new BalanceFile();
+    let fired = 0;
+    f.onChange = () => { fired++; };
+    f.text = SHIPPED; // what the page bundled
+    await f.poll();
+    assert.equal(fired, 0, 'unchanged');
+    served = SHIPPED + '\nrule: r\n  run speed + 5%\n';
+    await f.poll();
+    assert.equal(fired, 1);
+    assert.equal(activeRules(f.parsed.set).length, 1);
+    await f.poll();
+    assert.equal(fired, 1, 'the same text again fires nothing');
+  } finally {
+    globalThis.fetch = saved;
+  }
 });

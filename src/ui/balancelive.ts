@@ -22,7 +22,8 @@ export class BalanceFile {
     if (live && location.protocol.startsWith('http')) setInterval(() => void this.poll(), 1000);
   }
 
-  private async poll() {
+  /** read the served file once (every second under `npm run dev`); exported for the tests */
+  async poll() {
     if (this.busy) return;
     this.busy = true;
     try {
@@ -52,5 +53,6 @@ export function summary(p: ParsedRules): string {
   const bits = [`${on} rule${on === 1 ? '' : 's'} on`];
   if (off) bits.push(`${off} off`);
   if (p.skipped.length) bits.push(`${p.skipped.length} skipped: ${problemText(p.problems.find((q) => q.rule === p.skipped[0]) ?? p.problems[0])}`);
+  else if (p.problems.length) bits.push(problemText(p.problems[0])); // a problem that skipped no rule is still named
   return bits.join(', ');
 }
