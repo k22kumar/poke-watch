@@ -203,7 +203,9 @@ docs/reference/range-concept).
   world-generation capabilities, and practice range layout design into independently reviewable workstreams. Begin the
   visual improvements first. Begin architectural investigation and design in parallel. Finalize the practice range
   layout after I evaluate the current 3D range and movement system."
-  - **1. Visual art direction (G1c).** "Proceed with the visual variant using the existing architecture." The concept
+  - **1. Visual art direction (G1c).** *(Amended 2026-12-02, D29: G1c is done, and the owner chose none of its
+    variants. The art pipeline and the architecture are now under review in EA1. The text below is kept as recorded.)*
+    "Proceed with the visual variant using the existing architecture." The concept
     art is the visual reference; human-built structures in it are "stylistic references only", and "ruin pillars, arch
     bridge in far distance for this level a small handful is ok". "not all rocks need cracks or claw marks": a few,
     where fights have happened. "Do not treat the current geometric limitations as permanent art direction
