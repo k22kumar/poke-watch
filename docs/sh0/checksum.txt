@@ -1,0 +1,32 @@
+range-charmander   d1f0a9af acbc53f5 c0eba315 960f1de2 311b2dfa end=429d96b0 (as recorded)
+                   jumps=7 dashes=3 guards=3 parries=3 hits=69 kills=5 hurt=2 castPrimary=71 castQ=18 castE=12 hitDummy=42 hitPatrol=6 hitStrafe=21 pitchUp=240 pitchDown=250 cells=3 tileBurn=82 coats=1673
+range-caterpie     10db9898 fae6a865 7a713723 837b8639 bb4ace48 end=dd07605e (as recorded)
+                   hits=13 hurt=15 castPrimary=78 castQ=12 hitDummy=2 hitStrafe=11 breakthroughs=2
+range-tauros       60a6ee15 c500e706 f92cf04b d5bab89c 57b6bd01 end=598d442d (as recorded)
+                   dashes=6 hits=39 kills=5 hurt=9 castPrimary=17 castQ=12 castE=25 hitDummy=36 hitPatrol=2 hitStrafe=1 holds=17 throws=17
+range-mewtwo       5a0c4ab7 9b28ae54 0941b8a8 d5cd77fa df07c701 end=63f6148f (as recorded)
+                   guards=7 parries=7 hits=6 kills=3 hurt=11 castPrimary=12 castQ=1 castE=3 hitDummy=4 hitStrafe=2 holds=6 throws=6
+mtmoon-onix        638d2c4a 0f1a4da3 870fa1f0 9eb51032 6a9f447f end=cb59b3b5 (as recorded)
+                   hurt=2 castPrimary=80 castQ=5 castE=17 underDeck=3358 deckEdge=21
+mtmoon-wailord     64ff7ad4 4e24a917 2a87f53a 071e4a9b 1302a81e end=6cefb42e (as recorded)
+                   hits=18 kills=5 hurt=5 castPrimary=80 castQ=24 castE=17 hitDummy=9 hitPatrol=5 hitStrafe=4 deckEdge=2789
+grotto-totodile    b7bf52a9 f93b81f4 50342930 456851d6 a8a81823 end=79f05f1a (as recorded)
+                   hits=7 kills=3 hurt=1 castPrimary=97 castQ=24 castE=17 hitStrafe=7 underDeck=52 deckEdge=22 swimTicks=518 floods=1 coats=3241
+crater-charmander  b24cc1d1 971cdf1b 6d451c0a f24206ba 3f8f054d end=47a3e5e2 (as recorded)
+                   hits=108 kills=14 hurt=7 castPrimary=96 castQ=23 castE=16 hitDummy=65 hitPatrol=37 hitStrafe=6 hazardEnter=1 hazardExit=1 coats=2602
+gorge-hold         e862cd46 5affd9c7 e826397e c4d2b2e1 f8ded7f6 end=9aca717d (as recorded)
+                   hits=18 kills=5 hurt=11 castPrimary=32 castQ=24 castE=17 hazardEnter=1 hazardExit=1 coats=481 holdTicks=3031 raiders=1
+range-swap         2a4f52b9 aefa6c9e 662e2a7f aa8e1026 3e0f71df end=5ce05575 (as recorded)
+                   hits=26 kills=3 castPrimary=89 castQ=24 castE=8 hitDummy=12 hitPatrol=2 hitStrafe=12 tags=7 tagActions=7 coats=496
+range-charmander-rapier 65a9256b f492235f 613de31f 973cf20f 5b694e31 end=fa1b7a8b (as recorded)
+                   jumps=7 dashes=3 guards=3 parries=3 hits=67 kills=5 hurt=2 castPrimary=71 castQ=18 castE=12 hitDummy=41 hitPatrol=6 hitStrafe=20 pitchUp=240 pitchDown=249 cells=3 tileBurn=82 coats=1647
+gorge-hold-rapier  5c8544dd 0daab722 c817a55b 0a8da0ab beab2694 end=a2538efa (as recorded)
+                   hits=16 kills=5 hurt=10 castPrimary=32 castQ=24 castE=17 hazardEnter=1 hazardExit=1 coats=481 holdTicks=2921 raiders=1
+gorge-hold-navmesh a2e854f7 e3ff4e0e f58c04f8 a692ccd5 3d4b2abd end=e033c9b2 (as recorded)
+                   hits=12 kills=5 hurt=13 castPrimary=32 castQ=24 castE=17 hazardEnter=2 hazardExit=2 coats=722 holdTicks=2569 raiders=1
+range-mewtwo-viewsight 5a0c4ab7 9b28ae54 0941b8a8 d5cd77fa df07c701 end=16616a59 (as recorded)
+                   guards=7 parries=7 hits=7 kills=3 hurt=11 castPrimary=12 castQ=1 castE=3 hitDummy=5 hitStrafe=2 holds=6 throws=6 eyeCasts=15
+range-charmander-3d f5367a88 844ef0e0 c59a169d ebc9195d eec3a3ed end=69d074a8 (as recorded)
+                   jumps=7 dashes=3 guards=3 parries=3 hits=70 kills=6 hurt=2 castPrimary=71 castQ=18 castE=12 hitDummy=40 hitPatrol=7 hitStrafe=23 pitchUp=240 pitchDown=250 cells=3 tileBurn=82 coats=1643
+gorge-hold-3d      da816676 197852a4 7f1b0414 f4ab081e 55b81e42 end=50b4b680 (as recorded)
+                   hits=11 kills=5 hurt=10 castPrimary=32 castQ=24 castE=17 hazardEnter=2 hazardExit=1 coats=482 holdTicks=2775 raiders=1
