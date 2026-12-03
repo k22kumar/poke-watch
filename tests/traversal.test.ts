@@ -167,7 +167,7 @@ test('source gate: nothing outside src/rules/profiles.ts reads the legacy `flyin
   assert.deepEqual(bad, []);
 });
 
-test('the ledge rule (EG, D29): every body has one, the run-wide default unless a ledge row of its own; bad rules are named', () => {
+test('the ledge rule (EG, D30): every body has one, the run-wide default unless a ledge row of its own; bad rules are named', () => {
   // the default: no species lists a ledge row, so each reads rules.locomotion.ledge
   for (const sp of SPECIES) assert.equal(traversalOf(sp).ledge, defaultRules.locomotion.ledge, sp.id);
   assert.equal(defaultRules.locomotion.ledge.catch, 'intent', 'the owner\'s initial behaviour: ride up while pushing');

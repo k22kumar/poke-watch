@@ -133,7 +133,7 @@ export interface LocoTick {
    *  above a top alone. Absent or false: walls are solid to any height, as before. No driver sets it before R6d, where a
    *  traversal template grants it */
   over?: boolean;
-  /** D29: what the body does when, airborne, its round bottom catches a ledge's edge (traversalOf(species).ledge; read by
+  /** D30: what the body does when, airborne, its round bottom catches a ledge's edge (traversalOf(species).ledge; read by
    *  the character controller only). Absent: it rolls off (I1b's rule 5), as for a shove */
   ledge?: LedgeRule;
 }
@@ -318,7 +318,7 @@ function resolveOnController(M: BodyMover, W: WorldQuery, b: LocoBody, it: LocoI
   m.x = b.x; m.y = b.y; m.z = b.z;
   m.dx = (b.vx + b.kx) * dt; m.dy = b.vy * dt; m.dz = (b.vz + b.kz) * dt;
   m.r = t.foot; m.h = t.height; m.stepUp = t.stepUp; m.supported = b.grounded;
-  // the ledge rule (D29): the wish this tick and the body's catch, as numbers ('rollOff' or no rule: never rides)
+  // the ledge rule (D30): the wish this tick and the body's catch, as numbers ('rollOff' or no rule: never rides)
   const ledge = t.ledge;
   m.wx = it.mx; m.wz = it.mz;
   m.catchRise = ledge && ledge.catch === 'intent' ? ledge.rise : 0; m.catchIntent = ledge ? ledge.intent : 0;
@@ -370,7 +370,7 @@ export function flushShoves(W: WorldQuery, b: LocoBody, acc: Shoves) {
     const m = BM;
     m.x = b.x; m.y = b.y; m.z = b.z; m.dx = acc.dx; m.dy = 0; m.dz = acc.dz;
     m.r = acc.foot; m.h = acc.height; m.stepUp = acc.step; m.supported = b.grounded;
-    m.wx = m.wz = 0; m.catchRise = 0; m.catchIntent = 0; // a shove has no wish: it never rides a ledge's edge (D29)
+    m.wx = m.wz = 0; m.catchRise = 0; m.catchIntent = 0; // a shove has no wish: it never rides a ledge's edge (D30)
     M.move(m);
     b.x = m.x; b.y = m.y; b.z = m.z;
   }

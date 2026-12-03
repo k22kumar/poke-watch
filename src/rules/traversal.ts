@@ -10,7 +10,7 @@
 //             in src/sim/enemies.ts until R7 moves it onto the shared integrators)
 //   swim      safe in open water: no exposure, swimming pace (rules.hazards.water). Surface only
 //   ledge     what the body does when, in the air, its round bottom catches the edge of a top it did not clear (task EG;
-//             the owner, 2026-12-02, D29: a tunable rule, not a permanent universal one). Every body has one: the row
+//             the owner, 2026-12-02, D30: a tunable rule, not a permanent universal one). Every body has one: the row
 //             its templates list, else rules.locomotion.ledge. Read by the character controller only (the frozen tile
 //             resolver has its own airborne step, D8)
 // Reserved (declared so their semantics stay distinct; no template may use them until their phase lands):
@@ -40,7 +40,7 @@ interface GlideRow extends RowBase { kind: 'glide' }
 interface HoverRow extends RowBase { kind: 'hover'; height: number; step: number; levels: number; bob: number; bobRate: number }
 /** swim: safe in open water (the exposure rule passes it; rules.hazards.water.safeSpeed) */
 interface SwimRow extends RowBase { kind: 'swim' }
-/** ledge (D29): an airborne body whose round bottom catches a ledge's edge (the top beside it is higher than its feet
+/** ledge (D30): an airborne body whose round bottom catches a ledge's edge (the top beside it is higher than its feet
  *  and its axis is not over it yet). `catch` 'intent': while the player's wish points onto the edge, the body rides up
  *  over it on its round bottom and lands on the top when its axis crosses; with no such wish, and always with
  *  'rollOff', it rolls back off the edge and falls on (docs/LOCOMOTION.md "Resolvers" rule 5). `rise` m: the highest
@@ -51,7 +51,7 @@ export interface LedgeRule { catch: 'intent' | 'rollOff'; rise: number; intent: 
 interface LedgeRow extends RowBase, LedgeRule { kind: 'ledge' }
 export type TraversalTemplate = GlideRow | HoverRow | SwimRow | LedgeRow;
 /** the ledge rule of a body whose templates hold no ledge row (rules.locomotion.ledge): ride up while pushing onto the
- *  edge (the owner's initial behaviour, D29), up to the step, the wish within 60° of the edge (EG's D10 choice) */
+ *  edge (the owner's initial behaviour, D30), up to the step, the wish within 60° of the edge (EG's D10 choice) */
 export const LEDGE_DEFAULT: LedgeRule = { catch: 'intent', rise: 0.6, intent: 0.5 };
 
 /** the shipped template rows (rules.locomotion.templates). A species names them by id; rule sets may retune numbers */
@@ -82,6 +82,6 @@ export interface Traversal {
   readonly ventImmune: boolean;
   /** controls (R6c): what an airborne Jump press means, from the one row that sets it ('none' otherwise) */
   readonly airPress: AirPress;
-  /** movement (D29): the ledge row the templates list, else rules.locomotion.ledge */
+  /** movement (D30): the ledge row the templates list, else rules.locomotion.ledge */
   readonly ledge: LedgeRule;
 }

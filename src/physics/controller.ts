@@ -103,7 +103,7 @@ export interface CharacterMove {
   ceiling: boolean;
   /** out: the roll ran this tick (lifted the body toward a rise, or held it on the edge it is rolling over) */
   stepped: boolean;
-  /** the ledge catch (D29; src/rules/traversal.ts LedgeRule): the planar wish (a unit vector, or 0), the highest caught
+  /** the ledge catch (D30; src/rules/traversal.ts LedgeRule): the planar wish (a unit vector, or 0), the highest caught
    *  edge above the feet the body rides onto (m, capped at stepUp; 0 or absent: it never rides, it rolls off) and the
    *  least cosine between the wish and the direction from the axis to the edge */
   wx?: number; wz?: number; catchRise?: number; catchIntent?: number;
@@ -372,7 +372,7 @@ export class CharacterKit {
             const yt = f > -Infinity ? Math.max(target, f) : target;
             const ahead = this.under(nx + io.dx, fy + P, nz + io.dz, P + (fy - target));
             if (ahead > f && ahead >= target) { fy -= d; }
-            // the ledge catch (D29): pushing onto the edge, the body lands on it, perched on its round bottom, and the
+            // the ledge catch (D30): pushing onto the edge, the body lands on it, perched on its round bottom, and the
             // roll carries it up onto the top from the next tick while the wish holds (a body resting on an edge ahead
             // of its wish, F69); let go, the support rule drops it and it rolls off. Else it rolls off now
             else if (this.rides(io, nx, nz, fy)) { fy -= d; ground = true; this.stats.catches++; }
@@ -452,7 +452,7 @@ export class CharacterKit {
     return d;
   }
 
-  /** Does a falling body ride the ledge's edge the last cast met (D29, src/rules/traversal.ts LedgeRule)? Its catch
+  /** Does a falling body ride the ledge's edge the last cast met (D30, src/rules/traversal.ts LedgeRule)? Its catch
    *  rides (catchRise > 0), the wish points at the edge (the least cosine catchIntent, from the axis at x, z to the
    *  contact), the edge's top is no more than catchRise (and never more than the step) above the feet at fy, and the
    *  controller's move this tick took the body toward it (pressed against something it cannot pass, it rolls off: a

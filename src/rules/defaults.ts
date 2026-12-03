@@ -651,7 +651,7 @@ export const defaultRules = {
   // species that holds it; a species that needs different numbers names a template of its own.
   locomotion: {
     templates: TRAVERSAL_TEMPLATES,
-    /** the ledge rule of a body with no ledge row (src/rules/traversal.ts LedgeRule; D29) */
+    /** the ledge rule of a body with no ledge row (src/rules/traversal.ts LedgeRule; D30) */
     ledge: { ...LEDGE_DEFAULT },
   },
   surfaces: {

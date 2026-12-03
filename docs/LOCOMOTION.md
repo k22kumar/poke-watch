@@ -175,12 +175,35 @@ centre is the capsule's lift above them only for Rapier's calls):
      body toward the edge. From the next tick the roll (rule 3: a body resting on an edge ahead of its move) carries it
      onto the top at its own speed. Otherwise, and always with `'rollOff'` or a `rise` of 0, it rolls off as above. The
      catch follows the wish on the tick it happens; afterwards the body's momentum is its own: let go on the edge and its
-     ground glide (as on flat ground) may still carry it the last few centimetres onto the top (EG measured 0.10–0.21 m
+     ground glide (as on flat ground) may still carry it the last few centimetres onto the top (EG measured up to 0.21 m
      from the edge), and pushing away rolls it off. A shove has no wish and never catches; the tile resolver has its own
      airborne step and ignores the rule (D8). Measured on a 1.45 m face at 6 m/s (`tests/rockedges.test.ts`): with the
      catch every class lands on the top from every run-up of 0 to 3.0 m and never moves back (0 m in every tick; the test allows 5 cm);
      the catch band ends at 3.14 to 3.42 m (without it, the roll-off band ended at 2.20 to 2.76 m), widest for the
      largest bodies, whose round bottom reaches the edge first. The controller counts catches (`characterStats.catches`).
+   - **Decided without asking (EG, D10).** Each can be undone without moving a recorded decision; each is tested.
+     - *Sideways is within 3° of horizontal* (`SIDEWAYS` 0.05 on the contact normal's up component). Alternatives:
+       1e-3 (missed a Tiny ball's contact on a face, which reads 0.011 in f32); comparing the contact's height with the
+       round bottom's centre (needs the cast's witness height, centimetres noisy at an edge). Test: the wall drops of
+       `tests/rockedges.test.ts` (2475 cases, 0 carried off; red before the fix).
+     - *The defaults* `rise` 0.6 m and `intent` 0.5. The rise equals the step (`rules.player.stepHeight`), so a catch
+       never climbs higher above the feet than a walking body may step; the intent lets the wish be within 60° of the
+       edge, so a 45° approach to a straight edge catches and a wish along the edge does not. Both are rule data
+       (`rules.locomotion.ledge`), probed by the rule-switch test (a rise of 0.05 reaches fewer tops; a wish along the
+       edge makes no catch), not pinned.
+     - *The catch lands the body perched, not riding airborne.* The first version kept the body airborne on the edge:
+       the growing fall speed pressed into the slanted contact, progress faded, and on deep catches it rolled off after
+       six ticks with a 0.164 m jolt (Large, 2.86 m run-up). Perched, the existing roll carries it on at its own speed:
+       0 m backward in every tick, every class, run-ups 0 to 3.0 m (the catch test).
+     - *Momentum is kept after the catch.* The catch reads the wish only on its own tick. Turning a body that still moves
+       forward back off the edge would be the abrupt backward displacement D30 rules out. Pushing away rolls it off (the
+       push-away test); letting go may still carry it on (a play item).
+     - *The catch needs the move to have gone toward the edge*, so a body pressed against something it cannot pass rolls
+       off instead of hanging on the edge (covered by the catch and push-away tests: every catch ends on the top or on
+       the floor).
+     - *No `ledge` template is shipped.* `tests/traversal.test.ts` pins the shipped template ids; a Pokémon's own rule
+       comes from a rule set's template row listed in its traversal (the ledge-rule test). ROADMAP F183: BR's
+       registry should reach it.
 6. **Rest.** A grounded body whose feet end within `rest` of the support under its axis stands exactly at that height,
    where the capsule fits: the tile model's feet on its support, and the dip Rapier lets a walking capsule sink where
    two boxes meet (S1 §7 "Seams") lifted out. A capsule on a ramp or rolling over an edge stands where the controller

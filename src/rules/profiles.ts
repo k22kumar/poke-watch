@@ -220,7 +220,7 @@ export function validateProfiles(): string[] {
 const KINDS = new Set(['glide', 'hover', 'swim', 'ledge', 'fly', 'levitate', 'dive']);
 const AIR_PRESSES = new Set(['none', 'doubleJump', 'takeoff']);
 const finite = (v: unknown, min: number) => typeof v === 'number' && Number.isFinite(v) && v >= min;
-/** a ledge rule's problems (D29): a known catch, a rise ≥ 0 (the controller caps it at the body's step), an intent
+/** a ledge rule's problems (D30): a known catch, a rise ≥ 0 (the controller caps it at the body's step), an intent
  *  cosine in [0, 1] */
 function ledgeProblems(who: string, l: LedgeRule): string[] {
   const out: string[] = [];

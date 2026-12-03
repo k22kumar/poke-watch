@@ -7,7 +7,7 @@
 //   tick (0.44 m Small, 0.50 m Medium, 0.69 m Large, 0.89 m Extra Large);
 // - a body placed on the 3D range's rock with its axis over the top stands still, and walks along the edge without
 //   drifting off it;
-// - the ledge catch (the owner, 2026-12-02, D29: "Use the slide-up-if-pushing approach as the initial behaviour", a
+// - the ledge catch (the owner, 2026-12-02, D30: "Use the slide-up-if-pushing approach as the initial behaviour", a
 //   tunable rule per Pokémon, src/rules/traversal.ts LedgeRule): a jump whose round bottom catches the top's edge while
 //   the wish pushes onto it lands on the top with no backward slide; let go at the catch and it rolls back off; the
 //   'rollOff' rule is I1b's landing; the catch never climbs an edge above its `rise` and needs the wish within `intent`.
@@ -145,7 +145,7 @@ function runUp(W: World, t: LocoTick, rise: number, d: number, release = Infinit
 const withLedge = (t: LocoTick, ledge: LocoTick['ledge']): LocoTick => ({ ...t, ledge });
 const DEFAULT_LEDGE = rules.locomotion.ledge;
 
-test('ledge catch (D29): pushing onto a caught edge lands on the top, with no backward slide (every class)', () => {
+test('ledge catch (D30): pushing onto a caught edge lands on the top, with no backward slide (every class)', () => {
   const W = stepWorld(1.45);
   try {
     for (const c of rules.size.classes) {
@@ -169,7 +169,7 @@ test('ledge catch (D29): pushing onto a caught edge lands on the top, with no ba
 // The catch follows the wish at the tick it happens; after it, momentum is momentum: let go there and the body's
 // remaining run (its ground glide, as on flat ground) may still carry it the last few centimetres onto the top. Pushing
 // away from the rock at the catch, it rolls back off
-test('ledge catch (D29): push away at the catch and the body rolls back off the edge and comes down at the foot', () => {
+test('ledge catch (D30): push away at the catch and the body rolls back off the edge and comes down at the foot', () => {
   const W = stepWorld(1.45);
   try {
     for (const c of rules.size.classes) {
@@ -189,7 +189,7 @@ test('ledge catch (D29): push away at the catch and the body rolls back off the 
   } finally { W.physics!.dispose(); }
 });
 
-test('ledge catch (D29): rollOff and a zero rise are the landing without a catch; the rise caps the edge; the wish must point at it', () => {
+test('ledge catch (D30): rollOff and a zero rise are the landing without a catch; the rise caps the edge; the wish must point at it', () => {
   const W = stepWorld(1.45);
   try {
     for (const c of rules.size.classes) {
@@ -215,7 +215,7 @@ test('ledge catch (D29): rollOff and a zero rise are the landing without a catch
   } finally { W.physics!.dispose(); }
 });
 
-test('ledge catch (D29): on the 3D range rock a run-up jump held at it lands on the top instead of sliding back off', () => {
+test('ledge catch (D30): on the 3D range rock a run-up jump held at it lands on the top instead of sliding back off', () => {
   // EG's repro on rock-1 (west face at x = -6.5): before, Tauros and Feraligatr slid back off the edge from these run-ups
   for (const [sp, ds] of [['tauros', [2.22, 2.4, 2.6]], ['feraligatr', [2.0, 2.2, 2.4]]] as const) {
     const ctx = createRun({ mode: RANGE, seed: 1, species: sp, ruleOverrides: MESH as never });
