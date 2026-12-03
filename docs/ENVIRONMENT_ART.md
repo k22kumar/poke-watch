@@ -644,6 +644,43 @@ what you bump into must match what you see. The shape system the natural environ
 - **B: the central clearing** (picture 05). Cost: less water and fewer roots; easier to build.
 - **C: the terraces** (picture 06). Cost: mostly stone; weak on water and vegetation.
 
+### The owner's answers (2026-12-03)
+
+All four: option A. The owner's words, as given:
+
+1. **AI-assisted asset generation: A.** "Defer practical AI generation tests until EA2. Do not exclude AI-assisted
+   workflows or commit to a specific production method prematurely. Investigate AI-assisted generation where it could
+   provide meaningful advantages over procedural or scripted Blender workflows, particularly for complex organic assets
+   such as the great tree and its root system. Before making large downloads, provide the expected storage
+   requirements, dependencies, hardware requirements, licensing conditions and proposed evaluation method. Select the
+   production method for each asset category based on comparative results."
+2. **Pokémon visual integration: A.** "Implement sprite-shaped cast shadows and investigate environmental lighting and
+   shading for Pokémon. Preserve the original sprite artwork, outlines, colours, pixel resolution and filtering.
+   Environmental lighting may affect their rendered appearance, but it must not unnecessarily compromise Pokémon
+   identification, visibility or combat readability. Make the relevant lighting, shading and shadow parameters
+   data-driven and configurable so that we can test and compare different treatments."
+3. **Natural geometry and collision: A.** "Implement the necessary natural-shape collision foundation before
+   integrating rocks, roots and other complex natural formations into the playable test scene. Gameplay-relevant
+   collision geometry must correspond closely enough to visual geometry that players can reliably predict physical
+   interactions from the appearance of environmental objects. Use simplified collision geometry where appropriate for
+   performance, provided it preserves the intended gameplay interactions. Independent asset generation, material
+   development and other work that does not depend on the collision system can proceed in parallel."
+4. **Test scene: A.** "Build the pool basin as the test scene. Treat it as a playable vertical slice of the intended
+   environment rather than a static visual demonstration. Use it to evaluate visual fidelity, environmental
+   composition, asset quality, Pokémon integration, movement, traversal, collision, cover, combat, camera behaviour,
+   readability and performance together. Prioritize reusable, modular, data-driven environmental systems and asset
+   families rather than solutions specific to this scene. Identify existing restrictions that prevent the intended
+   environmental design. Investigate why those restrictions exist and whether better solutions can preserve their
+   underlying gameplay and technical requirements. Do not preserve arbitrary restrictions merely because they already
+   exist. Do not remove necessary gameplay safeguards simply to improve visual fidelity. Keep the existing training
+   range unchanged during this investigation. Use the approved test scene to establish the benchmark for future
+   environment production and art standards. Do not consider the test scene successful solely because its technical
+   checks pass. It must also satisfy the intended visual direction and gameplay experience."
+
+Not yet decided by these answers, for `/design` when it writes EA2's briefs: answer 3 bears on G0b's question 1 (one
+shared shape system; marked costly to undo, for a grilling), and answer 4 on G0b's questions 2–6 (the restrictions the
+pool basin meets, part 6.5). Answer 2 is the work F190 names.
+
 ## 12. Method notes, decided without asking, found not fixed
 
 **Method notes.**
