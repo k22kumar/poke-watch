@@ -1025,6 +1025,17 @@ appears when a map uses a shape or a liquid bed the range does not use yet.
   indicator only for a demonstrated readability, fairness or accessibility problem, and keep enemy detection, incoming
   attack warnings, directional damage feedback and sound visualization separate systems.
 
+### Found after CT (2026-12-03)
+
+- **F198. The live site never had the 3D view's three.js file** — **done** (`fix/deploy-three`, 2026-12-03): the
+  owner opened `https://k22kumar.github.io/poke-watch/?mesh=range` and it failed to start ("the three.js side file did
+  not load: ./three/scene.17c3f7e4.js", 404). The deploy's stage step listed the build's side folders one by one
+  (art, music, physics, nav) and never listed `three`, which S2 added as a side file; no check caught it, and every
+  local run serves the whole build folder. The stage step now copies the whole of `dist` and fails when the
+  three.js file the page names is missing; `tests/deploy.test.ts` holds that shape (it fails on the old workflow).
+  Checked by staging a private build the new way, serving it, and loading `?mesh=range` headless: the title screen
+  starts, three.js loads.
+
 ### Found in CT (2026-12-02)
 
 - **F188. The camera's shoulder still hops at a rock's corner** [the camera's owner; with the owner's collision
