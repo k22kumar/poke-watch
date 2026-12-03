@@ -5,7 +5,7 @@
 
 import { SPECIES_BY_ID, type SpeciesDef } from '../rules/species';
 import type { Rules } from '../rules/defaults';
-import { heroHealth, statMult, topSpeed } from '../rules/stats';
+import { baseDerived, balanceMember } from './balance';
 import { compileMove } from './moves';
 import { Player, type Derived, type Member, type SimContext } from './types';
 
@@ -14,21 +14,11 @@ export function recompute(ctx: SimContext) {
   for (const m of ctx.player.squad) recomputeMember(ctx, m);
 }
 
-/** derived stats from the canon curve (src/rules/stats.ts): levels add nothing (docs/hero-shooter-pivot.md Q12, Q25) */
+/** derived stats from the canon curve (src/rules/stats.ts): levels add nothing (docs/hero-shooter-pivot.md Q12, Q25),
+ *  then the run's balance rules (sim/balance.ts, task BR), which also set the member's own movement and Reflex numbers */
 export function recomputeMember(ctx: SimContext, P: Member) {
-  const rules = ctx.rules;
-  const s = P.species.stats;
-  const d: Derived = {
-    maxHp: heroHealth(s.hp, rules),
-    atk: statMult(s.atk, rules),
-    spa: statMult(s.spa, rules),
-    def: statMult(s.def, rules),
-    spd: statMult(s.spd, rules),
-    speed: topSpeed(s.spe, rules),
-    haste: 1,
-    area: 1,
-    crit: ctx.rules.damage.critChance,
-  };
+  const d: Derived = baseDerived(ctx.rules, P.species);
+  balanceMember(ctx, P, d);
   const ratio = P.maxHp > 0 ? P.hp / P.maxHp : 1;
   P.derived = d;
   const oldMax = P.maxHp;
@@ -48,7 +38,7 @@ export function makeMember(species: SpeciesDef): Member {
     species, hp: 1, maxHp: 0, grey: 0, moves: [], buffT: 0, buffAtk: 0, buffSpe: 0, paraT: 0,
     trailT: 0, trailSpec: null, trailLevel: 0, trailAcc: 0, regenAcc: 0,
     derived: { maxHp: 1, atk: 1, spa: 1, def: 1, spd: 1, speed: 6, haste: 1, area: 1, crit: 0.05 },
-    learned: new Set(), coat: 0, coatDeep: 0, coatT: 0, fainted: false, flashT: 0, sturdyUsed: false,
+    learned: new Set(), coat: 0, coatDeep: 0, coatT: 0, fainted: false, flashT: 0, sturdyUsed: false, bal: null,
   };
 }
 

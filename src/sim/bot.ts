@@ -4,6 +4,7 @@
 // heads for the shore when it is in a liquid, turns its footprint around walls and lips, and brakes at a hazard edge.
 // The survivor pulls on top of it (objectives, Tag) are separate and go with the survivor
 // loop. Each run gets its own Bot (botInput keys one per SimContext), so no policy or random state leaks between runs.
+import { memberPlayer } from './balance';
 import { dcos, dhypot, dsin } from '../core/detmath';
 import { BTN, type InputFrame, type SimContext } from './types';
 import { nearestEnemy, slotSpec } from './moves';
@@ -136,7 +137,7 @@ function botStep(bot: Bot, ctx: SimContext): InputFrame {
     const e = nearestEnemy(ctx, P.x, P.z, Math.max(s.range, 8) + 4);
     if (e < 0) continue;
     const dx = ctx.enemies.x[e] - P.x, dz = ctx.enemies.z[e] - P.z, L = dhypot(dx, dz) || 1;
-    const reach = s.duration * ctx.rules.player.dashSpeed + 2; // the lunge runs its full length, past the target
+    const reach = s.duration * memberPlayer(ctx, P.m).dashSpeed + 2; // the lunge runs its full length, past the target
     for (let d = 0.5; d <= reach; d += 0.5) { const x = P.x + (dx / L) * d, z = P.z + (dz / L) * d; if (W.blockedFor(x, P.y, z, st) && !W.solidFor(x, P.y, z, st)) { btn &= ~bit; break; } }
   }
   // hazards on: a dash and the slide after it cover ~5.5 m, far past the look-ahead, so none of it may cross open air

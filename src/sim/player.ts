@@ -11,6 +11,7 @@ import { navWide, partnerFootprint, partnerHeight } from '../rules/sizing';
 import { traversalOf } from '../rules/profiles';
 import { LOCO, mediumAt, selectIntegrator, stepBallistic, stepScripted, stepSupported, type LocoIntent, type LocoResult, type LocoTick } from './locomotion';
 import { worldOf } from './worldquery';
+import { memberCombat, memberPlayer } from './balance';
 
 // per-tick scratch for the shared locomotion step (no allocation)
 const INTENT: LocoIntent = { mx: 0, mz: 0, jump: false, jumpPressed: undefined, my: undefined };
@@ -21,12 +22,13 @@ const STEP: LocoResult = { jumped: false };
 function endGuard(ctx: SimContext) {
   const P = ctx.player;
   if (P.guardT < 0) return;
-  if (!P.guardHit && P.guardT <= ctx.rules.combat.guardWindow + 0.05) P.guardLock = ctx.rules.combat.whiffLock;
+  const C = memberCombat(ctx, P.m);
+  if (!P.guardHit && P.guardT <= C.guardWindow + 0.05) P.guardLock = C.whiffLock;
   P.guardT = -1;
 }
 
 /** the deflect / parry window is open */
-export const deflecting = (ctx: SimContext) => ctx.player.guardT >= 0 && ctx.player.guardT <= ctx.rules.combat.guardWindow;
+export const deflecting = (ctx: SimContext) => ctx.player.guardT >= 0 && ctx.player.guardT <= memberCombat(ctx, ctx.player.m).guardWindow;
 
 /** the Weight the field Pokémon's Guard counts as: its weight class (src/rules/species.ts weightClass). A Guard deflects
  *  a body or shot no heavier, and parries a hit of that Weight or less */
@@ -36,7 +38,8 @@ export const playerSystem = {
   name: 'player',
   update(ctx: SimContext, dt: number) {
     const P = ctx.player;
-    const R = ctx.rules.player;
+    // the field Pokémon's own movement, dash and Reflex numbers (its balance rules, sim/balance.ts; the run's rules when none)
+    const R = memberPlayer(ctx, P.m);
     const W = worldOf(ctx);
     const inp = ctx.input;
     P.px = P.x; P.py = P.y; P.pz = P.z; P.pgrounded = P.grounded;
@@ -57,7 +60,8 @@ export const playerSystem = {
       * (rooted ? 0 : 1);
 
     // Reflex: two charges shared by Dash and Guard
-    const C = ctx.rules.combat;
+    const C = memberCombat(ctx, P.m);
+    if (P.reflex > C.reflexCharges) P.reflex = C.reflexCharges; // a Breakthrough or a swap to fewer charges
     if (P.reflex < C.reflexCharges) P.reflex = Math.min(C.reflexCharges, P.reflex + dt / C.reflexRecharge);
     if (P.guardLock > 0) P.guardLock -= dt;
     const btn = inp.btn ?? 0;
@@ -102,7 +106,7 @@ export const playerSystem = {
     const tr = traversalOf(P.species, ctx.rules);
     t.lift = tr.glide !== null; // the glide row (rules/traversal.ts)
     t.airPress = tr.airPress; // what an airborne Jump press means (none for every shipped template)
-    t.ledge = tr.ledge; // what a caught ledge's edge does in the air (D30: rules.locomotion.ledge unless a ledge row)
+    t.ledge = P.m.bal?.ledge ?? tr.ledge; // what a caught ledge's edge does in the air (D30: rules.locomotion.ledge unless a ledge row; balance rules may set it)
     t.speed = speed;
     if (integ === LOCO.scripted) {
       P.dashT -= dt;

@@ -302,6 +302,16 @@ const pack = {
   // number: the role lane adds it to `canon.special`, and `everyWild` pools leave those species out by default
   // (rules.spawning.everyWildSkips). Like `shapes`, it is not written to src/content/catalogue.ts
   special: Object.fromEntries(src.pokemon_species.filter((r) => r.is_mythical === '1' || r.is_legendary === '1').map((r) => [r.id, r.is_mythical === '1' ? 'mythical' : 'legendary'])),
+  // every species' lineage in the snapshot, by national dex number (task BR, the balance rules' selectors): whether
+  // the snapshot flags it a baby (pokemon_species.is_baby), its evolution stage (1 + the number of evolves_from steps
+  // back to its line's first species: Pichu 1, Pikachu 2, Raichu 3), its family (the identifier of that first
+  // species) and whether anything evolves from it. build-content.mjs writes it to src/content/lineage.ts
+  lineage: Object.fromEntries(src.pokemon_species.map((r) => {
+    let root = r, stage = 1;
+    for (let guard = 0; root.evolves_from_species_id && guard < 8; guard++) { root = species.get(root.evolves_from_species_id); stage++; }
+    const final = !src.pokemon_species.some((c) => c.evolves_from_species_id === r.id);
+    return [r.id, [r.is_baby === '1' ? 1 : 0, stage, root.identifier, final ? 1 : 0]];
+  })),
   totals: {
     records: records.length,
     species: speciesSlugs.length,

@@ -29,7 +29,7 @@ k = 0.6, no Upkeep. `base + 20` is the canonical level-50 stat at IV 31, EV 0.
 |---|---|---|---|---|
 | m/s | 5.70 | 6.00 | 6.30 | 6.36 |
 
-`rules.hero`: `topSpeed` 6.0 (the centre), `speedBand` 0.8 (5.6–6.4), `speedMid` 80, `speedScale` 25. Buff, swim, paralysis, carry and stance multiply on top. Targets and enemies keep their own speed formula; they move onto the band with the co-op wave. Acceleration and Burst refill come with the Burst system.
+`rules.hero`: `topSpeed` 6.0 (the centre), `speedBand` 0.8 (5.6–6.4), `speedMid` 80, `speedScale` 25. Buff, swim, paralysis, carry and stance multiply on top. Balance rules (`content/balance.txt`, docs/BALANCE_RULES.md; task BR) can change the result per Pokémon (`run speed`), and the derived health, attack, sp. atk, defense and sp. def the same way; the shipped file has no rule. Targets and enemies keep their own speed formula; they move onto the band with the co-op wave (balance rules reach their result too). Acceleration and Burst refill come with the Burst system.
 
 The old formula gave 6.6–9.7 m/s (Spe 80: 8.04). The band exposed two footprint bugs, both fixed (docs/SIZING.md "Drops and landings"), and two findings that are still open (`docs/hero-shooter-pivot.md` §11): the habtide seed 7 warning-escape driver stops short on a tidal tile, and the viewsample camera course meets rock for 7 consecutive frames.
 

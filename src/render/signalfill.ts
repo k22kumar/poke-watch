@@ -12,6 +12,7 @@ import { COAT_NAMES } from '../rules/reactions';
 import { ROLE, PK, ZK } from '../sim/pools';
 import { BODY_KINDS, BODY_TEMPLATES } from '../rules/materials';
 import { tidePhase } from '../sim/hazards';
+import { memberCombat } from '../sim/balance';
 import type { SimContext } from '../sim/types';
 
 const SIDE_ID = { own: 0, hostile: 1, neutral: 2 } as const;
@@ -102,7 +103,7 @@ export function fillSignals(ctx: SimContext, I: SignalInputs, out: SignalList) {
   out.push('own-marker', undefined, I.px + Math.sin(f) * 0.86, gy, I.pz + Math.cos(f) * 0.86, 0.15, { part: 2 });
   { const m = P.m; if (m && m.coat) out.push('own-coat', COAT_VARIANT(m.coat), I.px, gy, I.pz, 0.98, { part: 3 }); }
   if (P.guardT >= 0) {
-    const win = P.guardT <= ctx.rules.combat.guardWindow;
+    const win = P.guardT <= memberCombat(ctx, P.m).guardWindow;
     out.push('guard', win ? 'deflect' : 'brace', I.px, gy, I.pz, 1.15, { part: 4 });
   }
   // no aim preview (AR; owner 2026-12-02: "I expect aiming to behave like a conventional third-person shooter"): the

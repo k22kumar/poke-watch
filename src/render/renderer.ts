@@ -2,6 +2,7 @@
 // DS-era 2.5D: a fixed three-quarter camera at exactly 16 screen pixels per metre, the tile
 // stage (render/tilestage.ts) for the world, and every creature drawn from the asset layer
 // (src/assets) as an upright pixel billboard with per-frame anchors.
+import { memberCombat } from '../sim/balance';
 import { ELEMENTS, ELEMENT_DEFS, type Element } from '../rules/elements';
 import { SPECIES, SPECIES_BY_ID, type SpeciesDef } from '../rules/species';
 import { BIOMES } from '../rules/stages';
@@ -1287,7 +1288,7 @@ export class Renderer {
       if (L > 1.6) for (const d of [1.3, 1.9, 2.5]) { const x = px + (dx / L) * d, z = pz + (dz / L) * d; put(D, x, z, 0.1, [1, 1, 1], 0.7, 4, 0.2, 0, 0, W.height(x, z, ref)); }
     }
     // Guard: a bright ring during the deflect window, a steady one while bracing
-    { const Pl = ctx.player, G = ctx.rules.combat;
+    { const Pl = ctx.player, G = memberCombat(ctx, Pl.m);
       if (tile && Pl.guardT >= 0) {
         const win = Pl.guardT <= G.guardWindow;
         put(T, px, pz, win ? 1.5 : 1.15, win ? [1, 1, 1] : [0.55, 0.8, 1], win ? 0.95 : 0.7, 1, win ? 0.2 : 0.14, 0, 0, W.height(px, pz, ref));

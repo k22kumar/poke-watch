@@ -3,6 +3,7 @@
 // spawnEnemy's footprint fit) and tracks it; targetSystem respawns a target a fixed tick count after it falls, and
 // targetGoal gives a patrol its next waypoint (src/sim/enemies.ts reads it). Targets are pinned: the far-behind
 // relocation never moves one.
+import { balanceEnemy } from './balance';
 import { SPECIES_BY_ID } from '../rules/species';
 import { heroHealth } from '../rules/stats';
 import type { AnchorFrom, TargetSet } from '../rules/targets';
@@ -52,7 +53,8 @@ function spawnTarget(ctx: SimContext, k: number) {
   // canon-curve health with the kind's multiplier, base speed (no survivor curves), damage by kind
   E.hp[i] = E.maxHp[i] = heroHealth(sp.stats.hp, ctx.rules) * TR.hp[d.kind];
   E.speed[i] = d.kind === 'dummy' ? 0 : Math.min(R.speedMax, R.speedBase + sp.stats.spe * R.speedPerSpe) * (d.kind === 'strafe' ? 0.85 : 1);
-  E.dmg[i] = d.kind === 'strafe' ? E.dmg[i] * TR.strafeDamage : 0;
+  E.dmg[i] = d.kind === 'strafe' ? E.bDmg[i] * TR.strafeDamage : 0; // from the spawn's base, before any balance rule
+  balanceEnemy(ctx, i); // the target's own values are its base: the balance rules apply over them
 }
 
 /** a patrol's next waypoint (world metres), or null for any other enemy (it falls back to its behaviour) */

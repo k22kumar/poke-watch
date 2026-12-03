@@ -24,6 +24,9 @@ import { anatomyOf } from './rules/anatomy';
 import { cameraDistance } from './rules/framing';
 import { startObjective } from './sim/objectives';
 import { createRun, disposeRun, startStage, step } from './sim/run';
+import { memberCombat, setBalance, whyOf } from './sim/balance';
+import { BalanceFile, summary as balanceSummary } from './ui/balancelive';
+import { BalanceView } from './ui/balanceview';
 import { bootRapier } from './physics/web';
 import { bootRecast } from './nav/web';
 import { bootThree } from './render/threeload';
@@ -193,9 +196,19 @@ const hudlab = params.has('hudlab') ? new HudLab({
   setLayout: (l) => ui.setLayout(l),
   force: () => ui.force,
   setForce: (f) => { ui.force = f; },
-  reflexMax: () => ctx?.rules.combat.reflexCharges ?? 2,
+  reflexMax: () => (ctx ? memberCombat(ctx, ctx.player.m).reflexCharges : 2),
 }) : null;
 if (hudlab) (window as any).pokewatchHudLab = hudlab;
+
+// balance rules (task BR, docs/BALANCE_RULES.md): the bundled rule file, reloaded on save under `npm run dev`. With
+// `reload: now` a saved change reaches the running match at once (recorded in the run with its tick); with `reload:
+// restart` it waits for the next match. ?balance=why opens the "why" view
+const balanceFile = new BalanceFile();
+const balanceView = params.get('balance') === 'why' ? new BalanceView() : null;
+balanceFile.onChange = (p) => {
+  if (p.set.reload === 'now' && ctx) { setBalance(ctx, p.set); ui.banner('Balance rules reloaded', balanceSummary(p), 3); }
+  else ui.banner('Balance rules saved', `${balanceSummary(p)}. They apply when the next match starts.`, 3);
+};
 
 // developer roster (docs/PLAYABILITY.md): the sim grades every species; the browser adds that the game has its sprite
 // art (the manifest lists it: the art itself loads when a match needs it)
@@ -334,7 +347,9 @@ function startRun(mode: Mode, species: string, seed: number) {
   const wg = range && !named ? { ...worldgenOverrides(world, loc), arena: 'range' } : worldgenOverrides(world, loc);
   dropRun(ctx); ctx = null;
   try {
-    ctx = createRun({ seed, species, mode, ruleOverrides: { combat: { mode: (params.get('combat') as typeof settings.combat) ?? settings.combat }, worldgen: wg, physics: { engine: physicsEngine }, nav: { engine: navEngine }, ...(meshMap ? { world: { source: 'mesh', map: meshMap } } : {}) } as never, targets: range ? (named ? HABITAT_TARGETS : RANGE_TARGETS) : undefined });
+    ctx = createRun({ seed, species, mode, ruleOverrides: { combat: { mode: (params.get('combat') as typeof settings.combat) ?? settings.combat }, worldgen: wg, physics: { engine: physicsEngine }, nav: { engine: navEngine }, ...(meshMap ? { world: { source: 'mesh', map: meshMap } } : {}) } as never, targets: range ? (named ? HABITAT_TARGETS : RANGE_TARGETS) : undefined, balance: balanceFile.parsed.set });
+    // a rule the file could not read is named on screen when the match starts, not only in the console
+    if (balanceFile.parsed.problems.length) ui.banner('Balance rules: a problem', balanceSummary(balanceFile.parsed), 5);
   } catch (e) {
     // a habitat seed whose every attempt and every known fallback failed: say so before any match starts
     failMap(e);
@@ -565,6 +580,7 @@ function frame(now: number) {
   const tR = performance.now();
   perf.sim = perf.sim * 0.9 + (tSim1 - tSim0) * 0.1; perf.render = perf.render * 0.9 + (tR - tSim1) * 0.1;
   ui.update(c, real, fps);
+  balanceView?.update(ctx, balanceFile.parsed, real);
   stationCueTick(c);
   ui.drawNumbers(renderer.numsShown(), (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale);
   if (ctx) drawAwareness(ctx);
@@ -698,6 +714,8 @@ async function boot() {
     recap: () => (ctx ? buildRecap(ctx.caplog, ctx.time, ctx.rules.caps.recapSeconds) : []),
     cries, advance, evolve: () => (ctx ? startEvolution(ctx) : false), damage: (n: number) => { if (ctx) { ctx.player.iframes = 0; damagePlayer(ctx, n, ctx.player.x + 1, ctx.player.z); } }, spawn: (id: string, dx: number, dz: number, role = 0) => { if (!ctx) return -1; artLoader.request(id); return spawnEnemy(ctx, id, ctx.player.x + dx, ctx.player.z + dz, role); }, agent: (a: 'heat' | 'wet' | 'cold' | 'charge', dx: number, dz: number, r = 1) => { if (ctx) applyAgent(ctx, a, ctx.player.x + dx, ctx.player.z + dz, r); }, body: (kind: string, dx: number, dz: number, vx = 0, vz = 0, team = 0) => ctx ? spawnBody(ctx, kind, ctx.player.x + dx, ctx.player.z + dz, vx, vz, team) : -1, perf, perfHud, renderer, ui, audio, rules: null, ctx: null, createRun, step, MODES,
     objective: (kind: 'hold' = 'hold') => !!ctx && startObjective(ctx, kind),
+    // balance rules (docs/BALANCE_RULES.md): the field Pokémon's matched rules and every value against its base
+    balance: () => { if (!ctx) return null; const v = whyOf(ctx); console.table(v.rows.map((r) => ({ value: r.name, now: r.value, base: r.base, unit: r.unit, rules: r.applied.map((a) => a.rule).join(', ') }))); return v; },
     // developer roster (docs/PLAYABILITY.md): pokewatch.roster() grades every species for player control (console.table
     // it); pokewatch.become('lapras') restarts the current run as that species
     roster: () => playRoster().map((r) => ({ id: r.id, tier: r.tier, opening: r.opening, reasons: r.reasons.join('; ') })),

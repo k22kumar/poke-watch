@@ -22,6 +22,7 @@ import { exposureSystem, hazardSystem, tideSystem } from './hazards';
 import { coatSystem } from './coats';
 import { addLoadoutMember, squadSystem } from './squad';
 import { learnMove, makePlayer, recompute } from './progression';
+import { initBalance, memberCombat } from './balance';
 import { heroKit } from '../rules/heroes';
 import { NO_INPUT, freshAimState, type HookRunner, type InputFrame, type SimContext, type System } from './types';
 import { World } from './world';
@@ -46,6 +47,8 @@ interface RunOptions {
   loadout?: string[];
   /** a training target set (src/rules/targets.ts) put down when the run starts */
   targets?: import('../rules/targets').TargetSet;
+  /** the balance rules (src/rules/balance.ts, task BR): an input to the run, like the seed. Absent = none */
+  balance?: import('../rules/balance').RuleSet;
 }
 
 const gridSystem: System = {
@@ -97,6 +100,7 @@ export function createRun(opts: RunOptions): SimContext {
     nav: null,
     recap: null,
     targets: null,
+    balance: initBalance(opts.balance),
   };
   // I1c: the navigation bridge holds the physics bridge, so with both flags on it is the 3D stack's (NavBridge.full)
   ctx.physics = rules.physics.engine === 'rapier' ? new PhysicsBridge(rules) : null;
@@ -104,6 +108,7 @@ export function createRun(opts: RunOptions): SimContext {
   ctx.players.push(ctx.player);
   recompute(ctx);
   ctx.player.hp = ctx.player.maxHp;
+  ctx.player.reflex = memberCombat(ctx, ctx.player.m).reflexCharges;
   // the hero kit (src/rules/heroes.ts heroKit): the primary (the curated starter, else the line's or the species' first
   // attack, so any species can lead), Ability 1, and in range mode Ability 2
   const kit = heroKit(species, { fillE: rules.hero.fillE });

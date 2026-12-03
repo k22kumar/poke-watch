@@ -1,0 +1,18 @@
+# The owner's four example rules (task BR, D28, 2026-12-02) as probes. Test data only: never shipped balance.
+# "These are examples of possible balance rules, not predetermined balance decisions."
+
+rule: Lighter Pokémon receive progressively larger movement speed bonuses
+  run speed × by weight 0: 1.2, 25: 1.1, 50: 1.0
+
+rule: Baby Pokémon receive additional dashes
+  when: baby
+  dash count + 1
+
+rule: Pokémon with certain body shapes receive dash distance bonuses
+  when: shape is quadruped, wings
+  dash distance × 1.3
+
+rule: Specific species receive individual movement modifiers
+  when: species is tauros
+  run speed × 1.1
+  acceleration × 1.25

@@ -1,6 +1,7 @@
 // Damage pipeline (PokéBonk order): base x STAB x type effectiveness (x superEffective when > 1)
 // x weather x crit x sleep bonus x hooks. Statuses: burn, poison, sleep, root, confuse, chill, stun, knock.
 
+import { enemyGuard, memberCombat } from './balance';
 import { dcos, dhypot, dpow, dsin } from '../core/detmath';
 import { effectiveness, type Ailment, type Element } from '../rules/elements';
 import { SPECIES_BY_ID, weightClass } from '../rules/species';
@@ -11,7 +12,7 @@ import { onHpLoss } from './squad';
 import { applyAfterHit, creatureForce } from './capabilities';
 import { rec, setSrc, type LogKind } from './caplog';
 import { guardWeight } from './player';
-import { guardOf, type Channel } from '../rules/stats';
+import type { Channel } from '../rules/stats';
 
 const AB = (id: string) => ABILITY_IDS.indexOf(id) + 1;
 const A = { levitate: AB('levitate'), flash: AB('flash_fire'), wabsorb: AB('water_absorb'), dry: AB('dry_skin'), sturdy: AB('sturdy'), magma: AB('magma_armor'), early: AB('early_bird'), vital: AB('vital_spirit'), guts: AB('guts'), swarm: AB('swarm'), stat: AB('static'), spore: AB('effect_spore') };
@@ -114,7 +115,7 @@ export function damageEnemy(ctx: SimContext, e: number, base: number, spec: Dama
   const eff = effectiveness(ctx.chart, spec.element, enemyElements(ctx, e));
   amount *= eff;
   // the target's guard on the hit's channel: m(Def) or m(SpD) (src/rules/stats.ts; docs/hero-shooter-pivot.md Q37)
-  amount /= Math.max(0.05, guardOf(ctx.speciesIndex[E.species[e]], spec.cls === 'special' ? 'special' : 'physical', ctx.rules));
+  amount /= Math.max(0.05, enemyGuard(ctx, e, spec.cls === 'special' ? 'special' : 'physical'));
   // coats: Fire into a Soaked creature is damped; a physical hit shatters a frozen one
   if (E.coat[e] === AG.wet && spec.element === 'blaze') amount *= ctx.rules.reactions.soakedFire;
   if (spec.cls === 'physical' && E.frozen[e] > 0) amount *= shatter(ctx, e);
@@ -219,7 +220,7 @@ export function damagePlayer(ctx: SimContext, raw: number, fromX: number, fromZ:
     eff = effectiveness(ctx.chart, element, P.species.elements);
     raw *= dpow(eff, ctx.rules.combat.incomingTypeExp);
   }
-  const G = ctx.rules.combat;
+  const G = memberCombat(ctx, P.m);
   if (P.guardT >= 0) {
     if (P.guardT <= G.guardWindow && weight <= guardWeight(ctx)) {
       P.guardHit = true;
