@@ -1161,8 +1161,8 @@ appears when a map uses a shape or a liquid bed the range does not use yet.
 
 The `/doctor` run of 2026-12-03 (`246ad7c`) moved most of CLAUDE.md "Habitat maps" into `src/world/habitat/CLAUDE.md`
 and cut `/next-task` step 0.1 to "grep the follow-ups for the task id and the brief's F-numbers". Two audits found that
-the grep rule misses rows (F166 for SH2, F190, F154 and F162 for EA2c, the range F199–F201), that it ran before the task
-was picked, and that the nested file does not load for hazard, objective, gate or test work.
+the grep rule misses rows (F166 for SH2, F154 and F162 for EA2c, F190 for EA2b to EA2f, the range F199–F201), that it
+ran before the task was picked, and that the nested file does not load for hazard, objective, gate or test work.
 `chore/doctor-corrections` restores CLAUDE.md to `246ad7c^`, deletes the nested file, and splits `/next-task`: step 0.1
 reads what decides eligibility (the Queue, the overhaul's Order line and its amendments, the note on old task names, the
 task table, "Owner decisions"); step 1.4 retrieves the follow-ups the picked task needs (id, family, needed tasks,
@@ -1180,12 +1180,12 @@ and the repository, never the expected rows. "Read in full" and the ROADMAP byte
 | EA2c (exploratory) | F154, F162 | pass, 151 KB | pass, 254 KB |
 
 Totals: 616 KB with the new text, 1,050 KB with the pre-doctor text. Every pre-doctor run read ROADMAP whole, as its
-step 0.1 says; the 16 real `/next-task` sessions before the doctor read a median of about 40 KB of it by choice, and
-whether they found every needed row is not known.
+step 0.1 says.
 
 - **F216. Follow-up retrieval: what the doctor-corrections test did not cover** [open; the next change to `/next-task`,
   through `/design`]: (1) branch lookup is untested: PC merged before the test, so F199–F201 were already on `main`;
-  (2) the note on old task names covers G1, G2, P1 and P2 only, while G0b's step names N1–N7 tag F164–F167 (F166 is
+  (2) the two notes on old task names in "The 3D overhaul" (P1 and P2 for WM and WS; G1 and G2 for G1a, G1b, G2a and
+  G2b) cover those four names only, while G0b's step names N1–N7 tag F164–F167 (F166 is
   `[N1]`), and both SH runs found those rows only because they searched N1–N7 on their own; (3) "every F-number in the
   records it names" is wide when a brief names a whole document: SH2's brief names RENDER3D.md and CAMERA.md whole,
   which brought in about 80 rows, most unrelated to SH2, and 242 KB. A change to the retrieval rule reruns the four
