@@ -3,10 +3,10 @@
 **Type:** production implementation behind the shape system's default-off switch (D32 item 7). It ends "ready to
 play" for the owner's walk 2.
 
-**Written:** 2026-12-03, main 57c7f22. SH0 refines this brief from its design before the task starts (D24); start only
-from the refined brief.
+**Written:** 2026-12-03, main 06aef66 (refined by SH0 from docs/SHAPES.md; first written at 57c7f22).
 
-**Assumes:** D31, D32; SH0 (docs/SHAPES.md); SH2 merged; any architectural problem from walk 1 fixed first (D32 item 7).
+**Assumes:** D31, D32; SH0 (docs/SHAPES.md sections 6 and 11); SH2 merged; any architectural problem from walk 1 fixed
+first (D32 item 7).
 
 ## Goal
 
@@ -16,18 +16,39 @@ AI navigation supports routes on different elevations, including overlapping upp
 
 ## Scope
 
-1. **Stacked surfaces and spaces**, as SH0 designs them: several walkable surfaces over one ground point, ceilings,
-   openings, tunnels and hollows.
-2. **The test ground's second part:** a giant root arch with room to walk under it and along its top; a hollow or short
-   tunnel; upper and lower routes that overlap.
-3. **Navigation** on both levels, enemies choosing either route; size-dependent passage by body size (D31 item 3).
-4. **Sight and shots** between levels; the camera under ceilings and in confined spaces (D31 item 5: closer when the
-   world blocks it, smooth in and out, clearance on primary routes).
-5. **Tests and checks:** walkers per size class on both levels, the watch, the benchmarks, frames looked at.
+1. **The test ground's east half** (docs/SHAPES.md section 11): the root arch (a `chain` 3.0 m clear over a path, its
+   crest 1.6 m wide and walkable, reached from a terrace); the hollow (a `chain` shell 6 m long, 1.4 m wide, 1.6 m
+   clear: Tiny to Medium pass, Large and XL go round); the root bridge 2.0 m over a lower path, each end on its own
+   terrace; a dummy on the bridge and one under it.
+2. **Stacked spaces in the IR** (section 6.2): the east half's spaces as polygons stacked by interval, the solid between
+   them as parts, the minimum solid measured point by point.
+3. **Navigation on both levels** (6.1): enemies choose either route. **F204:** test `locate` on the bridge (2.0 m over
+   the lower path) and on its ramps: an agent on either level is located on its own level. If `locate` swaps levels,
+   stop and report with options (the detail mesh's heights, a smaller layer tolerance for the shape maps).
+4. **Size-dependent passage** (6.3): the judges (C4) on the hollow and the arch; navigation never routes a group through
+   an opening one of its classes cannot pass.
+5. **Sight and shots between levels:** a body on the bridge is hidden from one under it where the parts block sight;
+   shots stop at the bridge's parts.
+6. **The camera** (6.4): the clearance report per enclosed space (G0b's probe: the share of poses where the follow
+   distance fits, per class) in the hollow, under the arch and under the bridge; the camera's pull-in in and out of
+   each, measured; nothing enlarged for the camera.
+7. **Tests and checks:** walkers per size class on both levels; the watch; the benchmarks (the crowd on the test ground
+   against its boxes' layout); frames looked at.
 
 ## Out of scope
 
 Objects that change (SH4), water, tall grass hiding, the map checker's reports, the range, the pool basin, final art.
+
+## Records to read
+
+docs/SHAPES.md sections 3, 6, 9, 11; docs/NATURAL_ENVIRONMENTS.md part 6 "The camera", "The two judges";
+docs/WORLDGEN3D.md Q2, Q5.3, Q7, Q12.2; docs/CAMERA.md; `src/nav/graph.ts` `locate`.
+
+## Open questions
+
+- **Decide now:** none.
+- **Can wait:** the crest width and the hollow's size (tuned on the map by the judges and the walk).
+- **Needs play (walk 2):** the lines below.
 
 ## What to look for (walk 2)
 
@@ -42,7 +63,7 @@ Objects that change (SH4), water, tall grass hiding, the map checker's reports, 
 
 ## Stop conditions
 
-As SH2. Also: an overlapping route that navigation cannot represent within SH0's design.
+As SH2. Also: an overlapping route that navigation cannot represent within SH0's design (F204).
 
 ## F-number note
 

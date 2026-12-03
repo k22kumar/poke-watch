@@ -3,10 +3,10 @@
 **Type:** production implementation behind the shape system's default-off switch (D32 item 7). It ends "ready to
 play" for the owner's walk 3.
 
-**Written:** 2026-12-03, main 57c7f22. SH0 refines this brief from its design before the task starts (D24); start only
-from the refined brief.
+**Written:** 2026-12-03, main 06aef66 (refined by SH0 from docs/SHAPES.md; first written at 57c7f22).
 
-**Assumes:** D31, D32 (item 2); SH0 (docs/SHAPES.md); SH3 merged; any architectural problem from walk 2 fixed first.
+**Assumes:** D31, D32 (item 2); SH0 (docs/SHAPES.md section 5); SH3 merged; any architectural problem from walk 2 fixed
+first.
 
 ## Goal
 
@@ -16,19 +16,46 @@ validate architectural extensibility and correctness, not to deliver complete en
 
 ## Scope
 
-1. **Identity and lifecycle** as SH0 designs them: each object's stable id, its category (terrain, static decoration,
-   interactive) as an optimisation hint only.
-2. **A minimal proof** with a few test objects on the test ground: move, turn, change shape, change state, remove.
-   Developer controls trigger each change on the dev page; a scripted scenario triggers the same changes in the sim.
-3. **In step:** collision, navigation (only the tiles a change touches), sight and shots, the camera's probes and the
-   drawing all follow each change on the same tick; deterministic: a replay scenario with changes reproduces exactly.
-4. **Tests and checks:** the scenario, a test per change kind (a body standing on a moved object, a path through a
-   removed one, a shot past a turned one), the benchmark for one change's rebuild time, frames looked at.
+1. **Run-time state** (docs/SHAPES.md 5.1): `ctx.objects` per object (pose, state, exists, revision), in the sim's
+   snapshot and replay checkpoints.
+2. **The change command** (5.3): `objectChange(id, change)` at a tick boundary, several in id order; a change is a new
+   pose (move, turn), a new shape (another part list or generator params), a new state, or removal. The parts from the
+   object's shape source; its colliders re-emitted with the same count rules.
+3. **Physics in step:** the object's colliders replaced on the change's tick (the spike's `replaceCollider`, measured
+   0.10–0.59 ms a collider); its 64-bit triangles and top (F202) with them.
+4. **Navigation's tile queue** (5.4): the union of old and new tiles queued in tile-index order; one tile per tick; the
+   change complete within 4 ticks. **F203:** replace only the changed object's triangles in the navigation soup, not
+   the whole soup. Measure the tick cost of a queued tile against the crowd gate (p95 2 ms, p99 3 ms). If one tile per
+   tick breaks p99, try, in order: 6.4 m tiles for the shape maps only (a per-map setting; no shipped replay moves),
+   then one group per tick; report the numbers.
+5. **Categories** (5.2): terrain, static, interactive as optimisation hints; a changed static object is promoted to
+   interactive (its own render node from then on). No category refuses a change.
+6. **Events:** `objectChanged { id, revision }`; the renderer rebuilds that object's node; the camera's `PropIndex`
+   re-indexes its cells.
+7. **The proof on the test ground:** a few test objects (a boulder, a slab, a root segment, a turned box): move, turn,
+   change shape, change state, remove. Developer controls on the dev page trigger each change; a scripted scenario
+   triggers the same changes in the sim.
+8. **Tests and checks:** the scenario, recorded as a planned addition to `tests/fixtures/replays.json` (every existing
+   scenario prints "as recorded"); a test per change kind: a body standing on a moved object moves with the support or
+   falls where none is left, a path through a removed object opens within 4 ticks, a shot past a turned object meets
+   its new faces on the change's tick; the change benchmark (`scripts/sh0/change.ts` on `spike/sh0-shapes` as the
+   method) against section 9.3's target; frames looked at.
 
 ## Out of scope
 
 Destruction mechanics, elemental reactions, the environmental interaction system, general physics simulation (D32 item
 2), water, tall grass hiding.
+
+## Records to read
+
+docs/SHAPES.md sections 5 and 9; docs/OVERHAUL_3D.md "Navigation (I3)" (geometry changes and obstacles);
+`src/nav/world.ts` `replace`, `addObstacle`; `src/physics/world.ts`; the spike `spike/sh0-shapes` `scripts/sh0/change.ts`.
+
+## Open questions
+
+- **Decide now:** none.
+- **Can wait:** the developer controls' layout (a dev page; the owner's walk).
+- **Needs play (walk 3):** the lines below.
 
 ## What to look for (walk 3)
 

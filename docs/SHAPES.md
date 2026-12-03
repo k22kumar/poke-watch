@@ -1,0 +1,635 @@
+# The shape system: the architecture design (SH0)
+
+The design record of task SH0 (D31, D32; its brief is retired with this record). It designs the one geometry system
+that every environmental object uses, before any of it is built. SH1 to SH4 build it, in that order, from the refined
+briefs in docs/tasks/. The record changes no code, contract, version, golden or test on `main`.
+
+Written 2026-12-03 on `main` `06aef66`. The measurements ran on the spike branch `spike/sh0-shapes` (pushed, never
+merged; head `8911f0b`), which is `main` `06aef66` plus G0b's spike (`spike/g0b-shapes` `4997c50`) plus SH0's
+additions. Apple M3 Max, Node 24. Each number names its command. The raw output is in `docs/sh0/` on the spike branch.
+The crowd, the build times and the fingerprints of G0b's maps were re-run on `06aef66` (every G0b map gave the same
+fingerprint as on G0b's base); the per-query costs of one obstacle are G0b's (docs/NATURAL_ENVIRONMENTS.md part 6),
+not re-run.
+
+**Assumes:** D31, D32; D1, D2, D8, D9, D10, D13, D25, D27 (PC), D30; WORLDGEN3D Q1–Q23 as amended by D31 and D32;
+docs/NATURAL_ENVIRONMENTS.md parts 3, 4, 6, 8 and 9.
+
+## Contents
+
+1. In short
+2. The requirements
+3. The authoritative representation
+4. Collision fidelity: the fit measure
+5. Object identity and run-time change
+6. Stacked surfaces and spaces
+7. Compatibility with PC
+8. Dependencies
+9. Benchmarks
+10. The contract change
+11. The test ground
+12. The switches
+13. The briefs
+14. Findings and decisions
+
+## 1. In short
+
+- **One object record, one part list.** Every environmental object is a **shape object**: a stable id, a category, a
+  pose (a position on the lattice and a yaw) and a list of **parts** in the object's own frame. A part is one of four
+  **forms**: an axis box, a turned box, a convex part, or an exact closed mesh. The part list is the collider, the
+  navmesh's solid, the sight and shot blocker, the camera's obstacle and the base of the drawn shape. Terrain stays a
+  height grid. This is G0b's alternative D, with the two changes D32 asks for.
+- **Rotation never forces a more complex form.** A turned box stays Rapier's cuboid with a rotation. It is deterministic
+  because its pose is hashed data and every corner comes from detmath, not because its corners lie on the lattice.
+  Measured: the controller climbs a turned 0.45 m step to 0.450000 m exactly as an axis box, after one controller fix
+  (section 3.3).
+- **Exact meshes are allowed** where convex parts cannot keep an important spatial relationship. Navigation finds a
+  mesh's inside column by column, so a non-convex mesh (an arch in one piece) works. Measured on a one-piece arch:
+  walkable under and on top, nothing walkable inside. Budget: at most 4 exact meshes per map and 256 triangles each;
+  they cost 4–5 times a convex part per body sweep.
+- **Fit by function, not one tolerance.** Each object's tolerance follows from what a body does with it (stand on, walk
+  against, take cover, shoot past, see past), the smallest Pokémon that meets it, and its size. Decoration that would
+  snag movement lies inside the collider's envelope by rule.
+- **Objects change at run time in step.** A change replaces the object's colliders in physics on the same tick
+  (0.1–0.6 ms measured). Sight and shots read the same colliders, so they follow at once. Navigation rebuilds only the
+  tiles the change touches, one tile per tick from a deterministic queue (about 5–10 ms a tile on today's 12.8 m tiles).
+  The renderer and the camera follow an event.
+- **Stacked surfaces need no new navigation.** The navmesh already holds layers. Measured on the stack yard: both
+  arches route every width group under them and onto their tops.
+- **PC is compatible.** PC decides Pokémon against Pokémon in the sim and moves every body through the one world mover.
+  The shape system changes only the world's colliders behind that mover. No PC contract changes.
+- **No new dependency.** Own code for hulls (exact integer hulls, G0b), no convex decomposition (generators author
+  parts), no mesh simplification for collision.
+- **The contract change is one `MODEL_VERSION` bump (3 → 4) in SH2.** Both goldens move once, planned. Every replay
+  prints "as recorded": measured on the spike, 16 of 16.
+
+## 2. The requirements
+
+Every item of docs/NATURAL_ENVIRONMENTS.md part 9 ("The owner's answers" 1, 3, 5, 6; "The grilling of question 1"
+G1–G8 and the refinements), and where this record meets it.
+
+| Requirement (the owner's words, short) | Where met | Built by |
+|---|---|---|
+| Answer 1: collision closely corresponds to visible geometry; simplified where it keeps gameplay accuracy | 4 | SH1 (the measure), SH2 |
+| Answer 1: irregular, compound shapes, slopes, overhangs, arches, openings, vertically overlapping geometry | 3, 6 | SH1–SH3 |
+| Answer 1: one shared spatial representation for movement, projectiles, perception and spatial queries | 3.6 | SH2 |
+| Answer 1: each interaction system applies its own rules from object properties and Pokémon capabilities | 3.1 (the kind flags, materials, states) | SH2, later steps |
+| Answer 1: independent object identity; future changes to geometry, position and state | 5 | SH4 |
+| Answer 1: procedural generation and reusable assets | 3.5 | SH1 |
+| Answer 1: determinism and acceptable performance | 3.3, 9 | SH1–SH4 |
+| Answer 1: independent of biome, art style and object category | 3.5 | SH1 |
+| Answer 3: size-dependent traversal as a universal rule; main routes for every size; no squeezing mechanic | 6.3 | SH2, SH3 |
+| Answer 5: the camera closer where geometry blocks it; clearance on primary routes and combat areas | 6.4 | SH3 |
+| Answer 6: water and other volumes as a reusable volume representation | 3.7 (room kept) | the water step |
+| G1: the spatial capabilities and gameplay behaviour; the test ground | 3, 6, 11 | SH2, SH3 |
+| G2: identity, lifecycle, position, orientation, shape, state, removal; in sync; deterministic | 5 | SH4 |
+| G2: categories (terrain, static decoration, interactive) as optimisation | 5.2 | SH4 |
+| G3: no universal tolerance; by scale, size, function, cost; exact mesh where needed | 3.4, 4 | SH1, SH2 |
+| G5, G7: SH1 outside PC's code; integration after PC is merged and validated; switches apart and together | 7, 12 | SH1, SH2 |
+| G6: milestone walks; the test ground stays playable | 11, 13 | SH2–SH4 |
+| G8: separate, coordinated art plan | docs/POOL_BASIN.md (unchanged) | EA2 |
+| Refinement: collider by complexity, need and measured fit; rotation never forces a more complex one | 3.2, 3.3 | SH1, SH2 |
+| Refinement: provisional performance targets, set by benchmarks | 9 | SH0, SH2–SH4 |
+| Refinement: composition into larger formations | 3.5 | SH1 |
+| Refinement: movable, destructible and transformable objects later, without building those mechanics now | 5 | SH4 |
+
+No requirement is out of reach within the targets (section 9). One provisional target moves: the run-time change
+target, with its measurement (section 9.3).
+
+## 3. The authoritative representation
+
+### 3.1 The shape object
+
+The space IR (src/world/ir.ts) gains one vocabulary item, the shape object. It replaces G0b's spike `IRShape` and
+generalises today's `IRPiece` and `IRBlock` (they stay as they are; SH2 may express them as shape objects later, with no
+fingerprint move).
+
+```ts
+// src/world/ir.ts
+interface IRObject {
+  id: string;                       // stable: the object's identity for its whole life (hashed)
+  space: SpaceId;                   // the space whose floor its heights start from
+  category: 'terrain' | 'static' | 'interactive';   // an optimisation hint only (5.2)
+  at: [Lat, Lat];                   // its plan origin on the lattice
+  yaw: number;                      // radians; any value; corners by detmath (3.3)
+  shape: ShapeSource;               // where its parts come from (3.5)
+  kind: 'solid' | 'foliage' | 'grate';   // Q15.4's flags: what it stops
+  roles: { top: MaterialRole; side: MaterialRole; under?: MaterialRole };
+  walk?: boolean;                   // its up-facing faces within the walk slope are navmesh
+  states?: Record<string, ShapeSource | null>;    // later steps (Q10f, Q21): a part list per state; null: gone
+  builder?: string;                 // presentation; never hashed (G1b answer 3)
+}
+type ShapeSource =
+  | { gen: GeneratorId; params: Record<string, number>; seed: number }   // a generator writes the parts (3.5)
+  | { parts: Part[] };                                                      // parts given directly (the test ground)
+// a part, in the object's own frame: lattice cells, heights above its space's floor
+type Part =
+  | { form: 'box'; min: [Lat, Lat, Lat]; max: [Lat, Lat, Lat]; yaw?: number }   // yaw: a turned box (3.3)
+  | { form: 'convex'; pts: [Lat, Lat, Lat][] }                                   // the exact integer hull (G0b)
+  | { form: 'mesh'; pts: [Lat, Lat, Lat][]; tris: number[] };                    // closed, outward (3.4)
+```
+
+The object's world placement is a pose: its plan origin on the lattice and its yaw. Its parts are exact in its own frame
+(integers). The pose is applied at `emit` with detmath, so the world coordinates are the same in every engine (D2), as
+G1a's yawed placement already is (src/world/gen/build.ts reads `dcos`/`dsin`).
+
+### 3.2 The form ladder: which collider a part gets
+
+Four forms, from the cheapest. A part takes the lowest form that keeps its gameplay function within its fit tolerance
+(section 4). The generator chooses it, never the author by hand, and the validator measures it.
+
+| Form | Rapier collider | Choose it when | Per-query cost (Rapier, µs: ray, ball cast, cylinder cast) |
+|---|---|---|---|
+| axis box | cuboid | the part is a box at a quarter turn | 0.646, 2.253, 2.348 |
+| turned box | cuboid with a rotation | the part is a box at any other yaw | 0.722, 3.028, 3.360 |
+| convex part | convex hull | the shape is convex, or a few convex parts keep its function | 1.052–1.258, 3.188–3.906, 3.441–3.790 (8–26 points) |
+| exact mesh | closed trimesh (`FIX_INTERNAL_EDGES`) | convex parts cannot keep a relationship the function needs (3.4) | 0.650, 15.694, 17.028 (the 16-point rock) |
+
+(Costs: G0b's `scripts/g0b/shapecost.ts`, one obstacle; docs/NATURAL_ENVIRONMENTS.md part 6 "Collision cost".)
+
+The criteria, in order:
+1. **Geometric complexity.** A box is a box at any yaw. A convex shape is one convex part. A non-convex shape is a list
+   of convex parts (a root system, a rock cluster, an arch) unless rule 3 applies.
+2. **Gameplay need.** A part's form must keep every relationship its function needs: a walkable top within the stand-on
+   tolerance, an opening within the pass tolerance of every class that must pass, a cover top within the cover
+   tolerance (section 4).
+3. **Measured fit.** When the convex parts needed to meet rule 2 exceed the part budget (8 parts an object, 32 points a
+   part; G0b part 8), or a measured relationship still fails (an opening whose convex parts leave a seam the controller
+   meets), the object may use one exact mesh. The exact-mesh budget is in 3.4.
+
+### 3.3 Turned boxes
+
+D32 removed G0b's "anything turned is a hull". A turned box stays a cuboid.
+
+**Determinism without lattice corners.** A turned box's record is its own-frame box (lattice integers) and the object's
+pose (a lattice origin and a yaw). The hash reads the model's collider record as today: `centre`, `half` and `yaw` as
+f64 (src/world/hash.ts already hashes `BoxCollider.yaw`). Every reader that needs corners computes them with detmath
+(src/core/detmath.ts `dcos`, `dsin`), the one cross-engine source of sines; no reader calls `Math.cos`. The physics
+build sets the cuboid's rotation to the quaternion of half the yaw, from detmath. Rapier's deterministic build then
+gives the same answers in every engine (D2). The corners are irrational, so nothing may assume they lie on the lattice:
+- `emit`'s floor cut subtracts rectangles only (R13). It skips turned boxes. The navmesh's inside rule (G0b's
+  cross-section marking) covers them instead, as it covers hulls.
+- The controller's 64-bit path (ROADMAP F70) reads a turned box through its twelve triangles in 64-bit, the path hulls
+  and meshes use. Its f64 axis bounds (`meta.lo`, `meta.hi`) stay for axis boxes only.
+
+**The roll fix (F202).** The controller's step-up (the roll, src/physics/controller.ts `roll`) leaves out of its carry
+only the axis boxes whose top lies within the step. Any other solid stops the carry at its face, so no body steps onto a
+turned box, a convex part or a mesh, however low. G0b saw it as a Tiny that "rolled 0.30 m up" a 0.70 m block. The
+spike gives every solid part a top (its highest vertex) and leaves out of the carry every part whose top lies within the
+step. Measured (`npx tsx scripts/sh0/stack.ts`, docs/sh0/stack.txt):
+
+| Body | Onto an axis 0.45 m step | Onto a turned 0.45 m step, before the fix | After the fix | Into a turned 1.20 m box |
+|---|---|---|---|---|
+| Tiny (r 0.30) | top, feet 0.450000 m | stopped at the face, feet 0.143 m | top, feet 0.450000 m | stopped, feet 0.000 m |
+| Medium (r 0.46) | top, 0.450000 m | stopped, 0.000 m | top, 0.450000 m | stopped, 0.000 m |
+| Extra Large (r 0.88) | top, 0.450000 m | stopped, 0.000 m | top, 0.450000 m | stopped, 0.002 m |
+
+The fix keeps terrain out (terrain is not a solid part), so it changes nothing on shipped maps: every replay scenario
+printed "as recorded" with it (16 of 16, `npx tsx scripts/checksum.ts all`). SH2 builds it in `src/physics/`, after PC
+merges (D32 item 5).
+
+### 3.4 Exact meshes
+
+D32 allows exact mesh collision "where simplified geometry cannot preserve important spatial relationships".
+
+**When.** Only by rule 3 of 3.2: the generator records why (the relationship and the failed convex alternative), and the
+validator's class C report lists every exact mesh with its reason.
+
+**The inside.** Recast fills no solid, so navigation must mark a solid's inside as not walkable (R13, F166). G0b marks a
+convex solid by its horizontal cross-sections; a non-convex mesh has non-convex sections. The spike marks a closed mesh
+column by column instead: a vertical line at each navmesh cell meets the mesh an even number of times, and each (enter,
+leave) pair is an inside run; a span whose floor lies in a run is not walkable, except the top surface itself. Runs that
+repeat along a row merge into one mark. Measured on the stack yard's one-piece arch (a U profile 8 m wide, legs 1.5 m,
+clear 5.0 × 2.8 m, top at 3.6 m; docs/sh0/stack.txt):
+
+| Probe | Narrow | Large | XL |
+|---|---|---|---|
+| under the arch, floor | walkable | walkable | walkable |
+| on top | walkable | walkable | walkable |
+| inside a leg, floor | not walkable | not walkable | not walkable |
+| on top, over a leg | walkable | walkable | — (eroded at the edge) |
+
+The same arch as three convex parts gives the same answers.
+
+**Cost and budget.** A closed mesh costs 4–5 times a convex part per body sweep and triples the resolver's p95 at 212
+meshes (G0b). Navigation cost with the column marking: section 9.2. The budget: at most 4 exact meshes per map, at most
+256 triangles each, and none on a required route's walkable surface unless its fit report passes. Class C enforces it.
+
+### 3.5 Composition and generators
+
+A **generator** is a pure function `(params, seed) → Part[]` in a registry (src/world/shapes/, new in SH1). It knows
+geometry, never a biome, an art style or an object category. The first set, from the test ground's needs and G0b's yard:
+
+| Generator | Writes | Used for |
+|---|---|---|
+| `box` | one axis or turned box | blocks, steps, slabs, ruins |
+| `wedge` | one convex part | ramps, slopes, terrace edges |
+| `rock` | one convex part of 10–30 points on rings, seeded | boulders, stepping stones, scree |
+| `slab` | one convex part, a thick plate with a seeded outline | overhangs, shelves, lintels, bridges |
+| `chain` | convex parts along a centreline (a curve of lattice points) with a profile | roots, root arches, logs, tunnel shells |
+| `cluster` | several generators' parts, placed by a seeded pattern inside a footprint | rock clusters, root systems |
+| `terrace` | convex parts for plateaus with irregular edges, steps and ramps between | terraces, worn stairs |
+
+A **formation** is a generator whose output is other generators' parts (`cluster`, `terrace`, a root system that is a
+`chain` with branches). Formations nest. Every output is lattice parts in the object's frame, so a formation is
+deterministic by construction: integers in, integers out, seeds from the `cover` stream (Q19.2). Category and art never
+enter a generator: a `rock` part list is the same whether the map's biome is a meadow or a cave, and EA2d draws it.
+
+The **one shape source** rule (docs/POOL_BASIN.md "Shared rules"): the drawn form starts from the same parts. Art adds
+detail inside the fit envelope only (section 4.3).
+
+### 3.6 Who reads it
+
+| Reader | What it reads | What changes from today |
+|---|---|---|
+| Physics (src/physics/world.ts) | one collider per part: cuboid, rotated cuboid, convex hull or closed trimesh; the kind flags | yawed cuboids built (today refused); hulls; closed meshes |
+| The controller (src/physics/controller.ts) | 64-bit triangles for every non-axis solid; each solid part's top | the roll reads any solid's top (F202) |
+| Navigation (src/nav/build.ts) | the parts as solids; the walkable faces as navInput; the inside rule (cross-sections for convex parts and turned boxes, column runs for meshes) | the inside rule (new); per-object tile invalidation (5) |
+| Sight and shots (src/world/sight.ts through physics) | the colliders, `blocksShots`, `blocksSight` | nothing: the same Rapier queries |
+| The camera (src/render/rigworld.ts) | the lens probe casts against the colliders; `PropIndex` for the roles the lens passes | `PropIndex` reads parts, not boxes only (F165); its turned boxes already work |
+| The renderer (src/render/world3d/) | the builders draw from the part list; `cutBetween` cuts between any two convex point sets | builders per form; an object node per interactive object (5.2) |
+| The hash (src/world/hash.ts) | the objects (id, category, pose) and their colliders | objects added; hulls and meshes hashed as positions and indices |
+| The sim | object ids in events; the kind and material per collider | the run-time change command (5) |
+
+### 3.7 Room kept for later steps
+
+- **Volumes (D31 item 6).** A volume is a list of convex prisms (a convex plan polygon between two heights: a convex part
+  extruded), with a rule. Liquids keep one flat level; the bed is the terrain or parts under it. The water step designs
+  it on the same `Part` type; SH0 reserves `IRObject.kind` values `volume:liquid`, `volume:screen` and the rest for it
+  and changes nothing now.
+- **States (Q10f, Q21).** `IRObject.states` holds a part list per state. SH4's "change shape" uses the same path as a
+  state change.
+- **Fit, cover and access reports.** The map checker's reports (D31 items 2 and 3) read the fit measure of section 4
+  and the judges of C4. Nothing here closes them off.
+
+## 4. Collision fidelity: the fit measure
+
+D32 item 3: no universal tolerance; tolerances by object scale, Pokémon size, gameplay function and cost.
+
+### 4.1 What is measured
+
+The drawn shape and the colliders are compared at sample points, per gameplay function. Each function has its own
+sample set, its own signed distance and its own tolerance. Positive means the collider stands outside the drawn shape
+(invisible obstruction); negative means the drawn shape stands outside the collider (visible mass that stops nothing).
+
+| Function | Where it samples | The distance | Why the sign matters |
+|---|---|---|---|
+| stand on | walkable faces, on a 0.1 m grid | vertical: collider top minus drawn top | + floats a body over the drawing; − sinks it in |
+| walk against | the faces bodies touch, from the floor to the tallest class that reaches them, every 0.1 m of height | horizontal, along the face normal | + an invisible wall; − a body clips into the drawing |
+| take cover | faces in combat spaces, at the heights of every class's body and eye | horizontal | + a shot stops in visible air; − a shot passes through visible rock |
+| shoot past | edges of openings and silhouettes, from the combat heights | the first-hit distance of a ray, drawn against collider (Q15.8 phantom cover) | as take cover |
+| see past | body sample points of each class behind the object | the share of points whose answer (seen or hidden) differs between drawn and collider (Q15.8 phantom concealment) | either way misleads |
+
+### 4.2 The tolerance of one object
+
+An object's tolerance per function is the smallest of three terms:
+1. **By Pokémon size:** a share of the smallest body that meets the object. `stand on`: 5 % of the smallest standing
+   body's height. `walk against`: 10 % of the smallest footprint radius that reaches the face. `take cover`: the cover
+   keep-away (0.10 m, Q15.5) less the class's eye-to-top margin. `see past`: at most 5 % of a body's sample points.
+2. **By object scale:** 2 % of the object's largest dimension, so a 0.5 m stone is held tighter than a 6 m cliff.
+3. **A ceiling per function:** `stand on` 0.03 m, `walk against` 0.05 m, `take cover` and `shoot past` 0.05 m. Today's
+   envelope ceiling (Q15.7(b), 0.10 m) stays the hard cap for every function.
+
+And one floor: no tolerance is below the lattice (0.05 m) for a part on the lattice, or below 0.005 m for a turned or
+posed part.
+
+The numbers are tunables in `src/rules/shapes.ts` (new in SH1), never in a test (D22). SH1's tests pin the measure on
+known shapes (a box against itself measures 0; a box drawn 0.06 m larger reads −0.06 m on `walk against`), not the
+tunables. Example: a 1.6 m boulder that a Tiny (r 0.30, height 0.6) can reach has `walk against` = min(0.10 × 0.30,
+0.02 × 1.6, 0.05) = 0.03 m; a 6 m cliff that only the XL class meets has min(0.10 × 0.88, 0.12, 0.05) = 0.05 m.
+
+### 4.3 Decoration that would snag
+
+Decoration is excluded from collision by rule, not by hand:
+- The art (EA2d) adds detail only inside the object's fit envelope: the colliders grown and shrunk by the object's own
+  tolerances (4.2). Detail outside the grown envelope fails the phantom-cover lint.
+- A drawn protrusion that a body meets and that stands outside the envelope must become a part (it then collides) or
+  shrink. The generator decides, by the measure, not the artist.
+- Small parts that would snag: a part lower than the step's rest (0.05 m) above the walkable face it stands on, or
+  thinner in plan than 0.10 m, is dropped from the collider list and kept as drawn detail only, when it lies inside the
+  envelope of the part it sits on. Class C reports the dropped parts.
+
+### 4.4 Who runs it
+
+SH1 builds the measure as a pure function over a model and a drawn mesh (or, before EA2d, the parts' own faces with the
+art's offsets). SH2 runs it on the test ground's objects and reports per object and function. The map checker's later
+step makes it a class F gate.
+
+## 5. Object identity and run-time change
+
+### 5.1 The object record and its lifecycle
+
+The WorldModel gains `objects: WorldObject[]`, sorted by id, and each collider gains `object?: ObjectId`.
+
+```ts
+interface WorldObject {
+  id: ObjectId;                         // the IR object's id
+  category: 'terrain' | 'static' | 'interactive';
+  pose: { x: number; z: number; y: number; yaw: number };   // as emitted (metres, detmath)
+  colliders: [number, number];          // its run of colliders: first index and count
+  navTiles: [number, number][];         // the navmesh tiles its colliders touch (I3's tiling), sorted
+  state: number;                        // 0: the base state
+}
+```
+
+The model is the map at its start: the hash reads objects with the rest. The **run-time state** lives in the sim
+(`ctx.objects`, new in SH4): per object its pose, its state, whether it exists, and a revision counter. The sim's own
+snapshot and replay checkpoints hash it, so a scenario with changes reproduces exactly.
+
+The lifecycle: **created** at map build (from the IR) or by the sim (later: a spawned feature); **changed** (pose,
+shape, state); **removed** (its colliders gone, its id kept as removed, never reused within a run).
+
+### 5.2 Categories
+
+Categories choose optimisations. They never decide what an object may do: any object may move, turn, change shape or
+state, or be removed.
+
+| Category | Optimised for | When it changes anyway |
+|---|---|---|
+| terrain | the height grid: one trimesh per patch, merged render chunks, never in the object queue | a later deform step rebuilds its patch's tiles; not in SH4 |
+| static | merged into the render chunks; colliders built once; no per-object render node | its chunk is rebuilt, and it becomes interactive from then on (promoted, never demoted within a run) |
+| interactive | its own render node and collider run; its tiles precomputed per state | the normal path |
+
+### 5.3 One change, step by step
+
+A change is a sim command `objectChange(id, change)` applied at a tick boundary, in id order when several land on one
+tick. Inside the tick:
+1. **The parts.** The object's parts for the new pose, shape or state come from its shape source, as at build: integers
+   in its own frame, the pose by detmath. Its colliders are re-emitted with the same order and count rules as `emit`
+   (an object never changes its collider count within a state; a removal empties its run).
+2. **Physics.** The physics world replaces the object's colliders: remove, create, refresh the broad phase. Measured
+   0.10–0.20 ms per collider (median; 0.59 ms worst) on the rockfield and the range (docs/sh0/change-*.txt).
+3. **Sight and shots.** Nothing more: they query the same Rapier world.
+4. **Navigation.** The union of the object's old and new tiles is queued (5.4).
+5. **Events.** The sim emits `objectChanged { id, revision }`. The renderer rebuilds that object's node from its parts;
+   the camera's `PropIndex` re-indexes the object's cells. Neither feeds back into the sim.
+
+### 5.4 Navigation's tile queue
+
+Measured (`npx tsx scripts/sh0/change.ts <map>`; docs/sh0/change-rockfield.txt, change-range.txt):
+
+| Map | One object's change | Tiles touched | Navmesh rebuild, 3 groups (median, max) |
+|---|---|---|---|
+| rockfield (212 hulls) | a rock inside a tile, moved 1.5 m / turned 30° / reshaped ×0.7 / removed | 1 | 8.7–10.4 ms, max 19.0 ms |
+| rockfield | a rock on a tile corner | 4 | 19.5–20.9 ms, max 22.1 ms |
+| range | a 1.45 m cover rock | 2 | 9.5–10.8 ms, max 14.3 ms |
+| rockfield | the whole map | 100 | 428 ms |
+
+`NavWorld.replace` rebuilds the whole triangle soup each call (1.1–2.1 ms) and then only the touched tiles. One tile
+costs about 5–10 ms for the three width groups, so a change on a tile corner (4 tiles) costs about 21 ms in one go:
+over one frame (16.7 ms) and ten times the crowd's tick gate (2 ms p95).
+
+The design: **a deterministic tile queue.** Changed tiles enter a queue in tile-index order. Each tick rebuilds at most
+one tile (all groups), so a change is fully in the navmesh after 1–4 ticks (17–67 ms). The count is in ticks, never
+milliseconds, so every engine applies the same tiles on the same tick. While a tile waits, its old navmesh stays and
+the physics already stops bodies at the new shape: an enemy that routes into a moved rock slides along it for at most
+4 ticks. SH4 measures the tick cost of the queue against the perf gate (p99 3 ms); if one tile per tick breaks p99, the
+tested alternatives are, in order: 6.4 m tiles for the shape maps only (a per-map navigation setting, so no shipped
+replay moves: measured 2.9–3.3 ms a tile and 11–13 ms for a corner change, but a whole-map build 37 % slower, 585
+against 428 ms; docs/sh0/change-rockfield-tile64.txt), then one group per tick (three ticks a tile).
+
+The existing obstacle path (`addObstacle` and `update`, I3) costs 5.4–7.7 ms a tile (median). It stays for short-lived
+blockers (a body, a spell wall); a shape object uses the tile queue, because its inside and its walkable top need the
+real rebuild.
+
+## 6. Stacked surfaces and spaces
+
+### 6.1 Navigation
+
+The navmesh holds several walkable layers over one ground point already (Recast's heightfield). Two conditions make it
+work for the shape system, both measured on the stack yard (`npx tsx scripts/sh0/stack.ts`, docs/sh0/stack.txt; a 40 m
+yard with an arch as one exact mesh, the same arch as three convex parts, ramps to both tops, and turned boxes):
+- **The inside rule** (R13, 3.4): without it the floor under a solid part is walkable to a body shorter than the part.
+  With it, nothing inside a leg is walkable, every group walks under both arches, and every group walks on both tops.
+- **Routes on both levels:** from the spawn, every width group reaches the ground under each arch and its top. Route
+  lengths (m), narrow / large / XL: under the mesh arch 25.7 / 25.7 / 25.7, its top 26.3 / 26.2 / 27.6; under the parts
+  arch 34.3 / 34.5 / 35.7, its top 40.6 / 40.9 / 38.6.
+
+One limit to watch (SH3): `NavGraph.locate` reads a polygon's height from its own vertices (no detail mesh) and picks
+the floor nearest the feet within the layer tolerance. Two layers closer than a polygon's slope error could swap. On the
+stack yard the layers are 3.6 m apart and nothing swapped; SH3's test ground must include an upper route no more than
+2.0 m over a lower one and check `locate` on both.
+
+### 6.2 Spaces
+
+Spaces stay the IR's description of a map's places (WORLDGEN3D Q2, Q5.3): a polygon footprint, a floor and a ceiling,
+stacked by interval. Physics and navigation never read them. The camera's clearance and the class A reach per layer
+read them. The solid between two stacked spaces may be any parts (G0b amendment 3): the minimum solid is measured point
+by point through the parts.
+
+### 6.3 Size-dependent passage (D31 answer 3)
+
+One rule for every gap, tunnel, hollow and overhang: a body passes where its own capsule fits, and navigation routes a
+group only where every class of the group fits (C4's fit agreement). No squeezing mechanic. G0b's judges measured 0 of
+198 gaps where navigation routed a group through a gap one of its classes could not pass. The test ground's gates
+(SH2, SH3) run the judges on its openings.
+
+### 6.4 The camera under ceilings (D31 answer 5)
+
+The lens probe already casts against the colliders, so parts stop it as boxes do. Two changes: `PropIndex` reads parts
+(F165), and the camera's clearance report per enclosed space (G0b's probe: the share of poses where the follow distance
+fits, per class) runs on the test ground. Camera behaviour itself (closer when blocked, smooth in and out) is the
+camera's existing pull-in (docs/CAMERA.md); SH3 measures it in the tunnel and under the arch and reports, and only an
+owner's walk judges it.
+
+## 7. Compatibility with PC
+
+Read from PC's worktree (`../poke-watch-pc`, uncommitted on `feat/pc-body-collision` at 2026-12-03; its row reads
+"ready to play" there). Not edited.
+
+| Shared contract | PC's side | The shape system's side |
+|---|---|---|
+| Body volumes | an upright cylinder per Pokémon from `rules.size` (`partnerRadius`, `partnerHeight`, enemy equivalents); never derived in the sim | the same bodies: the controller's capsule and the fit measure's classes read `rules.size` |
+| Contact queries | Pokémon against Pokémon in the sim (`firstContact`, src/sim/contacts.ts): a swept circle against standing circles, on a grid; no Rapier | the world's colliders only, through physics; no actor in Rapier (owner O2) |
+| Movement resolution | every clipped or shoved move goes through the world mover (`moveBodyBy`, src/sim/locomotion.ts → `W.mover.move` → the controller) | the controller resolves bodies against parts; F202 changes its step-up only |
+
+So a shove carries a body through the shape system's geometry as any move does, and the shape system needs no PC
+change. What SH2 must re-check once PC merges:
+1. `moveBodyBy`'s call into the mover passes `stepUp`: a shoved body must step onto a low turned box or part as a
+   walking body does (F202).
+2. A shove into a part's overhang: the controller's ceiling cut stops it, as under a deck.
+3. PC's crowd cost (F199) and the shape system's cost on the same map, together: the crowd at 500 with both switches on.
+4. PC's soft spacing in narrow passages (its exceptions table) in the test ground's gaps and tunnel.
+5. PC changes no file in `src/physics/` (checked on 2026-12-03); if its merged form does, SH2 reads that change against
+   turned boxes and parts first.
+
+## 8. Dependencies
+
+| Need | Own code | Libraries considered | Choice |
+|---|---|---|---|
+| Convex hulls | G0b's exact integer hull (src/world/gen/hull.ts on the spike): brute force over point triples, every product under 2^53 | quickhull3d, convex-hull (floats: not exact, not engine-independent); Rapier's own `convexHull` (builds from our points already) | own code: exact and small (97 lines); a part has at most 32 points |
+| Convex decomposition | none needed: generators write convex parts; non-convex needs go to one exact mesh | V-HACD and CoACD (wasm builds, megabytes, float, slow; built for arbitrary meshes we do not have) | none |
+| Mesh simplification | none needed for collision: parts are already the simple form | meshoptimizer (render LOD; EA2's concern if ever) | none for SH |
+| Inside marking | the column runs (3.4), about 60 lines over Recast's existing `markBoxArea` | Recast's own convex marking (used for convex parts) | own code |
+
+No new dependency. Nothing to download.
+
+## 9. Benchmarks
+
+### 9.1 The crowd
+
+`PERF_RULES='{"world":{"source":"mesh","map":"<map>"}}' npx tsx scripts/perf-sim.ts 500 --repeat 3 --physics rapier
+--nav navmesh` (the crowd of scripts/lib/crowd.ts at 500, both flags on, min of 3), via `sh scripts/sh0/crowd.sh`:
+
+| Map (212 rocks on 128 m unless named) | Tick p95 | Against boxes | Tick p99 | Physics' share | Resolver per partner move, p95 | Gate (2 / 3 ms) |
+|---|---|---|---|---|---|---|
+| rockfield-box (axis bounding boxes) | 1.280 ms | — | 1.516 ms | 33.2 % | 35.5 µs | pass |
+| rockfield-tbox (turned boxes) | 1.339 ms | +4.6 % | 1.584 ms | 32.6 % | 34.9 µs | pass |
+| rockfield (convex parts) | 1.325 ms | +3.5 % | 1.567 ms | 33.1 % | 37.2 µs | pass |
+| rockfield-mesh (closed meshes) | 1.374 ms | +7.3 % | 1.611 ms | 33.9 % | 126.0 µs | pass |
+| range (as shipped) | 1.243 ms | (reference) | 1.501 ms | 39.7 % | 43.9 µs | pass |
+
+Raw: docs/sh0/crowd-<map>.txt. G0b measured rockfield-box at 1.223 ms and the hulls at 1.274 ms (+4 %); the same order.
+Turned boxes cost about what convex parts do in a crowd, though one turned box is 2–31 % cheaper per query than its
+hull: the crowd's cost is dominated by moves that meet nothing. Closed meshes keep their 3.4 × resolver p95.
+
+### 9.2 Build time and memory
+
+`npx tsx scripts/g0b/budget.ts <map>` (one map per process):
+
+| Map | Rapier build, memory | Navmesh build (3 groups, median of 3) | Against boxes | Render triangles | Model |
+|---|---|---|---|---|---|
+| rockfield-box | 29.3 ms, +0.19 MB | 323 ms | — | 3,634 | 144 KB |
+| rockfield-tbox | 31.2 ms, +0.19 MB | 399 ms | 1.24 × | 2,568 | 65 KB |
+| rockfield (convex parts) | 35.9 ms, +1.13 MB | 435 ms | 1.35 × | 7,226 | 278 KB |
+| rockfield-mesh (column runs) | 41.7 ms, +1.19 MB | 603 ms | 1.87 × | 7,226 | 278 KB |
+| stackyard | 31.0 ms, +0.06 MB | 47 ms | — | 130 | 6 KB |
+| range (as shipped) | 33.5 ms, +0.31 MB | 327 ms | — | 2,864 | 158 KB |
+
+Raw: docs/sh0/budget.txt (each Rapier build includes Rapier's start-up in a fresh process, about 25 ms). The column-run
+marking costs about 0.8 ms of navmesh build per mesh more than a convex part's sections ((603 − 435) / 212); at the
+exact-mesh budget (4 a map) that is about 3 ms a map.
+
+**The renderer** (`node tools/g0b-yard.mjs <build>/index.html <out> --map <map> --species charmander overview`, made
+headless with `channel: 'chromium'` on the spike; WebGPU, 1280 × 720, one Pokémon, no crowd; docs/sh0/frames.txt):
+the rockfield as convex parts draws 36,344 world triangles in 29 calls, CPU frame p95 2.0 ms; as turned boxes 31,686
+triangles, p95 2.4 ms. The GPU timer reads nothing in headless mode, so the GPU cost is not measured here. The
+rockfield-box and stack-yard maps stop with "builders: no builder for shape": the renderer's builders key on piece ids
+and have none for the spike's box and mesh shape pieces. That is SH2's builder work (scope 7), not a fault of the
+design.
+
+### 9.3 The targets
+
+| Target (provisional, SH0 brief) | Measured | Verdict |
+|---|---|---|
+| tick p95 at most 10 % above boxes | turned boxes +4.6 %, convex parts +3.5 %, closed meshes +7.3 % (212 of each) | **holds** for every form |
+| navmesh build at most 1.5 × boxes | turned boxes 1.24 ×, convex parts 1.35 ×; 212 closed meshes 1.87 × | **holds** for every map within the exact-mesh budget (4 meshes add about 3 ms); a map of meshes only would not, which the budget forbids |
+| one object change rebuilds only the tiles it touches, within one frame | physics 0.1–0.6 ms on the change's tick; navigation 1–4 tiles at 5–10 ms each (a corner change 21 ms in one go) | **moves**: physics, sight and shots on the change's tick; navigation from a deterministic queue, one tile per tick, complete within 4 ticks; each tick's added cost under one frame (16.7 ms) and judged by SH4 against the crowd gate's p99 |
+| (new) the renderer's frame cost | CPU frame p95 2.0–2.4 ms with 31–36 k world triangles (headless, no crowd); no GPU timer headless; G0b's headed yard read 0.71–1.09 ms GPU p95 | no target set yet: SH2 measures the test ground with the range's crowd against the 4.0 ms GPU budget (I2a), with a GPU timer that works headless or the owner's headed run on request |
+
+## 10. The contract change
+
+All in SH2 (the first task allowed into shared code, after PC):
+
+1. **src/world/model.ts:** `HullCollider` (positions, indices) joins `Collider`; `TrimeshCollider` gains `closed?: true`
+   (an exact solid mesh, its inside marked); `BoxCollider.yaw` becomes honoured (its comment changes; physics stops
+   refusing it); `Collider.object?: ObjectId`; `WorldModel.objects: WorldObject[]`. `MODEL_VERSION` 3 → 4.
+2. **src/world/ir.ts:** `IRObject` and the `Part` forms (3.1); `SpaceIR.objects`. Additive: the range has none.
+3. **src/world/hash.ts:** hulls as positions and indices (as trimeshes), the `closed` flag, the object id per collider,
+   and the objects (id, category, pose, collider run, tiles, state) after the breakables.
+4. **`WORLD_VERSION` stays 2:** the IR's vocabulary widens but no accepted map changes (G1a answer 6).
+5. **The goldens:** `range` and `range-slice` move once, at the `MODEL_VERSION` bump, because the version is the first
+   value hashed. Planned, re-recorded once with a `gameplayHash:` reason line (scripts/hashrule.ts). Every other
+   fingerprint holds.
+6. **The replays:** all print "as recorded". The spike ran every new reader path (hulls, turned boxes, meshes, the
+   inside rule, the roll fix) with the shipped maps: 16 of 16 as recorded.
+7. **Tests whose assertions change** (structural follows the new shape; behavioural stays; docs/PROCESS.md "Tests"):
+   tests/worldmodel.test.ts's "version 3" (becomes 4); tests/fixtures/worldhashes.json (re-recorded at the bump);
+   tests/presentation.test.ts's chunk-ownership test (parts join boxes and ramps). No test asserts physics' refusal of
+   a yawed box (checked: no test names it). All other changes are additive.
+
+## 11. The test ground
+
+One map, `shapeground`, opened by a dev page parameter (`?mesh=shapeground`, as `?mesh=range`), under the shape switch
+(section 12). It is authored as space IR through the generator's pipeline (`build`, `emit`, `validate`), so a
+procedural map can write the same objects. The range does not change. Today's plain look (the G1c look as shipped).
+Modelled on docs/reference/range-concept pictures 01, 02, 06 and 07.
+
+About 48 × 40 m, in two halves joined at the spawn:
+
+**SH2's half, one level (walk 1), the west:**
+- **The boulder:** a faceted `rock` 2.2 m high, 3.5 × 3.0 m, its top flattened enough to stand on (a walkable face
+  under 38°), reached by a low `rock` step (0.45 m) and a jump; a second, turned boulder 1.45 m high as cover.
+- **The overhang:** a leaning `slab` whose top overhangs walkable ground by 1.6 m at 2.4 m clear, against a `rock`
+  base: cover from above and from one side.
+- **The terraces:** three `terrace` levels (0, 1.2 and 2.4 m) with irregular edges, joined by a 25° slope and a worn
+  stair; one 0.70 m ledge (a wall to every walker; a jump) and one 0.45 m ledge (a step).
+- **The drop:** the top terrace ends in a 3.6 m drop to the floor, open (no rail).
+- **Targets:** two range dummies (one behind the boulder, one under the overhang) and one strafing walker on the
+  terraces; walkers of each width group route around and over the shapes.
+
+**SH3's half, over and under (walk 2), the east:**
+- **The root arch:** a `chain` root rising from the ground, arching 3.0 m clear over a path and back down; its top a
+  walkable 1.6 m wide crest reached from a terrace; room under it for every class.
+- **The hollow:** a short tunnel (a `chain` shell, 6 m long, 1.4 m wide, 1.6 m clear): Tiny to Medium pass, Large and XL
+  go round.
+- **Upper and lower routes that overlap:** a root bridge 2.0 m over a lower path (the case of 6.1), each end on its own
+  terrace.
+- **Targets:** a dummy on the bridge and one under it; enemies that choose either route.
+
+**The validation set** (D32 "representative Pokémon of different sizes and supported movement capabilities"): one hero
+per size class from the hero pick, G0b's trainer set: Pichu (Tiny), Totodile (Small), Croconaw (Medium), Tauros
+(Large), Feraligatr (Extra Large); and by movement: jump and dash for all, the ledge rule D30 per Pokémon, and every
+traversal kind the hero pick has (src/rules/traversal.ts: glide, fly, levitate), one hero each, which SH2 names from
+the table (Charizard, Butterfree and Mewtwo are the candidates). The walkers and the watch use the size classes; the owner's walk uses the heroes.
+
+## 12. The switches
+
+- **The shape switch:** `rules.world.shapes`, off by default, and the dev URL parameter `?shapes=1`. Off: a map with
+  shape objects other than axis boxes refuses to load (the test ground cannot open), and SH4's change command is inert.
+  On: the test ground opens and objects may change. The readers' new paths (hulls, turned boxes, meshes, the inside
+  rule, F202) carry no switch of their own: they act only where parts exist, and no shipped map has parts, so the
+  replays stay as recorded either way (measured).
+- **PC's switch:** `rules.collision.actors` (PC's), independent.
+- **Together:** the four combinations all load. PC on with the shape switch off is PC as merged. The shape switch on
+  with PC off is the test ground with Pokémon passing through each other. Both on is the case SH2 re-checks (section
+  7). Neither is on by default without the owner's approval after play (D32 item 7).
+
+## 13. The briefs
+
+Refined from this design, each with a new "Written" line: docs/tasks/SH1.md (the pure library: forms, the hull,
+generators, composition, the fit measure, in new files under src/world/shapes/ and src/rules/shapes.ts), SH2.md (PC
+review, the contract change, physics, the controller fix, navigation's inside rule, the camera, the renderer, the
+west half of the test ground, the switch), SH3.md (stacked routes, the root arch, the hollow, the bridge, the camera
+report), SH4.md (identity, the change command, the tile queue, the scenario). EA2 is not contradicted: EA2d reads SH1's
+generators as its one shape source, as docs/POOL_BASIN.md says.
+
+## 14. Findings and decisions
+
+### Found, not fixed (ROADMAP)
+
+- **F202** The controller's step-up leaves only axis boxes out of its carry (src/physics/controller.ts `roll`): a body
+  never steps onto a turned box, a convex part or a closed mesh, however low. Measured and fixed on the spike (3.3);
+  SH2 builds the fix.
+- **F203** `NavWorld.replace` rebuilds the whole triangle soup on every geometry change (1.1–2.1 ms on the range and the
+  rockfield) before it rebuilds the touched tiles. SH4 replaces only the changed object's triangles.
+- **F204** `NavGraph.locate` reads a polygon's floor from its vertices and picks the nearest floor within the layer
+  tolerance; two walkable layers closer than a polygon's slope error could swap. SH3 tests an upper route 2.0 m over a
+  lower one.
+
+### Decided without asking (D10)
+
+Each can be undone without moving a recorded decision, a contract or a shipped baseline (nothing here merges code);
+each is covered by the spike's measurement; each has a measured criterion.
+1. **The turned box's determinism by detmath and the hashed pose,** not by lattice corners. Alternative: G0b's "turned
+   is a hull" (exact, but D32 forbids the forced form). Criterion: the controller's turned step equals the axis step to
+   1e-6 m (measured: 0.450000 and 0.450000).
+2. **The inside of an exact mesh by column runs.** Alternatives: horizontal sections (convex only; wrong for an arch in
+   one piece), a convex decomposition (a dependency). Criterion: the stack yard's probes (measured: inside the legs not
+   walkable, under and on top walkable, every group).
+3. **The tile queue: one tile per tick, in tile-index order.** Alternatives: the whole rebuild in the change's tick
+   (21 ms at a corner: over a frame), a worker that applies at a fixed tick (deterministic only if the sim waits for a
+   late worker; more machinery), smaller tiles for every map (moves the shipped navmesh replays). Criterion: a change
+   complete within 4 ticks; each tick's added cost measured by SH4 against the crowd gate's p99.
+4. **The tolerance formula of 4.2** (size, scale and ceiling terms; the numbers as tunables). Alternative: one tolerance
+   per archetype (Q15.7(b)), which D32 replaces. Criterion: SH1's measure reads 0 on identical shapes and the signed
+   offset on a known offset.
+5. **The exact-mesh budget** (4 a map, 256 triangles each). Alternative: none (unbounded). Criterion: class C refuses a
+   fifth mesh; the crowd's p95 on the test ground stays within the tick target.
+6. **The test ground's layout and the validation set** (section 11). Alternative: the G0b yard as is (it has no walkable
+   boulder top, no terraces, no overlapping routes). Criterion: every D32 G1 feature is present, and every class
+   reaches every feature it fits (navwalk).
+
+### For the owner
+
+No question: D31 and D32 settle every choice a player would notice in this design. What to look for comes at each walk
+(SH2, SH3, SH4).
