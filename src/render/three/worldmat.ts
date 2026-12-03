@@ -171,13 +171,15 @@ function fieldGround(c0: N, T: EnvTerms, fn: FieldNodes): N {
     const lush: N = clamp(moist.mul(0.85).add(foot.mul(0.5)).add(closed.mul(0.8)).add(brk.mul(0.35)).sub(elev).add(0.12), 0, 1);
     c = mix(c, vec3(...lin(T.grassLush)), lush.mul(T.grassField));
   }
+  if (T.wallMoss > 0 && T.mossReach > 0) {
+    // moss in patches with a sharp, ragged edge, reaching out from the foot to about `mossReach`
+    const m: N = float(1).sub(smoothstep(T.mossReach * 0.7 - 0.04, T.mossReach * 0.7 + 0.04, F.z.add(n1.mul(0.7)).add(n3.mul(0.35))));
+    c = mix(c, vec3(...lin(T.mossColour)), m.mul(0.9));
+  }
   if (T.damp > 0) {
+    // the damp darkens whatever is at the foot, moss included: a soft band (moisture has no edge)
     const d: N = float(1).sub(smoothstep(0, T.dampReach, F.z.add(n1.mul(0.25))));
     c = mix(c, c.mul(vec3(...T.dampColour)), d.mul(T.damp));
-  }
-  if (T.wallMoss > 0 && T.mossReach > 0) {
-    const m: N = float(1).sub(smoothstep(T.mossReach * 0.45, T.mossReach, F.z.add(n1.mul(0.5)).add(n3.mul(0.2))));
-    c = mix(c, vec3(...lin(T.mossColour)), m.mul(0.85));
   }
   const bankOn = T.bankWet + T.bankDry > 0, wd: N = bankOn ? F.y.add(n1.mul(T.bankRagged)).add(n2.mul(T.bankRagged * 0.6)) : null, e = 0.05;
   if (bankOn && T.bankDry > 0) {
@@ -185,11 +187,17 @@ function fieldGround(c0: N, T: EnvTerms, fn: FieldNodes): N {
     c = mix(c, vec3(...lin(T.bankSoil)).mul(float(1).add(n3.mul(0.2))), soil);
   }
   if (T.pathEdge > 0 || T.pathRagged > 0) {
-    const wv: N = vnoise(T.pathWidthWave, 14).sub(0.5).mul(2 * T.pathWidthVar);
+    // the width changes at two scales along the path, a long swell and a shorter one, leaning to wider than the path's
+    // own width (a worn path spreads where it is walked; it never thins to a thread)
+    const wv: N = vnoise(T.pathWidthWave, 14).sub(0.38).mul(2 * T.pathWidthVar * 0.7).add(vnoise(T.pathWidthWave * 0.4, 18).sub(0.38).mul(2 * T.pathWidthVar * 0.3));
     const dp: N = F.x.sub(wv).add(n1.mul(T.pathRagged)).add(n2.mul(T.pathRagged * 0.7)).add(n3.mul(T.pathRagged * 0.3));
     const soft: N = mix(float(Math.max(0.005, T.pathEdge)), float(Math.max(0.005, T.pathSoft)), smoothstep(1 - T.pathSoftShare - 0.08, 1 - T.pathSoftShare + 0.08, vnoise(6, 15)));
     const dirt: N = float(1).sub(smoothstep(float(0).sub(soft), soft, dp));
-    const dc: N = mix(vec3(...lin(T.dirtColour)), vec3(...lin(T.dirtDeep)), smoothstep(0.3, 0.75, vnoise(1.4, 16)).mul(T.dirtVar));
+    // the soil varies toward its worn colour in broad patches, with sparse small flecks of it (small-scale definition,
+    // the concept's 04 and 09, never per-pixel noise: each fleck is a threshold on a 0.35 m field, sharp-edged)
+    const worn: N = smoothstep(0.3, 0.75, vnoise(1.4, 16)).mul(T.dirtVar);
+    const fleck: N = smoothstep(0.74, 0.78, vnoise(0.35, 19)).mul(T.dirtVar * 0.8);
+    const dc: N = mix(vec3(...lin(T.dirtColour)), vec3(...lin(T.dirtDeep)), clamp(worn.add(fleck), 0, 1));
     c = mix(c, dc, dirt);
   }
   if (bankOn && T.bankWet > 0) {
@@ -205,8 +213,9 @@ function fieldWall(c0: N, T: EnvTerms, fn: FieldNodes): N {
   let c: N = c0;
   const above: N = smoothstep(-0.08, 0, fn.h);
   if (T.wallMoss > 0 && T.wallMossHeight > 0) {
-    const nm: N = vnoise(0.8, 21).sub(0.5).mul(T.wallMossHeight * 0.9);
-    const m: N = float(1).sub(smoothstep(T.wallMossHeight * 0.4, T.wallMossHeight, fn.h.sub(nm))).mul(fn.side).mul(above);
+    // a sharp, ragged top edge (moss stops, it does not fade), its height varying along the wall at two scales
+    const nm: N = vnoise(0.8, 21).sub(0.5).mul(T.wallMossHeight * 0.9).add(vnoise(0.22, 22).sub(0.5).mul(T.wallMossHeight * 0.3));
+    const m: N = float(1).sub(smoothstep(T.wallMossHeight * 0.85 - 0.025, T.wallMossHeight * 0.85 + 0.025, fn.h.sub(nm))).mul(fn.side).mul(above);
     c = mix(c, vec3(...lin(T.mossColour)), m.mul(T.wallMoss));
   }
   if (T.damp > 0) {

@@ -75,9 +75,9 @@ export const BENCH_POSES = [
  *  `kind`: `close` reads one boundary from near; `holdout` is never looked at while tuning (the sheet's method, docs/
  *  ENVIRONMENT_ART.md 7.3), and its marks are read once, on the final build */
 export const BENCH_POSES_R2 = [
-  { id: 'c-path-edge', kind: 'close', concept: '09-central-clearing', at: [5.5, 15], look: [5.5, 9.5], pitch: 25, reads: 'the path\'s edge from near: sharp, ragged, its width changing' },
-  { id: 'c-wall-foot', kind: 'close', concept: '07-root-arches', at: [-24, -1.5], look: [-24.5, -6], pitch: 22, reads: 'the wall\'s foot from near: contact, the damp band, moss on the wall\'s base, in the terrace\'s shadow' },
-  { id: 'c-bank', kind: 'close', concept: '04-pool-and-waterfall', at: [12.5, 17], look: [16.5, 15], pitch: 24, reads: 'the bank from near: grass, exposed soil, wet soil, water' },
+  { id: 'c-path-edge', kind: 'close', concept: '09-central-clearing', at: [2, 13.5], look: [6.5, 9.5], pitch: 28, reads: 'the path\'s edge from near: sharp, ragged, its width changing' },
+  { id: 'c-wall-foot', kind: 'close', concept: '07-root-arches', at: [-22, -2.5], look: [-25, -6], pitch: 6, reads: 'the wall\'s foot from near: contact, the damp band, moss on the wall\'s base, in the terrace\'s shadow' },
+  { id: 'c-bank', kind: 'close', concept: '04-pool-and-waterfall', at: [11, 17.5], look: [16.3, 15], pitch: 12, reads: 'the bank from near: grass, exposed soil, wet soil, water' },
   { id: 'h-path-west', kind: 'holdout', concept: '09-central-clearing', at: [4, -2], look: [-6, 3], pitch: 8, reads: 'held out: the second path, a rock\'s foot and its shadow' },
   { id: 'h-pond-east', kind: 'holdout', concept: '04-pool-and-waterfall', at: [36, 4], look: [24, 14], pitch: 6, reads: 'held out: the pond\'s east and north banks' },
 ] as const;

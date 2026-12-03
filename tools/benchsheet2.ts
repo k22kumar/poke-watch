@@ -81,8 +81,13 @@ async function worldEdge(p: Page, img: Img, A: number[], B: number[], n = 48) {
   const ends = (k: number[]) => [0, 1, 2].map((c) => { const v = k.map((i) => C[i][c]).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; });
   const a = ends([0, 1, 2, 3]), b = ends([n - 3, n - 2, n - 1, n]), total = dE(a, b);
   const t = C.map((c) => (total > 0 ? dE(a, c) / total : 0));
-  const i10 = t.findIndex((v) => v >= 0.1), i50 = t.findIndex((v) => v >= 0.5), i90 = t.findIndex((v) => v >= 0.9);
-  if (i10 < 0 || i90 < 0) return { total: +total.toFixed(1), px: null, at: null };
+  // the edge is read around its 50 % crossing: the last sample under 10 % before it and the first over 90 % after it, so
+  // a fleck inside the soil (a sample that moves early) is not read as a soft edge
+  const i50 = t.findIndex((v) => v >= 0.5);
+  if (i50 < 0) return { total: +total.toFixed(1), px: null, at: null };
+  let i10 = i50; while (i10 > 0 && t[i10] >= 0.1) i10--;
+  let i90 = i50; while (i90 < n && t[i90] < 0.9) i90++;
+  if (t[i90] < 0.9) return { total: +total.toFixed(1), px: null, at: null };
   const px = Math.hypot(S[i90]![0] - S[i10]![0], S[i90]![1] - S[i10]![1]);
   return { total: +total.toFixed(1), px: +px.toFixed(1), at: +((Math.hypot(B[0] - A[0], B[1] - A[1]) * i50) / n).toFixed(2) };
 }
@@ -229,12 +234,12 @@ if (only.includes('d')) {
   }
   // mark 9: the same ground point lit and shaded (the shadow map off against on), under each light
   const m9: Record<string, unknown> = {};
-  for (const [pid, pt] of [['b07-wall-foot', [-26, -5.4]], ...(holdout ? [['h-path-west', [-13.3, -1.6]]] : [])] as [string, number[]][]) {
+  for (const [pid, pt] of [['b07-wall-foot', [-26, -5.4]], ['b07-wall-foot', [-23, -5.3]], ...(holdout ? [['h-path-west', [-13.3, -1.6]]] : [])] as [string, number[]][]) {
     for (const [k, q] of [['concept', ''], ['today', 'envlight=today']] as const) {
       const lit = await shot(`${q}${q ? '&' : ''}shadow=0`, pose(pid), BENCH_SPECIES.medium, `d9-${pid}-${k}-noshadow`);
       const s = (await project(lit.page, [pt]))[0], a = at(lit.img, s, 3); await lit.page.close();
       const sh = await shot(q, pose(pid), BENCH_SPECIES.medium, `d9-${pid}-${k}`), b = at(sh.img, s, 3); await sh.page.close();
-      m9[`${pid} ${k}`] = a && b ? { lit: a.map((v) => +v.toFixed(1)), shade: b.map((v) => +v.toFixed(1)), ratioL: +(b[0] / a[0]).toFixed(3), coolShift: +(a[2] - b[2]).toFixed(1) } : 'off screen';
+      m9[`${pid} (${pt.join(", ")}) ${k}`] = a && b ? { lit: a.map((v) => +v.toFixed(1)), shade: b.map((v) => +v.toFixed(1)), ratioL: +(b[0] / a[0]).toFixed(3), coolShift: +(a[2] - b[2]).toFixed(1) } : 'off screen';
     }
   }
   M['9 sun against shade on the same ground (shadow map off against on)'] = m9;

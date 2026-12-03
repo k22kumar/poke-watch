@@ -133,14 +133,14 @@ export const ENV_TERMS: EnvTerms = {
 export const ENV_TERMS_R2: EnvTerms = {
   ...ENV_TERMS,
   // the per-vertex blend and its refinement give way to the field; the random variation shrinks to a break-up
-  blend: 0, groundCell: 0, varValue: 0.05, varHue: 0.03, litTop: 0.15,
+  blend: 0, groundCell: 0, varValue: 0.05, varHue: 0.03, litTop: 0.15, ao: 0.5,
   field: 0.25,
-  pathEdge: 0.04, pathSoft: 0.3, pathSoftShare: 0.25, pathRagged: 0.35, pathWidthVar: 0.45, pathWidthWave: 7,
+  pathEdge: 0.04, pathSoft: 0.3, pathSoftShare: 0.25, pathRagged: 0.35, pathWidthVar: 0.6, pathWidthWave: 3.5,
   dirtColour: [0.84, 0.58, 0.36], dirtDeep: [0.66, 0.43, 0.27], dirtVar: 0.5,
-  grassField: 0.8, grassLush: [0.30, 0.56, 0.20], moistReach: 5, elevLean: 0.12, grassBreak: 0.5,
-  mossColour: [0.36, 0.52, 0.20], mossReach: 1.1,
-  contact: 0.55, contactReach: 0.7, wallMoss: 0.85, wallMossHeight: 0.6,
-  damp: 0.7, dampReach: 0.9, dampColour: [0.62, 0.68, 0.66],
+  grassField: 0.8, grassLush: [0.30, 0.56, 0.20], moistReach: 5, elevLean: 0.12, grassBreak: 0.8,
+  mossColour: [0.46, 0.64, 0.24], mossReach: 1.1,
+  contact: 0.4, contactReach: 0.8, wallMoss: 0.85, wallMossHeight: 0.6,
+  damp: 0.8, dampReach: 0.9, dampColour: [0.70, 0.76, 0.72],
   bankSoil: [0.66, 0.50, 0.34], bankDamp: [0.40, 0.32, 0.25], bankWet: 0.45, bankDry: 0.9, bankRagged: 0.35,
 };
 
@@ -156,7 +156,7 @@ export const ENV_LIGHTS: Record<string, EnvLight> = {
   today: { override: null, cardNeutral: false },
   /** the concept's light: a lower sun (long shadows), warm, over a cool blue-violet shade. Shade at about 0.63 of the
    *  sun's lightness on the same ground (the concept's 09 and 04 measure 0.63 and 0.64: docs/looksheet/2026-12-03-envbase2) */
-  concept: { override: { sunHeight: 40, sunTurn: -35, sunColour: [1, 0.84, 0.62], sunK: 1.1, shadeColour: [0.8, 0.84, 1], ambK: 0.95 }, cardNeutral: false },
+  concept: { override: { sunHeight: 40, sunTurn: -35, sunColour: [1, 0.84, 0.62], sunK: 1.1, shadeColour: [0.8, 0.84, 1], ambK: 1.2 }, cardNeutral: false },
 };
 export const ENV_LIGHT_DEFAULT = 'concept';
 
