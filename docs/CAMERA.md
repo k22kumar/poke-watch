@@ -72,7 +72,9 @@ What CL settled (2026-11-25; answers CL-Q2 to CL-Q13 and their measurements are 
   (CL-Q8). *Amended 2026-11-28: this is the far bound; the camera follows at 60 % of it, more for a wide sprite.*
   Giants above 2.57 m have a far bound of 9.0 m and lean on pull-in and fade. The generator reads the same source:
   `camera-clearance` ceiling 3.66 m, short side 10.18 m, tall-dressing keep-out 9.30 m.
-- **Camera peek.** The shoulder offset and the orbit stay as today; an information gate draws enemy bodies and the
+- **Camera peek.** *Amended by D26 (2026-12-02, task VR): the information gate below is an optional rule (`?vis=eye`);
+  the default is natural hiding, where the world hides only the part of a body it covers from the lens
+  (docs/VISIBILITY.md).* The shoulder offset and the orbit stay as today; an information gate draws enemy bodies and the
   signals declared "hidden by the world" only when the player's eye sees them (`eyeSees`, two thin rays, top and
   centre). Telegraphs and attacks aimed at the player, teammates and the player's own partner are never gated
   (CL-Q7). The eye is computed once per frame (`frameEye`), by the shot's own heading rule. Cost at about 500 enemies,

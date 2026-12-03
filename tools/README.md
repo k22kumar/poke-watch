@@ -1,8 +1,10 @@
 # Verification tools
 
-Headless-Chromium scripts used to check the build. None opens a window by default: the GPU tools (`three-signal`, `three-actors`, `range3d`, `looksheet`, `signalsheet`, `endgrain-frames`, `s2perf`, `stutter`) run Chrome's new headless mode on the real GPU, and take `--headed` for a visible window (docs/TESTING.md "Browsers"). Each takes the path to `dist/index.html` (or a private build: CLAUDE.md; it needs its `art/` and `music/` beside it); they import `playwright`, which is not a project dependency: run `npm i --no-save playwright` first (the Python scripts in `tests/browser/` need Python's `playwright` package at the same version).
+Headless-Chromium scripts used to check the build. None opens a window by default: the GPU tools (`three-signal`, `three-actors`, `range3d`, `vischeck`, `looksheet`, `signalsheet`, `endgrain-frames`, `s2perf`, `stutter`) run Chrome's new headless mode on the real GPU, and take `--headed` for a visible window (docs/TESTING.md "Browsers"). Each takes the path to `dist/index.html` (or a private build: CLAUDE.md; it needs its `art/` and `music/` beside it); they import `playwright`, which is not a project dependency: run `npm i --no-save playwright` first (the Python scripts in `tests/browser/` need Python's `playwright` package at the same version).
 
 The page fetches its Pokémon art and music (docs/ROADMAP.md "Item 3: A1 plan"), so the scripts that open it from `file://` launch Chromium with `--allow-file-access-from-files`. `pokewatch.ready` waits for a `?go=1` match's art; `pokewatch.loading` is true while art is in flight (a match started from the menus, or a species `pokewatch.spawn` asked for), and `pokewatch.advance` steps nothing while a match's art is loading: `cap.mjs`, `sizecap.mjs` and `range.py` wait for it.
+
+`vischeck.mjs` (task VR, docs/VISIBILITY.md) checks natural hiding on the 3D range: `node tools/vischeck.mjs <index.html> <out dir> check [--eye]` slides the range's Snorlax out from behind a wall and prints `ok`/`FAIL` lines (the `vis-3d` gate); `same --ref <other index.html>` compares the `?vis=eye` frames with another build's; `wall` captures Snorlax's card against a wall.
 
 ### Python checks
 

@@ -11,7 +11,7 @@
 // pass only), so a signal's colour and luminance on screen do not change with a map's grade, fog or bloom (Q23 confirmed
 // point 6). tools/three-signal.mjs checks the pixels. The signal kinds and their occlusion rules are I2c's
 // (rules/signals.ts): "always visible" and "hidden by the world" marks draw in the signal scene with no depth test (the
-// gate, not the depth buffer, hides the second: Q15.8); "silhouette through cover", the own Pokémon's x-ray, writes
+// mark share of render/gate.ts, not the depth buffer, hides the second: Q15.8; docs/VISIBILITY.md); "silhouette through cover", the own Pokémon's x-ray, writes
 // its card's depth into the signal pass and is laid over the graded frame where the world hides it ("the own silhouette"
 // below).
 import { NoToneMapping, RenderPipeline, SRGBColorSpace, Vector3, type Camera, type Scene, type WebGPURenderer } from 'three/webgpu';

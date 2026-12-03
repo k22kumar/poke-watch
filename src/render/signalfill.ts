@@ -2,8 +2,9 @@
 // Page side, pure and three-free, so tests can check it headless (tests/signalfill.test.ts): what a frame packs is a
 // function of the sim state, the information gate's per-enemy share and the page's own transient marks.
 //
-// The information gate (render/gate.ts, CL-Q7; owner 2026-12-02, answer 1): a kind whose occlusion rule is "hidden by
-// the world" takes its enemy's gate share; at zero nothing is packed, so no renderer can draw it. Attack warnings and
+// The mark share (render/gate.ts; owner 2026-12-02, I2c answer 1; VR, D26): a kind whose occlusion rule is "hidden by
+// the world" takes its enemy's mark share (the anti-peek gate's under `?vis=eye`, natural hiding's "any part of the body
+// in view from the lens" by default); at zero nothing is packed, so no renderer can draw it. Attack warnings and
 // attacks aimed at the player are never gated. Nothing reveals an enemy because it is near (answer 2): there is no
 // proximity ring here.
 import { SIGNAL_STRIDE, SIGNALS, SHAPES, PATTERNS, PULSES, ICONS, TEAM_TRAITS, traitsOf, type Pattern, type SignalKind, idOf } from '../rules/signals';
@@ -53,7 +54,7 @@ export interface SignalTransient { kind: 'telegraph' | 'own-telegraph'; variant?
 export const gatedVis = (kind: SignalKind, share: number): number => (SIGNALS[kind].occlusion === 'world' ? share : 1);
 
 export interface SignalInputs {
-  /** the gate's drawn share per enemy slot (render/gate.ts InfoGate.vis); null: no gate (every enemy seen) */
+  /** the mark share per enemy slot (render/gate.ts InfoGate.vis or CameraGate.vis); null: no gate (every enemy seen) */
   gate: Float32Array | null;
   alpha: number;
   /** the player's drawn feet */
