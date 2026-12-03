@@ -1,7 +1,0 @@
-# Habitat maps (frozen tile game)
-
-This code is frozen (decision D8; root `CLAUDE.md` "Habitat maps"). A task touches it only to delete it (X1b). The notes below describe the frozen tile game. Details: `docs/HABITATS.md`.
-
-- A layout is fully determined by recipe + variant + seed + `HAB_VERSION` (`src/world/habitat/index.ts`). A generator change that alters any accepted layout needs a `HAB_VERSION` bump. Compare timing and retry behaviour against `docs/habaudit/baseline.json`. The navigation profiles (`profilesFor`, `src/world/habitat/mode.ts`) are frozen constants, and they stay so: the `HAB_VERSION` bump once planned for making a hero of one of the 54 ready species that exceed them will not happen, since roadmap item 6 is dropped (D7) and the generator is frozen (D8).
-- Gates to run after touching habitat, hazard or objective code (tile-only code: required only for a task that touches it, until X1b; D8): `npx tsx scripts/habstate.ts`, `scripts/habplay.ts all 6 1 --raid` (the shorter `all --raid` runs 0 cases and exits 0), `scripts/hazplay.ts`, `scripts/habaudit.ts` (slow; it rewrites `docs/habaudit/baseline.json`, so diff it and restore it unless the change is meant to move it). `tests/habitat*.test.ts`, `habstate`, `habaudit`, `habtac` and `hazards` assert the same checks.
-- Tactical playtest evidence (survivor build, with a hero-core status note), seeds worth replaying and the human checklist: `docs/HABITAT_PLAYTEST.md`. The current Hold read is the fighting probe in pivot §11.

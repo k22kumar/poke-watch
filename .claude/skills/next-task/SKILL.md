@@ -15,9 +15,14 @@ Commit nothing, write nothing, create no branch or worktree.
 
 ## Step 0: read and pick
 
-1. Read `docs/PROCESS.md`, `docs/DESIGN.md`, and `docs/ROADMAP.md` down to the "## Open follow-ups" heading.
-   `CLAUDE.md` is already loaded: do not read it again. Do not read the follow-up log whole: grep it for the picked
-   task's id and the F-numbers its brief names.
+1. Read `docs/PROCESS.md` and `docs/DESIGN.md`. `CLAUDE.md` is already loaded: do not read it again. In
+   `docs/ROADMAP.md`, read the parts that decide what is eligible:
+   - the "Queue" table;
+   - in "The 3D overhaul": the "Order" line, every "Added by" amendment after it, the note on old task names, and the
+     task table;
+   - "Owner decisions".
+
+   Do not read the "Open follow-ups" log here. Step 1.4 reads the rows that the picked task needs.
 2. Run `git status --porcelain` in the shared checkout.
    - If `docs/tasks/` holds new or changed files (briefs the planner or `/design` wrote, D19), commit exactly those
      files on `main`, by explicit path, as one docs commit `docs(tasks): briefs from the planner`, under the merge lock
@@ -45,7 +50,16 @@ Commit nothing, write nothing, create no branch or worktree.
    - nothing in `git log <Written commit>..main -- docs/ROADMAP.md docs/DESIGN.md` contradicts it.
 3. If it is stale, stop. Say what changed, and ask the owner (AskUserQuestion): refresh the brief here, ask the
    planner, or drop the task.
-4. Read the records the brief names, at the sections it names.
+4. Read the records the brief names, at the sections it names. Then find the follow-ups that this task needs in
+   `docs/ROADMAP.md` "Open follow-ups". The log is grouped by the task that found each row. The brackets after a row's
+   title name the item that the row belongs to. One search term is therefore not enough:
+   - Search by the task id, its family (`EA2` for `EA2c`, `SH` for `SH2`), the tasks it needs, its subsystems, the file
+     paths and symbols in its scope, and the old names for these (the note in "The 3D overhaul").
+   - Search for every F-number in the brief and in the records it names. Expand each range: `F199–F201` is F199, F200
+     and F201, and `SH1–SH4` is SH1, SH2, SH3 and SH4.
+   - If a reference names a branch, read the row on that branch: `git show <branch>:docs/ROADMAP.md`.
+   - Read each matching row in full, with its continuation lines and any later owner answer in it.
+   - If a dependency stays unresolved, widen the search to the whole subsection that holds the nearest match.
 
 ## Step 2: the decision sheet
 
