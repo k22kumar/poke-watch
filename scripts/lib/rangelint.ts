@@ -214,8 +214,11 @@ function spritePixels(id: string, n = 4000): V3[] {
 /** `o` (EA2a, rules/actorlight.ts): the sprite's light over the actor light (`light`, per channel), the world's light
  *  (`L`, e.g. the sun removed for full shade) and the species (default: the range's targets and the featured heroes);
  *  without it, today's lint */
-export function camouflage(C: RangeLintCtx, o: { light?: V3; L?: LightUniforms; species?: string[] } = {}) {
+export function camouflage(C: RangeLintCtx, o: { light?: V3; L?: LightUniforms; species?: string[]; extraTops?: { name: string; base: [number, number, number] }[] } = {}) {
   const species = o.species ?? [...new Set([...RANGE_TARGETS.targets.map((t) => t.species), ...FEATURED])];
+  // EA2b-R (F218): ground colours the environment base paints over the ground (soil, moss, a bank's bands, lush grass),
+  // each linted as a ground top of that base colour under the same light
+  const extra = (o.extraTops ?? []).map((x) => ({ name: x.name, ctx: { ...C, S: withBase(C.S, 'ground', x.base) } }));
   // what a body stands before on the range: the walked tops, the blocking and prop sides, tall grass, the plates
   const roles: { role: StyleRole; face: 'top' | 'side' }[] = [
     ...(['ground', 'path', 'floor', 'soil', 'endgrain', 'plate'] as StyleRole[]).map((role) => ({ role, face: 'top' as const })),
@@ -235,6 +238,11 @@ export function camouflage(C: RangeLintCtx, o: { light?: V3; L?: LightUniforms; 
       let worst = 0;
       for (const b of bg) { let k = 0; for (const p of px) if (camo(p, b)) k++; worst = Math.max(worst, k / px.length); }
       rows.push({ species: sp, role: `${r.role} ${r.face}`, share: +worst.toFixed(3), pass: worst < LINT.camoShare });
+    }
+    for (const x of extra) {
+      const b = tones(x.ctx, 'ground', 'base', o.L ?? C.L).top;
+      let k = 0; for (const p of px) if (camo(p, b)) k++;
+      rows.push({ species: sp, role: `${x.name} top`, share: +(k / px.length).toFixed(3), pass: k / px.length < LINT.camoShare });
     }
   }
   return { id: 'camouflage', threshold: `under ${LINT.camoShare * 100} % of a sprite's pixels camouflaged against any role`, pass: rows.every((r) => r.pass), rows: rows.sort((a, b) => b.share - a.share), species };

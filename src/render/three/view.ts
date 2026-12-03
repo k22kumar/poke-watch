@@ -8,6 +8,7 @@
 // silhouette's frames) and sigbg=rrggbb (I2c: a flat ground colour behind the signals, the sheet's lint grounds).
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry,
+  ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, RGBAFormat,
   InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, AdditiveBlending, type NodeMaterial,
 } from 'three/webgpu';
 import { Fn, attribute, clamp, floor, fog, length, mix, mod, positionGeometry, positionView, positionWorldDirection, pow, screenCoordinate, uniform, vec3, vec4, float, uv } from 'three/tsl';
@@ -32,7 +33,9 @@ import { contactMaterial, contactQuads } from './actorlight';
 import { blobsFiltered, contactList } from '../world3d/actorlists';
 import { Grade, SilhouetteTones, bayer4, buildPipeline, type FogCurve, type Pipeline } from './passes';
 import { SignalQuads, SignalUniforms, iconAtlas, signalMaterial } from './signals';
-import { LensDissolve, WorldLight, liquidMaterial, worldMaterial, type EnvMaterial } from './worldmat';
+import { LensDissolve, WorldLight, liquidMaterial, worldMaterial, type EnvFieldTextures, type EnvMaterial } from './worldmat';
+import type { EnvField } from '../world3d/envfield';
+import type { MapTime } from '../../rules/styles/timeofday';
 import { ENV_PROPS, envArtOf, type EnvArtLayer } from '../../rules/envart';
 import { buildProps, type PropStats } from './envassets';
 import { LENS_PASSES as LENS_ROLES } from '../../rules/lenspasses';
@@ -112,11 +115,18 @@ export const createThreeView: CreateThreeView = async (host) => {
   let applied: LightUniforms | null = null;
   /** EA2b: the map's atmosphere (a multiple of the binding's fog distances); 1 unless the environment base is on */
   let fogScale = 1;
+  /** EA2b-R: the map's time with the page's light override (envart's `light`), read by the map load and setHour; and
+   *  whether the cards take the key light's brightness without its colour (`envcard=neutral`) */
+  let mapTime: MapTime | null = null, cardNeutral = false;
+  /** EA2b-R: the ground field's textures of the current world (disposed with it) */
+  let envTex: DataTexture[] = [];
   const apply = (L: LightUniforms) => {
     applied = L;
     W.apply(L); G.apply(L); CU.uLamp.value = L.lamp;
     sun.color.setRGB(L.sun[0], L.sun[1], L.sun[2]); sun.intensity = 1; sunDir = L.sunDir;
-    CL.tint.set(...shadeTint(L.ambOpen, AL.ambient)); CL.sunCol.set(L.sun[0], L.sun[1], L.sun[2]);
+    const sl = 0.2126 * L.sun[0] + 0.7152 * L.sun[1] + 0.0722 * L.sun[2];
+    CL.tint.set(...shadeTint(L.ambOpen, AL.ambient));
+    if (cardNeutral) CL.sunCol.set(sl, sl, sl); else CL.sunCol.set(L.sun[0], L.sun[1], L.sun[2]);
     CL.sunDir.set(L.sunDir[0], L.sunDir[1], L.sunDir[2]).normalize(); CL.sunRight.set(...sunRight(L.sunDir));
     (uFog.value as Color).setRGB(...L.fogColour); uFogNear.value = L.fogNear * fogScale; uFogFar.value = L.fogFar * fogScale; uFogK.value = L.fogAmount;
     (uHor.value as Color).setRGB(...L.skyHor); (uZen.value as Color).setRGB(...L.skyZen);
@@ -136,6 +146,8 @@ export const createThreeView: CreateThreeView = async (host) => {
     const t0 = performance.now();
     for (const m of worldMeshes) { scene.remove(m); m.geometry.dispose(); }
     for (const m of mats) m.dispose();
+    for (const t of envTex) t.dispose();
+    envTex = [];
     worldMeshes = []; mats.length = 0;
     pipeline?.pipe.dispose();
     const w = host.world(ctx);
@@ -145,7 +157,14 @@ export const createThreeView: CreateThreeView = async (host) => {
     // EA2b: the environment base (docs/RENDER3D.md "Environment art (EA2b)"): only with ?envart=1, or on the art bench
     const E: EnvArtLayer | null = envArtOf(P0, ctx.rules.world.map, w.artKey);
     fogScale = E?.atmosphere.fogScale ?? 1;
-    const envFor = (role: string): EnvMaterial | undefined => (E ? { terms: E.terms, ...(role === 'ground' ? { blend: [S.roles.ground.base, S.roles.path.base, E.terms.mossColour, S.roles.soil.base] as EnvMaterial['blend'] } : {}) } : undefined);
+    cardNeutral = !!E?.light.cardNeutral;
+    // EA2b-R: the ground field's textures, made once the world is built (below); every role reads them
+    let fieldTex: EnvFieldTextures | null = null;
+    const envFor = (role: string): EnvMaterial | undefined => (E ? {
+      terms: E.terms,
+      ...(role === 'ground' ? { blend: [S.roles.ground.base, S.roles.path.base, E.terms.mossColour, S.roles.soil.base] as EnvMaterial['blend'] } : {}),
+      ...(fieldTex ? { field: fieldTex, ground: role === 'ground' } : {}),
+    } : undefined);
     // G1b: a generated map is drawn through its presentation record (the builders' skins, dressing, tall grass and the
     // station plates), front faces only (F148); an adapter map as its chunks, both sides, until X1b
     const P = w.presentation, gen = !!P;
@@ -157,6 +176,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       ...(E ? { env: { terms: E.terms, paths: E.paths } } : {}),
       ...(P ? { skins: P.skins, parts: (f: TopField) => presentationParts(w.model, P, S.shape, f, GS, S.topTreatment) } : {}),
     });
+    if (built.envField) { fieldTex = fieldTextures(built.envField); envTex.push(fieldTex.tex as DataTexture, fieldTex.height as DataTexture); }
     const byRole = new Map<string, NodeMaterial>();
     const normalsNeeded = S.passes.some((id) => PASS_NEEDS[id].normals);
     for (const c of built.chunks) {
@@ -210,7 +230,8 @@ export const createThreeView: CreateThreeView = async (host) => {
     const lampList = P0.get('lamps') === '0' ? [] : w.lamps;
     actorLamps = lampList.length ? new ActorLamps(built.field, lampList) : null;
     hour = hourFromParam(P0.get('tod'), E?.atmosphere.hour ?? S.time.hour);
-    apply(lightAt(S.time, hour));
+    mapTime = E?.light.override ? { ...S.time, light: E.light.override } : S.time;
+    apply(lightAt(mapTime, hour));
     const bg = /^[0-9a-f]{6}$/i.test(P0.get('sigbg') ?? '') ? hexToRgb('#' + P0.get('sigbg')) : null;
     pipeline = buildPipeline(R, scene, signals, camera, S, G, { at: fogAt, colour: uFog } satisfies FogCurve, true, SIL, bg);
     map = ctx.world.map;
@@ -468,7 +489,7 @@ export const createThreeView: CreateThreeView = async (host) => {
   const view: ThreeView & { scene: Scene; renderer: typeof R; lighting: () => LightUniforms | null; setHour: (h: number) => void; probe: () => number[][] } = {
     backend: B.actual, scene, renderer: R, probe,
     lighting: () => applied,
-    setHour: (h: number) => { if (style) { hour = h; apply(lightAt(style.time, h)); } },
+    setHour: (h: number) => { if (style) { hour = h; apply(lightAt(mapTime ?? style.time, h)); } },
     addArt(id, art) { arts.set(id, art); },
     resize(w, h) { w0 = Math.max(1, Math.floor(w)); h0 = Math.max(1, Math.floor(h)); R.setSize(w0, h0, true); camera.aspect = w0 / h0; camera.updateProjectionMatrix(); },
     render(ctx, alpha, cam, _dt, frame) {
@@ -538,3 +559,16 @@ export const createThreeView: CreateThreeView = async (host) => {
 };
 
 const hexToRgb = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+
+/** EA2b-R: the ground field (render/world3d/envfield.ts) as two half-float textures, filtered linearly (WebGL 2 filters
+ *  half floats without an extension), clamped at the edges: RGBA = path, water, foot, ao; R = the ground's height */
+function fieldTextures(f: EnvField): EnvFieldTextures {
+  const half = (a: Float32Array) => { const o = new Uint16Array(a.length); for (let i = 0; i < a.length; i++) o[i] = DataUtils.toHalfFloat(a[i]); return o; };
+  const make = (data: Uint16Array, format: typeof RGBAFormat | typeof RedFormat) => {
+    const t = new DataTexture(data, f.nx, f.nz, format, HalfFloatType);
+    t.magFilter = LinearFilter; t.minFilter = LinearFilter; t.wrapS = ClampToEdgeWrapping; t.wrapT = ClampToEdgeWrapping;
+    t.generateMipmaps = false; t.needsUpdate = true;
+    return t;
+  };
+  return { tex: make(half(f.data), RGBAFormat), height: make(half(f.height), RedFormat), x0: f.x0, z0: f.z0, w: f.nx * f.cell, d: f.nz * f.cell };
+}

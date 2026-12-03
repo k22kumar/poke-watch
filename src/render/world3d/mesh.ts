@@ -11,6 +11,7 @@ import { isAdapterModel } from '../../world/adapter';
 import { LAMP_EPS, lampFalloff, skyVisibility, type LampEmitter } from './bake';
 import { TopField } from './topfield';
 import { contactAO, groundBlend, refine, type Pool } from './envbake';
+import { bakeField, type EnvField } from './envfield';
 import type { EnvTerms, PathLine } from '../../rules/envart';
 import type { Skin } from '../../world/presentation';
 import type { Layer, Part, Variant } from './builders';
@@ -46,6 +47,8 @@ export interface BuiltChunk {
 export interface WorldBuild {
   chunks: BuiltChunk[];
   field: TopField;
+  /** EA2b-R: the ground's field (envfield.ts), when the base asks for it (`terms.field` > 0) */
+  envField?: EnvField;
   stats: {
     triangles: number; vertices: number; inputVertices: number;
     /** load-time cost, ms (performance.now when present, else 0). `parts` (G1c): the skins' chunk triangles removed
@@ -234,7 +237,7 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
     const n = pos.length / 3;
     const b0 = now();
     const sky = new Float32Array(n), lamp = new Float32Array(n * 3), facet = new Float32Array(n), depth = new Float32Array(n);
-    const ao = env ? new Float32Array(n).fill(1) : undefined, blend = env && role === 'ground' ? new Float32Array(n * 4) : undefined;
+    const ao = env ? new Float32Array(n).fill(1) : undefined, blend = env && role === 'ground' && !(env.terms.field > 0) ? new Float32Array(n * 4) : undefined;
     for (let i = 0; i < n; i++) {
       const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], nx = nrm[i * 3], ny = nrm[i * 3 + 1], nz = nrm[i * 3 + 2];
       if (env && ao && !(x < fx0 || x > fx1 || z < fz0 || z > fz1)) {
@@ -285,6 +288,8 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
     triangles += c.indices.length / 3; vertices += n;
     chunks.push({ kind: 'liquid', liquid: c.liquid ?? 'water', cx: c.cx, cz: c.cz, positions: P, normals: nrm, indices: c.indices, sky, lamp, facet: new Float32Array(n), depth: deep, layer: 'world', variant: 'base' });
   }
+  // EA2b-R: the ground's field, from the terrain the walls' feet are read from
+  const envField = env && env.terms.field > 0 ? bakeField(field, terrain, env.terms, env.paths, ePools) : undefined;
   const t3 = now();
-  return { chunks, field, stats: { triangles, vertices, inputVertices, ms: { field: t1 - t0, parts: tb1 - tb0, normals: t3 - tb1 - bakeMs, bake: bakeMs }, lamps: lamps.length, maxLampOverlap: maxOverlap } };
+  return { chunks, field, ...(envField ? { envField } : {}), stats: { triangles, vertices, inputVertices, ms: { field: t1 - t0, parts: tb1 - tb0, normals: t3 - tb1 - bakeMs - (envField?.ms ?? 0), bake: bakeMs + (envField?.ms ?? 0) }, lamps: lamps.length, maxLampOverlap: maxOverlap } };
 }

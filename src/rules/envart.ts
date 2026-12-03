@@ -9,6 +9,9 @@
 //   ENV_TERMS       the material base: baked contact occlusion, the lit-top tint, world-space colour variation and the
 //                   ground's blend weights (grass, dirt, moss, bank), with their defaults
 //   ATMOSPHERE      light and air values per art key, as data (the fixed hour, the fog's reach)
+//   ENV_LIGHTS      the light's presets (EA2b-R): the sun's height and turn, its colour and strength, the shade's colour
+//                   and strength, each a dev parameter
+import type { LightOverride } from './styles/timeofday';
 
 /** how an asset family is made */
 export interface FamilyRecord {
@@ -78,17 +81,84 @@ export interface EnvTerms {
   /** how far a bank's soil reaches from the water's edge, and how far moss climbs from a wall's foot (m) */
   bankReach: number;
   mossReach: number;
-  /** the ground's vertex spacing once refined to carry the bakes (m) */
+  /** the ground's vertex spacing once refined to carry the bakes (m); 0 refines nothing */
   groundCell: number;
+
+  // ---- round 2 (task EA2b-R, D33): the ground's distribution from a map-wide field, per pixel. Each term at 0 builds
+  // no node; `field` at 0 keeps round 1's per-vertex blend. Colours are sRGB 0..1 ----
+  /** the field texture's spacing (m): distances to the paths, the water and the walls' feet, broad occlusion, height */
+  field: number;
+  /** a path's edge: half-widths of the sharp and the soft transition (m), the share of the edge that goes soft, the
+   *  ragged edge's reach (m), and the width's change along the path (± m, over `pathWidthWave` m) */
+  pathEdge: number; pathSoft: number; pathSoftShare: number; pathRagged: number; pathWidthVar: number; pathWidthWave: number;
+  /** exposed soil: its colour, the worn colour it varies toward, and how much it varies */
+  dirtColour: [number, number, number]; dirtDeep: [number, number, number]; dirtVar: number;
+  /** grass by its surroundings: the lush, cool green it leans to near water, at a wall's foot and where the broad
+   *  occlusion closes in, away from the binding's own (dry, sunny) grass; how far water's moisture reaches (m); the lean
+   *  per metre of height (higher ground drier); a slow break-up across the meadow (share) */
+  grassField: number; grassLush: [number, number, number]; moistReach: number; elevLean: number; grassBreak: number;
+  /** a wall's foot: the contact darkening at the meeting line (share of the light it removes, on the ground and the
+   *  wall's base) and its reach (m); moss on the wall's own lower face (share) up to `wallMossHeight` m; the damp band
+   *  (a multiplier colour) on the ground out to `dampReach` m and on the wall's base */
+  contact: number; contactReach: number; wallMoss: number; wallMossHeight: number;
+  damp: number; dampReach: number; dampColour: [number, number, number];
+  /** a bank: wet soil at the water's edge out to `bankWet` m, then exposed soil for `bankDry` m, the edges ragged by
+   *  `bankRagged` m */
+  bankSoil: [number, number, number]; bankDamp: [number, number, number]; bankWet: number; bankDry: number; bankRagged: number;
 }
 
+/** round 2's terms, all off: round 1 (EA2b) is the base with these */
+const ROUND2_OFF = {
+  field: 0, pathEdge: 0, pathSoft: 0, pathSoftShare: 0, pathRagged: 0, pathWidthVar: 0, pathWidthWave: 1,
+  dirtColour: [0, 0, 0], dirtDeep: [0, 0, 0], dirtVar: 0,
+  grassField: 0, grassLush: [0, 0, 0], moistReach: 1, elevLean: 0, grassBreak: 0,
+  contact: 0, contactReach: 1, wallMoss: 0, wallMossHeight: 0, damp: 0, dampReach: 1, dampColour: [1, 1, 1],
+  bankSoil: [0, 0, 0], bankDamp: [0, 0, 0], bankWet: 0, bankDry: 0, bankRagged: 0,
+} satisfies Omit<EnvTerms, keyof RoundOne>;
+type RoundOne = Pick<EnvTerms, 'ao' | 'aoDirect' | 'aoReach' | 'litTop' | 'litTint' | 'varValue' | 'varHue' | 'varLong' | 'varShort' | 'blend' | 'blendEdge' | 'mossColour' | 'bankReach' | 'mossReach' | 'groundCell'>;
+
+/** round 1 (EA2b): the per-vertex base the owner reviewed on 2026-12-03 (docs/looksheet/2026-12-03-envbase), kept for
+ *  the before-and-after comparison (`envround=1`) */
 export const ENV_TERMS: EnvTerms = {
   ao: 0.8, aoDirect: 0.6, aoReach: 1.6,
   litTop: 0.3, litTint: [1, 0.86, 0.66],
   varValue: 0.18, varHue: 0.08, varLong: 14, varShort: 3.2,
   blend: 1, blendEdge: 0.8, mossColour: [0.40, 0.55, 0.30],
   bankReach: 2.4, mossReach: 1.2, groundCell: 0.75,
+  ...ROUND2_OFF,
 };
+
+/** round 2 (EA2b-R, D33): the ground from the field, per pixel; no refined ground. The values are the sheet's
+ *  (docs/looksheet/2026-12-03-envbase2), every one a dev parameter */
+export const ENV_TERMS_R2: EnvTerms = {
+  ...ENV_TERMS,
+  // the per-vertex blend and its refinement give way to the field; the random variation shrinks to a break-up
+  blend: 0, groundCell: 0, varValue: 0.05, varHue: 0.03, litTop: 0.15,
+  field: 0.25,
+  pathEdge: 0.04, pathSoft: 0.3, pathSoftShare: 0.25, pathRagged: 0.35, pathWidthVar: 0.45, pathWidthWave: 7,
+  dirtColour: [0.84, 0.58, 0.36], dirtDeep: [0.66, 0.43, 0.27], dirtVar: 0.5,
+  grassField: 0.8, grassLush: [0.30, 0.56, 0.20], moistReach: 5, elevLean: 0.12, grassBreak: 0.5,
+  mossColour: [0.36, 0.52, 0.20], mossReach: 1.1,
+  contact: 0.55, contactReach: 0.7, wallMoss: 0.85, wallMossHeight: 0.6,
+  damp: 0.7, dampReach: 0.9, dampColour: [0.62, 0.68, 0.66],
+  bankSoil: [0.66, 0.50, 0.34], bankDamp: [0.40, 0.32, 0.25], bankWet: 0.45, bankDry: 0.9, bankRagged: 0.35,
+};
+
+/** the base's rounds, by `envround` (the bench's default: the newest) */
+export const ENV_ROUNDS: Record<string, EnvTerms> = { 1: ENV_TERMS, 2: ENV_TERMS_R2 };
+export const ENV_ROUND_DEFAULT = '2';
+
+/** the light as data (EA2b-R, D33 answer 1): each value independent, applied through the one time-of-day path
+ *  (rules/styles/timeofday.ts `LightOverride`); `today` changes nothing. `cardNeutral`: the Pokémon's cards take the
+ *  key light's brightness but not its colour (a look the owner picks from the sheet; the default follows the world) */
+export interface EnvLight { override: LightOverride | null; cardNeutral: boolean }
+export const ENV_LIGHTS: Record<string, EnvLight> = {
+  today: { override: null, cardNeutral: false },
+  /** the concept's light: a lower sun (long shadows), warm, over a cool blue-violet shade. Shade at about 0.63 of the
+   *  sun's lightness on the same ground (the concept's 09 and 04 measure 0.63 and 0.64: docs/looksheet/2026-12-03-envbase2) */
+  concept: { override: { sunHeight: 40, sunTurn: -35, sunColour: [1, 0.84, 0.62], sunK: 1.1, shadeColour: [0.8, 0.84, 1], ambK: 0.95 }, cardNeutral: false },
+};
+export const ENV_LIGHT_DEFAULT = 'concept';
 
 /** a worn path as a polyline on the ground and its width (m): the dirt weight rises toward its centre line */
 export interface PathLine { points: [number, number][]; width: number }
@@ -106,7 +176,7 @@ export const ATMOSPHERE: Record<string, Atmosphere> = {
 };
 
 /** what a page asks for: terms (the defaults with the page's overrides), or null when it asks for nothing */
-export interface EnvArtLayer { terms: EnvTerms; paths: PathLine[]; atmosphere: Atmosphere }
+export interface EnvArtLayer { terms: EnvTerms; paths: PathLine[]; atmosphere: Atmosphere; light: EnvLight; round: string; lightName: string }
 
 /** a map's own paths (worn ground between places, docs/ENVIRONMENT_ART.md 6.5 rule 3). Data here, not registered by the
  *  map's file: the scene's side file imports this file and never the maps. The bench's: spawn to the pond's bank, and a
@@ -139,19 +209,43 @@ export const ENV_PROPS: Record<string, PropPlacement[]> = {
 };
 
 /** `?envart=1` turns the base on (the bench turns it on itself; `envart=0` turns it off there for a comparison).
- *  Overrides, each a strength: `envao`, `envlit`, `envvar`, `envhue`, `envblend`, `envreach` (the occlusion's reach, m),
- *  `envedge`; `envfog` (the fog's scale) and `envhour`. `mapId` selects the map's own paths */
+ *  `envround=1|2` picks the round (default 2); `envlight=today|concept` the light (default concept). Overrides, each a
+ *  strength or a length: round 1's `envao`, `envaodirect`, `envlit`, `envvar`, `envhue`, `envblend`, `envreach`,
+ *  `envedge`; round 2's `envfield` (0: round 1's per-vertex blend), `envpath` (the ragged edge, m), `envwidth` (the
+ *  width's change, m), `envpathedge` (the sharp half-width, m), `envgrass`, `envcontact`, `envwallmoss`, `envdamp`,
+ *  `envbank` (the dry soil band, m; `envbank=0` turns both bands off); the light's `envsunh` and `envsunturn` (degrees),
+ *  `envsunk`, `envamb`, `envsun` and `envshade` (six-digit hex colours), `envcard=neutral|world`; `envfog` (the fog's
+ *  scale) and `envhour`. `mapId` selects the map's own paths */
 export function envArtOf(q: URLSearchParams, mapId: string, artKey: string): EnvArtLayer | null {
   const flag = q.get('envart'), onByDefault = ENV_ON_BY_DEFAULT.has(mapId);
   if (flag === '0' || (flag === null && !onByDefault)) return null;
   const num = (k: string): number | undefined => { const v = q.get(k); if (v === null || v === '') return undefined; const n = Number(v); return Number.isFinite(n) ? n : undefined; };
-  const t: EnvTerms = { ...ENV_TERMS, litTint: [...ENV_TERMS.litTint], mossColour: [...ENV_TERMS.mossColour] };
+  const hex = (k: string): [number, number, number] | undefined => { const v = q.get(k); return v && /^[0-9a-f]{6}$/i.test(v) ? [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16) / 255) as [number, number, number] : undefined; };
+  const roundAsked = q.get('envround') ?? '', round = ENV_ROUNDS[roundAsked] ? roundAsked : ENV_ROUND_DEFAULT, base = ENV_ROUNDS[round];
+  const t: EnvTerms = structuredClone(base);
   const set = <K extends keyof EnvTerms>(k: K, v: number | undefined) => { if (v !== undefined) (t[k] as number) = Math.max(0, v); };
   set('ao', num('envao')); set('aoDirect', num('envaodirect')); set('litTop', num('envlit')); set('varValue', num('envvar')); set('varHue', num('envhue'));
   set('blend', num('envblend')); set('aoReach', num('envreach')); set('blendEdge', num('envedge'));
+  set('field', num('envfield')); set('pathRagged', num('envpath')); set('pathWidthVar', num('envwidth')); set('pathEdge', num('envpathedge'));
+  set('grassField', num('envgrass')); set('contact', num('envcontact')); set('wallMoss', num('envwallmoss')); set('damp', num('envdamp'));
+  const bank = num('envbank');
+  if (bank !== undefined) { t.bankDry = Math.max(0, bank); if (bank <= 0) t.bankWet = 0; }
+  // with the field off, round 1's per-vertex blend and its refined ground come back
+  if (t.field <= 0 && base.field > 0) { t.blend = ENV_TERMS.blend; t.groundCell = ENV_TERMS.groundCell; }
   const atmosphere: Atmosphere = { ...(ATMOSPHERE[artKey] ?? {}) };
   const fog = num('envfog'), hour = num('envhour');
   if (fog !== undefined && fog > 0) atmosphere.fogScale = fog;
   if (hour !== undefined) atmosphere.hour = hour;
-  return { terms: t, paths: ENV_PATHS[mapId] ?? [], atmosphere };
+  const lightAsked = q.get('envlight') ?? '', lightName = ENV_LIGHTS[lightAsked] ? lightAsked : ENV_LIGHT_DEFAULT, L0 = ENV_LIGHTS[lightName];
+  const o: LightOverride = structuredClone(L0.override ?? {});
+  const sh = num('envsunh'), st = num('envsunturn'), sk = num('envsunk'), am = num('envamb'), sc = hex('envsun'), sd = hex('envshade');
+  if (sh !== undefined) o.sunHeight = Math.max(5, Math.min(89, sh));
+  if (st !== undefined) o.sunTurn = st;
+  if (sk !== undefined) o.sunK = Math.max(0, sk);
+  if (am !== undefined) o.ambK = Math.max(0, am);
+  if (sc) o.sunColour = sc;
+  if (sd) o.shadeColour = sd;
+  const card = q.get('envcard');
+  const light: EnvLight = { override: Object.keys(o).length ? o : null, cardNeutral: card === 'neutral' ? true : card === 'world' ? false : L0.cardNeutral };
+  return { terms: t, paths: ENV_PATHS[mapId] ?? [], atmosphere, light, round, lightName };
 }
