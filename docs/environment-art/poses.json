@@ -1,0 +1,10 @@
+[
+  { "id": "p01-rock", "concept": "01-rock-sheet", "at": [-2, 1], "look": [-6, -4], "pitch": 6 },
+  { "id": "p05-clearing-high", "concept": "05-central-clearing", "at": [-20, -6], "look": [10, 12], "pitch": 12 },
+  { "id": "p04-pool-low", "concept": "04-pool-and-waterfall", "at": [16, 17], "look": [28, 28], "pitch": 0, "species": "tynamo" },
+  { "id": "p04-pool", "concept": "04-pool-and-waterfall", "at": [16, 17], "look": [28, 28], "pitch": 4 },
+  { "id": "p07-tree-low", "concept": "07-root-arches", "at": [-36, 38], "look": [-44, 50], "pitch": -4, "species": "tynamo" },
+  { "id": "p06-terraces", "concept": "06-terraces-and-ruins", "at": [-12, 6], "look": [-26, -12], "pitch": 0 },
+  { "id": "p03-basin-above", "concept": "03-basin-from-above", "at": [46, 59], "look": [10, 10], "pitch": 18 },
+  { "id": "p02-backdrop", "concept": "02-root-den-and-pool", "at": [-30, 42], "look": [-78, 42], "pitch": 0 }
+]
