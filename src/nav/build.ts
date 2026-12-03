@@ -15,6 +15,13 @@
 //     one). Every tile uses the widest group's border. The ledge filter is not run (buildGroupTile says why).
 //   - areas: the navInput byte picks the polygon area (NAV_AREA.softSoil -> AREA.soft), hazard volumes are marked
 //     AREA.hazard, off-mesh links carry AREA.link and their index as user id.
+//   - the inside rule (task SH2; docs/SHAPES.md 3.4, ROADMAP F166): Recast fills no solid, so the floor inside a shape
+//     object's part (a turned box, a convex hull, a closed exact mesh) would be walkable to a body shorter than the part.
+//     Before erosion each such solid's inside is marked null: a convex part and a turned box by horizontal cross-sections
+//     in INSIDE_BIN m height bins (a span whose floor lies in a bin is nulled where the column is inside the section at
+//     the bin's top, so the top surface itself and the floor under an overhang stay), a closed mesh column by column by
+//     its inside runs (src/world/shapes/mesh.ts insideRuns: a span whose floor lies in [enter − INSIDE_BIN, leave −
+//     INSIDE_TOP) is nulled). Axis boxes keep the rectangle cut `emit` gives them.
 //   - tiles are rebuilt one at a time: the TileCache binding has no removeTile, so geometry changes could not replace a
 //     tile's cached layers. Temporary objects are TileCache-style obstacles of our own: each marks its cells null before
 //     erosion in the tiles it touches (so agents keep their radius from it), and only those tiles are rebuilt.
@@ -24,6 +31,39 @@ import type { RecastBuildContext, NavMesh, RecastHeightfield, RecastCompactHeigh
 import { recast } from './recast';
 import { dcos, dsin } from '../core/detmath';
 import { NAV_AREA, type Aabb, type BoxCollider, type OffMeshLink, type WorldModel } from '../world/model';
+import { crossSection } from '../world/shapes/hull';
+import { insideRuns } from '../world/shapes/mesh';
+
+/** the inside rule's height bin (m), and how far under a mesh's inside run's top a span floor stays walkable (m) */
+const INSIDE_BIN = 0.1, INSIDE_TOP = 0.01;
+/** a box's twelve triangles over corner q (bit 0 x, bit 1 y, bit 2 z), wound outward */
+const BOX12 = [0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3, 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6];
+
+/** a solid the inside rule marks: its triangles (metres), its bounds, and whether it is a closed mesh (column runs) or
+ *  convex (cross-sections) */
+export interface InsideSolid { pos: Float64Array; idx: Uint32Array; min: [number, number, number]; max: [number, number, number]; runs: boolean }
+
+/** the model's solids the inside rule marks: turned boxes (corners by detmath), hulls and closed meshes */
+export function insideSolids(model: WorldModel): InsideSolid[] {
+  const out: InsideSolid[] = [];
+  for (const c of model.colliders) {
+    let pos: Float64Array, idx: Uint32Array;
+    if (c.shape === 'box') {
+      if (c.yaw === 0) continue;
+      const cs = dcos(c.yaw), sn = dsin(c.yaw);
+      pos = new Float64Array(24);
+      for (let q = 0; q < 8; q++) {
+        const lx = q & 1 ? c.half[0] : -c.half[0], ly = q & 2 ? c.half[1] : -c.half[1], lz = q & 4 ? c.half[2] : -c.half[2];
+        pos[3 * q] = c.centre[0] + lx * cs - lz * sn; pos[3 * q + 1] = c.centre[1] + ly; pos[3 * q + 2] = c.centre[2] + lx * sn + lz * cs;
+      }
+      idx = Uint32Array.from(BOX12);
+    } else if (c.shape === 'hull' || (c.shape === 'trimesh' && c.closed)) { pos = Float64Array.from(c.positions); idx = c.indices; } else continue;
+    const min: [number, number, number] = [Infinity, Infinity, Infinity], max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+    for (let v = 0; v < pos.length; v += 3) for (let a = 0; a < 3; a++) { min[a] = Math.min(min[a], pos[v + a]); max[a] = Math.max(max[a], pos[v + a]); }
+    out.push({ pos, idx, min, max, runs: c.shape === 'trimesh' });
+  }
+  return out;
+}
 
 /** Recast area ids (0..63; 0 is Recast's null area) */
 export const AREA = { ground: 1, soft: 2, hazard: 3, link: 4 } as const;
@@ -85,6 +125,8 @@ export class NavSoup {
   readonly bounds: Aabb;
   readonly links: OffMeshLink[];
   readonly hazards: Aabb[];
+  /** the inside rule's solids (SH2): turned boxes, hulls and closed meshes */
+  readonly inside: InsideSolid[];
   /** triangle counts: walkable faces first, then solids */
   readonly walkCount: number; readonly solidCount: number;
   private readonly pos: Float32Array;
@@ -102,6 +144,7 @@ export class NavSoup {
     this.bounds = model.bounds;
     this.links = model.navInput.links;
     this.hazards = model.volumes.filter((v) => v.kind === 'hazard').map((v) => v.box);
+    this.inside = insideSolids(model);
     const pos: number[] = [], tris: number[] = [], area: number[] = [];
     const nav = model.navInput;
     for (let t = 0; t < nav.indices.length / 3; t++) {
@@ -214,6 +257,27 @@ function boxTris(b: BoxCollider, d: number, grounded: boolean, pos: number[], tr
   const CAPS = [0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3];
   for (const f of SIDES) tris.push(v0 + f);
   if (!grounded) for (const f of CAPS) tris.push(v0 + f);
+}
+
+/** A closed mesh's inside, column by column (SH2; SHAPES 3.4): at each cell centre of the tile's heightfield (origin
+ *  bmin, cells of cs m) its inside runs; a span whose floor lies in [enter − INSIDE_BIN, leave − INSIDE_TOP) is nulled.
+ *  Columns in a row with the same runs merge into one box mark (Recast's markBoxArea takes whole columns: each mark's
+ *  plan bounds sit half a cell inside its first and last column) */
+function markRuns(S: InsideSolid, bmin: readonly number[], bmax: readonly number[], cs: number, markBox: (lo: [number, number, number], hi: [number, number, number]) => void) {
+  const x0 = Math.max(S.min[0], bmin[0]), x1 = Math.min(S.max[0], bmax[0]), z0 = Math.max(S.min[2], bmin[2]), z1 = Math.min(S.max[2], bmax[2]);
+  const i0 = Math.max(0, Math.floor((x0 - bmin[0]) / cs)), i1 = Math.ceil((x1 - bmin[0]) / cs), j0 = Math.max(0, Math.floor((z0 - bmin[2]) / cs)), j1 = Math.ceil((z1 - bmin[2]) / cs);
+  const key = (r: [number, number][]) => r.map(([a, b]) => `${a}:${b}`).join(';');
+  for (let j = j0; j < j1; j++) {
+    const z = bmin[2] + (j + 0.5) * cs;
+    let start = i0, runs: [number, number][] = [], k = '';
+    const flush = (end: number) => {
+      for (const [lo, hi] of runs) markBox([bmin[0] + (start + 0.5) * cs, lo - INSIDE_BIN, bmin[2] + (j + 0.5) * cs], [bmin[0] + (end - 0.5) * cs, hi - INSIDE_TOP, bmin[2] + (j + 0.5) * cs]);
+    };
+    for (let i = i0; i <= i1; i++) {
+      const r = i < i1 ? insideRuns(S.pos, S.idx, bmin[0] + (i + 0.5) * cs, z) : [], rk = key(r);
+      if (rk !== k || i === i1) { if (i > start) flush(i); start = i; runs = r; k = rk; }
+    }
+  }
 }
 
 /** one width group's Detour navmesh */
@@ -347,6 +411,19 @@ export class NavTiles {
       for (const o of this.obstacles.values()) {
         if (o.kind === 'cylinder') R.markCylinderArea(ctx, [o.x, o.y, o.z], o.r, o.h, 0, chf);
         else R.markBoxArea(ctx, o.min, o.max, 0, chf);
+      }
+      // the inside rule (SH2, the module header): the inside of every turned box, hull and closed mesh is null
+      for (const S of this.soup.inside) {
+        if (S.max[0] < bmin[0] || S.min[0] > bmax[0] || S.max[2] < bmin[2] || S.min[2] > bmax[2]) continue;
+        if (S.runs) { markRuns(S, bmin, bmax, C.cs, (lo, hi) => R.markBoxArea(ctx, lo, hi, 0, chf!)); continue; }
+        for (let y = S.min[1] - INSIDE_BIN; y < S.max[1]; y += INSIDE_BIN) {
+          const poly = crossSection(S.pos, S.idx, y + INSIDE_BIN + 1e-4);
+          if (poly.length < 3) continue;
+          const flat: number[] = [];
+          for (const [px, pz] of poly) flat.push(px, y + INSIDE_BIN, pz);
+          const fa = new R.FloatArray();
+          try { fa.copy(Float32Array.from(flat)); R.markConvexPolyArea(ctx, fa, poly.length, y, y + INSIDE_BIN, 0, chf); } finally { fa.destroy(); }
+        }
       }
       mark('compact');
       if (!R.erodeWalkableArea(ctx, A.radius, chf)) throw new Error('nav: erodeWalkableArea');

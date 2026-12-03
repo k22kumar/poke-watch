@@ -1,9 +1,11 @@
 // The map fingerprint (docs/WORLDGEN3D.md Q19.4, Q19(d); owner, G1a answer 7, 2026-11-28): a 64-bit FNV-1a hash
 // (src/core/hash64.ts) of MODEL_VERSION, the generator's version and the canonical bytes of the gameplay model.
 //
-// Covered, in this order: the bounds; the colliders; the volumes; navInput (positions, indices, areas, off-mesh links and
+// Covered, in this order: the bounds; the colliders (since MODEL_VERSION 4, SH2: a hull's positions and indices, a
+// trimesh's `closed` flag, each collider's object); the volumes; navInput (positions, indices, areas, off-mesh links and
 // the volume-routing graph); the markers (their names are the stable keys stations and targets are found by); the spaces,
-// the portals, the features, the breakables and the surface cells. Not covered: meta (the display name, the source label,
+// the portals, the features, the breakables, the shape objects (id, category, pose, collider run, nav tiles, state) and
+// the surface cells. Not covered: meta (the display name, the source label,
 // the seeds), the render chunks, Dressing, a recipe's look, lighting. The requirements stamp (requirementsHash) is kept
 // beside the fingerprint in the golden record, not inside it (Q19(d)).
 //
@@ -27,8 +29,9 @@ function collider(h: Hash64, c: Collider) {
   h.str(c.shape).str(c.material).str(c.role).bool(c.blocksShots).bool(c.blocksSight).bool(c.foliage);
   opt(h, c.destructible, (d) => h.f64(d));
   when(h, c.when);
+  opt(h, c.object, (o) => h.str(o));
   if (c.shape === 'box') { v3(h, c.centre); v3(h, c.half); h.f64(c.yaw); }
-  else { h.f32s(c.positions); h.u32s(c.indices); }
+  else { h.f32s(c.positions); h.u32s(c.indices); if (c.shape === 'trimesh') h.bool(!!c.closed); }
 }
 
 function volume(h: Hash64, v: Volume) {
@@ -76,6 +79,14 @@ export function hashModel(h: Hash64, M: WorldModel): Hash64 {
   }
   const breakables = byId(M.breakables);
   h.u32(breakables.length); for (const b of breakables) { h.f64(b.id).str(b.archetype); v3(h, b.position); }
+  const objects = byId(M.objects ?? []);
+  h.u32(objects.length);
+  for (const o of objects) {
+    h.str(o.id).str(o.category).f64(o.pose.x).f64(o.pose.z).f64(o.pose.y).f64(o.pose.yaw);
+    h.u32(o.colliders[0]).u32(o.colliders[1]);
+    h.u32(o.navTiles.length); for (const [tx, tz] of o.navTiles) h.f64(tx).f64(tz);
+    h.f64(o.state);
+  }
   const cells = [...M.cells].sort((a, b) => (a.space < b.space ? -1 : a.space > b.space ? 1 : 0));
   h.u32(cells.length);
   for (const c of cells) { h.str(c.space).u32s(c.i).u32s(c.j).f32s(c.floor).u8s(c.material); strs(h, c.materials); }

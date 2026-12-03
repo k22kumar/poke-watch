@@ -98,6 +98,12 @@ export const GATES: Record<string, GateDef> = {
       writesOut: true, compare: 'stuckwatchTraps',
     },
   },
+  'stuckwatch-shapes': {
+    id: 'stuckwatch-shapes', what: 'live deadlock watch on the shape test ground (mesh:shapeground), both flags: no TRAPPED',
+    from: 'ROADMAP SH2 (docs/tasks/SH2.md scope 10: the watch on the test ground)',
+    run: [...TSX, 'scripts/stuckwatch.ts', 'mesh:shapeground', '3', ...BOTH, '--known', 'tests/fixtures/stuckwatch-known.json'],
+    script: 'scripts/stuckwatch.ts', est: 240, note: ['^player stuck episodes \\d+ .*?TRAPPED \\d+', '^known-site gate: .*$'],
+  },
   'jumptiming-rapier': {
     id: 'jumptiming-rapier', what: 'jump input latency on the character controller', from: 'ROADMAP I1b (docs/OVERHAUL_3D.md "Movement (I1b)")',
     run: [...TSX, 'scripts/jumptiming.ts', '--physics', 'rapier'], script: 'scripts/jumptiming.ts', est: 30,
@@ -175,7 +181,7 @@ export const PROFILES: Record<ProfileName, string[]> = {
   // I3's and I1c's
   nav: [...BASE, 'navwalk-3d', 'stuckwatch-3d', 'navhash', 'perf-sim-3d'],
   // G1a's: the generator's own gate, and the walkers, the watch and the cost on what it generates
-  world: [...BASE, 'worldcheck', 'navwalk-3d', 'stuckwatch-3d', 'navhash', 'perf-sim-3d'],
+  world: [...BASE, 'worldcheck', 'navwalk-3d', 'stuckwatch-3d', 'stuckwatch-shapes', 'navhash', 'perf-sim-3d'],
   // I2a's; G1b's 3D range and its lints
   render: [...BASE, 'three-signal', 'vis-3d', 'range-three', 'range-3d'],
   // habitat hazards and objectives (tile), and G2b's Hold

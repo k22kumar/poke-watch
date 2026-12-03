@@ -16,7 +16,7 @@ import { spawnEnemy } from './sim/enemies';
 import { spawnBody } from './sim/bodies';
 import { applyAgent } from './sim/cells';
 import { startEvolution } from './sim/evolution';
-import { HABITAT_TARGETS, RANGE_TARGETS } from './rules/targets';
+import { HABITAT_TARGETS, MESH_TARGETS, RANGE_TARGETS } from './rules/targets';
 import { controlRoster, type ReadinessCheck } from './sim/playability';
 import { defaultRules } from './rules/defaults';
 import { bodyOf, runSizeRules } from './rules/sizing';
@@ -53,6 +53,7 @@ import { cries } from './assets/cries';
 import { artLoader } from './assets/loader';
 import { matchArt, wholeLine } from './sim/matchart';
 import { ALL_MAP_IDS, mapById } from './rules/maps';
+import { needsShapes } from './world/gen';
 import { CUE_MESSAGE_RADIUS } from './rules/stationcues';
 import { cueNear } from './render/world3d/present3d';
 import type { ThreeWorld } from './render/threehost';
@@ -62,8 +63,13 @@ const params = withLook(new URLSearchParams(location.search));
  *  the 3D training range. The mesh world runs only on the whole 3D stack, so it turns on ?physics=rapier, ?nav=navmesh
  *  and ?render=three with it (decided without asking, G1b: one parameter to play it). Off until X1a */
 const meshParam = params.get('mesh');
-const meshMap = meshParam !== null && mapById(meshParam) ? meshParam : null;
+/** ?shapes=1: the shape switch (rules.world.shapes, task SH2; docs/SHAPES.md section 12): a map with shape objects other
+ *  than axis boxes (the test ground, ?mesh=shapeground) loads only with it. Off until the owner approves after play. The
+ *  G1c dev parameter `shapes=<language>` shares the name; `1` is no language, so the two never meet */
+const shapesOn = params.getAll('shapes').includes('1');
+let meshMap = meshParam !== null && mapById(meshParam) ? meshParam : null;
 if (meshParam !== null && !meshMap) console.warn(`?mesh=${meshParam}: no authored 3D map by that name; known maps: ${ALL_MAP_IDS().join(', ')}`);
+if (meshMap && !shapesOn && needsShapes(mapById(meshMap)!)) { console.warn(`?mesh=${meshMap} has shape objects: it loads only with the shape switch, ?shapes=1`); meshMap = null; }
 /** ?physics=rapier: runs answer the spatial aim, line of sight, spatial shots and beams on Rapier (rules.physics.engine, task I1a; enemy and planar shots stay on tiles; default the
  *  tile column model). Rapier is fetched and initialised once at boot, and only then; createRun stays synchronous */
 const physicsEngine = meshMap || params.get('physics') === 'rapier' ? 'rapier' : 'tiles';
@@ -162,7 +168,7 @@ const ui = new UI({
     const sp = SPECIES_BY_ID[species];
     if (!sp) return;
     const ids = [...wholeLine(sp).map((s) => s.id), ...mode.mods?.flatMap((m) => m.shows ?? []) ?? []];
-    if (mode.id === 'range' || mode.id === 'range-swap') for (const set of [RANGE_TARGETS, HABITAT_TARGETS]) for (const t of set.targets) ids.push(t.species);
+    if (mode.id === 'range' || mode.id === 'range-swap') for (const set of [RANGE_TARGETS, HABITAT_TARGETS, ...Object.values(MESH_TARGETS)]) for (const t of set.targets) ids.push(t.species);
     void artLoader.ensure(ids);
   },
   sound: (k) => { audio.unlock(); if (k === 'ui' || k === 'move') audio.uiMove(); else if (k === 'back') audio.uiBack(); else if (k === 'denied') audio.uiDenied(); else audio.uiConfirm(); },
@@ -351,7 +357,7 @@ function startRun(mode: Mode, species: string, seed: number) {
   const wg = range && !named ? { ...worldgenOverrides(world, loc), arena: 'range' } : worldgenOverrides(world, loc);
   dropRun(ctx); ctx = null;
   try {
-    ctx = createRun({ seed, species, mode, ruleOverrides: { combat: { mode: (params.get('combat') as typeof settings.combat) ?? settings.combat }, worldgen: wg, physics: { engine: physicsEngine }, nav: { engine: navEngine }, ...collideOverride, ...(meshMap ? { world: { source: 'mesh', map: meshMap } } : {}) } as never, targets: range ? (named ? HABITAT_TARGETS : RANGE_TARGETS) : undefined, balance: balanceFile.parsed.set });
+    ctx = createRun({ seed, species, mode, ruleOverrides: { combat: { mode: (params.get('combat') as typeof settings.combat) ?? settings.combat }, worldgen: wg, physics: { engine: physicsEngine }, nav: { engine: navEngine }, ...collideOverride, ...(meshMap ? { world: { source: 'mesh', map: meshMap, shapes: shapesOn } } : {}) } as never, targets: range ? (named ? HABITAT_TARGETS : (meshMap && MESH_TARGETS[meshMap]) || RANGE_TARGETS) : undefined, balance: balanceFile.parsed.set });
     // a rule the file could not read is named on screen when the match starts, not only in the console
     if (balanceFile.parsed.problems.length) ui.banner('Balance rules: a problem', balanceSummary(balanceFile.parsed), 5);
   } catch (e) {

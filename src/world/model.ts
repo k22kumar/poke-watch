@@ -17,7 +17,8 @@ import type { MaterialId } from '../rules/surfaces';
 
 /** The contract's version (Q19.3). Bumped when the contract changes: its shape, the space tag union, the role union
  *  (rules/materialroles.ts), the volume kinds. Version 1 was the WM shape (render chunks with normals and colours);
- *  version 2 WM2's; version 3 (G1a) adds the `endgrain` role (ROADMAP F111). */
+ *  version 2 WM2's; version 3 (G1a) adds the `endgrain` role (ROADMAP F111); version 4 (SH2, docs/SHAPES.md section 10)
+ *  adds the shape objects: hull colliders, closed meshes, turned boxes honoured, a collider's object, the objects. */
 export const MODEL_VERSION = 3;
 
 export type Vec3 = [number, number, number];
@@ -51,6 +52,8 @@ export type SpaceRole = string;
 export type SpaceId = string;
 export type PortalId = string;
 export type FeatureId = string;
+/** a shape object's id (docs/SHAPES.md 3.1, 5.1): the IR object's id, stable for the object's whole life */
+export type ObjectId = string;
 /** a breakable's id: the number ColliderBase.destructible holds (a tile map: its ArenaMap.props index) */
 export type BreakableId = number;
 /** a Hold side (the staging markers' names) */
@@ -107,9 +110,13 @@ export interface ColliderBase {
   blocksSight: boolean;
   /** exists only in this feature or environment state (Q21.13) */
   when?: When;
+  /** the shape object this collider is a part of (SHAPES 5.1); absent for kit pieces, terrain and the tile adapter */
+  object?: ObjectId;
 }
 
-/** a solid box: centre and half extents (m), turned `yaw` radians about +y (0 for now) */
+/** a solid box: centre and half extents (m), turned `yaw` radians about +y (from +x toward +z). A turned box (yaw not 0)
+ *  is a shape object's part (SHAPES 3.3): readers take its corners from detmath (src/core/detmath.ts), never Math.cos,
+ *  and never assume they lie on the lattice */
 export interface BoxCollider extends ColliderBase {
   shape: 'box';
   centre: [number, number, number];
@@ -122,10 +129,37 @@ export interface TrimeshCollider extends ColliderBase {
   shape: 'trimesh';
   positions: Float32Array;
   indices: Uint32Array;
+  /** an exact solid mesh (SHAPES 3.4): closed and wound outward, its inside not walkable (navigation marks it) */
+  closed?: true;
 }
 
-// A convex-hull collider shape (Q3d) waits for G1's measurement of hull proxies.
-export type Collider = BoxCollider | TrimeshCollider;
+/** a convex hull (Q3d; SHAPES 3.2): its vertices and outward triangles. Physics builds the hull from the vertices,
+ *  navigation rasterises the triangles and marks the inside, the controller reads the triangles in 64-bit */
+export interface HullCollider extends ColliderBase {
+  shape: 'hull';
+  positions: Float32Array;
+  indices: Uint32Array;
+}
+
+export type Collider = BoxCollider | TrimeshCollider | HullCollider;
+
+/** a shape object's category (SHAPES 5.2): an optimisation hint, never a limit on what the object may do */
+export type ObjectCategory = 'terrain' | 'static' | 'interactive';
+
+/** A shape object as the map starts (SHAPES 5.1): one environmental object, its pose and its run of colliders. The
+ *  run-time state (SH4) lives in the sim. */
+export interface WorldObject {
+  id: ObjectId;
+  category: ObjectCategory;
+  /** as emitted: its plan origin (m), the floor its heights start from (m) and its yaw (radians, detmath) */
+  pose: { x: number; z: number; y: number; yaw: number };
+  /** its run of colliders: the first index and the count (a part the small-part rule dropped has none) */
+  colliders: [number, number];
+  /** the navmesh tiles (tx, tz) its colliders touch, with the tile border (I3's tiling, rules.nav), sorted */
+  navTiles: [number, number][];
+  /** 0: the base state */
+  state: number;
+}
 
 /** `concealment`: blocks sight only; shots and bodies pass both ways, and sight rays from inside pass (Q12.9).
  *  `barrier`: a team's spawn barrier, enforced by the sim (G2): it stops every body of the other team in every movement
@@ -325,4 +359,6 @@ export interface WorldModel {
   breakables: Breakable[];
   /** surface cells, one record per space (Q21.5) */
   cells: SurfaceCells[];
+  /** the shape objects (SHAPES 5.1), sorted by id. Absent: none (the tile adapter's models) */
+  objects?: WorldObject[];
 }

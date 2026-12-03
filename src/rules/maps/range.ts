@@ -6,6 +6,7 @@
 // The slice (`RANGE_SLICE`) is the owner's first checkpoint (2026-11-28): enough of the range to spawn, walk, jump, swim,
 // hit a dummy and throw a loose object through the normal match entry point, before the full station list.
 import type { AuthoredMap, IRMarker, IRPiece, IRStation, Lat } from '../../world/ir';
+import { SHAPEGROUND } from './shapeground';
 
 /** metres to lattice cells */
 const c = (m: number): Lat => Math.round(m * 20);
@@ -243,4 +244,6 @@ export const RANGE3D: AuthoredMap = {
 export const AUTHORED_MAPS: Record<string, AuthoredMap> = {
   range: RANGE3D,
   'range-slice': RANGE_SLICE,
+  // the shape system's test ground (task SH2; src/rules/maps/shapeground.ts): it loads only with the shape switch
+  shapeground: SHAPEGROUND,
 };

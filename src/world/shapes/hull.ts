@@ -151,3 +151,25 @@ export function hullColumn(h: Pick<Hull, 'planes'>, x: number, z: number): [numb
   }
   return lo <= hi ? [lo + 0, hi + 0] : null; // + 0: no −0
 }
+
+/** A convex solid's plan cross-section at height y (metres in, metres out): its triangles' edges cut by the plane y, as a
+ *  convex polygon counter-clockwise from above (Andrew's monotone chain), or [] where the plane misses it. Floats: the
+ *  navmesh build's inside rule reads it (src/nav/build.ts; SHAPES 3.4), never the hash. Method: G0b's spike */
+export function crossSection(pos: ArrayLike<number>, idx: ArrayLike<number>, y: number): [number, number][] {
+  const pts: [number, number][] = [];
+  for (let t = 0; t < idx.length; t += 3) for (let e = 0; e < 3; e++) {
+    const a = idx[t + e] * 3, b = idx[t + ((e + 1) % 3)] * 3, ya = pos[a + 1], yb = pos[b + 1];
+    if ((ya - y) * (yb - y) > 0 || ya === yb) continue;
+    const s = (y - ya) / (yb - ya);
+    pts.push([pos[a] + (pos[b] - pos[a]) * s, pos[a + 2] + (pos[b + 2] - pos[a + 2]) * s]);
+  }
+  if (pts.length < 3) return [];
+  const s = pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: [number, number][] = [], hi: [number, number][] = [];
+  for (const q of s) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 1e-12) lo.pop(); lo.push(q); }
+  for (let i = s.length - 1; i >= 0; i--) { const q = s[i]; while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], q) <= 1e-12) hi.pop(); hi.push(q); }
+  lo.pop(); hi.pop();
+  const out = [...lo, ...hi];
+  return out.length >= 3 ? out : [];
+}

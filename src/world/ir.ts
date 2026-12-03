@@ -16,6 +16,9 @@ import type { CueId } from '../rules/stationcues';
 import type { MaterialRole } from '../rules/materialroles';
 import type { MaterialId } from '../rules/surfaces';
 import type { HeightRung, WidthGroup, WidthRung } from '../rules/envelope';
+import type { ObjectCategory } from './model';
+import type { Part } from './shapes/parts';
+import type { GeneratorId } from './shapes/generators';
 
 /** lattice cells (rules.gen.lattice m each): a whole number */
 export type Lat = number;
@@ -157,6 +160,8 @@ export interface IRStation {
   waits?: string;
   /** what a waiting station is presented as waiting for (rules/stationcues.ts; presentation only, never hashed) */
   cue?: CueId;
+  /** it stands on this shape object's top at its plan point (SH2), not on its space's floor */
+  on?: string;
 }
 
 /** a plain marker (the spawn, a throwable's spot, a target's place, a landmark) on a space's floor */
@@ -168,6 +173,8 @@ export interface IRMarker {
   name?: string;
   /** an item candidate's value (Q10e) */
   value?: number;
+  /** it stands on this shape object's top at its plan point (SH2), not on its space's floor */
+  on?: string;
 }
 
 /** A terrain patch: a height grid of rules.gen.terrainCell metres over `rect` (whole cells), heights in lattice cells,
@@ -179,6 +186,42 @@ export interface IRTerrain {
   surface: MaterialRole;
 }
 
+/** where a shape object's parts come from (docs/SHAPES.md 3.1, 3.5): a generator (src/world/shapes/generators.ts) with
+ *  its parameters (lattice cells, radians) and seed, or parts given directly (the test ground) */
+export type ShapeSource =
+  | { gen: GeneratorId; params: Record<string, number>; seed: number }
+  | { parts: Part[] };
+
+/**
+ * A shape object (docs/SHAPES.md 3.1; task SH2): one environmental object, a list of parts in its own frame (lattice
+ * cells, heights above its space's floor) placed by a pose (a plan origin on the lattice and a yaw, corners by detmath).
+ * The part list is the collider, the navmesh's solid, the sight and shot blocker, the camera's obstacle and the drawn
+ * shape's base. It generalises IRPiece and IRBlock, which stay as they are.
+ */
+export interface IRObject {
+  /** stable: the object's identity for its whole life (hashed) */
+  id: string;
+  /** the space whose floor its heights start from */
+  space: SpaceId;
+  /** an optimisation hint only (SHAPES 5.2) */
+  category: ObjectCategory;
+  /** its plan origin (cells) */
+  at: [Lat, Lat];
+  /** radians about +y, from +x toward +z; any value */
+  yaw: number;
+  shape: ShapeSource;
+  /** Q15.4's flags: what it stops (solid: bodies, shots and sight; foliage: bodies and sight; grate: bodies) */
+  kind: 'solid' | 'foliage' | 'grate';
+  /** the roles of its up-facing faces, its other faces, and its underside where it overhangs (default: side) */
+  roles: { top: MaterialRole; side: MaterialRole; under?: MaterialRole };
+  /** its up-facing faces within the walk slope are navmesh */
+  walk?: boolean;
+  /** later steps (Q10f, Q21; SH4): a part list per state; null: gone. Not built in SH2 */
+  states?: Record<string, ShapeSource | null>;
+  /** presentation; never hashed (G1b answer 3) */
+  builder?: string;
+}
+
 export interface SpaceIR {
   /** the plan bounds (cells) */
   plan: Rect;
@@ -187,6 +230,8 @@ export interface SpaceIR {
   links: IRLink[];
   blocks: IRBlock[];
   pieces: IRPiece[];
+  /** shape objects (SH2); absent: none */
+  objects?: IRObject[];
   volumes: IRVolume[];
   terrain: IRTerrain[];
   stations: IRStation[];
