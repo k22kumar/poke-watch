@@ -12,6 +12,9 @@ import { SPECIES_BY_ID, weightClass, type SpeciesDef } from '../rules/species';
 import { enemyHeight, enemyRadius, footprintOf, navWide, partnerFootprint, partnerHeight, partnerRadius } from '../rules/sizing';
 import { DIAG_R } from '../world/navblocks';
 import { clearLanding, flushShoves, newShoves, pushFootprint } from './locomotion';
+import { collideEnemy, collisionOn } from './contacts';
+
+const CEND: [number, number] = [0, 0];
 import { damageEnemy, damagePlayer, enemyAttackMult, killEnemy, playerAbility } from './combat';
 const AB_CHLOROPHYLL = ABILITY_IDS.indexOf('chlorophyll') + 1;
 const AB_STATIC = ABILITY_IDS.indexOf('static') + 1, AB_SPORE = ABILITY_IDS.indexOf('effect_spore') + 1;
@@ -151,6 +154,7 @@ export const enemySystem = {
     W.setNavGoal(P.x, P.y, P.z);
     // I1c: the 3D stack (both flags on): ground enemies move on their navmesh and Rapier (sim/enemy3d.ts)
     const N3 = ctx.nav !== null && ctx.nav.full;
+    const CA = collisionOn(ctx), touchPad = CA ? ctx.rules.collision.touchPad : 0;
     const burning = T.burnCost > 1 && T.cells.burning > 0;
     for (let i = 0; i < E.hi; i++) {
       if (!E.alive[i]) continue;
@@ -358,6 +362,9 @@ export const enemySystem = {
       let nx = Math.fround(clamp(ox + (E.vx[i] + E.kx[i] + sx * sepK) * dt, -W.bound, W.bound));
       let nz = Math.fround(clamp(oz + (E.vz[i] + E.kz[i] + sz * sepK) * dt, -W.bound, W.bound));
       E.kx[i] *= kdecay; E.kz[i] *= kdecay;
+      // Pokémon collision (task PC, behind rules.collision.actors on the 3D stack): the move stops at the first Pokémon it
+      // meets, and the table decides the rest (sim/contacts.ts); the world then resolves what is left of it
+      if (CA) { collideEnemy(ctx, i, ox, oz, nx, nz, dt, CEND); nx = CEND[0]; nz = CEND[1]; }
       if (N3 && ground) {
         // I1c: on its navmesh, over a drop link, or off the mesh through Rapier (sim/enemy3d.ts); a walk refused at the
         // mesh's edge follows the field for rules.enemy.navHold seconds, as a blocked look-ahead does
@@ -418,13 +425,17 @@ export const enemySystem = {
 
       // contact damage + crowd push on player
       const cr = E.radius[i] + pr;
-      if (dist < cr && Math.abs(E.y[i] - E.hover[i] - P.y) < 1.4 + E.radius[i]) {
-        const push = (cr - dist) / cr;
-        const qx = P.x - ux * push * ctx.rules.player.crowdPush * dt;
-        const qz = P.z - uz * push * ctx.rules.player.crowdPush * dt;
-        const ph = partnerHeight(P.species, ctx.rules); // headroom: the partner's height meets deck slabs
-        if (pf > 0) pushFootprint(W, P, qx - P.x, qz - P.z, ctx.rules.player.stepHeight, pf, ph, SHOVES); // summed on physics (I1b)
-        else if (!W.solidFor(qx, P.y, qz, ctx.rules.player.stepHeight, ph)) { P.x = qx; P.z = qz; }
+      // with Pokémon collision on, solid bodies stop at contact: a touch counts within rules.collision.touchPad of it
+      if (dist < cr + touchPad && Math.abs(E.y[i] - E.hover[i] - P.y) < 1.4 + E.radius[i]) {
+        // the soft crowd push of the partner; with Pokémon collision on, solid bodies replace it
+        if (dist < cr && !CA) {
+          const push = (cr - dist) / cr;
+          const qx = P.x - ux * push * ctx.rules.player.crowdPush * dt;
+          const qz = P.z - uz * push * ctx.rules.player.crowdPush * dt;
+          const ph = partnerHeight(P.species, ctx.rules); // headroom: the partner's height meets deck slabs
+          if (pf > 0) pushFootprint(W, P, qx - P.x, qz - P.z, ctx.rules.player.stepHeight, pf, ph, SHOVES); // summed on physics (I1b)
+          else if (!W.solidFor(qx, P.y, qz, ctx.rules.player.stepHeight, ph)) { P.x = qx; P.z = qz; }
+        }
         if (E.contactCd[i] <= 0 && !frozen && E.dmg[i] > 0) {
           E.contactCd[i] = R.contactCooldown;
           const charging = sp.behaviour === 'charger' && E.state[i] === 2;

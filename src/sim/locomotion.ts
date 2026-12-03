@@ -377,6 +377,24 @@ export function flushShoves(W: WorldQuery, b: LocoBody, acc: Shoves) {
   acc.dx = acc.dz = 0; acc.n = 0;
 }
 
+/** Move a body by (dx, dy, dz) through the world's mover (physics) or the tile footprint move, keeping its velocity:
+ *  Pokémon collision's clipped move (task PC, sim/contacts.ts). Grounded follows the mover's support */
+export function moveBodyBy(W: WorldQuery, b: LocoBody, dx: number, dy: number, dz: number, step: number, foot: number, height: number) {
+  const M = foot > 0 ? W.mover : null;
+  if (M) {
+    const m = BM;
+    m.x = b.x; m.y = b.y; m.z = b.z; m.dx = dx; m.dy = dy; m.dz = dz;
+    m.r = foot; m.h = height; m.stepUp = step; m.supported = b.grounded;
+    m.wx = m.wz = 0; m.catchRise = 0; m.catchIntent = 0;
+    M.move(m);
+    b.x = m.x; b.y = m.y; b.z = m.z;
+    if (m.onGround && b.vy <= 0) { b.vy = 0; b.grounded = true; } else if (!m.onGround) b.grounded = false;
+    return;
+  }
+  W.moveFootprint(b.x, b.y, b.z, dx, dz, step, foot, MOVE, undefined, height);
+  b.x = MOVE[0]; b.y += dy; b.z = MOVE[1];
+}
+
 /** one supported tick: drive on the surface, then the shared body step */
 export function stepSupported(W: WorldQuery, b: LocoBody, it: LocoIntent, t: LocoTick, L: LocoNumbers, dt: number, out: LocoResult) {
   driveSupported(b, it, t, L, dt);

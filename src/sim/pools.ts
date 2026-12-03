@@ -67,6 +67,8 @@ export class EnemyPool {
   ccAcc: Float32Array; ccImmune: Float32Array;
   /** Phase 8b Lasso: s left suspended in front of the holder, the hold's Power and the button that keeps it */
   heldT: Float32Array; heldP: Uint8Array; heldBtn: Uint8Array;
+  /** seconds in a row its move has been blocked by its own side's bodies (Pokémon collision, task PC: the queue exception) */
+  blockT: Float32Array;
   /** liquid exposure (sim/hazards.ts): liquid kind (0 none, 1 water, 2 lava), s exposed, damage carried below a whole
    *  point, damage since the last cue and the cue timer, the shore it heads for; fall speed over open air */
   hzKind: Uint8Array; hzT: Float32Array; hzAcc: Float32Array; hzCue: Float32Array; hzCueT: Float32Array; hzX: Float32Array; hzZ: Float32Array; fallV: Float32Array;
@@ -103,7 +105,7 @@ export class EnemyPool {
     this.ability = new Uint8Array(cap); this.abilityFlag = new Uint8Array(cap);
     this.coat = new Uint8Array(cap); this.coatDeep = new Uint8Array(cap); this.coatT = F(); this.coatIcd = F();
     this.frozen = F(); this.blind = F(); this.ccAcc = F(); this.ccImmune = F();
-    this.heldT = F(); this.heldP = new Uint8Array(cap); this.heldBtn = new Uint8Array(cap);
+    this.heldT = F(); this.heldP = new Uint8Array(cap); this.heldBtn = new Uint8Array(cap); this.blockT = F();
     this.hzKind = new Uint8Array(cap); this.hzT = F(); this.hzAcc = F(); this.hzCue = F(); this.hzCueT = F(); this.hzX = F(); this.hzZ = F(); this.fallV = F(); this.vy = F(); this.rayPoly = new Int32Array(cap).fill(-1); this.rayVer = new Int32Array(cap); this.rayY = new Float64Array(cap); this.rayBox = new Int32Array(cap); this.mesh = new Uint8Array(cap); this.ldx = F(); this.ldz = F(); this.lrem = F(); this.meshT = F();
     this.bal = new Int32Array(cap).fill(-1); this.bSpeed = F(); this.bHp = F(); this.bDmg = F();
   }
@@ -122,7 +124,7 @@ export class EnemyPool {
     this.ability[i] = 0; this.abilityFlag[i] = 0;
     this.coat[i] = 0; this.coatDeep[i] = 0; this.coatT[i] = 0; this.coatIcd[i] = 0;
     this.frozen[i] = 0; this.blind[i] = 0; this.ccAcc[i] = 0; this.ccImmune[i] = 0;
-    this.heldT[i] = 0; this.heldP[i] = 0; this.heldBtn[i] = 0;
+    this.heldT[i] = 0; this.heldP[i] = 0; this.heldBtn[i] = 0; this.blockT[i] = 0;
     this.hzKind[i] = 0; this.hzT[i] = 0; this.hzAcc[i] = 0; this.hzCue[i] = 0; this.hzCueT[i] = 0; this.fallV[i] = 0; this.vy[i] = 0; this.rayPoly[i] = -1; this.mesh[i] = 0; this.ldx[i] = 0; this.ldz[i] = 0; this.lrem[i] = 0; this.meshT[i] = 0;
     return i;
   }

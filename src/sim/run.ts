@@ -2,6 +2,7 @@
 // so it runs headless in Node (tests, balance bots, replays).
 
 import { Grid } from '../core/grid';
+import { newContactStats } from './contacts';
 import { Rng, streamSeed } from '../core/rng';
 import { deepMerge } from '../core/util';
 import { defaultRules, is3D, type Rules } from '../rules/defaults';
@@ -101,6 +102,7 @@ export function createRun(opts: RunOptions): SimContext {
     recap: null,
     targets: null,
     balance: initBalance(opts.balance),
+    contactStats: newContactStats(),
   };
   // I1c: the navigation bridge holds the physics bridge, so with both flags on it is the 3D stack's (NavBridge.full)
   ctx.physics = rules.physics.engine === 'rapier' ? new PhysicsBridge(rules) : null;

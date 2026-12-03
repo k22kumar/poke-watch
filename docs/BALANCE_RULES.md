@@ -120,6 +120,8 @@ The "why" view shows the base value of each one for the Pokémon you play.
 | `sp. def` | × | every Pokémon | Special damage taken is divided by this. |
 | `hit damage` | HP | enemies | An enemy's base hit damage: contact, shots, slams and throws. A player's damage comes from `attack` and `sp. atk`. |
 | `regeneration` | HP/s | players | Health regained every second. |
+| `mass` | kg | every Pokémon | How heavy the body is when Pokémon collide: a heavier body is harder to shove and shoves harder. The base is the canonical weight. Read only while Pokémon collision is on (docs/COLLISION.md). |
+| `resistance` | × | every Pokémon | Resistance to being shoved when Pokémon collide: 2 halves every shove it takes. The base is 1. Read only while Pokémon collision is on. |
 
 Some names have short forms: `speed` is `run speed`, `dashes` is `dash count`, `hp` is `health`, `special attack` is
 `sp. atk`, `damage` is `hit damage`.
@@ -226,7 +228,7 @@ These per-Pokémon values are left out on purpose. Each needs its own decision b
 | Jump buffer and coyote time | Input timing, the same for every Pokémon (docs/CONTROLS.md). |
 | The stat curve's constants (`rules.hero`) | Global formula constants. A rule changes the result instead: `health`, `attack`, `sp. atk`, `defense`, `sp. def`, `run speed`. |
 | Survivor leftovers in `rules.player` (`dashCooldown`, `pickupRadius`, `moveSlots`, `moveSlotsLate`, `lateSlotLevel`) | Nothing in the hero game reads them per Pokémon: the dash spends Reflex charges (`dash recharge`), and there are no pickups or move-slot unlocks. |
-| Shared hit reactions (`iframes`, `knockback`, `knockDecay`, `crowdPush`) | How the game answers a hit or a crowd, the same for every Pokémon. Weight-based answers are task PC's (mass and resistance). |
+| Shared hit reactions (`iframes`, `knockback`, `knockDecay`, `crowdPush`) | How the game answers a hit or a crowd, the same for every Pokémon. Weight-based answers are task PC's: `mass` and `resistance` above. |
 
 ## For developers
 
