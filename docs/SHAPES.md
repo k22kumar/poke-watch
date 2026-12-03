@@ -326,6 +326,35 @@ Where the build differs from, or settles, the design above:
    dropped: the ground is not a part. "Inside the envelope" is every vertex inside the support's planes moved out by
    the object's tolerance.
 
+**Decided without asking in SH1 (D10).** Each can be undone without moving a recorded decision, a contract or a shipped
+baseline (nothing in the game reads the library yet), and each has a test.
+1. **The tunables file `src/rules/worldshapes.ts`.** Alternative: append to `src/rules/shapes.ts` (mixes the species
+   body shapes with world geometry). Criterion: no import of the species shapes file changes; typecheck. Covered by
+   `npm run typecheck`.
+2. **The budgets in `SHAPE_RULES.budget`** beside the fit terms. Alternative: constants in the library (tunables belong
+   in src/rules/, CLAUDE.md). Criterion: every budget check reads the rules object. Covered by the budget tests of
+   `tests/shapes.test.ts`, on a test-local rules object.
+3. **`MeshPart.why`, required.** Alternative: the reason only in the form choice's report (lost once the part is
+   stored). Criterion: a mesh without a reason is refused. Covered by "form choice: the lowest form ...". SH2 decides
+   whether it is hashed.
+4. **The hull's range, ±65,536 cells.** Alternative: no range (the spike's): a far point could overflow 2^53 silently.
+   Number: a face offset is at most 24 × 65,536³ ≈ 6.8e15 < 2^53 ≈ 9.0e15. Covered by the `out-of-range` case of
+   "hull: coplanar, collinear, ...".
+5. **Generator parameters in lattice cells, seeded by `new Rng(seed)`.** Alternative: metres, with the lattice passed
+   to every generator (a conversion and a rounding per parameter). Criterion: integers out, byte-identical across two
+   runs and two processes. Covered by "generators: every one gives lattice parts ..." and "generators: the same params
+   and seed ...".
+6. **The inside runs' rule for lines through edges and vertices:** the (ε, ε²) move and canonical edge order.
+   Alternative: the spike's 1e-7 offsets (an offset can still land on an edge of a mesh posed off the lattice).
+   Criterion: every line through the arch's edges and vertices pairs its crossings; a rock's runs equal its hull's
+   column within 1e-9. Covered by the two "inside runs" tests.
+7. **The fit measure's bodies from the caller (`FitBodies`).** Alternative: duplicate the envelope's numbers in
+   `SHAPE_RULES` (two sources for one number). Shoot past's size term is the cover room (4.2 names none). Criterion: the
+   tolerance is the smallest term, under the cap, over the floor. Covered by "fit: the tolerance is the smallest ...".
+8. **The small-part rule's support and envelope** (item 8 above). Alternative: plan bounding boxes (they overstate a
+   rock's envelope and would drop parts outside it). Criterion: a low part inside the grown support drops; on the
+   ground, or outside the envelope, it stays. Covered by "small parts: ...".
+
 ## 4. Collision fidelity: the fit measure
 
 D32 item 3: no universal tolerance; tolerances by object scale, Pokémon size, gameplay function and cost.
