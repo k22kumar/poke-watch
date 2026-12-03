@@ -59,7 +59,7 @@ export function baseDerived(rules: Rules, species: SpeciesDef): Derived {
   };
 }
 
-const PLAYER_PARAMS: readonly ParamId[] = ['runSpeed', 'health', 'attack', 'spAtk', 'defense', 'spDef', 'acceleration', 'airControl', 'jumpSpeed', 'gravity', 'glideFallSpeed', 'regen', 'dashSpeed', 'dashDistance', 'dashCount', 'dashRecharge', 'guardWindow', 'braceSpeed', 'ledgeCatch', 'ledgeRise', 'ledgeIntent'];
+export const PLAYER_PARAMS: readonly ParamId[] = ['runSpeed', 'health', 'attack', 'spAtk', 'defense', 'spDef', 'acceleration', 'airControl', 'jumpSpeed', 'gravity', 'glideFallSpeed', 'regen', 'dashSpeed', 'dashDistance', 'dashCount', 'dashRecharge', 'guardWindow', 'braceSpeed', 'ledgeCatch', 'ledgeRise', 'ledgeIntent'];
 
 /** a member's base value of every player parameter: what it has with no rules */
 export function memberBases(rules: Rules, species: SpeciesDef, d: Derived): Record<ParamId, number> {

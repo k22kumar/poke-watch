@@ -181,6 +181,8 @@ centre is the capsule's lift above them only for Rapier's calls):
      catch every class lands on the top from every run-up of 0 to 3.0 m and never moves back (0 m in every tick; the test allows 5 cm);
      the catch band ends at 3.14 to 3.42 m (without it, the roll-off band ended at 2.20 to 2.76 m), widest for the
      largest bodies, whose round bottom reaches the edge first. The controller counts catches (`characterStats.catches`).
+     Balance rules (docs/BALANCE_RULES.md; task BR, ROADMAP F183) set `catch`, `rise` and `intent` per Pokémon (`ledge
+     catch`, `ledge rise`, `ledge intent`) over the body's ledge rule; the ground glide is `acceleration` (F182).
    - **Decided without asking (EG, D10).** Each can be undone without moving a recorded decision; each is tested.
      - *Sideways is within 3° of horizontal* (`SIDEWAYS` 0.05 on the contact normal's up component). Alternatives:
        1e-3 (missed a Tiny ball's contact on a face, which reads 0.011 in f32); comparing the contact's height with the

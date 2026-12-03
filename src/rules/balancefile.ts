@@ -260,7 +260,8 @@ function parseEffect(t: string[], line: number): Effect[] {
   }
   const [P, k] = found;
   const c = new Cursor(t.slice(k));
-  c.eat(':');
+  // "ledge rise: 0.4" reads as "ledge rise = 0.4"
+  if (c.eat(':') && (numOf(c.peek()) !== null || c.peek() === 'on' || c.peek() === 'off' || c.peek() === 'by')) c.t.splice(c.i, 0, '=');
   const w = c.next();
   let op: EffectOp, sign = 1, inverse = false;
   if (w === '=' || w === 'to' || w === 'is') op = 'set';

@@ -26,7 +26,8 @@ const out = await esbuild.build({
   entryPoints: ['src/main.ts'], bundle: true, format: 'iife', target: 'es2022', minify: !process.argv.includes('--dev'), write: false, sourcemap: false, legalComments: 'none',
   // the music is fetched from dist/music/ (content-hashed names)
   loader: { '.mp3': 'file' }, outdir: OUT, assetNames: 'music/[name].[hash]', publicPath: '.',
-  define: { __ART__: JSON.stringify({ manifest: art.manifest, heroes: art.heroes }), __THREE_URL__: JSON.stringify(three.url) },
+  // the balance rule file ships inside the page (task BR, docs/BALANCE_RULES.md); only `npm run dev` reloads it live
+  define: { __ART__: JSON.stringify({ manifest: art.manifest, heroes: art.heroes }), __THREE_URL__: JSON.stringify(three.url), __BALANCE__: JSON.stringify(fs.readFileSync('content/balance.txt', 'utf8')), __BALANCE_LIVE__: 'false' },
   metafile: true,
   // the Rapier wasm is fetched from dist/physics/ (content-hashed name; src/physics/web.ts)
   // the recast-navigation wasm is fetched from dist/nav/ (content-hashed name; src/nav/web.ts)

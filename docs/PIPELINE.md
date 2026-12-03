@@ -30,7 +30,9 @@ The content is generated at build time and shipped inside the game; nothing is d
         │
  scripts/catalogue-pack.mjs     the reference lane: the pinned CSV tables -> validated records,
         │                       canonical families and form/region conditions (no art, cries, moves)
-        └─ src/content/catalogue.ts  read only through src/rules/catalogue.ts; not game species
+        ├─ src/content/catalogue.ts  read only through src/rules/catalogue.ts; not game species
+        └─ src/content/lineage.ts    every species' baby flag, evolution stage, family, fully evolved (the snapshot's
+                                     pokemon_species rows); read through src/rules/lineage.ts by the balance rules
 
  build:   scripts/lib/artfiles.mjs  art.json -> dist/art/: per species atlas PNG, frame table, portrait, cry;
                                    heroes.<hash>.png (PROTOTYPE portraits); manifest.<hash>.json
@@ -69,7 +71,7 @@ npm run build
 `content/catalogue.json` pins 269 PokéAPI `pokemon` identities by numeric id (210 species defaults plus 59 varieties) and adds the two fields the source cannot supply: the research report's `formStatus` and `inclusion`. `scripts/catalogue-pack.mjs` derives everything else from the pinned CSV tables and refuses to write if any identity, type slot, measurement, form row or family edge fails validation.
 
 ```bash
-node scripts/build-content.mjs --catalogue-only                      # -> src/content/catalogue.ts
+node scripts/build-content.mjs --catalogue-only                      # -> src/content/catalogue.ts, src/content/lineage.ts
 node scripts/build-content.mjs --catalogue-only --catalogue-out DIR   # isolated copy
 ```
 

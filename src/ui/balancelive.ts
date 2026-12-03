@@ -1,0 +1,56 @@
+// The balance rule file in the browser (task BR, D28; docs/BALANCE_RULES.md). The build bundles content/balance.txt
+// (`__BALANCE__`); under `npm run dev` (`__BALANCE_LIVE__`) the page also reads the served copy (dist/balance.txt, kept in
+// step by scripts/dev.mjs) once a second and hands every saved change to `onChange`. Reading never throws: a line it
+// cannot read is a problem, named on screen and in the console, and its rule is skipped.
+import { parseRules, problemText, type ParsedRules } from '../rules/balancefile';
+
+declare const __BALANCE__: string | undefined;
+declare const __BALANCE_LIVE__: boolean | undefined;
+
+const bundled = typeof __BALANCE__ === 'string' ? __BALANCE__ : '';
+const live = typeof __BALANCE_LIVE__ === 'boolean' && __BALANCE_LIVE__;
+
+export class BalanceFile {
+  text = bundled;
+  parsed: ParsedRules = parseRules(bundled);
+  /** a saved file was read (live reload only) */
+  onChange: ((p: ParsedRules) => void) | null = null;
+  private busy = false;
+
+  constructor() {
+    report(this.parsed);
+    if (live && location.protocol.startsWith('http')) setInterval(() => void this.poll(), 1000);
+  }
+
+  private async poll() {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      const res = await fetch(`balance.txt?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const text = await res.text();
+      if (text === this.text) return;
+      this.text = text;
+      this.parsed = parseRules(text);
+      report(this.parsed);
+      this.onChange?.(this.parsed);
+    } catch {
+      // the dev server restarting: try again next second
+    } finally {
+      this.busy = false;
+    }
+  }
+}
+
+function report(p: ParsedRules) {
+  for (const q of p.problems) console.warn(problemText(q));
+}
+
+/** a one-line summary for the on-screen note */
+export function summary(p: ParsedRules): string {
+  const on = p.set.rules.filter((r) => r.on).length, off = p.set.rules.length - on;
+  const bits = [`${on} rule${on === 1 ? '' : 's'} on`];
+  if (off) bits.push(`${off} off`);
+  if (p.skipped.length) bits.push(`${p.skipped.length} skipped: ${problemText(p.problems.find((q) => q.rule === p.skipped[0]) ?? p.problems[0])}`);
+  return bits.join(', ');
+}

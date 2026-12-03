@@ -13,6 +13,7 @@ A practical guide to the common changes. Each section names the real file, shows
 | Training targets | `src/rules/targets.ts` (`RANGE_TARGETS`, `HABITAT_TARGETS`) | no |
 | Hero kits and the prototype list | `src/rules/heroes.ts` (`HERO_KITS`, `PROTOTYPE`, `FEATURED`; docs/HEROES.md) | no |
 | The Hold's Raid party | `RAID_PARTY` in `src/sim/modes/hold.ts` | no |
+| Per-Pokémon balance (run speed, dashes, jump, health …) selected by species, type, stage, family, shape, size, weight, baby | `content/balance.txt` (the how-to: docs/BALANCE_RULES.md; `npm run dev` reloads it on save) | no |
 
 When two settings disagree, the later one wins:
 - **Size class:** `sizeClass` pin → `NEUTRAL_CORE_EXTENT_M` → canonical height → sprite height.

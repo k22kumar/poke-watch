@@ -1,0 +1,37 @@
+# Balance rules for Poke-Watch.
+#
+# Each rule changes values of the Pokémon it selects. Write one rule per block:
+#
+#   rule: <a name you choose>
+#     when: <which Pokémon>             (leave this line out for every Pokémon)
+#     <value> <change>                  (one or more lines)
+#
+# Anything after # is a note. The game ignores it.
+# Put "off" on its own line inside a rule to switch the rule off without deleting it.
+# The full guide, with every value and every way to select Pokémon: docs/BALANCE_RULES.md.
+#
+# While `npm run dev` runs, save this file and the game reloads it.
+# reload: now      applies a saved change to the match you are playing, at once
+# reload: restart  applies it when the next match starts
+reload: now
+
+# This file ships with no rules: the game plays as designed. Some examples to copy
+# (remove the # at the start of each line to use one):
+#
+# rule: Every Pokémon runs a little faster
+#   run speed + 5%
+#
+# rule: Light Pokémon run faster, the lighter the faster
+#   run speed × by weight 0: 1.15, 20: 1.05, 60: 1.0
+#
+# rule: Baby Pokémon get an extra dash
+#   when: baby
+#   dash count + 1
+#
+# rule: Quadrupeds dash further
+#   when: shape is quadruped
+#   dash distance × 1.25
+#
+# rule: Tauros is a sprinter
+#   when: species is tauros
+#   run speed = 7
