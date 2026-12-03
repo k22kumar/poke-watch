@@ -1157,6 +1157,40 @@ appears when a map uses a shape or a liquid bed the range does not use yet.
   Checked by staging a private build the new way, serving it, and loading `?mesh=range` headless: the title screen
   starts, three.js loads.
 
+### Found in the doctor corrections (2026-12-03)
+
+The `/doctor` run of 2026-12-03 (`246ad7c`) moved most of CLAUDE.md "Habitat maps" into `src/world/habitat/CLAUDE.md`
+and cut `/next-task` step 0.1 to "grep the follow-ups for the task id and the brief's F-numbers". Two audits found that
+the grep rule misses rows (F166 for SH2, F154 and F162 for EA2c, F190 for EA2b to EA2f, the range F199–F201), that it
+ran before the task was picked, and that the nested file does not load for hazard, objective, gate or test work.
+`chore/doctor-corrections` restores CLAUDE.md to `246ad7c^`, deletes the nested file, and splits `/next-task`: step 0.1
+reads what decides eligibility (the Queue, the overhaul's Order line and its amendments, the note on old task names, the
+task table, "Owner decisions"); step 1.4 retrieves the follow-ups the picked task needs (id, family, needed tasks,
+subsystems, paths, symbols, old names, every F-number in the brief and its records with ranges expanded, rows on named
+branches, each row in full, a wider search when a dependency stays unresolved).
+
+Retrieval test (owner's merge condition): one fresh subagent per case and version, given only the procedure, the task id
+and the repository, never the expected rows. "Read in full" and the ROADMAP bytes come from each run's transcript.
+
+| Case | Expected | New text | Pre-doctor text |
+|---|---|---|---|
+| SH2 | F166, through docs/SHAPES.md | pass, 242 KB | pass, 264 KB |
+| SH1 | F200, inside F199–F201 | pass, 140 KB | pass, 267 KB |
+| EA2a (control) | F190, named by the brief | pass, 81 KB | pass, 262 KB |
+| EA2c (exploratory) | F154, F162 | pass, 151 KB | pass, 254 KB |
+
+Totals: 616 KB with the new text, 1,050 KB with the pre-doctor text. Every pre-doctor run read ROADMAP whole, as its
+step 0.1 says.
+
+- **F216. Follow-up retrieval: what the doctor-corrections test did not cover** [open; the next change to `/next-task`,
+  through `/design`]: (1) branch lookup is untested: PC merged before the test, so F199–F201 were already on `main`;
+  (2) the two notes on old task names in "The 3D overhaul" (P1 and P2 for WM and WS; G1 and G2 for G1a, G1b, G2a and
+  G2b) cover those four names only, while G0b's step names N1–N7 tag F164–F167 (F166 is
+  `[N1]`), and both SH runs found those rows only because they searched N1–N7 on their own; (3) "every F-number in the
+  records it names" is wide when a brief names a whole document: SH2's brief names RENDER3D.md and CAMERA.md whole,
+  which brought in about 80 rows, most unrelated to SH2, and 242 KB. A change to the retrieval rule reruns the four
+  cases above.
+
 ### Found in PC (2026-12-03)
 
 - **F199. Pokémon collision costs about 1.2 ms a tick in a 500-body crowd** [open, before PC's promotion; T1]: at 500
