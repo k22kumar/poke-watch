@@ -1,6 +1,6 @@
 // Pokémon in the world's light, the per-frame lists (task EA2a; rules/actorlight.ts): the contact discs under the cards
-// and today's decal list without the ovals the sun's shadow map now draws. No three.js: render/three/actorlight.ts and
-// render/three/view.ts draw them, and tests/actorlight.test.ts reads them in Node.
+// and the page's decal list without the ovals the sun's shadow map now draws (the default since EA2a-P). No three.js:
+// render/three/actorlight.ts and render/three/view.ts draw them, and tests/actorlight.test.ts reads them in Node.
 import { TEXELS_PER_METRE } from '../../assets/art';
 import { blobDrawn, type ActorLight } from '../../rules/actorlight';
 

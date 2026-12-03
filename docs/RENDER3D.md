@@ -728,37 +728,42 @@ provisional, F171).
 
 ## Pokémon in the world's light (EA2a)
 
-Task EA2a (brief docs/tasks/EA2a.md; the owner's EA1 answer 2, 2026-12-03, docs/ENVIRONMENT_ART.md part 11; ROADMAP
-F190). Behind its own switch: `?actorlight=<preset>`. Without it, or with `today`, nothing new is built and every frame
-is today's (the sheet's mark 1). The sprite art is never changed: pixels, outline, colours, resolution and nearest
-filtering stay as drawn.
+Task EA2a (the owner's EA1 answer 2, 2026-12-03, docs/ENVIRONMENT_ART.md part 11; ROADMAP F190), made the default by
+task EA2a-P. **The default (2026-12-03):** every 3D view draws the `shade` treatment with no parameter. The owner, asked
+which treatment: "the recommended shade one"; asked whether every player sees it by default: "Make it the default".
+EA2a-P removed EA2a's switch and its control `today` (the unlit card with the oval everywhere): no page draws the unlit
+card in the 3D world now. `?actorlight=<preset>` picks a dev comparison, and a name that is no preset draws the
+default. The sprite art is never changed: pixels, outline, colours, resolution and nearest filtering stay as drawn.
 
 - **The data:** `src/rules/actorlight.ts`: one record per treatment (`cast`, `castStrength`, `softness`, `blob`, `shade`, `ambient`,
-  `contact`, `contactSize`) and the presets `today` (the control), `cast`, `shade` (recommended, provisional) and
-  `world`. The parameters `alshade`, `alambient`, `alcontact`, `alcast` (cast strength), `alsoft` (softness), `alcsize` (contact size) and
-  `alblob=keep|outside` move one value of the picked preset for a comparison.
+  `contact`, `contactSize`), the default `ACTOR_LIGHT.default` (`shade`), and the dev comparison presets `cast` and
+  `world`. The parameters `alshade`, `alambient`, `alcontact`, `alcast` (cast strength), `alsoft` (softness), `alcsize`
+  (contact size) and `alblob=keep|outside` move one value of the picked preset, or of the default with no
+  `actorlight`, for a comparison.
 - **The cast shadow:** the card material (`render/three/billboard.ts litCreatureMaterial`) casts from a second position
   node (`castShadowPositionNode`): the card upright, facing the sun, same anchor and size, no camera stretch or lean, so
   the shadow keeps its shape when the camera turns. Only opaque texels cast (`maskShadowNode`); under strength 1 an
   ordered dither in the shadow map thins it. `softness` is the sun shadow's filter radius: one shadow map serves the
-  world and the cards, so it softens every shadow while the switch is on (every preset keeps today's 2).
-- **Today's oval** stays only where the shadow map does not reach: farther than `ACTOR_LIGHT.shadowReach` (38 m) from the
+  world and the cards, so it softens every shadow (every preset keeps 2, the radius before EA2a).
+- **The oval** (the blob decal, the only shadow before EA2a) stays only where the shadow map does not reach: farther than `ACTOR_LIGHT.shadowReach` (38 m) from the
   player (the sun's box is ±40 m about the player), or with `?shadow=0` (`render/world3d/actorlists.ts blobsFiltered`).
 - **Light in shade:** the card's lighting model reads the sun's direct light, shadow map applied, through the lights
-  system; its luminance over the sun's own is the card's sun visibility. In sun the card takes exactly today's light; in
-  full shadow `(1 − shade) × tint` of it, the tint the sky's ambient colour at luminance 1, mixed from white by `ambient`
-  (`rules/actorlight.ts cardLight`, `shadeTint`). The lamp channel, the clamp and the hurt flash are as today. The shade
+  system; its luminance over the sun's own is the card's sun visibility. In sun the card takes exactly the unlit card's
+  light (before EA2a); in full shadow `(1 − shade) × tint` of it, the tint the sky's ambient colour at luminance 1,
+  mixed from white by `ambient` (`rules/actorlight.ts cardLight`, `shadeTint`). The lamp channel, the clamp and the hurt
+  flash are as the unlit card's. With `?shadow=0` the card has no shadow map to read and is lit as in sun. The shade
   sample moves toward the sun by the card's half-width plus 0.15 m, so a card never reads its own cast shadow; an
   occluder closer than that on the sun's side is missed.
 - **The contact darkening:** a soft disc (squared falloff, `contactSize` of the card's width) under each card the oval no
   longer marks, fading with the card (`render/three/actorlight.ts`, `render/world3d/actorlists.ts contactList`).
 - **Readability:** the roster camouflage lint takes the lit sprite colours and the world's light
-  (`scripts/lib/rangelint.ts camouflage(C, { light, L, species })`). `tests/actorlight.test.ts` gates the recommended
-  preset in sun and in full shade on `meadow` and `basin`, for the range's roster and for Tynamo, Hariyama and Eternatus. In full shade the lint passes up to `shade` 0.25 on both bindings; at
-  0.30 Snorlax on a shaded station plate is 53.5 % camouflaged (line 50 %), so `world` (0.65, the ground's own shade
-  share) is offered for comparison only.
+  (`scripts/lib/rangelint.ts camouflage(C, { light, L, species })`). `tests/actorlight.test.ts` gates the default
+  preset in sun and in full shade on `meadow` and `basin`, for the range's roster and for Tynamo, Hariyama and
+  Eternatus. In full shade the lint passes up to `shade` 0.25 on both bindings; at 0.30 Snorlax on a shaded station
+  plate is 53.5 % camouflaged (line 50 %), so `world` (0.65, the ground's own shade share) is a dev comparison only.
 - **The sheet:** docs/looksheet/2026-12-03-actorlight (pass marks before capture; `tools/range3d.mjs … actorlight`,
-  then `tools/actorsheet.ts`).
+  then `tools/actorsheet.ts`, which since EA2a-P takes its control frames from a build from before EA2a-P; the sheet's
+  section "EA2a-P" holds the promotion's frame check).
 
 ## Dev parameters
 
@@ -775,8 +780,9 @@ the signals), `sigwall=wall|prop` (a slab between the lens and the Pokémon).
 With `?mesh=range` (G1b): `chamfer=<m>`, `irr=<0..1>`, `strokes=<per m²>` (the shape block, through the dev layer).
 With `?mesh=range` (G1c): `art=<binding>`, `shapes=<block|concept>`, `look=concept` (a preset), `wopacity=<0..1>` (the
 liquids' opacity), `worn=0` (no worn ground), `canopyshadow=0` ("The range's concept look" above).
-Pokémon in the world's light (EA2a): `actorlight=today|cast|shade|world`, and `alshade`, `alambient`, `alcontact`,
-`alcast`, `alsoft`, `alcsize`, `alblob=keep|outside` ("Pokémon in the world's light" above).
+Pokémon in the world's light (EA2a; `shade` is the default since EA2a-P): `actorlight=cast|shade|world` (dev comparisons),
+and `alshade`, `alambient`, `alcontact`, `alcast`, `alsoft`, `alcsize`, `alblob=keep|outside`, which move one value of
+the picked preset or of the default ("Pokémon in the world's light" above).
 `window.pokewatchThree` has `report()` (its `mesh` field: the map's source, the builders' triangles, the layers), `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.
 
 ## Measuring
@@ -1077,11 +1083,11 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
     self-shadow on any sheet frame in sun (mark 2: median difference 0). The cost is F207.
 41. **(EA2a) Shadow strength is an ordered dither of the casting texels; softness is one value for every shadow.** One
     shadow map serves the world and the cards, so the treatment's `softness` sets the sun shadow's filter radius
-    (`sun.shadow.radius`, texels) for the whole scene while the switch is on; every preset keeps today's 2, so the
+    (`sun.shadow.radius`, texels) for the whole scene (since EA2a-P on every 3D view); every preset keeps 2, so the
     sheet's frames are unchanged by it, and `alsoft` moves it for a comparison (0 to 8). Alternatives: a softer shadow
     for Pokémon alone (a second shadow map or coloured, transmitted shadows through three's `castShadowNode`, a colour
     target every receiver samples: frame time). Criterion: mark 1 and mark 2 hold with the presets as shipped; the
-    override is clamped. Gate: `tests/actorlight.test.ts` (the clamps, and the view applies it only with the switch on).
+    override is clamped. Gate: `tests/actorlight.test.ts` (the clamps, and the view applies it).
 42. **(EA2a) The oval stays beyond 38 m** (`ACTOR_LIGHT.shadowReach`): a sphere of 40 m about the player fits the sun's
     ±40 m box; 2 m kept for the largest oval. Gate: `tests/actorlight.test.ts` (the reach under the box, read from
     `view.ts`).
@@ -1089,7 +1095,26 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
     camouflage lint passes in full shade on `meadow` and `basin` (0.30 fails); `world` 0.65 is the ground's own share
     in shade (0.35 of its light left); `ambient` 0.5 and 1; the contact disc's opacity 0.3, radius 0.4 of the card's
     width, squared falloff, near-black. They are feel values for the owner's pick after play (the brief's "needs play"),
-    in data, overridable on the URL. Gate: `tests/actorlight.test.ts` (the recommended preset's readability).
+    in data, overridable on the URL. The owner picked `shade` as it is (2026-12-03; the default since EA2a-P). Gate:
+    `tests/actorlight.test.ts` (the default preset's readability).
 44. **(EA2a) The sheet's card mask is the card flashed white** (the renderer's hurt flash, set in capture mode with no
     sim time), not a colour key or a frame without the player (which also removes its shadows). Criterion: every mask
     covers the card alone (13,802 to 74,723 pixels; the sheet's crops are cut from its box).
+45. **(EA2a-P) The control `today` goes; `cast`, `world` and the overrides stay as dev parameters** (decided in the
+    brief, docs/PROCESS.md "Experiments": the off path goes). Alternative: drop every comparison preset (the overrides
+    reach the same values). They build nothing beyond the default without their parameter, and EA2f's rounds and F208's
+    study compare against them. Criterion: the sheet's EA2a-P mark 1 (each preset's frames equal those of `main`
+    7570199). Gate: `tests/actorlight.test.ts` (test 3 runs over the three presets).
+46. **(EA2a-P) An override with no `actorlight` moves one value of the default; a name that is no preset draws the
+    default.** Alternative: ignore overrides without a preset, or draw the unlit card for an unknown name (an off path).
+    A name is a preset only if it is one of the table's own keys (`Object.keys(ACTOR_LIGHT_PRESETS).includes`), not by
+    `in`, which accepts names the object prototype gives every object (`toString`, `constructor`): `in` would return a
+    treatment with no values, so the view would read an undefined shade and softness. Criterion: no page draws the
+    unlit card in the 3D world, and every name that is no preset draws the default. Gate: `tests/actorlight.test.ts`
+    (test 1: no parameter, `today`, `nope`, an override alone, and `toString`, `constructor`, `__proto__`,
+    `hasOwnProperty`).
+47. **(EA2a-P) The sheet's control frames and card mask come from a reference build** (`tools/actorsheet.ts <frames>
+    <reference frames>`, the reference from before EA2a-P), since no build after it draws the unlit card. Alternative:
+    the mask from this build's frames (a lit card's mask in shade takes more of its darker pixels: Charmander 32,664
+    against 19,858, its ratio 0.715 against 0.703). `--tag` keeps EA2a's results and sheets beside a later run's.
+    Criterion: marks 2 and 3 measure as EA2a's did; every row equals EA2a's (the sheet's EA2a-P section).

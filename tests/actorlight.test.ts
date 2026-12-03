@@ -1,6 +1,6 @@
 // Pokémon in the world's light (task EA2a; src/rules/actorlight.ts; docs/RENDER3D.md "Pokémon in the world's light"):
-// the switch builds nothing without its parameter, the card keeps its drawn colours in sun, the per-frame lists, and the
-// recommended preset's readability on the 3D range in sun and in full shade (the roster camouflage lint, Q18.6, with
+// the default is `shade` (the owner's pick, EA2a-P), the card keeps its drawn colours in sun, the per-frame lists, and
+// the default preset's readability on the 3D range in sun and in full shade (the roster camouflage lint, Q18.6, with
 // the lit sprite colours: docs/ENVIRONMENT_ART.md 6.7).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,13 +12,15 @@ import { CONCEPT_VARIANTS, camouflage, rangeLintCtx } from '../scripts/lib/range
 const P = (q: string) => new URLSearchParams(q);
 const lum = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
-test('actor light: no parameter, `today` or an unknown preset builds nothing (the switch is off by default)', () => {
-  assert.equal(actorLightOf(P('')), null);
-  assert.equal(actorLightOf(P('actorlight=today')), null);
-  assert.equal(actorLightOf(P('actorlight=nope')), null);
-  assert.equal(actorLightOf(P('mesh=range&alshade=0.4')), null, 'an override alone turns nothing on');
-  const today = ACTOR_LIGHT_PRESETS.today;
-  assert.deepEqual([today.cast, today.blob, today.shade, today.contact], [false, 'keep', 0, 0], 'the control preset is today\'s look');
+test('actor light: no parameter or an unknown preset gives the default, `shade`', () => {
+  const { label: _label, ...shade } = ACTOR_LIGHT_PRESETS.shade;
+  assert.deepEqual(actorLightOf(P('')), { ...shade, preset: 'shade' });
+  assert.deepEqual(actorLightOf(P('actorlight=today')), { ...shade, preset: 'shade' });
+  assert.deepEqual(actorLightOf(P('actorlight=nope')), { ...shade, preset: 'shade' });
+  for (const name of ['toString', 'constructor', '__proto__', 'hasOwnProperty'])
+    assert.deepEqual(actorLightOf(P(`actorlight=${name}`)), { ...shade, preset: 'shade' }, `${name}: a name inherited from the object prototype is no preset`);
+  assert.deepEqual(actorLightOf(P('mesh=range&alshade=0.2')), { ...shade, shade: 0.2, preset: 'shade' }, 'an override alone moves the default');
+  assert.equal(ACTOR_LIGHT.default, 'shade', 'the owner\'s pick (2026-12-03, EA2a-P)');
 });
 
 test('actor light: a preset with its overrides, each clamped', () => {
@@ -32,8 +34,8 @@ test('actor light: a preset with its overrides, each clamped', () => {
   assert.equal(actorLightOf(P('actorlight=cast&alsoft=3.5'))!.softness, 3.5);
   assert.equal(actorLightOf(P('actorlight=cast&alsoft=99'))!.softness, ACTOR_LIGHT.maxSoftness);
   assert.equal(actorLightOf(P('actorlight=cast&alsoft=-1'))!.softness, 0);
-  assert.ok(/if \(AL\) sun\.shadow\.radius = AL\.softness;/.test(readFileSync('src/render/three/view.ts', 'utf8')), 'the view applies it, only with the switch on');
-  assert.ok(ACTOR_LIGHT.recommended in ACTOR_LIGHT_PRESETS && ACTOR_LIGHT.recommended !== 'today');
+  assert.ok(/sun\.shadow\.radius = AL\.softness;/.test(readFileSync('src/render/three/view.ts', 'utf8')), 'the view applies it');
+  assert.ok(ACTOR_LIGHT.default in ACTOR_LIGHT_PRESETS);
 });
 
 test('actor light: in sun every preset keeps the drawn colours; full shade keeps 1 − shade of the light', () => {
@@ -92,9 +94,9 @@ test('actor light: one contact disc per card inside the reach, sized by the card
  *  Eternatus (Extra Large, 4.0 m, the largest drawn); Charmander is a featured hero */
 const BRIEF_SPECIES = ['tynamo', 'hariyama', 'eternatus'];
 
-test('actor light: the recommended preset leaves no range target, featured hero or the brief\'s small and large Pokémon camouflaged, in sun or in full shade, on the range\'s binding and the concept\'s', () => {
+test('actor light: the default preset leaves no range target, featured hero or the brief\'s small and large Pokémon camouflaged, in sun or in full shade, on the range\'s binding and the concept\'s', () => {
   for (const [name, C] of [['meadow', rangeLintCtx()], ['basin (d-concept)', CONCEPT_VARIANTS['d-concept']()]] as const) {
-    const A = ACTOR_LIGHT_PRESETS[ACTOR_LIGHT.recommended], t = shadeTint(C.L.ambOpen, A.ambient);
+    const A = ACTOR_LIGHT_PRESETS[ACTOR_LIGHT.default], t = shadeTint(C.L.ambOpen, A.ambient);
     for (const species of [undefined, BRIEF_SPECIES]) {
       const sun = camouflage(C, { light: cardLight(A, t, 1), species });
       assert.deepEqual(sun.rows.filter((x) => !x.pass), [], `${name}: in sun`);
