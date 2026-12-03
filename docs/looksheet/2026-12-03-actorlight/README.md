@@ -44,7 +44,7 @@ Written 2026-12-03, before any frame of the sheet was captured, and committed on
 Build: `feat/ea2a-actor-light` (marks measured on f15b402's code with the tools of the sheet commit), against a build
 of `main` 1711450; Apple M3 Max, Chrome's new headless mode on the real GPU (WebGPU), 1280 × 720 with the HUD. Frames:
 `node tools/range3d.mjs <build>/index.html <frames> actorlight [holdout]`; marks and sheets: `npx tsx
-scripts/actorsheet.ts <frames> <main frames> docs/looksheet/2026-12-03-actorlight [--holdout]` (numbers in
+tools/actorsheet.ts <frames> <main frames> docs/looksheet/2026-12-03-actorlight [--holdout]` (numbers in
 `results.json`, `results-holdout.json`; the GPU runs in `perf-runs.jsonl`, one JSON line per run by
 `node tools/s2perf.mjs <build>/index.html '[mesh=range&]backend=webgl&res=1920x1080[&actorlight=<preset>]' 8 3`; the
 checks' output in `three-signal-<preset>.txt` and `vischeck-<preset>.txt`). The frames themselves are not committed

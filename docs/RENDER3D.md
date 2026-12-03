@@ -758,7 +758,7 @@ filtering stay as drawn.
   0.30 Snorlax on a shaded station plate is 53.5 % camouflaged (line 50 %), so `world` (0.65, the ground's own shade
   share) is offered for comparison only.
 - **The sheet:** docs/looksheet/2026-12-03-actorlight (pass marks before capture; `tools/range3d.mjs … actorlight`,
-  then `scripts/actorsheet.ts`).
+  then `tools/actorsheet.ts`).
 
 ## Dev parameters
 
