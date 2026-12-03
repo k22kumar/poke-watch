@@ -1228,6 +1228,9 @@ grilling and recorded under "Open items"):
   - Follow-up (ROADMAP F98): the fractions are balance values under Q15c, checked with this report at the first 3D
     playtest; whether eyes follow the drawn height instead of the sim height is decided then, through reviewed
     override data, so the sim still never reads the art.
+- *(Amended 2026-12-02, D26: natural hiding is the default. Geometry hides only the parts of a Pokémon it blocks from
+  the camera. The information gate below becomes an optional, data-driven rule for PvP playtests, task VR. The text
+  below is kept as recorded.)*
 - **CL-Q7, camera peek (Q15f, reopened by Q15c): an information gate.** The camera keeps its composition (shoulder
   offset and orbit as today; shrinking them for feel is I2b's call, not a peek fix). The renderer draws a gated thing
   only when the player's eye sees it.
