@@ -39,8 +39,9 @@ All in new files. Nothing in the game calls them yet.
 7. **The fit measure** (section 4): `src/world/shapes/fit.ts`, a pure function over an object's parts and a drawn mesh
    (or the parts' own faces with an offset) that returns, per gameplay function (stand on, walk against, take cover,
    shoot past, see past), the signed distances at the sample points and the object's tolerance from the size, scale
-   and ceiling terms. The tunables in `src/rules/shapes.ts` (new), read through `rules`, never in a test. The small-part
-   rule of 4.3 as a function that marks parts to drop.
+   and ceiling terms. The tunables live in `src/rules/shapes.ts` (new), exported as one defaults object; the fit
+   functions take it as a parameter. SH1 does not edit `src/rules/defaults.ts` (PC's branch changes it): SH2 wires the
+   object into `defaultRules`. The small-part rule of 4.3 as a function that marks parts to drop.
 8. **Tests** (new files only):
    - determinism: the same params and seed give the same parts, byte for byte, twice in one process and in a second
      process; `tests/determinism.test.ts` gains no allow-list entry (the hull is integer arithmetic; poses use detmath);
@@ -50,8 +51,10 @@ All in new files. Nothing in the game calls them yet.
    - every generator: output on the lattice, within the budget, the same across two seeds' structure (counts), different
      in its points;
    - the fit measure on known shapes: a part against itself reads 0 for every function; a part drawn 0.06 m larger reads
-     −0.06 m on walk against; the tolerance of the 4.2 examples (a 1.6 m boulder a Tiny reaches: 0.03 m on walk against;
-     a 6 m cliff only the XL class meets: 0.05 m).
+     −0.06 m on walk against;
+   - the tolerance formula with a test-local rules object (its own shares and ceilings, not the tunables' values): the
+     smallest of the size, scale and ceiling terms is chosen, and the floor applies. No test pins a value derived from
+     `src/rules/shapes.ts` (D22).
 9. **Docs:** docs/SHAPES.md updated where the build differs from the design.
 
 ## Out of scope
@@ -87,6 +90,6 @@ spikes for method only; their code carries "SPIKE" markers and no tests.
 ## F-number note
 
 Take the next free F- and D-numbers across `main` and the branches in flight (docs/PROCESS.md). At SH0's writing,
-F202–F204 were SH0's and PC held F199–F201.
+F202–F205 were SH0's and PC held F199–F201.
 
 Set the row to its end state on the branch.

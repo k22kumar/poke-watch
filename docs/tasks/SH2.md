@@ -23,6 +23,7 @@ able to reliably infer where they can move, stand, climb, fall, take cover and a
    `Collider.object`, `WorldModel.objects`, `MODEL_VERSION` 3 → 4; `IRObject` and the part forms in the IR; the hash.
    The goldens move once (`range`, `range-slice`), planned, with `gameplayHash:` lines; every replay prints "as recorded".
    The tests named in section 10 item 7 change as it says, and only those.
+   Wire SH1's shape tunables (`src/rules/shapes.ts`) into `defaultRules` as `rules.shapes`.
 3. **`build` and `emit` over objects:** SH1's generators and parts; one collider per part by form; walkable faces as
    navInput; render faces by role; the objects and their collider runs and tiles; the class C budgets (parts, points,
    exact meshes); `emit`'s backstops over parts (the band, the point-wise clearance under overhead parts).

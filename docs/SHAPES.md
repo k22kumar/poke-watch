@@ -51,7 +51,7 @@ docs/NATURAL_ENVIRONMENTS.md parts 3, 4, 6, 8 and 9.
   snag movement lies inside the collider's envelope by rule.
 - **Objects change at run time in step.** A change replaces the object's colliders in physics on the same tick
   (0.1–0.6 ms measured). Sight and shots read the same colliders, so they follow at once. Navigation rebuilds only the
-  tiles the change touches, one tile per tick from a deterministic queue (about 5–10 ms a tile on today's 12.8 m tiles).
+  tiles the change touches, one tile per tick from a deterministic queue (about 5–11 ms a tile on today's 12.8 m tiles).
   The renderer and the camera follow an event.
 - **Stacked surfaces need no new navigation.** The navmesh already holds layers. Measured on the stack yard: both
   arches route every width group under them and onto their tops.
@@ -201,14 +201,27 @@ leave) pair is an inside run; a span whose floor lies in a run is not walkable, 
 repeat along a row merge into one mark. Measured on the stack yard's one-piece arch (a U profile 8 m wide, legs 1.5 m,
 clear 5.0 × 2.8 m, top at 3.6 m; docs/sh0/stack.txt):
 
-| Probe | Narrow | Large | XL |
-|---|---|---|---|
-| under the arch, floor | walkable | walkable | walkable |
-| on top | walkable | walkable | walkable |
-| inside a leg, floor | not walkable | not walkable | not walkable |
-| on top, over a leg | walkable | walkable | — (eroded at the edge) |
+Every probe of docs/sh0/stack.txt: `NavWorld.locate` at the point, with the feet at the height given, within 0.05 m in
+plan; the result is the height of the polygon found, read from its vertices (the same for narrow, large and XL unless
+shown).
 
-The same arch as three convex parts gives the same answers.
+| Probe (feet height) | Wanted | Found | Reading |
+|---|---|---|---|
+| mesh arch: under, floor (0) | walkable | polygon at 0.02 | conclusive: walkable under |
+| mesh arch: top (3.6) | walkable | polygon at 3.29 | a top polygon exists; its height reads 0.31 m low (the read error of F204) |
+| mesh arch: inside a leg, floor (0) | none | none | conclusive: the column runs mark the leg's inside |
+| mesh arch: inside the lintel (3.2) | none | polygon at 3.29 | not conclusive: `locate` takes the nearest floor within the layer tolerance (2 m), here the top's polygon; no polygon lies at the lintel's inside, but the probe cannot show it |
+| mesh arch: top over a leg (3.6) | walkable | polygon at 3.62 (XL: none, eroded at the edge) | conclusive |
+| parts arch: under, floor (0) | walkable | polygon at 0.02 | conclusive |
+| parts arch: top (3.6) | walkable | polygon at 3.29 | as the mesh arch's top |
+| parts arch: inside a leg, floor (0) | none | none | conclusive: the cross-sections mark it |
+| turned 0.45 m step: top (0.45) | walkable | polygon at 0.02 | not conclusive: the step lies within the navmesh's climb (0.6 m), so its top and the floor round it form one region, and the polygon's vertices are on the floor |
+| turned 0.45 m step: floor inside (0) | none | polygon at 0.02 | not conclusive, for the same reason |
+| turned 1.2 m box: floor inside (0) | none | only the top's polygon, at 1.22 | conclusive: had a floor polygon remained, `locate` would have chosen it (0.02 from the feet against 1.22) |
+
+So the column runs (exact meshes) and the cross-sections (convex parts) are shown to mark a leg's inside, and the
+turned-box inside rule rests on the 1.2 m box alone. SH2's test that no navmesh polygon lies inside a part (its scope 5)
+checks every part directly, polygon by polygon, instead of by `locate`.
 
 **Cost and budget.** A closed mesh costs 4–5 times a convex part per body sweep and triples the resolver's p95 at 212
 meshes (G0b). Navigation cost with the column marking: section 9.2. The budget: at most 4 exact meshes per map, at most
@@ -289,12 +302,13 @@ An object's tolerance per function is the smallest of three terms:
 3. **A ceiling per function:** `stand on` 0.03 m, `walk against` 0.05 m, `take cover` and `shoot past` 0.05 m. Today's
    envelope ceiling (Q15.7(b), 0.10 m) stays the hard cap for every function.
 
-And one floor: no tolerance is below the lattice (0.05 m) for a part on the lattice, or below 0.005 m for a turned or
-posed part.
+And one floor: no tolerance is below 0.005 m, the measure's resolution. The lattice sets where parts may lie, not how
+far the drawn shape may stray from them, so it is not a floor.
 
-The numbers are tunables in `src/rules/shapes.ts` (new in SH1), never in a test (D22). SH1's tests pin the measure on
+The numbers are tunables in `src/rules/shapes.ts` (new in SH1; SH2 wires them into `defaultRules`), never in a test
+(D22). SH1's tests pin the measure on
 known shapes (a box against itself measures 0; a box drawn 0.06 m larger reads −0.06 m on `walk against`), not the
-tunables. Example: a 1.6 m boulder that a Tiny (r 0.30, height 0.6) can reach has `walk against` = min(0.10 × 0.30,
+tunables (the tests read them from a rules object). Example, with the values above: a 1.6 m boulder that a Tiny (r 0.30, height 0.6) can reach has `walk against` = min(0.10 × 0.30,
 0.02 × 1.6, 0.05) = 0.03 m; a 6 m cliff that only the XL class meets has min(0.10 × 0.88, 0.12, 0.05) = 0.05 m.
 
 ### 4.3 Decoration that would snag
@@ -304,8 +318,8 @@ Decoration is excluded from collision by rule, not by hand:
   tolerances (4.2). Detail outside the grown envelope fails the phantom-cover lint.
 - A drawn protrusion that a body meets and that stands outside the envelope must become a part (it then collides) or
   shrink. The generator decides, by the measure, not the artist.
-- Small parts that would snag: a part lower than the step's rest (0.05 m) above the walkable face it stands on, or
-  thinner in plan than 0.10 m, is dropped from the collider list and kept as drawn detail only, when it lies inside the
+- Small parts that would snag: a part lower than 0.05 m above the walkable face it stands on (a tunable; under the
+  sizes the controller's step-up and rest absorb), or thinner in plan than 0.10 m, is dropped from the collider list and kept as drawn detail only, when it lies inside the
   envelope of the part it sits on. Class C reports the dropped parts.
 
 ### 4.4 Who runs it
@@ -357,7 +371,7 @@ tick. Inside the tick:
    in its own frame, the pose by detmath. Its colliders are re-emitted with the same order and count rules as `emit`
    (an object never changes its collider count within a state; a removal empties its run).
 2. **Physics.** The physics world replaces the object's colliders: remove, create, refresh the broad phase. Measured
-   0.10–0.20 ms per collider (median; 0.59 ms worst) on the rockfield and the range (docs/sh0/change-*.txt).
+   0.10–0.22 ms per collider (median; 0.59 ms worst) on the rockfield and the range (docs/sh0/change-*.txt).
 3. **Sight and shots.** Nothing more: they query the same Rapier world.
 4. **Navigation.** The union of the object's old and new tiles is queued (5.4).
 5. **Events.** The sim emits `objectChanged { id, revision }`. The renderer rebuilds that object's node from its parts;
@@ -369,13 +383,13 @@ Measured (`npx tsx scripts/sh0/change.ts <map>`; docs/sh0/change-rockfield.txt, 
 
 | Map | One object's change | Tiles touched | Navmesh rebuild, 3 groups (median, max) |
 |---|---|---|---|
-| rockfield (212 hulls) | a rock inside a tile, moved 1.5 m / turned 30° / reshaped ×0.7 / removed | 1 | 8.7–10.4 ms, max 19.0 ms |
-| rockfield | a rock on a tile corner | 4 | 19.5–20.9 ms, max 22.1 ms |
+| rockfield (212 hulls) | a rock inside a tile, moved 1.5 m / turned 30° / reshaped ×0.7 / removed | 1 | 8.9–10.7 ms, max 20.8 ms |
+| rockfield | a rock on a tile corner | 4 | 20.9–21.8 ms, max 23.0 ms |
 | range | a 1.45 m cover rock | 2 | 9.5–10.8 ms, max 14.3 ms |
-| rockfield | the whole map | 100 | 428 ms |
+| rockfield | the whole map | 100 | 432 ms |
 
 `NavWorld.replace` rebuilds the whole triangle soup each call (1.1–2.1 ms) and then only the touched tiles. One tile
-costs about 5–10 ms for the three width groups, so a change on a tile corner (4 tiles) costs about 21 ms in one go:
+costs about 5–11 ms for the three width groups, so a change on a tile corner (4 tiles) costs about 21–22 ms in one go:
 over one frame (16.7 ms) and ten times the crowd's tick gate (2 ms p95).
 
 The design: **a deterministic tile queue.** Changed tiles enter a queue in tile-index order. Each tick rebuilds at most
@@ -384,10 +398,11 @@ milliseconds, so every engine applies the same tiles on the same tick. While a t
 the physics already stops bodies at the new shape: an enemy that routes into a moved rock slides along it for at most
 4 ticks. SH4 measures the tick cost of the queue against the perf gate (p99 3 ms); if one tile per tick breaks p99, the
 tested alternatives are, in order: 6.4 m tiles for the shape maps only (a per-map navigation setting, so no shipped
-replay moves: measured 2.9–3.3 ms a tile and 11–13 ms for a corner change, but a whole-map build 37 % slower, 585
-against 428 ms; docs/sh0/change-rockfield-tile64.txt), then one group per tick (three ticks a tile).
+replay moves: measured 3.0–3.6 ms a tile and 11.9–12.7 ms for a corner change, but a whole-map build 38 % slower, 598
+against 432 ms; docs/sh0/change-rockfield-tile64.txt), then one group per tick (three ticks a tile).
 
-The existing obstacle path (`addObstacle` and `update`, I3) costs 5.4–7.7 ms a tile (median). It stays for short-lived
+The existing obstacle path (`addObstacle` and `update`, I3) costs 5.4 ms (the range) to 8.8 ms (the rockfield) for its
+tile (median). It stays for short-lived
 blockers (a body, a spell wall); a shape object uses the tile queue, because its inside and its walkable top need the
 real rebuild.
 
@@ -399,15 +414,17 @@ The navmesh holds several walkable layers over one ground point already (Recast'
 work for the shape system, both measured on the stack yard (`npx tsx scripts/sh0/stack.ts`, docs/sh0/stack.txt; a 40 m
 yard with an arch as one exact mesh, the same arch as three convex parts, ramps to both tops, and turned boxes):
 - **The inside rule** (R13, 3.4): without it the floor under a solid part is walkable to a body shorter than the part.
-  With it, nothing inside a leg is walkable, every group walks under both arches, and every group walks on both tops.
+  With it, nothing inside a leg is walkable, every group walks under both arches, and every group walks on both tops
+  (the probes and their limits are in 3.4).
 - **Routes on both levels:** from the spawn, every width group reaches the ground under each arch and its top. Route
   lengths (m), narrow / large / XL: under the mesh arch 25.7 / 25.7 / 25.7, its top 26.3 / 26.2 / 27.6; under the parts
   arch 34.3 / 34.5 / 35.7, its top 40.6 / 40.9 / 38.6.
 
 One limit to watch (SH3): `NavGraph.locate` reads a polygon's height from its own vertices (no detail mesh) and picks
-the floor nearest the feet within the layer tolerance. Two layers closer than a polygon's slope error could swap. On the
-stack yard the layers are 3.6 m apart and nothing swapped; SH3's test ground must include an upper route no more than
-2.0 m over a lower one and check `locate` on both.
+the floor nearest the feet within the layer tolerance (2 m). On the stack yard both arch tops (3.6 m) read 3.29 m: a
+0.31 m read error (not traced; the likely cause is a top polygon that runs onto the ramp, whose vertices lie lower). Two layers closer than such an error plus the
+tolerance could swap (F204). On the stack yard the layers are 3.6 m apart and nothing swapped; SH3's test ground must
+include an upper route no more than 2.0 m over a lower one and check `locate` on both.
 
 ### 6.2 Spaces
 
@@ -433,8 +450,9 @@ owner's walk judges it.
 
 ## 7. Compatibility with PC
 
-Read from PC's worktree (`../poke-watch-pc`, uncommitted on `feat/pc-body-collision` at 2026-12-03; its row reads
-"ready to play" there). Not edited.
+Read from PC's branch `feat/pc-body-collision` at `93ca166` (2026-12-03; first read as uncommitted work in
+`../poke-watch-pc`, then committed as `2313167`, `7894df9`, `93ca166`; its row reads "ready to play" there, not merged).
+Not edited.
 
 | Shared contract | PC's side | The shape system's side |
 |---|---|---|
@@ -513,7 +531,7 @@ design.
 |---|---|---|
 | tick p95 at most 10 % above boxes | turned boxes +4.6 %, convex parts +3.5 %, closed meshes +7.3 % (212 of each) | **holds** for every form |
 | navmesh build at most 1.5 × boxes | turned boxes 1.24 ×, convex parts 1.35 ×; 212 closed meshes 1.87 × | **holds** for every map within the exact-mesh budget (4 meshes add about 3 ms); a map of meshes only would not, which the budget forbids |
-| one object change rebuilds only the tiles it touches, within one frame | physics 0.1–0.6 ms on the change's tick; navigation 1–4 tiles at 5–10 ms each (a corner change 21 ms in one go) | **moves**: physics, sight and shots on the change's tick; navigation from a deterministic queue, one tile per tick, complete within 4 ticks; each tick's added cost under one frame (16.7 ms) and judged by SH4 against the crowd gate's p99 |
+| one object change rebuilds only the tiles it touches, within one frame | physics 0.1–0.6 ms on the change's tick; navigation 1–4 tiles at 5–11 ms each (a corner change 21–22 ms in one go) | **moves**: physics, sight and shots on the change's tick; navigation from a deterministic queue, one tile per tick, complete within 4 ticks; each tick's added cost under one frame (16.7 ms) and judged by SH4 against the crowd gate's p99 |
 | (new) the renderer's frame cost | CPU frame p95 2.0–2.4 ms with 31–36 k world triangles (headless, no crowd); no GPU timer headless; G0b's headed yard read 0.71–1.09 ms GPU p95 | no target set yet: SH2 measures the test ground with the range's crowd against the 4.0 ms GPU budget (I2a), with a GPU timer that works headless or the owner's headed run on request |
 
 ## 10. The contract change
@@ -590,8 +608,13 @@ Refined from this design, each with a new "Written" line: docs/tasks/SH1.md (the
 generators, composition, the fit measure, in new files under src/world/shapes/ and src/rules/shapes.ts), SH2.md (PC
 review, the contract change, physics, the controller fix, navigation's inside rule, the camera, the renderer, the
 west half of the test ground, the switch), SH3.md (stacked routes, the root arch, the hollow, the bridge, the camera
-report), SH4.md (identity, the change command, the tile queue, the scenario). EA2 is not contradicted: EA2d reads SH1's
-generators as its one shape source, as docs/POOL_BASIN.md says.
+report), SH4.md (identity, the change command, the tile queue, the scenario).
+
+**One conflict with EA2, reported to `/design` (F205).** EA2d reads SH1's generators as its one shape source, as
+docs/POOL_BASIN.md says. But EA2d assumes docs/ENVIRONMENT_ART.md 6.6, whose fit envelope is one tolerance (0.10 m; kit
+0.05 m). Section 4 replaces it, for gameplay-relevant surfaces, with per-function tolerances that follow size and scale
+(0.03–0.05 m ceilings; 0.10 m stays the hard cap). Art that fits 6.6 may fail section 4 on a small rock a Tiny reaches.
+The briefs here do not change EA2d; `/design` decides whether 6.6 adopts section 4 before EA2d starts.
 
 ## 14. Findings and decisions
 
@@ -603,31 +626,35 @@ generators as its one shape source, as docs/POOL_BASIN.md says.
 - **F203** `NavWorld.replace` rebuilds the whole triangle soup on every geometry change (1.1–2.1 ms on the range and the
   rockfield) before it rebuilds the touched tiles. SH4 replaces only the changed object's triangles.
 - **F204** `NavGraph.locate` reads a polygon's floor from its vertices and picks the nearest floor within the layer
-  tolerance; two walkable layers closer than a polygon's slope error could swap. SH3 tests an upper route 2.0 m over a
-  lower one.
+  tolerance; two walkable layers closer than its read error could swap. On the stack yard both 3.6 m tops read 3.29 m
+  (0.31 m low). SH3 tests an upper route 2.0 m over a lower one.
+- **F205** EA2d's fit envelope (docs/ENVIRONMENT_ART.md 6.6: 0.10 m, kit 0.05 m) is wider than section 4's per-function
+  tolerances. For `/design`, before EA2d (section 13).
 
 ### Decided without asking (D10)
 
-Each can be undone without moving a recorded decision, a contract or a shipped baseline (nothing here merges code);
-each is covered by the spike's measurement; each has a measured criterion.
+Each can be undone without moving a recorded decision, a contract or a shipped baseline (nothing here merges code), and
+each has a measured criterion. Items 1–3 are covered by the spike's measurements; items 4–6 by the test or gate the
+building task adds, named in its brief.
 1. **The turned box's determinism by detmath and the hashed pose,** not by lattice corners. Alternative: G0b's "turned
    is a hull" (exact, but D32 forbids the forced form). Criterion: the controller's turned step equals the axis step to
    1e-6 m (measured: 0.450000 and 0.450000).
 2. **The inside of an exact mesh by column runs.** Alternatives: horizontal sections (convex only; wrong for an arch in
-   one piece), a convex decomposition (a dependency). Criterion: the stack yard's probes (measured: inside the legs not
-   walkable, under and on top walkable, every group).
+   one piece), a convex decomposition (a dependency). Criterion: the stack yard's conclusive probes (3.4: inside the
+   legs not walkable, under and on top walkable, every group); SH2's polygon-by-polygon test that no navmesh polygon
+   lies inside a part.
 3. **The tile queue: one tile per tick, in tile-index order.** Alternatives: the whole rebuild in the change's tick
-   (21 ms at a corner: over a frame), a worker that applies at a fixed tick (deterministic only if the sim waits for a
+   (21–22 ms at a corner: over a frame), a worker that applies at a fixed tick (deterministic only if the sim waits for a
    late worker; more machinery), smaller tiles for every map (moves the shipped navmesh replays). Criterion: a change
    complete within 4 ticks; each tick's added cost measured by SH4 against the crowd gate's p99.
 4. **The tolerance formula of 4.2** (size, scale and ceiling terms; the numbers as tunables). Alternative: one tolerance
-   per archetype (Q15.7(b)), which D32 replaces. Criterion: SH1's measure reads 0 on identical shapes and the signed
-   offset on a known offset.
+   per archetype (Q15.7(b)), which D32 replaces. Covered by SH1's fit tests (the measure reads 0 on identical shapes and
+   the signed offset on a known offset; the formula picks the smallest term, with a test-local rules object).
 5. **The exact-mesh budget** (4 a map, 256 triangles each). Alternative: none (unbounded). Criterion: class C refuses a
-   fifth mesh; the crowd's p95 on the test ground stays within the tick target.
+   fifth mesh. Covered by SH2's class C budget check (its scope 3) and its crowd benchmark on the test ground (scope 10).
 6. **The test ground's layout and the validation set** (section 11). Alternative: the G0b yard as is (it has no walkable
    boulder top, no terraces, no overlapping routes). Criterion: every D32 G1 feature is present, and every class
-   reaches every feature it fits (navwalk).
+   reaches every feature it fits. Covered by navwalk on `shapeground` in SH2 and SH3 (their scope 10 and 7).
 
 ### For the owner
 
