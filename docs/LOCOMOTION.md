@@ -162,6 +162,25 @@ centre is the capsule's lift above them only for Rapier's calls):
    move once more takes the axis over a support higher than the one under it and at or above its feet (a corner cut
    across the corner of a chasm: the tile body falls one tick and lands back up there), the capsule waits on the edge,
    airborne, and lands there next tick; where the shift has no room, it lands on the edge, perched.
+   - **A face beside the capsule cuts no fall (EG).** A body that slides down a wall, or presses into one, rests within
+     its offset of it, so the fall's cast keeping the offset stops at once on a contact that faces sideways (its normal
+     within 3° of horizontal: `SIDEWAYS` in `src/physics/controller.ts`). The cast is repeated keeping no offset. Before
+     EG such a face was read as a ledge's edge, and the roll-off carried the body off by its footprint + 4 cm in one
+     tick (0.44 m Small to 0.89 m Extra Large), most often on landing at the foot of a rock after a jump that fell short.
+   - **The ledge catch (EG; the owner, 2026-12-02, ROADMAP D30).** A third exception, from the body's ledge rule
+     ("Capabilities": `traversalOf(species).ledge`, the default `rules.locomotion.ledge`). With `catch` `'intent'`, a
+     body whose round bottom catches the edge lands on it, perched, when all hold: the player's wish points onto the
+     edge (the cosine between the wish and the direction from the axis to the contact at least `intent`), the edge's top
+     is no more than `rise` above the feet (and never more than the step), and the controller's move this tick took the
+     body toward the edge. From the next tick the roll (rule 3: a body resting on an edge ahead of its move) carries it
+     onto the top at its own speed. Otherwise, and always with `'rollOff'` or a `rise` of 0, it rolls off as above. The
+     catch follows the wish on the tick it happens; afterwards the body's momentum is its own: let go on the edge and its
+     ground glide (as on flat ground) may still carry it the last few centimetres onto the top (EG measured 0.10–0.21 m
+     from the edge), and pushing away rolls it off. A shove has no wish and never catches; the tile resolver has its own
+     airborne step and ignores the rule (D8). Measured on a 1.45 m face at 6 m/s (`tests/rockedges.test.ts`): with the
+     catch every class lands on the top from every run-up of 0 to 3.0 m and never moves back (0 m in every tick; the test allows 5 cm);
+     the catch band ends at 3.14 to 3.42 m (without it, the roll-off band ended at 2.20 to 2.76 m), widest for the
+     largest bodies, whose round bottom reaches the edge first. The controller counts catches (`characterStats.catches`).
 6. **Rest.** A grounded body whose feet end within `rest` of the support under its axis stands exactly at that height,
    where the capsule fits: the tile model's feet on its support, and the dip Rapier lets a walking capsule sink where
    two boxes meet (S1 §7 "Seams") lifted out. A capsule on a ramp or rolling over an edge stands where the controller
@@ -205,7 +224,7 @@ the replay hash (ROADMAP F62). A restored snapshot reuses the capsule colliders 
   3 m walk at 0.5, 3 and 9 m/s: 0 difference; the first cut drifted 0.7 mm), a flat-floor jump flies the tile arc and
   lands on the tile's tick at y === 0, and `jumptiming --physics rapier` taps jump at ticks 12 54 96 as on tiles.
 
-**Checks.** `tests/stepping.test.ts` (11 cases): the capsules; every class climbs 0.3, 0.5, 0.55 and 0.6 m at 0.5–9 m/s
+**Checks.** `tests/rockedges.test.ts` (EG, 7 cases: drops beside a wall, the 3D range rock's stand and edge walk, the ledge catch, its let-go, its rule switches and its range repro). `tests/stepping.test.ts` (11 cases): the capsules; every class climbs 0.3, 0.5, 0.55 and 0.6 m at 0.5–9 m/s
 head-on and at 45° and refuses 0.62, 0.65 and 0.8 m; crease stalls (risk R13) 0 ticks on the climbs and on the range's
 stair flight; the 2.4 m underpass; **the drops (F66):** every class at 0.5–9 m/s from two starts off 0.3, 0.3582,
 0.359, 0.4, 0.5, 0.6 and 0.8 m, grounded per tick from the edge as on tiles (420 walks, 0 differences), coyote time on
@@ -243,6 +262,7 @@ ability (`rules/abilities.ts`) stays a Ground-damage immunity.
 | `glide` | `glider` | ballistic lift row: Jump held in the air clamps the fall to `rules.player.glideFallSpeed` | player | `player.ts` → `LocoTick.lift` |
 | `hover` | `fixed-hover` (`height` 0.9, `step` 0.05, `levels` 10, `bob` 0.15, `bobRate` 3) | wild body at `height + ((slot × 37) mod levels) × step` above the terrain, bobbing; no footprint, no wall test | AI (`enemies.ts`, until R7) | `enemies.ts` spawn and bob |
 | `swim` | `surface-swimmer` | safe in open water: no exposure, `rules.hazards.water.safeSpeed` | both | `canSwim` → `hazards.safeIn` |
+| `ledge` | none shipped; every body without one reads `rules.locomotion.ledge` (`catch` `'intent'`, `rise` 0.6, `intent` 0.5) | what an airborne body does when its round bottom catches a ledge's edge: rides onto the top while the wish pushes onto it (`'intent'`), or rolls off (`'rollOff'`); "Resolvers" rule 5 (D30) | player | `player.ts` → `LocoTick.ledge` → the controller |
 | `fly` | reserved, R6d | sustained flight: volume × air | — | validator rejects |
 | `levitate` | reserved, R6e | constrained, timed levitation above the support: volume × air | — | validator rejects |
 | `dive` | reserved, R8 | underwater movement: volume × liquid | — | validator rejects |
