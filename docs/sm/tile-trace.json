@@ -1,0 +1,1 @@
+{"label":"tile","uncapped":false,"seconds":6,"reporters":720,"procs":[{"pid":19511,"frames":720,"states":{"STATE_PRESENTED_PARTIAL/FORKED":360,"STATE_PRESENTED_ALL":360},"highLatency":0,"dropReasons":{},"latencyMs":{"p50":34.25,"p95":34.96,"max":35.27},"presentGapMs":{"p50":16.67,"p95":16.67,"max":16.67}}]}

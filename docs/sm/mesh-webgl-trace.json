@@ -1,0 +1,1 @@
+{"label":"mesh-webgl","uncapped":false,"seconds":6,"reporters":720,"procs":[{"pid":20737,"frames":720,"states":{"STATE_PRESENTED_PARTIAL/FORKED":360,"STATE_PRESENTED_ALL":360},"highLatency":0,"dropReasons":{},"latencyMs":{"p50":34.57,"p95":34.84,"max":35.15},"presentGapMs":{"p50":16.67,"p95":16.67,"max":16.67}}]}
