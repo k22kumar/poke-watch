@@ -115,11 +115,23 @@ const lin = (c: [number, number, number]): [number, number, number] => [srgbToLi
 
 /** a hash of a lattice point to 0..1 (the shader twin of render/world3d/envbake.ts valueNoise) */
 const h2 = (p: N): N => fract(dot(p, vec2(127.1, 311.7)).sin().mul(43758.5453));
-/** smooth value noise in 0..1 with a wave length in metres */
-function vnoise(wave: number, salt: number): N {
+/** smooth value noise in 0..1 with a wave length in metres, from the hash (four sines a sample) */
+function hashNoise(wave: number, salt: number): N {
   const q: N = positionWorld.xz.div(wave).add(salt * 17.3), i: N = floor(q), f: N = fract(q), u: N = f.mul(f).mul(float(3).sub(f.mul(2)));
   const a: N = h2(i), b: N = h2(i.add(vec2(1, 0))), c: N = h2(i.add(vec2(0, 1))), d: N = h2(i.add(vec2(1, 1)));
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+/** EA2b-R: the noise tile (render/world3d/envbake.ts noiseTile) the material being built samples instead, one fetch a
+ *  sample (the round's frame budget); set only while a round-2 material builds its nodes, so round 1 draws as before */
+let tile: Texture | null = null;
+const TILE_CELLS = 16;
+const CH = ['x', 'y', 'z', 'w'] as const;
+/** smooth value noise in 0..1 with a wave length in metres: from the tile when one is set (a channel and an offset per
+ *  salt, so uses do not repeat one another), else from the hash */
+function vnoise(wave: number, salt: number): N {
+  if (!tile) return hashNoise(wave, salt);
+  const off = vec2((salt * 0.1373) % 1, (salt * 0.3119) % 1);
+  return (texture(tile, positionWorld.xz.div(wave * TILE_CELLS).add(off)) as N)[CH[salt % 4]];
 }
 
 /** the ground field's textures and their plan (EA2b-R; render/world3d/envfield.ts): `tex` RGBA = path, water, foot, ao;
@@ -129,7 +141,7 @@ export interface EnvFieldTextures { tex: Texture; height: Texture; x0: number; z
 /** what a material takes from the environment base (task EA2b): the terms, and for a ground role the four colours of the
  *  blend (grass, dirt, moss, bank; sRGB). EA2b-R: the field's textures (`field`), and whether the role is the ground's
  *  (`ground`: the field paints it; any other role reads the field for a wall's base) */
-export interface EnvMaterial { terms: EnvTerms; blend?: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]]; field?: EnvFieldTextures; ground?: boolean }
+export interface EnvMaterial { terms: EnvTerms; blend?: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]]; field?: EnvFieldTextures; ground?: boolean; noise?: Texture }
 
 /** EA2b-R: the field's nodes a material reads: the ground's four channels at the fragment, and for a steep face the
  *  height over the ground at its foot (read 0.4 m out along the face's normal) and how steep it is */
@@ -275,7 +287,8 @@ export function worldMaterial(m: RoleMaterial, P: PaintBlock, W: WorldLight, nor
   const fn = env?.field && env.terms.field > 0 ? fieldNodes(env.field) : null;
   const ao = occlusion(env, fn);
   const mat = new WorldNodeMaterial(() => new WorldLighting(m.ramp, W, m.shadowTint, ao, env?.terms.aoDirect ?? 0));
-  mat.colorNode = lens ? dissolved(lens, vec4(painted(m.base, P, env, fn), 1)) : vec4(painted(m.base, P, env, fn), 1);
+  tile = fn && env?.noise ? env.noise : null;
+  try { mat.colorNode = lens ? dissolved(lens, vec4(painted(m.base, P, env, fn), 1)) : vec4(painted(m.base, P, env, fn), 1); } finally { tile = null; }
   if (normals) mat.mrtNode = mrt({ normal: normalTarget(m.ink) });
   // the adapter's side faces are not consistently wound (ROADMAP F104): DoubleSide until X1b deletes it
   mat.side = front ? FrontSide : DoubleSide;

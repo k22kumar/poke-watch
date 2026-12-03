@@ -138,3 +138,19 @@ export function groundBlend(f: TopField, T: EnvTerms, paths: readonly PathLine[]
   const grass = Math.max(0, 1 - dirt - bank - moss), sum = grass + dirt + moss + bank || 1;
   out[o] = grass / sum; out[o + 1] = dirt / sum; out[o + 2] = moss / sum; out[o + 3] = bank / sum;
 }
+
+/** EA2b-R: a tiling value-noise tile for the material base's per-pixel breaks (the shader samples it once where the hash
+ *  noise cost four sines: the round's frame budget). `size` texels square, `cells` lattice cells across, four independent
+ *  channels (RGBA, 0..255), smoothstep-interpolated, wrapping at the tile's edge so it repeats without a seam.
+ *  Deterministic (the same hash as `valueNoise`) */
+export function noiseTile(size = 256, cells = 16): Uint8Array {
+  const out = new Uint8Array(size * size * 4), per = size / cells;
+  const s = (t: number) => t * t * (3 - 2 * t);
+  for (let ch = 0; ch < 4; ch++) for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = x / per, v = y / per, i = Math.floor(u), j = Math.floor(v), a = s(u - i), b = s(v - j);
+    const h = (di: number, dj: number) => hash2(((i + di) % cells) + ch * 1013, ((j + dj) % cells) + ch * 7919);
+    const n = (h(0, 0) * (1 - a) + h(1, 0) * a) * (1 - b) + (h(0, 1) * (1 - a) + h(1, 1) * a) * b;
+    out[(y * size + x) * 4 + ch] = Math.round(n * 255);
+  }
+  return out;
+}

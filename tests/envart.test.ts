@@ -226,3 +226,16 @@ test('round 2 (F218): the new ground colours leave no range target, featured her
     }
   }
 });
+
+test('round 2: the noise tile is deterministic, spans its range, and wraps without a seam', async () => {
+  const { noiseTile } = await import('../src/render/world3d/envbake');
+  const a = noiseTile(64, 8), b = noiseTile(64, 8);
+  assert.deepEqual(a, b);
+  let lo = 255, hi = 0;
+  for (let i = 0; i < a.length; i++) { lo = Math.min(lo, a[i]); hi = Math.max(hi, a[i]); }
+  assert.ok(lo < 60 && hi > 195, `range ${lo}..${hi}`);
+  // the last column meets the first as neighbours do inside the tile (smooth across the wrap)
+  for (let y = 0; y < 64; y++) for (let ch = 0; ch < 4; ch++) assert.ok(Math.abs(a[(y * 64 + 63) * 4 + ch] - a[(y * 64) * 4 + ch]) < 40);
+  // the four channels are independent fields
+  assert.notDeepEqual([...a].filter((_, i) => i % 4 === 0), [...a].filter((_, i) => i % 4 === 1));
+});

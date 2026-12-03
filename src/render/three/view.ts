@@ -8,7 +8,7 @@
 // silhouette's frames) and sigbg=rrggbb (I2c: a flat ground colour behind the signals, the sheet's lint grounds).
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry,
-  ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, RGBAFormat,
+  ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType,
   InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, AdditiveBlending, type NodeMaterial,
 } from 'three/webgpu';
 import { Fn, attribute, clamp, floor, fog, length, mix, mod, positionGeometry, positionView, positionWorldDirection, pow, screenCoordinate, uniform, vec3, vec4, float, uv } from 'three/tsl';
@@ -35,6 +35,7 @@ import { Grade, SilhouetteTones, bayer4, buildPipeline, type FogCurve, type Pipe
 import { SignalQuads, SignalUniforms, iconAtlas, signalMaterial } from './signals';
 import { LensDissolve, WorldLight, liquidMaterial, worldMaterial, type EnvFieldTextures, type EnvMaterial } from './worldmat';
 import type { EnvField } from '../world3d/envfield';
+import { noiseTile } from '../world3d/envbake';
 import type { MapTime } from '../../rules/styles/timeofday';
 import { ENV_PROPS, envArtOf, type EnvArtLayer } from '../../rules/envart';
 import { buildProps, type PropStats } from './envassets';
@@ -163,7 +164,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     const envFor = (role: string): EnvMaterial | undefined => (E ? {
       terms: E.terms,
       ...(role === 'ground' ? { blend: [S.roles.ground.base, S.roles.path.base, E.terms.mossColour, S.roles.soil.base] as EnvMaterial['blend'] } : {}),
-      ...(fieldTex ? { field: fieldTex, ground: role === 'ground' } : {}),
+      ...(fieldTex ? { field: fieldTex, ground: role === 'ground', noise: noiseTexture() } : {}),
     } : undefined);
     // G1b: a generated map is drawn through its presentation record (the builders' skins, dressing, tall grass and the
     // station plates), front faces only (F148); an adapter map as its chunks, both sides, until X1b
@@ -571,4 +572,15 @@ function fieldTextures(f: EnvField): EnvFieldTextures {
     return t;
   };
   return { tex: make(half(f.data), RGBAFormat), height: make(half(f.height), RedFormat), x0: f.x0, z0: f.z0, w: f.nx * f.cell, d: f.nz * f.cell };
+}
+
+/** EA2b-R: the material base's noise tile (render/world3d/envbake.ts noiseTile), made once for the page and shared by
+ *  every world: repeating, mipmapped (no shimmer at a distance), data, not colour */
+let NOISE: DataTexture | null = null;
+function noiseTexture(): DataTexture {
+  if (NOISE) return NOISE;
+  const t = new DataTexture(noiseTile(), 256, 256, RGBAFormat, UnsignedByteType);
+  t.wrapS = RepeatWrapping; t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.needsUpdate = true;
+  return (NOISE = t);
 }
