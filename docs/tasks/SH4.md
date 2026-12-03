@@ -23,8 +23,9 @@ validate architectural extensibility and correctness, not to deliver complete en
    object's shape source; its colliders re-emitted with the same count rules.
 3. **Physics in step:** the object's colliders replaced on the change's tick (the spike's `replaceCollider`, measured
    0.10–0.59 ms a collider); its 64-bit triangles and top (F202) with them.
-4. **Navigation's tile queue** (5.4): the union of old and new tiles queued in tile-index order; one tile per tick; the
-   change complete within 4 ticks. **F203:** replace only the changed object's triangles in the navigation soup, not
+4. **Navigation's tile queue** (5.4): the union of old and new tiles queued in tile-index order; one tile per tick; a
+   change complete in as many ticks as tiles in that union (1–4 for an object under about 11 m on 12.8 m tiles;
+   changes landing together queue in tile order). **F203:** replace only the changed object's triangles in the navigation soup, not
    the whole soup. Measure the tick cost of a queued tile against the crowd gate (p95 2 ms, p99 3 ms). If one tile per
    tick breaks p99, try, in order: 6.4 m tiles for the shape maps only (a per-map setting; no shipped replay moves),
    then one group per tick; report the numbers.
@@ -37,7 +38,7 @@ validate architectural extensibility and correctness, not to deliver complete en
    triggers the same changes in the sim.
 8. **Tests and checks:** the scenario, recorded as a planned addition to `tests/fixtures/replays.json` (every existing
    scenario prints "as recorded"); a test per change kind: a body standing on a moved object moves with the support or
-   falls where none is left, a path through a removed object opens within 4 ticks, a shot past a turned object meets
+   falls where none is left, a path through a removed object opens within as many ticks as tiles its footprint touches, a shot past a turned object meets
    its new faces on the change's tick; the change benchmark (`scripts/sh0/change.ts` on `spike/sh0-shapes` as the
    method) against section 9.3's target; frames looked at.
 

@@ -21,7 +21,9 @@ able to reliably infer where they can move, stand, climb, fall, take cover and a
    spacing in narrow places, any PC change in `src/physics/`). Record what the shape system uses and any fault found.
 2. **The contract change** (section 10): `HullCollider`, `TrimeshCollider.closed`, `BoxCollider.yaw` honoured,
    `Collider.object`, `WorldModel.objects`, `MODEL_VERSION` 3 → 4; `IRObject` and the part forms in the IR; the hash.
-   The goldens move once (`range`, `range-slice`), planned, with `gameplayHash:` lines; every replay prints "as recorded".
+   The goldens move once (`range`, `range-slice`), planned, with `gameplayHash:` lines; `shapeground` joins
+   `AUTHORED_MAPS` and its golden is recorded once, an additive key in tests/fixtures/worldhashes.json, checked in Node
+   and Chromium (`scripts/worldhash.ts`); every replay prints "as recorded".
    The tests named in section 10 item 7 change as it says, and only those.
    Wire SH1's shape tunables (`src/rules/shapes.ts`) into `defaultRules` as `rules.shapes`.
 3. **`build` and `emit` over objects:** SH1's generators and parts; one collider per part by form; walkable faces as
@@ -38,8 +40,10 @@ able to reliably infer where they can move, stand, climb, fall, take cover and a
 8. **The test ground, the west half** (section 11): `shapeground`, opened by `?mesh=shapeground`: the boulder, the
    turned cover boulder, the overhang, the three terraces with slope, stair and ledges, the drop; two dummies and a
    walker; the range unchanged.
-9. **The switch** (section 12): `rules.world.shapes`, off by default, `?shapes=1`. Off: a map with non-box parts refuses
-   to load. Test all four combinations with PC's switch load and run.
+9. **The switch** (section 12): `rules.world.shapes`, off by default, `?shapes=1`. Off: a run or page refuses to load a
+   map that has any part other than an axis box (a turned box, a convex part or an exact mesh); the refusal sits where a
+   run or the page loads a map, never in the generator, so worldhash and worldcheck build every map. Test that all four
+   combinations with PC's switch load and run.
 10. **Tests and checks:** a test that proves the switched path ran (the test ground loads with the switch on, refuses
     with it off); the fit measure on the test ground's objects, reported per object and function (report only; no
     pass mark is pinned); navwalk and stuckwatch on the test ground for every size class, both flags on; the judges

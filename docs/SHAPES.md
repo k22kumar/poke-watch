@@ -91,6 +91,9 @@ G1–G8 and the refinements), and where this record meets it.
 | Refinement: provisional performance targets, set by benchmarks | 9 | SH0, SH2–SH4 |
 | Refinement: composition into larger formations | 3.5 | SH1 |
 | Refinement: movable, destructible and transformable objects later, without building those mechanics now | 5 | SH4 |
+| G4: the owner walks the yard and signs off before rocks, roots and water go into the pool basin | 11, 13 (the walks); docs/POOL_BASIN.md M5 and EA2f | SH2–SH4, EA2f |
+| Refinement: validate with representative Pokémon of different sizes and supported movement capabilities | 11 (the validation set) | SH2, SH3 |
+| Refinement: rock and root art prototypes before SH3; final pool-basin integration after the geometry is validated | 13; docs/POOL_BASIN.md (EA2d, EA2f) | EA2d, EA2f |
 
 No requirement is out of reach within the targets (section 9). One provisional target moves: the run-time change
 target, with its measurement (section 9.3).
@@ -385,7 +388,7 @@ Measured (`npx tsx scripts/sh0/change.ts <map>`; docs/sh0/change-rockfield.txt, 
 |---|---|---|---|
 | rockfield (212 hulls) | a rock inside a tile, moved 1.5 m / turned 30° / reshaped ×0.7 / removed | 1 | 8.9–10.7 ms, max 20.8 ms |
 | rockfield | a rock on a tile corner | 4 | 20.9–21.8 ms, max 23.0 ms |
-| range | a 1.45 m cover rock | 2 | 9.5–10.8 ms, max 14.3 ms |
+| range | a wall box over the tunnel's mouth (collider 101: 1.2 × 0.4 m, 1.7 m tall, 2.0–3.7 m up) | 2 | 9.5–10.8 ms, max 14.3 ms |
 | rockfield | the whole map | 100 | 432 ms |
 
 `NavWorld.replace` rebuilds the whole triangle soup each call (1.1–2.1 ms) and then only the touched tiles. One tile
@@ -393,10 +396,12 @@ costs about 5–11 ms for the three width groups, so a change on a tile corner (
 over one frame (16.7 ms) and ten times the crowd's tick gate (2 ms p95).
 
 The design: **a deterministic tile queue.** Changed tiles enter a queue in tile-index order. Each tick rebuilds at most
-one tile (all groups), so a change is fully in the navmesh after 1–4 ticks (17–67 ms). The count is in ticks, never
-milliseconds, so every engine applies the same tiles on the same tick. While a tile waits, its old navmesh stays and
-the physics already stops bodies at the new shape: an enemy that routes into a moved rock slides along it for at most
-4 ticks. SH4 measures the tick cost of the queue against the perf gate (p99 3 ms); if one tile per tick breaks p99, the
+one tile (all groups), so a change is fully in the navmesh after as many ticks as tiles in the union of its old and new
+footprints (with the tile border): 1–4 ticks (17–67 ms) for an object whose footprints span less than a tile less its
+border (about 11 m on 12.8 m tiles); a larger object, or several changes on one tick, queue longer, in tile order. The
+count is in ticks, never milliseconds, so every engine applies the same tiles on the same tick. While a tile waits, its
+old navmesh stays and the physics already stops bodies at the new shape: an enemy that routes into a moved rock slides
+along it until the tile is rebuilt. SH4 measures the tick cost of the queue against the perf gate (p99 3 ms); if one tile per tick breaks p99, the
 tested alternatives are, in order: 6.4 m tiles for the shape maps only (a per-map navigation setting, so no shipped
 replay moves: measured 3.0–3.6 ms a tile and 11.9–12.7 ms for a corner change, but a whole-map build 38 % slower, 598
 against 432 ms; docs/sh0/change-rockfield-tile64.txt), then one group per tick (three ticks a tile).
@@ -531,7 +536,7 @@ design.
 |---|---|---|
 | tick p95 at most 10 % above boxes | turned boxes +4.6 %, convex parts +3.5 %, closed meshes +7.3 % (212 of each) | **holds** for every form |
 | navmesh build at most 1.5 × boxes | turned boxes 1.24 ×, convex parts 1.35 ×; 212 closed meshes 1.87 × | **holds** for every map within the exact-mesh budget (4 meshes add about 3 ms); a map of meshes only would not, which the budget forbids |
-| one object change rebuilds only the tiles it touches, within one frame | physics 0.1–0.6 ms on the change's tick; navigation 1–4 tiles at 5–11 ms each (a corner change 21–22 ms in one go) | **moves**: physics, sight and shots on the change's tick; navigation from a deterministic queue, one tile per tick, complete within 4 ticks; each tick's added cost under one frame (16.7 ms) and judged by SH4 against the crowd gate's p99 |
+| one object change rebuilds only the tiles it touches, within one frame | physics 0.1–0.6 ms on the change's tick; navigation 1–4 tiles at 5–11 ms each (a corner change 21–22 ms in one go) | **moves**: physics, sight and shots on the change's tick; navigation from a deterministic queue, one tile per tick, complete in as many ticks as tiles touched (1–4 for an object under about 11 m); each tick's added cost under one frame (16.7 ms) and judged by SH4 against the crowd gate's p99 |
 | (new) the renderer's frame cost | CPU frame p95 2.0–2.4 ms with 31–36 k world triangles (headless, no crowd); no GPU timer headless; G0b's headed yard read 0.71–1.09 ms GPU p95 | no target set yet: SH2 measures the test ground with the range's crowd against the 4.0 ms GPU budget (I2a), with a GPU timer that works headless or the owner's headed run on request |
 
 ## 10. The contract change
@@ -546,8 +551,10 @@ All in SH2 (the first task allowed into shared code, after PC):
    and the objects (id, category, pose, collider run, tiles, state) after the breakables.
 4. **`WORLD_VERSION` stays 2:** the IR's vocabulary widens but no accepted map changes (G1a answer 6).
 5. **The goldens:** `range` and `range-slice` move once, at the `MODEL_VERSION` bump, because the version is the first
-   value hashed. Planned, re-recorded once with a `gameplayHash:` reason line (scripts/hashrule.ts). Every other
-   fingerprint holds.
+   value hashed. Planned, re-recorded once with a `gameplayHash:` reason line (scripts/hashrule.ts). One golden is new:
+   `shapeground` joins `AUTHORED_MAPS` (`?mesh=` reads it there), so tests/worldhash.test.ts and scripts/worldcheck.ts
+   build it; its fingerprint is recorded once at SH2 as an additive key in tests/fixtures/worldhashes.json, compared
+   in Node and Chromium (`scripts/worldhash.ts`), as G1a did. Every other fingerprint holds.
 6. **The replays:** all print "as recorded". The spike ran every new reader path (hulls, turned boxes, meshes, the
    inside rule, the roll fix) with the shipped maps: 16 of 16 as recorded.
 7. **Tests whose assertions change** (structural follows the new shape; behavioural stays; docs/PROCESS.md "Tests"):
@@ -592,8 +599,11 @@ the table (Charizard, Butterfree and Mewtwo are the candidates). The walkers and
 
 ## 12. The switches
 
-- **The shape switch:** `rules.world.shapes`, off by default, and the dev URL parameter `?shapes=1`. Off: a map with
-  shape objects other than axis boxes refuses to load (the test ground cannot open), and SH4's change command is inert.
+- **The shape switch:** `rules.world.shapes`, off by default, and the dev URL parameter `?shapes=1`. Off: a run or page
+  refuses to load a map that has any part other than an axis box (a turned box, a convex part or an exact mesh), so the
+  test ground cannot open, and SH4's change command is inert. The refusal sits where a run or the page loads a map
+  (src/sim/run.ts, the page's loader), never in the generator: `generateAuthored`, tests/worldhash.test.ts and
+  scripts/worldcheck.ts build every map whatever the switch.
   On: the test ground opens and objects may change. The readers' new paths (hulls, turned boxes, meshes, the inside
   rule, F202) carry no switch of their own: they act only where parts exist, and no shipped map has parts, so the
   replays stay as recorded either way (measured).
@@ -634,8 +644,8 @@ The briefs here do not change EA2d; `/design` decides whether 6.6 adopts section
 ### Decided without asking (D10)
 
 Each can be undone without moving a recorded decision, a contract or a shipped baseline (nothing here merges code), and
-each has a measured criterion. Items 1–3 are covered by the spike's measurements; items 4–6 by the test or gate the
-building task adds, named in its brief.
+each has a measured criterion. Items 1 and 2 are covered by the spike's measurements; items 3–6 by the test or gate
+the building task adds, named with each item.
 1. **The turned box's determinism by detmath and the hashed pose,** not by lattice corners. Alternative: G0b's "turned
    is a hull" (exact, but D32 forbids the forced form). Criterion: the controller's turned step equals the axis step to
    1e-6 m (measured: 0.450000 and 0.450000).
@@ -646,7 +656,9 @@ building task adds, named in its brief.
 3. **The tile queue: one tile per tick, in tile-index order.** Alternatives: the whole rebuild in the change's tick
    (21–22 ms at a corner: over a frame), a worker that applies at a fixed tick (deterministic only if the sim waits for a
    late worker; more machinery), smaller tiles for every map (moves the shipped navmesh replays). Criterion: a change
-   complete within 4 ticks; each tick's added cost measured by SH4 against the crowd gate's p99.
+   complete in as many ticks as tiles in its old and new footprints (1–4 for an object under about 11 m); each tick's
+   added cost against the crowd gate's p99. Covered by SH4's scope 8 test (a path through a removed object opens within
+   that many ticks) and its tick-cost measurement (scope 4); the spike measured only the per-tile cost.
 4. **The tolerance formula of 4.2** (size, scale and ceiling terms; the numbers as tunables). Alternative: one tolerance
    per archetype (Q15.7(b)), which D32 replaces. Covered by SH1's fit tests (the measure reads 0 on identical shapes and
    the signed offset on a known offset; the formula picks the smallest term, with a test-local rules object).
