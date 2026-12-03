@@ -20,14 +20,17 @@
 //           D (sin e − sin e0), as CL-Q4 states; the floor min(0.60, eye) never lifts it (CL-Q5)
 //   lens    H + A × the free share of the arm; the view = the player's yaw and pitch, nothing else
 //
-// Pull-in (CL-Q9, F96, owned here): the shoulder, then the arm, comes in at once to what the world leaves free (RigProbe:
-// a lens keeps FRAMING.lensClear from terrain, walls, decks, liquids and the map edge; props never stop it, they
-// dissolve, owner 2026-11-18) and eases back out over RIG3D.out s once there has been room for RIG3D.hold s. Coming in
+// Pull-in (CL-Q9, F96, owned here): the shoulder and the arm come in to what the world leaves free (RigProbe: a lens
+// keeps FRAMING.lensClear from terrain, walls, decks, liquids and the map edge; props never stop it, they dissolve,
+// owner 2026-11-18), chosen together so the lens stands as far from the eye as the world allows (task CT: the shoulder's
+// hand needs only what the eye reaches; only the lens keeps the clearance), and ease back out over RIG3D.out s once
+// there has been room for RIG3D.hold s. Coming in
 // moves the lens toward the eye, so a camera that has to come all the way in ends at the sight origin: it never shows
 // more than the eye sees (Q15c). The body fades by the lens's distance to it (RIG3D.fade*, CL-Q9's starting values).
 //
-// Grounded steps keep today's render-only stair smoothing (CHASE_CONFIG.step); the eye and every sim query ride the
-// feet 1:1 (CL-Q3). The lens is locked to the body: no lag, no follow-through (owner, 2026-11-28). Nothing depends on
+// Grounded steps keep today's render-only stair smoothing (CHASE_CONFIG.step), applied to the composed lens last: every
+// probe starts from the feet as the sim has them, and the offset never takes the lens into a solid's clearance or the
+// origin under the feet (task CT); the eye and every sim query ride the feet 1:1 (CL-Q3). The lens is locked to the body: no lag, no follow-through (owner, 2026-11-28). Nothing depends on
 // enemies, combat, speed or the direction the Pokémon moves in.
 import { FRAMING, followDistance, type LawShape } from '../rules/framing';
 import { CHASE_CONFIG, RETICLE_Y, boomElevation, lookPitchRange, smoothDamp, type ChaseSettings, type ViewSample } from './camera';
@@ -42,6 +45,9 @@ export const RIG3D = {
   /** held in or easing out, a lens within the clearance of a solid beside the arm goes on out to the first clear
    *  point: looked for every `outStep` m of arm, in at most `outSteps` tests (the last is the wanted point, which is clear) */
   outStep: 0.05, outSteps: 16,
+  /** the shoulders tried when the arm is pulled in, as shares of what the eye reaches along the shoulder, the full one
+   *  first (task CT; each try costs one arm probe, and only frames with the arm pulled in try more than one) */
+  sideTries: [1, 0.75, 0.5, 0.25, 0] as readonly number[],
   /** the player's own Pokémon fades by the lens's distance to its body: from `fadeFrom` m, 75 % at `fadeMid` m, 95 %
    *  at the near plane (today's renderer thresholds; CL-Q9 names them starting values) */
   fadeFrom: 0.95, fadeMid: 0.45,
@@ -57,6 +63,9 @@ export interface RigProbe {
   /** how far (m, at most `len`) a lens can go from (ox, oy, oz) along the unit (dx, dy, dz) and still keep the lens
    *  clearance from every solid except props. 0 when it cannot leave */
   free(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, len: number): number;
+  /** how far (m, at most `len`) the eye reaches from (ox, oy, oz) along the unit (dx, dy, dz) before a solid other than
+   *  a prop, less a small margin; no lens clearance (the shoulder's hand, task CT). Absent: `free` stands in */
+  reach?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, len: number): number;
   /** the first solid (props included) straight up from the point, within `len` m: its distance, or `len` */
   up(ox: number, oy: number, oz: number, len: number): number;
   /** would a lens at the point clip a solid (props excepted)? */
@@ -113,13 +122,15 @@ export function rigLaw(outline: Outline, height: number, L: LawShape = FRAMING.l
 /** one share of an arm in use: comes in at once, back out after `hold` s of room over `out` s */
 class Share {
   t = 1; private v = 0; private room = 0;
-  /** `len`: the arm's full length (m); `blocked(k)`: is the lens at share k within the clearance of a solid? */
-  set(want: number, dt: number, snap: boolean, len: number, blocked: ((k: number) => boolean) | null) {
+  /** `len`: the arm's full length (m); `blocked(k)`: may the share not stand at k (the arm: its lens would be within
+   *  the clearance of a solid; the shoulder: its hand would be past what the eye reaches)? A hop stops at `hop` (at
+   *  least `want`): the farthest share that is not blocked, when the caller knows it (task CT) */
+  set(want: number, dt: number, snap: boolean, len: number, blocked: ((k: number) => boolean) | null, hop = want) {
     if (snap) { this.t = want; this.v = 0; this.room = 0; return; }
     if (want < this.t) {
-      // coming in: at a capped speed along the arm, hopping to `want` only where the capped point is itself blocked
+      // coming in: at a capped speed along the arm, hopping only where the capped point is itself blocked
       const k = Math.max(want, this.t - (len > 1e-6 ? (RIG3D.in * dt) / len : 1));
-      this.t = k > want && blocked && blocked(k) ? want : k;
+      this.t = k > want && blocked && blocked(k) ? Math.max(want, Math.min(k, hop)) : k;
       this.v = 0; this.room = 0;
       return;
     }
@@ -164,6 +175,8 @@ export class Rig3D {
   pulled = false;
   private side = new Share(); private back = new Share();
   private stepY = 0; private ly = 0; private lGround = false;
+  /** the feet as the sim has them (no stair offset): every probe starts from here (task CT) */
+  private fy = 0;
   private probe: RigProbe | null = null;
   private ready = false; private fresh = false; private sizeSet = false;
   private sizeV = [0, 0, 0, 0];
@@ -173,7 +186,7 @@ export class Rig3D {
   get stepOffset() { return this.stepY; }
 
   snapTo(x: number, y: number, z: number, yaw = this.yaw) {
-    this.px = x; this.py = y; this.pz = z; this.yaw = yaw; this.ready = true;
+    this.px = x; this.py = y; this.pz = z; this.fy = y; this.yaw = yaw; this.ready = true;
     this.stepY = 0; this.ly = y; this.lGround = false; this.fresh = true; this.sizeSet = false; this.sizeV = [0, 0, 0, 0];
   }
 
@@ -202,7 +215,7 @@ export class Rig3D {
       [this.eyeH, V[2]] = smoothDamp(this.eyeH, f.eye, V[2], st, dt); [this.bodyH, V[3]] = smoothDamp(this.bodyH, f.height, V[3], st, dt);
     }
     this.cornerTop = sh.top;
-    this.px = f.x; this.py = f.y + this.stepY; this.pz = f.z;
+    this.px = f.x; this.py = f.y + this.stepY; this.pz = f.z; this.fy = f.y;
     this.probe = f.probe;
     this.fov = clamp(CFG.fov + this.fovOffset, CFG.fovRange[0], CFG.fovRange[1]) * D2R;
     this.compose(dt);
@@ -224,25 +237,57 @@ export class Rig3D {
       const sp = Math.sin(this.viewPitch), cp = Math.cos(this.viewPitch), tv = Math.tan(this.fov / 2);
       P.view([sy * cp, -sp, cy * cp], [rx, 0, rz], [sy * sp, cp, cy * sp], tv * 1.05, tv * 1.9, this.near);
     }
-    // the origin: the eye on the axis, under any overhang (the sight origin's vertical pull-back, CL-Q3, as a lens)
+    // the origin: the eye on the axis, under any overhang (the sight origin's vertical pull-back, CL-Q3, as a lens).
+    // Every probe starts from the feet as the sim has them: the stair offset is the lens's presentation, applied last
+    // (task CT: an offset of up to step.max below the feet on a fast climb started the overhang probe inside the
+    // ground, which pulled the origin down into it and the whole camera in after it)
+    const fy = this.fy;
     let oy = this.eyeH;
     if (P) {
-      const lift = Math.min(RIG3D.minOrigin, this.eyeH), room = P.up(this.px, this.py + lift, this.pz, this.eyeH - lift + FRAMING.lensClear);
+      const lift = Math.min(RIG3D.minOrigin, this.eyeH), room = P.up(this.px, fy + lift, this.pz, this.eyeH - lift + FRAMING.lensClear);
       oy = Math.max(lift, Math.min(this.eyeH, lift + room - FRAMING.lensClear));
     }
-    const ox = this.px, oyw = this.py + oy, oz = this.pz;
-    this.origin = [ox, oyw, oz];
-    // the shoulder, then the arm: each to what the world leaves free
+    const ox = this.px, oyw = fy + oy, oz = this.pz;
     const s = this.shoulderWant;
-    const sFree = P && s > 1e-6 ? P.free(ox, oyw, oz, rx, 0, rz, s) / s : 1;
-    this.side.set(clamp(sFree, 0, 1), dt, this.fresh, s, P ? (k) => P.near(ox + rx * s * k, oyw, oz + rz * s * k) : null);
-    const hs = s * this.side.t, hx = ox + rx * hs, hz = oz + rz * hs;
     const e = boomElevation(this.userPitch) * D2R, e0 = boomElevation(0) * D2R;
     const A = this.armFor(e, e0), L = Math.hypot(A[0], A[1], A[2]);
-    const bFree = P && L > 1e-6 ? P.free(hx, oyw, hz, A[0] / L, A[1] / L, A[2] / L, L) / L : 1;
+    const ax = L > 1e-6 ? A[0] / L : 0, ay = L > 1e-6 ? A[1] / L : 0, az = L > 1e-6 ? A[2] / L : 0;
+    // The shoulder and the arm, together (task CT). The hand may stand anywhere the eye reaches along the shoulder (a
+    // hand beside a rock is not a lens; only the lens keeps the clearance). Of the shoulders from there in to none, the
+    // one that leaves the lens farthest from the eye is wanted: with the full shoulder first, so in the open nothing
+    // changes. Coming in shoulder first and arm second, the shoulder sprang back out where a wall ended beside it and
+    // the arm, now running along the wall, came all the way in (the top and the foot of stairs between walls)
+    let sReach = 1, sWant = 1, bWant = L;
+    if (P && s > 1e-6) {
+      sReach = clamp((P.reach ? P.reach(ox, oyw, oz, rx, 0, rz, s) : P.free(ox, oyw, oz, rx, 0, rz, s)) / s, 0, 1);
+      [sWant, bWant] = this.bestShoulder(P, ox, oyw, oz, rx, rz, s, sReach, ax, ay, az, L);
+    } else if (P && L > 1e-6) bWant = P.free(ox, oyw, oz, ax, ay, az, L); // no shoulder: the arm from the origin
+    this.side.set(sWant, dt, this.fresh, s, P ? (k) => k > sReach + 1e-6 : null, sReach);
+    let hs = s * this.side.t, hx = ox + rx * hs, hz = oz + rz * hs;
+    let bFree = P && L > 1e-6 ? (this.side.t === sWant ? bWant : P.free(hx, oyw, hz, ax, ay, az, L)) / L : 1;
+    // A shoulder still on its way in (at RIG3D.in) whose arm is shorter than the wanted shoulder's would bring the
+    // whole arm in, metres, for a hand a few tenths of a metre wide of its place: the shoulder takes the jump instead.
+    // With no arm the lens is the hand, which then keeps the clearance as a lens does
+    if (P && L > 1e-6 && this.side.t !== sWant && ((this.side.t > sWant && bFree * L < bWant - 1e-3) || (bFree <= 0 && P.near(hx, oyw, hz)))) {
+      this.side.set(sWant, 0, true, s, null);
+      hs = s * this.side.t; hx = ox + rx * hs; hz = oz + rz * hs;
+      bFree = bWant / L;
+    }
     this.back.set(clamp(bFree, 0, 1), dt, this.fresh, L, P ? (k) => P.near(hx + A[0] * k, oyw + A[1] * k, hz + A[2] * k) : null);
     const k = this.back.t;
-    this.eye = [hx + A[0] * k, oyw + A[1] * k, hz + A[2] * k];
+    // the stair offset, as presentation: never into the clearance of a solid. The lens keeps what is clear of it, and
+    // the offset (the sprite's too) is cut to that, so the smoothing never shows the inside of the ground
+    let lx = hx + A[0] * k, ly = oyw + A[1] * k, lz = hz + A[2] * k;
+    // nor does it take the eye under the feet (the lowest origin, RIG3D.minOrigin)
+    this.stepY = Math.max(this.stepY, Math.min(0, Math.min(RIG3D.minOrigin, this.eyeH) - oy));
+    if (P && this.stepY !== 0 && P.near(lx, ly + this.stepY, lz)) {
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 4; i++) { const q = (lo + hi) / 2; if (P.near(lx, ly + this.stepY * q, lz)) hi = q; else lo = q; }
+      this.stepY *= lo;
+    }
+    this.py = fy + this.stepY;
+    this.origin = [ox, oyw + this.stepY, oz];
+    this.eye = [lx, ly + this.stepY, lz];
     this.boomUsed = this.backWant * k; this.shoulderUsed = hs;
     this.pulled = k < 0.999 || this.side.t < 0.999;
     // the lens's distance to the body: to the nearest point of its axis, feet to top
@@ -251,6 +296,23 @@ export class Rig3D {
     this.viewPitch = (CFG.aimPitch.neutral + this.userPitch) * D2R;
     const vc = Math.cos(this.viewPitch), vs = Math.sin(this.viewPitch);
     this.target = [this.eye[0] + sy * vc * 20, this.eye[1] - vs * 20, this.eye[2] + cy * vc * 20];
+  }
+
+  /** The shoulder share wanted (task CT): of RIG3D.sideTries shares of `reach` (the share the eye reaches along the
+   *  shoulder), the one whose lens, the arm (unit a, length L) pulled in to what is free from its hand, stands farthest
+   *  from the origin; the larger share on a tie. A share whose arm is fully free ends the search. With no arm the lens
+   *  is the hand, which must then keep the clearance itself (none is the fallback: the lens at the eye, CL's rule) */
+  private bestShoulder(P: RigProbe, ox: number, oy: number, oz: number, rx: number, rz: number, s: number, reach: number, ax: number, ay: number, az: number, L: number): [number, number] {
+    let best = 0, bestB = 0, bestD = -1;
+    for (const f of RIG3D.sideTries) {
+      const c = reach * f, hx = ox + rx * s * c, hz = oz + rz * s * c;
+      const b = L > 1e-6 ? P.free(hx, oy, hz, ax, ay, az, L) : 0;
+      if (b >= L - 1e-6) return [c, b];
+      if (b <= 1e-6 && c > 0 && P.near(hx, oy, hz)) continue;
+      const dx = hx + ax * b - ox, dy = ay * b, dz = hz + az * b - oz, d = Math.hypot(dx, dy, dz);
+      if (d > bestD + 1e-3) { best = c; bestB = b; bestD = d; }
+    }
+    return [best, bestB];
   }
 
   /** the arm (lens − hand) for the elevation `e` and the neutral elevation `e0` (rad): armOf, never under the hand's
