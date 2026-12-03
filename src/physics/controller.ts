@@ -111,6 +111,10 @@ const ROLL = { none: 0, plain: 1, up: 2 } as const;
 /** the eight compass directions (cos = sin = √½ on the diagonals, no trigonometry) */
 const H = Math.SQRT1_2;
 const RING: readonly [number, number][] = [[1, 0], [H, H], [0, 1], [-H, H], [-1, 0], [-H, -H], [0, -1], [H, -H]];
+/** a cast's contact whose surface normal points less upward than this (within 3° of horizontal) faces sideways: a wall
+ *  beside the capsule, at the height of its round bottom's centre or above, not an edge under it. A contact on the
+ *  cylinder reads 0; a Tiny ball's on a face it rests beside read 0.011 (f32 witness, EG's drops) */
+const SIDEWAYS = 0.05;
 
 /** The controller of one physics world: Rapier's character controller with autostep off, the capsule colliders, the
  *  roll. Owned by its PhysicsWorld (freed with its Rapier world). */
@@ -341,7 +345,12 @@ export class CharacterKit {
         if (this.fits(col, ex, yt + L, ez)) { nx = ex; fy = yt; nz = ez; ground = !(target > f); done = true; }
       }
       if (done) { /* landed or falling on, exactly */ } else if (fy > target) {
-        const span = fy - target, d = this.cast(col, nx, fy + L, nz, 0, -1, 0, span);
+        const span = fy - target;
+        let d = this.cast(col, nx, fy + L, nz, 0, -1, 0, span);
+        // a face beside the capsule cuts no fall (task EG): a body that slid down a wall, or presses into one, rests within
+        // its offset of it, so the cast keeping the offset stops at once on a contact that faces sideways. Read as a
+        // ledge's edge, it carried the body off by its footprint + margin in one tick. Cast again keeping none
+        if (d < span && !(this.met.up > SIDEWAYS)) d = this.cast(col, nx, fy + L, nz, 0, -1, 0, span, 0);
         if (d < span) {
           const f = this.under(nx, fy + P, nz, P + span + off);
           if (this.onFloor(nx, nz, f)) {
