@@ -161,6 +161,7 @@ Task I1b (2026-11-25): with `rules.physics.engine = 'rapier'` the partner's body
 - `src/sim/physseam.ts`: `PhysicsMover`, the World's `mover`; `bodyClear` for the reachability harness.
 - `src/sim/locomotion.ts`: `resolveOnController` beside the tile resolver; `pushFootprint` and `flushShoves` for the crowd's and the resting bodies' shoves of the partner (`enemies.ts`, `bodies.ts`; on physics summed over the system's loop and resolved in one move: one move per shove cost 2 ms a tick under a crowd of 500).
 - Gates: `tests/stepping.test.ts` (steps, drops against the tile model tick for tick, liquids, collision groups, the roll's own-travel and grounded bounds and flight timing, exact free moves and landings); the tile locomotion tests on the flag (`tests/setup/physics-on.ts`, 27 of 27); `scripts/navwalk.ts all 5 --physics rapier`, `scripts/stuckwatch.ts all 3 --physics rapier`, `scripts/jumptiming.ts --physics rapier`.
+- *(EG, 2026-12-02)* A face beside a falling capsule no longer reads as a ledge's edge (it carried bodies off by their footprint), and the ledge catch (D30): a per-Pokémon traversal rule, the wish pushing onto a caught edge lands the body on it and the roll carries it onto the top. docs/LOCOMOTION.md "Resolvers" rule 5.
 - Not here: enemies and bodies (I1c, O2), moving platforms (none exists; O6's horizontal carry lands with the first kinematic body, ROADMAP F67), the spawn barrier (G2, WORLDGEN3D Q8h), new traversal kinds (F46), WORLDGEN3D Q9's liquid modes (I4).
 
 ## Navigation (I3)

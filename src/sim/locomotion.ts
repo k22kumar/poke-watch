@@ -35,7 +35,7 @@
 
 import { dexp } from '../core/detmath';
 import { clamp } from '../core/util';
-import type { AirPress } from '../rules/traversal';
+import type { AirPress, LedgeRule } from '../rules/traversal';
 import { HEAD_EPS } from './world';
 import { GROUND, type BodyMove, type BodyMover, type WorldQuery } from './worldquery';
 
@@ -133,6 +133,9 @@ export interface LocoTick {
    *  above a top alone. Absent or false: walls are solid to any height, as before. No driver sets it before R6d, where a
    *  traversal template grants it */
   over?: boolean;
+  /** D30: what the body does when, airborne, its round bottom catches a ledge's edge (traversalOf(species).ledge; read by
+   *  the character controller only). Absent: it rolls off (I1b's rule 5), as for a shove */
+  ledge?: LedgeRule;
 }
 
 /** what the step did, for the caller's events */
@@ -145,7 +148,7 @@ const LAND_CLEAR = 0.3;
 
 const MOVE: [number, number] = [0, 0];
 /** the controller's scratch move (I1b) */
-const BM: BodyMove = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, r: 0, h: 0, stepUp: 0, supported: false, onGround: false, ceiling: false, stepped: false };
+const BM: BodyMove = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, r: 0, h: 0, stepUp: 0, supported: false, onGround: false, ceiling: false, stepped: false, wx: 0, wz: 0, catchRise: 0, catchIntent: 0 };
 
 /** whole ticks of a duration in seconds (the jump buffer and coyote windows) */
 const ticksOf = (s: number, dt: number) => Math.max(0, Math.round(s / dt));
@@ -315,6 +318,10 @@ function resolveOnController(M: BodyMover, W: WorldQuery, b: LocoBody, it: LocoI
   m.x = b.x; m.y = b.y; m.z = b.z;
   m.dx = (b.vx + b.kx) * dt; m.dy = b.vy * dt; m.dz = (b.vz + b.kz) * dt;
   m.r = t.foot; m.h = t.height; m.stepUp = t.stepUp; m.supported = b.grounded;
+  // the ledge rule (D30): the wish this tick and the body's catch, as numbers ('rollOff' or no rule: never rides)
+  const ledge = t.ledge;
+  m.wx = it.mx; m.wz = it.mz;
+  m.catchRise = ledge && ledge.catch === 'intent' ? ledge.rise : 0; m.catchIntent = ledge ? ledge.intent : 0;
   M.move(m);
   const bd = W.bound;
   b.x = clamp(m.x, -bd, bd); b.y = m.y; b.z = clamp(m.z, -bd, bd);
@@ -363,6 +370,7 @@ export function flushShoves(W: WorldQuery, b: LocoBody, acc: Shoves) {
     const m = BM;
     m.x = b.x; m.y = b.y; m.z = b.z; m.dx = acc.dx; m.dy = 0; m.dz = acc.dz;
     m.r = acc.foot; m.h = acc.height; m.stepUp = acc.step; m.supported = b.grounded;
+    m.wx = m.wz = 0; m.catchRise = 0; m.catchIntent = 0; // a shove has no wish: it never rides a ledge's edge (D30)
     M.move(m);
     b.x = m.x; b.y = m.y; b.z = m.z;
   }

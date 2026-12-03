@@ -9,6 +9,10 @@
 //   hover     a wild body held at a fixed height above the terrain, with a bob; no footprint, no wall test (enemy motion
 //             in src/sim/enemies.ts until R7 moves it onto the shared integrators)
 //   swim      safe in open water: no exposure, swimming pace (rules.hazards.water). Surface only
+//   ledge     what the body does when, in the air, its round bottom catches the edge of a top it did not clear (task EG;
+//             the owner, 2026-12-02, D30: a tunable rule, not a permanent universal one). Every body has one: the row
+//             its templates list, else rules.locomotion.ledge. Read by the character controller only (the frozen tile
+//             resolver has its own airborne step, D8)
 // Reserved (declared so their semantics stay distinct; no template may use them until their phase lands):
 //   fly       sustained flight, volume × air (R6d)
 //   levitate  constrained, timed levitation above the support, volume × air (R6e)
@@ -18,7 +22,7 @@
 // (once per airtime) or 'takeoff' (into volume × air, so only a fly or levitate row: R6d). A species' rows give it at
 // most one meaning; no shipped row sets one, so the press means nothing in the air today and waits in the jump buffer.
 
-type TraversalKind = 'glide' | 'hover' | 'swim' | 'fly' | 'levitate' | 'dive';
+type TraversalKind = 'glide' | 'hover' | 'swim' | 'ledge' | 'fly' | 'levitate' | 'dive';
 /** kinds whose mechanics do not exist yet, with the roadmap phase that brings them (validateTraversal rejects them) */
 export const RESERVED_KINDS: Readonly<Partial<Record<TraversalKind, string>>> = { fly: 'R6d', levitate: 'R6e', dive: 'R8' };
 
@@ -36,7 +40,19 @@ interface GlideRow extends RowBase { kind: 'glide' }
 interface HoverRow extends RowBase { kind: 'hover'; height: number; step: number; levels: number; bob: number; bobRate: number }
 /** swim: safe in open water (the exposure rule passes it; rules.hazards.water.safeSpeed) */
 interface SwimRow extends RowBase { kind: 'swim' }
-export type TraversalTemplate = GlideRow | HoverRow | SwimRow;
+/** ledge (D30): an airborne body whose round bottom catches a ledge's edge (the top beside it is higher than its feet
+ *  and its axis is not over it yet). `catch` 'intent': while the player's wish points onto the edge, the body rides up
+ *  over it on its round bottom and lands on the top when its axis crosses; with no such wish, and always with
+ *  'rollOff', it rolls back off the edge and falls on (docs/LOCOMOTION.md "Resolvers" rule 5). `rise` m: the highest
+ *  edge above the feet a catch rides onto, never above the body's step (rules.player.stepHeight). `intent`: how
+ *  directly the wish must point at the edge, the least cosine between the wish and the direction from the axis to the
+ *  edge (0: any push toward it; 1: straight at it) */
+export interface LedgeRule { catch: 'intent' | 'rollOff'; rise: number; intent: number }
+interface LedgeRow extends RowBase, LedgeRule { kind: 'ledge' }
+export type TraversalTemplate = GlideRow | HoverRow | SwimRow | LedgeRow;
+/** the ledge rule of a body whose templates hold no ledge row (rules.locomotion.ledge): ride up while pushing onto the
+ *  edge (the owner's initial behaviour, D30), up to the step, the wish within 60° of the edge (EG's D10 choice) */
+export const LEDGE_DEFAULT: LedgeRule = { catch: 'intent', rise: 0.6, intent: 0.5 };
 
 /** the shipped template rows (rules.locomotion.templates). A species names them by id; rule sets may retune numbers */
 export const TRAVERSAL_TEMPLATES: Record<string, TraversalTemplate> = {
@@ -66,4 +82,6 @@ export interface Traversal {
   readonly ventImmune: boolean;
   /** controls (R6c): what an airborne Jump press means, from the one row that sets it ('none' otherwise) */
   readonly airPress: AirPress;
+  /** movement (D30): the ledge row the templates list, else rules.locomotion.ledge */
+  readonly ledge: LedgeRule;
 }

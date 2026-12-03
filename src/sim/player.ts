@@ -102,6 +102,7 @@ export const playerSystem = {
     const tr = traversalOf(P.species, ctx.rules);
     t.lift = tr.glide !== null; // the glide row (rules/traversal.ts)
     t.airPress = tr.airPress; // what an airborne Jump press means (none for every shipped template)
+    t.ledge = tr.ledge; // what a caught ledge's edge does in the air (D30: rules.locomotion.ledge unless a ledge row)
     t.speed = speed;
     if (integ === LOCO.scripted) {
       P.dashT -= dt;

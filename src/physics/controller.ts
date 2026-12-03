@@ -103,6 +103,10 @@ export interface CharacterMove {
   ceiling: boolean;
   /** out: the roll ran this tick (lifted the body toward a rise, or held it on the edge it is rolling over) */
   stepped: boolean;
+  /** the ledge catch (D30; src/rules/traversal.ts LedgeRule): the planar wish (a unit vector, or 0), the highest caught
+   *  edge above the feet the body rides onto (m, capped at stepUp; 0 or absent: it never rides, it rolls off) and the
+   *  least cosine between the wish and the direction from the axis to the edge */
+  wx?: number; wz?: number; catchRise?: number; catchIntent?: number;
 }
 
 const UP = { x: 0, y: 1, z: 0 }, ROT = { x: 0, y: 0, z: 0, w: 1 };
@@ -111,6 +115,10 @@ const ROLL = { none: 0, plain: 1, up: 2 } as const;
 /** the eight compass directions (cos = sin = √½ on the diagonals, no trigonometry) */
 const H = Math.SQRT1_2;
 const RING: readonly [number, number][] = [[1, 0], [H, H], [0, 1], [-H, H], [-1, 0], [-H, -H], [0, -1], [H, -H]];
+/** a cast's contact whose surface normal points less upward than this (within 3° of horizontal) faces sideways: a wall
+ *  beside the capsule, at the height of its round bottom's centre or above, not an edge under it. A contact on the
+ *  cylinder reads 0; a Tiny ball's on a face it rests beside read 0.011 (f32 witness, EG's drops) */
+const SIDEWAYS = 0.05;
 
 /** The controller of one physics world: Rapier's character controller with autostep off, the capsule colliders, the
  *  roll. Owned by its PhysicsWorld (freed with its Rapier world). */
@@ -121,7 +129,7 @@ export class CharacterKit {
   private readonly v = { x: 0, y: 0, z: 0 };
   private readonly p = { x: 0, y: 0, z: 0 };
   /** counters for the perf report and the stepping test: moves resolved, steps climbed, step attempts, casts */
-  readonly stats = { moves: 0, steps: 0, tries: 0, casts: 0 };
+  readonly stats = { moves: 0, steps: 0, tries: 0, casts: 0, catches: 0 };
 
   constructor(private readonly R: Rapier, private readonly W: RWorld, private readonly rules: ControllerRules, private readonly groups: number, private readonly support: SupportFn, private readonly boxOf: BoxFn, handles?: [string, number][], private readonly meshOf: (handle: number) => ExactMesh | null = () => null) {
     const k = W.createCharacterController(rules.offset);
@@ -341,7 +349,12 @@ export class CharacterKit {
         if (this.fits(col, ex, yt + L, ez)) { nx = ex; fy = yt; nz = ez; ground = !(target > f); done = true; }
       }
       if (done) { /* landed or falling on, exactly */ } else if (fy > target) {
-        const span = fy - target, d = this.cast(col, nx, fy + L, nz, 0, -1, 0, span);
+        const span = fy - target;
+        let d = this.cast(col, nx, fy + L, nz, 0, -1, 0, span);
+        // a face beside the capsule cuts no fall (task EG): a body that slid down a wall, or presses into one, rests within
+        // its offset of it, so the cast keeping the offset stops at once on a contact that faces sideways. Read as a
+        // ledge's edge, it carried the body off by its footprint + margin in one tick. Cast again keeping none
+        if (d < span && !(this.met.up > SIDEWAYS)) d = this.cast(col, nx, fy + L, nz, 0, -1, 0, span, 0);
         if (d < span) {
           const f = this.under(nx, fy + P, nz, P + span + off);
           if (this.onFloor(nx, nz, f)) {
@@ -359,6 +372,10 @@ export class CharacterKit {
             const yt = f > -Infinity ? Math.max(target, f) : target;
             const ahead = this.under(nx + io.dx, fy + P, nz + io.dz, P + (fy - target));
             if (ahead > f && ahead >= target) { fy -= d; }
+            // the ledge catch (D30): pushing onto the edge, the body lands on it, perched on its round bottom, and the
+            // roll carries it up onto the top from the next tick while the wish holds (a body resting on an edge ahead
+            // of its wish, F69); let go, the support rule drops it and it rolls off. Else it rolls off now
+            else if (this.rides(io, nx, nz, fy)) { fy -= d; ground = true; this.stats.catches++; }
             else if (this.clearEdge(col, io.r, nx, fy + L, nz, yt + L)) { nx = this.p.x; fy = yt; nz = this.p.z; ground = f > -Infinity && yt <= f; }
             else { fy -= d; ground = true; }
           }
@@ -433,6 +450,20 @@ export class CharacterKit {
       if (k > this.rules.backoff) return NaN;
     }
     return d;
+  }
+
+  /** Does a falling body ride the ledge's edge the last cast met (D30, src/rules/traversal.ts LedgeRule)? Its catch
+   *  rides (catchRise > 0), the wish points at the edge (the least cosine catchIntent, from the axis at x, z to the
+   *  contact), the edge's top is no more than catchRise (and never more than the step) above the feet at fy, and the
+   *  controller's move this tick took the body toward it (pressed against something it cannot pass, it rolls off: a
+   *  ride never hangs on an edge) */
+  private rides(io: CharacterMove, x: number, z: number, fy: number): boolean {
+    const rise = Math.min(io.catchRise ?? 0, io.stepUp), wx = io.wx ?? 0, wz = io.wz ?? 0, M = this.met;
+    const w = Math.sqrt(wx * wx + wz * wz), cx = M.x - x, cz = M.z - z, cl = Math.sqrt(cx * cx + cz * cz);
+    if (!(rise > 0) || !(w > 0) || !(cl > 1e-6)) return false;
+    if ((wx * cx + wz * cz) / (w * cl) < (io.catchIntent ?? 0)) return false;
+    if (!(M.top - fy <= rise)) return false;
+    return (x - io.x) * cx + (z - io.z) * cz > 0;
   }
 
   /** Carry a capsule off the ledge edge the last cast met: the least horizontal shift away from the contact (toward and

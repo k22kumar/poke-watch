@@ -166,6 +166,10 @@ export interface BodyMove {
   /** supported at the start of the tick and not taking off */
   supported: boolean;
   onGround: boolean; ceiling: boolean; stepped: boolean;
+  /** the ledge rule (D30, src/rules/traversal.ts LedgeRule) as the controller reads it: the planar wish this tick (a
+   *  unit vector, or 0), the highest caught edge above the feet ridden onto (m; 0 or absent: never, the roll-off) and
+   *  the least cosine between the wish and the direction to the edge */
+  wx?: number; wz?: number; catchRise?: number; catchIntent?: number;
 }
 
 /** I1b: the character controller's resolver (sim/physseam.ts PhysicsMover) */
