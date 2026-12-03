@@ -1,0 +1,14 @@
+{
+  "title": "EA1 gap analysis: the concept painting, today's range (a-today), G1c's concept look (d-concept), gameplay camera, HUD hidden",
+  "cols": ["concept", "a-today", "d-concept"],
+  "rows": [
+    { "label": "p01 rock (01-rock-sheet)", "images": ["../../reference/range-concept/01-rock-sheet.jpg", "a-today-p01-rock.jpg", "d-concept-p01-rock.jpg"] },
+    { "label": "p05 clearing from the terrace (05-central-clearing)", "images": ["../../reference/range-concept/05-central-clearing.jpg", "a-today-p05-clearing-high.jpg", "d-concept-p05-clearing-high.jpg"] },
+    { "label": "p04 pool, Charmander (04-pool-and-waterfall)", "images": ["../../reference/range-concept/04-pool-and-waterfall.jpg", "a-today-p04-pool.jpg", "d-concept-p04-pool.jpg"] },
+    { "label": "p04 pool, Tynamo's low eye (04-pool-and-waterfall)", "images": ["../../reference/range-concept/04-pool-and-waterfall.jpg", "a-today-p04-pool-low-tynamo.jpg", "d-concept-p04-pool-low-tynamo.jpg"] },
+    { "label": "p07 the tree, Tynamo's low eye (07-root-arches)", "images": ["../../reference/range-concept/07-root-arches.jpg", "a-today-p07-tree-low-tynamo.jpg", "d-concept-p07-tree-low-tynamo.jpg"] },
+    { "label": "p06 the terrace (06-terraces-and-ruins)", "images": ["../../reference/range-concept/06-terraces-and-ruins.jpg", "a-today-p06-terraces.jpg", "d-concept-p06-terraces.jpg"] },
+    { "label": "p03 the basin from the climbing shelf (03-basin-from-above)", "images": ["../../reference/range-concept/03-basin-from-above.jpg", "a-today-p03-basin-above.jpg", "d-concept-p03-basin-above.jpg"] },
+    { "label": "p02 toward the waterfall (02-root-den-and-pool)", "images": ["../../reference/range-concept/02-root-den-and-pool.jpg", "a-today-p02-backdrop.jpg", "d-concept-p02-backdrop.jpg"] }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "title": "EA1 sprite cohesion: one Charmander frame on the code vignette, chase camera (64°), one technique at a time; crops 400 × 225 at 1:1 under each frame",
+  "cols": ["", "", ""],
+  "rows": [
+    { "label": "today's treatment (unlit card, blob shadow) | lit by the scene | lit + its own cast shadow + contact darkening (full)", "images": ["sp-flat.jpg", "sp-lit.jpg", "sp-full.jpg"], "tags": ["flat (today)", "lit", "full"] },
+    { "label": "crops of the same", "images": ["c-flat.jpg", "c-lit.jpg", "c-full.jpg"], "tags": ["flat (today)", "lit", "full"] },
+    { "label": "the card's own cast shadow, unlit card | a rim from the sun's side | a white keyline (outline)", "images": ["c-cast.jpg", "c-rim.jpg", "sp-outline.jpg"], "tags": ["cast (crop)", "rim (crop)", "outline"] },
+    { "label": "the whole frame at 1/3 resolution (pixel world) | world speckle on the sprite's 1/16 m grid (texel match), with full", "images": ["sp-pixel.jpg", "c-pixel.jpg", "c-texel.jpg"], "tags": ["pixel world", "pixel world (crop)", "texel match (crop)"] }
+  ]
+}

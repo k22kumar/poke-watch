@@ -1,0 +1,12 @@
+{
+  "title": "EA1 method samples: the concept, code-made (runtime procedural + TSL), Blender-made (offline, Python, AO baked)",
+  "cols": ["concept", "code", "Blender"],
+  "rows": [
+    { "label": "the vignette (04-pool-and-waterfall's arrangement): ground, path, pool, fall, rocks, root arch, trees", "images": ["../../reference/range-concept/04-pool-and-waterfall.jpg", "code-vignette.jpg", "blender-vignette.jpg"] },
+    { "label": "rock (01-rock-sheet)", "images": ["../../reference/range-concept/01-rock-sheet.jpg", "code-rock.jpg", "blender-rock.jpg"] },
+    { "label": "arching root (07-root-arches)", "images": ["../../reference/range-concept/07-root-arches.jpg", "code-root.jpg", "blender-root.jpg"] },
+    { "label": "canopy (05-central-clearing)", "images": ["../../reference/range-concept/05-central-clearing.jpg", "code-canopy.jpg", "blender-canopy.jpg"] },
+    { "label": "ground: grass to dirt with moss, painterly variation; with and without baked AO (code only: a shader)", "images": ["../../reference/range-concept/07-root-arches.jpg", "ground.jpg", "ground-noao.jpg"], "tags": ["concept", "code, AO", "code, no AO"] },
+    { "label": "water and a small fall (04); the vignette from above (03)", "images": ["../../reference/range-concept/04-pool-and-waterfall.jpg", "water.jpg", "high.jpg"], "tags": ["concept", "code water", "code, from above"] }
+  ]
+}
