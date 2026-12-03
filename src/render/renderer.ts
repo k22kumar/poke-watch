@@ -215,7 +215,9 @@ export class Renderer {
   /** 0..1 multiplier on screen shake (reduced-motion setting) */
   shakeScale = 1;
   pixelScale = 1; // CSS pixels per internal pixel (integer)
-  /** aimed combat: the ground point under the cursor (or stick aim), drawn as a reticle */
+  /** aimed combat: the ground point under the cursor, the stick aim or the third-person crosshair (main.ts sampleInput).
+   *  `on` also shows the crosshair. Only the tile view draws the point, as a ground reticle, until X1b (F176); the 3D view
+   *  draws none (AR) */
   aim = { x: 0, z: 0, on: false };
   /** third person (R3, decision B): where the player's own Pokémon is while the view has left it (looking up), for the
    *  HUD's edge cue (ui.selfCue); null while it is in frame, and in the fixed views */
@@ -927,7 +929,7 @@ export class Renderer {
     // the signals (I2c): the registry's kinds from sim state, the gate and the transients
     for (let k = this.sigT.length - 1; k >= 0; k--) { const t = this.sigT[k]; t.life -= dt; if (t.life <= 0) this.sigT.splice(k, 1); }
     { const W = ctx.world;
-      fillSignals(ctx, { gate: this.gate?.vis ?? null, alpha, px, py, pz, height: (x, z, r) => W.height(x, z, r), aim: this.aim, transients: this.sigT, telegraphPattern: this.telegraphPattern, cx: this.camX, cz: this.camZ }, this.sig);
+      fillSignals(ctx, { gate: this.gate?.vis ?? null, alpha, px, py, pz, height: (x, z, r) => W.height(x, z, r), transients: this.sigT, telegraphPattern: this.telegraphPattern, cx: this.camX, cz: this.camZ }, this.sig);
       if (this.signalCheck) this.fillCheck(); }
     this.px.update(simDt);
     this.px.beginFx();
@@ -1264,7 +1266,7 @@ export class Renderer {
     // where the shot will actually stop (red, on the cover) or arrive (white, on the aim point), and three dots along its
     // real line from the muzzle. Drawn from sim state only; nothing here feeds back
     const A = ctx.aim;
-    if (!tile) { /* the aim preview is a signal: render/signalfill.ts */ } else if (this.aim.on && A.on) {
+    if (!tile) { /* the 3D view draws no aim preview: the crosshair carries the shot's feedback (AR) */ } else if (this.aim.on && A.on) {
       const bl = A.blocked, ex = bl ? A.bx : A.tx, ey = bl ? A.by : A.ty, ez = bl ? A.bz : A.tz, col = bl ? [1, 0.42, 0.37] : [1, 1, 1];
       if (A.hitKind || bl) { put(T, ex, ez, 0.45, col, 0.9, 1, 0.22, 0, 0, ey); put(T, ex, ez, 0.1, col, 0.95, 4, 0.2, 0, 0, ey); }
       for (const d of [1.2, 1.8, 2.4]) if (d < A.dist) put(D, A.ox + A.ux * d, A.oz + A.uz * d, 0.09, col, 0.7, 4, 0.2, 0, 0, A.oy + A.uy * d);

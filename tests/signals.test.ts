@@ -19,7 +19,7 @@ test('every kind declares a shape, an icon and one occlusion rule; kinds and tea
 test('the occlusion rules the owner answered (2026-12-02) and CL-Q7', () => {
   // marks on an enemy hide with its body (answer 1); attack warnings and attacks aimed at the player never do (CL-Q7)
   for (const k of ['raider', 'damage'] as const) assert.equal(SIGNALS[k].occlusion, 'world', k);
-  for (const k of ['telegraph', 'incoming', 'own-marker', 'aim', 'guard', 'objective', 'hazard-warning'] as const) assert.equal(SIGNALS[k].occlusion, 'always', k);
+  for (const k of ['telegraph', 'incoming', 'own-marker', 'guard', 'objective', 'hazard-warning'] as const) assert.equal(SIGNALS[k].occlusion, 'always', k);
   assert.equal(SIGNALS['own-silhouette'].occlusion, 'silhouette');
   // no proximity threat ring (answer 2): nothing in the language reveals an enemy because it is near
   assert.ok(!(SIGNAL_KINDS as readonly string[]).some((k) => /threat|ring-edge|proximity/.test(k)));
@@ -34,9 +34,9 @@ test('meaningful variants differ by a static non-colour trait, never by colour o
     }
   }
   // the lint catches a variant that differs only by colour or motion
-  const saved = SIGNALS.aim.variants!.blocked;
-  SIGNALS.aim.variants!.blocked = { means: 'test', pulse: 'fast' };
-  try { assert.ok(traitFindings().some((f) => f.check === 'variants apart' && /motion/.test(f.detail))); } finally { SIGNALS.aim.variants!.blocked = saved; }
+  const saved = SIGNALS.guard.variants!.deflect;
+  SIGNALS.guard.variants!.deflect = { means: 'test', pulse: 'fast' };
+  try { assert.ok(traitFindings().some((f) => f.check === 'variants apart' && /motion/.test(f.detail))); } finally { SIGNALS.guard.variants!.deflect = saved; }
 });
 
 test('no environment cue imitates the signal language; the station cue uses none of it', () => {

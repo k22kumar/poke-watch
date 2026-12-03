@@ -198,7 +198,9 @@ composition, not from its code.
   converge on the crosshair (`chaseAim`: the sideways part is eased in over the first 16 m, so with the wider shoulder
   the planar ring sits further inside the crosshair's ground point at close range than it did). R2 keeps the aim maths
   pole-safe (§18); Phase 3 sets the device assistance on the planar moves (§15). Clearance and the stair smoothing move
-  the ray's origin (parallel) but never its direction.
+  the ray's origin (parallel) but never its direction. The 3D view draws no mark at the aim point or where a shot stops
+  (AR, owner 2026-12-02: aiming as in a conventional third-person shooter); the crosshair alone shows clear, blocked or
+  past reach. The tile view keeps its ground reticle until X1b (F176).
 - **Facing:** the sim turns the Pokémon toward its movement direction (and to the aim while a move is winding up). The
   camera never reads the facing; sprites pick their direction from the facing relative to the camera yaw.
 

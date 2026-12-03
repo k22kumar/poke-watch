@@ -9,7 +9,7 @@ import { RANGE } from '../src/mods';
 import { spawnEnemy } from '../src/sim/enemies';
 import { ROLE } from '../src/sim/pools';
 import { SignalList, damageText, fillSignals, gatedVis, faintShare, hitFeedbackShown, latchShare, markShown, reactionShown, type EnemyMark, type SignalInputs } from '../src/render/signalfill';
-import { SIGNALS, SIGNAL_KINDS, SIGNAL_STRIDE } from '../src/rules/signals';
+import { SHAPES, SIGNALS, SIGNAL_KINDS, SIGNAL_STRIDE } from '../src/rules/signals';
 
 function run() {
   const ctx = createRun({ mode: RANGE, seed: 1, species: 'charmander', ruleOverrides: { worldgen: { arena: 'range' } } as never });
@@ -21,7 +21,7 @@ function run() {
 }
 const inputs = (ctx: ReturnType<typeof run>['ctx'], gate: Float32Array | null, extra: Partial<SignalInputs> = {}): SignalInputs => ({
   gate, alpha: 1, px: ctx.player.x, py: ctx.player.y, pz: ctx.player.z, height: (x, z, r) => ctx.world.height(x, z, r),
-  aim: { on: false, x: 0, z: 0 }, transients: [], cx: ctx.player.x, cz: ctx.player.z, ...extra,
+  transients: [], cx: ctx.player.x, cz: ctx.player.z, ...extra,
 });
 
 test('a Raider the eye does not see packs no tag; one it sees packs its tag at its share', () => {
@@ -119,4 +119,29 @@ test('a faint the eye does not see shows nothing: the dead slot at the kill\'s p
   assert.equal(faintShare(E, [0, 0, 0], 0, 0), 1, 'a live slot at the position is not the fainted one');
   assert.equal(faintShare(E, [0, 0, 0], 3, 3), 1, 'no dead slot there (reused): shown, as recorded');
   assert.equal(faintShare(E, null, 5, 5), 1, 'no gate: the tile game');
+});
+
+test('AR: while the player aims, the 3D view packs no aim preview (owner, 2026-12-02: no ground targeting indicator)', () => {
+  // conventional third-person aiming: no circle at the ground point, no marker where a shot stops, no dots along its
+  // line. The crosshair alone carries clear, blocked and far (ui/reticle.ts)
+  assert.ok(!(SIGNAL_KINDS as readonly string[]).includes('aim'), 'the registry has no aim kind');
+  const { ctx, a } = run();
+  const P = ctx.player, E = ctx.enemies;
+  // a crosshair ray from a lens behind and above the Pokémon, through the Rattata's centre, with the primary held
+  const eye = [P.x, P.y + 2, P.z + 4.5], at = [E.x[a], E.y[a] + E.tall[a] / 2, E.z[a]];
+  const d = at.map((v, k) => v - eye[k]), L = Math.hypot(d[0], d[1], d[2]);
+  step(ctx, { ...NO_INPUT, aim: { ox: eye[0], oy: eye[1], oz: eye[2], dx: d[0] / L, dy: d[1] / L, dz: d[2] / L } });
+  assert.ok(ctx.aim.on && ctx.aim.dist > 0, 'the sim resolved the spatial aim this tick: the player is aiming');
+  const RETICLE = SHAPES.indexOf('reticle');
+  const packed = (out: SignalList) => Array.from(out.data.subarray(0, out.count * SIGNAL_STRIDE));
+  const idle = new SignalList(), aimed = new SignalList();
+  const on = { ...ctx.aim };
+  ctx.aim.on = false;
+  fillSignals(ctx, inputs(ctx, null), idle);
+  for (const blocked of [false, true]) {
+    Object.assign(ctx.aim, on, blocked ? { blocked: true, bx: P.x, by: P.y + 0.5, bz: P.z - 2 } : {});
+    fillSignals(ctx, inputs(ctx, null), aimed);
+    for (let i = 0; i < aimed.count; i++) assert.notEqual(aimed.data[i * SIGNAL_STRIDE + 4], RETICLE, `instance ${i} is a reticle (blocked ${blocked})`);
+    assert.deepEqual(packed(aimed), packed(idle), `aiming (blocked ${blocked}) packs exactly what not aiming packs`);
+  }
 });

@@ -45,7 +45,7 @@ export interface ThreeFrame {
   xray: { id: string; data: Float32Array } | null;
   /** ground decals (shadows, rings, zones, surface states), 12 floats: x y z r | r g b a | kind thickness progress rot */
   decals: ThreeList;
-  /** the decals drawn over everything (telegraphs, the aim marker, the guard ring): the same layout */
+  /** the decals drawn over everything (telegraphs, the guard ring): the same layout */
   decalsTop: ThreeList;
   /** pixel effect sprites (projectiles, bodies, particles), 12 floats: x y z size | u0 v0 u1 v1 | rot alpha flash 0 */
   fx: ThreeList;

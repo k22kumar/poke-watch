@@ -13,7 +13,7 @@
 
 /** the signal kinds (an id union: a missing implementation is a type error wherever a Record of them is kept) */
 export const SIGNAL_KINDS = [
-  'own-marker', 'own-silhouette', 'own-coat', 'aim', 'guard', 'own-telegraph', 'own-feedback',
+  'own-marker', 'own-silhouette', 'own-coat', 'guard', 'own-telegraph', 'own-feedback',
   'telegraph', 'incoming', 'raider', 'damage',
   'objective', 'hazard-warning',
 ] as const;
@@ -27,7 +27,8 @@ export type Side = (typeof SIDES)[number];
 /** Q23.4(c): each kind declares exactly one */
 export type Occlusion = 'always' | 'silhouette' | 'world';
 
-/** the closed lists of non-colour traits. Ids are stable: the shader reads their index */
+/** the closed lists of non-colour traits. Ids are stable: the shader reads their index. The `reticle` shape and the
+ *  `cross` and `blocked` icons have no kind since AR removed the aim preview (2026-12-02); they keep their ids */
 export const SHAPES = ['ring', 'reticle', 'area', 'strip', 'bracket', 'tag', 'silhouette', 'text', 'pointer'] as const;
 export type Shape = (typeof SHAPES)[number];
 export const PATTERNS = ['solid', 'dash', 'chevron', 'dots', 'checker', 'stripe'] as const;
@@ -102,14 +103,6 @@ export const SIGNALS: Record<SignalKind, SignalDef> = {
     variants: {
       scorched: { means: 'scorched', icon: 'flame' }, soaked: { means: 'soaked', icon: 'drop' },
       chilled: { means: 'chilled', icon: 'flake' }, charged: { means: 'charged', icon: 'bolt' },
-    },
-  },
-  aim: {
-    means: 'where your shot will land', side: 'own', shape: 'reticle', icon: 'cross',
-    keyline: true, underlay: false, pattern: 'solid', pulse: 'none', occlusion: 'always', face: 'ground',
-    variants: {
-      clear: { means: 'the shot reaches the aim point' },
-      blocked: { means: 'cover stops the shot here', icon: 'blocked', pattern: 'dash' },
     },
   },
   guard: {
