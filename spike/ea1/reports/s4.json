@@ -1,0 +1,296 @@
+{
+ "sp-flat": {
+  "query": "shot=chase&sprite=flat",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "flat",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4294
+  },
+  "sceneTriangles": 63914,
+  "meshes": 55,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 416,
+  "logs": []
+ },
+ "sp-lit": {
+  "query": "shot=chase&sprite=lit",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "lit",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4361
+  },
+  "sceneTriangles": 63912,
+  "meshes": 54,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 513,
+  "logs": []
+ },
+ "sp-cast": {
+  "query": "shot=chase&sprite=cast",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "cast",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4395
+  },
+  "sceneTriangles": 63914,
+  "meshes": 55,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 397,
+  "logs": []
+ },
+ "sp-full": {
+  "query": "shot=chase&sprite=full",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4288
+  },
+  "sceneTriangles": 63916,
+  "meshes": 56,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 456,
+  "logs": []
+ },
+ "sp-outline": {
+  "query": "shot=chase&sprite=outline",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "outline",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4385
+  },
+  "sceneTriangles": 63912,
+  "meshes": 54,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 409,
+  "logs": []
+ },
+ "sp-pixel": {
+  "query": "shot=chase&sprite=pixel",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "pixel",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4270
+  },
+  "sceneTriangles": 63916,
+  "meshes": 56,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 405,
+  "logs": []
+ },
+ "sp-texel": {
+  "query": "shot=chase&sprite=full&texel=1",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4307
+  },
+  "sceneTriangles": 63916,
+  "meshes": 56,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 407,
+  "logs": []
+ },
+ "c-flat": {
+  "query": "shot=chase&sprite=flat",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "flat",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4342
+  },
+  "sceneTriangles": 63914,
+  "meshes": 55,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 406,
+  "logs": []
+ },
+ "c-lit": {
+  "query": "shot=chase&sprite=lit",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "lit",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4315
+  },
+  "sceneTriangles": 63912,
+  "meshes": 54,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 417,
+  "logs": []
+ },
+ "c-cast": {
+  "query": "shot=chase&sprite=cast",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "cast",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4292
+  },
+  "sceneTriangles": 63914,
+  "meshes": 55,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 410,
+  "logs": []
+ },
+ "c-full": {
+  "query": "shot=chase&sprite=full",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4291
+  },
+  "sceneTriangles": 63916,
+  "meshes": 56,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 411,
+  "logs": []
+ },
+ "c-rim": {
+  "query": "shot=chase&sprite=rim",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "rim",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4348
+  },
+  "sceneTriangles": 63914,
+  "meshes": 55,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 656,
+  "logs": []
+ },
+ "c-pixel": {
+  "query": "shot=chase&sprite=pixel",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "pixel",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4284
+  },
+  "sceneTriangles": 63916,
+  "meshes": 56,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 419,
+  "logs": []
+ },
+ "c-texel": {
+  "query": "shot=chase&sprite=full&texel=1",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4419
+  },
+  "sceneTriangles": 63916,
+  "meshes": 56,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 417,
+  "logs": []
+ }
+}

@@ -49,13 +49,14 @@ into docs/environment-art/.
 - **AI generation tools were researched, not run** (part 4.4). They are strongest for organic hero shapes and weakest at
   the clean, few-faced planes the concept asks for. Free local models that run on the owner's Mac exist; testing them
   needs large downloads, which is the owner's first question.
-- **Pokémon cohesion** (docs/environment-art/sprites/contact.jpg): lighting the sprite by the scene, a real cast shadow
-  of its own pixel silhouette and a small contact darkening make it sit in the world without changing a pixel of the art.
+- **Pokémon cohesion** (docs/environment-art/sprites/contact.jpg): the scene's colour balance on the sprite, a real
+  cast shadow of its own pixel silhouette and a small contact darkening make it sit in the world without changing the
+  art. Taking shade (darker under a canopy) is not shown in the frames: the card does not read the shadow map yet (F190).
   A rim light read as a grey halo; drawing the world at low resolution made things worse; an outline helps readability,
   not cohesion. The one fundamental difference is the sprites' black outline against an outline-free world (part 5.3).
 - **Measured cost:** the sample vignette (64,000 triangles, shadows, the water and ground shaders, AO) draws in 1.0 ms
   at the median and 1.3–1.5 ms at p95 on WebGL 2 at 1080p; G1c's concept look leaves 1.67 ms of the 4.0 ms budget.
-  Ambient occlusion baked in the browser took 4.6–5.8 s for 28,700 vertices, so it must be baked offline.
+  Ambient occlusion baked in the browser took 4.3–5.8 s for 28,700 vertices, so it must be baked offline.
 
 ## 2. The owner's answers during the study (2026-12-02)
 
@@ -273,12 +274,12 @@ water, plants and placement are code in both. Frames: docs/environment-art/sampl
 | GPU, no shadows and no AO | WebGL 2: p50 0.63, p95 0.90 ms: the shadow pass costs about 0.35–0.45 ms here | the same |
 | GPU, the Blender vignette | WebGL 2: p50 0.96, p95 1.16 ms | the same |
 | Vignette size | 63,916 triangles in 56 meshes (code), 63,674 in 38 (Blender); the ground grid is 37,000 of them and the water 21,600 | scene count |
-| AO baked in the browser | 28,699 vertices in 4.6–5.8 s on the main thread (code set); 20,000 vertices in 0.6–2.7 s (Blender set, whose assets carry their own AO) | `aoBake` in the page report |
+| AO baked in the browser | 28,699 vertices in 4.3–5.8 s on the main thread (code set, 50 runs); 19,993 vertices in 0.55–0.64 s (Blender set, whose assets carry their own AO) | `aoBake` in the page report |
 | AO baked by Blender | under 0.1 s for each file (Cycles, 64 samples, CPU) | `make.py` report |
 | Blender modelling time | 0.02–0.03 s per file | the same |
 | `.glb` sizes (positions, normals, AO as 32-bit floats) | rocks 97,140 B (23,553 gzip), root 30,028 B (8,125), tree 45,876 B (11,349) | `spike/ea1/loadersize.mjs` |
 | three's glTF loader | 47,870 B minified (14,274 gzip) in the three side file, not in `dist/index.html` | the same |
-| `.glb` load and parse | 14–21 ms for the three files | `glbLoadMs` |
+| `.glb` load and parse | 14–36 ms for the three files (six runs) | `glbLoadMs` |
 
 The vignette is not the range with S2's crowd: its numbers bound the techniques' cost, not the game's frame. The
 budget question is answered in EA2, on the game's own measure (`tools/s2perf.mjs`, WebGL 2, 1080p, 240 actors).
@@ -371,7 +372,7 @@ Frames: docs/environment-art/sprites/contact.jpg (one Charmander frame, chase ca
 
 | Point | Tested | Finding | Recommendation |
 |---|---|---|---|
-| Lighting, shading and colour integration | `lit`: the card takes 72 % key light (warm) and 28 % sky ambient (cool), normalised so a sunlit sprite keeps its canon colours | the sprite loses its pasted-on brightness and shares the scene's warm-cool balance; canon colours unchanged in full sun | **adopt**, and let it take shadow too (F190) |
+| Lighting, shading and colour integration | `lit`: the card is tinted by 72 % key light (warm) and 28 % sky ambient (cool), the tint normalised to luminance 1.0, so in full sun the sprite keeps its brightness | the sprite takes the scene's warm-cool balance (a slight warm shift; the crops show it); it does not yet darken in shade, because the card does not read the shadow map | **adopt**, and make it take shade too (F190) |
 | Sprite resolution, scale and filtering | `pixel` (the frame at 1/3 resolution, upscaled without filtering) and `texel` (a value speckle on the ground at the sprite's 1/16 m grid) | at this distance one sprite texel covers about 13 screen pixels; a 1/3 world is still four times finer and only blurs the world's edges. Because both shrink with distance, the ratio holds only on a texel grid in the world, not on the screen. The speckle unifies the grain but fights the concept's smooth painted ground | keep today's nearest filtering and the sprites' scale; **do not** pixelate the world; the texel speckle is an option for the owner to see, not recommended |
 | Shadows and contact with surfaces | `cast` (the card's own pixel silhouette casts a real shadow) and `full` (lit + cast + a soft contact darkening under the feet) | the real shadow and the contact darkening ground the sprite better than the blob; the shadow needs a double-sided shadow pass (a front-facing card is culled from the sun's view) and a sun-facing copy so it does not swing with the camera | **adopt** both; keep the blob only where the shadow map does not reach |
 | Camera perspective and depth perception | the chase camera at 64° | depth reads from overlap, the shadow and the ground's variation; nothing in the sprite itself carries depth | no sprite change; the world must give depth (composition) |
@@ -385,7 +386,8 @@ Frames: docs/environment-art/sprites/contact.jpg (one Charmander frame, chase ca
 
 **The sprites carry a black outline and their own baked top-left shading; the concept's world has neither.** Lighting
 the card cannot remove the outline. This is visible in every crop. It is not a blocker: the concept's own style notes
-call for a sprite "easy to pick out" (STYLE_NOTES 12.12), and the outline does that.
+count it a fault when a sprite is hard to pick out against the ground or the stone behind it (STYLE_NOTES §12, item
+12), and the outline prevents that.
 
 Alternatives, for the owner's consideration only (no change to D3 or the art direction without approval):
 1. **Keep the outline** (recommended): it is readability, and the world can meet the sprite halfway with lighting and
@@ -438,7 +440,7 @@ Alternatives, for the owner's consideration only (no change to D3 or the art dir
 
 Extend I2a's one world material family (WORLDGEN3D Q18.2 as superseded by Q23); it stays one shading model:
 - **Ambient occlusion** as a per-vertex attribute that scales the ambient term (as the samples do). Assets carry it
-  from Blender's bake; ground and placement AO is baked at build in Node (not in the browser: 4.6–5.8 s measured).
+  from Blender's bake; ground and placement AO is baked at build in Node (not in the browser: 4.3–5.8 s measured).
 - **A lit-top tint**: up-facing faces lean toward the material's lit colour (the rock sheet's peach tops), a paint term
   beside facet tone.
 - **World-space variation**: two low-frequency code-made fields that shift value and hue within a role (the ground's
@@ -606,9 +608,11 @@ under US $1M revenue); full Xcode.
 
 **2. How should Pokémon sit in the painted world?**
 
-In the frames, Charmander looks pasted on today: equally bright in sun and shade, with a grey oval under it. With the
-scene's light on it, its own shadow on the ground and a soft darkening under its feet, it looks like it stands on the
-path, and its pixels and colours in sunlight stay exactly as drawn.
+Today Charmander looks pasted on: equally bright in sun and shade, with a grey oval under it. In the frames, with the
+scene's warm light on it, its own shadow on the ground (the shape of its pixels, not an oval) and a soft darkening
+under its feet, it looks like it stands on the path. In sunlight it keeps its brightness; its colours lean a little
+toward the scene's warm light. Making it darker in shade, under a tree, is part of this work; the frames do not show
+that yet.
 - **A (recommended): scene light, its own shadow, and the darkening under the feet.** Why: the strongest effect in the
   frames with no change to the art. Cost: about a day in the test scene; a small extra cost per frame, measured there.
 - **B: keep today's look.** Cost: none; the Pokémon keep looking pasted on.
@@ -648,12 +652,13 @@ what you bump into must match what you see. The shape system the natural environ
 - GPU times from `WebGPURenderer` timestamp queries over 400 frames; one machine; the S2 crowd is not in the vignette.
 - The samples' palette is STYLE_NOTES §1, slightly deepened for the light rig; it is not a proposed binding.
 
-**Decided without asking (D10).**
-- The study's frames use their own poses and a capture tool on the spike branch (`tools/ea1cap.mjs`), not G1c's: the
-  brief asked for poses matched to the paintings. Undoable, gated by nothing, measured by the frames themselves.
-- The samples run on a standalone page on the game's renderer rather than inside the game: the brief scoped samples,
-  not a test scene (EA2). Alternative rejected: a dev flag in the game, which would touch shipped code.
-- Blender outputs are 32-bit, unquantized: enough to measure the method; EA2 measures quantization.
+- Spike-only method choices (they ship nothing): the frames use their own poses (docs/environment-art/poses.json) and
+  a capture tool on the spike (`tools/ea1cap.mjs`), not G1c's, because the brief asked for poses matched to the
+  paintings; the samples run on a standalone page on the game's renderer, not behind a dev flag in the game, because
+  the brief scoped samples, not a test scene; the Blender outputs are 32-bit and unquantized, enough to measure the
+  method (EA2 measures quantization).
+
+**Decided without asking (D10).** None: the study changed no shipped code, contract or baseline.
 
 **Found, not fixed.**
 - **F190** The Pokémon cards ignore shadow and ambient light: a Pokémon in a cliff's or a canopy's shadow draws as
@@ -670,4 +675,4 @@ what you bump into must match what you see. The shape system the natural environ
 | The method samples | docs/environment-art/samples/contact.jpg |
 | Sprite cohesion | docs/environment-art/sprites/contact.jpg |
 | The sample page, Blender script, capture tools | spike branch `spike/ea1-environment-art`: `spike/ea1/`, `tools/ea1cap.mjs`, `tools/ea1sheet.mjs` |
-| Timings | `report.json` beside each set of frames on the spike |
+| Timings | `spike/ea1/reports/*.json` on the spike (each capture run's page report: GPU times, AO bake, load times, counts) |

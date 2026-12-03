@@ -1,0 +1,339 @@
+{
+ "code-rock": {
+  "query": "shot=rock",
+  "shot": "rock",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4568
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 470,
+  "logs": []
+ },
+ "blender-rock": {
+  "query": "shot=rock&set=blender",
+  "shot": "rock",
+  "set": "blender",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "glbBytes": 0,
+  "glbLoadMs": 36.10000002384186,
+  "blenderAO": [
+   0,
+   0.64
+  ],
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 19993,
+   "ms": 549
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 412,
+  "logs": []
+ },
+ "code-root": {
+  "query": "shot=root",
+  "shot": "root",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4860
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 402,
+  "logs": []
+ },
+ "blender-root": {
+  "query": "shot=root&set=blender",
+  "shot": "root",
+  "set": "blender",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "glbBytes": 0,
+  "glbLoadMs": 23.099999994039536,
+  "blenderAO": [
+   0,
+   0.64
+  ],
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 19993,
+   "ms": 553
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 394,
+  "logs": []
+ },
+ "code-canopy": {
+  "query": "shot=canopy",
+  "shot": "canopy",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 5404
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 416,
+  "logs": []
+ },
+ "blender-canopy": {
+  "query": "shot=canopy&set=blender",
+  "shot": "canopy",
+  "set": "blender",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "glbBytes": 0,
+  "glbLoadMs": 32.29999998211861,
+  "blenderAO": [
+   0,
+   0.64
+  ],
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 19993,
+   "ms": 599
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 400,
+  "logs": []
+ },
+ "ground": {
+  "query": "shot=ground",
+  "shot": "ground",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 5266
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 416,
+  "logs": []
+ },
+ "ground-noao": {
+  "query": "shot=ground&ao=0",
+  "shot": "ground",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 542,
+  "logs": []
+ },
+ "water": {
+  "query": "shot=water",
+  "shot": "water",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 5360
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 416,
+  "logs": []
+ },
+ "high": {
+  "query": "shot=high",
+  "shot": "high",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 5311
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 418,
+  "logs": []
+ },
+ "sp-flat": {
+  "query": "shot=chase&sprite=flat",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "flat",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 5197
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 529,
+  "logs": []
+ },
+ "sp-lit": {
+  "query": "shot=chase&sprite=lit",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "lit",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4922
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 412,
+  "logs": []
+ },
+ "sp-cast": {
+  "query": "shot=chase&sprite=cast",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "cast",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4905
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 403,
+  "logs": []
+ },
+ "sp-full": {
+  "query": "shot=chase&sprite=full",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4682
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 408,
+  "logs": []
+ },
+ "sp-rim": {
+  "query": "shot=chase&sprite=rim",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "rim",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4579
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 525,
+  "logs": []
+ },
+ "sp-outline": {
+  "query": "shot=chase&sprite=outline",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "outline",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4732
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 481,
+  "logs": []
+ },
+ "sp-pixel": {
+  "query": "shot=chase&sprite=pixel",
+  "shot": "chase",
+  "set": "code",
+  "spriteMode": "pixel",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4615
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 466,
+  "logs": []
+ }
+}

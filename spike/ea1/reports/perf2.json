@@ -1,0 +1,50 @@
+{
+ "code": {
+  "query": "shot=vignette",
+  "shot": "vignette",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4856
+  },
+  "sceneTriangles": 63916,
+  "meshes": 56,
+  "frames": 31,
+  "gpuP50": 0.726,
+  "gpuP95": 1.099,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 575,
+  "logs": []
+ },
+ "blender": {
+  "query": "shot=vignette&set=blender",
+  "shot": "vignette",
+  "set": "blender",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "glbBytes": 0,
+  "glbLoadMs": 24.599999994039536,
+  "blenderAO": [
+   0,
+   0.64
+  ],
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 19993,
+   "ms": 598
+  },
+  "sceneTriangles": 63674,
+  "meshes": 38,
+  "frames": 31,
+  "gpuP50": 0.73,
+  "gpuP95": 1.485,
+  "calls": 0,
+  "triangles": 0,
+  "setupMs": 577,
+  "logs": []
+ }
+}

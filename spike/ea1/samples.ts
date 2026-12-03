@@ -350,10 +350,11 @@ async function spriteCard(tex: Texture, rect: number[], heightM: number, U: { su
     if (lit) {
       // the scene's light on a card: a fixed half-lit normal (a card has no normal of its own), the warm key share
       // and the cool sky ambient, normalised so the sprite's canon colours stay at 1.0 in full sun
+      // the scene's warm key (72 %) and cool sky (28 %) as a tint, normalised to luminance 1.0: in full sun the sprite
+      // keeps its brightness and takes the scene's colour balance (a card does not receive the shadow map here: F190)
       const key = float(0.72), amb = vec3(ambSky).mul(0.55).add(vec3(ambSide).mul(0.45));
-      const shade: N = uniform(1.0).toVar();
-      c = c.mul(vec3(1.0, 0.95, 0.88).mul(key).add(amb.mul(float(1).sub(key)).mul(1.35)));
-      void shade;
+      const tint: N = vec3(1.0, 0.95, 0.88).mul(key).add(amb.mul(float(1).sub(key)));
+      c = c.mul(tint.div(dot(tint, vec3(0.2126, 0.7152, 0.0722))));
     }
     if (spriteMode === 'rim') {
       // a rim from the sun's side: texels next to a transparent texel on the lit side brighten

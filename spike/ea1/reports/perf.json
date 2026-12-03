@@ -1,0 +1,118 @@
+{
+ "gl-full": {
+  "query": "shot=vignette&backend=webgl&res=1920x1080&sprite=full",
+  "shot": "vignette",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGL 2",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4645
+  },
+  "triangles": 0,
+  "frames": 401,
+  "gpuP50": 0.965,
+  "gpuP95": 1.324,
+  "calls": 0,
+  "setupMs": 8272,
+  "logs": []
+ },
+ "gl-flat-noao-noshadow": {
+  "query": "shot=vignette&backend=webgl&res=1920x1080&sprite=flat&ao=0&shadows=0",
+  "shot": "vignette",
+  "set": "code",
+  "spriteMode": "flat",
+  "backend": "WebGL 2",
+  "tufts": 298,
+  "triangles": 0,
+  "frames": 401,
+  "gpuP50": 0.631,
+  "gpuP95": 0.9,
+  "calls": 0,
+  "setupMs": 7303,
+  "logs": []
+ },
+ "gl-flat": {
+  "query": "shot=vignette&backend=webgl&res=1920x1080&sprite=flat",
+  "shot": "vignette",
+  "set": "code",
+  "spriteMode": "flat",
+  "backend": "WebGL 2",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 5108
+  },
+  "triangles": 0,
+  "frames": 401,
+  "gpuP50": 0.979,
+  "gpuP95": 1.496,
+  "calls": 0,
+  "setupMs": 6764,
+  "logs": []
+ },
+ "gl-blender": {
+  "query": "shot=vignette&backend=webgl&res=1920x1080&sprite=full&set=blender",
+  "shot": "vignette",
+  "set": "blender",
+  "spriteMode": "full",
+  "backend": "WebGL 2",
+  "glbBytes": 0,
+  "glbLoadMs": 20.799999982118607,
+  "blenderAO": [
+   0,
+   0.64
+  ],
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 19993,
+   "ms": 639
+  },
+  "triangles": 0,
+  "frames": 401,
+  "gpuP50": 0.957,
+  "gpuP95": 1.164,
+  "calls": 0,
+  "setupMs": 6764,
+  "logs": []
+ },
+ "gpu-full": {
+  "query": "shot=vignette&backend=webgpu&res=1920x1080&sprite=full",
+  "shot": "vignette",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 5842
+  },
+  "triangles": 0,
+  "frames": 401,
+  "gpuP50": 1.049,
+  "gpuP95": 1.196,
+  "calls": 0,
+  "setupMs": 6725,
+  "logs": []
+ },
+ "gl-full-2": {
+  "query": "shot=vignette&backend=webgl&res=1920x1080&sprite=full",
+  "shot": "vignette",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGL 2",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 5594
+  },
+  "triangles": 0,
+  "frames": 401,
+  "gpuP50": 1.048,
+  "gpuP95": 1.346,
+  "calls": 0,
+  "setupMs": 6771,
+  "logs": []
+ }
+}

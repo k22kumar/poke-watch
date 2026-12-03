@@ -1,0 +1,61 @@
+{
+ "vignette-noao": {
+  "query": "shot=vignette&ao=0",
+  "shot": "vignette",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 60,
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 2368,
+  "logs": []
+ },
+ "vignette": {
+  "query": "shot=vignette",
+  "shot": "vignette",
+  "set": "code",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 28699,
+   "ms": 4784
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 1383,
+  "logs": []
+ },
+ "vignette-blender": {
+  "query": "shot=vignette&set=blender",
+  "shot": "vignette",
+  "set": "blender",
+  "spriteMode": "full",
+  "backend": "WebGPU",
+  "glbBytes": 0,
+  "glbLoadMs": 14.100000023841858,
+  "blenderAO": [
+   0,
+   0.64
+  ],
+  "tufts": 298,
+  "aoBake": {
+   "vertices": 19993,
+   "ms": 576
+  },
+  "triangles": 0,
+  "frames": 21,
+  "gpuP50": null,
+  "gpuP95": null,
+  "calls": 0,
+  "setupMs": 409,
+  "logs": []
+ }
+}

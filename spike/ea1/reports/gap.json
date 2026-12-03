@@ -1,0 +1,342 @@
+[
+ {
+  "name": "a-today-p01-rock",
+  "pose": {
+   "id": "p01-rock",
+   "concept": "01-rock-sheet",
+   "at": [
+    -2,
+    1
+   ],
+   "look": [
+    -6,
+    -4
+   ],
+   "pitch": 6
+  },
+  "calls": 40,
+  "triangles": 39436,
+  "pitch": 0.29670597283903605,
+  "fov": 1.117010721276371,
+  "logs": []
+ },
+ {
+  "name": "a-today-p05-clearing-high",
+  "pose": {
+   "id": "p05-clearing-high",
+   "concept": "05-central-clearing",
+   "at": [
+    -20,
+    -6
+   ],
+   "look": [
+    10,
+    12
+   ],
+   "pitch": 12
+  },
+  "calls": 52,
+  "triangles": 40292,
+  "pitch": 0.4014257279586958,
+  "fov": 1.117010721276371,
+  "logs": []
+ },
+ {
+  "name": "a-today-p04-pool",
+  "pose": {
+   "id": "p04-pool",
+   "concept": "04-pool-and-waterfall",
+   "at": [
+    16,
+    17
+   ],
+   "look": [
+    28,
+    28
+   ],
+   "pitch": 4
+  },
+  "calls": 48,
+  "triangles": 39137,
+  "pitch": 0.2617993877991494,
+  "fov": 1.117010721276371,
+  "logs": []
+ },
+ {
+  "name": "a-today-p06-terraces",
+  "pose": {
+   "id": "p06-terraces",
+   "concept": "06-terraces-and-ruins",
+   "at": [
+    -12,
+    6
+   ],
+   "look": [
+    -26,
+    -12
+   ],
+   "pitch": 0
+  },
+  "calls": 47,
+  "triangles": 39552,
+  "pitch": 0.19198621771937624,
+  "fov": 1.117010721276371,
+  "logs": []
+ },
+ {
+  "name": "a-today-p03-basin-above",
+  "pose": {
+   "id": "p03-basin-above",
+   "concept": "03-basin-from-above",
+   "at": [
+    46,
+    59
+   ],
+   "look": [
+    10,
+    10
+   ],
+   "pitch": 18
+  },
+  "calls": 53,
+  "triangles": 40874,
+  "pitch": 0.5061454830783556,
+  "fov": 1.117010721276371,
+  "logs": []
+ },
+ {
+  "name": "a-today-p02-backdrop",
+  "pose": {
+   "id": "p02-backdrop",
+   "concept": "02-root-den-and-pool",
+   "at": [
+    -30,
+    42
+   ],
+   "look": [
+    -78,
+    42
+   ],
+   "pitch": 0
+  },
+  "calls": 43,
+  "triangles": 40687,
+  "pitch": 0.19198621771937624,
+  "fov": 1.117010721276371,
+  "logs": []
+ },
+ {
+  "name": "a-today-p04-pool-low-tynamo",
+  "pose": {
+   "id": "p04-pool-low",
+   "concept": "04-pool-and-waterfall",
+   "at": [
+    16,
+    17
+   ],
+   "look": [
+    28,
+    28
+   ],
+   "pitch": 0,
+   "species": "tynamo"
+  },
+  "calls": 44,
+  "triangles": 39101,
+  "pitch": 0.19198621771937624,
+  "fov": 1.117010721276371,
+  "logs": []
+ },
+ {
+  "name": "a-today-p07-tree-low-tynamo",
+  "pose": {
+   "id": "p07-tree-low",
+   "concept": "07-root-arches",
+   "at": [
+    -36,
+    38
+   ],
+   "look": [
+    -44,
+    50
+   ],
+   "pitch": -4,
+   "species": "tynamo"
+  },
+  "calls": 35,
+  "triangles": 39641,
+  "pitch": 0.12217304763960307,
+  "fov": 1.117010721276371,
+  "logs": []
+ },
+ {
+  "name": "d-concept-p01-rock",
+  "pose": {
+   "id": "p01-rock",
+   "concept": "01-rock-sheet",
+   "at": [
+    -2,
+    1
+   ],
+   "look": [
+    -6,
+    -4
+   ],
+   "pitch": 6
+  },
+  "calls": 56,
+  "triangles": 129997,
+  "pitch": 0.29670597283903605,
+  "fov": 1.117010721276371,
+  "logs": []
+ },
+ {
+  "name": "d-concept-p05-clearing-high",
+  "pose": {
+   "id": "p05-clearing-high",
+   "concept": "05-central-clearing",
+   "at": [
+    -20,
+    -6
+   ],
+   "look": [
+    10,
+    12
+   ],
+   "pitch": 12
+  },
+  "calls": 67,
+  "triangles": 131545,
+  "pitch": 0.4014257279586958,
+  "fov": 1.117010721276371,
+  "logs": []
+ },
+ {
+  "name": "d-concept-p04-pool",
+  "pose": {
+   "id": "p04-pool",
+   "concept": "04-pool-and-waterfall",
+   "at": [
+    16,
+    17
+   ],
+   "look": [
+    28,
+    28
+   ],
+   "pitch": 4
+  },
+  "calls": 63,
+  "triangles": 130210,
+  "pitch": 0.2617993877991494,
+  "fov": 1.117010721276371,
+  "logs": []
+ },
+ {
+  "name": "d-concept-p06-terraces",
+  "pose": {
+   "id": "p06-terraces",
+   "concept": "06-terraces-and-ruins",
+   "at": [
+    -12,
+    6
+   ],
+   "look": [
+    -26,
+    -12
+   ],
+   "pitch": 0
+  },
+  "calls": 64,
+  "triangles": 130284,
+  "pitch": 0.19198621771937624,
+  "fov": 1.117010721276371,
+  "logs": []
+ },
+ {
+  "name": "d-concept-p03-basin-above",
+  "pose": {
+   "id": "p03-basin-above",
+   "concept": "03-basin-from-above",
+   "at": [
+    46,
+    59
+   ],
+   "look": [
+    10,
+    10
+   ],
+   "pitch": 18
+  },
+  "calls": 71,
+  "triangles": 132531,
+  "pitch": 0.5061454830783556,
+  "fov": 1.117010721276371,
+  "logs": []
+ },
+ {
+  "name": "d-concept-p02-backdrop",
+  "pose": {
+   "id": "p02-backdrop",
+   "concept": "02-root-den-and-pool",
+   "at": [
+    -30,
+    42
+   ],
+   "look": [
+    -78,
+    42
+   ],
+   "pitch": 0
+  },
+  "calls": 61,
+  "triangles": 129532,
+  "pitch": 0.19198621771937624,
+  "fov": 1.117010721276371,
+  "logs": []
+ },
+ {
+  "name": "d-concept-p04-pool-low-tynamo",
+  "pose": {
+   "id": "p04-pool-low",
+   "concept": "04-pool-and-waterfall",
+   "at": [
+    16,
+    17
+   ],
+   "look": [
+    28,
+    28
+   ],
+   "pitch": 0,
+   "species": "tynamo"
+  },
+  "calls": 59,
+  "triangles": 130174,
+  "pitch": 0.19198621771937624,
+  "fov": 1.117010721276371,
+  "logs": []
+ },
+ {
+  "name": "d-concept-p07-tree-low-tynamo",
+  "pose": {
+   "id": "p07-tree-low",
+   "concept": "07-root-arches",
+   "at": [
+    -36,
+    38
+   ],
+   "look": [
+    -44,
+    50
+   ],
+   "pitch": -4,
+   "species": "tynamo"
+  },
+  "calls": 52,
+  "triangles": 128095,
+  "pitch": 0.12217304763960307,
+  "fov": 1.117010721276371,
+  "logs": []
+ }
+]
