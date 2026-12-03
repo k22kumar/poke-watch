@@ -35,7 +35,7 @@ import { GROUND, worldOf } from './worldquery';
 import { PhysicsBridge } from './physseam';
 import { NavBridge } from './navseam';
 import { MeshWorld } from './meshworld';
-import { AUTHORED_MAPS } from '../rules/maps/range';
+import { mapById } from '../rules/maps';
 import { authoredModel } from '../world/gen';
 
 interface RunOptions {
@@ -146,7 +146,7 @@ function enterMap(ctx: SimContext, biome: BiomeDef, seed: number) {
 
 /** the mesh world of rules.world.map (src/rules/maps): the 3D stack only */
 function meshWorldFor(ctx: SimContext, biome: BiomeDef): MeshWorld {
-  const rules = ctx.rules, id = rules.world.map, map = AUTHORED_MAPS[id];
+  const rules = ctx.rules, id = rules.world.map, map = mapById(id);
   if (!is3D(rules) || !ctx.physics || !ctx.nav) throw new Error('rules.world.source mesh needs rules.physics.engine rapier and rules.nav.engine navmesh (the 3D stack)');
   if (!map) throw new Error(`rules.world.map: no authored map '${id}'`);
   const { model, report } = authoredModel(map, rules);

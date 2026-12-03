@@ -22,8 +22,10 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[1] : d);
 const headed = argv.includes('--headed') && argv.splice(argv.indexOf('--headed'), 1).length > 0;
 const backend = opt('--backend', 'webgpu'), extra = opt('--query', '');
+// `--map <id>`: another map by name (EA2b: the art bench is `artbench`); the default is the range
+const mapId = opt('--map', 'range');
 const alPresets = opt('--presets', 'none,cast,shade,world');
-const poseAt = opt('--at', ''), poseLook = opt('--look', ''), poseSpecies = opt('--species', 'charmander'), poseName = opt('--name', 'pose');
+const posePitch = Number(opt('--pitch', '0')), poseAt = opt('--at', ''), poseLook = opt('--look', ''), poseSpecies = opt('--species', 'charmander'), poseName = opt('--name', 'pose');
 const [file, out, what = 'probe', filter] = argv;
 mkdirSync(out, { recursive: true });
 
@@ -77,20 +79,20 @@ async function open(species, q) {
   const logs = [];
   p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.text()); });
   p.on('pageerror', (e) => logs.push(String(e)));
-  await p.goto(`file://${file}?capture=1&mesh=range&go=1&mode=range&species=${species}&backend=${backend}${q ? '&' + q : ''}${extra ? '&' + extra : ''}`);
+  await p.goto(`file://${file}?capture=1&mesh=${mapId}&go=1&mode=range&species=${species}&backend=${backend}${q ? '&' + q : ''}${extra ? '&' + extra : ''}`);
   await p.waitForFunction(() => window.pokewatch?.ready && !window.pokewatch.loading && window.pokewatch.ctx, null, { timeout: 120000 });
   return { p, logs };
 }
 
 async function pose(p, s) {
-  await p.evaluate(({ at, look }) => {
+  await p.evaluate(({ at, look, pitch }) => {
     const W = window.pokewatch, c = W.ctx, P = c.player;
     const y = c.world.height(at[0], at[1], 40);
     P.x = P.px = at[0]; P.z = P.pz = at[1]; P.y = P.py = y; P.vx = P.vz = P.vy = 0;
     W.renderer.snapCamera(c);
     const want = Math.atan2(look[0] - at[0], look[1] - at[1]);
     // Rig3D.look turns by −dyaw; its forward is (sin yaw, cos yaw)
-    W.renderer.look(W.renderer.rig.yaw - want, 0);
+    W.renderer.look(W.renderer.rig.yaw - want, pitch ?? 0);
   }, s);
   await p.evaluate('window.pokewatch.advance(0.5, { frames: 30 })');
   await p.waitForFunction(() => !window.pokewatch.loading, null, { timeout: 60000 });
@@ -140,7 +142,7 @@ if (what === 'probe') {
 }
 else if (what === 'pose') {
   const { p, logs } = await open(poseSpecies, '');
-  await pose(p, { at: poseAt.split(',').map(Number), look: poseLook.split(',').map(Number) });
+  await pose(p, { at: poseAt.split(',').map(Number), look: poseLook.split(',').map(Number), pitch: posePitch });
   await p.waitForTimeout(450);
   await p.screenshot({ path: `${out}/${poseName}.jpg`, type: 'jpeg', quality: 82 });
   const fade = await p.evaluate(() => { const b = window.pokewatch.renderer.subjectBox?.(); return b ? { dissolve: b.dissolve, depth: b.depth } : null; });

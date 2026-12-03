@@ -1,0 +1,165 @@
+{
+ "marks": {
+  "1 each term does something, only where meant": {
+   "b04-pool-bank": {
+    "ao": {
+     "changed": 0.0291,
+     "skyChanged": 0
+    },
+    "blend": {
+     "changed": 0.0294,
+     "skyChanged": 0
+    },
+    "colour": {
+     "changed": 0.633,
+     "skyChanged": 0.0094
+    },
+    "all": {
+     "changed": 0.6352,
+     "skyChanged": 0.0094
+    }
+   },
+   "b04-pool-low": {
+    "ao": {
+     "changed": 0.0123,
+     "skyChanged": 0
+    },
+    "blend": {
+     "changed": 0.0111,
+     "skyChanged": 0
+    },
+    "colour": {
+     "changed": 0.6008,
+     "skyChanged": 0
+    },
+    "all": {
+     "changed": 0.6016,
+     "skyChanged": 0
+    }
+   },
+   "b07-wall-foot": {
+    "ao": {
+     "changed": 0.7294,
+     "skyChanged": 0.0971
+    },
+    "blend": {
+     "changed": 0.6384,
+     "skyChanged": 0.0005
+    },
+    "colour": {
+     "changed": 0.7674,
+     "skyChanged": 0.3112
+    },
+    "all": {
+     "changed": 0.7677,
+     "skyChanged": 0.3112
+    }
+   },
+   "b09-meadow": {
+    "ao": {
+     "changed": 0.0442,
+     "skyChanged": 0
+    },
+    "blend": {
+     "changed": 0.0383,
+     "skyChanged": 0
+    },
+    "colour": {
+     "changed": 0.7248,
+     "skyChanged": 0.1298
+    },
+    "all": {
+     "changed": 0.7259,
+     "skyChanged": 0.1298
+    }
+   }
+  },
+  "2 the ground carries a path (dE76 path against meadow)": {
+   "all": {
+    "path": [
+     748,
+     177
+    ],
+    "beside": [
+     649,
+     171
+    ],
+    "dE76": 31.2
+   },
+   "blend": {
+    "path": [
+     748,
+     177
+    ],
+    "beside": [
+     649,
+     171
+    ],
+    "dE76": 33.8
+   },
+   "colour": {
+    "path": [
+     748,
+     177
+    ],
+    "beside": [
+     649,
+     171
+    ],
+    "dE76": 0.8
+   },
+   "ao": {
+    "path": [
+     748,
+     177
+    ],
+    "beside": [
+     649,
+     171
+    ],
+    "dE76": 0
+   }
+  },
+  "3 the wall foot is darker than open ground (share of L*)": {
+   "all": {
+    "foot": [
+     605,
+     206
+    ],
+    "away": [
+     297,
+     250
+    ],
+    "footL": 65.2,
+    "awayL": 78.8,
+    "darker": 0.172
+   },
+   "ao": {
+    "foot": [
+     605,
+     206
+    ],
+    "away": [
+     297,
+     250
+    ],
+    "footL": 74.2,
+    "awayL": 78.4,
+    "darker": 0.054
+   },
+   "off": {
+    "foot": [
+     605,
+     206
+    ],
+    "away": [
+     297,
+     250
+    ],
+    "footL": 73.8,
+    "awayL": 74.4,
+    "darker": 0.008
+   }
+  }
+ }
+}

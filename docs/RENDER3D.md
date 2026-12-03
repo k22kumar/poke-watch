@@ -765,6 +765,59 @@ default. The sprite art is never changed: pixels, outline, colours, resolution a
   then `tools/actorsheet.ts`, which since EA2a-P takes its control frames from a build from before EA2a-P; the sheet's
   section "EA2a-P" holds the promotion's frame check).
 
+## Environment art (EA2b)
+
+The base every asset family stands on (docs/ENVIRONMENT_ART.md 6.1, 6.3, 6.4; docs/POOL_BASIN.md M2). Presentation only,
+never hashed. Off unless the page asks: `?envart=1`, or the art bench, which asks for itself (`?envart=0` turns it off
+there). The range and every frame without the parameter are byte-identical to before (sheet mark 0). The data is
+`src/rules/envart.ts`; the sheet is docs/looksheet/2026-12-03-envbase.
+
+- **The pipeline.** An asset family is a record (`ASSET_FAMILIES`: generator, pinned tool, seeds, triangle budget, palette
+  roles, placement, states, file). A Blender script (`tools/blender/ea2b_marker.py`, Blender 5.3.0, stops on any other
+  version unless `--allow-version`) writes one file per family with every variant: `blender -b --python
+  tools/blender/ea2b_marker.py -- --out content/env/bench-marker.eam`. The same seeds and version give the same bytes. The
+  build (`scripts/lib/envfiles.mjs`, after the Pokémon art, which replaces `dist/art/`) copies each `content/env/*.eam` to
+  `dist/art/env/<family>.<hash>.eam` and builds the side file with the manifest (`__ENV_ART__`); the page fetches a file
+  only when the map places a prop of that family (`src/render/three/envassets.ts`). Never inside `dist/index.html`.
+- **The format, EAM1** (`src/render/world3d/eam.ts`, pure): header JSON, then per vertex 16-bit positions over the file's
+  bounds, 8-bit normals, an 8-bit baked occlusion (10 bytes), 16-bit indices. **Decided without asking (D10): our own
+  format, not glTF.** The same three markers: 6,956 B as EAM with the occlusion baked in, 15,608 B as an unquantized
+  `.glb` with none; three's glTF loader adds 47,870 B to the side file, ours about 1 KB. Alternative kept: glTF, if a
+  later family needs animation or materials the format cannot carry. Records the first family's flat faces: 540 vertices
+  for 180 triangles, no welding.
+- **The material base** (`worldmat.ts`, the same one family; terms at zero build no node): `aAO` scales the ambient, and
+  by `aoDirect` the key light's diffuse too; the ground's blend of four colours (grass = the binding's `ground`, dirt =
+  `path`, bank = `soil`, moss = a data colour) from `aBlend`; world-space colour variation (two value-noise fields, value
+  and hue); the lit-top tint (up-facing faces lean to a warm lit colour). The strengths and reaches are `ENV_TERMS`, each
+  overridden by a dev parameter: `envao`, `envaodirect`, `envreach`, `envlit`, `envvar`, `envhue`, `envblend`, `envedge`.
+- **The bakes** (`src/render/world3d/envbake.ts`, pure, at load beside the sky bake): contact occlusion from the top field
+  (8 azimuths × 5 radii out to `aoReach`), and on ground chunks the blend weights: dirt along the map's polylines
+  (`ENV_PATHS`), bank soil round the model's liquid volumes near the water's level, moss at a wall's foot, every edge broken
+  by a hash value noise. **Decided without asking (D10): baked in the browser at load, not in Node at build.** The note in
+  6.3 (4.3–5.8 s in the browser) was for a heavier occlusion; this one costs 87 ms for 56,000 vertices on the bench, and
+  needs no build step to keep in step with a map. Alternative kept: a Node bake written to a file, if a map grows past
+  about 10× the bench.
+- **The ground is refined to carry the bakes** (`refine`): a ground chunk is cut along the world's grid lines every
+  `groundCell` m (0.75, welded within the chunk, heights from the triangle's own plane), so the count follows the area, not
+  the triangulation's slivers. The first try (a triangle-sized grid) made 180,000 triangles from 7,000 m² of ground.
+  **Decided without asking (D10): 0.75 m, by the sheet's mark 4:** at 0.5 m the base costs +0.47 ms at the median (fail,
+  limit +0.35), at 0.75 m +0.29 ms; triangles 22,127 → 86,153 on the bench. The shadow pass draws the refined ground too.
+- **Atmosphere as data** (`ATMOSPHERE`, `envhour`, `envfog`): the map's fixed hour and a multiple of the binding's fog
+  distances, applied through the one lighting path. This is less than 6.4 lists (the sun's height, the sky gradient, aerial
+  perspective as data): the sun's height is still the time-of-day table's (F206 stays open, F219).
+- **The art bench** (`?mesh=artbench`, `src/rules/maps/artbench.ts`): a 96 × 80 m dev map on the `basin` binding with an
+  open meadow, two worn paths, a pond, a terrace with its stairs and four rocks (the range's plain proxies); six 1 m
+  markers beside the places the sheet reads; the four poses `BENCH_POSES` (after concept pictures 04, 07 and 09). It is
+  reached by name through `src/rules/maps/index.ts` `mapById` and is **not in `AUTHORED_MAPS`**, so the world gates, the
+  golden fingerprints and the replay baseline do not see it (D10: the bench is not a map to ship); `scripts/worldcheck.ts
+  artbench` passes it (reach, links, pits, budgets, five trainer walks, three pursuits; 0.060 m deepest clip, the F120
+  limit), and its fingerprint is not recorded.
+- **Tools.** `node tools/range3d.mjs <build>/index.html <out> pose --map artbench --at x,z --look x,z [--pitch rad]
+  [--query …]` (new `--map`, `--pitch`); `npx tsx tools/benchsheet.ts frames|identity …` (the sheet and mark 0).
+- **Not built here, by the brief's own edge:** rocks, cliffs and roots (EA2d), trees and plants (EA2c), water (EA2e), the
+  moss on up-facing parts of rocks, the leaf wrap, the liquid's foam rings and ripple arcs (6.3). The bench marker is the
+  pipeline's proof, not a rock.
+
 ## Dev parameters
 
 With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend), `profile=lowpoly`, `tod=<hour>`,
@@ -783,6 +836,8 @@ liquids' opacity), `worn=0` (no worn ground), `canopyshadow=0` ("The range's con
 Pokémon in the world's light (EA2a; `shade` is the default since EA2a-P): `actorlight=cast|shade|world` (dev comparisons),
 and `alshade`, `alambient`, `alcontact`, `alcast`, `alsoft`, `alcsize`, `alblob=keep|outside`, which move one value of
 the picked preset or of the default ("Pokémon in the world's light" above).
+The environment base (EA2b): `envart=0|1` (on by default on `?mesh=artbench`), `envao`, `envaodirect`, `envreach`, `envlit`,
+`envvar`, `envhue`, `envblend`, `envedge`, `envfog`, `envhour` ("Environment art (EA2b)" above).
 `window.pokewatchThree` has `report()` (its `mesh` field: the map's source, the builders' triangles, the layers), `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.
 
 ## Measuring

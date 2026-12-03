@@ -10,6 +10,8 @@ import type { SurfaceChunk, WorldModel } from '../../world/model';
 import { isAdapterModel } from '../../world/adapter';
 import { LAMP_EPS, lampFalloff, skyVisibility, type LampEmitter } from './bake';
 import { TopField } from './topfield';
+import { contactAO, groundBlend, refine, type Pool } from './envbake';
+import type { EnvTerms, PathLine } from '../../rules/envart';
 import type { Skin } from '../../world/presentation';
 import type { Layer, Part, Variant } from './builders';
 
@@ -35,6 +37,10 @@ export interface BuiltChunk {
   variant: Variant;
   /** G1c: a chunk outside the world layer that casts shadows all the same (a tree's canopy) */
   cast?: boolean;
+  /** EA2b, only when the build asked for the material base (`BuildOptions.env`): per vertex contact occlusion 0..1 (1 =
+   *  open), and on ground chunks the blend weights [grass, dirt, moss, bank] */
+  ao?: Float32Array;
+  blend?: Float32Array;
 }
 
 export interface WorldBuild {
@@ -63,6 +69,8 @@ export interface BuildOptions {
    *  top field exists: what a kit edge is exposed to) */
   skins?: Skin[];
   parts?: (field: TopField) => Part[];
+  /** EA2b: bake the material base's channels (docs/RENDER3D.md "Environment art (EA2b)"); absent, none are made */
+  env?: { terms: EnvTerms; paths: readonly PathLine[] };
 }
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : 0);
@@ -136,6 +144,7 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
   const t1 = now();
   const lamps = o.lamps ?? [];
   const cosCrease = Math.cos((o.creaseAngle * Math.PI) / 180);
+  const env = o.env, ePools: Pool[] = env ? model.volumes.filter((v) => v.kind === 'liquid').map((v) => ({ x0: v.box.min[0], z0: v.box.min[2], x1: v.box.max[0], z1: v.box.max[2], top: v.box.max[1] })) : [];
 
   // face normals (unnormalised: their length is twice the area) of every terrain triangle, and the corners at each
   // distinct position across every terrain chunk with their angle: a vertex normal is the corner-angle-weighted mean
@@ -146,7 +155,14 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
     cx: 0, cz: 0, material: 'terrain', role: p.role, layer: p.layer, variant: p.variant, positions: Float32Array.from(p.pos), indices: Uint32Array.from(p.idx), ...(p.cast ? { cast: true } : {}),
   }));
   const tb1 = now();
-  const terrain = [...base.filter((c) => c.material !== 'liquid'), ...extra];
+  // EA2b: the ground's vertices carry the bakes, so a ground chunk is refined to `groundCell` first (one plane, so its
+  // shape does not change)
+  const gcell = o.env?.terms.groundCell ?? 0;
+  const terrain = [...base.filter((c) => c.material !== 'liquid'), ...extra].map((c): StyledChunk => {
+    if (!(gcell > 0) || (c.role ?? 'ground') !== 'ground' || (c.layer ?? 'world') !== 'world' || (c.variant ?? 'base') !== 'base') return c;
+    const r = refine(c.positions, c.indices, gcell);
+    return { ...c, positions: r.positions, indices: r.indices };
+  });
   const liquids = base.filter((c) => c.material === 'liquid');
   const faceN: Float32Array[] = [];
   const corners = new Map<string, number[]>(); // position → [chunk, face, corner angle, …] triples
@@ -218,8 +234,13 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
     const n = pos.length / 3;
     const b0 = now();
     const sky = new Float32Array(n), lamp = new Float32Array(n * 3), facet = new Float32Array(n), depth = new Float32Array(n);
+    const ao = env ? new Float32Array(n).fill(1) : undefined, blend = env && role === 'ground' ? new Float32Array(n * 4) : undefined;
     for (let i = 0; i < n; i++) {
       const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], nx = nrm[i * 3], ny = nrm[i * 3 + 1], nz = nrm[i * 3 + 2];
+      if (env && ao && !(x < fx0 || x > fx1 || z < fz0 || z > fz1)) {
+        ao[i] = contactAO(field, x, y, z, nx, ny, nz, env.terms.aoReach);
+        if (blend) groundBlend(field, env.terms, env.paths, ePools, x, y, z, blend, i * 4);
+      } else if (blend) blend[i * 4] = 1;
       // past the field's edge by more than the horizon search reaches, nothing rises over a point: open sky, exactly
       // what the search returns there (G1c: the backdrop's vertices)
       sky[i] = x < fx0 || x > fx1 || z < fz0 || z > fz1 ? 1 : skyVisibility(field, x, y, z, nx, ny, nz);
@@ -239,7 +260,7 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
     }
     bakeMs += now() - b0;
     triangles += idx.length / 3; vertices += n;
-    chunks.push({ kind: 'terrain', role, cx: c.cx, cz: c.cz, positions: new Float32Array(pos), normals: new Float32Array(nrm), indices: new Uint32Array(idx), sky, lamp, facet, depth, layer: c.layer ?? 'world', variant: c.variant ?? 'base', ...(c.cast ? { cast: true } : {}) });
+    chunks.push({ kind: 'terrain', role, cx: c.cx, cz: c.cz, positions: new Float32Array(pos), normals: new Float32Array(nrm), indices: new Uint32Array(idx), sky, lamp, facet, depth, layer: c.layer ?? 'world', variant: c.variant ?? 'base', ...(c.cast ? { cast: true } : {}), ...(ao ? { ao } : {}), ...(blend ? { blend } : {}) });
   });
 
   // liquids: flat, facing up (a liquid surface is level); open sky unless something is drawn over it. The depth channel

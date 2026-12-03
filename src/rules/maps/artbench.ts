@@ -1,0 +1,72 @@
+// The art bench (task EA2b; docs/tasks/EA2b.md; docs/POOL_BASIN.md M2): a walkable dev map for judging the environment
+// art's base (the ground's blend, contact occlusion, colour variation, the light) from the gameplay camera, with a
+// Pokémon in frame. It is not the pool basin and not a collision test: its pieces are the range's plain proxies. The
+// training range is untouched; this map is reached only by `?mesh=artbench` and is not in `AUTHORED_MAPS`, so the world
+// gates and the replay baseline do not see it. Every number is in lattice cells (0.05 m), as the range's.
+//
+// What it holds, each for one reason the contact sheet reads:
+//   the open meadow    the ground's colour variation and the light on a wide, plain surface
+//   a worn path        the dirt's blend with the grass, a noise-broken edge (ENV_PATHS.artbench)
+//   a pond with banks  the bank soil's blend at the water's edge, the foam-free shore
+//   a terrace and wall the foot of a wall: contact occlusion and moss; stairs up it
+//   four rocks         contact occlusion at the foot of a free-standing mass
+import type { AuthoredMap, IRMarker, IRPiece, IRStation, Lat } from '../../world/ir';
+
+const c = (m: number): Lat => Math.round(m * 20);
+const pt = (x: number, z: number): [Lat, Lat] => [c(x), c(z)];
+
+export const BENCH_ID = 'artbench';
+
+/** the physical binding: the same roles as the range's, so a body behaves as it does there */
+const PHYSICAL: AuthoredMap['physical'] = {
+  ground: 'grass', path: 'grass', soil: 'grass', rock: 'stone', cliff: 'stone', bed: 'stone',
+  floor: 'stone', wall: 'stone', roof: 'stone', trim: 'wood',
+  cover: 'stone', foliage: 'leaf', trunk: 'wood', endgrain: 'wood',
+  objective: 'stone', hazard: 'stone',
+};
+
+const ROCKS: IRPiece[] = [[-8, 6], [9, -9], [-12, -2], [22, -4]].map(([x, z], i) => ({ id: `rock-${i + 1}`, archetype: 'rock', space: 'field', at: pt(x, z), turn: 0 }));
+const TARGETS: IRMarker[] = [[0, -6], [8, -2], [-6, -12], [-14, 2]].map(([x, z], i) => ({ kind: 'anchor', space: 'field', at: pt(x, z), name: `target-${i + 1}` }));
+const STATIONS: IRStation[] = [
+  { id: 'spawn', rule: 'the match starts here', space: 'field', at: pt(0, 12), reach: ['narrow', 'large', 'xl'] },
+  { id: 'terrace', rule: 'stairs climb 2.00 m', space: 'terrace', at: pt(-26, -14), reach: ['narrow', 'large', 'xl'] },
+];
+
+export const ART_BENCH: AuthoredMap = {
+  id: BENCH_ID,
+  name: 'Art Bench',
+  physical: PHYSICAL,
+  style: 'basin',
+  liquids: { water: 'tide' },
+  ir: {
+    plan: { x0: c(-48), z0: c(-40), x1: c(48), z1: c(40) },
+    spaces: [
+      { id: 'field', role: 'combat', tags: ['cover-zone'], rect: { x0: c(-48), z0: c(-40), x1: c(48), z1: c(40) }, floor: 0, ceiling: null, medium: 'air', surface: 'ground' },
+      { id: 'terrace', role: 'vantage', tags: [], rect: { x0: c(-34), z0: c(-22), x1: c(-18), z1: c(-6) }, floor: c(2), ceiling: null, medium: 'air', surface: 'ground' },
+      { id: 'pond', role: 'transit', tags: [], rect: { x0: c(16), z0: c(8), x1: c(32), z1: c(22) }, floor: c(-1.2), ceiling: c(-0.25), medium: 'water', surface: 'bed', side: 'soil' },
+    ],
+    portals: [],
+    links: [
+      { id: 'terrace-stairs', kind: 'stairs', a: 'field', b: 'terrace', rect: { x0: c(-28), z0: c(-6), x1: c(-26), z1: c(-2) }, rise: 'n', from: 0, to: c(2), surface: 'rock' },
+    ],
+    blocks: [],
+    pieces: ROCKS,
+    volumes: [],
+    terrain: [],
+    stations: STATIONS,
+    markers: [
+      { kind: 'spawn', space: 'field', at: pt(0, 12), name: 'spawn-point' },
+      ...TARGETS,
+      { kind: 'landmark', space: 'field', at: pt(0, -6), name: 'landmark-target-field' },
+    ],
+  },
+};
+
+/** the fixed poses of the bench: stand at `at`, look toward `look` (metres), the view pitched down by `pitch` degrees, after the concept pictures they stand for
+ *  (docs/environment-art/poses.json names the same pictures on the range). Each reads one thing of the base */
+export const BENCH_POSES = [
+  { id: 'b04-pool-bank', concept: '04-pool-and-waterfall', at: [6, 17], look: [20, 14], pitch: 4, reads: 'the bank soil at the water, the path meeting the grass' },
+  { id: 'b04-pool-low', concept: '04-pool-and-waterfall', at: [6, 17], look: [20, 14], pitch: 0, reads: 'the same view at a low lens with a small Pokémon', species: 'tynamo' },
+  { id: 'b07-wall-foot', concept: '07-root-arches', at: [-17, 2], look: [-22, -5], pitch: 10, reads: 'the wall foot: contact occlusion, moss, the lit tops of the terrace' },
+  { id: 'b09-meadow', concept: '09-central-clearing', at: [-6, 20], look: [8, 2], pitch: 10, reads: 'colour variation over a wide surface, the path across it, the light' },
+] as const;

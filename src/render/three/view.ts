@@ -32,7 +32,9 @@ import { contactMaterial, contactQuads } from './actorlight';
 import { blobsFiltered, contactList } from '../world3d/actorlists';
 import { Grade, SilhouetteTones, bayer4, buildPipeline, type FogCurve, type Pipeline } from './passes';
 import { SignalQuads, SignalUniforms, iconAtlas, signalMaterial } from './signals';
-import { LensDissolve, WorldLight, liquidMaterial, worldMaterial } from './worldmat';
+import { LensDissolve, WorldLight, liquidMaterial, worldMaterial, type EnvMaterial } from './worldmat';
+import { ENV_PROPS, envArtOf, type EnvArtLayer } from '../../rules/envart';
+import { buildProps, type PropStats } from './envassets';
 import { LENS_PASSES as LENS_ROLES } from '../../rules/lenspasses';
 import { EffectUniforms, atlasTexture, decalMaterial, decalQuads, fxMaterial, fxQuads, glowMaterial, glowQuads, ribbonMaterial, ribbonQuads, type Quads } from './effects';
 
@@ -108,13 +110,15 @@ export const createThreeView: CreateThreeView = async (host) => {
 
   /** apply one instant's lighting: the only writer of every light, fog, sky and grading uniform */
   let applied: LightUniforms | null = null;
+  /** EA2b: the map's atmosphere (a multiple of the binding's fog distances); 1 unless the environment base is on */
+  let fogScale = 1;
   const apply = (L: LightUniforms) => {
     applied = L;
     W.apply(L); G.apply(L); CU.uLamp.value = L.lamp;
     sun.color.setRGB(L.sun[0], L.sun[1], L.sun[2]); sun.intensity = 1; sunDir = L.sunDir;
     CL.tint.set(...shadeTint(L.ambOpen, AL.ambient)); CL.sunCol.set(L.sun[0], L.sun[1], L.sun[2]);
     CL.sunDir.set(L.sunDir[0], L.sunDir[1], L.sunDir[2]).normalize(); CL.sunRight.set(...sunRight(L.sunDir));
-    (uFog.value as Color).setRGB(...L.fogColour); uFogNear.value = L.fogNear; uFogFar.value = L.fogFar; uFogK.value = L.fogAmount;
+    (uFog.value as Color).setRGB(...L.fogColour); uFogNear.value = L.fogNear * fogScale; uFogFar.value = L.fogFar * fogScale; uFogK.value = L.fogAmount;
     (uHor.value as Color).setRGB(...L.skyHor); (uZen.value as Color).setRGB(...L.skyZen);
   };
 
@@ -123,6 +127,8 @@ export const createThreeView: CreateThreeView = async (host) => {
   /** the actors' local-light tint (I2b), null on a map with no emitters */
   let actorLamps: ActorLamps | null = null;
   let worldMeshes: Mesh[] = [];
+  /** EA2b: the placed props' cost (null when the map has none), and the build the async load belongs to */
+  let envProps: PropStats | null = null, worldSerial = 0;
   /** the builders' triangle counts for the last world build (G1b; the report) */
   let builders: GeoSink | null = null, worldSource = '';
   const mats: NodeMaterial[] = [];
@@ -136,6 +142,10 @@ export const createThreeView: CreateThreeView = async (host) => {
     const stagings = w.model.markers.filter((m) => m.kind === 'staging').map((m) => [m.position[0], m.position[2]] as [number, number]);
     style = resolve(profile, w.artKey, { overlay: dev, stagings });
     const S = style;
+    // EA2b: the environment base (docs/RENDER3D.md "Environment art (EA2b)"): only with ?envart=1, or on the art bench
+    const E: EnvArtLayer | null = envArtOf(P0, ctx.rules.world.map, w.artKey);
+    fogScale = E?.atmosphere.fogScale ?? 1;
+    const envFor = (role: string): EnvMaterial | undefined => (E ? { terms: E.terms, ...(role === 'ground' ? { blend: [S.roles.ground.base, S.roles.path.base, E.terms.mossColour, S.roles.soil.base] as EnvMaterial['blend'] } : {}) } : undefined);
     // G1b: a generated map is drawn through its presentation record (the builders' skins, dressing, tall grass and the
     // station plates), front faces only (F148); an adapter map as its chunks, both sides, until X1b
     const P = w.presentation, gen = !!P;
@@ -144,6 +154,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     const GS = builders;
     built = buildWorld(w.model, {
       normalMode: (r) => S.roles[r].normal, creaseAngle: S.creaseAngle, lamps: P0.get('lamps') === '0' ? [] : w.lamps,
+      ...(E ? { env: { terms: E.terms, paths: E.paths } } : {}),
       ...(P ? { skins: P.skins, parts: (f: TopField) => presentationParts(w.model, P, S.shape, f, GS, S.topTreatment) } : {}),
     });
     const byRole = new Map<string, NodeMaterial>();
@@ -156,6 +167,8 @@ export const createThreeView: CreateThreeView = async (host) => {
       g.setAttribute('aLamp', new BufferAttribute(c.lamp, 3));
       g.setAttribute('aFacet', new BufferAttribute(c.facet, 1));
       g.setAttribute('aDepth', new BufferAttribute(c.depth, 1));
+      if (c.ao) g.setAttribute('aAO', new BufferAttribute(c.ao, 1));
+      if (c.blend) g.setAttribute('aBlend', new BufferAttribute(c.blend, 4));
       g.setIndex(new BufferAttribute(c.indices, 1));
       g.computeBoundingSphere();
       const id = c.kind === 'liquid' ? `liquid:${c.liquid}` : `${c.role!}|${c.variant}|${c.layer === 'dressing' ? 'd' : ''}`;
@@ -168,7 +181,7 @@ export const createThreeView: CreateThreeView = async (host) => {
           const R0 = S.roles[c.role!], R = c.variant === 'base' ? R0 : { ...R0, base: variantColour(R0.base, c.variant) };
           // props and dressing dissolve between the lens and the Pokémon (F97, D16)
           const lens = LENS_PASSES.has(c.role!) || c.layer === 'dressing' ? LD : undefined;
-          mat = worldMaterial(R, S.paint, W, normalsNeeded, lens, gen);
+          mat = worldMaterial(R, S.paint, W, normalsNeeded, lens, gen, envFor(c.role!));
           // strokes lie on their face's plane: drawn over it by a depth offset, never lifted off it (G1b); so do
           // decals (G1c: a moss cap, worn ground, a foam line), under any stroke on the same face
           if (c.variant === 'stroke') { mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -4; }
@@ -183,9 +196,20 @@ export const createThreeView: CreateThreeView = async (host) => {
       scene.add(mesh); worldMeshes.push(mesh);
     }
     CU.light.set(...S.actor);
+    // EA2b: the map's placed assets, fetched after the world draws (a map with none fetches nothing)
+    envProps = null;
+    const serial = ++worldSerial, places = E ? ENV_PROPS[ctx.rules.world.map] : undefined;
+    if (E && places?.length) {
+      const pm = worldMaterial(S.roles.cover, S.paint, W, normalsNeeded, LD, true, envFor('cover')); mats.push(pm);
+      buildProps(places, built.field, pm).then((r) => {
+        if (serial !== worldSerial) return;
+        for (const m of r.meshes) { scene.add(m); worldMeshes.push(m); }
+        envProps = r.stats;
+      }).catch((e) => console.warn('[three] environment props:', e instanceof Error ? e.message : e));
+    }
     const lampList = P0.get('lamps') === '0' ? [] : w.lamps;
     actorLamps = lampList.length ? new ActorLamps(built.field, lampList) : null;
-    hour = hourFromParam(P0.get('tod'), S.time.hour);
+    hour = hourFromParam(P0.get('tod'), E?.atmosphere.hour ?? S.time.hour);
     apply(lightAt(S.time, hour));
     const bg = /^[0-9a-f]{6}$/i.test(P0.get('sigbg') ?? '') ? hexToRgb('#' + P0.get('sigbg')) : null;
     pipeline = buildPipeline(R, scene, signals, camera, S, G, { at: fogAt, colour: uFog } satisfies FogCurve, true, SIL, bg);
@@ -437,6 +461,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       strokes: built.chunks.filter((c) => c.variant === 'stroke').reduce((n, c) => n + c.indices.length / 3, 0),
       muted: built.chunks.filter((c) => c.variant === 'muted').reduce((n, c) => n + c.indices.length / 3, 0),
     } : { source: worldSource, front: false },
+    ...(envProps ? { envProps } : {}),
     boot: Object.fromEntries(Object.entries(T).map(([k, v]) => [k, Math.round(v)])),
   });
 
