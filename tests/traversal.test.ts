@@ -166,3 +166,27 @@ test('source gate: nothing outside src/rules/profiles.ts reads the legacy `flyin
   }
   assert.deepEqual(bad, []);
 });
+
+test('the ledge rule (EG, D29): every body has one, the run-wide default unless a ledge row of its own; bad rules are named', () => {
+  // the default: no species lists a ledge row, so each reads rules.locomotion.ledge
+  for (const sp of SPECIES) assert.equal(traversalOf(sp).ledge, defaultRules.locomotion.ledge, sp.id);
+  assert.equal(defaultRules.locomotion.ledge.catch, 'intent', 'the owner\'s initial behaviour: ride up while pushing');
+  // a rule set retunes it for every body
+  const tuned = withRules({ locomotion: { ledge: { rise: 0.3 } } });
+  assert.equal(traversalOf(SPECIES_BY_ID.tauros, tuned).ledge.rise, 0.3);
+  // a Pokémon with a ledge row of its own: its row, beside its other capabilities, and nobody else's changes
+  const rows = withRules({ locomotion: { templates: { 'ledge-off': { kind: 'ledge', catch: 'rollOff', rise: 0, intent: 1 } } } });
+  withOverrides({ __roller: { traversal: ['ledge-off', 'surface-swimmer'] } }, () => {
+    const t = traversalOf({ id: '__roller', elements: [] }, rows);
+    assert.deepEqual(t.ledge, { kind: 'ledge', catch: 'rollOff', rise: 0, intent: 1 });
+    assert.ok(t.swim && !t.air, 'the other rows resolve as before');
+    assert.equal(traversalOf(SPECIES_BY_ID.tauros, rows).ledge, rows.locomotion.ledge);
+    assert.deepEqual(validateTraversal(rows), []);
+  });
+  // validation: an unknown catch, a negative rise, an intent outside [0, 1], on a row and on the default
+  const bad = withRules({ locomotion: { ledge: { rise: -1 }, templates: { grab: { kind: 'ledge', catch: 'grab', rise: 0.2, intent: 2 } } } });
+  const m = validateTraversal(bad).join('\n');
+  assert.match(m, /locomotion\.ledge\.rise: -1/);
+  assert.match(m, /template grab\.catch: unknown 'grab'/);
+  assert.match(m, /template grab\.intent: 2/);
+});

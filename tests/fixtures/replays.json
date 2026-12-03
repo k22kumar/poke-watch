@@ -115,11 +115,11 @@
    "checkpoints": [
     "5c8544dd",
     "0daab722",
-    "9e9fe044",
-    "98630ce3",
-    "3b51e464"
+    "c817a55b",
+    "0a8da0ab",
+    "beab2694"
    ],
-   "end": "9654663d"
+   "end": "a2538efa"
   },
   "gorge-hold-navmesh": {
    "checkpoints": [
@@ -153,13 +153,13 @@
   },
   "gorge-hold-3d": {
    "checkpoints": [
-    "4d3f821d",
-    "7dedad44",
-    "4b95ef51",
-    "06f36897",
-    "b54807f2"
+    "da816676",
+    "197852a4",
+    "7f1b0414",
+    "f4ab081e",
+    "55b81e42"
    ],
-   "end": "b9a45c28"
+   "end": "50b4b680"
   }
  }
 }

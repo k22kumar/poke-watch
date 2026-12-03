@@ -18,7 +18,7 @@ import { defaultRules, type Rules } from './defaults';
 import { HAB } from './habitats';
 import { SPECIES, SPECIES_BY_ID, type SpeciesDef } from './species';
 import type { SizeClassId } from './sizing';
-import { RESERVED_KINDS, TAKEOFF_KINDS, type AirPress, type Traversal, type TraversalTemplate } from './traversal';
+import { RESERVED_KINDS, TAKEOFF_KINDS, type AirPress, type LedgeRule, type Traversal, type TraversalTemplate } from './traversal';
 
 interface SpeciesOverride {
   /** habitat tags (HAB bits) that raise encounter odds */
@@ -176,6 +176,7 @@ export function traversalOf(sp: TraversalSource, rules: Rules = defaultRules): T
     air, groundNav: hover === null,
     ventImmune: (sp.id !== undefined ? SPECIES_OVERRIDES[sp.id]?.ventImmune : undefined) ?? air,
     airPress,
+    ledge: (rows.ledge as LedgeRule | undefined) ?? rules.locomotion.ledge,
   };
   byRules.set(sp, t);
   return t;
@@ -216,9 +217,18 @@ export function validateProfiles(): string[] {
   return out;
 }
 
-const KINDS = new Set(['glide', 'hover', 'swim', 'fly', 'levitate', 'dive']);
+const KINDS = new Set(['glide', 'hover', 'swim', 'ledge', 'fly', 'levitate', 'dive']);
 const AIR_PRESSES = new Set(['none', 'doubleJump', 'takeoff']);
 const finite = (v: unknown, min: number) => typeof v === 'number' && Number.isFinite(v) && v >= min;
+/** a ledge rule's problems (D29): a known catch, a rise ≥ 0 (the controller caps it at the body's step), an intent
+ *  cosine in [0, 1] */
+function ledgeProblems(who: string, l: LedgeRule): string[] {
+  const out: string[] = [];
+  if (l.catch !== 'intent' && l.catch !== 'rollOff') out.push(`${who}.catch: unknown '${l.catch}' (intent or rollOff)`);
+  if (!finite(l.rise, 0)) out.push(`${who}.rise: ${l.rise} (m, ≥ 0)`);
+  if (!finite(l.intent, 0) || l.intent > 1) out.push(`${who}.intent: ${l.intent} (a cosine in [0, 1])`);
+  return out;
+}
 
 /** Problems with the traversal templates of these rules and with every species' template list, as readable messages
  *  (tests/traversal.test.ts asserts none for the shipped rules). */
@@ -237,7 +247,9 @@ export function validateTraversal(rules: Rules = defaultRules): string[] {
       if (!finite(row.bob, 0) || row.bob >= row.height) out.push(`template ${tid}.bob: ${row.bob} (≥ 0 and below the rest height)`);
       if (!finite(row.bobRate, 0)) out.push(`template ${tid}.bobRate: ${row.bobRate}`);
     }
+    if (row.kind === 'ledge') out.push(...ledgeProblems(`template ${tid}`, row));
   }
+  out.push(...ledgeProblems('locomotion.ledge', rules.locomotion.ledge));
   for (const [id, o] of Object.entries(SPECIES_OVERRIDES)) {
     if (o.traversal === undefined) continue;
     if (!Array.isArray(o.traversal)) { out.push(`${id}.traversal: a list of template ids`); continue; }

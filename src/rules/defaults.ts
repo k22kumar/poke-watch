@@ -1,4 +1,4 @@
-import { TRAVERSAL_TEMPLATES } from './traversal';
+import { LEDGE_DEFAULT, TRAVERSAL_TEMPLATES } from './traversal';
 // Every tunable number lives here. Systems read ctx.rules, never literals.
 // Values tagged [C] are confirmed from PokéBonk's shipped bundle (see docs/archive/ANALYSIS.md),
 // [I] inferred, [B] Poke-Watch's own choice where the original is unknown.
@@ -651,6 +651,8 @@ export const defaultRules = {
   // species that holds it; a species that needs different numbers names a template of its own.
   locomotion: {
     templates: TRAVERSAL_TEMPLATES,
+    /** the ledge rule of a body with no ledge row (src/rules/traversal.ts LedgeRule; D29) */
+    ledge: { ...LEDGE_DEFAULT },
   },
   surfaces: {
     /** materials on the handcrafted arenas too (off: they apply to generated regions only, so the default game is
