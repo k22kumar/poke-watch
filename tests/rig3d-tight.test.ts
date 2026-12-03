@@ -58,3 +58,17 @@ test('CT case 4: dashing into the pond and out onto the far bank, the camera nev
   // hop, and is still never faded over half
   holds(caseOf('pond-dash'), 'tynamo', { jump: false });
 });
+
+test('CT review: a law with no shoulder still probes the arm, from the origin (a wall behind stops the lens)', async () => {
+  const { Rig3D } = await import('../src/render/rig3d');
+  const { FRAMING } = await import('../src/rules/framing');
+  const { classOutline } = await import('../src/render/framing');
+  // the arm is free for 0.5 m, whatever the ray; nothing above; no point clips
+  const probe = { free: (_x: number, _y: number, _z: number, _dx: number, _dy: number, _dz: number, len: number) => Math.min(len, 0.5), up: (_x: number, _y: number, _z: number, len: number) => len, near: () => false };
+  const r = new Rig3D();
+  r.snapTo(0, 0, 0, Math.PI);
+  r.update({ dt: 1 / 60, x: 0, y: 0, z: 0, grounded: true, eye: 0.9, height: 1, outline: classOutline(0.8), law: { ...FRAMING.law, shoulderMax: 0 }, lookYaw: 0, lookPitch: 0, probe });
+  assert.ok(r.shoulderUsed < 1e-6, `shoulder ${r.shoulderUsed}`);
+  const d = Math.hypot(r.eye[0] - r.origin[0], r.eye[1] - r.origin[1], r.eye[2] - r.origin[2]);
+  assert.ok(Math.abs(d - 0.5) < 1e-6, `the lens ${d.toFixed(3)} m from the origin, the arm free for 0.5 m`);
+});

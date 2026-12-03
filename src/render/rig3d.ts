@@ -261,7 +261,7 @@ export class Rig3D {
     if (P && s > 1e-6) {
       sReach = clamp((P.reach ? P.reach(ox, oyw, oz, rx, 0, rz, s) : P.free(ox, oyw, oz, rx, 0, rz, s)) / s, 0, 1);
       [sWant, bWant] = this.bestShoulder(P, ox, oyw, oz, rx, rz, s, sReach, ax, ay, az, L);
-    }
+    } else if (P && L > 1e-6) bWant = P.free(ox, oyw, oz, ax, ay, az, L); // no shoulder: the arm from the origin
     this.side.set(sWant, dt, this.fresh, s, P ? (k) => k > sReach + 1e-6 : null, sReach);
     let hs = s * this.side.t, hx = ox + rx * hs, hz = oz + rz * hs;
     let bFree = P && L > 1e-6 ? (this.side.t === sWant ? bWant : P.free(hx, oyw, hz, ax, ay, az, L)) / L : 1;
