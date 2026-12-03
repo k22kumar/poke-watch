@@ -7,6 +7,8 @@
 // The sprite art is never changed: its pixels, outline, colours, resolution and nearest filtering stay as drawn. In sun
 // the card is lit exactly as today; only shadow (the sun's, read from the world's shadow map) darkens it.
 
+import { dhypot } from '../core/detmath';
+
 /** one treatment: every number the comparison moves */
 export interface ActorLight {
   /** the card casts the shadow of its own pixel silhouette (a sun-facing copy in the sun's shadow pass) */
@@ -93,7 +95,7 @@ export function cardLight(A: Pick<ActorLight, 'shade'>, tint: V3, vis: number): 
 
 /** the sun's horizontal right-hand axis for a card that faces the sun (any axis under a sun straight overhead) */
 export function sunRight(sunDir: readonly number[]): V3 {
-  const h = Math.hypot(sunDir[0], sunDir[2]);
+  const h = dhypot(sunDir[0], sunDir[2]);
   if (h < 1e-6) return [1, 0, 0];
   return [-sunDir[2] / h, 0, sunDir[0] / h];
 }
@@ -101,5 +103,5 @@ export function sunRight(sunDir: readonly number[]): V3 {
 /** whether a blob shadow at (x, z) is drawn: always with `keep` or without shadows; with `outside` only past the reach */
 export function blobDrawn(A: Pick<ActorLight, 'blob'>, shadows: boolean, x: number, z: number, px: number, pz: number): boolean {
   if (A.blob === 'keep' || !shadows) return true;
-  return Math.hypot(x - px, z - pz) > ACTOR_LIGHT.shadowReach;
+  return dhypot(x - px, z - pz) > ACTOR_LIGHT.shadowReach;
 }
