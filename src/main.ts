@@ -348,6 +348,8 @@ function startRun(mode: Mode, species: string, seed: number) {
   dropRun(ctx); ctx = null;
   try {
     ctx = createRun({ seed, species, mode, ruleOverrides: { combat: { mode: (params.get('combat') as typeof settings.combat) ?? settings.combat }, worldgen: wg, physics: { engine: physicsEngine }, nav: { engine: navEngine }, ...(meshMap ? { world: { source: 'mesh', map: meshMap } } : {}) } as never, targets: range ? (named ? HABITAT_TARGETS : RANGE_TARGETS) : undefined, balance: balanceFile.parsed.set });
+    // a rule the file could not read is named on screen when the match starts, not only in the console
+    if (balanceFile.parsed.problems.length) ui.banner('Balance rules: a problem', balanceSummary(balanceFile.parsed), 5);
   } catch (e) {
     // a habitat seed whose every attempt and every known fallback failed: say so before any match starts
     failMap(e);

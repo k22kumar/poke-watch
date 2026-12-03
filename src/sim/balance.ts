@@ -91,14 +91,17 @@ export function balanceMember(ctx: SimContext, m: Member, d: Derived) {
   const v = (id: ParamId) => applyParam(matched, id, base[id], attrs);
   d.speed = v('runSpeed'); d.maxHp = v('health'); d.atk = v('attack'); d.spa = v('spAtk'); d.def = v('defense'); d.spd = v('spDef');
   const R = ctx.rules.player, C = ctx.rules.combat;
+  // the member's blocks are overlays on the run's own (prototype links): only a value a rule changed is the member's;
+  // every other field reads the run's rules live, so a setting changed during the match (the combat mode, the dev
+  // tuning panel) reaches it as before
+  const player = Object.create(R) as Rules['player'], combat = Object.create(C) as Rules['combat'];
+  const put = <T extends object>(o: T, k: keyof T, id: ParamId) => { const x = v(id); if (x !== base[id]) (o as Record<keyof T, number>)[k] = x; };
+  put(player, 'groundAccel', 'acceleration'); put(player, 'airAccel', 'airControl'); put(player, 'jumpVelocity', 'jumpSpeed');
+  put(player, 'gravity', 'gravity'); put(player, 'glideFallSpeed', 'glideFallSpeed'); put(player, 'regenPerSec', 'regen');
   const dashSpeed = v('dashSpeed'), dashDistance = v('dashDistance');
-  const player: Rules['player'] = {
-    ...R, groundAccel: v('acceleration'), airAccel: v('airControl'), jumpVelocity: v('jumpSpeed'), gravity: v('gravity'),
-    glideFallSpeed: v('glideFallSpeed'), regenPerSec: v('regen'), dashSpeed,
-    // the dash keeps its own time unless its speed or distance changed: then time = distance ÷ speed
-    dashTime: dashSpeed === base.dashSpeed && dashDistance === base.dashDistance ? R.dashTime : dashSpeed > 0 ? dashDistance / dashSpeed : 0,
-  };
-  const combat: Rules['combat'] = { ...C, reflexCharges: v('dashCount'), reflexRecharge: v('dashRecharge'), guardWindow: v('guardWindow'), braceSpeed: v('braceSpeed') };
+  // the dash keeps its own time unless its speed or distance changed: then time = distance ÷ speed
+  if (dashSpeed !== base.dashSpeed || dashDistance !== base.dashDistance) { player.dashSpeed = dashSpeed; player.dashTime = dashSpeed > 0 ? dashDistance / dashSpeed : 0; }
+  put(combat, 'reflexCharges', 'dashCount'); put(combat, 'reflexRecharge', 'dashRecharge'); put(combat, 'guardWindow', 'guardWindow'); put(combat, 'braceSpeed', 'braceSpeed');
   const lc = v('ledgeCatch'), lr = v('ledgeRise'), li = v('ledgeIntent');
   const ledge = lc === base.ledgeCatch && lr === base.ledgeRise && li === base.ledgeIntent ? null : { catch: lc >= 0.5 ? 'intent' as const : 'rollOff' as const, rise: lr, intent: li };
   m.bal = { player, combat, ledge, matched, attrs };

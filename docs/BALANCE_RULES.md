@@ -173,7 +173,7 @@ Example: `run speed = 4`, `run speed + 1` and `run speed × 2` give (4 + 1) × 2
 ## Mistakes in the file
 
 If the game cannot read a line, it skips that line's whole rule and keeps playing. It names the problem in plain words,
-on screen when you save and in the browser console. It suggests a fix when it can:
+on screen when a match starts and each time you save, and in the browser console. It suggests a fix when it can:
 
 ```
 Balance rules, line 12 (rule "Snorlax plods"): there is no Pokémon called "snorlx" in the game. Did you mean "snorlax"? The rule is skipped.
@@ -225,6 +225,8 @@ These per-Pokémon values are left out on purpose. Each needs its own decision b
 | Enemies' acceleration, jumps and dashes | Enemies steer by one shared rate and do not jump or dash. They join these values when they move on the heroes' body step (pivot Q36; F196). |
 | Jump buffer and coyote time | Input timing, the same for every Pokémon (docs/CONTROLS.md). |
 | The stat curve's constants (`rules.hero`) | Global formula constants. A rule changes the result instead: `health`, `attack`, `sp. atk`, `defense`, `sp. def`, `run speed`. |
+| Survivor leftovers in `rules.player` (`dashCooldown`, `pickupRadius`, `moveSlots`, `moveSlotsLate`, `lateSlotLevel`) | Nothing in the hero game reads them per Pokémon: the dash spends Reflex charges (`dash recharge`), and there are no pickups or move-slot unlocks. |
+| Shared hit reactions (`iframes`, `knockback`, `knockDecay`, `crowdPush`) | How the game answers a hit or a crowd, the same for every Pokémon. Weight-based answers are task PC's (mass and resistance). |
 
 ## For developers
 

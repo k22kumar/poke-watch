@@ -12,7 +12,9 @@ import { defaultRules } from '../src/rules/defaults';
 import { SPECIES, SPECIES_BY_ID } from '../src/rules/species';
 import { bodyOf } from '../src/rules/sizing';
 import { createRun, step } from '../src/sim/run';
-import { baseDerived, memberBases, memberCombat, memberPlayer, PLAYER_PARAMS, setBalance, whyOf } from '../src/sim/balance';
+import { baseDerived, enemyGuard, memberBases, memberCombat, memberPlayer, PLAYER_PARAMS, setBalance, whyOf } from '../src/sim/balance';
+import { spawnEnemy } from '../src/sim/enemies';
+import { consoleModel } from '../src/ui/hudmodel';
 import { stateHash } from '../src/sim/checksum';
 import { ROLE } from '../src/sim/pools';
 import { NO_INPUT, type InputFrame, type SimContext } from '../src/sim/types';
@@ -266,19 +268,38 @@ test('dash count, dash distance and jump speed reach the body', () => {
   assert.ok(Math.abs(hr / hb - 1.44) < 0.06, `jump ${hr} vs ${hb} (height grows with the square of the speed)`);
 });
 
-test('rules reach enemies: training targets, and their guard', () => {
+test('rules reach enemies: training targets, their guard, and wild enemies', () => {
   const set = rules('rule: r\n  when: who is target\n  health × 2\n  defense × 2\nrule: w\n  when: who is wild\n  health × 10');
   const b = run('charmander'), r = run('charmander', set);
   const E0 = b.enemies, E1 = r.enemies;
   let seen = 0;
   for (let i = 0; i < E0.hi; i++) {
     if (!E0.alive[i] || !(E0.roles[i] & ROLE.target)) continue;
-    assert.equal(E1.maxHp[i], Math.fround(E0.maxHp[i] * 2));
+    assert.equal(E1.maxHp[i], Math.fround(E0.maxHp[i] * 2), 'the target rule, and not the wild one');
     assert.equal(E1.hp[i], E1.maxHp[i]);
     assert.equal(E1.speed[i], E0.speed[i]);
+    assert.equal(enemyGuard(r, i, 'physical'), enemyGuard(b, i, 'physical') * 2, 'defense × 2 at each hit');
+    assert.equal(enemyGuard(r, i, 'special'), enemyGuard(b, i, 'special'), 'sp. def untouched');
     seen++;
   }
   assert.ok(seen > 0);
+  // a wild enemy (no target or raider role) takes the wild rule only
+  const wb = spawnEnemy(b, 'rattata', b.player.x + 6, b.player.z), wr = spawnEnemy(r, 'rattata', r.player.x + 6, r.player.z);
+  assert.equal(E1.maxHp[wr], Math.fround(E0.maxHp[wb] * 10));
+  assert.equal(enemyGuard(r, wr, 'physical'), enemyGuard(b, wb, 'physical'));
+});
+
+test('a member under rules still follows settings changed during the match (the combat mode, the tuning panel)', () => {
+  const ctx = run('charmander', rules('rule: r\n  dash count + 1'));
+  assert.ok(ctx.player.m.bal, 'a rule matches');
+  const K = { basic: 'J', moveA: 'K', moveB: 'R', dash: 'Shift', guard: 'E', touch: 'F' };
+  assert.notEqual(consoleModel(ctx, K).tiles[0].key, 'AUTO');
+  ctx.rules.combat.mode = 'auto';
+  assert.equal(memberCombat(ctx, ctx.player.m).mode, 'auto');
+  assert.equal(consoleModel(ctx, K).tiles[0].key, 'AUTO');
+  ctx.rules.player.regenPerSec = 3;
+  assert.equal(memberPlayer(ctx, ctx.player.m).regenPerSec, 3, 'a value no rule changed reads the run rules live');
+  assert.equal(memberCombat(ctx, ctx.player.m).reflexCharges, 3, 'the value the rule changed is the member\'s');
 });
 
 test("the Hold's raiders take their multipliers first, then the rules", () => {
