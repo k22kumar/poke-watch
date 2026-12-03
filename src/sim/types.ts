@@ -223,6 +223,8 @@ export class Player {
   holdNext = 0; holding = 0;
   /** the current Dash came from the Dash input (not a dash-shaped move) */
   reflexDash = false;
+  /** the move whose dash runs (its key; '' for the Reflex dash) and its knockback: Pokémon collision reads them (task PC) */
+  dashMove = ''; dashKnock = 0;
   /** Slipstream: the coat copied by a Dash (agent index), carried by the next Move A or B */
   slipAg = 0;
   /** liquid exposure of the trainer's body (sim/hazards.ts): liquid kind (0 none, 1 water, 2 lava), s exposed, damage
@@ -313,6 +315,8 @@ export type SimEvent =
   | { t: 'spawnSkipped'; species: string; reason: string; x: number; z: number }
   | { t: 'jump' }
   | { t: 'dash' }
+  /** Pokémon collision (task PC): a body met another; `mover`/`other` are -1 for the player, else an enemy index */
+  | { t: 'contact'; x: number; z: number; mover: number; other: number; context: import('../rules/collision').ContactContext; shove: number }
   | { t: 'death' }
   | { t: 'hitstop'; dur: number }
   | { t: 'shake'; amount: number; x: number; z: number }
@@ -415,4 +419,6 @@ export interface SimContext {
   recap: string[] | null;
   /** the balance rules the run plays under (sim/balance.ts, task BR): an input, with its fingerprint and reload log */
   balance: import('./balance').BalanceState;
+  /** what Pokémon collision did this run (task PC; sim/contacts.ts) */
+  contactStats: import('./contacts').ContactStats;
 }

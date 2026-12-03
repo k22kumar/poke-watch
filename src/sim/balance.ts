@@ -11,6 +11,7 @@ import type { Rules } from '../rules/defaults';
 import { guardOf, heroHealth, statMult, topSpeed, type Channel } from '../rules/stats';
 import { traversalOf } from '../rules/profiles';
 import type { LedgeRule } from '../rules/traversal';
+import { baseMass } from '../rules/collision';
 import type { SpeciesDef } from '../rules/species';
 import { ROLE } from './pools';
 import type { Derived, Member, SimContext } from './types';
@@ -59,7 +60,7 @@ export function baseDerived(rules: Rules, species: SpeciesDef): Derived {
   };
 }
 
-export const PLAYER_PARAMS: readonly ParamId[] = ['runSpeed', 'health', 'attack', 'spAtk', 'defense', 'spDef', 'acceleration', 'airControl', 'jumpSpeed', 'gravity', 'glideFallSpeed', 'regen', 'dashSpeed', 'dashDistance', 'dashCount', 'dashRecharge', 'guardWindow', 'braceSpeed', 'ledgeCatch', 'ledgeRise', 'ledgeIntent'];
+export const PLAYER_PARAMS: readonly ParamId[] = ['runSpeed', 'health', 'attack', 'spAtk', 'defense', 'spDef', 'acceleration', 'airControl', 'jumpSpeed', 'gravity', 'glideFallSpeed', 'regen', 'dashSpeed', 'dashDistance', 'dashCount', 'dashRecharge', 'guardWindow', 'braceSpeed', 'ledgeCatch', 'ledgeRise', 'ledgeIntent', 'mass', 'resistance'];
 
 /** a member's base value of every player parameter: what it has with no rules */
 export function memberBases(rules: Rules, species: SpeciesDef, d: Derived): Record<ParamId, number> {
@@ -70,6 +71,7 @@ export function memberBases(rules: Rules, species: SpeciesDef, d: Derived): Reco
   out.glideFallSpeed = R.glideFallSpeed; out.regen = R.regenPerSec; out.dashSpeed = R.dashSpeed; out.dashDistance = R.dashSpeed * R.dashTime;
   out.dashCount = C.reflexCharges; out.dashRecharge = C.reflexRecharge; out.guardWindow = C.guardWindow; out.braceSpeed = C.braceSpeed;
   out.ledgeCatch = L.catch === 'intent' ? 1 : 0; out.ledgeRise = L.rise; out.ledgeIntent = L.intent;
+  out.mass = baseMass(species, rules.collision); out.resistance = 1; // Pokémon collision (task PC; sim/contacts.ts)
   return out;
 }
 

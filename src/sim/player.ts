@@ -12,6 +12,7 @@ import { traversalOf } from '../rules/profiles';
 import { LOCO, mediumAt, selectIntegrator, stepBallistic, stepScripted, stepSupported, type LocoIntent, type LocoResult, type LocoTick } from './locomotion';
 import { worldOf } from './worldquery';
 import { memberCombat, memberPlayer } from './balance';
+import { collidePlayer, collisionOn } from './contacts';
 
 // per-tick scratch for the shared locomotion step (no allocation)
 const INTENT: LocoIntent = { mx: 0, mz: 0, jump: false, jumpPressed: undefined, my: undefined };
@@ -117,7 +118,7 @@ export const playerSystem = {
         const L = dhypot(dx, dz) || 1;
         const dashTime = R.dashTime;
         P.dashDx = dx / L; P.dashDz = dz / L;
-        P.dashT = dashTime; P.reflex -= 1; P.reflexDash = true;
+        P.dashT = dashTime; P.reflex -= 1; P.reflexDash = true; P.dashMove = ''; P.dashKnock = 0;
         P.iframes = Math.max(P.iframes, dashTime + 0.08);
         ctx.events.push({ t: 'dash' });
       }
@@ -129,6 +130,9 @@ export const playerSystem = {
       } else { t.footSpeed = 1; t.grip = 1; stepBallistic(W, P, it, t, R, dt, STEP); }
       mx = it.mx; mz = it.mz; // the wish the body was driven by (footing scales it): facing turns toward it
     }
+    // Pokémon collision (task PC, behind rules.collision.actors on the 3D stack): the body stops at the first Pokémon its
+    // move met, and the table decides the rest (sim/contacts.ts)
+    if (collisionOn(ctx)) collidePlayer(ctx, P.px, P.py, P.pz, integ === LOCO.scripted, t.foot, t.height, t.stepUp);
     if (STEP.jumped) ctx.events.push({ t: 'jump' });
     P.loco.integrator = selectIntegrator(P.dashT > 0, P.grounded);
     P.loco.medium = mediumAt(W, P, ctx.rules.hazards.contact);

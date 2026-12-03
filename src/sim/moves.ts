@@ -394,7 +394,7 @@ export const ARCHETYPES: Record<string, Archetype> = {
     cast(ctx, s, slot) {
       const p = P(ctx), W = worldOf(ctx);
       if (AIM.t < 0 && !AIM.manual) return false;
-      p.dashT = s.duration; p.dashDx = AIM.ux; p.dashDz = AIM.uz; p.reflexDash = false;
+      p.dashT = s.duration; p.dashDx = AIM.ux; p.dashDz = AIM.uz; p.reflexDash = false; p.dashMove = s.key; p.dashKnock = s.knock;
       face(ctx);
       const z = spawnZone(ctx, ZK.dashHit, s, p.x, p.z, s.radius, s.duration + 0.05, slot);
       if (z >= 0) { ctx.zones.attach[z] = 1; ctx.zones.tick[z] = 0.08; ctx.zones.dmg[z] = s.dmg / 2.2; }

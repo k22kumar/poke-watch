@@ -195,7 +195,7 @@ test('the registry: every player value has a base and a reader; every enemy valu
   const bases = memberBases(defaultRules, SPECIES_BY_ID.charmander, baseDerived(defaultRules, SPECIES_BY_ID.charmander));
   for (const id of PLAYER_PARAMS) assert.ok(Number.isFinite(bases[id]), id);
   const enemySide = BALANCE_PARAMS.filter((p) => (p.sides as readonly string[]).includes('enemy')).map((p) => p.id).sort();
-  assert.deepEqual(enemySide, ['defense', 'health', 'hitDamage', 'runSpeed', 'spDef'], 'sim/balance.ts applyEnemy and enemyGuard read exactly these');
+  assert.deepEqual(enemySide, ['defense', 'health', 'hitDamage', 'mass', 'resistance', 'runSpeed', 'spDef'], 'sim/balance.ts applyEnemy and enemyGuard read exactly these, and sim/contacts.ts massOf and resistanceOf the two body values (task PC)');
   for (const p of BALANCE_PARAMS) assert.ok(p.min <= p.max, p.id);
 });
 

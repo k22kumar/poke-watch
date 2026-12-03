@@ -124,6 +124,14 @@ Off by default. The name is a D10 choice, for example `rules.collision.actors`, 
   cannot move, for example a wall of enemies in a corridor? Candidate answers: the dash stops at the first body, or it
   shoves the first body and stops.
 - **Can wait:** the response values (the owner tunes them through the rule file).
+
+### The owner's answers (2026-12-03, `/next-task`)
+
+1. A dash into a crowd that cannot move (a corridor packed shoulder to shoulder): **"Shove front one, stop"**. The dash
+   hits the first Pokémon, pushes it as far as it has room (maybe zero), and the dasher stops there. No chain push
+   through the line.
+2. Teammates: **"Solid, pass-through as a switch"**. Teammates are solid to each other by default; an exception entry
+   in the rule data lets them pass through.
 - **Needs play:** the three "what to look for" lines.
 
 ## Gate profile

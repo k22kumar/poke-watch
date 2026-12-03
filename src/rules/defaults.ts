@@ -1,4 +1,5 @@
 import { LEDGE_DEFAULT, TRAVERSAL_TEMPLATES } from './traversal';
+import { COLLISION_DEFAULT } from './collision';
 // Every tunable number lives here. Systems read ctx.rules, never literals.
 // Values tagged [C] are confirmed from PokéBonk's shipped bundle (see docs/archive/ANALYSIS.md),
 // [I] inferred, [B] Poke-Watch's own choice where the original is unknown.
@@ -715,6 +716,9 @@ export const defaultRules = {
     // wind-up is refunded from the next cooldown, so damage per second is unchanged.
     windup: { strike: 0.1, dash: 0.06, cone: 0.1, nova: 0.1, spin: 0.08, aura: 0.1, homing: 0.08, orb: 0.09, bolt: 0.07, barrage: 0.08, lob: 0.1, boomerang: 0.08, beam: 0.12, chain: 0.12, vortex: 0.12, meteor: 0.14, smite: 0.12, drain: 0.08, orbit: 0.1, trail: 0.06, trap: 0.1, buff: 0.12, weather: 0.12 } as Record<string, number>,
   },
+  /** Pokémon collision (task PC, D27): bodies solid to each other, responses as data (src/rules/collision.ts). A gameplay
+   *  experiment: `actors` is off by default and works on the 3D stack only (is3D) */
+  collision: COLLISION_DEFAULT,
   mode: {
     id: 'default', // the mode's id (src/mods); the survivor difficulty multiplier went with the survivor modes (Q48)
   },

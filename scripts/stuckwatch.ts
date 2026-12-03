@@ -52,6 +52,11 @@ const navAt = process.argv.indexOf('--nav');
 const NAV_ENGINE = navAt > 1 ? process.argv.splice(navAt, 2)[1] : 'flow';
 if (NAV_ENGINE !== 'flow' && NAV_ENGINE !== 'navmesh') throw new Error(`--nav flow|navmesh, not ${NAV_ENGINE}`);
 if (NAV_ENGINE === 'navmesh') await initNavNode();
+// PC: `--collide mass|shove` (anywhere on the command line) watches runs with Pokémon collision on (rules.collision.actors,
+// that preset; it works on the 3D stack only, so pass both flags with it)
+const colAt = process.argv.indexOf('--collide');
+const COLLIDE = colAt > 1 ? process.argv.splice(colAt, 2)[1] : null;
+if (COLLIDE !== null && COLLIDE !== 'mass' && COLLIDE !== 'shove') throw new Error(`--collide mass|shove, not ${COLLIDE}`);
 /** I1b: the escape probe's move on physics (the controller writes nothing the sim reads) */
 const BM: BodyMove = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, r: 0, h: 0, stepUp: 0, supported: true, onGround: false, ceiling: false, stepped: false };
 /** World.shore's room: a walkable pocket smaller than this (in tiles) is a trap */
@@ -139,7 +144,7 @@ export function escapeOf(ctx: SimContext): { free: number; room: number; trapped
 
 export function watch(map: string, seed: number, seconds: number, species = 'totodile', extra: object = {}): StuckReport {
   const nav = NAV_ENGINE === 'navmesh' ? { nav: { ...(extra as { nav?: object }).nav, engine: 'navmesh' } } : {};
-  const ctx: SimContext = createRun({ seed, species, mods: [crowd(120)], ruleOverrides: { worldgen: { mode: 'generated', regionSeed: seed, locations: { meadow: map, dusk: map, badlands: map, frost: map } }, ...extra, ...nav } as never });
+  const ctx: SimContext = createRun({ seed, species, mods: [crowd(120)], ruleOverrides: { worldgen: { mode: 'generated', regionSeed: seed, locations: { meadow: map, dusk: map, badlands: map, frost: map } }, ...extra, ...nav, ...(COLLIDE ? { collision: { actors: true, preset: COLLIDE } } : {}) } as never });
   const W = ctx.world, P = ctx.player, E = ctx.enemies, R: StuckReport = { map, seed, species, playerStuck: 0, playerPinned: 0, playerTrapped: 0, enemyStuck: 0, holding: 0, samples: 0, notes: [], hash: '', trapped: [] };
   const WIN = 300; // ticks (5 s)
   let pAnchor: [number, number, number] | null = null, pTrying = 0, pPath = 0, pLx = P.x, pLz = P.z;
@@ -222,7 +227,7 @@ if (process.argv[1]?.endsWith('stuckwatch.ts')) {
     traps.push(...r.trapped);
   }
   console.log(`\nplayer stuck episodes ${ps} (pinned ${pp}: walked under 2 m in the 5 s; the rest walked back and forth; TRAPPED ${pt}: no way out, a movement failure); enemy stuck episodes ${es} over ${samples} enemy-seconds with a route; wide holding samples ${hold}`);
-  const setting = { physics: physics ? 'rapier' : 'tiles', nav: NAV_ENGINE, maps: which, seeds: N, seconds: secs, first };
+  const setting = { physics: physics ? 'rapier' : 'tiles', nav: NAV_ENGINE, maps: which, seeds: N, seconds: secs, first, ...(COLLIDE ? { collide: COLLIDE } : {}) };
   if (savePath) { (await import('node:fs')).writeFileSync(savePath, JSON.stringify({ setting, trapped: traps }, null, 1) + '\n'); console.log(`saved ${traps.length} TRAPPED episodes to ${savePath}`); }
   if (comparePath) {
     const base = JSON.parse((await import('node:fs')).readFileSync(comparePath, 'utf8')) as { setting: typeof setting; trapped: TrapRec[] };

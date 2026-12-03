@@ -73,6 +73,10 @@ const navEngine = meshMap || params.get('nav') === 'navmesh' ? 'navmesh' : 'flow
 /** ?render=three: the three.js scene draws the frame (task I2a, docs/RENDER3D.md; the flag stays off until X1a). Its
  *  side file is fetched once at boot, and only then; the page's renderer keeps the camera, projections and HUD hooks */
 const renderEngine = meshMap || params.get('render') === 'three' ? 'three' : 'tiles';
+// Pokémon collision (task PC, a gameplay experiment): `?collide=mass` or `?collide=shove` turns it on with that variant
+// (it works on the 3D stack only: `?mesh=range`)
+const collideParam = params.get('collide');
+const collideOverride = collideParam === 'mass' || collideParam === 'shove' ? { collision: { actors: true, preset: collideParam } } : {};
 let three: ThreeView | null = null;
 /** the scene's map for a run (bootThree): the station message reads its plates (G1b) */
 let threeWorld: ((c: SimContext) => ThreeWorld) | null = null;
@@ -347,7 +351,7 @@ function startRun(mode: Mode, species: string, seed: number) {
   const wg = range && !named ? { ...worldgenOverrides(world, loc), arena: 'range' } : worldgenOverrides(world, loc);
   dropRun(ctx); ctx = null;
   try {
-    ctx = createRun({ seed, species, mode, ruleOverrides: { combat: { mode: (params.get('combat') as typeof settings.combat) ?? settings.combat }, worldgen: wg, physics: { engine: physicsEngine }, nav: { engine: navEngine }, ...(meshMap ? { world: { source: 'mesh', map: meshMap } } : {}) } as never, targets: range ? (named ? HABITAT_TARGETS : RANGE_TARGETS) : undefined, balance: balanceFile.parsed.set });
+    ctx = createRun({ seed, species, mode, ruleOverrides: { combat: { mode: (params.get('combat') as typeof settings.combat) ?? settings.combat }, worldgen: wg, physics: { engine: physicsEngine }, nav: { engine: navEngine }, ...collideOverride, ...(meshMap ? { world: { source: 'mesh', map: meshMap } } : {}) } as never, targets: range ? (named ? HABITAT_TARGETS : RANGE_TARGETS) : undefined, balance: balanceFile.parsed.set });
     // a rule the file could not read is named on screen when the match starts, not only in the console
     if (balanceFile.parsed.problems.length) ui.banner('Balance rules: a problem', balanceSummary(balanceFile.parsed), 5);
   } catch (e) {
