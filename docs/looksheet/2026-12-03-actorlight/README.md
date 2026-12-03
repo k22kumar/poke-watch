@@ -45,14 +45,17 @@ Build: `feat/ea2a-actor-light` (marks measured on f15b402's code with the tools 
 of `main` 1711450; Apple M3 Max, Chrome's new headless mode on the real GPU (WebGPU), 1280 × 720 with the HUD. Frames:
 `node tools/range3d.mjs <build>/index.html <frames> actorlight [holdout]`; marks and sheets: `npx tsx
 scripts/actorsheet.ts <frames> <main frames> docs/looksheet/2026-12-03-actorlight [--holdout]` (numbers in
-`results.json`, `results-holdout.json`). The frames themselves are not committed (about 70 MB); the sheets are.
+`results.json`, `results-holdout.json`; the GPU runs in `perf-runs.jsonl`, one JSON line per run by
+`node tools/s2perf.mjs <build>/index.html '[mesh=range&]backend=webgl&res=1920x1080[&actorlight=<preset>]' 8 3`; the
+checks' output in `three-signal-<preset>.txt` and `vischeck-<preset>.txt`). The frames themselves are not committed
+(about 70 MB); the sheets are.
 
 | Mark | Result |
 |---|---|
 | 1. Switch off is today's frame | **pass**: at all 20 pose and species pairs (tuning and hold-out), the frames with no parameter equal `main`'s pixel for pixel, and `today` equals no parameter |
 | 2. In sun, drawn colours | **pass**: every preset's card median difference against today is 0, 0, 0 (all four species) |
 | 3. In shade, darkens as the preset says | **pass** for the cards fully in shade: Tynamo `shade` 0.751 (want 0.75), `world` 0.354 (0.35); Charmander `shade` 0.703 (0.75), `world` 0.303 (0.35). Hariyama (2.6 m: 0.926, 0.812) and Eternatus (4.0 m: 1.00) stand mostly above the 1 m shade strip: information only |
-| 4. Readability | **pass** for `shade`: the camouflage lint in sun and full shade on `meadow` and `basin` (`tests/actorlight.test.ts`); `three-signal` with `actorlight=shade` all ok on both backends; `vischeck` with `actorlight=shade` all ok. **`world` fails** the lint in full shade (Snorlax on a station plate 53.5 %, line 50 %; `basin` Geodude on cliff and rock sides 50.8 %): shown, not offered as recommended (ROADMAP F208) |
+| 4. Readability | **pass** for `shade`, the recommended preset. The camouflage lint with the lit sprite colours, in sun and in full shade, on `meadow` and `basin`, for the range's targets and featured heroes and for the brief's Tynamo, Hariyama and Eternatus (`tests/actorlight.test.ts`). `three-signal` 32 of 32 ok and `vischeck` 7 of 7 ok for each of `cast`, `shade` and `world` (`three-signal-<preset>.txt`, `vischeck-<preset>.txt`). **`world` fails** the lint in full shade for the range's roster (Snorlax on a station plate 53.5 %, line 50 %; `basin`: Geodude on cliff and rock sides 50.8 %), so it is shown and marked, not offered as recommended (ROADMAP F208). For Tynamo, Hariyama and Eternatus every preset passes; the worst is `world`, Tynamo on the `basin` floor in shade, 46.6 % |
 | 5. Frame cost | **pass**: GPU p95 by `tools/s2perf.mjs`, WebGL 2, 1920 × 1080, 240 actors, below |
 
 | GPU ms (p50 / p95) | today | cast | shade | world |

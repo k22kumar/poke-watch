@@ -903,7 +903,8 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
 - **F208. Readability caps how dark a Pokémon may go in shade** [the owner, after play; `/design`]: the roster
   camouflage lint, with the lit sprite colours against the world in full shade, passes up to `shade` 0.25 on `meadow`
   and `basin`; at 0.30 Snorlax on a shaded station plate is 53.5 % camouflaged (line 50 %), and `basin` adds Geodude on
-  cliff and rock sides (50.8 %). The `world` preset (0.65, the ground's own share) fails it. Going darker needs an aid
+  cliff and rock sides (50.8 %). The `world` preset (0.65, the ground's own share) fails it. The brief's Tynamo, Hariyama
+  and Eternatus pass under every preset (worst: `world`, Tynamo on the `basin` floor in shade, 46.6 %). Going darker needs an aid
   (a floor on the card's brightness, the outline treatments of docs/ENVIRONMENT_ART.md 5.3, or a review of the lint's
   line in shade).
 - **F209. Ground decals draw over the front of a card's lowest rows** [I2b's decals; small]: the oval (today) and the

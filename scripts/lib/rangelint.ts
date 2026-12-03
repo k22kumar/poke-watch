@@ -211,10 +211,11 @@ function spritePixels(id: string, n = 4000): V3[] {
   return out;
 }
 
-/** `o` (EA2a, rules/actorlight.ts): the sprite's light over the actor light (`light`, per channel) and the world's
- *  light (`L`, e.g. the sun removed for full shade); without it, today's lint */
-export function camouflage(C: RangeLintCtx, o: { light?: V3; L?: LightUniforms } = {}) {
-  const species = [...new Set([...RANGE_TARGETS.targets.map((t) => t.species), ...FEATURED])];
+/** `o` (EA2a, rules/actorlight.ts): the sprite's light over the actor light (`light`, per channel), the world's light
+ *  (`L`, e.g. the sun removed for full shade) and the species (default: the range's targets and the featured heroes);
+ *  without it, today's lint */
+export function camouflage(C: RangeLintCtx, o: { light?: V3; L?: LightUniforms; species?: string[] } = {}) {
+  const species = o.species ?? [...new Set([...RANGE_TARGETS.targets.map((t) => t.species), ...FEATURED])];
   // what a body stands before on the range: the walked tops, the blocking and prop sides, tall grass, the plates
   const roles: { role: StyleRole; face: 'top' | 'side' }[] = [
     ...(['ground', 'path', 'floor', 'soil', 'endgrain', 'plate'] as StyleRole[]).map((role) => ({ role, face: 'top' as const })),

@@ -1,0 +1,32 @@
+ok   WebGPU                             plain      signal near 255,102,32 far 255,102,32   world near 255,102,32 far 234,177,150
+ok                                      plain      9 signal kinds
+ok                                      plain      silhouette behind a wall: 3600 pixels
+ok                                      plain      silhouette behind a prop: 0 pixels
+ok   WebGPU                             grade      signal near 255,102,32 far 255,102,32   world near 160,137,123 far 179,171,167
+ok                                      grade      9 signal kinds
+ok                                      grade      silhouette behind a wall: 3600 pixels (plain 3600)
+ok   WebGPU                             night fog  signal near 255,102,32 far 255,102,32   world near 238,106,48 far 188,98,71
+ok                                      night fog  9 signal kinds
+ok                                      night fog  silhouette behind a wall: 3600 pixels (plain 3600)
+ok   WebGPU                             bloom      signal near 255,102,32 far 255,102,32   world near 255,102,33 far 234,177,151
+ok                                      bloom      9 signal kinds
+ok                                      bloom      silhouette behind a wall: 3600 pixels (plain 3600)
+ok   WebGPU                             all        signal near 255,102,32 far 255,102,32   world near 255,16,0 far 255,29,0
+ok                                      all        9 signal kinds
+ok                                      all        silhouette behind a wall: 3600 pixels (plain 3600)
+ok   WebGL 2 (WebGPURenderer fallback)  plain      signal near 255,102,32 far 255,102,32   world near 255,102,32 far 234,177,150
+ok                                      plain      9 signal kinds
+ok                                      plain      silhouette behind a wall: 3600 pixels
+ok                                      plain      silhouette behind a prop: 0 pixels
+ok   WebGL 2 (WebGPURenderer fallback)  grade      signal near 255,102,32 far 255,102,32   world near 160,137,123 far 179,171,167
+ok                                      grade      9 signal kinds
+ok                                      grade      silhouette behind a wall: 3600 pixels (plain 3600)
+ok   WebGL 2 (WebGPURenderer fallback)  night fog  signal near 255,102,32 far 255,102,32   world near 238,106,48 far 188,98,71
+ok                                      night fog  9 signal kinds
+ok                                      night fog  silhouette behind a wall: 3600 pixels (plain 3600)
+ok   WebGL 2 (WebGPURenderer fallback)  bloom      signal near 255,102,32 far 255,102,32   world near 255,102,33 far 234,177,151
+ok                                      bloom      9 signal kinds
+ok                                      bloom      silhouette behind a wall: 3600 pixels (plain 3600)
+ok   WebGL 2 (WebGPURenderer fallback)  all        signal near 255,102,32 far 255,102,32   world near 255,16,0 far 255,29,0
+ok                                      all        9 signal kinds
+ok                                      all        silhouette behind a wall: 3600 pixels (plain 3600)

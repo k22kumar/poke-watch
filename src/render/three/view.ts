@@ -99,6 +99,8 @@ export const createThreeView: CreateThreeView = async (host) => {
   // S2's bias left acne on level ground under a low sun; 0.08 m of normal bias clears it down to about 15° of sun
   // elevation, and whole-tile stripes remain below that (ROADMAP F110)
   sun.shadow.radius = 2; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.08;
+  // EA2a: the treatment's softness (every shadow: one shadow map), today's 2 in every preset
+  if (AL) sun.shadow.radius = AL.softness;
   Object.assign(sun.shadow.camera, { left: -SHADOW_EXTENT, right: SHADOW_EXTENT, top: SHADOW_EXTENT, bottom: -SHADOW_EXTENT, near: 1, far: 200 });
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun, sun.target);

@@ -733,14 +733,15 @@ F190). Behind its own switch: `?actorlight=<preset>`. Without it, or with `today
 is today's (the sheet's mark 1). The sprite art is never changed: pixels, outline, colours, resolution and nearest
 filtering stay as drawn.
 
-- **The data:** `src/rules/actorlight.ts`: one record per treatment (`cast`, `castStrength`, `blob`, `shade`, `ambient`,
+- **The data:** `src/rules/actorlight.ts`: one record per treatment (`cast`, `castStrength`, `softness`, `blob`, `shade`, `ambient`,
   `contact`, `contactSize`) and the presets `today` (the control), `cast`, `shade` (recommended, provisional) and
-  `world`. The parameters `alshade`, `alambient`, `alcontact`, `alcast` (cast strength), `alcsize` (contact size) and
+  `world`. The parameters `alshade`, `alambient`, `alcontact`, `alcast` (cast strength), `alsoft` (softness), `alcsize` (contact size) and
   `alblob=keep|outside` move one value of the picked preset for a comparison.
 - **The cast shadow:** the card material (`render/three/billboard.ts litCreatureMaterial`) casts from a second position
   node (`castShadowPositionNode`): the card upright, facing the sun, same anchor and size, no camera stretch or lean, so
   the shadow keeps its shape when the camera turns. Only opaque texels cast (`maskShadowNode`); under strength 1 an
-  ordered dither in the shadow map thins it. Softness is the world's own shadow filter: one shadow map serves both.
+  ordered dither in the shadow map thins it. `softness` is the sun shadow's filter radius: one shadow map serves the
+  world and the cards, so it softens every shadow while the switch is on (every preset keeps today's 2).
 - **Today's oval** stays only where the shadow map does not reach: farther than `ACTOR_LIGHT.shadowReach` (38 m) from the
   player (the sun's box is ±40 m about the player), or with `?shadow=0` (`render/world3d/actorlists.ts blobsFiltered`).
 - **Light in shade:** the card's lighting model reads the sun's direct light, shadow map applied, through the lights
@@ -752,8 +753,8 @@ filtering stay as drawn.
 - **The contact darkening:** a soft disc (squared falloff, `contactSize` of the card's width) under each card the oval no
   longer marks, fading with the card (`render/three/actorlight.ts`, `render/world3d/actorlists.ts contactList`).
 - **Readability:** the roster camouflage lint takes the lit sprite colours and the world's light
-  (`scripts/lib/rangelint.ts camouflage(C, { light, L })`). `tests/actorlight.test.ts` gates the recommended preset in
-  sun and in full shade on `meadow` and `basin`. In full shade the lint passes up to `shade` 0.25 on both bindings; at
+  (`scripts/lib/rangelint.ts camouflage(C, { light, L, species })`). `tests/actorlight.test.ts` gates the recommended
+  preset in sun and in full shade on `meadow` and `basin`, for the range's roster and for Tynamo, Hariyama and Eternatus. In full shade the lint passes up to `shade` 0.25 on both bindings; at
   0.30 Snorlax on a shaded station plate is 53.5 % camouflaged (line 50 %), so `world` (0.65, the ground's own shade
   share) is offered for comparison only.
 - **The sheet:** docs/looksheet/2026-12-03-actorlight (pass marks before capture; `tools/range3d.mjs … actorlight`,
@@ -775,7 +776,7 @@ With `?mesh=range` (G1b): `chamfer=<m>`, `irr=<0..1>`, `strokes=<per m²>` (the 
 With `?mesh=range` (G1c): `art=<binding>`, `shapes=<block|concept>`, `look=concept` (a preset), `wopacity=<0..1>` (the
 liquids' opacity), `worn=0` (no worn ground), `canopyshadow=0` ("The range's concept look" above).
 Pokémon in the world's light (EA2a): `actorlight=today|cast|shade|world`, and `alshade`, `alambient`, `alcontact`,
-`alcast`, `alcsize`, `alblob=keep|outside` ("Pokémon in the world's light" above).
+`alcast`, `alsoft`, `alcsize`, `alblob=keep|outside` ("Pokémon in the world's light" above).
 `window.pokewatchThree` has `report()` (its `mesh` field: the map's source, the builders' triangles, the layers), `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.
 
 ## Measuring
@@ -1074,9 +1075,13 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
 40. **(EA2a) The shade sample moves toward the sun by the card's half-width plus 0.15 m** so a card never reads its own
     cast. Alternative: a depth bias on the shadow lookup (cannot tell the card's own cast from a wall's). Criterion: no
     self-shadow on any sheet frame in sun (mark 2: median difference 0). The cost is F207.
-41. **(EA2a) Shadow strength is an ordered dither of the casting texels; softness is the world's shadow filter.** One
-    shadow map serves the world and the cards; coloured, transmitted shadows (three's `castShadowNode`) would add a
-    colour target that every receiver samples. Gate: `actorLightOf` clamps it (`tests/actorlight.test.ts`).
+41. **(EA2a) Shadow strength is an ordered dither of the casting texels; softness is one value for every shadow.** One
+    shadow map serves the world and the cards, so the treatment's `softness` sets the sun shadow's filter radius
+    (`sun.shadow.radius`, texels) for the whole scene while the switch is on; every preset keeps today's 2, so the
+    sheet's frames are unchanged by it, and `alsoft` moves it for a comparison (0 to 8). Alternatives: a softer shadow
+    for Pokémon alone (a second shadow map or coloured, transmitted shadows through three's `castShadowNode`, a colour
+    target every receiver samples: frame time). Criterion: mark 1 and mark 2 hold with the presets as shipped; the
+    override is clamped. Gate: `tests/actorlight.test.ts` (the clamps, and the view applies it only with the switch on).
 42. **(EA2a) The oval stays beyond 38 m** (`ACTOR_LIGHT.shadowReach`): a sphere of 40 m about the player fits the sun's
     ±40 m box; 2 m kept for the largest oval. Gate: `tests/actorlight.test.ts` (the reach under the box, read from
     `view.ts`).

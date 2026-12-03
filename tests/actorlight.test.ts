@@ -28,6 +28,11 @@ test('actor light: a preset with its overrides, each clamped', () => {
   const b = actorLightOf(P('actorlight=shade&alshade=0.2&alambient=2&alcontact=-1&alcast=0.5&alcsize=0&alblob=keep'))!;
   assert.deepEqual([b.shade, b.ambient, b.contact, b.castStrength, b.contactSize, b.blob], [0.2, 1, 0, 0.5, 0.05, 'keep']);
   assert.equal(actorLightOf(P('actorlight=world&alshade=x'))!.shade, ACTOR_LIGHT_PRESETS.world.shade, 'a bad number is ignored');
+  // softness: the sun shadow's filter radius in texels, 0 to ACTOR_LIGHT.maxSoftness
+  assert.equal(actorLightOf(P('actorlight=cast&alsoft=3.5'))!.softness, 3.5);
+  assert.equal(actorLightOf(P('actorlight=cast&alsoft=99'))!.softness, ACTOR_LIGHT.maxSoftness);
+  assert.equal(actorLightOf(P('actorlight=cast&alsoft=-1'))!.softness, 0);
+  assert.ok(/if \(AL\) sun\.shadow\.radius = AL\.softness;/.test(readFileSync('src/render/three/view.ts', 'utf8')), 'the view applies it, only with the switch on');
   assert.ok(ACTOR_LIGHT.recommended in ACTOR_LIGHT_PRESETS && ACTOR_LIGHT.recommended !== 'today');
 });
 
@@ -76,19 +81,27 @@ test('actor light: one contact disc per card inside the reach, sized by the card
   const l = { data: new Float32Array([...card(0, 32, 1, 0), ...card(100, 32, 1, 0), ...card(1, 16, 2, 0.25)]), count: 3 };
   const o = contactList(ACTOR_LIGHT_PRESETS.shade, true, 0, 0, [l], { data: new Float32Array(0), count: 0 });
   assert.equal(o.count, 2, 'the far card keeps its oval and takes no disc');
-  // 32 texels at 16 per metre: a 2 m card, radius 2 × 0.4
-  assert.deepEqual([...o.data.subarray(0, 5)].map((x) => +x.toFixed(4)), [0, 2.02, 0, 0.8, 1]);
-  assert.deepEqual([...o.data.subarray(8, 13)].map((x) => +x.toFixed(4)), [1, 2.02, 0, 0.8, 0.75]);
+  // 32 texels at 16 per metre: a 2 m card, its radius the preset's share of that width (a feel value, read from the data)
+  const r = +(2 * ACTOR_LIGHT_PRESETS.shade.contactSize).toFixed(4);
+  assert.deepEqual([...o.data.subarray(0, 5)].map((x) => +x.toFixed(4)), [0, 2.02, 0, r, 1]);
+  assert.deepEqual([...o.data.subarray(8, 13)].map((x) => +x.toFixed(4)), [1, 2.02, 0, r, 0.75]);
   assert.equal(contactList(ACTOR_LIGHT_PRESETS.shade, false, 0, 0, [l], { data: new Float32Array(0), count: 0 }).count, 0, 'no shadows: every oval stays, no disc');
 });
 
-test('actor light: the recommended preset leaves no range target or featured hero camouflaged, in sun or in full shade, on the range\'s binding and the concept\'s', () => {
+/** the brief's small and large Pokémon beyond the range's roster: Tynamo (Tiny), Hariyama (Extra Large, 2.6 m),
+ *  Eternatus (Extra Large, 4.0 m, the largest drawn); Charmander is a featured hero */
+const BRIEF_SPECIES = ['tynamo', 'hariyama', 'eternatus'];
+
+test('actor light: the recommended preset leaves no range target, featured hero or the brief\'s small and large Pokémon camouflaged, in sun or in full shade, on the range\'s binding and the concept\'s', () => {
   for (const [name, C] of [['meadow', rangeLintCtx()], ['basin (d-concept)', CONCEPT_VARIANTS['d-concept']()]] as const) {
     const A = ACTOR_LIGHT_PRESETS[ACTOR_LIGHT.recommended], t = shadeTint(C.L.ambOpen, A.ambient);
-    const sun = camouflage(C, { light: cardLight(A, t, 1) });
-    assert.deepEqual(sun.rows.filter((x) => !x.pass), [], `${name}: in sun`);
-    const shade = camouflage(C, { light: cardLight(A, t, 0), L: { ...C.L, sun: [0, 0, 0] } });
-    assert.ok(shade.rows.length >= shade.species.length * 10);
-    assert.deepEqual(shade.rows.filter((x) => !x.pass), [], `${name}: in full shade, against the world in shade`);
+    for (const species of [undefined, BRIEF_SPECIES]) {
+      const sun = camouflage(C, { light: cardLight(A, t, 1), species });
+      assert.deepEqual(sun.rows.filter((x) => !x.pass), [], `${name}: in sun`);
+      const shade = camouflage(C, { light: cardLight(A, t, 0), L: { ...C.L, sun: [0, 0, 0] }, species });
+      assert.ok(shade.rows.length >= shade.species.length * 10);
+      if (species) assert.deepEqual(shade.species, species, 'the brief\'s species are linted');
+      assert.deepEqual(shade.rows.filter((x) => !x.pass), [], `${name}: in full shade, against the world in shade`);
+    }
   }
 });
