@@ -97,7 +97,8 @@ The record docs/SHAPES.md decides, each with alternatives, measurements and the 
 - docs/LOCOMOTION.md "Resolvers", "Capabilities"; docs/SIZING.md; docs/CAMERA.md; docs/RENDER3D.md "Tight places";
   docs/VISIBILITY.md.
 - docs/tasks/PC.md and the PC branch.
-- docs/ENVIRONMENT_ART.md parts 6.5, 6.6 and 7 (what the pool basin needs from the shapes).
+- docs/POOL_BASIN.md (the joint plan with the environment art: who owns what, the milestones) and
+  docs/ENVIRONMENT_ART.md parts 6.5, 6.6 and 7 (what the pool basin needs from the shapes).
 - `src/world/model.ts`, `src/world/ir.ts`, `src/world/hash.ts`, `src/world/gen/`, `src/physics/world.ts`,
   `src/physics/controller.ts`, `src/nav/build.ts`, `src/nav/world.ts`, `src/render/rig3d.ts`.
 
