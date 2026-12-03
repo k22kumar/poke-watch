@@ -308,8 +308,8 @@ So every effect keeps today's look and timing (ROADMAP F106, closed):
 - **Creature cards** from the page's lists (enemies with their status tints, hurt and spawn fades, the fainting clip,
   the player with its fades, blink and stair offset): `render/three/billboard.ts CardBatch.fill`.
 - **Ground decals** (blob shadows, rings, zones, surface states, the own-Pokémon ring and pip; S2 decision 4's blob
-  decals, F44 closed) in the world scene; **the decals the page draws over everything** (telegraphs, the aim marker, the
-  guard ring) in the signal scene, composited after grading (today's rule until I2c gives each signal kind its own).
+  decals, F44 closed) in the world scene; **the decals the page draws over everything** (telegraphs, the aim marker until AR
+  removed it, the guard ring) in the signal scene, composited after grading (today's rule until I2c gives each signal kind its own).
 - **Pixel effects** (projectiles, bodies, particles, from the page's code-painted atlas), **halos** and **ribbons**
   (beams, chains): TSL transcriptions of the page shaders (`render/three/effects.ts`).
 - **The x-ray** (the player's pixels hidden behind the world, today's colours) leaves out the rows under its feet: the
@@ -554,7 +554,6 @@ environment cue, listed in `ENV_CUES` with the reserved traits it uses.
 | `own-marker` | own | ring + facing pip | you (the pip) | solid | none | always | a cyan ring and pip, world scene |
 | `own-silhouette` | own | silhouette | none (its shape) | checker | none | silhouette | the x-ray, world scene, `GreaterDepth` |
 | `own-coat` | own | ring | flame, drop, flake, bolt (per coat) | dots | none | always | a ring by colour per coat |
-| `aim` | own | reticle | cross; blocked: blocked, dashed | solid | none | always | white, red when blocked |
 | `guard` | own | ring | shield; deflect: spark, larger, solid | stripe | none | always | bright white, cyan while bracing |
 | `own-telegraph` | own | area | burst | dots | none | always | yellow |
 | `own-feedback` | own | text | none (its sign) | | none | always | red "−N", green "+N" |
@@ -564,6 +563,14 @@ environment cue, listed in `ENV_CUES` with the reserved traits it uses.
 | `damage` | hostile | text | none (its text) | | none | world | colour only (crit, super, resisted) |
 | `objective` | neutral | area | hex | solid; offered: dashed | offered: slow | always | yellow, pulsing |
 | `hazard-warning` | neutral | area | wave | stripe | beat | always | the tide's blue pulse |
+
+**No aim preview** (task AR; owner, 2026-12-02: "I expect aiming to behave like a conventional third-person
+shooter. Remove the ground targeting indicator"). I2c's `aim` kind is gone from the registry: a reticle at the aim
+point, red and crossed where cover stops the shot, with three dots along the shot's line; for a primary that is not a
+direct shot, a ring at the crosshair's ground point and three dots toward it. The 3D view packs nothing for the aim
+(`tests/signalfill.test.ts`). The crosshair alone shows the shot: clear, blocked, or past the shot's reach (dimmed)
+(`ReticleState`, `src/ui/reticle.ts`). The `reticle` shape and the `cross` and `blocked` icons keep their ids with no
+kind. The tile view keeps its ground reticle until X1b (F176).
 
 The sides carry two non-colour traits each (`TEAM_TRAITS`): own a smooth edge and a solid stroke, hostile a notched
 edge and a dashed stroke, neutral a smooth edge and a doubled stroke. The damage numbers' variants are text: crit

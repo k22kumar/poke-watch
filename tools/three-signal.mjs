@@ -22,7 +22,7 @@ const [file] = argv;
 const REF = [255, 102, 31], TOL = 2, STROKE_TOL = 6;
 // the standard preset's main colours (src/rules/teamcolours.ts PRESETS.standard, NEUTRAL)
 const SIDE = { own: [0x8c, 0xf2, 0xff], hostile: [0xff, 0x38, 0x38], neutral: [0xff, 0xd2, 0x3a] };
-const KIND_SIDE = { 'own-marker': 'own', 'own-coat': 'own', aim: 'own', guard: 'own', 'own-telegraph': 'own', telegraph: 'hostile', incoming: 'hostile', raider: 'hostile', objective: 'neutral', 'hazard-warning': 'neutral' };
+const KIND_SIDE = { 'own-marker': 'own', 'own-coat': 'own', guard: 'own', 'own-telegraph': 'own', telegraph: 'hostile', incoming: 'hostile', raider: 'hostile', objective: 'neutral', 'hazard-warning': 'neutral' };
 const plain = {};
 const SIL_MIN = 300, SIL_MAX_PROP = 30, LIGHT = [245, 247, 255];
 const silCount = (img, at) => { let n = 0; for (let y = at[1] - 30; y < at[1] + 30; y++) for (let x = at[0] - 30; x < at[0] + 30; x++) { if (x < 0 || y < 0 || x >= img.width || y >= img.height) continue; const k = (y * img.width + x) * 4, c = [img.data[k], img.data[k + 1], img.data[k + 2]]; if ([SIDE.own, LIGHT].some((w) => c.every((v, i) => Math.abs(v - w[i]) <= 6))) n++; } return n; };

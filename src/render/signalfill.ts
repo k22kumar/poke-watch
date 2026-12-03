@@ -60,8 +60,6 @@ export interface SignalInputs {
   px: number; py: number; pz: number;
   /** the surface under a point, from the given reference height (World.height) */
   height: (x: number, z: number, ref?: number) => number;
-  /** the page's ground aim when the sim's spatial aim is off (renderer.aim) */
-  aim: { on: boolean; x: number; z: number };
   transients: readonly SignalTransient[];
   /** the dev pattern override of the sheet's variants (rules/signals.ts signalLookFrom) */
   telegraphPattern?: Pattern;
@@ -106,18 +104,8 @@ export function fillSignals(ctx: SimContext, I: SignalInputs, out: SignalList) {
     const win = P.guardT <= ctx.rules.combat.guardWindow;
     out.push('guard', win ? 'deflect' : 'brace', I.px, gy, I.pz, 1.15, { part: 4 });
   }
-  // the aim preview (always visible): where the shot stops (blocked) or lands, and three dots along its line
-  const Ai = ctx.aim;
-  if (I.aim.on && Ai.on) {
-    const bl = Ai.blocked, ex = bl ? Ai.bx : Ai.tx, ey = bl ? Ai.by : Ai.ty, ez = bl ? Ai.bz : Ai.tz;
-    if (Ai.hitKind || bl) out.push('aim', bl ? 'blocked' : 'clear', ex, ey, ez, 0.45);
-    for (const d of [1.2, 1.8, 2.4]) if (d < Ai.dist) out.push('aim', bl ? 'blocked' : 'clear', Ai.ox + Ai.ux * d, Ai.oy + Ai.uy * d, Ai.oz + Ai.uz * d, 0.1, { part: 1 });
-  } else if (I.aim.on) {
-    const ax = I.aim.x, az = I.aim.z;
-    out.push('aim', 'clear', ax, I.height(ax, az, ref), az, 0.55);
-    const dx = ax - I.px, dz = az - I.pz, L = Math.hypot(dx, dz);
-    if (L > 1.6) for (const d of [1.3, 1.9, 2.5]) { const x = I.px + (dx / L) * d, z = I.pz + (dz / L) * d; out.push('aim', 'clear', x, I.height(x, z, ref), z, 0.1, { part: 1 }); }
-  }
+  // no aim preview (AR; owner 2026-12-02: "I expect aiming to behave like a conventional third-person shooter"): the
+  // crosshair alone carries the shot's feedback (clear, blocked, far: ui/reticle.ts)
   // zones that warn: an own meteor's landing, a hostile slam
   const Z = ctx.zones;
   for (let i = 0; i < Z.hi; i++) {
