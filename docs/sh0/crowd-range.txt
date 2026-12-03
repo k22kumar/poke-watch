@@ -1,0 +1,15 @@
+ticks sampled at ~500 enemies: 42443, physics rapier, nav navmesh
+p50 1.039 ms  p95 1.369 ms  p99 1.653 ms  max 11.628 ms
+min of 3: p50 0.999 ms  p95 1.243 ms  p99 1.501 ms  max 2.777 ms
+physics (Rapier queries) per tick: mean 0.427 ms (39.7 % of the mean tick)  p50 0.415  p95 0.587  p99 0.878 ms; on the ticks at or above the tick p95: 45.0 % of their time
+resolver (controller move, JS and Rapier) per partner move: 42440 calls, mean 22.1 µs  p50 18.7  p95 43.9  p99 90.0 µs
+resolver per summed-shove move: 11292 calls, mean 21.1 µs  p50 17.5  p95 37.2  p99 60.2 µs
+resolver per tick: mean 0.028 ms (2.6 % of the mean tick)  p95 0.056 ms; on the ticks at or above the tick p95: 2.9 % of their time; the tick less physics: mean 0.649 ms, p95 0.798 ms
+navigation (navmesh) per tick: mean 0.083 ms (7.7 % of the mean tick)  p50 0.075  p95 0.143  p99 0.223  max 2.232 ms; on the ticks at or above the tick p95: 7.1 % of their time
+navmesh builds at map entry: totodile seed 1 354 ms, cyndaquil seed 2 315 ms, bulbasaur seed 3 319 ms
+enemy moves on the 3D stack per tick: mean 0.272 ms (25.3 % of the mean tick)  p50 0.231  p95 0.549  p99 0.777 ms
+  totodile: drops 35/35/36 links (gen 13.7+7.8+5.9 ms; checks 1769, refused 744); taken 218, landed 216, off the mesh 936, rejoined 1119, put back 11, link timeouts 0; rays 404756, sweeps 15446
+  cyndaquil: drops 35/35/36 links (gen 3.9+3.6+3.4 ms; checks 1769, refused 744); taken 135, landed 135, off the mesh 3361, rejoined 3239, put back 3, link timeouts 0; rays 378579, sweeps 63129
+  bulbasaur: drops 35/35/36 links (gen 4.7+4.3+3.9 ms; checks 1769, refused 744); taken 50, landed 50, off the mesh 5033, rejoined 4666, put back 39, link timeouts 0; rays 253154, sweeps 111875
+coated enemies on average: 68
+gate (min of 3) p95 <= 2 ms: PASS   p99 <= 3 ms: PASS

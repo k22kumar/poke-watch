@@ -1,0 +1,13 @@
+rockfield: 213 colliders; tile 6.4 m; whole navmesh build (3 groups) 598 ms
+  the whole soup alone (NavSoup): median 2.13 ms, max 4.65 ms
+  the object inside a tile: collider 1 (hull) at (-59.0, -59.1)
+    move 1.5 m    physics swap median 0.22 ms, max 0.52 ms   navmesh 4 tile(s) × 3 groups: median 14.20 ms, max 23.89 ms
+    turn 30°      physics swap median 0.18 ms, max 0.28 ms   navmesh 4 tile(s) × 3 groups: median 13.55 ms, max 17.08 ms
+    reshape ×0.7  physics swap median 0.19 ms, max 0.33 ms   navmesh 4 tile(s) × 3 groups: median 12.96 ms, max 16.50 ms
+    remove        physics swap (remove: not timed)   navmesh 4 tile(s) × 3 groups: median 12.40 ms, max 13.79 ms
+  the object on a tile corner: collider 1 (hull) at (-59.0, -59.1)
+    move 1.5 m    physics swap median 0.19 ms, max 0.21 ms   navmesh 4 tile(s) × 3 groups: median 12.70 ms, max 14.16 ms
+    turn 30°      physics swap median 0.14 ms, max 0.16 ms   navmesh 4 tile(s) × 3 groups: median 12.03 ms, max 13.02 ms
+    reshape ×0.7  physics swap median 0.13 ms, max 0.17 ms   navmesh 4 tile(s) × 3 groups: median 11.88 ms, max 13.36 ms
+    remove        physics swap (remove: not timed)   navmesh 4 tile(s) × 3 groups: median 12.36 ms, max 13.28 ms
+  a box obstacle added and its tiles rebuilt: median 7.77 ms, max 8.09 ms

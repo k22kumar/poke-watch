@@ -1,0 +1,41 @@
+[
+ {
+  "id": "overview-charmander",
+  "source": "mesh",
+  "map": "rockfield",
+  "backend": "WebGPU",
+  "calls": 29,
+  "triangles": 45661,
+  "frameMs": {
+   "p50": 0.7,
+   "p95": 2,
+   "p99": 2.7
+  },
+  "gpuMs": null,
+  "world": {
+   "triangles": 36344,
+   "vertices": 87898,
+   "inputVertices": 67406,
+   "ms": {
+    "field": 7.100000023841858,
+    "parts": 16.5,
+    "normals": 25.399999976158142,
+    "bake": 71.10000002384186
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "boot": {
+   "start": 175,
+   "renderer": 178,
+   "world": 125,
+   "firstRender": 1154
+  },
+  "player": [
+   0,
+   0,
+   30
+  ],
+  "logs": []
+ }
+]

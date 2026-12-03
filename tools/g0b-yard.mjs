@@ -1,4 +1,4 @@
-// SPIKE G0b: the shape yard in the browser (?mesh=shapeyard), headed Chromium on the real GPU, as tools/range3d.mjs.
+// SPIKE G0b: the shape yard in the browser (?mesh=shapeyard), Chromium's new headless mode on the real GPU (SH0: was headed).
 // Frames each yard piece from the game camera with a small, a medium and a large Pokémon, and prints the scene report.
 // usage: node tools/g0b-yard.mjs <build dir>/index.html <out dir> [--map shapeyard] [--backend webgpu|webgl] [filter]
 import { chromium } from 'playwright';
@@ -30,7 +30,7 @@ const POSES = [
   { id: 'pool', at: [-28, 34], look: [-28, 22] },
 ];
 
-const b = await chromium.launch({ headless: false, args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ headless: true, channel: 'chromium', args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
 const rows = [];
 
 async function open(species) {

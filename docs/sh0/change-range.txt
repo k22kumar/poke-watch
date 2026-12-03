@@ -1,0 +1,13 @@
+range: 162 colliders; tile 12.8 m; whole navmesh build (3 groups) 321 ms
+  the whole soup alone (NavSoup): median 1.06 ms, max 2.46 ms
+  the object inside a tile: collider 101 (box) at (25.0, -55.8)
+    move 1.5 m    physics swap median 0.18 ms, max 0.59 ms   navmesh 2 tile(s) × 3 groups: median 10.28 ms, max 14.19 ms
+    turn 30°      physics swap median 0.16 ms, max 0.36 ms   navmesh 2 tile(s) × 3 groups: median 10.83 ms, max 12.91 ms
+    reshape ×0.7  physics swap median 0.11 ms, max 0.34 ms   navmesh 2 tile(s) × 3 groups: median 10.38 ms, max 12.65 ms
+    remove        physics swap (remove: not timed)   navmesh 2 tile(s) × 3 groups: median 9.48 ms, max 12.22 ms
+  the object on a tile corner: collider 101 (box) at (25.0, -55.8)
+    move 1.5 m    physics swap median 0.10 ms, max 0.13 ms   navmesh 2 tile(s) × 3 groups: median 9.90 ms, max 10.39 ms
+    turn 30°      physics swap median 0.15 ms, max 0.33 ms   navmesh 2 tile(s) × 3 groups: median 10.24 ms, max 14.34 ms
+    reshape ×0.7  physics swap median 0.11 ms, max 0.14 ms   navmesh 2 tile(s) × 3 groups: median 9.49 ms, max 13.27 ms
+    remove        physics swap (remove: not timed)   navmesh 2 tile(s) × 3 groups: median 10.22 ms, max 12.78 ms
+  a box obstacle added and its tiles rebuilt: median 5.36 ms, max 9.31 ms

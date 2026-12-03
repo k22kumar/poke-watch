@@ -1,0 +1,5 @@
+node tools/g0b-yard.mjs <build>/index.html <out> --map <map> --species charmander overview
+(headless, channel chromium, WebGPU, 1280x720, one Pokemon, no crowd)
+rockfield-tbox: world 31686 tris, drawn 36345, 29 calls, frame p50 0.7 p95 2.4 p99 2.9 ms, gpuMs null (no GPU timer headless)
+rockfield (hulls): world 36344 tris, drawn 45661, 29 calls, frame p50 0.7 p95 2.0 p99 2.7 ms, gpuMs null
+rockfield-box, stackyard: page error "builders: no builder for shape" (the renderer has no builder for spike shape pieces of form box or mesh; SH2 scope 7)
