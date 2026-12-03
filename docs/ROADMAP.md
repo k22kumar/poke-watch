@@ -1016,8 +1016,8 @@ appears when a map uses a shape or a liquid bed the range does not use yet.
 - **F190. The Pokémon cards ignore shade and ambient light** [EA2, after the owner's answer to docs/ENVIRONMENT_ART.md
   question 2]: `src/render/three/billboard.ts` multiplies the sprite by the key light's colour and the lamp channel only,
   so a Pokémon in a cliff's or a canopy's shadow draws as bright as in the sun, and no card casts a shadow (the blob
-  decal stands in). EA1's frames (docs/environment-art/sprites) show the scene's light, the card's own cast shadow (a
-  double-sided shadow pass and a sun-facing copy) and a contact darkening making the sprite sit in the world.
+  decal stands in). EA1's frames (docs/environment-art/sprites) show the card's own cast shadow (a double-sided
+  shadow pass and a sun-facing copy) making the sprite sit in the world; the light in shade is not shown yet.
 
 ### Found in G1c (2026-12-02)
 
