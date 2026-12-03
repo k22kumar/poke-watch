@@ -17,6 +17,8 @@ test('actor light: no parameter or an unknown preset gives the default, `shade`'
   assert.deepEqual(actorLightOf(P('')), { ...shade, preset: 'shade' });
   assert.deepEqual(actorLightOf(P('actorlight=today')), { ...shade, preset: 'shade' });
   assert.deepEqual(actorLightOf(P('actorlight=nope')), { ...shade, preset: 'shade' });
+  for (const name of ['toString', 'constructor', '__proto__', 'hasOwnProperty'])
+    assert.deepEqual(actorLightOf(P(`actorlight=${name}`)), { ...shade, preset: 'shade' }, `${name}: a name inherited from the object prototype is no preset`);
   assert.deepEqual(actorLightOf(P('mesh=range&alshade=0.2')), { ...shade, shade: 0.2, preset: 'shade' }, 'an override alone moves the default');
   assert.equal(ACTOR_LIGHT.default, 'shade', 'the owner\'s pick (2026-12-03, EA2a-P)');
 });

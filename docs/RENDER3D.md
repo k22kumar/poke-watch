@@ -1107,7 +1107,12 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
     7570199). Gate: `tests/actorlight.test.ts` (test 3 runs over the three presets).
 46. **(EA2a-P) An override with no `actorlight` moves one value of the default; a name that is no preset draws the
     default.** Alternative: ignore overrides without a preset, or draw the unlit card for an unknown name (an off path).
-    Criterion: no page draws the unlit card in the 3D world. Gate: `tests/actorlight.test.ts` (test 1).
+    A name is a preset only if it is one of the table's own keys (`Object.keys(ACTOR_LIGHT_PRESETS).includes`), not by
+    `in`, which accepts names the object prototype gives every object (`toString`, `constructor`): `in` would return a
+    treatment with no values, so the view would read an undefined shade and softness. Criterion: no page draws the
+    unlit card in the 3D world, and every name that is no preset draws the default. Gate: `tests/actorlight.test.ts`
+    (test 1: no parameter, `today`, `nope`, an override alone, and `toString`, `constructor`, `__proto__`,
+    `hasOwnProperty`).
 47. **(EA2a-P) The sheet's control frames and card mask come from a reference build** (`tools/actorsheet.ts <frames>
     <reference frames>`, the reference from before EA2a-P), since no build after it draws the unlit card. Alternative:
     the mask from this build's frames (a lit card's mask in shade takes more of its darker pixels: Charmander 32,664
