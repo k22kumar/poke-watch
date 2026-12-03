@@ -741,7 +741,8 @@ SH0 found no GPU timer headless with tools/g0b-yard.mjs; tools/s2perf.mjs turns 
 reads in Chrome's new headless mode.
 
 **Frames, looked at** (`node tools/range3d.mjs <build>/index.html <out> pose --map shapeground --at x,z --look x,z
-[--species id] --name <feature>`, headless, WebGPU; the private build of 13dbfb1): the boulder and its step from the
+[--species id] --name <feature>`, headless, WebGPU; a private build of the integration commit, 38cacb1 on the branch, before the rebase onto
+EA2a-P, so the cards are unlit; the boulder again after it, with shade, drew the same): the boulder and its step from the
 south-east (a faceted grey rock, its step touching it, a target behind); the turned cover boulder; the overhang from the
 east (the slab resting on its rock, a dummy under it); "under the overhang" with Tauros, which the pose tool sets on the
 highest surface there, so the frame shows Tauros standing on the slab's top (the walkers reach the floor under it:
