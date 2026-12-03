@@ -122,6 +122,11 @@ export const GATES: Record<string, GateDef> = {
     from: 'ROADMAP I2a', run: ['node', 'tools/three-signal.mjs', '{build}/index.html'], script: 'tools/three-signal.mjs',
     needs: ['build'], browser: 'node', est: 90, judge: 'okLines',
   },
+  'vis-3d': {
+    id: 'vis-3d', what: 'natural hiding on the 3D range: a half-hidden Snorlax draws its visible part at full opacity, its marks show (Chrome\'s new headless mode on the real GPU)',
+    from: 'ROADMAP VR; docs/tasks/VR.md scope 5', run: ['node', 'tools/vischeck.mjs', '{build}/index.html', '{run}/vis-3d', 'check'], script: 'tools/vischeck.mjs',
+    needs: ['build'], browser: 'node', est: 90, judge: 'okLines',
+  },
   'range-three': {
     id: 'range-three', what: 'the merge check on the three.js renderer (title, hero, fire, Breakthrough)',
     from: 'ROADMAP I2a; CLAUDE.md Browser checks',
@@ -172,7 +177,7 @@ export const PROFILES: Record<ProfileName, string[]> = {
   // G1a's: the generator's own gate, and the walkers, the watch and the cost on what it generates
   world: [...BASE, 'worldcheck', 'navwalk-3d', 'stuckwatch-3d', 'navhash', 'perf-sim-3d'],
   // I2a's; G1b's 3D range and its lints
-  render: [...BASE, 'three-signal', 'range-three', 'range-3d'],
+  render: [...BASE, 'three-signal', 'vis-3d', 'range-three', 'range-3d'],
   // habitat hazards and objectives (tile), and G2b's Hold
   hazards: [...BASE, 'habplay-raid', 'hazplay', 'holdplay'],
   full: [],

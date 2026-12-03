@@ -33,7 +33,8 @@ import type { ThreeCamera, ThreeFrame, ThreeSheet } from './threehost';
 import { chaseFrameFor, chaseSubject } from './chaseinput';
 import { Rig3D } from './rig3d';
 import { lawFor } from '../rules/framing';
-import { InfoGate } from './gate';
+import { Visibility, type CameraGate, type InfoGate } from './gate';
+import { VISIBILITY, type BodyPolicy } from '../rules/visibility';
 import { SignalList, damageText, faintShare, fillSignals, hitFeedbackShown, latchShare, markShown, reactionShown, type SignalTransient } from './signalfill';
 import { FEEDBACK_TONES, SIGNAL_KINDS, SIGNAL_LOOK, SIGNALS, type Pattern, type SignalKind } from '../rules/signals';
 import { teamPalettes } from '../rules/teamcolours';
@@ -205,8 +206,14 @@ export class Renderer {
   /** the 3D rig's world: the map's WorldModel (useRig3D) and its probe */
   private modelOf: ((ctx: SimContext) => WorldModel) | null = null;
   private rigWorld: RigWorld | null = null;
-  /** the information gate (render/gate.ts, CL-Q7): with the 3D rig, enemies the player's eye does not see fade out */
-  gate: InfoGate | null = null;
+  /** the body policy the 3D rig draws enemies by (rules/visibility.ts, D26; the page sets it from ?vis= before
+   *  useRig3D) */
+  visibility: BodyPolicy = VISIBILITY.body;
+  /** the 3D view's visibility shares (render/gate.ts, task VR): with the 3D rig, `marks` hides an enemy's marks and
+   *  `body(i)` its body; under the `eye` policy (CL-Q7's anti-peek gate) enemies the player's eye does not see fade out */
+  vis: Visibility | null = null;
+  /** the marks' gate (the tools read its shares and times); null without the 3D rig */
+  get gate(): InfoGate | CameraGate | null { return this.vis?.marks ?? null; }
   /** FOV offset in degrees (player setting, -10..+12) */
   fovOffset = 0;
   private lastStageKey: object | null = null;
@@ -241,7 +248,7 @@ export class Renderer {
   useRig3D(modelOf: (ctx: SimContext) => WorldModel) {
     const old = this.rig, r = new Rig3D();
     r.yaw = old.yaw; r.userPitch = old.userPitch;
-    this.rig = r; this.modelOf = modelOf; this.rigWorld = null; this.gate = new InfoGate();
+    this.rig = r; this.modelOf = modelOf; this.rigWorld = null; this.vis = new Visibility(this.visibility);
   }
   /** the instance lists this frame's render() filled for the three.js scene (render/threehost.ts ThreeFrame); null until
    *  the scene is on (present false) */
@@ -920,7 +927,7 @@ export class Renderer {
         if (w <= 0.05) return false;
         const cx = (M[0] * x + M[4] * y + M[8] * z + M[12]) / w, cy = (M[1] * x + M[5] * y + M[9] * z + M[13]) / w;
         return cx > -1.25 && cx < 1.25 && cy > -1.35 && cy < 1.35;
-      });
+      }, this.eye);
       // the DOM marks on enemies follow their enemy's share while it lives, then keep the last one (I2c)
       for (const n of this.nums) latchShare(n, E.alive, this.gate.vis);
     }
@@ -1027,8 +1034,9 @@ export class Renderer {
       if (E.frozen[i] > 0) tint = [0.62, 0.9, 1.45];
       else if (E.coat[i]) { const ct = COAT_TINT[E.coat[i]]; const k = E.coatDeep[i] === 2 ? 1 : 0.6; tint = [tint[0] * (1 + (ct[0] - 1) * k), tint[1] * (1 + (ct[1] - 1) * k), tint[2] * (1 + (ct[2] - 1) * k)]; }
       if (E.blind[i] > 0) tint = [tint[0] * 0.8, tint[1] * 0.8, tint[2] * 0.85];
-      // the information gate (3D view): an enemy the player's eye does not see dissolves away (render/gate.ts)
-      const seen = this.gate ? this.gate.vis[i] : 1;
+      // the body's share (3D view, render/gate.ts): under the `eye` policy an enemy the player's eye does not see
+      // dissolves away; under natural hiding (`camera`) it is whole, and the depth buffer hides what the world covers
+      const seen = this.vis ? this.vis.body(i) : 1;
       if (seen <= 0) continue;
       const spawnFade = Math.max(E.spawnT[i] < 0.25 ? 1 - E.spawnT[i] / 0.25 : 0, 1 - seen);
       let flash = E.flash[i] > 0 ? 0.85 : 0;
@@ -1224,7 +1232,7 @@ export class Renderer {
       const dx = x - this.eye[0], dz = z - this.eye[2];
       if (dx * dx + dz * dz > 90 * 90) continue;
       ref = W.over ? E.y[i] - E.hover[i] : undefined;
-      const seen = this.gate ? this.gate.vis[i] : 1;
+      const seen = this.vis ? this.vis.body(i) : 1;
       if (seen <= 0) continue;
       put(D, x, z, E.radius[i] * 1.25, [0, 0, 0], seen, 0);
       if (hideO) continue;

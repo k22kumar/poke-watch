@@ -44,6 +44,7 @@ import type { Rig3D } from './render/rig3d';
 import { CHASE_CONFIG, RETICLE_Y, cameraPreset } from './render/camera';
 import { loadSettings, SETTINGS_DEFAULT, signalsPulse } from './ui/settings';
 import { signalLookFrom } from './rules/signals';
+import { bodyPolicyFrom } from './rules/visibility';
 import { teamPalettes, toHex } from './rules/teamcolours';
 import { cries } from './assets/cries';
 import { artLoader } from './assets/loader';
@@ -657,6 +658,8 @@ async function boot() {
     renderer.present = false;
     // the game's camera (task I2b, render/rig3d.ts; docs/CAMERA.md "The game's camera") frames the three.js scene; the
     // tile renderer keeps its ChaseRig
+    // what the 3D view hides (task VR, D26): natural hiding by default, ?vis=eye for the anti-peek gate
+    renderer.visibility = bodyPolicyFrom(params);
     renderer.useRig3D((c) => world(c).model);
     if (camlab) {
       lab = new CamLab({

@@ -9,7 +9,8 @@
 // most one reserved trait (ENV_CUES below, the lint's "no imitation").
 //
 // Presentation only: the sim never reads this file, and nothing here changes what the player's Pokémon can see. The
-// occlusion rule says how a renderer obeys the information gate (render/gate.ts, CL-Q7); it never widens it.
+// occlusion rule says how a renderer obeys the visibility shares (render/gate.ts; the body policy in rules/visibility.ts,
+// D26); it never widens them.
 
 /** the signal kinds (an id union: a missing implementation is a type error wherever a Record of them is kept) */
 export const SIGNAL_KINDS = [

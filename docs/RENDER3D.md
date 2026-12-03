@@ -369,7 +369,9 @@ So every effect keeps today's look and timing (ROADMAP F106, closed):
 - **The x-ray** (the player's pixels hidden behind the world, today's colours) leaves out the rows under its feet: the
   ground it stands on never draws them through (F41, closed).
 
-**The information gate** (`render/gate.ts`, `tests/gate.test.ts`; CL-Q7, owner D16): enemies in the view are tested
+**The information gate** (`render/gate.ts`, `tests/gate.test.ts`; CL-Q7, owner D16). *Since task VR (D26, 2026-12-02)
+it is the optional `eye` policy (`?vis=eye`), its rays, rate and fade in `src/rules/visibility.ts`; the default is
+natural hiding, where the depth buffer hides a body and `CameraGate` decides its marks (docs/VISIBILITY.md).* Enemies in the view are tested
 with CL's query (`frameEye` once a frame, then `eyeSeesEnemy`), each every 4th frame, one coming into view on its first
 frame. A body the eye does not see, and its blob shadow, fade out over 0.1 s and back in (owner, D16). Other signals keep
 today's rule until I2c (F122). Measured with the 240-actor crowd: p95 0.1 ms a frame (19–61 enemies tested a frame).
@@ -646,7 +648,8 @@ Widths are shares of the radius with a floor in pixels. The pulse is a share of 
 and never carries meaning alone (Q23.4(a)); the player's pulse choice turns it off.
 
 **The occlusion rules.** "Always visible" and "hidden by the world" marks draw over everything; the second takes its
-enemy's information-gate share (`render/gate.ts InfoGate.vis`), so it fades with the body over the gate's 0.1 s and is
+enemy's mark share (`render/gate.ts`: `InfoGate.vis` under the `eye` policy; under natural hiding, the default since VR,
+`CameraGate.vis`, seen while any part of the body is clear from the lens; docs/VISIBILITY.md), so it fades with the body over the gate's 0.1 s and is
 not packed at all at zero (`render/signalfill.ts`). The page applies the same gate to its DOM marks and effects: a hit on
 an enemy the eye does not see shows no sparks and no number, a number follows its enemy's share while the enemy lives
 and keeps the last one after a faint (so the killing blow's number stays), and a faint, an ability callout, a reaction

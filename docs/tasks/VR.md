@@ -111,3 +111,10 @@ Render lane. It edits `src/render/signalfill.ts`, so run it before or after AR, 
 Take the next free numbers across `main` and the branches in flight. On 2026-12-02 they were F176 and D29.
 
 Set the row to its end state on the branch.
+
+## The owner's answers (2026-12-02)
+
+1. **Marks on a partly hidden enemy, under natural hiding:** "Show while any part shows". The damage numbers, hit
+   sparks, status icons and Raider tag over an enemy show as long as any part of its body is in view from the camera,
+   and hide when all of it is behind the world. (Asked with the example of Snorlax half behind a rock, hit on its visible
+   half for 42; the other answer, "cut by the rock", was not chosen.)
