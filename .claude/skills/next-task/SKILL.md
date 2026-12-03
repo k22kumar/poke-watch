@@ -15,7 +15,9 @@ Commit nothing, write nothing, create no branch or worktree.
 
 ## Step 0: read and pick
 
-1. Read `CLAUDE.md`, `docs/PROCESS.md`, `docs/ROADMAP.md` and `docs/DESIGN.md`.
+1. Read `docs/PROCESS.md`, `docs/DESIGN.md`, and `docs/ROADMAP.md` down to the "## Open follow-ups" heading.
+   `CLAUDE.md` is already loaded: do not read it again. Do not read the follow-up log whole: grep it for the picked
+   task's id and the F-numbers its brief names.
 2. Run `git status --porcelain` in the shared checkout.
    - If `docs/tasks/` holds new or changed files (briefs the planner or `/design` wrote, D19), commit exactly those
      files on `main`, by explicit path, as one docs commit `docs(tasks): briefs from the planner`, under the merge lock
