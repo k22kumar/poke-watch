@@ -38,3 +38,43 @@ Written 2026-12-03, before any frame of the sheet was captured, and committed on
   - `low-sun` (information only, not the fixed hour): the `sun` pose at `tod=16`, where the cast shadow's shape shows.
 - **Hold-out poses**, captured only at the end, never tuned against: the pond (16, 16) toward (26, 26) and the terrace
   (−22, 4) toward (−27, −6).
+
+## Results (2026-12-03)
+
+Build: `feat/ea2a-actor-light` (marks measured on f15b402's code with the tools of the sheet commit), against a build
+of `main` 1711450; Apple M3 Max, Chrome's new headless mode on the real GPU (WebGPU), 1280 × 720 with the HUD. Frames:
+`node tools/range3d.mjs <build>/index.html <frames> actorlight [holdout]`; marks and sheets: `npx tsx
+scripts/actorsheet.ts <frames> <main frames> docs/looksheet/2026-12-03-actorlight [--holdout]` (numbers in
+`results.json`, `results-holdout.json`). The frames themselves are not committed (about 70 MB); the sheets are.
+
+| Mark | Result |
+|---|---|
+| 1. Switch off is today's frame | **pass**: at all 20 pose and species pairs (tuning and hold-out), the frames with no parameter equal `main`'s pixel for pixel, and `today` equals no parameter |
+| 2. In sun, drawn colours | **pass**: every preset's card median difference against today is 0, 0, 0 (all four species) |
+| 3. In shade, darkens as the preset says | **pass** for the cards fully in shade: Tynamo `shade` 0.751 (want 0.75), `world` 0.354 (0.35); Charmander `shade` 0.703 (0.75), `world` 0.303 (0.35). Hariyama (2.6 m: 0.926, 0.812) and Eternatus (4.0 m: 1.00) stand mostly above the 1 m shade strip: information only |
+| 4. Readability | **pass** for `shade`: the camouflage lint in sun and full shade on `meadow` and `basin` (`tests/actorlight.test.ts`); `three-signal` with `actorlight=shade` all ok on both backends; `vischeck` with `actorlight=shade` all ok. **`world` fails** the lint in full shade (Snorlax on a station plate 53.5 %, line 50 %; `basin` Geodude on cliff and rock sides 50.8 %): shown, not offered as recommended (ROADMAP F208) |
+| 5. Frame cost | **pass**: GPU p95 by `tools/s2perf.mjs`, WebGL 2, 1920 × 1080, 240 actors, below |
+
+| GPU ms (p50 / p95) | today | cast | shade | world |
+|---|---|---|---|---|
+| S2's scene (the range on the adapter) | 1.54 / 2.08 | 1.50 / 2.18 | 1.71 / 2.23 | 1.51 / 2.17 |
+| the 3D range (`mesh=range`) | 1.55 / 2.17 | 1.89 / 2.29 | 1.59 / 2.22 | 1.81 / 2.31 |
+
+At most +0.15 ms p95 over today, within the run-to-run spread; draw calls 51 → 59–61 (S2) and 57 → 71–74 (3D range):
+the contact discs and the cards' shadow-pass draws.
+
+### 6. The written comparison
+
+- **Sun** (`sun.jpg`, `sun-crops.jpg`): with `cast`, `shade` and `world` the grey oval goes and each Pokémon stands on a
+  short shadow of its own shape plus, in `shade` and `world`, a soft dark spot under its feet. At 11:00 the sun is 75°
+  up, so the own shadow lies mostly under the body (ROADMAP F206); the sprite's colours are unchanged (mark 2). It reads
+  as standing on the grass rather than over a sticker; every Pokémon is as easy to pick out as today.
+- **Shade** (`shade.jpg`, `shade-crops.jpg`): today and `cast` draw Tynamo and Charmander as bright as in sun against
+  the shaded wall and grass. `shade` dims them a quarter with a slight cool lean: they sit in the shadow and still pop
+  out. `world` dims them to the ground's own share: they belong to the shade most, but Charmander's yellow turns olive
+  and the darker colours start to merge with the wall (the lint's failure, F208).
+- **Low sun** (`low-sun.jpg`, `low-sun-crops.jpg`, `tod=16`, information only): the own shadow stretches out and its
+  sprite shape is unmistakable (Eternatus' legs, Hariyama's arms); the oval cannot do that.
+- **Hold-outs** (`pond`, `terrace`, both in sun): the same as the sun pose; nothing new went wrong. The decals' known
+  overlap of a card's feet (F209) shows on Hariyama's contact spot.
+- **Not shown by frames:** the treatments in motion and in a fight; that is the owner's play.

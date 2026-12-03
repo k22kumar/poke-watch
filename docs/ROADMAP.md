@@ -113,7 +113,7 @@ G1b (render side) and "G2" reads G2a (headless) or G2b, by the scopes in the tab
 | PC | Pokémon bodies collide | ready to play (2026-12-03; decide by two play sessions or 2026-12-17) | `feat/pc-body-collision` (2026-12-03). D27. Brief, the owner's answers of 2026-12-03 (a dash into a packed crowd: "Shove front one, stop"; teammates: "Solid, pass-through as a switch") and the record: docs/tasks/PC.md; how it works and how to tune it: docs/COLLISION.md. Built behind `rules.collision.actors` (off; `?mesh=range&collide=mass` or `&collide=shove`), on the 3D stack only: detection (`src/sim/contacts.ts`, swept cylinders over the player and the enemy pool, approaches only) apart from the response table (`src/rules/collision.ts`: four contexts, two presets A "mass decides" and B "attacks shove", a move's own entry, four exceptions); `mass` and `resistance` as balance values for every Pokémon. Every replay as recorded. Probes: `tests/collision.test.ts`. F199–F201. Was: queued, bet ("solid bodies make physical attacks feel more impactful", the owner's go 2026-12-02). |
 | EA1 | Environment art: investigation and production proposal | done (2026-12-02; the record awaits the owner's review, which unblocks EA2) | D29 (owner, 2026-12-02). Brief: docs/tasks/EA1.md. A spike (`spike/ea1-environment-art`, never merged) and a record for the owner's review, docs/ENVIRONMENT_ART.md: the gap against the concept art in the owner's ten areas, each discrepancy classed as assets, rendering or composition; the methods and tools sampled (procedural, Blender, shaders, AI generation; prerequisites and permissions listed, nothing paid or external without approval); the sprite-cohesion study; the production approach; EA2's test scene plan and its evaluation method; an outline of the standards. No gate profile. Render lane (spike). **Outcome:** docs/ENVIRONMENT_ART.md and docs/environment-art/ (frames); spike `spike/ea1-environment-art`. The gap is mostly composition, then missing asset families, then ground, AO and the Pokémon's light; code and Blender scripts both reach the shape families (AI tools researched, test pending the owner's download approval); four owner questions in its part 11. Owner answers during the study (Blender installed; AI tools researched first) are in its part 2. F190. **Owner's review (2026-12-03):** all four questions answered A (the pool basin; collision foundation first; sprite-shaped shadows and configurable Pokémon lighting; AI tests deferred to EA2), recorded in its part 11. |
 | EA2 | Environment art: the playable test scene (visual benchmark) | dropped: replaced by EA2a to EA2f (2026-12-03, `/design`), coordinated with the shape system in docs/POOL_BASIN.md | D29, D32 item 8. The owner's terms (2026-12-02) and answers (2026-12-03): docs/ENVIRONMENT_ART.md part 11; the coordination, ownership, milestones and acceptance: docs/POOL_BASIN.md. |
-| EA2a | Environment art: Pokémon stand in the world | queued, foundation; starts now | Brief: docs/tasks/EA2a.md. Sprite-shaped cast shadows and light in shade (F190), every parameter in data with presets, behind a switch; readability checked. Render lane, beside EA2b when files do not overlap. Milestone M1. |
+| EA2a | Environment art: Pokémon stand in the world | ready to play (2026-12-03; the owner's review, docs/POOL_BASIN.md M1) | Brief: docs/tasks/EA2a.md. `feat/ea2a-actor-light`. Behind `?actorlight=today\|cast\|shade\|world` (off by default; every frame without it byte-identical to `main`'s): the card casts the shadow of its own pixel silhouette from a sun-facing copy, darkens in the sun's shadow (in sun exactly today's light), a soft contact disc under the feet, today's oval only beyond the shadow map's reach. Data and presets in `src/rules/actorlight.ts` with `al*` overrides; record docs/RENDER3D.md "Pokémon in the world's light"; sheet docs/looksheet/2026-12-03-actorlight (marks before capture). Recommended `shade` (a quarter darker in shade, the darkest the camouflage lint allows in full shade, F208); `world` (as dark as the ground) offered for comparison. Tests `tests/actorlight.test.ts`. F206–F209. |
 | EA2b | Environment art: the pipeline, materials, light and the art bench | queued, foundation; starts now | Brief: docs/tasks/EA2b.md. Asset-family records, pinned Blender scripts, the loader, AO, ground blend, colour variation, light and atmosphere as data; a walkable art bench with the concept poses. Render lane. Milestone M2. |
 | EA2c | Environment art: trees, plants and the great tree | queued, foundation; after EA2b | Brief: docs/tasks/EA2c.md. Vegetation families by Blender script; the great tree's trunk and canopy; the AI trial's report before any download (EA1 answer 1). Milestone M4. |
 | EA2d | Environment art: rocks, cliffs and roots on the shape system | queued, foundation; after SH1 and EA2b | Brief: docs/tasks/EA2d.md. The drawn form of the shape system's natural pieces, one shape source; prototypes before SH3 allowed, placement after the owner's sign-off (D32). Milestone M6. |
@@ -890,6 +890,27 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   marks a sliver early or late at a cover's edge (measured on Snorlax only: shown from 1.4 % of the body drawn, hidden
   when none draws).
 
+### Found in EA2a (2026-12-03)
+
+- **F206. At the fixed hour a Pokémon's own shadow lies almost under its feet** [EA2b (light as data) or TD; the
+  owner]: the range's sun stands 75° up at 11:00 (`meadow`, `basin`), so a card's cast shadow is about a quarter of its
+  height long and its sprite shape hardly shows; at `tod=16` it reads clearly (docs/looksheet/2026-12-03-actorlight
+  `low-sun`). The sun's height is the light's, not the card's.
+- **F207. A card misses an occluder closer than its half-width on the sun's side** [EA2f, if play shows it]: the shade
+  sample moves toward the sun by the card's half-width plus 0.15 m so the card never reads its own cast shadow
+  (docs/RENDER3D.md "Pokémon in the world's light"); a wide Pokémon pressed against a wall on its sunny side draws in sun.
+  Not measured in a frame (the sheet's tall species stand partly above the 1 m shade strip).
+- **F208. Readability caps how dark a Pokémon may go in shade** [the owner, after play; `/design`]: the roster
+  camouflage lint, with the lit sprite colours against the world in full shade, passes up to `shade` 0.25 on `meadow`
+  and `basin`; at 0.30 Snorlax on a shaded station plate is 53.5 % camouflaged (line 50 %), and `basin` adds Geodude on
+  cliff and rock sides (50.8 %). The `world` preset (0.65, the ground's own share) fails it. Going darker needs an aid
+  (a floor on the card's brightness, the outline treatments of docs/ENVIRONMENT_ART.md 5.3, or a review of the lint's
+  line in shade).
+- **F209. Ground decals draw over the front of a card's lowest rows** [I2b's decals; small]: the oval (today) and the
+  contact disc are depth-tested against the ground, so their front half darkens the card's feet where it stands in front
+  of them (visible on Charmander's feet in the sheet's `today` frames). Pre-existing for the oval; the contact disc
+  inherits it.
+
 ### Found in SH0 (2026-12-03)
 
 - **F202. The controller's step-up passes only axis boxes** [SH2]: the roll (`src/physics/controller.ts` `roll`) leaves
@@ -1168,7 +1189,8 @@ appears when a map uses a shape or a liquid bed the range does not use yet.
 
 ### Found in EA1 (2026-12-02)
 
-- **F190. The Pokémon cards ignore shade and ambient light** [EA2, after the owner's answer to docs/ENVIRONMENT_ART.md
+- **F190. The Pokémon cards ignore shade and ambient light** — **built** (EA2a, 2026-12-03, behind `?actorlight=<preset>`,
+  default off until the owner picks a treatment after play: docs/RENDER3D.md "Pokémon in the world's light"). [EA2, after the owner's answer to docs/ENVIRONMENT_ART.md
   question 2]: `src/render/three/billboard.ts` multiplies the sprite by the key light's colour and the lamp channel only,
   so a Pokémon in a cliff's or a canopy's shadow draws as bright as in the sun, and no card casts a shadow (the blob
   decal stands in). EA1's frames (docs/environment-art/sprites) show the card's own cast shadow (a double-sided
