@@ -41,7 +41,7 @@ test('presentation: building every part leaves the model and its gameplayHash as
   const before = gameplayHash(e.model);
   presentationParts(e.model, P, { ...shape, chamfer: 0.05, irregularity: 1, strokeDensity: 2 }, field);
   assert.equal(gameplayHash(e.model), before);
-  assert.equal(before, '6170447a390f2134');
+  assert.equal(before, 'a5a888fceca56d2f');
 });
 
 test('builders: deterministic', () => {

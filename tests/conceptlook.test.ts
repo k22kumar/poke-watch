@@ -47,8 +47,8 @@ test('concept look: what ships does not move: the range names meadow, the langua
   assert.equal(resolve('lowpoly', 'meadow').shape.language, 'block');
   assert.equal(BINDING_LOOKS.meadow, undefined, 'a transcribed binding has no look layer of its own');
   // the art key is presentation: a range that names the new binding is the same map
-  assert.equal(gameplayHash(e.model), '6170447a390f2134');
-  assert.equal(gameplayHash(authoredModel({ ...RANGE3D, style: 'basin' }, rules).model), '6170447a390f2134');
+  assert.equal(gameplayHash(e.model), 'a5a888fceca56d2f');
+  assert.equal(gameplayHash(authoredModel({ ...RANGE3D, style: 'basin' }, rules).model), 'a5a888fceca56d2f');
   // the default presentation is the block language's, and asking for it by name gives the same record
   assert.equal(presentAuthored(map, e, rules), presentAuthored(map, e, rules, 'block'));
   assert.deepEqual(dress(e.model, map, E), dress(e.model, map, E, 0, 0, 'block'));

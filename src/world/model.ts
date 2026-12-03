@@ -19,7 +19,7 @@ import type { MaterialId } from '../rules/surfaces';
  *  (rules/materialroles.ts), the volume kinds. Version 1 was the WM shape (render chunks with normals and colours);
  *  version 2 WM2's; version 3 (G1a) adds the `endgrain` role (ROADMAP F111); version 4 (SH2, docs/SHAPES.md section 10)
  *  adds the shape objects: hull colliders, closed meshes, turned boxes honoured, a collider's object, the objects. */
-export const MODEL_VERSION = 3;
+export const MODEL_VERSION = 4;
 
 export type Vec3 = [number, number, number];
 

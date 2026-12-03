@@ -282,8 +282,8 @@ test('WorldModel adapter: contract shape (meta, bounds, markers, chunk size)', (
   assert.equal(fromArenaMap(new World(loc.rules, BIOMES.meadow, 1).map).meta.source, 'location:mt-moon');
 });
 
-test('WorldModel contract: version 3, the role union of Q16.2 with endgrain (F111)', () => {
-  assert.equal(MODEL_VERSION, 3);
+test('WorldModel contract: version 4, the role union of Q16.2 with endgrain (F111)', () => {
+  assert.equal(MODEL_VERSION, 4);
   assert.deepEqual([...MATERIAL_ROLES], ['ground', 'path', 'soil', 'rock', 'cliff', 'bed', 'floor', 'wall', 'roof', 'trim', 'cover', 'foliage', 'trunk', 'endgrain', 'objective', 'hazard']);
   assert.ok(!isMaterialRole('terrain') && !isMaterialRole('water'));
 });

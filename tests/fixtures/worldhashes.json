@@ -1,13 +1,19 @@
 {
   "range": {
-    "gameplayHash": "6170447a390f2134",
-    "modelVersion": 3,
+    "gameplayHash": "a5a888fceca56d2f",
+    "modelVersion": 4,
     "worldVersion": 2,
     "requirementsHash": null
   },
   "range-slice": {
-    "gameplayHash": "c2dcd2c4864ab720",
-    "modelVersion": 3,
+    "gameplayHash": "b0a8580a49da79d9",
+    "modelVersion": 4,
+    "worldVersion": 2,
+    "requirementsHash": null
+  },
+  "shapeground": {
+    "gameplayHash": "959f651e72e4cd17",
+    "modelVersion": 4,
     "worldVersion": 2,
     "requirementsHash": null
   }
