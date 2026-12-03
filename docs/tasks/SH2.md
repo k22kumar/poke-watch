@@ -24,7 +24,11 @@ able to reliably infer where they can move, stand, climb, fall, take cover and a
    The goldens move once (`range`, `range-slice`), planned, with `gameplayHash:` lines; `shapeground` joins
    `AUTHORED_MAPS` and its golden is recorded once, an additive key in tests/fixtures/worldhashes.json, checked in Node
    and Chromium (`scripts/worldhash.ts`); every replay prints "as recorded".
-   The tests named in section 10 item 7 change as it says, and only those.
+   The tests named in section 10 item 7 change as it says, and only those. (Amended 2026-12-03 by the conductor after
+   review round 1: the two copies of the range golden in tests/presentation.test.ts (the fingerprint after building every
+   part) and tests/conceptlook.test.ts (the fingerprint with and without the concept art key) take the range's new value
+   with the bump, as tests/fixtures/worldhashes.json does; their subject, that presentation never moves the fingerprint,
+   is unchanged. The chunk-ownership test of tests/presentation.test.ts needed no change: the range has no parts.)
    Wire SH1's shape tunables (`SHAPE_RULES` in `src/rules/worldshapes.ts`; docs/SHAPES.md 3.8) into `defaultRules` as `rules.shapes`.
 3. **`build` and `emit` over objects:** SH1's generators and parts; one collider per part by form; walkable faces as
    navInput; render faces by role; the objects and their collider runs and tiles; the class C budgets (parts, points,
@@ -83,6 +87,9 @@ docs/RENDER3D.md; the spike `spike/sh0-shapes` (`src/physics/world.ts`, `src/phy
 ## Gate profile
 
 `full`. The walkers and the watch run on the test ground as well as the listed maps.
+
+Allowed missing gate (amended 2026-12-03 by the conductor after review round 1): `holdplay` is "not built yet"; G2b
+writes it. Every other gate of `full` must pass.
 
 ## Stop conditions
 

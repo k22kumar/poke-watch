@@ -127,7 +127,8 @@ centre is the capsule's lift above them only for Rapier's calls):
      short of a face it has not reached): the move is the desired one, and a body part way up an edge holds its height
      (the support would set it back down onto the edge by its skin);
    - else the planar carry is the controller's own move at the body's height with what it may roll over left out (the
-     boxes whose top is within the step of what it rests on: Rapier's query predicate): the wish itself, or slid at its
+     boxes whose top is within the step of what it rests on, and since SH2 any shape object's solid part, a turned box,
+     a hull or a closed mesh, whose top (its highest vertex) is within it: ROADMAP F202; Rapier's query predicate): the wish itself, or slid at its
      full radius along what stands higher (a corner where a higher block meets the rise, the location maps' diagonal
      staircases: the tile footprint glides off the higher block as it steps up). Then lift the capsule by the step
      height plus two offsets (a ceiling cuts it short), carry it over (a slab refuses it), cast it down onto what is under

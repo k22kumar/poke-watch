@@ -209,7 +209,7 @@ export class PhysicsWorld {
           // a turned box (SHAPES 3.3) stays Rapier's cuboid, its rotation from detmath. The model's yaw turns +x toward +z
           // (a corner is centre + (lx cos − lz sin, lx sin + lz cos)), which is a right-handed turn about +y by −yaw: the
           // quaternion (0, sin(−yaw/2), 0, cos(yaw/2)). (The SH0 spike used +yaw/2 and so turned Rapier's box the other
-          // way from the model's: tests/shapephysics.test.ts pins the agreement)
+          // way from the model's: tests/shapeground.test.ts, "physics: a turned box is Rapier's cuboid turned as the model turns it", pins the agreement)
           const hy = c.yaw / 2;
           add(R.ColliderDesc.cuboid(c.half[0], c.half[1], c.half[2]).setTranslation(c.centre[0], c.centre[1], c.centre[2]).setRotation({ x: 0, y: -dsin(hy), z: 0, w: dcos(hy) }), kind, modes, false, null);
           return;

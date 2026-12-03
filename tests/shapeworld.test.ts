@@ -112,6 +112,24 @@ test('shape objects: an exact mesh needs its reason and a closed surface; the ma
   assert.ok(failures(() => generateAuthored(yard([obj('many', many)]), rules)).some((f) => /parts, budget/.test(f)), 'one part over the object budget');
 });
 
+test('shape objects: the small-part rule drops a thin part inside its support\'s envelope (drawn, no collider), never one on the ground or outside', () => {
+  // (on the 0.05 m lattice a part stands a whole number of cells over its support, so with rules.shapes.small's
+  // defaults only the thinness term can drop one: ROADMAP F214)
+  const support = box(-1, -1, 1, 1, -0.05, 0.45);
+  const nub = box(0, -0.2, 0.05, 0.2, 0.4, 0.5);             // 0.05 m thin, its top inside the support grown by 0.05 m
+  const out = box(0.6, -0.2, 0.65, 2, 0.4, 0.5);             // as thin, over the support, but running 1 m past its side
+  const ground = box(4, 4, 4.05, 4.4, -0.05, 0.03);          // as thin, on the ground: the ground is not a part
+  const e = generateAuthored(yard([obj('a', [support, nub]), obj('b', [support, out], { at: [c(-5), 0] }), obj('g', [ground])]), rules), M = e.model;
+  const run = (id: string) => { const o = M.objects!.find((q) => q.id === id)!; return o.colliders[1]; };
+  assert.equal(run('a'), 1, 'the nub is dropped: only the support collides');
+  assert.equal(run('b'), 2, 'outside the envelope it stays');
+  assert.equal(run('g'), 1, 'on the ground it stays');
+  assert.equal(e.report.counts.dropped, 1);
+  const P = presentAuthored(yard([obj('a', [support, nub])]), generateAuthored(yard([obj('a', [support, nub])]), rules), rules);
+  const skin = P.skins.find((q) => q.id === 'object:a:1')!;
+  assert.ok(skin && skin.faces.length > 0, 'the dropped part is still drawn');
+});
+
 test('shape objects: a marker or station `on` an object stands on its top; off its plan it is refused', () => {
   const map = yard([obj('slab', [box(-2, -2, 2, 2, -0.05, 0.8)])], {
     stations: [{ id: 'top', rule: 'test', space: 'f', at: [0, 0], on: 'slab', reach: [] }],

@@ -971,9 +971,11 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   NATURAL_ENVIRONMENTS R2, kept as a hard rule) refuses it unless walls or rock stand beside it, as a ramp has cheeks.
   The test ground's slope and stair have walls. Natural terrace slopes in the pool basin will meet the same rule:
   whether R2 stays hard on a slope's side, or gives way to the judges' agreement (as R3 did for gaps), is the owner's.
-- **F214. The renderer's GPU cost on the test ground is unmeasured** [open; tooling]: Chrome's new headless mode gives no
-  GPU timer (the page's `gpuMs` reads null, as SH0 found); the CPU frame and the draw counts are measured (docs/SHAPES.md
-  9.4). The 4.0 ms GPU budget (I2a) needs the owner's headed run or a headless GPU timer.
+- **F214. The small-part rule's height term never applies on the lattice** [small; SH1's rule, `rules.shapes.small`]:
+  a part's top stands a whole number of 0.05 m cells over its support, and the rule drops a part lower than 0.05 m, so
+  with the defaults only a part thinner than 0.10 m in plan is ever dropped (found writing SH2's test of the rule:
+  `tests/shapeworld.test.ts`). `≤` one cell, or a height of 0.10 m, would let a one-cell lip drop; the walk (and EA2d's
+  detail) decides whether that is wanted.
 
 ### Found in SH0 (2026-12-03)
 

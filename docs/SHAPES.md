@@ -404,6 +404,10 @@ Where the build differs from, or settles, the design above:
 5. **`WorldModel.objects` is optional** (absent: none), so the tile adapter and the test fixtures that build a model by
    hand need no change; every reader takes absent as empty.
 6. **The validation set's glider** is Charizard (the hero pick's first glider, `glider` from its legacy flying flag).
+7. **`cutBetween` is not called for parts.** The brief's scope 7 names it; today's plain look draws each part's own faces
+   (the fit measure reads 0.000 on every object, 9.4), so nothing is cut. `cutBetween` (src/render/world3d/solid.ts)
+   already cuts any convex point set, so the concept builders can cut a part's faces when the art needs it (EA2d), with
+   no change to it.
 
 **PC (section 7), read on `main` at `094eb07`:**
 1. `moveBodyBy` passes `stepUp` to the mover, and a shove becomes the other body's knockback, which its next ordinary
@@ -433,8 +437,10 @@ systems read, or a shipped baseline (no shipped map has a part; every replay as 
    part's column (a rock's 2 % bulge at its base would read a clearance a few centimetres high). Criterion: a slab 2.4 m
    up is refused, 2.0 m passes. Covered by the same test.
 4. **The small-part rule's envelope is the walk-against ceiling** (`rules.shapes.fit.ceiling.walkAgainst`, 0.05 m).
-   Alternative: the object's own tolerance from the fit measure (needs the bodies at build). Criterion: the drop is
-   reported in the counts; no part of the test ground drops.
+   Alternative: the object's own tolerance from the fit measure (needs the bodies at build). Criterion: a thin part inside
+   its support's grown envelope is dropped (drawn, no collider, counted); on the ground, or outside the envelope, it
+   stays; no part of the test ground drops (on the lattice only the thinness term can drop one: F214). Covered by "shape objects: the small-part rule ..." in
+   `tests/shapeworld.test.ts`.
 5. **`WorldModel.objects` optional** (item 5). Alternative: required, which edits a test fixture outside section 10's
    list. Covered by typecheck and `tests/shapeworld.test.ts`.
 6. **Stations `on` objects** (the IR's `on`): the top over the station's plan point, rounded up to the lattice.
@@ -446,8 +452,15 @@ systems read, or a shipped baseline (no shipped map has a part; every replay as 
    enemies' ground-ray reuse ...".
 9. **The watch on mesh maps** (`mesh:<map>` in scripts/stuckwatch.ts) and its gate `stuckwatch-shapes` in the `world`
    profile. Alternative: worldcheck's walkers alone (no live crowd). Criterion: 0 TRAPPED.
-10. **The switch's page parameter `?shapes=1`** shares its name with G1c's dev parameter `shapes=<language>`; `1` is no
-   language, so the two never meet, but one page cannot take both (F212).
+10. **No navmesh polygon inside a part, within the climb.** The polygon-by-polygon test of scope 5 refuses a polygon
+   point inside a part more than the navmesh's climb (0.6 m) under the part's top there. Alternative: no tolerance, which
+   3.4 found inconclusive for a part within the climb (a 0.45 m step joins the floor round it in one region, whose
+   polygon reads its height from vertices on either). Criterion: with the inside rule off the test fails on a turned
+   1.2 m box and a hull (checked); with it on, every polygon of every group passes on a yard of every form and on the
+   test ground. Covered by "navigation: no navmesh polygon lies inside a part ..." in `tests/shapeground.test.ts`.
+
+The switch's page parameter `?shapes=1` shares its name with G1c's dev parameter `shapes=<language>`; `1` is no
+language, so the two never meet, but one page cannot take both: F212, not a decision.
 
 ## 4. Collision fidelity: the fit measure
 
@@ -721,9 +734,23 @@ Measured on the branch (Apple M3 Max, Node 24), 2026-12-03; each line names its 
 | Physics' share per tick, mean | 0.400 ms (37.3 %) | 0.353 ms (36.0 %) | | |
 | Crowd at 500 with PC's switch on too (`--collide mass`, hazards off: F199's command) | 3.682 / 4.877 ms | 3.844 / 4.573 ms | | the shapes add nothing measurable (−4 %); both maps are over the 2 / 3 ms gate with PC on, as F199 found on the range (1.2 ms of detection in a packed jam), more so on a 48 × 40 m map |
 | Navmesh build, 3 groups, median of 5 (`npx tsx scripts/shapebench.ts nav`) | 44.5 ms | 40.2 ms | at most 1.5 × the boxes | **holds**: 1.11 × |
-| Renderer, headless WebGPU, 1280 × 720, the test ground's three targets and the player (`node tools/range3d.mjs <build>/index.html <out> probe --map shapeground`) | 23 calls, 13,757 triangles, frame p95 1.6 ms (CPU) | | 4.0 ms GPU (I2a) | GPU not measured: no GPU timer headless (F214) |
+| Renderer, Chrome's new headless mode on the real GPU, 1280 × 720, S2's 240-actor crowd frozen, the camera turning (`node tools/s2perf.mjs <build>/index.html 'mesh=shapeground&shapes=1&backend=webgpu'`, then `backend=webgl`) | GPU p95 1.01–1.42 ms on WebGPU (two runs), 1.21 ms on WebGL 2; CPU render p95 0.5 ms; 31–33 calls, 15,369 triangles | the range, the same command: GPU p95 1.13 / 1.11 ms, 59 calls, 43,709 triangles | 4.0 ms GPU p95 (I2a) | **holds** |
 
 The box layout is `shapeground-box` (scripts/shapebench.ts): every part replaced by its world bounding box on the lattice.
+SH0 found no GPU timer headless with tools/g0b-yard.mjs; tools/s2perf.mjs turns on the page's `perf=1`, and its timer
+reads in Chrome's new headless mode.
+
+**Frames, looked at** (`node tools/range3d.mjs <build>/index.html <out> pose --map shapeground --at x,z --look x,z
+[--species id] --name <feature>`, headless, WebGPU; the private build of 13dbfb1): the boulder and its step from the
+south-east (a faceted grey rock, its step touching it, a target behind); the turned cover boulder; the overhang from the
+east (the slab resting on its rock, a dummy under it); "under the overhang" with Tauros, which the pose tool sets on the
+highest surface there, so the frame shows Tauros standing on the slab's top (the walkers reach the floor under it:
+worldcheck's `overhang` station); the terraces and the slope from the east (the slope between its walls, the stair
+beyond, the strafing walker on the first terrace); the stair from the first terrace (the camera close, the Pokémon
+faded as the subject rule does); the drop from the top terrace; the hollow between the ramp's cheek and the terraces'
+3.6 m back face; the boulder's top with Charmander on it; the 0.45 m ledge; an overview with Feraligatr. Every feature
+drew in today's plain look from its parts, with no console error; in these frames nothing floated or showed a gap at a
+part's base.
 
 **Walkers, the watch and the judges.** `npx tsx scripts/worldcheck.ts shapeground`: class A (every station reached and
 left by every group it names; the 0.80 m ledge's jump; the hollow's ramp both ways; no pits) and class C pass; the trainer
@@ -759,7 +786,10 @@ All in SH2 (the first task allowed into shared code, after PC):
 7. **Tests whose assertions change** (structural follows the new shape; behavioural stays; docs/PROCESS.md "Tests"):
    tests/worldmodel.test.ts's "version 3" (becomes 4); tests/fixtures/worldhashes.json (re-recorded at the bump);
    tests/presentation.test.ts's chunk-ownership test (parts join boxes and ramps). No test asserts physics' refusal of
-   a yawed box (checked: no test names it). All other changes are additive.
+   a yawed box (checked: no test names it). All other changes are additive. *(As built, SH2: the chunk-ownership test
+   needed no change, the range having no parts; a new test checks the part skins on the test ground. Two more copies of
+   the range golden take its new value with the bump: tests/presentation.test.ts (the fingerprint after building every
+   part) and tests/conceptlook.test.ts (with and without the concept art key).)*
 
 ## 11. The test ground
 
