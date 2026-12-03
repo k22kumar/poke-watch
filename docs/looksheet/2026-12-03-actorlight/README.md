@@ -4,6 +4,10 @@ The owner compares how Pokémon stand in the 3D world from these frames, then in
 builds the sheet and measures it; it does not pick. The treatments are the presets of `src/rules/actorlight.ts`, picked
 on the page with `?actorlight=<preset>` (docs/RENDER3D.md "Pokémon in the world's light").
 
+**The owner's verdict (2026-12-03):** "the recommended shade one", and "Make it the default". Since EA2a-P every 3D
+view draws `shade` with no parameter, and the control `today` is gone. The marks and EA2a's results below stay as
+written; section "EA2a-P" at the end checks the promotion.
+
 ## Pass marks
 
 Written 2026-12-03, before any frame of the sheet was captured, and committed on their own so the order is on record
@@ -81,3 +85,34 @@ the contact discs and the cards' shadow-pass draws.
 - **Hold-outs** (`pond`, `terrace`, both in sun): the same as the sun pose; nothing new went wrong. The decals' known
   overlap of a card's feet (F209) shows on Hariyama's contact spot.
 - **Not shown by frames:** the treatments in motion and in a fight; that is the owner's play.
+
+## EA2a-P: `shade` becomes the default (2026-12-03)
+
+The promotion must not move a pixel of the treatment. Mark 1 now reads: **the frames with no parameter equal the
+reference build's `actorlight=shade` frames, pixel for pixel, and each preset's frames equal the reference build's.**
+The reference build is `main` 7570199, from before EA2a-P: its frames with no parameter draw the unlit card, the control
+of marks 2 and 3, and its mask frames give the card's pixels, as in EA2a. Marks 2 to 5 stand as written.
+
+Builds: `feat/ea2a-p-shade-default` 5fe6649 (the code; the tool change of the next commit only moves where the mask
+is read from) and `main` 7570199, each built with `node scripts/build.mjs --out <dir>`; Apple M3 Max, Chrome's new
+headless mode on the real GPU (WebGPU), 1280 × 720 with the HUD. Frames: `node tools/range3d.mjs <build>/index.html
+<frames> actorlight [holdout]` on both builds (presets `none,cast,shade,world`); marks: `npx tsx tools/actorsheet.ts
+<frames> <reference frames> <sheet dir> --tag ea2a-p [--holdout]` (`results-ea2a-p.json`,
+`results-ea2a-p-holdout.json`; the contact sheets it renders equal EA2a's frames and are not committed); GPU:
+`perf-runs-ea2a-p.jsonl`.
+
+| Check | Result |
+|---|---|
+| 1. No parameter draws `shade` | **pass**: all 20 pose and species pairs (tuning and hold-out): the frame with no parameter equals the reference build's `actorlight=shade` frame, pixel for pixel. The control differs from it (12,017 to 143,929 pixels per frame), so the check is not empty |
+| 1. The dev presets unchanged | **pass**: all 60 frames of `cast`, `shade` and `world` equal the reference build's |
+| 2, 3. Marks as EA2a measured them | **pass**: every row of `results-ea2a-p*.json` (card pixels, median differences, luminance ratios, marks) equals EA2a's `results*.json`: Tynamo in shade 0.751, Charmander 0.703 for `shade` |
+| `?shadow=0` | **pass**: on the sun, shade and low-sun poses × four species the player's card equals the reference build's `?shadow=0` card exactly (median difference 0, 0, 0; no differing pixel on the card), and the oval is drawn under it as on the reference (`blobsFiltered` keeps every oval without shadows; no contact disc). Elsewhere 0 to 308 pixels differ, in small groups off the card: the meadow's ambient petals (seen in the Charmander and Eternatus sun frames), which spawn from capture mode's one seeded random stream; three.js draws object ids from the same stream, so a page that builds a different number of objects moves the petals (F215; the reference's own unlit and `shade` frames differ the same way). Two captures of one configuration are byte-identical |
+| 5. Frame cost | **pass**: GPU p95 by `tools/s2perf.mjs`, WebGL 2, 1920 × 1080, 240 actors, below |
+
+| GPU ms (p50 / p95), no parameter | `main` 7570199 (the unlit card) | EA2a-P (`shade`) |
+|---|---|---|
+| S2's scene (the range on the adapter) | 1.55 / 1.80, 51 draw calls | 1.64 / 1.94, 61 draw calls |
+| the 3D range (`mesh=range`) | 1.59 / 1.88, 57 draw calls | 1.67 / 1.96, 71 draw calls |
+
+The default costs at most +0.14 ms p95 over the unlit card, as EA2a measured for `shade` (within the run-to-run
+spread; budget 4.0 ms).

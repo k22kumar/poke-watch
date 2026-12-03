@@ -7,8 +7,8 @@
 //           pixel; and each preset's frames equal the reference build's (the dev presets unchanged)
 //   mark 2  sun pose: each preset's card pixels against the control's, the median per channel within ±2 (8-bit sRGB)
 //   mark 3  shade pose: each preset's card median linear luminance over the control's, within 0.05 of 1 − shade
-// The card's pixels: the mask frame (the card flashed toward white, nothing else moved) against the frame with no
-// parameter: every pixel that brightened by more than 60 in each channel. `--tag <t>` names the outputs
+// The card's pixels: the reference build's mask frame (the card flashed toward white, nothing else moved) against its
+// frame with no parameter: every pixel that brightened by more than 60 in each channel. `--tag <t>` names the outputs
 // results-<t>[-holdout].json and <pose>[-crops]-<t>.jpg, so a later run keeps EA2a's.
 // usage: npx tsx tools/actorsheet.ts <frames dir> <reference frames dir> <sheet dir> [--holdout] [--tag <t>]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -49,10 +49,11 @@ const C = rangeLintCtx();
 const rows: Record<string, unknown>[] = [];
 const boxes: Record<string, [number, number, number, number]> = {};
 for (const pose of POSES) for (const sp of SPECIES) {
-  // the control: the reference build's frame with no parameter (the unlit card before EA2a-P)
-  const none = png(framesDir, `none-${pose}-${sp}`), mask = png(framesDir, `mask-${pose}-${sp}`), today = png(refDir, `none-${pose}-${sp}`);
+  // the control: the reference build's frame with no parameter (the unlit card before EA2a-P), and its mask, so the
+  // card's pixels are the ones EA2a measured (a lit card's mask in shade takes more of its darker pixels)
+  const none = png(framesDir, `none-${pose}-${sp}`), mask = png(refDir, `mask-${pose}-${sp}`), today = png(refDir, `none-${pose}-${sp}`);
   if (!none || !mask || !today) { console.log(`${pose}-${sp}: frames missing`); continue; }
-  const m = cardMask(none, mask);
+  const m = cardMask(today, mask);
   boxes[`${pose}-${sp}`] = m.box;
   const presetsEqualRef = Object.fromEntries(PRESETS.map((pr) => [pr, same(png(framesDir, `${pr}-${pose}-${sp}`), png(refDir, `${pr}-${pose}-${sp}`))]));
   const row: Record<string, unknown> = { pose, species: sp, cardPixels: m.idx.length, mark1: { noneEqualsRefDefault: same(none, png(refDir, `${ACTOR_LIGHT.default}-${pose}-${sp}`)), presetsEqualRef } };

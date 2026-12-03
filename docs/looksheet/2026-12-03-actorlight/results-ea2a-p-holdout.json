@@ -1,0 +1,376 @@
+{
+ "frames": "/private/tmp/claude-501/-Users-kajanthkumar-Projects-vibecode-poke-watch/cf7fa5ec-aa7d-470c-922d-4266114eab23/scratchpad/frames-branch",
+ "reference": "/private/tmp/claude-501/-Users-kajanthkumar-Projects-vibecode-poke-watch/cf7fa5ec-aa7d-470c-922d-4266114eab23/scratchpad/frames-ref",
+ "rows": [
+  {
+   "pose": "pond",
+   "species": "tynamo",
+   "cardPixels": 22325,
+   "mark1": {
+    "noneEqualsRefDefault": true,
+    "presetsEqualRef": {
+     "cast": true,
+     "shade": true,
+     "world": true
+    }
+   },
+   "cast": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 1
+   },
+   "shade": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.75
+   },
+   "world": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.35
+   }
+  },
+  {
+   "pose": "pond",
+   "species": "charmander",
+   "cardPixels": 24719,
+   "mark1": {
+    "noneEqualsRefDefault": true,
+    "presetsEqualRef": {
+     "cast": true,
+     "shade": true,
+     "world": true
+    }
+   },
+   "cast": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 1
+   },
+   "shade": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.75
+   },
+   "world": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.35
+   }
+  },
+  {
+   "pose": "pond",
+   "species": "hariyama",
+   "cardPixels": 52781,
+   "mark1": {
+    "noneEqualsRefDefault": true,
+    "presetsEqualRef": {
+     "cast": true,
+     "shade": true,
+     "world": true
+    }
+   },
+   "cast": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 1
+   },
+   "shade": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.75
+   },
+   "world": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.35
+   }
+  },
+  {
+   "pose": "pond",
+   "species": "eternatus",
+   "cardPixels": 75322,
+   "mark1": {
+    "noneEqualsRefDefault": true,
+    "presetsEqualRef": {
+     "cast": true,
+     "shade": true,
+     "world": true
+    }
+   },
+   "cast": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 1
+   },
+   "shade": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.75
+   },
+   "world": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.35
+   }
+  },
+  {
+   "pose": "terrace",
+   "species": "tynamo",
+   "cardPixels": 19694,
+   "mark1": {
+    "noneEqualsRefDefault": true,
+    "presetsEqualRef": {
+     "cast": true,
+     "shade": true,
+     "world": true
+    }
+   },
+   "cast": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 1
+   },
+   "shade": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.75
+   },
+   "world": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.35
+   }
+  },
+  {
+   "pose": "terrace",
+   "species": "charmander",
+   "cardPixels": 15987,
+   "mark1": {
+    "noneEqualsRefDefault": true,
+    "presetsEqualRef": {
+     "cast": true,
+     "shade": true,
+     "world": true
+    }
+   },
+   "cast": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 1
+   },
+   "shade": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.75
+   },
+   "world": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.35
+   }
+  },
+  {
+   "pose": "terrace",
+   "species": "hariyama",
+   "cardPixels": 64620,
+   "mark1": {
+    "noneEqualsRefDefault": true,
+    "presetsEqualRef": {
+     "cast": true,
+     "shade": true,
+     "world": true
+    }
+   },
+   "cast": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 1
+   },
+   "shade": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.75
+   },
+   "world": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.35
+   }
+  },
+  {
+   "pose": "terrace",
+   "species": "eternatus",
+   "cardPixels": 70529,
+   "mark1": {
+    "noneEqualsRefDefault": true,
+    "presetsEqualRef": {
+     "cast": true,
+     "shade": true,
+     "world": true
+    }
+   },
+   "cast": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 1
+   },
+   "shade": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.75
+   },
+   "world": {
+    "medianDiff": [
+     0,
+     0,
+     0
+    ],
+    "lumRatio": 1,
+    "expectShade": 0.35
+   }
+  }
+ ],
+ "boxes": {
+  "pond-tynamo": [
+   222,
+   78,
+   496,
+   383
+  ],
+  "pond-charmander": [
+   256,
+   153,
+   553,
+   478
+  ],
+  "pond-hariyama": [
+   180,
+   92,
+   539,
+   465
+  ],
+  "pond-eternatus": [
+   0,
+   95,
+   512,
+   502
+  ],
+  "terrace-tynamo": [
+   211,
+   133,
+   483,
+   414
+  ],
+  "terrace-charmander": [
+   253,
+   153,
+   504,
+   478
+  ],
+  "terrace-hariyama": [
+   101,
+   95,
+   480,
+   465
+  ],
+  "terrace-eternatus": [
+   0,
+   62,
+   442,
+   502
+  ]
+ }
+}

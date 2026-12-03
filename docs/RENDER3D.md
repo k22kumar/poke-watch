@@ -1108,6 +1108,8 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
 46. **(EA2a-P) An override with no `actorlight` moves one value of the default; a name that is no preset draws the
     default.** Alternative: ignore overrides without a preset, or draw the unlit card for an unknown name (an off path).
     Criterion: no page draws the unlit card in the 3D world. Gate: `tests/actorlight.test.ts` (test 1).
-47. **(EA2a-P) The sheet's control frames come from a reference build** (`tools/actorsheet.ts <frames> <reference
-    frames>`, the reference from before EA2a-P), since no build after it draws the unlit card. `--tag` keeps EA2a's
-    results and sheets beside a later run's. Criterion: marks 2 and 3 measure as EA2a's did (the sheet's EA2a-P section).
+47. **(EA2a-P) The sheet's control frames and card mask come from a reference build** (`tools/actorsheet.ts <frames>
+    <reference frames>`, the reference from before EA2a-P), since no build after it draws the unlit card. Alternative:
+    the mask from this build's frames (a lit card's mask in shade takes more of its darker pixels: Charmander 32,664
+    against 19,858, its ratio 0.715 against 0.703). `--tag` keeps EA2a's results and sheets beside a later run's.
+    Criterion: marks 2 and 3 measure as EA2a's did; every row equals EA2a's (the sheet's EA2a-P section).
