@@ -56,6 +56,9 @@ export const EAM = {
 export interface EnvTerms {
   /** the contact occlusion's share of the ambient it removes (baked per vertex at load from the top field) */
   ao: number;
+  /** the share of the occlusion that also darkens the key light's diffuse (a painted contact shadow: under a high sun the
+   *  ambient alone hardly shows it, 0.03 of the frame's lightness at a wall's foot in the first round) */
+  aoDirect: number;
   /** how far from a vertex a surface counts as touching (m) */
   aoReach: number;
   /** up-facing faces lean toward the role's lit colour: the share, and the warm tint it leans to (sRGB 0..1) */
@@ -80,10 +83,10 @@ export interface EnvTerms {
 }
 
 export const ENV_TERMS: EnvTerms = {
-  ao: 0.55, aoReach: 1.6,
-  litTop: 0.22, litTint: [1, 0.86, 0.66],
-  varValue: 0.10, varHue: 0.05, varLong: 14, varShort: 3.2,
-  blend: 1, blendEdge: 1.1, mossColour: [0.40, 0.55, 0.30],
+  ao: 0.8, aoDirect: 0.6, aoReach: 1.6,
+  litTop: 0.3, litTint: [1, 0.86, 0.66],
+  varValue: 0.18, varHue: 0.08, varLong: 14, varShort: 3.2,
+  blend: 1, blendEdge: 0.8, mossColour: [0.40, 0.55, 0.30],
   bankReach: 2.4, mossReach: 1.2, groundCell: 0.75,
 };
 
@@ -144,7 +147,7 @@ export function envArtOf(q: URLSearchParams, mapId: string, artKey: string): Env
   const num = (k: string): number | undefined => { const v = q.get(k); if (v === null || v === '') return undefined; const n = Number(v); return Number.isFinite(n) ? n : undefined; };
   const t: EnvTerms = { ...ENV_TERMS, litTint: [...ENV_TERMS.litTint], mossColour: [...ENV_TERMS.mossColour] };
   const set = <K extends keyof EnvTerms>(k: K, v: number | undefined) => { if (v !== undefined) (t[k] as number) = Math.max(0, v); };
-  set('ao', num('envao')); set('litTop', num('envlit')); set('varValue', num('envvar')); set('varHue', num('envhue'));
+  set('ao', num('envao')); set('aoDirect', num('envaodirect')); set('litTop', num('envlit')); set('varValue', num('envvar')); set('varHue', num('envhue'));
   set('blend', num('envblend')); set('aoReach', num('envreach')); set('blendEdge', num('envedge'));
   const atmosphere: Atmosphere = { ...(ATMOSPHERE[artKey] ?? {}) };
   const fog = num('envfog'), hour = num('envhour');

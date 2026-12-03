@@ -60,25 +60,53 @@ export function distToPath(p: PathLine, x: number, z: number): number {
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** Refine a flat surface so its vertices can carry the bakes: every triangle whose longest edge passes `maxEdge` splits
- *  into four on its edge midpoints, again until none does. A midpoint is computed from the edge's two ends alone, so
- *  triangles sharing an edge put the same vertex on it. The vertices are not welded (the mesh builder keys them by
- *  index and normal). Stops at `maxTris` triangles and reports it */
-export function refine(P: ArrayLike<number>, I: ArrayLike<number>, maxEdge: number, maxTris = 400000): { positions: Float32Array; indices: Uint32Array; capped: boolean } {
-  const pos: number[] = [], idx: number[] = [];
+/** Refine a surface so its vertices can carry the bakes: every triangle is cut along the world's grid lines x = k·cell and
+ *  z = k·cell, each piece fan-triangulated, its height read off the triangle's own plane, so the surface does not
+ *  change. Cutting by a global grid (not by the triangle's own size) makes the count follow the area, whatever slivers
+ *  the triangulation has, and two triangles sharing an edge cut it at the same points, so the result has no T-junction.
+ *  Vertices are welded within the chunk (1 mm). A triangle with no extent in plan (a vertical face) is kept as it is.
+ *  Stops at `maxTris` triangles and reports it (the remaining triangles are kept whole) */
+export function refine(P: ArrayLike<number>, I: ArrayLike<number>, cell: number, maxTris = 400000): { positions: Float32Array; indices: Uint32Array; capped: boolean } {
+  const pos: number[] = [], idx: number[] = [], weld = new Map<string, number>();
   let capped = false;
-  const push = (a: number[], b: number[], c: number[]) => { const n = pos.length / 3; pos.push(...a, ...b, ...c); idx.push(n, n + 1, n + 2); };
-  const mid = (a: number[], b: number[]): number[] => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-  const edge = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-  const split = (a: number[], b: number[], c: number[]) => {
-    if (idx.length / 3 >= maxTris) { capped = true; push(a, b, c); return; }
-    if (Math.max(edge(a, b), edge(b, c), edge(c, a)) <= maxEdge) { push(a, b, c); return; }
-    const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
-    split(a, ab, ca); split(ab, b, bc); split(ca, bc, c); split(ab, bc, ca);
+  const vert = (x: number, y: number, z: number) => {
+    const k = `${Math.round(x * 1000)},${Math.round(y * 1000)},${Math.round(z * 1000)}`;
+    let v = weld.get(k);
+    if (v === undefined) { v = pos.length / 3; weld.set(k, v); pos.push(x, y, z); }
+    return v;
+  };
+  type V = [number, number, number];
+  /** clip a convex polygon (plan x, z, with y carried) to one half-plane: keep where sign * (coordinate - at) >= 0 */
+  const clip = (poly: V[], axis: 0 | 2, at: number, sign: 1 | -1): V[] => {
+    const out: V[] = [];
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length], dp = sign * (p[axis] - at), dq = sign * (q[axis] - at);
+      if (dp >= 0) out.push(p);
+      if ((dp >= 0) !== (dq >= 0)) { const t = dp / (dp - dq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]); }
+    }
+    return out;
   };
   for (let t = 0; t < I.length; t += 3) {
-    const v = (k: number) => [P[I[t + k] * 3], P[I[t + k] * 3 + 1], P[I[t + k] * 3 + 2]];
-    split(v(0), v(1), v(2));
+    const tri: V[] = [0, 1, 2].map((k) => [P[I[t + k] * 3], P[I[t + k] * 3 + 1], P[I[t + k] * 3 + 2]] as V);
+    const x0 = Math.min(tri[0][0], tri[1][0], tri[2][0]), x1 = Math.max(tri[0][0], tri[1][0], tri[2][0]);
+    const z0 = Math.min(tri[0][2], tri[1][2], tri[2][2]), z1 = Math.max(tri[0][2], tri[1][2], tri[2][2]);
+    const i0 = Math.floor(x0 / cell), i1 = Math.ceil(x1 / cell), j0 = Math.floor(z0 / cell), j1 = Math.ceil(z1 / cell);
+    const planArea = Math.abs((tri[1][0] - tri[0][0]) * (tri[2][2] - tri[0][2]) - (tri[2][0] - tri[0][0]) * (tri[1][2] - tri[0][2]));
+    const cells = (i1 - i0) * (j1 - j0);
+    if (planArea < 1e-9 || cells <= 1 || idx.length / 3 + cells * 2 > maxTris) {
+      if (cells > 1 && planArea >= 1e-9) capped = true;
+      idx.push(vert(...tri[0]), vert(...tri[1]), vert(...tri[2]));
+      continue;
+    }
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+      let poly: V[] = tri;
+      poly = clip(poly, 0, i * cell, 1); if (poly.length < 3) continue;
+      poly = clip(poly, 0, (i + 1) * cell, -1); if (poly.length < 3) continue;
+      poly = clip(poly, 2, j * cell, 1); if (poly.length < 3) continue;
+      poly = clip(poly, 2, (j + 1) * cell, -1); if (poly.length < 3) continue;
+      const ids = poly.map((q) => vert(q[0], q[1], q[2]));
+      for (let k = 1; k + 1 < ids.length; k++) if (ids[0] !== ids[k] && ids[k] !== ids[k + 1] && ids[0] !== ids[k + 1]) idx.push(ids[0], ids[k], ids[k + 1]);
+    }
   }
   return { positions: Float32Array.from(pos), indices: Uint32Array.from(idx), capped };
 }

@@ -62,11 +62,11 @@ export const ART_BENCH: AuthoredMap = {
   },
 };
 
-/** the fixed poses of the bench: stand at `at`, look toward `look` (metres), after the concept pictures they stand for
+/** the fixed poses of the bench: stand at `at`, look toward `look` (metres), the view pitched down by `pitch` degrees, after the concept pictures they stand for
  *  (docs/environment-art/poses.json names the same pictures on the range). Each reads one thing of the base */
 export const BENCH_POSES = [
   { id: 'b04-pool-bank', concept: '04-pool-and-waterfall', at: [6, 17], look: [20, 14], pitch: 4, reads: 'the bank soil at the water, the path meeting the grass' },
   { id: 'b04-pool-low', concept: '04-pool-and-waterfall', at: [6, 17], look: [20, 14], pitch: 0, reads: 'the same view at a low lens with a small Pokémon', species: 'tynamo' },
-  { id: 'b07-wall-foot', concept: '07-root-arches', at: [-24, 4], look: [-26, -10], pitch: -3, reads: 'the wall foot: contact occlusion, moss, the lit tops of the terrace' },
+  { id: 'b07-wall-foot', concept: '07-root-arches', at: [-17, 2], look: [-22, -5], pitch: 10, reads: 'the wall foot: contact occlusion, moss, the lit tops of the terrace' },
   { id: 'b09-meadow', concept: '09-central-clearing', at: [-6, 20], look: [8, 2], pitch: 10, reads: 'colour variation over a wide surface, the path across it, the light' },
 ] as const;

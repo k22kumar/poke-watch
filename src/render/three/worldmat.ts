@@ -86,10 +86,13 @@ function cube(n: N, six: N[]): N {
 }
 
 class WorldLighting extends LightingModel {
-  constructor(private readonly r: Ramp, private readonly W: WorldLight, private readonly tint: [number, number, number], private readonly ao = 0) { super(); }
+  constructor(private readonly r: Ramp, private readonly W: WorldLight, private readonly tint: [number, number, number], private readonly ao = 0, private readonly aoDirect = 0) { super(); }
   direct({ lightDirection, lightColor, reflectedLight }: N) {
     const ndl = normalView.dot(lightDirection).clamp();
-    reflectedLight.directDiffuse.addAssign(ramp(ndl, this.r).mul(lightColor).mul(diffuseColor.rgb));
+    let lit: N = ramp(ndl, this.r).mul(lightColor).mul(diffuseColor.rgb);
+    // EA2b: a share of the contact occlusion darkens the key light too (envart aoDirect); terms at zero build no node
+    if (this.ao > 0 && this.aoDirect > 0) lit = lit.mul(mix(float(1), attribute('aAO', 'float'), this.ao * this.aoDirect));
+    reflectedLight.directDiffuse.addAssign(lit);
   }
   indirect(builder: N) {
     const { reflectedLight } = builder.context;
@@ -167,7 +170,7 @@ export const normalTarget = (ink: number): N => (vec4 as N)(packNormalToRGB(norm
  *  role, which dissolves between the lens and the Pokémon; `front`: back faces culled (G1b, F148: generated maps, whose
  *  faces `emit` and the builders wind outward) */
 export function worldMaterial(m: RoleMaterial, P: PaintBlock, W: WorldLight, normals = false, lens?: LensDissolve, front = false, env?: EnvMaterial): NodeMaterial {
-  const mat = new WorldNodeMaterial(() => new WorldLighting(m.ramp, W, m.shadowTint, env?.terms.ao ?? 0));
+  const mat = new WorldNodeMaterial(() => new WorldLighting(m.ramp, W, m.shadowTint, env?.terms.ao ?? 0, env?.terms.aoDirect ?? 0));
   mat.colorNode = lens ? dissolved(lens, vec4(painted(m.base, P, env), 1)) : vec4(painted(m.base, P, env), 1);
   if (normals) mat.mrtNode = mrt({ normal: normalTarget(m.ink) });
   // the adapter's side faces are not consistently wound (ROADMAP F104): DoubleSide until X1b deletes it

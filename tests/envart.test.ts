@@ -32,28 +32,37 @@ test('the dev overrides are read as numbers and clamp at zero', () => {
   const L = envArtOf(Q('envart=1&envao=0.9&envlit=-3&envvar=0&envreach=2&envfog=0.5&envhour=16'), 'range', 'basin')!;
   assert.equal(L.terms.ao, 0.9); assert.equal(L.terms.litTop, 0); assert.equal(L.terms.varValue, 0); assert.equal(L.terms.aoReach, 2);
   assert.equal(L.atmosphere.fogScale, 0.5); assert.equal(L.atmosphere.hour, 16);
-  assert.equal(ENV_TERMS.ao, 0.55, 'the defaults are not mutated by a page\'s overrides');
+  assert.ok(ENV_TERMS.ao > 0 && ENV_TERMS.ao !== 0.9, 'the defaults are not mutated by a page\'s overrides');
 });
 
 test('value noise is deterministic, in 0..1 and smooth', () => {
   for (let i = 0; i < 200; i++) { const x = i * 0.37 - 20, z = i * 0.91, a = valueNoise(x, z, 3, 1); assert.equal(a, valueNoise(x, z, 3, 1)); assert.ok(a >= 0 && a <= 1); assert.ok(Math.abs(a - valueNoise(x + 0.01, z, 3, 1)) < 0.05); }
 });
 
-test('refine: the same plane, every edge within the limit, no triangle lost or area changed', () => {
-  const P = [0, 0, 0, 8, 0, 0, 8, 0, 6, 0, 0, 6], I = [0, 1, 2, 0, 2, 3];
-  const r = refine(P, I, 0.75);
+test('refine: the same plane and area, pieces within a cell, welded, count follows the area not the triangles', () => {
+  const quad = (w: number, d: number) => [[0, 0, 0, w, 0, 0, w, 0, d, 0, 0, d], [0, 1, 2, 0, 2, 3]] as const;
+  const cell = 0.75, [P, I] = quad(8, 6), r = refine(P, I, cell);
   assert.equal(r.capped, false);
   let area = 0;
   for (let t = 0; t < r.indices.length; t += 3) {
     const v = (k: number) => [r.positions[r.indices[t + k] * 3], r.positions[r.indices[t + k] * 3 + 1], r.positions[r.indices[t + k] * 3 + 2]];
     const a = v(0), b = v(1), c = v(2);
-    for (const [p, q] of [[a, b], [b, c], [c, a]]) assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) <= 0.75 + 1e-6);
+    for (const [p, q] of [[a, b], [b, c], [c, a]]) assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) <= cell * Math.SQRT2 + 1e-5);
     assert.equal(a[1], 0);
     area += Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])) / 2;
   }
   assert.ok(Math.abs(area - 48) < 1e-4, `area ${area}`);
-  assert.equal(refine(P, I, 100).indices.length, 6, 'a surface already fine enough is not split');
+  const cells = Math.ceil(8 / cell) * Math.ceil(6 / cell);
+  assert.ok(r.indices.length / 3 <= cells * 2 + cells, `${r.indices.length / 3} triangles for ${cells} cells`);
+  assert.ok(r.positions.length / 3 <= (Math.ceil(8 / cell) + 2) * (Math.ceil(6 / cell) + 2) + 8, 'vertices are shared');
+  // a long thin sliver costs by its area: 90 m long, 0.2 m wide is about 120 cells, not 8,000 triangles
+  const sl = refine([0, 0, 0, 90, 0, 0.1, 90, 0, 0.3], [0, 1, 2], cell);
+  assert.ok(sl.indices.length / 3 < 400, `${sl.indices.length / 3} triangles for a sliver`);
+  assert.equal(refine(...quad(0.5, 0.5), 100).indices.length, 6, 'a surface inside one cell is not cut');
   assert.equal(refine(P, I, 0.01, 50).capped, true);
+  // a slope keeps its plane: y is a linear function of x and z over the piece
+  const sp = refine([0, 0, 0, 4, 2, 0, 4, 2, 4, 0, 0, 4], [0, 1, 2, 0, 2, 3], 1);
+  for (let i = 0; i < sp.positions.length; i += 3) assert.ok(Math.abs(sp.positions[i + 1] - sp.positions[i] / 2) < 1e-5);
 });
 
 test('the bench builds with the base: channels on, a crease darker than open ground, the blend sums to one', () => {
