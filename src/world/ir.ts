@@ -192,7 +192,13 @@ export interface IRShape {
   top?: MaterialRole;
   parts: [Lat, Lat, Lat][][];
   walk?: boolean;
-  as?: 'hull' | 'mesh' | 'box';
+  as?: 'hull' | 'mesh' | 'box' | 'tbox';
+  /** SPIKE SH0: per part, its yaw (radians) when `as` is 'tbox': the part becomes the box that bounds it in its own turned
+   *  frame, a turned box collider (Rapier's cuboid with a rotation), never a hull */
+  yaws?: number[];
+  /** SPIKE SH0: one closed, possibly non-convex triangle mesh (lattice points and outward triangles) instead of parts:
+   *  the exact-mesh fallback (D32 item 3) */
+  mesh?: { pts: [Lat, Lat, Lat][]; tris: number[] };
 }
 
 export interface SpaceIR {

@@ -184,13 +184,14 @@ function bowl(nx: number, nz: number, depth: number, wobble: number): number[] {
 
 // ---- the rockfield (perf-sim at 500) --------------------------------------------------------------------------------
 
-function rockfield(as: 'hull' | 'mesh' | 'box'): AuthoredMap {
-  const parts: P[][] = [];
+function rockfield(as: 'hull' | 'mesh' | 'box' | 'tbox'): AuthoredMap {
+  const parts: P[][] = [], yaws: number[] = [];
   for (let gz = -9; gz <= 9; gz++) for (let gx = -9; gx <= 9; gx++) {
     const k = (gz + 9) * 19 + gx + 9;
     const x = gx * 6.5 + (h01(k, 1) - 0.5) * 3, z = gz * 6.5 + (h01(k, 2) - 0.5) * 3;
     if (x * x + z * z < 15 * 15 || h01(k, 3) < 0.33) continue;
     parts.push(rock(x, z, 1.2 + 1.2 * h01(k, 4), 1.2 + 1.2 * h01(k, 5), 1.0 + 1.4 * h01(k, 6), 1000 + k, 2 * Math.PI * h01(k, 7), (h01(k, 8) - 0.5) * 0.6));
+    yaws.push(2 * Math.PI * h01(k, 7));
   }
   const id = as === 'hull' ? 'rockfield' : `rockfield-${as}`;
   return {
@@ -199,7 +200,7 @@ function rockfield(as: 'hull' | 'mesh' | 'box'): AuthoredMap {
       plan: rect(-64, -64, 64, 64),
       spaces: [{ id: 'field', role: 'combat', tags: ['cover-zone'], rect: rect(-64, -64, 64, 64), floor: 0, ceiling: null, medium: 'air', surface: 'ground' }],
       portals: [], links: [], blocks: [], pieces: [], volumes: [], terrain: [],
-      shapes: [{ id: 'rocks', space: 'field', kind: 'solid', role: 'rock', top: 'rock', parts, as }],
+      shapes: [{ id: 'rocks', space: 'field', kind: 'solid', role: 'rock', top: 'rock', parts, as, yaws }],
       stations: [{ id: 'spawn', rule: 'the match starts here', space: 'field', at: [0, 0], reach: ['narrow', 'large', 'xl'] }],
       markers: [{ kind: 'spawn', space: 'field', at: [0, 0], name: 'spawn-point' }],
     },
@@ -210,6 +211,51 @@ export const ROCKFIELD = rockfield('hull');
 export const ROCKFIELD_MESH = rockfield('mesh');
 export const ROCKFIELD_BOX = rockfield('box');
 
+export const ROCKFIELD_TBOX = rockfield('tbox');
+
+// ---- SPIKE SH0: the stack yard (stacked routes, the exact-mesh fallback, a turned box to stand on) -------------------
+
+/** a closed mesh: an arch's U profile (x, y; counter-clockwise from +z) extruded from z0 to z1 (m) */
+function uArch(x0: number, x1: number, leg: number, clear: number, top: number, z0: number, z1: number): { pts: P[]; tris: number[] } {
+  const prof: [number, number][] = [[x0, -0.05], [x0 + leg, -0.05], [x0 + leg, clear], [x1 - leg, clear], [x1 - leg, -0.05], [x1, -0.05], [x1, top], [x0, top]];
+  const faces = [[0, 1, 2], [0, 2, 7], [2, 3, 6], [2, 6, 7], [3, 4, 5], [3, 5, 6]];
+  const pts: P[] = [], tris: number[] = [], n = prof.length;
+  for (const [x, y] of prof) pts.push([c(x), c(y), c(z0)]);
+  for (const [x, y] of prof) pts.push([c(x), c(y), c(z1)]);
+  for (const [a, b, d] of faces) tris.push(n + a, n + b, n + d, a, d, b); // back (+z) as is, front reversed
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; tris.push(i, j, n + j, i, n + j, n + i); }
+  return { pts, tris };
+}
+/** a ramp from height `top` at x = x0 down to 0 at x = x1 (m), z0..z1 */
+const rampX = (x0: number, x1: number, z0: number, z1: number, top: number): P[] =>
+  [[c(x0), c(-0.05), c(z0)], [c(x0), c(-0.05), c(z1)], [c(x0), c(top), c(z0)], [c(x0), c(top), c(z1)], [c(x1), c(-0.05), c(z0)], [c(x1), c(-0.05), c(z1)]];
+
+export const STACK_YARD: AuthoredMap = {
+  id: 'stackyard', name: 'Stack yard', physical: PHYSICAL, style: 'meadow', liquids: {},
+  ir: {
+    plan: rect(-20, -20, 20, 20),
+    spaces: [{ id: 'field', role: 'combat', tags: ['cover-zone'], rect: rect(-20, -20, 20, 20), floor: 0, ceiling: null, medium: 'air', surface: 'ground' }],
+    portals: [], links: [], blocks: [], pieces: [], volumes: [], terrain: [],
+    shapes: [
+      // the arch as one closed non-convex mesh: legs 1.5 m, clear 5 m wide and 2.8 m high, top at 3.6 m, 4 m deep
+      { id: 'arch-mesh', space: 'field', kind: 'solid', role: 'rock', top: 'rock', parts: [], mesh: uArch(-10, -2, 1.5, 2.8, 3.6, -2, 2), walk: true },
+      { id: 'arch-mesh-ramp', space: 'field', kind: 'solid', role: 'rock', top: 'rock', parts: [rampX(-2, 5, -2, 2, 3.6)], walk: true },
+      // the same arch as three convex parts
+      { id: 'arch-parts', space: 'field', kind: 'solid', role: 'rock', top: 'rock', walk: true, parts: [
+        boxPts(-10, 10, -8.5, 14, -0.05, 3.6), boxPts(-3.5, 10, -2, 14, -0.05, 3.6), boxPts(-8.5, 10, -3.5, 14, 2.8, 3.6),
+      ] },
+      { id: 'arch-parts-ramp', space: 'field', kind: 'solid', role: 'rock', top: 'rock', parts: [rampX(-2, 5, 10, 14, 3.6)], walk: true },
+      // a turned box a body steps onto (0.45 m) and a turned box too tall to step (1.2 m)
+      { id: 'tstep', space: 'field', kind: 'solid', role: 'rock', top: 'rock', as: 'tbox', yaws: [0.5], walk: true, parts: [boxPts(9, -1, 11, 1, -0.05, 0.45)] },
+      { id: 'astep', space: 'field', kind: 'solid', role: 'rock', top: 'rock', as: 'box', walk: true, parts: [boxPts(9, -6, 11, -4, -0.05, 0.45)] },
+      { id: 'twall', space: 'field', kind: 'solid', role: 'rock', top: 'rock', as: 'tbox', yaws: [-0.7], walk: true, parts: [boxPts(9, 8, 12, 10, -0.05, 1.2)] },
+    ],
+    stations: [{ id: 'spawn', rule: 'the match starts here', space: 'field', at: pt(12, -12), reach: ['narrow', 'large', 'xl'] }],
+    markers: [{ kind: 'spawn', space: 'field', at: pt(12, -12), name: 'spawn-point' }],
+  },
+};
+
 export const SHAPE_MAPS: Record<string, AuthoredMap> = {
   shapeyard: SHAPE_YARD, rockfield: ROCKFIELD, 'rockfield-mesh': ROCKFIELD_MESH, 'rockfield-box': ROCKFIELD_BOX,
+  'rockfield-tbox': ROCKFIELD_TBOX, stackyard: STACK_YARD,
 };

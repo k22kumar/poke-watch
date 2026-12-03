@@ -131,7 +131,7 @@ export class CharacterKit {
   /** counters for the perf report and the stepping test: moves resolved, steps climbed, step attempts, casts */
   readonly stats = { moves: 0, steps: 0, tries: 0, casts: 0, catches: 0 };
 
-  constructor(private readonly R: Rapier, private readonly W: RWorld, private readonly rules: ControllerRules, private readonly groups: number, private readonly support: SupportFn, private readonly boxOf: BoxFn, handles?: [string, number][], private readonly meshOf: (handle: number) => ExactMesh | null = () => null) {
+  constructor(private readonly R: Rapier, private readonly W: RWorld, private readonly rules: ControllerRules, private readonly groups: number, private readonly support: SupportFn, private readonly boxOf: BoxFn, handles?: [string, number][], private readonly meshOf: (handle: number) => ExactMesh | null = () => null, private readonly topOf: (handle: number) => number = () => NaN) {
     const k = W.createCharacterController(rules.offset);
     k.setUp(UP);
     k.disableAutostep();
@@ -414,7 +414,7 @@ export class CharacterKit {
     // higher block as it steps up) and is the wish itself where it meets nothing else
     this.rollTop = base + io.stepUp + tol;
     this.v.x = io.dx; this.v.y = 0; this.v.z = io.dz;
-    k.computeColliderMovement(col, this.v, undefined, this.groups, this.rollPred ??= (c: RCollider) => !(this.boxOf(c.handle, this.bb) && this.bb[4] <= this.rollTop));
+    k.computeColliderMovement(col, this.v, undefined, this.groups, this.rollPred ??= (c: RCollider) => !((this.boxOf(c.handle, this.bb) && this.bb[4] <= this.rollTop) || this.topOf(c.handle) <= this.rollTop)); // SPIKE SH0: any collider's top
     let tx = ex, tz = ez;
     if (k.numComputedCollisions() > 0) { const m = k.computedMovement(); tx = io.x + m.x; tz = io.z + m.z; }
     // lift the capsule by the step height plus two offsets (a ceiling cuts it short; keep 0: a body pressed against the

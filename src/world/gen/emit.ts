@@ -15,7 +15,8 @@
 // Backstops: the step band between touching walkable faces, ramps against the faces beside them, clear heights of
 // covered spaces, the gap between any two body-stopping solids (no gap within the keep-away of a footprint), and the
 // class C counts (Q20.1).
-import type { Built, GenFailure, Piece, BoxPiece, RampPiece, TerrainPiece, ConvexPiece } from './build';
+import type { Built, GenFailure, Piece, BoxPiece, RampPiece, TerrainPiece, ConvexPiece, TBoxPiece } from './build';
+import { dcos, dsin } from '../../core/detmath';
 import { GenError } from './build';
 import { WORLD_VERSION } from './version';
 import { heightFault, riseFault, widthFault, type Envelope } from '../../rules/envelope';
@@ -272,6 +273,8 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen'>): Emitted 
       }
     } else if (p.k === 'convex') {
       emitConvex(p, m, E, colliders, kinds, navPos, navIdx, R, mat);
+    } else if (p.k === 'tbox') {
+      emitTBox(p, E, colliders, kinds, navPos, navIdx, R, mat);
     } else if (p.k === 'liquid') {
       const x0 = m(p.rect.x0), z0 = m(p.rect.z0), x1 = m(p.rect.x1), z1 = m(p.rect.z1), bed = m(p.bed), lev = m(p.level);
       volumes.push({ kind: 'liquid', box: { min: [x0, bed, z0], max: [x1, lev, z1] }, level: lev, element: p.element, liquid: p.liquid, bed });
@@ -366,6 +369,41 @@ function emitConvex(p: ConvexPiece, m: (c: number) => number, E: Envelope, colli
     }
     R.face(up > 0.7 ? p.top : p.role, A, B, C);
   }
+}
+
+/** SPIKE SH0: a turned box's eight corners (metres, detmath), corner q: bit 0 x, bit 1 y, bit 2 z */
+export function tboxCorners(centre: readonly number[], half: readonly number[], yaw: number): V3[] {
+  const cs = dcos(yaw), sn = dsin(yaw), out: V3[] = [];
+  for (let q = 0; q < 8; q++) {
+    const lx = q & 1 ? half[0] : -half[0], ly = q & 2 ? half[1] : -half[1], lz = q & 4 ? half[2] : -half[2];
+    out.push([centre[0] + lx * cs - lz * sn, centre[1] + ly, centre[2] + lx * sn + lz * cs]);
+  }
+  return out;
+}
+/** SPIKE SH0: a turned box's twelve triangles, wound outward (indices into tboxCorners) */
+export const TBOX_TRIS = [0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3];
+
+/** SPIKE SH0: a turned box: one BoxCollider with its yaw (Rapier's cuboid), its top as navInput when walkable, its faces
+ *  drawn. The corners come from detmath, so every engine draws and rasterises the same box */
+function emitTBox(p: TBoxPiece, E: Envelope, colliders: Collider[], kinds: GenReport['worldKinds'], navPos: number[], navIdx: number[], R: RenderSink, mat: (r: MaterialRole) => MaterialId) {
+  const solid = p.kind === 'solid', sight = p.kind !== 'grate';
+  colliders.push({ shape: 'box', centre: [...p.centre], half: [...p.half], yaw: p.yaw, material: mat(p.role), role: p.role, blocksShots: solid, blocksSight: sight, foliage: false });
+  kinds.push('wall');
+  const C = tboxCorners(p.centre, p.half, p.yaw);
+  for (let t = 0; t < TBOX_TRIS.length; t += 3) {
+    const A = C[TBOX_TRIS[t]];
+    let B = C[TBOX_TRIS[t + 1]], Cc = C[TBOX_TRIS[t + 2]];
+    { // wind outward: the normal points away from the centre
+      const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = Cc[0] - A[0], vy = Cc[1] - A[1], vz = Cc[2] - A[2];
+      const n0 = uy * vz - uz * vy, n1 = uz * vx - ux * vz, n2 = ux * vy - uy * vx;
+      if (n0 * (A[0] - p.centre[0]) + n1 * (A[1] - p.centre[1]) + n2 * (A[2] - p.centre[2]) < 0) { const T = B; B = Cc; Cc = T; }
+    }
+    const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = Cc[0] - A[0], vy = Cc[1] - A[1], vz = Cc[2] - A[2];
+    const ny = uz * vx - ux * vz, len = Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx), up = ny / len;
+    if (p.walk && up > 0.99) { const v = navPos.length / 3; navPos.push(...A, ...B, ...Cc); navIdx.push(v, v + 1, v + 2); }
+    R.face(up > 0.7 ? p.top : p.role, A, B, Cc);
+  }
+  void E;
 }
 
 /** The skin list (src/world/presentation.ts): one record per box and ramp piece, its space, archetype and turn read

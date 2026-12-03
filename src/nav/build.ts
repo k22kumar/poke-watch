@@ -24,6 +24,7 @@ import type { RecastBuildContext, NavMesh, RecastHeightfield, RecastCompactHeigh
 import { recast } from './recast';
 import { dcos, dsin } from '../core/detmath';
 import { crossSection } from '../world/gen/hull';
+import { tboxCorners, TBOX_TRIS } from '../world/gen/emit';
 
 /** SPIKE G0b: the height bin of the inside marking (m) */
 const SOLID_BIN = 0.1;
@@ -90,7 +91,7 @@ export class NavSoup {
   readonly links: OffMeshLink[];
   readonly hazards: Aabb[];
   /** SPIKE G0b: closed convex solids (hull colliders, closed trimeshes): their triangles and plan/height bounds */
-  readonly solids: { pos: Float32Array; idx: Uint32Array; min: [number, number, number]; max: [number, number, number] }[] = [];
+  readonly solids: { pos: Float32Array; idx: Uint32Array; min: [number, number, number]; max: [number, number, number]; runs: boolean }[] = [];
   /** triangle counts: walkable faces first, then solids */
   readonly walkCount: number; readonly solidCount: number;
   private readonly pos: Float32Array;
@@ -121,10 +122,15 @@ export class NavSoup {
       else for (let t = 0; t < col.indices.length / 3; t++) insetTri(col.positions, col.indices[3 * t], col.indices[3 * t + 1], col.indices[3 * t + 2], inset, pos, tris, true);
     }
     for (const col of model.colliders) {
-      if (!(col.shape === 'hull' || (col.shape === 'trimesh' && col.closed))) continue;
-      const P = col.positions, mn: [number, number, number] = [Infinity, Infinity, Infinity], mx: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+      let P: Float32Array, I: Uint32Array;
+      if (col.shape === 'box') {
+        if (col.yaw === 0) continue;
+        // SPIKE SH0: a turned box's inside is marked as a convex solid's (emit's floor cut is rectangles only)
+        P = Float32Array.from(tboxCorners(col.centre, col.half, col.yaw).flat()); I = Uint32Array.from(TBOX_TRIS);
+      } else if (col.shape === 'hull' || (col.shape === 'trimesh' && col.closed)) { P = col.positions; I = col.indices; } else continue;
+      const mn: [number, number, number] = [Infinity, Infinity, Infinity], mx: [number, number, number] = [-Infinity, -Infinity, -Infinity];
       for (let v = 0; v < P.length; v += 3) for (let a = 0; a < 3; a++) { mn[a] = Math.min(mn[a], P[v + a]); mx[a] = Math.max(mx[a], P[v + a]); }
-      this.solids.push({ pos: P, idx: col.indices, min: mn, max: mx });
+      this.solids.push({ pos: P, idx: I, min: mn, max: mx, runs: col.shape === 'trimesh' });
     }
     this.solidCount = tris.length / 3 - this.walkCount;
     this.pos = Float32Array.from(pos);
@@ -182,6 +188,49 @@ export class NavSoup {
   triVerts(t: number, out: Int32Array, at: number) { out[at] = this.tris[3 * t]; out[at + 1] = this.tris[3 * t + 1]; out[at + 2] = this.tris[3 * t + 2]; }
 
   dispose() { this.verts?.destroy(); this.verts = null; }
+}
+
+/** SPIKE SH0: a closed (possibly non-convex) mesh's inside, column by column: a vertical line at each cell centre meets
+ *  the mesh an even number of times; each (enter, leave) pair is an inside run. A span whose floor lies in
+ *  [enter − 0.1, leave − 0.01) is nulled (the floor under the solid, never the walkable top itself). Cells in a row with
+ *  the same runs merge into one box mark */
+function markRuns(S: { pos: Float32Array; idx: Uint32Array; min: number[]; max: number[] }, bmin: number[], bmax: number[], cs: number, markBox: (lo: [number, number, number], hi: [number, number, number]) => void) {
+  const P = S.pos, I = S.idx, x0 = Math.max(S.min[0], bmin[0]), x1 = Math.min(S.max[0], bmax[0]), z0 = Math.max(S.min[2], bmin[2]), z1 = Math.min(S.max[2], bmax[2]);
+  const i0 = Math.floor((x0 - bmin[0]) / cs), i1 = Math.ceil((x1 - bmin[0]) / cs), j0 = Math.floor((z0 - bmin[2]) / cs), j1 = Math.ceil((z1 - bmin[2]) / cs);
+  const hits: number[] = [];
+  const runsAt = (x: number, z: number): string => {
+    hits.length = 0;
+    for (let t = 0; t < I.length; t += 3) {
+      const a = 3 * I[t], b = 3 * I[t + 1], c = 3 * I[t + 2];
+      const ax = P[a], az = P[a + 2], bx = P[b], bz = P[b + 2], cx = P[c], cz = P[c + 2];
+      const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (d === 0) continue;
+      const w0 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, w1 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w2 = 1 - w0 - w1;
+      if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+      hits.push(w0 * P[a + 1] + w1 * P[b + 1] + w2 * P[c + 1]);
+    }
+    if (hits.length < 2) return '';
+    hits.sort((p, q) => p - q);
+    let k = '';
+    for (let h = 0; h + 1 < hits.length; h += 2) k += hits[h].toFixed(3) + ':' + hits[h + 1].toFixed(3) + ';';
+    return k;
+  };
+  for (let j = j0; j < j1; j++) {
+    const z = bmin[2] + (j + 0.5) * cs + 1.3e-7;
+    let start = i0, key = '';
+    const flush = (end: number) => {
+      if (!key) return;
+      for (const r of key.split(';')) {
+        if (!r) continue;
+        const [lo, hi] = r.split(':').map(Number);
+        markBox([bmin[0] + start * cs, lo - 0.1, bmin[2] + j * cs], [bmin[0] + end * cs, hi - 0.01, bmin[2] + (j + 1) * cs]);
+      }
+    };
+    for (let i = i0; i <= i1; i++) {
+      const k = i < i1 ? runsAt(bmin[0] + (i + 0.5) * cs + 1.1e-7, z) : '';
+      if (k !== key || i === i1) { flush(i); start = i; key = k; }
+    }
+  }
 }
 
 /** the soup's plan buckets (m) */
@@ -366,6 +415,7 @@ export class NavTiles {
       // stays (above the hull there), the floor under an overhang stays (outside the section at the floor)
       for (const S of this.soup.solids) {
         if (S.max[0] < bmin[0] || S.min[0] > bmax[0] || S.max[2] < bmin[2] || S.min[2] > bmax[2]) continue;
+        if (S.runs) { const H = chf!; markRuns(S, bmin, bmax, C.cs, (lo, hi) => R.markBoxArea(ctx, lo, hi, 0, H)); continue; }
         for (let y = S.min[1] - SOLID_BIN; y < S.max[1]; y += SOLID_BIN) {
           const poly = crossSection(S.pos, S.idx, y + SOLID_BIN + 1e-4);
           if (poly.length < 3) continue;

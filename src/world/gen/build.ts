@@ -86,7 +86,13 @@ export interface ConvexPiece {
   role: MaterialRole; top: MaterialRole; kind: ArchetypeKind; walk: boolean; as: 'hull' | 'mesh';
 }
 
-export type Piece = BoxPiece | RampPiece | LiquidPiece | VolumePiece | MarkerPiece | TerrainPiece | ConvexPiece;
+/** SPIKE SH0: a turned box in metres (centre, half extents, yaw about +y): Rapier's cuboid with a rotation */
+export interface TBoxPiece {
+  k: 'tbox'; id: string; centre: [number, number, number]; half: [number, number, number]; yaw: number;
+  role: MaterialRole; top: MaterialRole; kind: ArchetypeKind; walk: boolean;
+}
+
+export type Piece = BoxPiece | RampPiece | LiquidPiece | VolumePiece | MarkerPiece | TerrainPiece | ConvexPiece | TBoxPiece;
 
 export interface Built {
   map: AuthoredMap;
@@ -269,8 +275,30 @@ export function build(map: AuthoredMap, E: Envelope): Built {
   // SPIKE G0b: convex-part shapes (no top rule: the spike measures what the restrictions guard)
   for (const sh of ir.shapes ?? []) {
     const s = space(sh.space, sh.id);
+    if (sh.mesh) {
+      // SPIKE SH0: the exact-mesh fallback: a closed mesh as given (heights above the floor)
+      const pts = sh.mesh.pts.map(([x, y, z]) => [x, s.floor + y, z] as [Lat, Lat, Lat]);
+      keep({ k: 'convex', id: `shape:${sh.id}:mesh`, pts, tris: sh.mesh.tris.slice(), role: sh.role, top: sh.top ?? sh.role, kind: sh.kind, walk: !!sh.walk, as: 'mesh' });
+      highest = Math.max(highest, ...pts.map((p) => p[1]));
+    }
     sh.parts.forEach((part, i) => {
       const abs = part.map(([x, y, z]) => [x, s.floor + y, z] as [Lat, Lat, Lat]);
+      if (sh.as === 'tbox') {
+        // SPIKE SH0: the part's bounding box in its own turned frame (metres, f64, detmath): a turned box collider
+        const yaw = sh.yaws?.[i] ?? 0, cs = dcos(yaw), sn = dsin(yaw), L = E.lattice;
+        let cx = 0, cz = 0;
+        for (const p of abs) { cx += p[0] * L; cz += p[2] * L; }
+        cx /= abs.length; cz /= abs.length;
+        let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (const p of abs) {
+          const x = p[0] * L - cx, z = p[2] * L - cz, lx = x * cs + z * sn, lz = -x * sn + z * cs;
+          a0 = Math.min(a0, lx); a1 = Math.max(a1, lx); b0 = Math.min(b0, lz); b1 = Math.max(b1, lz); y0 = Math.min(y0, p[1] * L); y1 = Math.max(y1, p[1] * L);
+        }
+        const ox = (a0 + a1) / 2, oz = (b0 + b1) / 2;
+        keep({ k: 'tbox', id: `shape:${sh.id}:${i}`, centre: [cx + ox * cs - oz * sn, (y0 + y1) / 2, cz + ox * sn + oz * cs], half: [(a1 - a0) / 2, (y1 - y0) / 2, (b1 - b0) / 2], yaw, role: sh.role, top: sh.top ?? sh.role, kind: sh.kind, walk: !!sh.walk });
+        highest = Math.max(highest, Math.round(y1 / L));
+        return;
+      }
       if (sh.as === 'box') {
         const xs = abs.map((p) => p[0]), ys = abs.map((p) => p[1]), zs = abs.map((p) => p[2]);
         const y0 = Math.min(...ys);

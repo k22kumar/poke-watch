@@ -40,6 +40,27 @@ import { SK, CF, QF, RayHit, RANK } from '../world/sight';
 import type { WorldModel } from '../world/model';
 import { isAdapterModel } from '../world/adapter';
 import { exactMesh, meshHeight, type ExactMesh } from './exactmesh';
+import { dcos, dsin } from '../core/detmath';
+import type { Collider } from '../world/model';
+
+/** SPIKE SH0: a turned box's corners and outward triangles as an f32 mesh (the controller's 64-bit path reads it) */
+function tboxMesh(c: { centre: number[]; half: number[]; yaw: number }): { pos: Float32Array; idx: Uint32Array } {
+  const cs = dcos(c.yaw), sn = dsin(c.yaw), pos = new Float32Array(24);
+  for (let q = 0; q < 8; q++) {
+    const lx = q & 1 ? c.half[0] : -c.half[0], ly = q & 2 ? c.half[1] : -c.half[1], lz = q & 4 ? c.half[2] : -c.half[2];
+    pos[3 * q] = c.centre[0] + lx * cs - lz * sn; pos[3 * q + 1] = c.centre[1] + ly; pos[3 * q + 2] = c.centre[2] + lx * sn + lz * cs;
+  }
+  const T = [0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3], idx = new Uint32Array(36);
+  for (let t = 0; t < 36; t += 3) {
+    const a = T[t], b = T[t + 1], d = T[t + 2];
+    const ux = pos[3 * b] - pos[3 * a], uy = pos[3 * b + 1] - pos[3 * a + 1], uz = pos[3 * b + 2] - pos[3 * a + 2];
+    const vx = pos[3 * d] - pos[3 * a], vy = pos[3 * d + 1] - pos[3 * a + 1], vz = pos[3 * d + 2] - pos[3 * a + 2];
+    const n0 = uy * vz - uz * vy, n1 = uz * vx - ux * vz, n2 = ux * vy - uy * vx;
+    const out = n0 * (pos[3 * a] - c.centre[0]) + n1 * (pos[3 * a + 1] - c.centre[1]) + n2 * (pos[3 * a + 2] - c.centre[2]) >= 0;
+    idx[t] = a; idx[t + 1] = out ? b : d; idx[t + 2] = out ? d : b;
+  }
+  return { pos, idx };
+}
 
 type RWorld = InstanceType<Rapier['World']>;
 type RCollider = InstanceType<Rapier['Collider']>;
@@ -113,6 +134,16 @@ interface Meta {
 
 const UNIT_ROT = { x: 0, y: 0, z: 0, w: 1 };
 
+/** SPIKE SH0: the controller's 64-bit mesh of a model collider (a hull, a mesh, a turned box), or null (an axis box) */
+function exactOf(c: Collider): ExactMesh | null {
+  if (c.shape === 'trimesh' || c.shape === 'hull') return exactMesh(c.positions, c.indices);
+  if (c.yaw !== 0) { const m = tboxMesh(c); return exactMesh(m.pos, m.idx); }
+  return null;
+}
+
+/** SPIKE SH0: a closed solid part (a hull, a closed mesh, a turned box): never terrain or an open surface */
+const isSolidPart = (c: Collider) => c.shape === 'hull' || (c.shape === 'trimesh' && !!c.closed) || (c.shape === 'box' && c.yaw !== 0);
+
 export class PhysicsWorld {
   /** the Rapier world (src/physics only) */
   private W: RWorld | null;
@@ -142,6 +173,10 @@ export class PhysicsWorld {
   /** ROADMAP F70 on generated maps (G1a): each trimesh collider's triangles in 64-bit, by collider index (null for a box,
    *  a hull, an extra, and every collider of a tile adapter's model, which keeps Rapier's f32 answers) */
   private exact: (ExactMesh | null)[] = [];
+  /** SPIKE SH0: the top (highest y) of the turned box, hull or closed mesh with Rapier handle h; NaN otherwise */
+  private readonly topOf = (h: number): number => { const id = this.byHandle.get(h); return id === undefined ? NaN : this.tops[id] ?? NaN; };
+  private tops: number[] = [];
+  private static topsOf(exact: (ExactMesh | null)[]): number[] { return exact.map((M) => { if (!M) return NaN; let t = -Infinity; for (let v = 1; v < M.pos.length; v += 3) if (M.pos[v] > t) t = M.pos[v]; return t; }); }
   /** the exact mesh of the collider with Rapier handle h, or null */
   private readonly meshOf = (h: number): ExactMesh | null => { const id = this.byHandle.get(h); return id === undefined ? null : this.exact[id] ?? null; };
 
@@ -169,7 +204,12 @@ export class PhysicsWorld {
     model.colliders.forEach((c, i) => {
       const kind = extra.kinds ? extra.kinds[i] : SK.terrain, modes = modesOf(c.blocksShots, c.blocksSight, c.foliage) | MOVES;
       if (c.shape === 'box') {
-        if (c.yaw !== 0) throw new Error('physics: yawed boxes are not built yet (the adapter writes yaw 0)');
+        if (c.yaw !== 0) {
+          // SPIKE SH0: a turned box stays Rapier's cuboid, its rotation from detmath (half the yaw about +y)
+          const h = c.yaw / 2;
+          add(R.ColliderDesc.cuboid(c.half[0], c.half[1], c.half[2]).setTranslation(c.centre[0], c.centre[1], c.centre[2]).setRotation({ x: 0, y: dsin(h), z: 0, w: dcos(h) }), kind, modes, false, null);
+          return;
+        }
         const mn = [c.centre[0] - c.half[0], c.centre[1] - c.half[1], c.centre[2] - c.half[2]], mx = [c.centre[0] + c.half[0], c.centre[1] + c.half[1], c.centre[2] + c.half[2]];
         add(box(mn, mx), kind, modes, false, [mn, mx]);
       } else if (c.shape === 'hull') {
@@ -209,8 +249,34 @@ export class PhysicsWorld {
       level: Float64Array.from(level), liquid: Uint8Array.from(liquid),
     };
     const out = new PhysicsWorld(R, W, meta, byHandle, model.meta.source);
-    if (generated) out.exact = model.colliders.map((c) => (c.shape === 'trimesh' || c.shape === 'hull' ? exactMesh(c.positions, c.indices) : null));
+    if (generated) { out.exact = model.colliders.map(exactOf); out.tops = PhysicsWorld.topsOf(out.exact.map((M, i) => (isSolidPart(model.colliders[i]) ? M : null))); }
     return out;
+  }
+
+  /** SPIKE SH0 (the run-time change benchmark): replace model collider `i` with `c` (same kind and modes rules), then
+   *  refresh the broad phase. Returns nothing; the caller times it */
+  replaceCollider(i: number, c: Collider, kind = SK.terrain): void {
+    const W = this.world(), R = this.R;
+    let handle = -1;
+    for (const [h, id] of this.byHandle) if (id === i) { handle = h; break; }
+    if (handle < 0) throw new Error('physics: no collider ' + i);
+    W.removeCollider(W.getCollider(handle), false);
+    this.byHandle.delete(handle);
+    const modes = modesOf(c.blocksShots, c.blocksSight, c.foliage) | MOVES;
+    let d: InstanceType<Rapier['ColliderDesc']>;
+    if (c.shape === 'box') {
+      d = R.ColliderDesc.cuboid(c.half[0], c.half[1], c.half[2]).setTranslation(c.centre[0], c.centre[1], c.centre[2]);
+      if (c.yaw !== 0) d.setRotation({ x: 0, y: dsin(c.yaw / 2), z: 0, w: dcos(c.yaw / 2) });
+    } else if (c.shape === 'hull') d = R.ColliderDesc.convexHull(c.positions)!;
+    else d = R.ColliderDesc.trimesh(c.positions, c.indices, R.TriMeshFlags.FIX_INTERNAL_EDGES);
+    d.setCollisionGroups(((kind & 0xffff) << 16) | (modes & 0xffff));
+    const n = W.createCollider(d);
+    this.byHandle.set(n.handle, i);
+    const o = 3 * i;
+    if (c.shape === 'box' && c.yaw === 0) for (let a = 0; a < 3; a++) { this.meta.lo[o + a] = c.centre[a] - c.half[a]; this.meta.hi[o + a] = c.centre[a] + c.half[a]; }
+    else for (let a = 0; a < 3; a++) { this.meta.lo[o + a] = NaN; this.meta.hi[o + a] = NaN; }
+    if (this.exact.length) { this.exact[i] = exactOf(c); this.tops[i] = PhysicsWorld.topsOf([isSolidPart(c) ? this.exact[i] : null])[0]; }
+    W.step();
   }
 
   private world(): RWorld {
@@ -473,13 +539,13 @@ export class PhysicsWorld {
    *  are read when the controller is made (one set per world: rules.physics.controller of the run). */
   moveCharacter(io: CharacterMove, rules: ControllerRules): void {
     const clock = PhysicsWorld.clock, t0 = clock ? clock() : 0;
-    (this.kit ??= new CharacterKit(this.R, this.world(), rules, ((MOVES << 16) | MOVE_KINDS) >>> 0, this.bodySupport, this.colliderBox, this.kitHandles, this.meshOf)).move(io);
+    (this.kit ??= new CharacterKit(this.R, this.world(), rules, ((MOVES << 16) | MOVE_KINDS) >>> 0, this.bodySupport, this.colliderBox, this.kitHandles, this.meshOf, this.topOf)).move(io);
     if (clock) this.stats.ms += clock() - t0;
   }
 
   /** I1b: is a body's capsule (footprint r, height h, feet at (x, y, z)), shrunk by `shrink`, clear of what stops bodies? */
   characterClear(x: number, y: number, z: number, r: number, h: number, shrink: number, rules: ControllerRules): boolean {
-    return (this.kit ??= new CharacterKit(this.R, this.world(), rules, ((MOVES << 16) | MOVE_KINDS) >>> 0, this.bodySupport, this.colliderBox, this.kitHandles, this.meshOf)).clearAt(x, y, z, r, h, shrink);
+    return (this.kit ??= new CharacterKit(this.R, this.world(), rules, ((MOVES << 16) | MOVE_KINDS) >>> 0, this.bodySupport, this.colliderBox, this.kitHandles, this.meshOf, this.topOf)).clearAt(x, y, z, r, h, shrink);
   }
 
   /** the controller's counters (null before its first move) */
@@ -500,7 +566,7 @@ export class PhysicsWorld {
     const M = from.meta;
     const meta: Meta = { kind: M.kind.slice(), sensor: M.sensor.slice(), lo: M.lo.slice(), hi: M.hi.slice(), level: M.level.slice(), liquid: M.liquid.slice() };
     const out = new PhysicsWorld(R, W, meta, new Map(from.byHandle), from.source);
-    out.exact = from.exact;
+    out.exact = from.exact; out.tops = from.tops;
     // the capsule colliders are in the snapshot: the restored controller reuses them by handle
     out.kitHandles = from.kit ? from.kit.handles() : from.kitHandles;
     return out;
