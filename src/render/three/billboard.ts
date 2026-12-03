@@ -3,8 +3,8 @@
 // per atlas with the game's 20-float instance layout, the x-ray as a second material with GreaterDepth. The look of
 // actors is I2b's: the cards are filled from the page's lists (render/threehost.ts ThreeFrame), the x-ray keeps today's
 // colours and leaves out the rows under the feet (F41), shadows are the page's blob decals (render/three/effects.ts).
-import { DynamicDrawUsage, GreaterDepth, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, Mesh, MeshBasicNodeMaterial, Vector3, Vector4, type Texture } from 'three/webgpu';
-import { Discard, Fn, If, abs, atan, attribute, clamp, cos, dFdx, dFdy, dot, float, floor, length, max, min, mix, mod, positionGeometry, screenCoordinate, select, sign, sin, texture, textureSize, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { DoubleSide, DynamicDrawUsage, GreaterDepth, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, LightingModel, Mesh, MeshBasicNodeMaterial, Vector3, Vector4, type Texture } from 'three/webgpu';
+import { Discard, Fn, If, abs, atan, attribute, clamp, cos, dFdx, dFdy, diffuseColor, dot, float, floor, length, max, min, mix, mod, positionGeometry, positionWorld, screenCoordinate, select, sign, sin, texture, textureSize, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { TEXELS_PER_METRE } from '../../assets/art';
 
 type N = any; // TSL node chains are loosely typed in @types/three 0.187 (S2 F42)
@@ -69,6 +69,80 @@ function cardNodes(U: CreatureUniforms) {
   const iL: N = attribute('iL', 'vec4');
   return { vLamp: varying(iL.xyz) as N, worldPos, vUV: varying(vec2(mix(iUV.x, iUV.z, corner.x.add(0.5)), mix(iUV.w, iUV.y, corner.y))) as N, vRect: varying(iUV).setInterpolation('flat') as N, vC: varying(iC) as N, vTint: varying(iD.xyz) as N,
     vBelow: varying(iA.y.sub(worldPos.y)) as N };
+}
+
+/** the uniforms of the lit cards (task EA2a, rules/actorlight.ts), written by the scene's `apply` and once a frame */
+export class CardLightUniforms {
+  readonly tint = new Vector3(1, 1, 1); readonly sunCol = new Vector3(1, 1, 1); readonly sunDir = new Vector3(0, 1, 0); readonly sunRight = new Vector3(1, 0, 0);
+  /** the shade tint (rules/actorlight.ts shadeTint), the sun's colour, its direction (toward the sun), its right axis */
+  readonly uTint: N = uniform(this.tint); readonly uSunCol: N = uniform(this.sunCol); readonly uSunDir: N = uniform(this.sunDir); readonly uSunRight: N = uniform(this.sunRight);
+  /** the share of light full shadow removes; the share of the silhouette that casts; the self-shadow margin (m) */
+  readonly uShade: N = uniform(0); readonly uCast: N = uniform(1); readonly uMargin: N = uniform(0.15);
+}
+
+const LUM = [0.2126, 0.7152, 0.0722] as const;
+
+/** the lit card's light (EA2a): the sun's direct light arrives through the lights system with the shadow map applied,
+ *  so its luminance over the sun's own gives the card's sun visibility; in sun the card is lit exactly as today (the
+ *  actor light), in shadow by `(1 − shade) × tint` of it (rules/actorlight.ts cardLight); the lamp channel as today; the
+ *  clamp and the hurt flash after, as today */
+class CardLighting extends LightingModel {
+  constructor(private readonly L: CardLightUniforms, private readonly key: N, private readonly lamp: N, private readonly flash: N) { super(); }
+  direct({ lightColor, reflectedLight }: N) {
+    const lum = vec3(...LUM);
+    const vis: N = clamp(dot(lightColor, lum).div(max(dot(this.L.uSunCol, lum), 1e-4)), 0, 1);
+    const k: N = vec3(vis).add(float(1).sub(vis).mul(float(1).sub(this.L.uShade)).mul(this.L.uTint));
+    reflectedLight.directDiffuse.addAssign(diffuseColor.rgb.mul(this.key).mul(k));
+  }
+  indirect({ context }: N) {
+    context.reflectedLight.indirectDiffuse.addAssign(diffuseColor.rgb.mul(this.lamp));
+  }
+  finish({ context }: N) {
+    const o: N = context.outgoingLight;
+    o.rgb.assign(mix(min(o.rgb, vec3(1.0)), vec3(1.0), this.flash));
+  }
+}
+
+class LitCardMaterial extends MeshBasicNodeMaterial {
+  constructor(private readonly make: () => LightingModel) { super(); }
+  setupLightingModel() { return this.make(); }
+}
+
+/** a world card lit by the world (task EA2a): the same card, sampling and fades as `creatureMaterial`'s, taking shade
+ *  from the sun's shadow map, and casting the shadow of its own pixel silhouette from a copy that faces the sun (so the
+ *  shadow does not turn with the camera). The mesh needs `receiveShadow`, and `castShadow` for the cast */
+export function litCreatureMaterial(U: CreatureUniforms, L: CardLightUniforms, tex: Texture): MeshBasicNodeMaterial {
+  const { worldPos, vUV, vRect, vC, vTint, vLamp } = cardNodes(U);
+  const iA: N = attribute('iA', 'vec4'), iB: N = attribute('iB', 'vec4'), iC: N = attribute('iC', 'vec4'), iD: N = attribute('iD', 'vec4');
+  const m = new LitCardMaterial(() => new CardLighting(L, U.uLight, vLamp.mul(U.uLamp), vC.x));
+  m.positionNode = worldPos;
+  const sprite: N = Fn(() => spriteTex(tex, vUV, vRect))();
+  m.colorNode = Fn(() => {
+    const c: N = sprite;
+    Discard(c.a.lessThan(0.5));
+    const g: N = mod(floor(screenCoordinate.xy), 4.0);
+    const th = g.x.mul(4.0).add(g.y).div(16.0);
+    Discard(vC.y.greaterThan(0).and(th.lessThan(vC.y)));
+    return vec4(c.rgb.mul(vTint), 1.0);
+  })();
+  // the cast: the card upright, facing the sun, at the same anchor and size (no camera stretch, lean or depth bias)
+  const corner: N = positionGeometry.xy;
+  (m as N).castShadowPositionNode = Fn(() => {
+    const lx = corner.x.add(0.5).mul(iB.x).sub(iB.z).div(TEXELS_PER_METRE).mul(iA.w).add(iC.z);
+    const ly = corner.y.mul(iB.y).sub(iB.y.sub(iB.w)).div(TEXELS_PER_METRE).mul(iA.w).add(iD.w);
+    return iA.xyz.add(L.uSunRight.mul(lx)).add(vec3(0, ly, 0));
+  })();
+  // only the silhouette's opaque texels cast, thinned by an ordered dither in the shadow map's pixels below strength 1
+  (m as N).maskShadowNode = Fn(() => {
+    const g: N = mod(floor(screenCoordinate.xy), 4.0);
+    const th = g.x.mul(4.0).add(g.y).add(0.5).div(16.0);
+    return sprite.a.greaterThanEqual(0.5).and(th.lessThan(L.uCast));
+  })();
+  (m as N).shadowSide = DoubleSide;
+  // the shade sample moves toward the sun past the card's own half-width, so the card never reads its own cast shadow
+  const half: N = varying(iB.x.div(TEXELS_PER_METRE).mul(iA.w).mul(0.5));
+  (m as N).receivedShadowPositionNode = positionWorld.add(L.uSunDir.mul(half.add(L.uMargin)));
+  return m;
 }
 
 /** `silhouette` (I2c): the own Pokémon's card in the signal scene (render/three/passes.ts): depth only, ordinary depth
