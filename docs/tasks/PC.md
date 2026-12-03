@@ -155,3 +155,56 @@ Sim lane, after EG and BR. Never run it beside another sim task.
 Take the next free numbers across `main` and the branches in flight. On 2026-12-02 they were F176 and D29.
 
 Set the row to its end state on the branch.
+
+## Record (2026-12-03)
+
+Branch `feat/pc-body-collision`. Ready to play: `?mesh=range&collide=mass` (A) or `?mesh=range&collide=shove` (B). How
+it works and how to tune it: `docs/COLLISION.md`.
+
+### Built
+
+- `src/rules/collision.ts`: the response table (`rules.collision`): the flag `actors`, the preset, the two presets'
+  responses for the four contexts, `byMove` (a move's own response), the four exceptions, `defaultMass`, `knockMin`,
+  `touchPad`, `skin`; `responseFor`, `exceptionFor`, `shoveSpeed`, `baseMass`.
+- `src/sim/contacts.ts`: detection (`firstContact`: swept upright cylinders over the player and the enemy pool's grid,
+  approaches only, filtered by the caller) and the response (`collidePlayer` after the player's body step, `collideEnemy`
+  before an enemy's move is resolved against the world). The mover ends at the contact (less a 5 mm skin); a sliding
+  response slides along the other's side and stops at the first body on that leg. A shove is knockback on the other
+  body. `ctx.contactStats` counts what it did; the `contact` event reports each response.
+- `src/rules/balance.ts`: `mass` (base: the canonical weight) and `resistance` (base: 1) for every Pokémon.
+- `src/sim/enemies.ts`: the call, the crowd's soft push of the player off while the flag is on, a touch counted within
+  `touchPad`. `src/sim/player.ts`: the call. `src/sim/locomotion.ts`: `moveBodyBy` (the clipped move through the world's
+  mover). `src/sim/moves.ts`, `src/sim/types.ts`: the dash's move key and knockback (`dashMove`, `dashKnock`).
+  `src/sim/pools.ts`: `blockT` (the queue exception's clock). `src/main.ts`: `?collide=mass|shove`.
+- `scripts/stuckwatch.ts`, `scripts/perf-sim.ts`: `--collide mass|shove`. `scripts/navwalk.ts` takes the flag through
+  `NAVWALK_RULES`.
+
+### Decided without asking (D10)
+
+1. **Detection in the sim, not Rapier colliders.** Enemies are not Rapier bodies (I1c: a footprint on the navmesh), so
+   a collider per Pokémon would add a rebuild every tick. Swept cylinders over the existing enemy grid are deterministic
+   and need no physics change. Covered by `tests/collision.test.ts`; cost in F199.
+2. **The body is the hit radius** (`partnerRadius`, `enemyRadius`), the radius the crowd push and the soft spacing
+   already use; the footprint stays what walls stop. Alternative: the footprint (smaller for most): bodies would
+   overlap visibly.
+3. **The Reflex dash is the `other` context** (block and slide), not `dash`. It is an evade, not an attack; a move's
+   dash (Tackle) is `dash`. One table entry changes it.
+4. **The narrow-passage exception is a queue clock.** No measure of "a narrow passage" exists on the navmesh; instead a
+   Pokémon held up by its own side for 0.75 s in a row keeps a soft spacing with them. It covers every jam. Numbers:
+   the crowd probe (10 chasers round the player) reaches the player within 0.2 m and never enters it.
+5. **Overlap exception for teammates only.** Opponents that overlap are never pushed deeper (a move that would is
+   clipped where it starts); any move apart is free. With it on for opponents too, a 10-chaser crowd sank 1.0 m into
+   the player.
+6. **The crowd push is off under the flag.** It shoved the player into the enemies behind it (3 to 6 cm overlaps).
+   **A touch counts within 0.12 m** (`touchPad`): solid bodies stop at contact, where contact damage needed overlap.
+7. **The preset numbers** (A: ratio ≥ 1, momentum × √ratio × 0.6; B: the move's force × 1.5 ÷ resistance; both at most
+   12 m/s) are starting values in the table, for the owner to tune (the brief's "can wait").
+8. **Names:** `rules.collision.actors`; the page's `?collide=mass` or `?collide=shove` turns it on and picks the preset.
+9. **The flag-on gates run by hand**, not in a gate profile: they cost 20 to 30 minutes and the flag is off by default.
+   Commands and results in the report.
+
+### Changed test line
+
+`tests/balance.test.ts` "the registry": the enemy-side list gains `mass` and `resistance`. It is a structural assert on
+the registry's shape (PROCESS "Tests"); BR's record says "Task PC adds mass and resistance". No behavioural assert
+changed.
