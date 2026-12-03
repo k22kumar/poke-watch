@@ -114,5 +114,5 @@ headless mode on the real GPU (WebGPU), 1280 × 720 with the HUD. Frames: `node 
 | S2's scene (the range on the adapter) | 1.55 / 1.80, 51 draw calls | 1.64 / 1.94, 61 draw calls |
 | the 3D range (`mesh=range`) | 1.59 / 1.88, 57 draw calls | 1.67 / 1.96, 71 draw calls |
 
-The default costs at most +0.14 ms p95 over the unlit card, as EA2a measured for `shade` (within the run-to-run
-spread; budget 4.0 ms).
+The default costs at most +0.14 ms p95 over the unlit card (EA2a measured `shade` at +0.15 and +0.05 ms; both within
+the run-to-run spread; budget 4.0 ms).
