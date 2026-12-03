@@ -27,18 +27,20 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # The whole build goes to the site: the page and every side file it fetches. (Until 2026-12-03 the folders
+      # were listed one by one, and dist/three, the 3D view's three.js file, was never listed: ?mesh=range and
+      # ?render=three failed to start on the live site. tests/deploy.test.ts holds this step's shape)
       - name: Stage site
         run: |
-          mkdir site
-          cp dist/index.html site/index.html
-          cp -R dist/art site/art
-          cp -R dist/music site/music
-          cp -R dist/physics site/physics
-          cp -R dist/nav site/nav
+          cp -R dist site
+          test -f site/index.html
           test -f site/art/manifest.*.json
           ls site/music/*.mp3
           ls site/physics/*.wasm
           ls site/nav/*.wasm
+          three=$(grep -o 'three/scene\.[0-9a-f]*\.js' site/index.html | head -n 1)
+          test -n "$three"
+          test -f "site/$three"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
