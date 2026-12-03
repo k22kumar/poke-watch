@@ -1,4 +1,4 @@
-stack yard: 10 colliders, navmesh (3 groups) 59 ms
+stack yard: 10 colliders, navmesh (3 groups) 63 ms
   mesh arch: under (floor)                 want walkable  narrow poly at y 0.02, large poly at y 0.02, xl poly at y 0.02
   mesh arch: top                           want walkable  narrow poly at y 3.29, large poly at y 3.29, xl poly at y 3.29
   mesh arch: inside the left leg (floor)   want none      narrow —, large —, xl —

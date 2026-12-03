@@ -51,6 +51,8 @@
 import type { Rapier } from './rapier';
 import { dcos } from '../core/detmath';
 import { meshClear, meshHeight, type ExactMesh } from './exactmesh';
+/** SPIKE SH0: the roll fix off (main's rule), for the before-and-after measurement */
+const NO_ROLLFIX = typeof process !== 'undefined' && process.env?.SH0_NO_ROLLFIX === '1';
 
 type RWorld = InstanceType<Rapier['World']>;
 type RCollider = InstanceType<Rapier['Collider']>;
@@ -414,7 +416,7 @@ export class CharacterKit {
     // higher block as it steps up) and is the wish itself where it meets nothing else
     this.rollTop = base + io.stepUp + tol;
     this.v.x = io.dx; this.v.y = 0; this.v.z = io.dz;
-    k.computeColliderMovement(col, this.v, undefined, this.groups, this.rollPred ??= (c: RCollider) => !((this.boxOf(c.handle, this.bb) && this.bb[4] <= this.rollTop) || this.topOf(c.handle) <= this.rollTop)); // SPIKE SH0: any collider's top
+    k.computeColliderMovement(col, this.v, undefined, this.groups, this.rollPred ??= (c: RCollider) => !((this.boxOf(c.handle, this.bb) && this.bb[4] <= this.rollTop) || (!NO_ROLLFIX && this.topOf(c.handle) <= this.rollTop))); // SPIKE SH0: any collider's top (SH0_NO_ROLLFIX=1: main's rule)
     let tx = ex, tz = ez;
     if (k.numComputedCollisions() > 0) { const m = k.computedMovement(); tx = io.x + m.x; tz = io.z + m.z; }
     // lift the capsule by the step height plus two offsets (a ceiling cuts it short; keep 0: a body pressed against the
