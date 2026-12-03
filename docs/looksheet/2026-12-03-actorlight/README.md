@@ -93,8 +93,8 @@ reference build's `actorlight=shade` frames, pixel for pixel, and each preset's 
 The reference build is `main` 7570199, from before EA2a-P: its frames with no parameter draw the unlit card, the control
 of marks 2 and 3, and its mask frames give the card's pixels, as in EA2a. Marks 2 to 5 stand as written.
 
-Builds: `feat/ea2a-p-shade-default` 5fe6649 (the code; the tool change of the next commit only moves where the mask
-is read from) and `main` 7570199, each built with `node scripts/build.mjs --out <dir>`; Apple M3 Max, Chrome's new
+Builds: `feat/ea2a-p-shade-default` 5fe6649 (the code, 803cba6 after its rebase onto `main` 064d337; the later
+commits change the sheet tool, one test and records, no game code) and `main` 7570199, each built with `node scripts/build.mjs --out <dir>`; Apple M3 Max, Chrome's new
 headless mode on the real GPU (WebGPU), 1280 × 720 with the HUD. Frames: `node tools/range3d.mjs <build>/index.html
 <frames> actorlight [holdout]` on both builds (presets `none,cast,shade,world`); marks: `npx tsx tools/actorsheet.ts
 <frames> <reference frames> <sheet dir> --tag ea2a-p [--holdout]` (`results-ea2a-p.json`,
