@@ -2,9 +2,10 @@
 // billboard port"): the game's CREATURE_VS / CREATURE_FS, LEAN_GLSL and SPRITE_SAMPLE_GLSL as nodes, one instanced mesh
 // per atlas with the game's 20-float instance layout, the x-ray as a second material with GreaterDepth. The look of
 // actors is I2b's: the cards are filled from the page's lists (render/threehost.ts ThreeFrame), the x-ray keeps today's
-// colours and leaves out the rows under the feet (F41), shadows are the page's blob decals (render/three/effects.ts).
-// EA2a: with `?actorlight=<preset>` the cards are `litCreatureMaterial`s instead: lit by the world, casting their own
-// silhouette (docs/RENDER3D.md "Pokémon in the world's light").
+// colours and leaves out the rows under the feet (F41). EA2a, the default since EA2a-P: the cards are
+// `litCreatureMaterial`s, lit by the world and casting their own silhouette; the page's blob decals
+// (render/three/effects.ts) stay only beyond the shadow map's reach (docs/RENDER3D.md "Pokémon in the world's light").
+// `creatureMaterial` draws the x-ray card.
 import { DoubleSide, DynamicDrawUsage, GreaterDepth, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, LightingModel, Mesh, MeshBasicNodeMaterial, Vector3, Vector4, type Texture } from 'three/webgpu';
 import { Discard, Fn, If, abs, atan, attribute, clamp, cos, dFdx, dFdy, diffuseColor, dot, float, floor, length, max, min, mix, mod, positionGeometry, positionWorld, screenCoordinate, select, sign, sin, texture, textureSize, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { TEXELS_PER_METRE } from '../../assets/art';
@@ -85,9 +86,9 @@ export class CardLightUniforms {
 const LUM = [0.2126, 0.7152, 0.0722] as const;
 
 /** the lit card's light (EA2a): the sun's direct light arrives through the lights system with the shadow map applied,
- *  so its luminance over the sun's own gives the card's sun visibility; in sun the card is lit exactly as today (the
- *  actor light), in shadow by `(1 − shade) × tint` of it (rules/actorlight.ts cardLight); the lamp channel as today; the
- *  clamp and the hurt flash after, as today */
+ *  so its luminance over the sun's own gives the card's sun visibility; in sun the card is lit exactly as the unlit card
+ *  (`creatureMaterial`: the actor light), in shadow by `(1 − shade) × tint` of it (rules/actorlight.ts cardLight); the
+ *  lamp channel, the clamp and the hurt flash as the unlit card's */
 class CardLighting extends LightingModel {
   constructor(private readonly L: CardLightUniforms, private readonly key: N, private readonly lamp: N, private readonly flash: N) { super(); }
   direct({ lightColor, reflectedLight }: N) {

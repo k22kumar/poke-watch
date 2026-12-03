@@ -71,9 +71,10 @@ export const createThreeView: CreateThreeView = async (host) => {
 
   // the light rig's consumers: every one is written by `apply` alone (the one path, D12)
   const W = new WorldLight(), G = new Grade(), CU = new CreatureUniforms();
-  // Pokémon in the world's light (EA2a, rules/actorlight.ts): only with ?actorlight=<preset>; null builds nothing new
-  const AL = actorLightOf(P0), CL = AL ? new CardLightUniforms() : null;
-  if (AL && CL) { CL.uShade.value = AL.shade; CL.uCast.value = AL.castStrength; CL.uMargin.value = ACTOR_LIGHT.selfMargin; }
+  // Pokémon in the world's light (EA2a, rules/actorlight.ts): the default treatment `shade` (EA2a-P), or the dev
+  // comparison ?actorlight=<preset> picks
+  const AL = actorLightOf(P0), CL = new CardLightUniforms();
+  CL.uShade.value = AL.shade; CL.uCast.value = AL.castStrength; CL.uMargin.value = ACTOR_LIGHT.selfMargin;
   // props dissolve between the lens and the Pokémon (I2b; the render-side endgrain is a cut trunk top)
   const LD = new LensDissolve(), LENS_PASSES = new Set<string>([...LENS_ROLES, 'endgrain']);
   const uFog: N = uniform(new Color()), uFogNear: N = uniform(30), uFogFar: N = uniform(130), uFogK: N = uniform(0.85);
@@ -97,10 +98,9 @@ export const createThreeView: CreateThreeView = async (host) => {
   sun.castShadow = shadows;
   sun.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE);
   // S2's bias left acne on level ground under a low sun; 0.08 m of normal bias clears it down to about 15° of sun
-  // elevation, and whole-tile stripes remain below that (ROADMAP F110)
-  sun.shadow.radius = 2; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.08;
-  // EA2a: the treatment's softness (every shadow: one shadow map), today's 2 in every preset
-  if (AL) sun.shadow.radius = AL.softness;
+  // elevation, and whole-tile stripes remain below that (ROADMAP F110). The filter radius is the treatment's softness
+  // (EA2a; every shadow: one shadow map), 2 in every preset
+  sun.shadow.radius = AL.softness; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.08;
   Object.assign(sun.shadow.camera, { left: -SHADOW_EXTENT, right: SHADOW_EXTENT, top: SHADOW_EXTENT, bottom: -SHADOW_EXTENT, near: 1, far: 200 });
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun, sun.target);
@@ -112,10 +112,8 @@ export const createThreeView: CreateThreeView = async (host) => {
     applied = L;
     W.apply(L); G.apply(L); CU.uLamp.value = L.lamp;
     sun.color.setRGB(L.sun[0], L.sun[1], L.sun[2]); sun.intensity = 1; sunDir = L.sunDir;
-    if (AL && CL) {
-      CL.tint.set(...shadeTint(L.ambOpen, AL.ambient)); CL.sunCol.set(L.sun[0], L.sun[1], L.sun[2]);
-      CL.sunDir.set(L.sunDir[0], L.sunDir[1], L.sunDir[2]).normalize(); CL.sunRight.set(...sunRight(L.sunDir));
-    }
+    CL.tint.set(...shadeTint(L.ambOpen, AL.ambient)); CL.sunCol.set(L.sun[0], L.sun[1], L.sun[2]);
+    CL.sunDir.set(L.sunDir[0], L.sunDir[1], L.sunDir[2]).normalize(); CL.sunRight.set(...sunRight(L.sunDir));
     (uFog.value as Color).setRGB(...L.fogColour); uFogNear.value = L.fogNear; uFogFar.value = L.fogFar; uFogK.value = L.fogAmount;
     (uHor.value as Color).setRGB(...L.skyHor); (uZen.value as Color).setRGB(...L.skyZen);
   };
@@ -198,7 +196,7 @@ export const createThreeView: CreateThreeView = async (host) => {
 
   // ---- creatures (S2's port) ----------------------------------------------------------------------------------
   /** a lit card reads the sun's shadow, and casts its silhouette when the treatment says so (EA2a) */
-  const litFlags = (b: CardBatch) => { if (AL) { b.mesh.receiveShadow = true; b.mesh.castShadow = AL.cast; } };
+  const litFlags = (b: CardBatch) => { b.mesh.receiveShadow = true; b.mesh.castShadow = AL.cast; };
   const arts = new Map<string, CreatureArt>();
   const sheets = new Map<string, Sheet>();
   const sheetOf = (id: string): Sheet | undefined => {
@@ -208,7 +206,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     if (!art || !info) return undefined;
     const tex = new CanvasTexture(art.atlas);
     tex.magFilter = tex.minFilter = NearestFilter; tex.generateMipmaps = false; tex.flipY = false; tex.colorSpace = SRGBColorSpace;
-    const mat = AL && CL ? litCreatureMaterial(CU, CL, tex) : creatureMaterial(CU, tex, false);
+    const mat = litCreatureMaterial(CU, CL, tex);
     // the player's species may also walk as enemies: one batch per atlas, room for the crowd
     const batch = new CardBatch(256, mat);
     litFlags(batch);
@@ -278,7 +276,7 @@ export const createThreeView: CreateThreeView = async (host) => {
   const SU = new SignalUniforms(), sigQ = new SignalQuads(signalMaterial(SU, EU, iconAtlas()));
   signals.add(sigQ.mesh);
   // EA2a: the contact darkening under the feet, and the decal list without the ovals the shadow map now draws
-  const contact = AL && AL.contact > 0 ? (() => { const c = contactMaterial(); c.uStrength.value = AL.contact; const q = contactQuads(c.material, 256); q.mesh.renderOrder = 1; scene.add(q.mesh); return q; })() : null;
+  const contact = AL.contact > 0 ? (() => { const c = contactMaterial(); c.uStrength.value = AL.contact; const q = contactQuads(c.material, 256); q.mesh.renderOrder = 1; scene.add(q.mesh); return q; })() : null;
   const contactBuf = { data: new Float32Array(64), count: 0 }, decalBuf = { data: new Float32Array(0), count: 0 };
   let fx: { q: Quads; version: number; canvas: HTMLCanvasElement } | null = null;
   const fillEffects = (f: ThreeFrame, px: number, pz: number) => {
@@ -287,8 +285,8 @@ export const createThreeView: CreateThreeView = async (host) => {
       fx = { q: fxQuads(fxMaterial(EU, atlasTexture(f.fxAtlas)), 4096), version: f.fxVersion, canvas: f.fxAtlas };
       scene.add(fx.q.mesh);
     }
-    decals.fill(AL ? blobsFiltered(AL, shadows, px, pz, f.decals, decalBuf) : f.decals);
-    if (AL && contact) contact.fill(contactList(AL, shadows, px, pz, f.sprites.values(), contactBuf));
+    decals.fill(blobsFiltered(AL, shadows, px, pz, f.decals, decalBuf));
+    if (contact) contact.fill(contactList(AL, shadows, px, pz, f.sprites.values(), contactBuf));
     decalsTop.fill(f.decalsTop); fx.q.fill(f.fx); glows.fill(f.glows); ribbons.fill(f.ribbons);
     sigQ.fill(f.signals);
   };
@@ -427,7 +425,7 @@ export const createThreeView: CreateThreeView = async (host) => {
   const report = (iv = st.iv, cpu = st.cpu, gpu = st.gpu): ThreeReport => ({
     backend: B.actual, pick: B.pick, profile, passes: pipeline?.built ?? [], normals: pipeline?.normals ?? false, signals: pipeline?.signals ?? false,
     res: `${host.canvas.width}x${host.canvas.height}`, shadows, hour, binding: style?.binding,
-    ...(AL ? { actorLight: AL } : {}),
+    actorLight: AL,
     frames: iv.length, frameMs: { p50: r2(q(iv, 0.5)), p95: r2(q(iv, 0.95)), p99: r2(q(iv, 0.99)) },
     cpuRenderMs: { p50: r2(q(cpu, 0.5)), p95: r2(q(cpu, 0.95)) }, gpuMs: gpu.length ? { p50: r2(q(gpu, 0.5)), p95: r2(q(gpu, 0.95)) } : null,
     calls: st.calls, triangles: st.tris, creaturesDrawn: drawn, world: built?.stats ?? null, bench: benchStats,

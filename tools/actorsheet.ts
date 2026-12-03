@@ -1,12 +1,16 @@
 // The actor-light sheet's marks and contact sheets (task EA2a; docs/looksheet/2026-12-03-actorlight): reads the frames
-// tools/range3d.mjs `actorlight` captured, measures pass marks 1 to 3 on the card's pixels, writes results.json and a
-// results table, and renders the contact sheets (whole frames, and crops around the card) as .jpg into the sheet dir.
-//   mark 1  the frames with no parameter and with `today` equal the frames of a build of main, pixel for pixel
-//   mark 2  sun pose: each preset's card pixels against today's, the median per channel within ±2 (8-bit sRGB)
-//   mark 3  shade pose: each preset's card median linear luminance over today's, within 0.05 of 1 − shade
+// tools/range3d.mjs `actorlight` captured from this build and from a reference build from before EA2a-P (main 7570199,
+// whose frames with no parameter are the unlit card: the control), measures pass marks 1 to 3 on the card's pixels,
+// writes results.json and a results table, and renders the contact sheets (whole frames, and crops around the card) as
+// .jpg into the sheet dir.
+//   mark 1  (EA2a-P) the frames with no parameter equal the reference build's `actorlight=shade` frames, pixel for
+//           pixel; and each preset's frames equal the reference build's (the dev presets unchanged)
+//   mark 2  sun pose: each preset's card pixels against the control's, the median per channel within ±2 (8-bit sRGB)
+//   mark 3  shade pose: each preset's card median linear luminance over the control's, within 0.05 of 1 − shade
 // The card's pixels: the mask frame (the card flashed toward white, nothing else moved) against the frame with no
-// parameter: every pixel that brightened by more than 60 in each channel.
-// usage: npx tsx tools/actorsheet.ts <frames dir> <main frames dir> <sheet dir> [--holdout]
+// parameter: every pixel that brightened by more than 60 in each channel. `--tag <t>` names the outputs
+// results-<t>[-holdout].json and <pose>[-crops]-<t>.jpg, so a later run keeps EA2a's.
+// usage: npx tsx tools/actorsheet.ts <frames dir> <reference frames dir> <sheet dir> [--holdout] [--tag <t>]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { decodePng, type Rgba } from '../scripts/lib/png';
@@ -15,10 +19,12 @@ import { rangeLintCtx } from '../scripts/lib/rangelint';
 
 const args = process.argv.slice(2);
 const holdout = args.includes('--holdout');
-const [framesDir, mainDir, sheetDir] = args.filter((a) => !a.startsWith('--')).map((a) => resolve(a));
+const tag = args.includes('--tag') ? args.splice(args.indexOf('--tag'), 2)[1] : '';
+const sfx = tag ? `-${tag}` : '';
+const [framesDir, refDir, sheetDir] = args.filter((a) => !a.startsWith('--')).map((a) => resolve(a));
 const SPECIES = ['tynamo', 'charmander', 'hariyama', 'eternatus'];
 const POSES = holdout ? ['pond', 'terrace'] : ['sun', 'shade', 'low-sun'];
-const PRESETS = ['today', 'cast', 'shade', 'world'] as const;
+const PRESETS = ['cast', 'shade', 'world'] as const;
 const lin = (c: number) => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
 const Y = (r: number, g: number, b: number) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 const median = (a: number[]) => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
@@ -43,13 +49,14 @@ const C = rangeLintCtx();
 const rows: Record<string, unknown>[] = [];
 const boxes: Record<string, [number, number, number, number]> = {};
 for (const pose of POSES) for (const sp of SPECIES) {
-  const none = png(framesDir, `none-${pose}-${sp}`), mask = png(framesDir, `mask-${pose}-${sp}`), today = png(framesDir, `today-${pose}-${sp}`);
+  // the control: the reference build's frame with no parameter (the unlit card before EA2a-P)
+  const none = png(framesDir, `none-${pose}-${sp}`), mask = png(framesDir, `mask-${pose}-${sp}`), today = png(refDir, `none-${pose}-${sp}`);
   if (!none || !mask || !today) { console.log(`${pose}-${sp}: frames missing`); continue; }
-  const main = png(mainDir, `none-${pose}-${sp}`);
   const m = cardMask(none, mask);
   boxes[`${pose}-${sp}`] = m.box;
-  const row: Record<string, unknown> = { pose, species: sp, cardPixels: m.idx.length, mark1: { noneEqualsMain: main ? same(none, main) : null, todayEqualsNone: same(today, none) } };
-  for (const pr of PRESETS.slice(1)) {
+  const presetsEqualRef = Object.fromEntries(PRESETS.map((pr) => [pr, same(png(framesDir, `${pr}-${pose}-${sp}`), png(refDir, `${pr}-${pose}-${sp}`))]));
+  const row: Record<string, unknown> = { pose, species: sp, cardPixels: m.idx.length, mark1: { noneEqualsRefDefault: same(none, png(refDir, `${ACTOR_LIGHT.default}-${pose}-${sp}`)), presetsEqualRef } };
+  for (const pr of PRESETS) {
     const f = png(framesDir, `${pr}-${pose}-${sp}`);
     if (!f) continue;
     const dr: number[] = [], dg: number[] = [], db: number[] = [], ratio: number[] = [];
@@ -72,18 +79,20 @@ for (const pose of POSES) for (const sp of SPECIES) {
   console.log(JSON.stringify(row));
 }
 
-if (!holdout) writeFileSync(`${sheetDir}/results.json`, JSON.stringify({ frames: framesDir, main: mainDir, recommended: ACTOR_LIGHT.recommended, rows, boxes }, null, 1));
-else writeFileSync(`${sheetDir}/results-holdout.json`, JSON.stringify({ frames: framesDir, rows, boxes }, null, 1));
+if (!holdout) writeFileSync(`${sheetDir}/results${sfx}.json`, JSON.stringify({ frames: framesDir, reference: refDir, default: ACTOR_LIGHT.default, rows, boxes }, null, 1));
+else writeFileSync(`${sheetDir}/results${sfx}-holdout.json`, JSON.stringify({ frames: framesDir, reference: refDir, rows, boxes }, null, 1));
 
 // ---- contact sheets ------------------------------------------------------------------------------------------------
-const LABEL: Record<string, string> = { today: 'today (control)', cast: 'cast: its own shadow', shade: 'shade: + a quarter darker in shade (recommended)', world: 'world: + as dark as the ground in shade (fails the lint)' };
+// columns: the control (the reference build's frame with no parameter), then this build's presets
+const COLS = ['control', ...PRESETS] as const;
+const LABEL: Record<string, string> = { control: 'before EA2a: the unlit card (control)', cast: 'cast: its own shadow', shade: 'shade: + a quarter darker in shade (the default)', world: 'world: + as dark as the ground in shade (fails the lint)' };
 const { chromium } = await import('playwright');
 const b = await chromium.launch({ channel: 'chromium' });
 for (const pose of POSES) for (const crop of [false, true]) {
-  const cols = PRESETS.length;
-  let body = PRESETS.map((pr) => `<div class="h">${LABEL[pr]}</div>`).join('');
-  for (const sp of SPECIES) for (const pr of PRESETS) {
-    const src = `file://${framesDir}/${pr}-${pose}-${sp}.jpg`, bx = boxes[`${pose}-${sp}`];
+  const cols = COLS.length;
+  let body = COLS.map((pr) => `<div class="h">${LABEL[pr]}</div>`).join('');
+  for (const sp of SPECIES) for (const pr of COLS) {
+    const src = pr === 'control' ? `file://${refDir}/none-${pose}-${sp}.jpg` : `file://${framesDir}/${pr}-${pose}-${sp}.jpg`, bx = boxes[`${pose}-${sp}`];
     if (!crop || !bx || bx[2] < bx[0]) { body += `<div><img src="${src}"><div class="c">${sp}</div></div>`; continue; }
     // a square around the card and its shadow: the card's box grown by 60 % (wider below for the cast and contact)
     const w = bx[2] - bx[0], h = bx[3] - bx[1], s = Math.max(w, h) * 1.6, cx = (bx[0] + bx[2]) / 2, cy = (bx[1] + bx[3]) / 2 + h * 0.15;
@@ -94,7 +103,7 @@ for (const pose of POSES) for (const crop of [false, true]) {
 h1{font-size:18px;margin:0 0 10px}.g{display:grid;grid-template-columns:repeat(${cols},${crop ? '300px' : '1fr'});gap:8px}.g img{width:100%;display:block;border-radius:3px}
 .crop{width:300px;height:300px;border-radius:3px;background-repeat:no-repeat;image-rendering:pixelated}.h{font-weight:600}.c{color:#aab0c0;font-size:12px;padding:2px 0 6px}</style>
 <h1>Pokémon in the world's light: ${pose}${crop ? ', around the card' : ''}</h1><div class="g">${body}</div>`;
-  const name = `${pose}${crop ? '-crops' : ''}`;
+  const name = `${pose}${crop ? '-crops' : ''}${sfx}`;
   writeFileSync(`${framesDir}/${name}.html`, html);
   const p = await b.newPage({ viewport: { width: crop ? 1300 : 1800, height: 400 }, deviceScaleFactor: 1 });
   await p.goto(`file://${framesDir}/${name}.html`);

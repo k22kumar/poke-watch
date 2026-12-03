@@ -1,7 +1,7 @@
 // Pokémon in the world's light, the scene's side (task EA2a; rules/actorlight.ts; docs/RENDER3D.md "Pokémon in the
 // world's light"): the contact darkening's material and quads, from render/world3d/actorlists.ts contactList. Built
-// only with `?actorlight=<preset>` (render/three/view.ts); the lit card itself is render/three/billboard.ts
-// litCreatureMaterial.
+// whenever the treatment has a contact darkening (render/three/view.ts; the default `shade` has one since EA2a-P); the
+// lit card itself is render/three/billboard.ts litCreatureMaterial.
 import { DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu';
 import { Discard, Fn, attribute, clamp, float, length, positionGeometry, pow, smoothstep, uniform, varying, vec3, vec4 } from 'three/tsl';
 import { Quads } from './effects';

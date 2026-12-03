@@ -12,7 +12,8 @@
 //             src/rules/actorlight.ts (and no parameter) × four species × its poses, each as <preset>-<pose>-<species>
 //             .png (measured) and .jpg (viewed), plus mask-<pose>-<species>.png (the card flashed white, no parameter):
 //             the card's pixels for tools/actorsheet.ts. Filter `holdout` captures the hold-out poses instead;
-//             --presets a,b picks the presets (`none`: no parameter)
+//             --presets a,b picks the presets (`none`: no parameter, the default `shade` since EA2a-P; a build from
+//             before EA2a-P draws its unlit card there, the sheet's control)
 // usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape|concept|pose|actorlight> [--backend webgpu|webgl] [--query 'k=v&…'] [--headed] [filter]
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -21,7 +22,7 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[1] : d);
 const headed = argv.includes('--headed') && argv.splice(argv.indexOf('--headed'), 1).length > 0;
 const backend = opt('--backend', 'webgpu'), extra = opt('--query', '');
-const alPresets = opt('--presets', 'none,today,cast,shade,world');
+const alPresets = opt('--presets', 'none,cast,shade,world');
 const poseAt = opt('--at', ''), poseLook = opt('--look', ''), poseSpecies = opt('--species', 'charmander'), poseName = opt('--name', 'pose');
 const [file, out, what = 'probe', filter] = argv;
 mkdirSync(out, { recursive: true });

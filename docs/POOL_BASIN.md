@@ -66,7 +66,7 @@ Each milestone is validated on its own, then together in the pool basin (D32 G8)
 
 | # | Milestone | Accepted when |
 |---|---|---|
-| M1 | Pokémon stand in the world (EA2a) | the automatic checks pass and the owner approves the Pokémon's shadow and shade on a sheet of frames and in play, with the settings in data |
+| M1 | Pokémon stand in the world (EA2a) | the automatic checks pass and the owner approves the Pokémon's shadow and shade on a sheet of frames and in play, with the settings in data. **Accepted 2026-12-03** (the owner's verdict: `shade`, the default since EA2a-P) |
 | M2 | The art bench and the material base (EA2b) | the bench opens the concept poses; ground blend, AO and colour variation hold their frame budget; the owner reviews the first contact sheet |
 | M3 | Walk 1 (SH2) | the owner walks the one-level test ground |
 | M4 | Trees and plants, first round (EA2c) | the owner reviews the round's contact sheet; the AI trial's report (storage, dependencies, hardware, licences, method) is answered before any download |
