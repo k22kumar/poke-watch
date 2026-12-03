@@ -2,7 +2,7 @@
 // like its seed: createRun takes it (RunOptions.balance), the run records its fingerprint, and a reloaded file reaches the
 // run only through setBalance at a tick boundary, which records the tick and the new fingerprint. Every Pokémon is
 // reached (the owner, 2026-12-02: "Every Pokémon now"): a player's members through their derived values and per-member
-// copies of rules.player and rules.combat, enemies through their spawn values and their guard.
+// overlays on rules.player and rules.combat, enemies through their spawn values and their guard.
 //
 // With no rule on (the shipped file), nothing here changes a number: members keep `bal = null` and read the run's rules,
 // enemies keep `bal = -1` and the values their spawn wrote. Every replay hash stays as recorded.
@@ -15,7 +15,7 @@ import type { SpeciesDef } from '../rules/species';
 import { ROLE } from './pools';
 import type { Derived, Member, SimContext } from './types';
 
-/** a member's values under the rules: per-member copies of the run's rule blocks the body reads */
+/** a member's values under the rules: overlays on the run's rule blocks the body reads (only what a rule changed is its own) */
 export interface MemberBalance {
   /** rules.player with this member's movement, dash and regeneration values */
   player: Rules['player'];

@@ -145,7 +145,7 @@ Built on `feat/br-balance-rules`. How-to: docs/BALANCE_RULES.md.
 - The file reader, `src/rules/balancefile.ts`: never throws; a line it cannot read names itself in plain words, with a
   suggested fix when one is near, and skips its rule.
 - The run side, `src/sim/balance.ts`: a rule set is a `createRun` input (`RunOptions.balance`); the run records its
-  fingerprint and every reload with its tick (`ctx.balance.log`). Members read per-member copies of `rules.player` and
+  fingerprint and every reload with its tick (`ctx.balance.log`). Members read per-member overlays (prototype-linked: only the values a rule changed are their own) of `rules.player` and
   `rules.combat` (`memberPlayer`, `memberCombat`) and a per-member ledge rule; enemies take the rules over their spawn
   speed, health and hit damage (`balanceEnemy`, after the targets' and the raiders' own values) and over their guard at
   each hit (`enemyGuard`). `setBalance` applies a reloaded file to every member and every live enemy, health keeping its
