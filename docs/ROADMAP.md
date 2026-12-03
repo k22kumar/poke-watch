@@ -93,7 +93,7 @@ G1b (render side) and "G2" reads G2a (headless) or G2b, by the scopes in the tab
 | G0b | Natural environments: capabilities and restrictions (investigation and design) | done | `docs/g0b-natural-environments` (2026-12-02), docs only; the spike `spike/g0b-shapes` (`4997c50`, pushed, never merged) holds the measuring code, the raw output (`docs/g0b/`) and the playable shape yard (`?mesh=shapeyard` on its build). Record: `docs/NATURAL_ENVIRONMENTS.md`, for the owner's review: 30 use cases; five capabilities (C1 convex parts as the one shape language for solids and volumes, C2 stacked spaces with polygon outlines, C3 regions as convex prisms, C4 measured fit with the game's two judges, C5 properties as data apart from the shape); one record per restriction (R1–R17); the 37 stations as habitat features (30 build only as boxes today); the coordination table; four alternatives (the recommended one is C1–C5); the migration (`MODEL_VERSION` 4, the goldens move once by plan); the validation strategy; steps N1–N7 with costs; 13 WORLDGEN3D amendments, not applied; seven owner questions, three costly to undo (for a `/grilling`). Measured: 212 irregular rocks as hulls cost the crowd's tick 4 % at p95 against boxes (1.274 / 1.223 ms), closed meshes 7 %; the navmesh never routed a group through a gap its body could not take (0 of 198 gaps); enemy clipping 0.000 m; fingerprints equal in Node and Chromium. Brief: docs/tasks/G0b.md. It changes no decision, contract, version, golden or test. Follow-ups F164–F167. Next: the owner's review of the document and a walk in the shape yard; the tasks that build the capabilities get their rows from that review (D25). **The owner's answers 1–7 (2026-12-03, `/design`): D31;** the words in docs/NATURAL_ENVIRONMENTS.md part 9. Question 1 (one shared shape system) goes to a grilling before N1's brief; the N-step rows are written from it. |
 | SH0 | Shape system: the architecture design | done (2026-12-03) | D31, D32. Technical investigation; the record is docs/SHAPES.md, measured on `spike/sh0-shapes` (`8911f0b`, pushed, never merged; raw output in its `docs/sh0/`). One shape object per environmental object (id, category, pose, parts); four part forms (axis box, turned box, convex part, exact mesh); the fit measure by function; run-time change with a deterministic navigation tile queue; stacked routes measured on the stack yard; PC compatible with no contract change; no new dependency; the test ground `shapeground` and the shape switch. Every provisional target holds except the run-time change's, which moves with its numbers (SHAPES 9.3). Refined SH1 to SH4. F202–F205 (F205: an EA2d conflict for `/design`). |
 | SH1 | Shape system: isolated geometry pieces | done (2026-12-03) | D32. `feat/sh1-shape-geometry`. Brief: docs/tasks/SH1.md. The pure geometry library, new files only, called by nothing in the game yet: `src/world/shapes/` (the part forms with poses by detmath and their world and 64-bit triangles; the exact integer hull with typed failures; the closed-mesh check, the exact-mesh budget and the inside runs; the form choice, the budget report and the small-part rule; the generators `box`, `wedge`, `rock`, `slab`, `chain`, `cluster`, `terrace`; the fit measure by function and the tolerance formula), the tunables `SHAPE_RULES` in `src/rules/worldshapes.ts` (not `src/rules/shapes.ts`, which holds the species body shapes), tests `tests/shapes.test.ts` and `tests/shapefit.test.ts`. No determinism allow-list entry; every replay and golden as recorded. Record: docs/SHAPES.md 3.8 (where the build differs from the design). |
-| SH2 | Shape system: the test ground, one level (walk 1) | queued, foundation; after SH1 and after PC is merged and technically validated (D32 item 5) | D32. Brief: docs/tasks/SH2.md (refined by SH0, 2026-12-03). Reviews PC's code first. The contract change (`MODEL_VERSION` bump, planned golden moves), physics, navigation, the renderer and the camera over the new shapes; a dev test ground with the boulder, overhang, terraces and drop; behind its own switch. Ends ready to play: the owner's walk 1. |
+| SH2 | Shape system: the test ground, one level (walk 1) | ready to play (2026-12-03; the owner's walk 1, D32 item 6) | D32. `feat/sh2-shape-ground`. Brief: docs/tasks/SH2.md. Behind the shape switch `rules.world.shapes` (off; `?mesh=shapeground&shapes=1`). The contract: `MODEL_VERSION` 4 (hulls, closed meshes, turned boxes, each collider's object, the objects); the goldens `range` and `range-slice` moved once at the bump, `shapeground` recorded. Shape objects through `build`, `emit` (the step band and the clearance over parts), physics (turned cuboids, hulls, closed meshes; F202), navigation (the inside rule, F166), the lens (F165) and the renderer (the part builder, today's plain look); the test ground's west half (the boulder, the turned cover boulder, the overhang, two terraces with a slope and a worn stair, two ledges, the 3.6 m drop into a hollow) with its targets. PC reviewed first: no fault. Fixed on the way: Rapier's turned boxes turned against the model (the spike's quaternion), the enemies' ground-ray reuse over parts. Every replay as recorded. Record: docs/SHAPES.md 3.9 and 9.4. Tests `tests/shapeworld.test.ts`, `tests/shapeground.test.ts`; reports `scripts/shapebench.ts`, `scripts/shapejudges.ts`, `scripts/shapefit.ts`; the watch gate `stuckwatch-shapes`. F210–F214. |
 | SH3 | Shape system: over and under (walk 2) | queued, foundation; after SH2 | D32. Brief: docs/tasks/SH3.md (refined by SH0, 2026-12-03). Stacked surfaces and spaces: the root arch, the hollow or tunnel, upper and lower routes for enemies, the camera under ceilings. Ends ready to play: walk 2. An architectural problem from walk 1 is fixed first. |
 | SH4 | Shape system: objects that change (walk 3) | queued, foundation; after SH3 | D32 item 2. Brief: docs/tasks/SH4.md (refined by SH0, 2026-12-03). A few test objects moved, turned, reshaped and removed at run time, with collision, navigation, sight and the drawing in step, deterministic. Ends ready to play: walk 3. After it, part 8's regions (water as a reusable volume, D31 item 6), screens (tall grass hides, D31 item 4, an experiment) and the map checker's fit, cover and access reports get their briefs from `/design`. |
 | G1d | The range as a habitat: layout, natural formations and their collision | on hold (owner, 2026-12-02, D25: until the owner has evaluated the 3D range and movement and has reviewed G0b's proposal) | D25, workstream 4. No brief yet: `/design` writes it after the evaluation and the review. "Preserve the functional coverage of all 37 practice stations" and carry their functions in a cohesive habitat (G0b's station study is its input). The owner allowed a layout change, collision that follows the drawn shapes and a re-recorded map fingerprint for it (2026-12-02). G1a answer 1 (the familiar areas) stands until the owner approves the new layout. It takes F157's natural rocks. Timing against X1a (the range's replay baseline is recorded there) is the owner's to decide with the layout. D31 (2026-12-03): the owner's evaluation and the G0b review stay its gates; the cutover does not wait for it (D31 item 7). |
@@ -950,6 +950,31 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
 - **F222. The base's occlusion is faint under the 11:00 sun without `aoDirect`** [owner, after play]: ambient-only occlusion
   moved a wall foot's lightness by 3.2 % (first run); with `aoDirect` 0.6, the default, 4.9 to 5.4 % on its own. Contact
   shadows in the concept are painted darker than the light model gives; whether to go further is a look.
+
+### Found in SH2 (2026-12-03)
+
+- **F210. A route over a drop link can cut across a solid** [open; I3/I1c's drop links, docs/OVERHAUL_3D.md "Drop
+  links"]: a drop link's portal is a stretch of the upper edge, and the route's next point after it can lie metres along
+  the landing; on the test ground the straight line from the take-off (the field, beside the terraces' corner) to that
+  point (in the hollow, 4 m on) crossed the terraces' corner, and an Extra Large trainer following it met the corner and
+  stopped (scripts/worldcheck.ts, before the hollow was reshaped so its open edge faces the field squarely: docs/SHAPES.md
+  3.9 item 4). The link's own check sweeps straight out from the edge, not along the route.
+- **F211. The boulder's top has no navmesh** [open; the map, or a per-map region size]: the `rock` generator's top cap
+  (about 1 m across on the 2.2 m boulder, less on the 1.45 m one) is under Recast's smallest region (`rules.nav`
+  minRegionArea, 0.64 m²) once eroded by any group's radius, so no enemy routes onto it; the player stands on it (the
+  validation set). A flatter top (a generator parameter) or a smaller region on shape maps would give it one.
+- **F212. `?shapes=` names two things** [small; tooling]: the shape switch (`?shapes=1`) and G1c's dev shape language
+  (`shapes=concept`, src/render/world3d/devlayer.ts). They never meet (`1` is no language), but one page cannot take both;
+  a rename of either is a one-line change with its docs.
+- **F213. The step band puts walls beside every slope and stair between levels** [`/design`, before the natural range]:
+  a slope's or a stair's open side sweeps every rise from 0 to its height, so emit's band (docs/SHAPES.md 3.9 item 3;
+  NATURAL_ENVIRONMENTS R2, kept as a hard rule) refuses it unless walls or rock stand beside it, as a ramp has cheeks.
+  The test ground's slope and stair have walls. Natural terrace slopes in the pool basin will meet the same rule:
+  whether R2 stays hard on a slope's side, or gives way to the judges' agreement (as R3 did for gaps), is the owner's.
+- **F214. The renderer's GPU cost on the test ground is unmeasured** [open; tooling]: Chrome's new headless mode gives no
+  GPU timer (the page's `gpuMs` reads null, as SH0 found); the CPU frame and the draw counts are measured (docs/SHAPES.md
+  9.4). The 4.0 ms GPU budget (I2a) needs the owner's headed run or a headless GPU timer.
+
 ### Found in SH0 (2026-12-03)
 
 - **F202. The controller's step-up passes only axis boxes** [SH2]: the roll (`src/physics/controller.ts` `roll`) leaves
@@ -957,7 +982,7 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   part or a closed mesh, however low (G0b's Tiny that "rolled 0.30 m up" a 0.70 m block). Measured on `spike/sh0-shapes`
   (`npx tsx scripts/sh0/stack.ts`): before, Tiny, Medium and XL stop at a turned 0.45 m step; after giving every solid
   part a top, all three stand on it at 0.450000 m, as on an axis step; 16 of 16 replays as recorded. SH2 builds the fix
-  (docs/SHAPES.md 3.3).
+  (docs/SHAPES.md 3.3). **Built in SH2** (2026-12-03): every solid part's top in the roll's carry; Tiny, Medium and Extra Large stand on a turned box, an axis box and a hull 0.45 m high at 0.450000 m (`tests/shapeground.test.ts`); docs/SHAPES.md 3.9.
 - **F203. `NavWorld.replace` rebuilds the whole navigation soup on every change** [SH4]: 1.1–2.1 ms on the range and the
   rockfield before the touched tiles are rebuilt (`scripts/sh0/change.ts`). SH4 replaces only the changed object's
   triangles (docs/SHAPES.md 5.4).
@@ -1060,11 +1085,11 @@ appears when a map uses a shape or a liquid bed the range does not use yet.
   not affected. The fix generalises D10-3: no walkable face under a liquid deeper than the wade tier, on any bed.
 - **F165. The lens passes box props only** [N1 or N2; the camera's owner]: `src/render/rigworld.ts` `PropIndex` reads
   colliders with `shape === 'box'`, so a non-box `cover`, `foliage` or `trunk` piece would stop the lens where a box one
-  is passed and dissolved.
+  is passed and dissolved. **Closed by SH2** (2026-12-03): `PropIndex` reads hulls and closed meshes, and tests a turned box in its own frame (it turned the wrong way before; no shipped prop was turned).
 - **F166. Floor occupancy is cut by rectangles** [N1]: `emit` keeps the navmesh out from under a solid by subtracting
   its rectangle from the floor's walkable faces (`topOf`). Recast fills no solid, so any non-box solid leaves walkable
   navmesh inside it for bodies shorter than it. The spike marks the inside of every closed part not walkable in the
-  navmesh build instead: the build takes 34 % longer with 212 rocks (312 → 417 ms), and no polygon was left inside a rock.
+  navmesh build instead: the build takes 34 % longer with 212 rocks (312 → 417 ms), and no polygon was left inside a rock. **Built in SH2** (2026-12-03): the inside rule in src/nav/build.ts (cross-sections for convex parts and turned boxes, column runs for closed meshes); `tests/shapeground.test.ts` checks every polygon of every group against every part.
 - **F167. Turned necks are shut at their rung** [N3; G2a]: a 1.20 m neck turned 20° or 45° is shut to the narrow group
   (it opens at 1.25–1.34 m there); a nominal 1.60 m neck turned 20° (1.58 m on the lattice) is shut to Large.
   `tests/rungs.test.ts` pins straight necks only (D14, F145). It matters as soon as a generator turns a required route's
@@ -1234,7 +1259,7 @@ step 0.1 says.
   --collide mass`, `PERF_RULES='{"hazards":{"enabled":false}}'`), p95 2.61 ms (B 2.64 ms) against 1.47 ms off, above the
   2 ms bar (p99 2.73 ms passes 3 ms). The cost is the detection's candidate loop in a packed jam (the grid gives whole
   3 m cells). Options for the promotion brief: reuse the soft spacing's neighbour query, a finer contact grid, skip the
-  slide's second query when the first contact is a teammate in the queue. The range and the Hold have a few bodies.
+  slide's second query when the first contact is a teammate in the queue. The range and the Hold have a few bodies. SH2 (2026-12-03) on the 48 × 40 m test ground: p95 3.68 ms with PC on against 1.27 ms off (3.84 against 1.19 ms on the same layout as axis boxes): denser than the range, the same cost (docs/SHAPES.md 9.4).
 - **F200. perf-sim's crowd ends a run under Pokémon collision** [open, tooling]: with the flag on, a charger's shove
   (variant A: a heavier charger shoves the player) knocked the bot into a lethal liquid at 125 s (bulbasaur, seed 3);
   a hazard knockout passes the tool's health refill. Measure collision with hazards off (F199's command) until the tool

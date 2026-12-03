@@ -14,7 +14,9 @@
 //             the card's pixels for tools/actorsheet.ts. Filter `holdout` captures the hold-out poses instead;
 //             --presets a,b picks the presets (`none`: no parameter, the default `shade` since EA2a-P; a build from
 //             before EA2a-P draws its unlit card there, the sheet's control)
-// usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape|concept|pose|actorlight> [--backend webgpu|webgl] [--query 'k=v&…'] [--headed] [filter]
+//   --map <id>: another map by name (`artbench`, EA2b's art bench; `shapeground`, SH2's shape test ground); any map but
+//             the range opens with the shape switch, shapes=1. --pitch <rad> pitches the pose's view (EA2b)
+// usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape|concept|pose|actorlight> [--backend webgpu|webgl] [--query 'k=v&…'] [--map id] [--headed] [filter]
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
@@ -22,8 +24,11 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[1] : d);
 const headed = argv.includes('--headed') && argv.splice(argv.indexOf('--headed'), 1).length > 0;
 const backend = opt('--backend', 'webgpu'), extra = opt('--query', '');
-// `--map <id>`: another map by name (EA2b: the art bench is `artbench`); the default is the range
+// `--map <id>`: another map by name (EA2b: the art bench is `artbench`; SH2: the shape test ground is `shapeground`); the
+// default is the range. Any map but the range opens with the shape switch (`shapes=1`), which changes nothing on a map
+// without shape objects and lets one with them load
 const mapId = opt('--map', 'range');
+const mapQuery = mapId === 'range' ? 'mesh=range' : `mesh=${mapId}&shapes=1`;
 const alPresets = opt('--presets', 'none,cast,shade,world');
 const posePitch = Number(opt('--pitch', '0')), poseAt = opt('--at', ''), poseLook = opt('--look', ''), poseSpecies = opt('--species', 'charmander'), poseName = opt('--name', 'pose');
 const [file, out, what = 'probe', filter] = argv;
@@ -79,7 +84,7 @@ async function open(species, q) {
   const logs = [];
   p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.text()); });
   p.on('pageerror', (e) => logs.push(String(e)));
-  await p.goto(`file://${file}?capture=1&mesh=${mapId}&go=1&mode=range&species=${species}&backend=${backend}${q ? '&' + q : ''}${extra ? '&' + extra : ''}`);
+  await p.goto(`file://${file}?capture=1&${mapQuery}&go=1&mode=range&species=${species}&backend=${backend}${q ? '&' + q : ''}${extra ? '&' + extra : ''}`);
   await p.waitForFunction(() => window.pokewatch?.ready && !window.pokewatch.loading && window.pokewatch.ctx, null, { timeout: 120000 });
   return { p, logs };
 }
