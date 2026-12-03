@@ -51,6 +51,8 @@ EG, SM, AR, VR, BR and PC. Lanes:
 - render: CT, then AR and VR one after the other (both edit `src/render/signalfill.ts`);
 - sim: EG, then BR, then PC (never two sim tasks side by side);
 - SM is a spike and can run any time.
+- EA1 (D29, the owner's art verdict) is a spike and can run any time. EA2 waits for the owner's review of EA1, and EA3
+  waits for the owner's approval of EA2.
 
 Whether X1a waits for any of them is the owner's to decide. The owner's verdict on the 3D range against the tile range
 is still open.
@@ -98,6 +100,9 @@ G1b (render side) and "G2" reads G2a (headless) or G2b, by the scopes in the tab
 | VR | Visibility rules: natural hiding by default | queued, foundation | D26 (owner, 2026-12-02). Brief: docs/tasks/VR.md. A visibility table in `src/rules/`: `camera` (natural depth hiding, the default) and `eye` (today's anti-peek gate, optional, with a dev parameter for playtests). docs/VISIBILITY.md records rendering, sensing, targeting and obstruction as separate layers. How a mark on a partly hidden enemy behaves is an owner question before code. Gate profile `render`. Render lane, not beside AR. |
 | BR | Balance rules: a rule file over Pokémon attributes | queued, foundation | D28 (owner, 2026-12-02). Brief: docs/tasks/BR.md. Selectors (species, type, evolution stage and family, body shape, size, weight, baby, the individual Pokémon), a parameter registry, effects (set, add, multiply, clamp, curves), one plain rule file with live reload in `npm run dev`, and a "why" view. The empty shipped file keeps every hash. Two owner questions before code (which Pokémon; when a saved change applies). Gate profile `movement`. Sim lane, after EG. |
 | PC | Pokémon bodies collide | queued, bet: solid bodies make physical attacks feel more impactful (the owner's words, 2026-12-02); the owner's go given 2026-12-02 | D27 (owner, 2026-12-02). Brief: docs/tasks/PC.md. Gameplay experiment behind a default-off flag (D20), ends "ready to play". Detection apart from response; a response table by context (movement, charges such as Tackle, knockback, other actions) over mass, size, speed, momentum, force and resistance; exceptions as data; two presets ("mass decides", "attacks shove"). Mass and resistance come through BR. Gate profile `full`. Sim lane, after BR. |
+| EA1 | Environment art: investigation and production proposal | queued, foundation | D29 (owner, 2026-12-02). Brief: docs/tasks/EA1.md. A spike (`spike/ea1-environment-art`, never merged) and a record for the owner's review, docs/ENVIRONMENT_ART.md: the gap against the concept art in the owner's ten areas, each discrepancy classed as assets, rendering or composition; the methods and tools sampled (procedural, Blender, shaders, AI generation; prerequisites and permissions listed, nothing paid or external without approval); the sprite-cohesion study; the production approach; EA2's test scene plan and its evaluation method; an outline of the standards. No gate profile. Render lane (spike). |
+| EA2 | Environment art: the playable test scene (visual benchmark) | on hold (until the owner has reviewed EA1's proposal) | D29. No brief yet: `/design` writes it from EA1's approved proposal. The owner's terms (2026-12-02): "a separate, playable environment art test scene without modifying the existing training range", a representative concept section covering terrain, elevation and natural formations; rocks, vegetation, trees, roots and water; materials, lighting, shadows and atmosphere; the palette and detail; the Pokémon sprites; readability and depth; movement, combat and effects. Judged "using the actual gameplay camera, movement controls and combat systems", "not [...] exclusively for static screenshots"; captures compared with the concept and improved in rounds. Reusable assets, shaders and materials; no scene-specific solutions unless justified. |
+| EA3 | Environment art standards and the training ground's art | on hold (until the owner approves EA2's benchmark) | D29. "Use the approved visual target to establish reusable environment art standards before applying them to the rest of the map." The range's art goes with G1d's layout (on hold, D25). No brief yet. |
 | X1a | Cutover: flags on, fixed views retired, new replay baseline | queued, bet: the 3D range plays better than the tile range; it starts on the owner's go after the owner plays the 3D range (owner, 2026-12-01) | D9 (supersedes G0 answer B of 2026-11-24): the cutover is the training range. X1a makes the 3D stack the game once the 3D range plays. **Needs I1c, I2a, I2b, I2c, G1a and G1b, not I4.** *(I2c since D16.)* D15: the range ships with its tall grass (Fire burning it) and its breakable and timed-hazard stations inert until I4, accepted as a short gap; the pond's swimming keeps working, on the tile model's liquid rule through G1a's mesh-world seam; Q9's new liquid rules stay I4's. It retires the fixed views (D4), takes Hold out of `MODES` until G2b (`TITLE_MODES` is already `[RANGE]`), records the new range replay baseline (the range scenarios re-scripted against the station markers, WORLDGEN3D Q22.7), and sets the mesh-world perf and stuck baselines. Every map ships `lowpoly` (D11) on one fixed time of day (D12). CL's aim rule (F51) turns on here. When the bot moves onto the spatial path (it sends no crosshair ray today; THIRD_PERSON_IMPLEMENTATION.md Stage 7A), it takes the eye check and the eye launch of WORLDGEN3D CL-Q10 and CL-Q11; the fixed views retire here rather than move. F37 (determinism on Firefox, WebKit and Windows) is owed before it. It takes CL-Q9's fade-rate report on the range if I2b merged without it (F100). |
 | X1b | Delete the tile stack | queued, bet: the 3D range plays better than the tile range; it starts on the owner's go after the owner plays the 3D range (owner, 2026-12-01) | Directly after X1a (D9). Tests whose subject is the Hold or habitat hazards and whose fixtures X1b deletes become named skips on G2b's or I4's gate list, each with an F-row, never silently deleted. It deletes the flags and their off paths (docs/OVERHAUL_3D.md "Migration rules"). Closes F1, F2, F3 (D7). |
 | I4 | Hazards, surface states and destructibles | queued, foundation | After X1b (D9), on the 3D stack only, with no flags and no tile parity; it starts on what the range ships inert at X1a (the tall grass's burning, the breakable and timed-hazard stations) and owns Q9's new liquid rules (wade, float, dive, depth-relative damage), which replace the tile model's liquid rule the pond swims on from X1a (D15). G0's input is collected in WORLDGEN3D "Open items" (Input to I4): Q9 liquids, the Q10 notes, Q15(g), Q21. |
@@ -247,6 +252,26 @@ docs/reference/range-concept).
   values such as movement and jump speed, dash count and dash distance. The owner's examples are "examples of possible
   balance rules, not predetermined balance decisions". The editing surface is the owner's choice: "Plain rule file + live
   reload". An in-game panel can come later. Task BR.
+- **D29 Environment art: reproduce the concept's visual language, made by the AI** (2026-12-02, `/design`, after the
+  owner reviewed the G1c sheet: "I don't really like any of them but d is the closest").
+  - The goal: "Reproduce its visual language, shape language, organic forms, colour relationships, material qualities,
+    lighting, environmental composition and atmosphere." "Do not mistake the existing primitive geometry for the
+    intended low-poly aesthetic."
+  - Who makes the art: "I want the AI to create the environment art and assets itself." Procedural geometry and
+    textures, vertex colours, custom shaders, programmatic modelling, Blender Python, Geometry Nodes, AI-controlled art
+    tools and generative AI asset creation are allowed. Assets may be generated offline and imported. "Obtain approval
+    before using paid services or external assets." The pipeline should be "reusable, automated and data-driven" where
+    practical. Visual geometry is kept separate from gameplay collision where appropriate.
+  - The Pokémon: "Keep pixel-art Pokémon as the current design direction. However, investigate how to achieve visual
+    cohesion between the Pokémon and the painted 3D environment." "Do not change the established art direction without
+    approval."
+  - The method: investigation first (EA1), then "a separate, playable environment art test scene without modifying the
+    existing training range" (EA2), judged from the gameplay camera, with movement and combat. "Do not consider
+    successful implementation, compilation or functional geometry sufficient evidence of visual success." "Once I
+    approve the visual benchmark, use the established art direction and reusable art production systems to develop the
+    remainder of the training ground" (EA3, with G1d).
+  - It amends D25 item 1. G1c's "proceed with the visual variant using the existing architecture" is done, and the
+    architecture itself is now under review. D11 and SB stand until EA1's proposal says otherwise and the owner rules.
 
 ## Item 3: A1 plan (2026-11-22)
 
@@ -850,7 +875,9 @@ appears when a map uses a shape or a liquid bed the range does not use yet.
   round. Also provisional: the plate, glyph and blossom colours and the muted variant (docs/RENDER3D.md "Look values"). For
   I2c: the station plate already uses a hatched rim (three raised ticks per edge), so the signal patterns should not
   take it. **2026-12-02 (D25):** the owner gave the asset sheet and the concept art (docs/reference/range-concept); G1c
-  builds the next sheet from them, and the pick is made there.
+  builds the next sheet from them, and the pick is made there. **2026-12-02 (the owner's verdict on G1c's sheet): none
+  of the four** ("d is the closest i sort of want but dont really like it much eiether"). Today's values stay
+  provisional until the owner approves EA2's visual benchmark (D29).
   **G1c (2026-12-02): the sheet is docs/looksheet/2026-12-02-concept** (four variants, each passing its marks; the
   owner picks a variant, or parts of one: the binding, the shape language, each named variable). After the pick a
   promotion task makes it the default: the range names the picked binding, the picked shape language becomes the
