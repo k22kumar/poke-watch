@@ -14,11 +14,11 @@ const threeWebgpu = {
   setup(b) { b.onResolve({ filter: /^three$/ }, () => ({ path: path.resolve('node_modules/three/build/three.webgpu.js') })); },
 };
 
-export async function buildThree(outDir, { minify = true, sourcemap = false } = {}) {
+export async function buildThree(outDir, { minify = true, sourcemap = false, define = {} } = {}) {
   const dir = path.join(outDir, 'three');
   const out = await esbuild.build({
     entryPoints: ['src/render/three/entry.ts'], bundle: true, format: 'iife', target: 'es2022', minify, write: false, sourcemap: sourcemap ? 'inline' : false, legalComments: 'none',
-    metafile: true, plugins: [threeWebgpu], logLevel: 'silent',
+    metafile: true, plugins: [threeWebgpu], logLevel: 'silent', define,
   });
   const js = out.outputFiles[0].contents;
   const hash = crypto.createHash('sha256').update(js).digest('hex').slice(0, 8);

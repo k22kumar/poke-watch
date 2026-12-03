@@ -8,7 +8,7 @@ import type { ArenaMap } from '../world/tiles';
 import { THREE_GLOBAL, type CreateThreeView, type ThreeHost, type ThreeSheet, type ThreeView, type ThreeWorld } from './threehost';
 import { tileLamps } from './world3d/tilelamps';
 import { MeshWorld } from '../sim/meshworld';
-import { AUTHORED_MAPS } from '../rules/maps/range';
+import { mapById } from '../rules/maps';
 import { authoredModel } from '../world/gen';
 import { presentAuthored } from '../world/gen/present';
 import { HALO } from '../rules/styles/builders';
@@ -22,7 +22,7 @@ import { resolve } from '../rules/styles/resolve';
 /** a mesh world's map for the scene (task G1b, ROADMAP F147): the generated model the run plays, its style binding, its
  *  presentation record, its halo emitters as lamps and its other atmosphere emitters */
 function meshThreeWorld(ctx: SimContext, W: MeshWorld, params: URLSearchParams): ThreeWorld {
-  const map = AUTHORED_MAPS[ctx.rules.world.map];
+  const map = mapById(ctx.rules.world.map)!;
   const e = authoredModel(map, ctx.rules);
   if (e.model !== W.model) throw new Error('threeload: the mesh world is not the authored map\'s model');
   // G1c, dev only: `art=<key>` draws the map on another binding (the concept sheet's `basin`), and the shape language the

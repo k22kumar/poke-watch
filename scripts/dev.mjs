@@ -4,6 +4,7 @@ import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import { writeArt } from './lib/artfiles.mjs';
+import { writeEnvArt } from './lib/envfiles.mjs';
 import { rapierWasm } from './lib/rapierwasm.mjs';
 import { navWasm } from './lib/navwasm.mjs';
 import { buildThree } from './lib/threebundle.mjs';
@@ -28,7 +29,8 @@ const writeHtml = {
 };
 
 // the three.js side file (?render=three) is built once at start: restart the server after editing src/render/three
-const three = await buildThree('dist', { minify: false, sourcemap: true });
+const env = writeEnvArt('dist');
+const three = await buildThree('dist', { minify: false, sourcemap: true, define: { __ENV_ART__: JSON.stringify(env.manifest) } });
 console.log(`dist/${three.url.slice(2)} built`);
 // the balance rule file (task BR, docs/BALANCE_RULES.md): bundled as at start, and served as dist/balance.txt, copied on
 // every save; the page reads the served copy once a second and applies a change (its `reload` line says when)

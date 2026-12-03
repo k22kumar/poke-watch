@@ -9,11 +9,12 @@
 // The liquid kind is the same family with transparency (Q18.3). Normal modes are the geometry's (render/world3d/mesh.ts).
 // Every value here comes from a ResolvedStyle (rules/styles) or the LightUniforms of the one time-of-day path.
 import { DoubleSide, FrontSide, LightingModel, NodeMaterial, Vector3 } from 'three/webgpu';
-import { Discard, Fn, attribute, clamp, diffuseColor, dot, float, floor, fract, length, max, min, mix, mod, mrt, normalView, normalWorld, packNormalToRGB, positionWorld, screenCoordinate, select, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
+import { Discard, Fn, attribute, clamp, diffuseColor, dot, float, floor, fract, length, max, min, mix, mod, mrt, normalView, normalWorld, packNormalToRGB, positionWorld, screenCoordinate, select, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import type { Ramp } from '../../rules/styles/profiles';
 import type { RoleMaterial } from '../../rules/styles/resolve';
 import type { PaintBlock } from '../../rules/styles/profiles';
 import { srgbToLinear, type LightUniforms } from '../world3d/lighting';
+import type { EnvTerms } from '../../rules/envart';
 
 type N = any; // TSL node chains are loosely typed in @types/three 0.187 (S2 F42)
 
@@ -85,7 +86,7 @@ function cube(n: N, six: N[]): N {
 }
 
 class WorldLighting extends LightingModel {
-  constructor(private readonly r: Ramp, private readonly W: WorldLight, private readonly tint: [number, number, number]) { super(); }
+  constructor(private readonly r: Ramp, private readonly W: WorldLight, private readonly tint: [number, number, number], private readonly ao = 0) { super(); }
   direct({ lightDirection, lightColor, reflectedLight }: N) {
     const ndl = normalView.dot(lightDirection).clamp();
     reflectedLight.directDiffuse.addAssign(ramp(ndl, this.r).mul(lightColor).mul(diffuseColor.rgb));
@@ -93,7 +94,9 @@ class WorldLighting extends LightingModel {
   indirect(builder: N) {
     const { reflectedLight } = builder.context;
     const sky: N = attribute('aSky', 'float');
-    const amb = mix(cube(normalWorld, this.W.uEnclosed), cube(normalWorld, this.W.uOpen), sky).mul(vec3(...this.tint));
+    let amb: N = mix(cube(normalWorld, this.W.uEnclosed), cube(normalWorld, this.W.uOpen), sky).mul(vec3(...this.tint));
+    // EA2b: the baked contact occlusion removes `ao` of the ambient where surfaces touch (terms at zero build no node)
+    if (this.ao > 0) amb = amb.mul(mix(float(1), attribute('aAO', 'float'), this.ao));
     const lamp: N = attribute('aLamp', 'vec3').mul(this.W.uLamp);
     reflectedLight.indirectDiffuse.addAssign(amb.add(lamp).mul(diffuseColor.rgb));
   }
@@ -106,10 +109,41 @@ class WorldNodeMaterial extends NodeMaterial {
 
 const lin = (c: [number, number, number]): [number, number, number] => [srgbToLinear(c[0]), srgbToLinear(c[1]), srgbToLinear(c[2])];
 
+/** a hash of a lattice point to 0..1 (the shader twin of render/world3d/envbake.ts valueNoise) */
+const h2 = (p: N): N => fract(dot(p, vec2(127.1, 311.7)).sin().mul(43758.5453));
+/** smooth value noise in 0..1 with a wave length in metres */
+function vnoise(wave: number, salt: number): N {
+  const q: N = positionWorld.xz.div(wave).add(salt * 17.3), i: N = floor(q), f: N = fract(q), u: N = f.mul(f).mul(float(3).sub(f.mul(2)));
+  const a: N = h2(i), b: N = h2(i.add(vec2(1, 0))), c: N = h2(i.add(vec2(0, 1))), d: N = h2(i.add(vec2(1, 1)));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+/** what a material takes from the environment base (task EA2b): the terms, and for a ground role the four colours of the
+ *  blend (grass, dirt, moss, bank; sRGB) */
+export interface EnvMaterial { terms: EnvTerms; blend?: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]] }
+
 /** the paint terms on the base colour (Q23.6): facet tone, the vertical gradient below the local top, strata on steep
- *  faces. Terms at zero build no nodes */
-function painted(base: [number, number, number], P: PaintBlock): N {
+ *  faces. Terms at zero build no nodes. EA2b adds, only with `env`: the ground's blend of four colours in place of the
+ *  one base, then world-space colour variation and the lit-top tint */
+function painted(base: [number, number, number], P: PaintBlock, env?: EnvMaterial): N {
   let c: N = vec3(...lin(base));
+  if (env?.blend && env.terms.blend > 0) {
+    const w: N = attribute('aBlend', 'vec4'), B = env.blend.map((x) => vec3(...lin(x)));
+    const blended: N = B[0].mul(w.x).add(B[1].mul(w.y)).add(B[2].mul(w.z)).add(B[3].mul(w.w));
+    c = mix(c, blended, env.terms.blend);
+  }
+  if (env) {
+    const T = env.terms;
+    if (T.varValue > 0 || T.varHue > 0) {
+      const nl: N = vnoise(T.varLong, 1).sub(0.5).mul(2), ns: N = vnoise(T.varShort, 2).sub(0.5).mul(2), v: N = nl.mul(0.65).add(ns.mul(0.35));
+      c = c.mul(float(1).add(v.mul(T.varValue)));
+      if (T.varHue > 0) { const hh: N = vnoise(T.varLong * 1.7, 5).sub(0.5).mul(2).mul(T.varHue); c = c.mul(vec3(float(1).add(hh), float(1), float(1).sub(hh))); }
+    }
+    if (T.litTop > 0) {
+      const up: N = smoothstep(0.55, 0.95, normalWorld.y);
+      c = mix(c, c.mul(vec3(...lin(T.litTint))).mul(1.35), up.mul(T.litTop));
+    }
+  }
   if (P.facetTone > 0) {
     // by plane: the baked hash; locked to orientation: + on tops (normal within 60° of up), − on every other face
     const top: N = normalWorld.y.greaterThan(0.5);
@@ -132,9 +166,9 @@ export const normalTarget = (ink: number): N => (vec4 as N)(packNormalToRGB(norm
 /** one role's opaque world material; `normals`: the pipeline has a normal target (a built pass needs it); `lens`: a prop
  *  role, which dissolves between the lens and the Pokémon; `front`: back faces culled (G1b, F148: generated maps, whose
  *  faces `emit` and the builders wind outward) */
-export function worldMaterial(m: RoleMaterial, P: PaintBlock, W: WorldLight, normals = false, lens?: LensDissolve, front = false): NodeMaterial {
-  const mat = new WorldNodeMaterial(() => new WorldLighting(m.ramp, W, m.shadowTint));
-  mat.colorNode = lens ? dissolved(lens, vec4(painted(m.base, P), 1)) : vec4(painted(m.base, P), 1);
+export function worldMaterial(m: RoleMaterial, P: PaintBlock, W: WorldLight, normals = false, lens?: LensDissolve, front = false, env?: EnvMaterial): NodeMaterial {
+  const mat = new WorldNodeMaterial(() => new WorldLighting(m.ramp, W, m.shadowTint, env?.terms.ao ?? 0));
+  mat.colorNode = lens ? dissolved(lens, vec4(painted(m.base, P, env), 1)) : vec4(painted(m.base, P, env), 1);
   if (normals) mat.mrtNode = mrt({ normal: normalTarget(m.ink) });
   // the adapter's side faces are not consistently wound (ROADMAP F104): DoubleSide until X1b deletes it
   mat.side = front ? FrontSide : DoubleSide;

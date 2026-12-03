@@ -52,7 +52,7 @@ import { teamPalettes, toHex } from './rules/teamcolours';
 import { cries } from './assets/cries';
 import { artLoader } from './assets/loader';
 import { matchArt, wholeLine } from './sim/matchart';
-import { AUTHORED_MAPS } from './rules/maps/range';
+import { ALL_MAP_IDS, mapById } from './rules/maps';
 import { CUE_MESSAGE_RADIUS } from './rules/stationcues';
 import { cueNear } from './render/world3d/present3d';
 import type { ThreeWorld } from './render/threehost';
@@ -62,8 +62,8 @@ const params = withLook(new URLSearchParams(location.search));
  *  the 3D training range. The mesh world runs only on the whole 3D stack, so it turns on ?physics=rapier, ?nav=navmesh
  *  and ?render=three with it (decided without asking, G1b: one parameter to play it). Off until X1a */
 const meshParam = params.get('mesh');
-const meshMap = meshParam !== null && Object.prototype.hasOwnProperty.call(AUTHORED_MAPS, meshParam) ? meshParam : null;
-if (meshParam !== null && !meshMap) console.warn(`?mesh=${meshParam}: no authored 3D map by that name; known maps: ${Object.keys(AUTHORED_MAPS).join(', ')}`);
+const meshMap = meshParam !== null && mapById(meshParam) ? meshParam : null;
+if (meshParam !== null && !meshMap) console.warn(`?mesh=${meshParam}: no authored 3D map by that name; known maps: ${ALL_MAP_IDS().join(', ')}`);
 /** ?physics=rapier: runs answer the spatial aim, line of sight, spatial shots and beams on Rapier (rules.physics.engine, task I1a; enemy and planar shots stay on tiles; default the
  *  tile column model). Rapier is fetched and initialised once at boot, and only then; createRun stays synchronous */
 const physicsEngine = meshMap || params.get('physics') === 'rapier' ? 'rapier' : 'tiles';

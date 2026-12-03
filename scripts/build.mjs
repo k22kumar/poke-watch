@@ -7,6 +7,7 @@ import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import { writeArt } from './lib/artfiles.mjs';
+import { writeEnvArt } from './lib/envfiles.mjs';
 import { rapierWasm } from './lib/rapierwasm.mjs';
 import { navWasm } from './lib/navwasm.mjs';
 import { assertNoThree, buildThree } from './lib/threebundle.mjs';
@@ -20,7 +21,10 @@ fs.mkdirSync(OUT, { recursive: true });
 const art = await writeArt(path.join(OUT, 'art'));
 console.log(`${path.join(OUT, 'art')}/ ${art.files} files, ${(art.bytes / 1024).toFixed(0)} KB`);
 // the three.js side file first: the page is built with its name
-const three = await buildThree(OUT, { minify: !process.argv.includes('--dev') });
+// the environment art's files (task EA2b) go under dist/art/env/ after the Pokémon art replaced dist/art/; the side file is built with their names
+const env = writeEnvArt(OUT);
+console.log(`${path.join(OUT, 'art/env')}/ ${env.files} files, ${(env.bytes / 1024).toFixed(1)} KB`);
+const three = await buildThree(OUT, { minify: !process.argv.includes('--dev'), define: { __ENV_ART__: JSON.stringify(env.manifest) } });
 console.log(`${path.join(OUT, three.url)} ${(three.bytes / 1024).toFixed(0)} KB (three.js ${(three.three / 1024).toFixed(0)} KB)`);
 const out = await esbuild.build({
   entryPoints: ['src/main.ts'], bundle: true, format: 'iife', target: 'es2022', minify: !process.argv.includes('--dev'), write: false, sourcemap: false, legalComments: 'none',

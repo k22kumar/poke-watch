@@ -12,6 +12,7 @@ import '../tests/setup/physics';
 import '../tests/setup/nav';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { AUTHORED_MAPS } from '../src/rules/maps/range';
+import { mapById } from '../src/rules/maps';
 import { defaultRules } from '../src/rules/defaults';
 import { envelope, groupOf } from '../src/rules/envelope';
 import { generateAuthored } from '../src/world/gen';
@@ -41,7 +42,7 @@ const report: Record<string, unknown> = {};
 const line = (r: GateResult) => `${r.ok ? (r.waits ? 'WAIT' : 'ok  ') : 'FAIL'} ${r.cls} ${r.gate.padEnd(18)} ${r.where.padEnd(28)} ${r.detail}`;
 
 for (const id of maps) {
-  const map = AUTHORED_MAPS[id];
+  const map = mapById(id);
   if (!map) { console.log(`FAIL no authored map '${id}'`); failed++; continue; }
   console.log(`== ${id}`);
   // build, timed over 5 runs (the median)
