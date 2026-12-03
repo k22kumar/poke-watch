@@ -1,0 +1,4 @@
+(-28, 22) narrow/large/xl: poly at y -0.78 | poly at y -0.77 | poly at y -0.77
+(-26, 20) narrow/large/xl: poly at y -0.53 | poly at y -0.64 | poly at y -0.53
+(-30, 24) narrow/large/xl: poly at y -0.74 | poly at y -0.73 | poly at y -0.73
+(-24, 18) narrow/large/xl: poly at y -0.17 | poly at y -0.46 | poly at y -0.18

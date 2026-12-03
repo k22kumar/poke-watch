@@ -1,0 +1,5 @@
+range           rapier build 29.2 ms, +0.31 MB wasm; navmesh build (3 groups) median 299 ms; 162 colliders, 2868 render triangles, model 158 KB
+shapeyard       rapier build 30.6 ms, +0.38 MB wasm; navmesh build (3 groups) median 143 ms; 61 colliders, 2302 render triangles, model 166 KB
+rockfield-box   rapier build 26.9 ms, +0.19 MB wasm; navmesh build (3 groups) median 312 ms; 213 colliders, 3634 render triangles, model 144 KB
+rockfield       rapier build 39.1 ms, +1.13 MB wasm; navmesh build (3 groups) median 417 ms; 213 colliders, 7226 render triangles, model 278 KB
+rockfield-mesh  rapier build 36.9 ms, +1.19 MB wasm; navmesh build (3 groups) median 412 ms; 213 colliders, 7226 render triangles, model 278 KB

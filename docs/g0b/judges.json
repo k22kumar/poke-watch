@@ -1,0 +1,2151 @@
+[
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 0.6,
+  "actual": 0.6,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 0.65,
+  "actual": 0.6499999999999999,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 0.7,
+  "actual": 0.7,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 0.75,
+  "actual": 0.75,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 0.8,
+  "actual": 0.8,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 0.85,
+  "actual": 0.8500000000000001,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 0.9,
+  "actual": 0.9,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 0.95,
+  "actual": 0.95,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1,
+  "actual": 1,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.05,
+  "actual": 1.05,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.1,
+  "actual": 1.1,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.15,
+  "actual": 1.15,
+  "nav": "o..",
+  "body": "ooo..",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.2,
+  "actual": 1.2,
+  "nav": "o..",
+  "body": "ooo..",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.25,
+  "actual": 1.25,
+  "nav": "o..",
+  "body": "ooo..",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.3,
+  "actual": 1.3,
+  "nav": "o..",
+  "body": "ooo..",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.35,
+  "actual": 1.35,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.4,
+  "actual": 1.4,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.45,
+  "actual": 1.45,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.5,
+  "actual": 1.5,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.55,
+  "actual": 1.55,
+  "nav": "o~.",
+  "body": "oooo.",
+  "notes": [
+   "large mixed by offset"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.6,
+  "actual": 1.6,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.65,
+  "actual": 1.65,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.7,
+  "actual": 1.7,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.75,
+  "actual": 1.75,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.8,
+  "actual": 1.8,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.85,
+  "actual": 1.85,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.9,
+  "actual": 1.9,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 1.95,
+  "actual": 1.95,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 2,
+  "actual": 2,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 2.05,
+  "actual": 2.05,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 2.1,
+  "actual": 2.1,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 2.15,
+  "actual": 2.1500000000000004,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 0,
+  "w": 2.2,
+  "actual": 2.2,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 0.6,
+  "actual": 0.6318744917928066,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 0.65,
+  "actual": 0.6318744917928066,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 0.7,
+  "actual": 0.6667667248131178,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 0.75,
+  "actual": 0.7258437538713973,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 0.8,
+  "actual": 0.7607359868917086,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 0.85,
+  "actual": 0.8540150302825552,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 0.9,
+  "actual": 0.8547052489702995,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 0.95,
+  "actual": 0.9479842923611461,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1,
+  "actual": 0.9828765253814573,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.05,
+  "actual": 1.0419535544397367,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.1,
+  "actual": 1.0419535544397367,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.15,
+  "actual": 1.1701248308508945,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.2,
+  "actual": 1.1701248308508945,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.25,
+  "actual": 1.2640940929294853,
+  "nav": "o..",
+  "body": "ooo..",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.3,
+  "actual": 1.2640940929294853,
+  "nav": "o..",
+  "body": "ooo..",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.35,
+  "actual": 1.3580633550080763,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.4,
+  "actual": 1.392265369340643,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.45,
+  "actual": 1.486234631419234,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.5,
+  "actual": 1.486234631419234,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.55,
+  "actual": 1.5211268644395453,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.6,
+  "actual": 1.5802038934978249,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.65,
+  "actual": 1.6150961265181358,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.7,
+  "actual": 1.7083751699089826,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.75,
+  "actual": 1.709065388596727,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.8,
+  "actual": 1.8023444319875732,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.85,
+  "actual": 1.8023444319875732,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.9,
+  "actual": 1.8963136940661642,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 1.95,
+  "actual": 1.8963136940661642,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 2,
+  "actual": 2.024484970477322,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 2.05,
+  "actual": 2.024484970477322,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 2.1,
+  "actual": 2.118454232555913,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 2.15,
+  "actual": 2.118454232555913,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 20,
+  "w": 2.2,
+  "actual": 2.212423494634504,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 0.6,
+  "actual": 0.6363961030678927,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 0.65,
+  "actual": 0.6363961030678927,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 0.7,
+  "actual": 0.6363961030678927,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 0.75,
+  "actual": 0.7778174593052021,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 0.8,
+  "actual": 0.7778174593052021,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 0.85,
+  "actual": 0.8485281374238568,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 0.9,
+  "actual": 0.9192388155425115,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 0.95,
+  "actual": 0.9192388155425115,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1,
+  "actual": 1.0606601717798212,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.05,
+  "actual": 1.0606601717798212,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.1,
+  "actual": 1.0606601717798212,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.15,
+  "actual": 1.2020815280171306,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.2,
+  "actual": 1.2020815280171306,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.25,
+  "actual": 1.2020815280171306,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.3,
+  "actual": 1.3435028842544403,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.35,
+  "actual": 1.3435028842544403,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.4,
+  "actual": 1.3435028842544403,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.45,
+  "actual": 1.4849242404917498,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.5,
+  "actual": 1.4849242404917498,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.55,
+  "actual": 1.4849242404917498,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.6,
+  "actual": 1.6263455967290592,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.65,
+  "actual": 1.6263455967290592,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.7,
+  "actual": 1.7677669529663689,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.75,
+  "actual": 1.7677669529663689,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.8,
+  "actual": 1.7677669529663689,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.85,
+  "actual": 1.909188309203678,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.9,
+  "actual": 1.909188309203678,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 1.95,
+  "actual": 1.909188309203678,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 2,
+  "actual": 2.0506096654409878,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 2.05,
+  "actual": 2.0506096654409878,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 2.1,
+  "actual": 2.0506096654409878,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 2.15,
+  "actual": 2.1920310216782974,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "slab",
+  "deg": 45,
+  "w": 2.2,
+  "actual": 2.1920310216782974,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 0.6,
+  "actual": 0.6,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 0.65,
+  "actual": 0.6499999999999999,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 0.7,
+  "actual": 0.7,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 0.75,
+  "actual": 0.75,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 0.8,
+  "actual": 0.8,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 0.85,
+  "actual": 0.8500000000000001,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 0.9,
+  "actual": 0.9,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 0.95,
+  "actual": 0.95,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1,
+  "actual": 1,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.05,
+  "actual": 1.05,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.1,
+  "actual": 1.1,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.15,
+  "actual": 1.15,
+  "nav": "o..",
+  "body": "ooo..",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.2,
+  "actual": 1.2,
+  "nav": "o..",
+  "body": "ooo..",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.25,
+  "actual": 1.25,
+  "nav": "o..",
+  "body": "ooo..",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.3,
+  "actual": 1.3,
+  "nav": "o..",
+  "body": "ooo..",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.35,
+  "actual": 1.35,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.4,
+  "actual": 1.4,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.45,
+  "actual": 1.45,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.5,
+  "actual": 1.5,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.55,
+  "actual": 1.55,
+  "nav": "o~.",
+  "body": "oooo.",
+  "notes": [
+   "large mixed by offset"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.6,
+  "actual": 1.6,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.65,
+  "actual": 1.65,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.7,
+  "actual": 1.7,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.75,
+  "actual": 1.75,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.8,
+  "actual": 1.8,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.85,
+  "actual": 1.85,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.9,
+  "actual": 1.9,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 1.95,
+  "actual": 1.95,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 2,
+  "actual": 2,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 2.05,
+  "actual": 2.05,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 2.1,
+  "actual": 2.1,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 2.15,
+  "actual": 2.1500000000000004,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 0,
+  "w": 2.2,
+  "actual": 2.2,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 0.6,
+  "actual": 0.556214119584052,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 0.65,
+  "actual": 0.6142558206107148,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 0.7,
+  "actual": 0.6843853959952095,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 0.75,
+  "actual": 0.7082250826893057,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 0.8,
+  "actual": 0.7783546580738004,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 0.85,
+  "actual": 0.8363963591004635,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 0.9,
+  "actual": 0.8723239201523914,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 0.95,
+  "actual": 0.9303656211790544,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1,
+  "actual": 1.000495196563549,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.05,
+  "actual": 1.0243348832576453,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.1,
+  "actual": 1.09446445864214,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.15,
+  "actual": 1.1525061596688027,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.2,
+  "actual": 1.1884337207207307,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.25,
+  "actual": 1.1884337207207307,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.3,
+  "actual": 1.2464754217473935,
+  "nav": "o..",
+  "body": "ooo..",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.35,
+  "actual": 1.3166049971318885,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.4,
+  "actual": 1.3746466981585512,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.45,
+  "actual": 1.4105742592104793,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.5,
+  "actual": 1.4686159602371422,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.55,
+  "actual": 1.50454352128907,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.6,
+  "actual": 1.562585222315733,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.65,
+  "actual": 1.6327147977002276,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.7,
+  "actual": 1.6907564987268908,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.75,
+  "actual": 1.7266840597788184,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.8,
+  "actual": 1.7847257608054818,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.85,
+  "actual": 1.8548553361899764,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.9,
+  "actual": 1.8786950228840724,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 1.95,
+  "actual": 1.9488245982685672,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 2,
+  "actual": 2.00686629929523,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 2.05,
+  "actual": 2.042793860347158,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 2.1,
+  "actual": 2.042793860347158,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 2.15,
+  "actual": 2.100835561373821,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 20,
+  "w": 2.2,
+  "actual": 2.170965136758316,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 0.6,
+  "actual": 0.5656854249492376,
+  "nav": "...",
+  "body": "o....",
+  "notes": [
+   "narrow shut, tiny passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 0.65,
+  "actual": 0.6363961030678926,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 0.7,
+  "actual": 0.7071067811865474,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 0.75,
+  "actual": 0.777817459305202,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 0.8,
+  "actual": 0.777817459305202,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 0.85,
+  "actual": 0.8485281374238568,
+  "nav": "...",
+  "body": "oo...",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 0.9,
+  "actual": 0.9192388155425114,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 0.95,
+  "actual": 0.9899494936611661,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1,
+  "actual": 0.9899494936611661,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.05,
+  "actual": 1.0606601717798212,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.1,
+  "actual": 1.1313708498984758,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.15,
+  "actual": 1.1313708498984758,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.2,
+  "actual": 1.2020815280171304,
+  "nav": "...",
+  "body": "ooo..",
+  "notes": [
+   "narrow shut, tiny passes",
+   "narrow shut, small passes",
+   "narrow shut, medium passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.25,
+  "actual": 1.2727922061357853,
+  "nav": "o..",
+  "body": "ooo..",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.3,
+  "actual": 1.2727922061357853,
+  "nav": "o..",
+  "body": "ooo..",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.35,
+  "actual": 1.34350288425444,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.4,
+  "actual": 1.414213562373095,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.45,
+  "actual": 1.414213562373095,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.5,
+  "actual": 1.4849242404917495,
+  "nav": "o..",
+  "body": "oooo.",
+  "notes": [
+   "large shut, large passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.55,
+  "actual": 1.5556349186104044,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.6,
+  "actual": 1.626345596729059,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.65,
+  "actual": 1.626345596729059,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.7,
+  "actual": 1.6970562748477136,
+  "nav": "oo.",
+  "body": "oooo.",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.75,
+  "actual": 1.7677669529663684,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.8,
+  "actual": 1.8384776310850235,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.85,
+  "actual": 1.8384776310850235,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.9,
+  "actual": 1.909188309203678,
+  "nav": "oo.",
+  "body": "ooooo",
+  "notes": [
+   "xl shut, xl passes"
+  ]
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 1.95,
+  "actual": 1.9798989873223327,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 2,
+  "actual": 1.9798989873223327,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 2.05,
+  "actual": 2.0506096654409878,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 2.1,
+  "actual": 2.121320343559643,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 2.15,
+  "actual": 2.121320343559643,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ },
+ {
+  "kind": "bulge",
+  "deg": 45,
+  "w": 2.2,
+  "actual": 2.1920310216782974,
+  "nav": "ooo",
+  "body": "ooooo",
+  "notes": []
+ }
+]

@@ -1,0 +1,12 @@
+one obstacle: Rapier per call (µs): a ray, a ball cast (r 0.4), a cylinder cast (r 0.46, h 1.0)
+  box (axis-aligned)                       ray 0.646   ball 2.253   cylinder 2.348
+  box, yawed 30°                           ray 0.722   ball 3.028   cylinder 3.360
+  hull, 8 points                           ray 1.052   ball 3.188   cylinder 3.441
+  hull, 16 points (16 kept, 28 tris)       ray 1.195   ball 3.565   cylinder 3.516
+  hull, 26 points                          ray 1.258   ball 3.906   cylinder 3.790
+  the 16-point rock as a closed trimesh    ray 0.650   ball 15.694   cylinder 17.028
+  three hulls (a compound rock)            ray 1.078   ball 3.432   cylinder 3.406
+the rockfield through PhysicsWorld: controller per body-tick (µs, 6 bodies × 1,200 ticks), a support ray and a body sweep per call (µs)
+  rockfield-box    213 colliders   controller   17.1   ray 0.86   sweep 2.19   build 1.4 ms   wasm +0.13 MB   moves cut by contact 8.6 %
+  rockfield        213 colliders   controller   14.8   ray 0.93   sweep 2.09   build 6.6 ms   wasm +0.94 MB   moves cut by contact 2.1 %
+  rockfield-mesh   213 colliders   controller   18.4   ray 0.90   sweep 3.61   build 6.9 ms   wasm +0.06 MB   moves cut by contact 2.2 %

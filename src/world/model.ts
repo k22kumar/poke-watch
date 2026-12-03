@@ -122,10 +122,19 @@ export interface TrimeshCollider extends ColliderBase {
   shape: 'trimesh';
   positions: Float32Array;
   indices: Uint32Array;
+  /** SPIKE G0b: a closed solid (its inside is not walkable: the navmesh marks it) */
+  closed?: boolean;
 }
 
-// A convex-hull collider shape (Q3d) waits for G1's measurement of hull proxies.
-export type Collider = BoxCollider | TrimeshCollider;
+/** SPIKE G0b: a convex hull (Q3d, Q15.2b): its vertices and outward triangles; Rapier builds the hull from the vertices,
+ *  navigation rasterises the triangles and marks the inside, the controller reads the triangles in 64-bit */
+export interface HullCollider extends ColliderBase {
+  shape: 'hull';
+  positions: Float32Array;
+  indices: Uint32Array;
+}
+
+export type Collider = BoxCollider | TrimeshCollider | HullCollider;
 
 /** `concealment`: blocks sight only; shots and bodies pass both ways, and sight rays from inside pass (Q12.9).
  *  `barrier`: a team's spawn barrier, enforced by the sim (G2): it stops every body of the other team in every movement

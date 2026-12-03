@@ -6,6 +6,7 @@
 // The slice (`RANGE_SLICE`) is the owner's first checkpoint (2026-11-28): enough of the range to spawn, walk, jump, swim,
 // hit a dummy and throw a loose object through the normal match entry point, before the full station list.
 import type { AuthoredMap, IRMarker, IRPiece, IRStation, Lat } from '../../world/ir';
+import { SHAPE_MAPS } from './shapeyard';
 
 /** metres to lattice cells */
 const c = (m: number): Lat => Math.round(m * 20);
@@ -243,4 +244,6 @@ export const RANGE3D: AuthoredMap = {
 export const AUTHORED_MAPS: Record<string, AuthoredMap> = {
   range: RANGE3D,
   'range-slice': RANGE_SLICE,
+  // SPIKE G0b: the shape yard and the rockfield (spike/g0b-shapes, never merged)
+  ...SHAPE_MAPS,
 };

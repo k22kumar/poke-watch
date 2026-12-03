@@ -1,0 +1,5 @@
+range           gen   16.8 ms  colliders  162 (boxes 159, hulls 0, meshes 3; non-box tris 952)  nav tris 1092  render tris 2868  model 158 KB  hash 6170447a390f2134
+shapeyard       gen    5.7 ms  colliders   61 (boxes 9, hulls 50, meshes 2; non-box tris 2150)  nav tris 1062  render tris 2302  model 166 KB  hash e5c4fe53fa443cd2
+rockfield       gen   39.9 ms  colliders  213 (boxes 1, hulls 212, meshes 0; non-box tris 7202)  nav tris 2  render tris 7226  model 278 KB  hash 039fe482e6ab0f74
+rockfield-mesh  gen   38.7 ms  colliders  213 (boxes 1, hulls 0, meshes 212; non-box tris 7202)  nav tris 2  render tris 7226  model 278 KB  hash ab19529d70ff26e0
+rockfield-box   gen   70.4 ms  colliders  213 (boxes 213, hulls 0, meshes 0; non-box tris 0)  nav tris 1228  render tris 3634  model 144 KB  hash 457a849a8e12eef3

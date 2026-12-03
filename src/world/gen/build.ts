@@ -27,6 +27,7 @@ import { archetypeOf, type ArchetypeKind } from '../../rules/archetypes';
 import type { MarkerKind, TeamId, VolumeKind } from '../model';
 import { contains, overlaps, subtract } from './rects';
 import { dcos, dsin } from '../../core/detmath';
+import { convexHull, HullError } from './hull';
 
 /** a typed generator failure (Q1c, Q6.5): which stage and gate, and where */
 export interface GenFailure { stage: 'build' | 'emit' | 'validate'; gate: string; where: string; detail: string }
@@ -79,7 +80,13 @@ export interface MarkerPiece { k: 'marker'; kind: MarkerKind; at: [Lat, Lat, Lat
  *  cells of `cell` lattice cells, heights per vertex, skirts down to the bounds floor round its edge */
 export interface TerrainPiece { k: 'terrain'; id: string; rect: Rect; nx: number; nz: number; cell: Lat; heights: Lat[]; surface: MaterialRole; side: MaterialRole; bottom: Lat }
 
-export type Piece = BoxPiece | RampPiece | LiquidPiece | VolumePiece | MarkerPiece | TerrainPiece;
+/** SPIKE G0b: one convex part of an IRShape, its hull in absolute lattice cells */
+export interface ConvexPiece {
+  k: 'convex'; id: string; pts: [Lat, Lat, Lat][]; tris: number[];
+  role: MaterialRole; top: MaterialRole; kind: ArchetypeKind; walk: boolean; as: 'hull' | 'mesh';
+}
+
+export type Piece = BoxPiece | RampPiece | LiquidPiece | VolumePiece | MarkerPiece | TerrainPiece | ConvexPiece;
 
 export interface Built {
   map: AuthoredMap;
@@ -256,6 +263,25 @@ export function build(map: AuthoredMap, E: Envelope): Built {
         k: 'box', id: `piece:${p.id}:${i}`, min: [cx - w / 2, y > 0 ? s.floor + y : B, cz - d / 2], max: [cx + w / 2, s.floor + h, cz + d / 2],
         role: A.side, top: A.top, kind: A.kind, world: 'wall', walk: false, base: s.floor + y, under: y > 0, breakable: A.breakable ? p.archetype : undefined,
       });
+    });
+  }
+
+  // SPIKE G0b: convex-part shapes (no top rule: the spike measures what the restrictions guard)
+  for (const sh of ir.shapes ?? []) {
+    const s = space(sh.space, sh.id);
+    sh.parts.forEach((part, i) => {
+      const abs = part.map(([x, y, z]) => [x, s.floor + y, z] as [Lat, Lat, Lat]);
+      if (sh.as === 'box') {
+        const xs = abs.map((p) => p[0]), ys = abs.map((p) => p[1]), zs = abs.map((p) => p[2]);
+        const y0 = Math.min(...ys);
+        keep({ k: 'box', id: `shape:${sh.id}:${i}`, min: [Math.min(...xs), y0 <= s.floor ? B : y0, Math.min(...zs)], max: [Math.max(...xs), Math.max(...ys), Math.max(...zs)], role: sh.role, top: sh.top ?? sh.role, kind: sh.kind, world: 'wall', walk: !!sh.walk, base: Math.max(y0, s.floor), under: y0 > s.floor });
+        return;
+      }
+      try {
+        const H = convexHull(abs);
+        keep({ k: 'convex', id: `shape:${sh.id}:${i}`, pts: H.pts, tris: H.tris, role: sh.role, top: sh.top ?? sh.role, kind: sh.kind, walk: !!sh.walk, as: sh.as ?? 'hull' });
+        highest = Math.max(highest, ...H.pts.map((p) => p[1]));
+      } catch (e) { if (e instanceof HullError) bad('hull', `${sh.id}/${i}`, e.message); else throw e; }
     });
   }
 
