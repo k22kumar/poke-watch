@@ -25,7 +25,7 @@ able to reliably infer where they can move, stand, climb, fall, take cover and a
    `AUTHORED_MAPS` and its golden is recorded once, an additive key in tests/fixtures/worldhashes.json, checked in Node
    and Chromium (`scripts/worldhash.ts`); every replay prints "as recorded".
    The tests named in section 10 item 7 change as it says, and only those.
-   Wire SH1's shape tunables (`src/rules/shapes.ts`) into `defaultRules` as `rules.shapes`.
+   Wire SH1's shape tunables (`SHAPE_RULES` in `src/rules/worldshapes.ts`; docs/SHAPES.md 3.8) into `defaultRules` as `rules.shapes`.
 3. **`build` and `emit` over objects:** SH1's generators and parts; one collider per part by form; walkable faces as
    navInput; render faces by role; the objects and their collider runs and tiles; the class C budgets (parts, points,
    exact meshes); `emit`'s backstops over parts (the band, the point-wise clearance under overhead parts).

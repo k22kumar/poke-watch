@@ -18,7 +18,7 @@ docs/NATURAL_ENVIRONMENTS.md parts 3, 4, 6, 8 and 9.
 
 1. In short
 2. The requirements
-3. The authoritative representation
+3. The authoritative representation (3.8: the library as built, SH1)
 4. Collision fidelity: the fit measure
 5. Object identity and run-time change
 6. Stacked surfaces and spaces
@@ -277,6 +277,84 @@ detail inside the fit envelope only (section 4.3).
 - **Fit, cover and access reports.** The map checker's reports (D31 items 2 and 3) read the fit measure of section 4
   and the judges of C4. Nothing here closes them off.
 
+### 3.8 The library as built (SH1)
+
+SH1 (2026-12-03) built the parts of sections 3 and 4 that stand alone, in new files. Nothing in the game calls them
+yet; SH2 wires them into `build`, `emit`, physics and navigation. Tests: `tests/shapes.test.ts`,
+`tests/shapefit.test.ts` (fixture `tests/fixtures/shapecases.ts`).
+
+| File | What it holds |
+|---|---|
+| src/world/shapes/parts.ts | the `Part` union, `Pose`, a part's own-frame triangles, its world triangles (f64, metres) and the controller's 64-bit triangle soup |
+| src/world/shapes/hull.ts | the exact integer hull, its typed failures, the hull's column section |
+| src/world/shapes/mesh.ts | the closed-mesh check, the exact-mesh budget, the inside runs |
+| src/world/shapes/forms.ts | the form choice, the budget report, a part's planes, the small-part rule |
+| src/world/shapes/generators.ts | the registry: `box`, `wedge`, `rock`, `slab`, `chain`, `cluster`, `terrace` |
+| src/world/shapes/fit.ts | the fit measure and the tolerance formula |
+| src/rules/worldshapes.ts | `SHAPE_RULES`: the budgets, the fit measure's terms and sampling, the small-part rule |
+
+Where the build differs from, or settles, the design above:
+1. **The tunables file is `src/rules/worldshapes.ts`**, not `src/rules/shapes.ts`: that file already holds the
+   species body shapes (the measurement axis, docs/SIZING.md). The budgets (3.2, 3.4) live there too, beside the fit
+   terms. SH2 wires `SHAPE_RULES` into `defaultRules` as `rules.shapes`.
+2. **A mesh part carries its reason:** `{ form: 'mesh'; pts; tris; why }`. The form choice refuses a mesh without one
+   (3.2 rule 3), so class C can list every exact mesh with its reason. The other forms are as in 3.1. A turned box turns
+   about its own plan centre.
+3. **The hull's range:** every coordinate within ±65,536 cells (3.3 km). Inside it every product is an exact integer
+   (a face offset is at most 24 × 65,536³ < 2^53). A point outside it is refused (`out-of-range`), beside
+   `off-lattice`, `too-few` and `coplanar`.
+4. **Quarter turns:** the form choice turns a box at a quarter turn into an axis box when its new corners stay on the
+   lattice (its plan extents have the same parity), and keeps the yaw otherwise. Points whose hull is an axis box
+   become a `box`.
+5. **Generator parameters are in lattice cells** (any number; outputs are rounded), angles in radians. Every random
+   choice comes from `new Rng(seed)` with the seed the caller draws from its own stream; a formation draws its
+   sub-generators' seeds from its own Rng. `chain` takes a straight line with a sideways bend, an upward arch, a seeded
+   wobble and seeded branches (each branch a two-segment chain to the ground); `cluster` places rocks; `terrace` steps
+   up along +z, with an optional ramp.
+6. **The inside runs** count a line through an edge or a vertex once: the plan point is taken as moved by (ε, ε²) and
+   each edge is read in one canonical vertex order, so both triangles of an edge agree bit for bit. An open mesh
+   throws. On a convex hull the runs equal the hull's column section (`hullColumn`, from its planes); tested on rocks.
+7. **The fit measure takes the bodies' numbers from the caller** (`FitBodies`: the smallest standing height, the
+   smallest radius that reaches the faces, the cover room = the keep-away less the class's eye-to-top margin, the reach,
+   the combat heights, the walkable normal), so it duplicates no envelope tunable; SH2 fills it from the envelope.
+   `shootPast`'s size term is the cover room, as `takeCover`'s (4.2 names none for it). `seePast`'s tolerance is the
+   share alone. A shot only one shape stops reads ±Infinity; a face whose drawn surface is beyond `fit.reach` reads
+   +Infinity. Faces inside another part are not sampled. The drawn shape is a closed mesh or the parts grown by an
+   offset (an exact mesh cannot be grown: give its drawn mesh).
+8. **The small-part rule's support** is the box or convex part with the highest top under the part's plan centre that
+   is below the part's own top (a part may sit buried in it). A part with no support part (on the ground) is never
+   dropped: the ground is not a part. "Inside the envelope" is every vertex inside the support's planes moved out by
+   the object's tolerance.
+
+**Decided without asking in SH1 (D10).** Each can be undone without moving a recorded decision, a contract or a shipped
+baseline (nothing in the game reads the library yet), and each has a test.
+1. **The tunables file `src/rules/worldshapes.ts`.** Alternative: append to `src/rules/shapes.ts` (mixes the species
+   body shapes with world geometry). Criterion: no import of the species shapes file changes; typecheck. Covered by
+   `npm run typecheck`.
+2. **The budgets in `SHAPE_RULES.budget`** beside the fit terms. Alternative: constants in the library (tunables belong
+   in src/rules/, CLAUDE.md). Criterion: every budget check reads the rules object. Covered by the budget tests of
+   `tests/shapes.test.ts`, on a test-local rules object.
+3. **`MeshPart.why`, required.** Alternative: the reason only in the form choice's report (lost once the part is
+   stored). Criterion: a mesh without a reason is refused. Covered by "form choice: the lowest form ...". SH2 decides
+   whether it is hashed.
+4. **The hull's range, ±65,536 cells.** Alternative: no range (the spike's): a far point could overflow 2^53 silently.
+   Number: a face offset is at most 24 × 65,536³ ≈ 6.8e15 < 2^53 ≈ 9.0e15. Covered by the `out-of-range` case of
+   "hull: coplanar, collinear, ...".
+5. **Generator parameters in lattice cells, seeded by `new Rng(seed)`.** Alternative: metres, with the lattice passed
+   to every generator (a conversion and a rounding per parameter). Criterion: integers out, byte-identical across two
+   runs and two processes. Covered by "generators: every one gives lattice parts ..." and "generators: the same params
+   and seed ...".
+6. **The inside runs' rule for lines through edges and vertices:** the (ε, ε²) move and canonical edge order.
+   Alternative: the spike's 1e-7 offsets (an offset can still land on an edge of a mesh posed off the lattice).
+   Criterion: every line through the arch's edges and vertices pairs its crossings; a rock's runs equal its hull's
+   column within 1e-9. Covered by the two "inside runs" tests.
+7. **The fit measure's bodies from the caller (`FitBodies`).** Alternative: duplicate the envelope's numbers in
+   `SHAPE_RULES` (two sources for one number). Shoot past's size term is the cover room (4.2 names none). Criterion: the
+   tolerance is the smallest term, under the cap, over the floor. Covered by "fit: the tolerance is the smallest ...".
+8. **The small-part rule's support and envelope** (item 8 above). Alternative: plan bounding boxes (they overstate a
+   rock's envelope and would drop parts outside it). Criterion: a low part inside the grown support drops; on the
+   ground, or outside the envelope, it stays. Covered by "small parts: ...".
+
 ## 4. Collision fidelity: the fit measure
 
 D32 item 3: no universal tolerance; tolerances by object scale, Pokémon size, gameplay function and cost.
@@ -308,7 +386,7 @@ An object's tolerance per function is the smallest of three terms:
 And one floor: no tolerance is below 0.005 m, the measure's resolution. The lattice sets where parts may lie, not how
 far the drawn shape may stray from them, so it is not a floor.
 
-The numbers are tunables in `src/rules/shapes.ts` (new in SH1; SH2 wires them into `defaultRules`), never in a test
+The numbers are tunables in `src/rules/worldshapes.ts` (new in SH1; SH2 wires them into `defaultRules`), never in a test
 (D22). SH1's tests pin the measure on
 known shapes (a box against itself measures 0; a box drawn 0.06 m larger reads −0.06 m on `walk against`), not the
 tunables (the tests read them from a rules object). Example, with the values above: a 1.6 m boulder that a Tiny (r 0.30, height 0.6) can reach has `walk against` = min(0.10 × 0.30,
@@ -617,7 +695,7 @@ the size classes; the owner's walk uses the heroes.
 ## 13. The briefs
 
 Refined from this design, each with a new "Written" line: docs/tasks/SH1.md (the pure library: forms, the hull,
-generators, composition, the fit measure, in new files under src/world/shapes/ and src/rules/shapes.ts), SH2.md (PC
+generators, composition, the fit measure, in new files under src/world/shapes/ and src/rules/worldshapes.ts, as built: 3.8), SH2.md (PC
 review, the contract change, physics, the controller fix, navigation's inside rule, the camera, the renderer, the
 west half of the test ground, the switch), SH3.md (stacked routes, the root arch, the hollow, the bridge, the camera
 report), SH4.md (identity, the change command, the tile queue, the scenario).
