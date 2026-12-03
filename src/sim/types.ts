@@ -148,6 +148,8 @@ export interface Member {
   /** chosen Tag Action variant (0 = base, 1 = the evolution variant) */
   /** Flash Fire armed (s left: its Fire moves hit x1.5); Sturdy spent this region */
   flashT: number; sturdyUsed: boolean;
+  /** this Pokémon's values under the run's balance rules (sim/balance.ts, task BR); null when no rule matches it */
+  bal: import('./balance').MemberBalance | null;
 }
 
 /**
@@ -411,4 +413,6 @@ export interface SimContext {
   /** rules.nav.engine 'navmesh': the navigation bridge (sim/navseam.ts) worldOf asks; null on the flow fields */
   nav: import('./navseam').NavBridge | null;
   recap: string[] | null;
+  /** the balance rules the run plays under (sim/balance.ts, task BR): an input, with its fingerprint and reload log */
+  balance: import('./balance').BalanceState;
 }

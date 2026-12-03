@@ -7,6 +7,7 @@
 import { ELEMENT_DEFS } from '../rules/elements';
 import { canBreakthrough } from '../sim/evolution';
 import { slotSpec } from '../sim/moves';
+import { memberCombat } from '../sim/balance';
 import type { SimContext } from '../sim/types';
 
 /** an ability tile's state: told on screen by its face, its edge and a mark, never by colour alone */
@@ -54,7 +55,7 @@ export interface ConsoleKeys { basic: string; moveA: string; moveB: string; dash
 const SLOT_KEY = (K: ConsoleKeys, auto: boolean) => (auto ? ['AUTO', 'AUTO', 'AUTO'] : ['LMB', 'RMB', K.moveB]);
 
 export function consoleModel(ctx: SimContext, K: ConsoleKeys, force: HudForce = NO_FORCE): ConsoleModel {
-  const P = ctx.player, C = ctx.rules.combat, auto = C.mode === 'auto', keys = SLOT_KEY(K, auto);
+  const P = ctx.player, C = memberCombat(ctx, P.m), auto = C.mode === 'auto', keys = SLOT_KEY(K, auto);
   const maxHp = Math.max(1, Math.round(P.maxHp)), hp = force.lowHealth ? Math.max(1, Math.round(maxHp * 0.15)) : Math.max(0, Math.ceil(P.hp));
   // a move cannot be used at all: in a Breakthrough, knocked out, or (Ability 1 and 2) while carrying
   const out = P.breakT > 0 || P.faintT >= 0;

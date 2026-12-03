@@ -24,6 +24,7 @@ import { anatomyOf } from './rules/anatomy';
 import { cameraDistance } from './rules/framing';
 import { startObjective } from './sim/objectives';
 import { createRun, disposeRun, startStage, step } from './sim/run';
+import { memberCombat } from './sim/balance';
 import { bootRapier } from './physics/web';
 import { bootRecast } from './nav/web';
 import { bootThree } from './render/threeload';
@@ -193,7 +194,7 @@ const hudlab = params.has('hudlab') ? new HudLab({
   setLayout: (l) => ui.setLayout(l),
   force: () => ui.force,
   setForce: (f) => { ui.force = f; },
-  reflexMax: () => ctx?.rules.combat.reflexCharges ?? 2,
+  reflexMax: () => (ctx ? memberCombat(ctx, ctx.player.m).reflexCharges : 2),
 }) : null;
 if (hudlab) (window as any).pokewatchHudLab = hudlab;
 

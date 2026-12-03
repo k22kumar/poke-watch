@@ -23,6 +23,7 @@ import { MODES, TITLE_MODES } from '../mods';
 import type { Mode } from '../mods/types';
 import { compileMove, levelled, slotSpec } from '../sim/moves';
 import { pinchActive } from '../sim/combat';
+import { memberCombat } from '../sim/balance';
 import { FEATURED, PROTOTYPE, heroKit, lineage } from '../rules/heroes';
 import type { SimContext } from '../sim/types';
 import { COAT_NAMES } from '../rules/reactions';
@@ -670,7 +671,7 @@ export class UI {
     }
     const dcd = this.slots[Math.min(3, P.moves.length)];
     if (dcd) {
-      const C = ctx.rules.combat;
+      const C = memberCombat(ctx, ctx.player.m); // the field Pokémon's own charges (balance rules)
       const full = Math.floor(P.reflex + 1e-6);
       dcd.style.height = `${full >= 1 ? 0 : (1 - (P.reflex % 1)) * 100}%`;
       const rp = dcd.parentElement?.querySelector('.rpips');

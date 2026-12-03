@@ -2,6 +2,7 @@
 // Steering [C]: desired direction straight at the player; velocity eases toward it by
 // min(1, 10*dt); knockback decays by exp(-7*dt); neighbours within 2r + 1 push apart via the grid.
 
+import { balanceEnemy } from './balance';
 import { datan2, dcos, dexp, dhypot, dsin } from '../core/detmath';
 import { channelOf, heroHealth } from '../rules/stats';
 import { clamp } from '../core/util';
@@ -69,6 +70,7 @@ export function spawnEnemy(ctx: SimContext, id: string, x: number, z: number, ro
   E.roles[i] = roles;
   E.attackCd[i] = ctx.rng.ai.range(0.5, 2);
   E.facing[i] = datan2(ctx.player.x - x, ctx.player.z - z);
+  balanceEnemy(ctx, i); // the run's balance rules over its speed, health and hit damage (sim/balance.ts)
   return i;
 }
 

@@ -122,3 +122,13 @@ Sim lane. It runs after EG and before PC. Never run it beside another sim task.
 Take the next free numbers across `main` and the branches in flight. On 2026-12-02 they were F176 and D29.
 
 Set the row to its end state on the branch.
+
+## The owner's answers (2026-12-02, before code)
+
+Asked in game terms by `/next-task` step 2.
+1. **Which Pokémon rules change:** "Every Pokémon now". Enemies too: a rule can change how hard the range and the Hold
+   are. This overrides the brief's out-of-scope line on enemies' own speed formula (Q36): the enemies keep their own
+   base values (their speed formula, their health, their contact damage), and the rules reach them through the same
+   registry. Enemies' base values are not changed by this task.
+2. **When a saved change applies:** "Decide later". The work builds "at once, with a short note on screen" and a switch
+   to "at the next restart"; the owner chooses after playing.

@@ -6,6 +6,7 @@
 //
 // src/sim/objectives.ts still schedules and finishes objectives (Hunt and Transport are survivor-only and go with the
 // loop); it calls these for everything Hold-specific. The HOLD Mode (src/mods) opens one at the start of a habitat map.
+import { balanceEnemy } from '../balance';
 import { clamp } from '../../core/util';
 import { dcos, dsin } from '../../core/detmath';
 import { ringPoint, spawnEnemy } from '../enemies';
@@ -47,7 +48,8 @@ export function spawnRaidParty(ctx: SimContext): number[] {
     if (!allowedAt(ctx, id, x, z)) { ctx.events.push({ t: 'spawnSkipped', species: id, reason: 'restricted habitat', x, z }); continue; }
     const i = spawnEnemy(ctx, id, x, z, m.roles);
     if (i < 0) continue;
-    if (m.roles & ROLE.raider) { ctx.enemies.speed[i] *= R.raiderSpeed; ctx.enemies.hp[i] *= R.raiderHp; ctx.enemies.maxHp[i] *= R.raiderHp; }
+    // a Raider's multipliers go on the spawn's base values (before any balance rule), which the rules then apply over
+    if (m.roles & ROLE.raider) { const E = ctx.enemies; E.speed[i] = E.bSpeed[i] * R.raiderSpeed; E.hp[i] = E.bHp[i] * R.raiderHp; E.maxHp[i] = E.bHp[i] * R.raiderHp; balanceEnemy(ctx, i); }
     out.push(i);
   }
   return out;
