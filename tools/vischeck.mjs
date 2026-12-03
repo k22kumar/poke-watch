@@ -10,7 +10,7 @@
 //           ?vis=eye, the anti-peek gate, for the record (where Snorlax vanishes).
 //   same    --ref <other index.html>: the frames of the sweep under ?vis=eye on this build against the same frames with
 //           no parameter on the other build (today's game before VR): every pixel equal.
-// usage: node tools/vischeck.mjs <build dir>/index.html <out dir> [check|same] [--ref <index.html>] [--eye] [--backend webgpu|webgl] [--headed]
+// usage: node tools/vischeck.mjs <build dir>/index.html <out dir> [check|same] [--ref <index.html>] [--eye] [--backend webgpu|webgl] [--query 'k=v&…'] [--headed]
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { decodePng, encodePng } from '../scripts/lib/png.mjs';
@@ -20,6 +20,7 @@ const opt = (k, d) => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[1] : d
 const flag = (k) => argv.includes(k) && argv.splice(argv.indexOf(k), 1).length > 0;
 const headed = flag('--headed'), withEye = flag('--eye');
 const backend = opt('--backend', 'webgpu'), ref = opt('--ref', '');
+const extra = opt('--query', '');
 const [file, out, what = 'check'] = argv;
 if (!file || !out) { console.error('usage: node tools/vischeck.mjs <index.html> <out dir> [check|same] [--ref <index.html>] [--eye]'); process.exit(2); }
 mkdirSync(out, { recursive: true });
@@ -38,7 +39,7 @@ async function open(page, q) {
   const p = await b.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
   const logs = [];
   p.on('pageerror', (e) => logs.push(String(e)));
-  await p.goto(`file://${page}?capture=1&mesh=range&go=1&mode=range&species=charmander&backend=${backend}${q ? '&' + q : ''}`);
+  await p.goto(`file://${page}?capture=1&mesh=range&go=1&mode=range&species=charmander&backend=${backend}${q ? '&' + q : ''}${extra ? '&' + extra : ''}`);
   await p.waitForFunction(() => window.pokewatch?.ready && !window.pokewatch.loading && window.pokewatch.ctx, null, { timeout: 120000 });
   // the pose, and the Snorlax dummy (the tallest enemy on the range) found
   const slot = await p.evaluate(({ at, look }) => {

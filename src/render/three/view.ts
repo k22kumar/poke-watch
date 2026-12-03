@@ -26,7 +26,10 @@ import { presentationParts } from '../world3d/present3d';
 import type { TopField } from '../world3d/topfield';
 import { ActorLamps } from '../world3d/bake';
 import { createBackend, backendPick } from './backend';
-import { CardBatch, CreatureUniforms, creatureMaterial } from './billboard';
+import { CardBatch, CardLightUniforms, CreatureUniforms, creatureMaterial, litCreatureMaterial } from './billboard';
+import { ACTOR_LIGHT, actorLightOf, shadeTint, sunRight } from '../../rules/actorlight';
+import { contactMaterial, contactQuads } from './actorlight';
+import { blobsFiltered, contactList } from '../world3d/actorlists';
 import { Grade, SilhouetteTones, bayer4, buildPipeline, type FogCurve, type Pipeline } from './passes';
 import { SignalQuads, SignalUniforms, iconAtlas, signalMaterial } from './signals';
 import { LensDissolve, WorldLight, liquidMaterial, worldMaterial } from './worldmat';
@@ -68,6 +71,9 @@ export const createThreeView: CreateThreeView = async (host) => {
 
   // the light rig's consumers: every one is written by `apply` alone (the one path, D12)
   const W = new WorldLight(), G = new Grade(), CU = new CreatureUniforms();
+  // Pokémon in the world's light (EA2a, rules/actorlight.ts): only with ?actorlight=<preset>; null builds nothing new
+  const AL = actorLightOf(P0), CL = AL ? new CardLightUniforms() : null;
+  if (AL && CL) { CL.uShade.value = AL.shade; CL.uCast.value = AL.castStrength; CL.uMargin.value = ACTOR_LIGHT.selfMargin; }
   // props dissolve between the lens and the Pokémon (I2b; the render-side endgrain is a cut trunk top)
   const LD = new LensDissolve(), LENS_PASSES = new Set<string>([...LENS_ROLES, 'endgrain']);
   const uFog: N = uniform(new Color()), uFogNear: N = uniform(30), uFogFar: N = uniform(130), uFogK: N = uniform(0.85);
@@ -93,6 +99,8 @@ export const createThreeView: CreateThreeView = async (host) => {
   // S2's bias left acne on level ground under a low sun; 0.08 m of normal bias clears it down to about 15° of sun
   // elevation, and whole-tile stripes remain below that (ROADMAP F110)
   sun.shadow.radius = 2; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.08;
+  // EA2a: the treatment's softness (every shadow: one shadow map), today's 2 in every preset
+  if (AL) sun.shadow.radius = AL.softness;
   Object.assign(sun.shadow.camera, { left: -SHADOW_EXTENT, right: SHADOW_EXTENT, top: SHADOW_EXTENT, bottom: -SHADOW_EXTENT, near: 1, far: 200 });
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun, sun.target);
@@ -104,6 +112,10 @@ export const createThreeView: CreateThreeView = async (host) => {
     applied = L;
     W.apply(L); G.apply(L); CU.uLamp.value = L.lamp;
     sun.color.setRGB(L.sun[0], L.sun[1], L.sun[2]); sun.intensity = 1; sunDir = L.sunDir;
+    if (AL && CL) {
+      CL.tint.set(...shadeTint(L.ambOpen, AL.ambient)); CL.sunCol.set(L.sun[0], L.sun[1], L.sun[2]);
+      CL.sunDir.set(L.sunDir[0], L.sunDir[1], L.sunDir[2]).normalize(); CL.sunRight.set(...sunRight(L.sunDir));
+    }
     (uFog.value as Color).setRGB(...L.fogColour); uFogNear.value = L.fogNear; uFogFar.value = L.fogFar; uFogK.value = L.fogAmount;
     (uHor.value as Color).setRGB(...L.skyHor); (uZen.value as Color).setRGB(...L.skyZen);
   };
@@ -185,6 +197,8 @@ export const createThreeView: CreateThreeView = async (host) => {
   };
 
   // ---- creatures (S2's port) ----------------------------------------------------------------------------------
+  /** a lit card reads the sun's shadow, and casts its silhouette when the treatment says so (EA2a) */
+  const litFlags = (b: CardBatch) => { if (AL) { b.mesh.receiveShadow = true; b.mesh.castShadow = AL.cast; } };
   const arts = new Map<string, CreatureArt>();
   const sheets = new Map<string, Sheet>();
   const sheetOf = (id: string): Sheet | undefined => {
@@ -194,9 +208,10 @@ export const createThreeView: CreateThreeView = async (host) => {
     if (!art || !info) return undefined;
     const tex = new CanvasTexture(art.atlas);
     tex.magFilter = tex.minFilter = NearestFilter; tex.generateMipmaps = false; tex.flipY = false; tex.colorSpace = SRGBColorSpace;
-    const mat = creatureMaterial(CU, tex, false);
+    const mat = AL && CL ? litCreatureMaterial(CU, CL, tex) : creatureMaterial(CU, tex, false);
     // the player's species may also walk as enemies: one batch per atlas, room for the crowd
     const batch = new CardBatch(256, mat);
+    litFlags(batch);
     scene.add(batch.mesh);
     s = { art, tex, batch, info };
     sheets.set(id, s);
@@ -262,14 +277,19 @@ export const createThreeView: CreateThreeView = async (host) => {
   // the signal language (I2c): every kind in one instanced draw, coloured by the player's team colours
   const SU = new SignalUniforms(), sigQ = new SignalQuads(signalMaterial(SU, EU, iconAtlas()));
   signals.add(sigQ.mesh);
+  // EA2a: the contact darkening under the feet, and the decal list without the ovals the shadow map now draws
+  const contact = AL && AL.contact > 0 ? (() => { const c = contactMaterial(); c.uStrength.value = AL.contact; const q = contactQuads(c.material, 256); q.mesh.renderOrder = 1; scene.add(q.mesh); return q; })() : null;
+  const contactBuf = { data: new Float32Array(64), count: 0 }, decalBuf = { data: new Float32Array(0), count: 0 };
   let fx: { q: Quads; version: number; canvas: HTMLCanvasElement } | null = null;
-  const fillEffects = (f: ThreeFrame) => {
+  const fillEffects = (f: ThreeFrame, px: number, pz: number) => {
     if (!fx || fx.version !== f.fxVersion || fx.canvas !== f.fxAtlas) {
       if (fx) { scene.remove(fx.q.mesh); fx.q.geo.dispose(); }
       fx = { q: fxQuads(fxMaterial(EU, atlasTexture(f.fxAtlas)), 4096), version: f.fxVersion, canvas: f.fxAtlas };
       scene.add(fx.q.mesh);
     }
-    decals.fill(f.decals); decalsTop.fill(f.decalsTop); fx.q.fill(f.fx); glows.fill(f.glows); ribbons.fill(f.ribbons);
+    decals.fill(AL ? blobsFiltered(AL, shadows, px, pz, f.decals, decalBuf) : f.decals);
+    if (AL && contact) contact.fill(contactList(AL, shadows, px, pz, f.sprites.values(), contactBuf));
+    decalsTop.fill(f.decalsTop); fx.q.fill(f.fx); glows.fill(f.glows); ribbons.fill(f.ribbons);
     sigQ.fill(f.signals);
   };
   /** the signals' look this frame: the team colours and the pulse (Settings), the look block, the clock, the lens yaw */
@@ -301,6 +321,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     while (cap < n) cap *= 2;
     scene.remove(s.batch.mesh); s.batch.geo.dispose();
     const batch = new CardBatch(cap, s.batch.mesh.material as MeshBasicNodeMaterial);
+    litFlags(batch);
     scene.add(batch.mesh);
     const t = { ...s, batch };
     sheets.set(id, t);
@@ -406,6 +427,7 @@ export const createThreeView: CreateThreeView = async (host) => {
   const report = (iv = st.iv, cpu = st.cpu, gpu = st.gpu): ThreeReport => ({
     backend: B.actual, pick: B.pick, profile, passes: pipeline?.built ?? [], normals: pipeline?.normals ?? false, signals: pipeline?.signals ?? false,
     res: `${host.canvas.width}x${host.canvas.height}`, shadows, hour, binding: style?.binding,
+    ...(AL ? { actorLight: AL } : {}),
     frames: iv.length, frameMs: { p50: r2(q(iv, 0.5)), p95: r2(q(iv, 0.95)), p99: r2(q(iv, 0.99)) },
     cpuRenderMs: { p50: r2(q(cpu, 0.5)), p95: r2(q(cpu, 0.95)) }, gpuMs: gpu.length ? { p50: r2(q(gpu, 0.5)), p95: r2(q(gpu, 0.95)) } : null,
     calls: st.calls, triangles: st.tris, creaturesDrawn: drawn, world: built?.stats ?? null, bench: benchStats,
@@ -462,7 +484,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       // the camera basis for the effects' camera-facing cards
       camera.updateMatrixWorld();
       { const e = camera.matrixWorld.elements; EU.right.set(e[0], e[1], e[2]); EU.up.set(e[4], e[5], e[6]); EU.cam.set(cam.eye[0], cam.eye[1], cam.eye[2]); }
-      if (frame) { fillFromFrame(frame); fillEffects(frame); styleSignals(frame, ctx.time, cam.yaw); } else fillCreatures(ctx, alpha, cam);
+      if (frame) { fillFromFrame(frame); fillEffects(frame, px, pz); styleSignals(frame, ctx.time, cam.yaw); } else fillCreatures(ctx, alpha, cam);
       const t0 = performance.now();
       // one node frame per drawn frame: PassNode renders once per frame id, and three advances the id only on its own
       // rAF tick, so capture mode (many frames in one task, pokewatch.advance) would redraw a stale scene pass

@@ -97,10 +97,10 @@ const withBase = (S: ResolvedStyle, role: StyleRole, base: [number, number, numb
 const styleFor = (S: ResolvedStyle, role: StyleRole, v: Variant) => (v === 'base' ? S : withBase(S, role, variantColour(S.roles[role].base, v)));
 const UP: V3 = [0, 1, 0], SIDES: V3[] = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
 /** a role's drawn top tone and its darkest and brightest side tones (linear), in a variant */
-function tones(C: RangeLintCtx, role: StyleRole, v: Variant = 'base') {
+function tones(C: RangeLintCtx, role: StyleRole, v: Variant = 'base', L: LightUniforms = C.L) {
   const S = styleFor(C.S, role, v);
-  const sides = SIDES.map((n) => faceTone(S, C.L, role, n, 0, 0.5));
-  return { top: faceTone(S, C.L, role, UP), sides };
+  const sides = SIDES.map((n) => faceTone(S, L, role, n, 0, 0.5));
+  return { top: faceTone(S, L, role, UP), sides };
 }
 
 // ---- 1. tops against sides (Q23.3) --------------------------------------------------------------------------------
@@ -211,8 +211,11 @@ function spritePixels(id: string, n = 4000): V3[] {
   return out;
 }
 
-export function camouflage(C: RangeLintCtx) {
-  const species = [...new Set([...RANGE_TARGETS.targets.map((t) => t.species), ...FEATURED])];
+/** `o` (EA2a, rules/actorlight.ts): the sprite's light over the actor light (`light`, per channel), the world's light
+ *  (`L`, e.g. the sun removed for full shade) and the species (default: the range's targets and the featured heroes);
+ *  without it, today's lint */
+export function camouflage(C: RangeLintCtx, o: { light?: V3; L?: LightUniforms; species?: string[] } = {}) {
+  const species = o.species ?? [...new Set([...RANGE_TARGETS.targets.map((t) => t.species), ...FEATURED])];
   // what a body stands before on the range: the walked tops, the blocking and prop sides, tall grass, the plates
   const roles: { role: StyleRole; face: 'top' | 'side' }[] = [
     ...(['ground', 'path', 'floor', 'soil', 'endgrain', 'plate'] as StyleRole[]).map((role) => ({ role, face: 'top' as const })),
@@ -222,13 +225,13 @@ export function camouflage(C: RangeLintCtx) {
   const drawn = new Set<string>(C.parts.map((p) => p.role));
   if (drawn.has('worn')) roles.push({ role: 'worn', face: 'top' });
   if (drawn.has('moss')) roles.push({ role: 'moss', face: 'top' }, { role: 'moss', face: 'side' });
-  const actor = C.S.actor;
+  const k = o.light ?? [1, 1, 1], actor = C.S.actor.map((a, c) => a * k[c]);
   const rows: { species: string; role: string; share: number; pass: boolean }[] = [];
   for (const sp of species) {
     const px = spritePixels(sp).map((c) => c.map((x, k) => x * actor[k]) as V3);
     if (!px.length) continue;
     for (const r of roles) {
-      const t = tones(C, r.role), bg = r.face === 'top' ? [t.top] : t.sides;
+      const t = tones(C, r.role, 'base', o.L ?? C.L), bg = r.face === 'top' ? [t.top] : t.sides;
       let worst = 0;
       for (const b of bg) { let k = 0; for (const p of px) if (camo(p, b)) k++; worst = Math.max(worst, k / px.length); }
       rows.push({ species: sp, role: `${r.role} ${r.face}`, share: +worst.toFixed(3), pass: worst < LINT.camoShare });

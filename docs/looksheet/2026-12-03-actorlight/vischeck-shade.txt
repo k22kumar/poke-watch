@@ -1,0 +1,35 @@
+camera (default): Snorlax pixels per step (x: pixels, whole-block share, marks' share)
+  -46.50: 0 0.00 0.00
+  -46.25: 0 0.00 0.00
+  -46.00: 0 0.00 0.00
+  -45.75: 254 0.20 1.00
+  -45.50: 1247 0.46 1.00
+  -45.25: 1967 0.56 1.00
+  -45.00: 4164 0.74 1.00
+  -44.75: 7595 0.80 1.00
+  -44.50: 9956 0.83 1.00
+  -44.25: 12142 0.86 1.00
+  -44.00: 14411 0.88 1.00
+  -43.75: 16654 0.87 1.00
+  -43.50: 17845 0.88 1.00
+  -43.25: 17060 0.88 1.00
+  -43.00: 15663 0.85 1.00
+  -42.75: 16300 0.86 1.00
+  -42.50: 16191 0.86 1.00
+  -42.25: 15569 0.87 1.00
+  -42.00: 15598 0.88 1.00
+  -41.75: 16262 0.87 1.00
+  -41.50: 16246 0.88 1.00
+  -41.25: 14772 0.85 1.00
+  -41.00: 13284 0.84 1.00
+  -40.75: 11291 0.82 1.00
+  -40.50: 9834 0.81 1.00
+ok   camera: the open Snorlax draws (17845 pixels, 88 % of its blocks whole)
+ok   camera: 5 steps where the wall hides part of Snorlax (15–85 % of the open pixels)
+ok   camera: the visible part draws at full opacity at every partly hidden step (whole blocks at least 84 % of the open share; a dissolve leaves none)
+ok   camera: its marks show at every partly hidden step (share 1.00)
+  the frame at x -44.50 (56 % visible): <scratch>/vis-shade/camera-part.png
+ok   camera: the marks show at every step where 5 % or more of Snorlax draws (8 steps; lowest share 1.00)
+  steps where nothing draws: 3, the marks shown at 0 of them (the samples reach past the drawn sprite)
+ok   camera: behind the middle of the wall nothing draws (0 pixels) and the marks hide (share 0.00)
+ok   camera: no page error
