@@ -1241,3 +1241,83 @@ the range (tall grass that hides you) changes its replays, as a planned, named c
   Cost: the cutover waits for about 14–20 days of shape-system work, then the layout task.
 
 *For the record:* the migration in part 8; X1a, G1d; D9, D25.
+
+### The owner's answers (2026-12-03)
+
+Asked through `/design` in two batches. The owner's words, as given. Answers 2 and 4 are the recommended option; the
+others are the owner's own text, which replaces the option where they differ (named after each). Recorded as D31
+(docs/ROADMAP.md). Question 1 goes to a grilling before N1's brief (part 9's rule).
+
+1. **One shape system for natural objects: one shared shape system.** "Proceed with one shared shape system. Establish
+   a reusable, extensible 3D spatial geometry system for environmental objects rather than implementing object-specific
+   collision systems. Requirements:
+   - Ensure collision geometry closely corresponds to visible geometry. Allow simplified collision geometry where it
+     preserves gameplay accuracy.
+   - Support irregular shapes, compound shapes, slopes, overhangs, arches, openings and vertically overlapping geometry.
+   - Use a shared spatial representation for movement collision, projectile collision, perception occlusion and spatial
+     queries.
+   - Allow each interaction system to apply independent rules based on object properties and Pokémon capabilities.
+   - Preserve independent object identity and support future changes to object geometry, position and state.
+   - Ensure compatibility with procedural map generation and reusable environmental assets.
+   - Preserve deterministic simulation and acceptable runtime performance.
+   - Keep the underlying geometry system independent of biome, art style and environmental object category.
+
+   Do not implement bespoke geometry systems for each new object type. Validate the foundation in the shape yard using
+   representative natural objects and gameplay scenarios before expanding environment production. Verify movement,
+   projectile collision, occlusion, traversal, verticality and performance. Treat this as a foundational capability for
+   future systemic environmental interactions. Do not expand the current implementation scope to include destruction or
+   elemental interactions unless required to validate the architecture."
+   - Against option A: the same choice (C1, part 8's alternative D), with "vertically overlapping geometry" (C2, N4)
+     and the shape yard as the validation ground named as requirements.
+2. **Cover of any height: A,** three fixed heights for the cover in fight areas; any height elsewhere, with the map
+   checker keeping the number of unclear spots low.
+3. **Gaps between rocks:** "Allow size-dependent traversal as a universal spatial interaction rule rather than a
+   rock-specific mechanic. A Pokémon's collision dimensions and movement capabilities must determine which spaces it can
+   traverse. Apply this principle consistently to gaps, tunnels, hollows, overhangs, obstacles and other environmental
+   geometry. Main routes and essential objectives must remain accessible to all supported Pokémon sizes. Secondary
+   routes and environmental spaces may have size-dependent accessibility. Do not impose an arbitrary limit on
+   size-exclusive passages or classify every restricted passage as a secret route. Evaluate their distribution,
+   accessibility and competitive impact through map validation. Ensure that rendered geometry, collision geometry and
+   navigation queries communicate consistent spatial boundaries. Reuse the existing collision and navigation systems
+   where possible. Do not introduce a separate squeezing mechanic unless an actual gameplay requirement justifies it."
+   - Against option A: no cap on size-exclusive passages and no "secret route" class; the map checker reports their
+     distribution, accessibility and competitive impact instead (Q7d's exclusive-access count becomes a report, not a
+     limit). Fit agreement (C4) stays: navigation never routes a body through a gap it cannot pass.
+4. **Tall grass that hides you: A,** yes, early (N6), before the hazards work.
+5. **The camera in small shelters:** "Allow confined environmental spaces and adaptive third-person camera distance.
+   - Determine traversability from the Pokémon's physical clearance and applicable movement capabilities, not camera
+     clearance.
+   - Allow the camera to move closer when environmental geometry obstructs its normal position.
+   - Preserve aiming accuracy, character visibility, movement control and environmental readability.
+   - Ensure smooth camera transitions when entering and exiting confined spaces.
+   - Provide sufficient camera clearance along primary traversal routes and in major combat areas.
+   - Allow confined spaces to support optional traversal, shelter, concealment and tactical gameplay. Do not
+     categorically exclude combat from these spaces.
+   - Do not artificially enlarge environmental geometry solely to accommodate the camera.
+   - Validate camera behaviour across representative Pokémon sizes, orientations and movement states.
+
+   Use a generalizable camera and environmental clearance system rather than shelter-specific exceptions."
+   - Against option A: camera clearance is kept on primary traversal routes as well as major combat areas (R9 named
+     only combat and objective spaces); combat inside confined spaces is allowed, not designed out; the camera's
+     behaviour there is validated across sizes, orientations and movement states.
+6. **Water shapes:** "Implement natural water shapes as part of the shape system. Support irregular shorelines, winding
+   streams, variable widths, variable depths, different water surface elevations, connected pools, stepped streams,
+   natural dams and waterfalls. Use a reusable environmental volume representation rather than a water-specific
+   geometry system. Where appropriate, reuse this representation for lava, mud and other environmental volumes. Ensure
+   that rendering, spatial queries, environmental boundaries and navigation use a consistent authoritative
+   representation. Distinguish the water surface, submerged terrain and occupied environmental volume. Do not treat the
+   entire water volume as a solid obstacle. Ensure the architecture supports future capability-dependent traversal,
+   swimming, drowning, environmental damage, currents and other environmental interactions without requiring a
+   redesign of the geometry system. Defer the implementation of new traversal and hazard mechanics to the environmental
+   interaction work. Preserve existing gameplay behaviour during this stage, except where necessary to correct
+   navigation defects. Support procedural generation and deterministic reproduction. Avoid unnecessary fluid
+   simulation. Do not implement these features exclusively for the training ground. They must be reusable across future
+   maps and biomes."
+   - Against option A: the same choice (C3, N5), with the volume representation shared by lava, mud and other volumes,
+     and surface, bed and volume kept apart.
+7. **Does the cutover wait for the natural range: no** (option B). "The cutover should not wait for the natural range.
+   Make the full 3D range the default game once it meets the functional gameplay and regression requirements, even if it
+   still uses temporary environmental geometry. Continue the shape-system implementation and natural range development
+   independently. Integrate the natural range once it meets the gameplay, collision, navigation, performance and visual
+   requirements. Do not treat the temporary environment geometry or layout as permanent constraints on the shape system
+   or final environment design. Re-record the reference playthroughs when the natural range is integrated."
