@@ -3,6 +3,8 @@
 // per atlas with the game's 20-float instance layout, the x-ray as a second material with GreaterDepth. The look of
 // actors is I2b's: the cards are filled from the page's lists (render/threehost.ts ThreeFrame), the x-ray keeps today's
 // colours and leaves out the rows under the feet (F41), shadows are the page's blob decals (render/three/effects.ts).
+// EA2a: with `?actorlight=<preset>` the cards are `litCreatureMaterial`s instead: lit by the world, casting their own
+// silhouette (docs/RENDER3D.md "Pokémon in the world's light").
 import { DoubleSide, DynamicDrawUsage, GreaterDepth, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, LightingModel, Mesh, MeshBasicNodeMaterial, Vector3, Vector4, type Texture } from 'three/webgpu';
 import { Discard, Fn, If, abs, atan, attribute, clamp, cos, dFdx, dFdy, diffuseColor, dot, float, floor, length, max, min, mix, mod, positionGeometry, positionWorld, screenCoordinate, select, sign, sin, texture, textureSize, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { TEXELS_PER_METRE } from '../../assets/art';

@@ -8,7 +8,12 @@
 //   concept   the concept sheet's frames (task G1c, docs/looksheet/2026-12-02-concept): four variants over six poses with
 //             Charmander, d-concept also with Tynamo and Hariyama, and each named variable with and without
 //   pose      one frame from anywhere: --at x,z --look x,z [--species id] [--name file], with --query's parameters
-// usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape|concept|pose> [--backend webgpu|webgl] [--query 'k=v&…'] [--headed] [filter]
+//   actorlight  the actor-light sheet's frames (task EA2a, docs/looksheet/2026-12-03-actorlight): every preset of
+//             src/rules/actorlight.ts (and no parameter) × four species × its poses, each as <preset>-<pose>-<species>
+//             .png (measured) and .jpg (viewed), plus mask-<pose>-<species>.png (the card flashed white, no parameter):
+//             the card's pixels for scripts/actorsheet.ts. Filter `holdout` captures the hold-out poses instead;
+//             --presets a,b picks the presets (`none`: no parameter)
+// usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape|concept|pose|actorlight> [--backend webgpu|webgl] [--query 'k=v&…'] [--headed] [filter]
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
@@ -16,6 +21,7 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[1] : d);
 const headed = argv.includes('--headed') && argv.splice(argv.indexOf('--headed'), 1).length > 0;
 const backend = opt('--backend', 'webgpu'), extra = opt('--query', '');
+const alPresets = opt('--presets', 'none,today,cast,shade,world');
 const poseAt = opt('--at', ''), poseLook = opt('--look', ''), poseSpecies = opt('--species', 'charmander'), poseName = opt('--name', 'pose');
 const [file, out, what = 'probe', filter] = argv;
 mkdirSync(out, { recursive: true });
@@ -168,5 +174,38 @@ else if (what === 'concept') {
     await p.close();
   }
 }
+else if (what === 'actorlight') {
+  // the poses (docs/looksheet/2026-12-03-actorlight "The grid"): tuning, or the hold-outs with the filter `holdout`
+  const TUNING = [
+    { id: 'sun', at: [2, 6], look: [0, -6] },
+    { id: 'shade', at: [-29, -57], look: [-20, -57] },
+    { id: 'low-sun', at: [2, 6], look: [0, -6], q: 'tod=16' },
+  ];
+  const HOLDOUT = [{ id: 'pond', at: [16, 16], look: [26, 26] }, { id: 'terrace', at: [-22, 4], look: [-27, -6] }];
+  const poses = filter === 'holdout' ? HOLDOUT : TUNING;
+  const PRESETS = alPresets.split(',');
+  const AL_SPECIES = ['tynamo', 'charmander', 'hariyama', 'eternatus'];
+  // draw one more frame with no sim time (the card's pose unchanged)
+  const still = (p) => p.evaluate('window.pokewatch.advance(0, { frames: 1 })');
+  for (const sp of AL_SPECIES) for (const pr of PRESETS) for (const s of poses) {
+    const { p, logs } = await open(sp, [pr === 'none' ? '' : `actorlight=${pr}`, s.q ?? ''].filter(Boolean).join('&'));
+    await pose(p, s);
+    await p.waitForTimeout(450);
+    await still(p);
+    const name = `${pr}-${s.id}-${sp}`;
+    await p.screenshot({ path: `${out}/${name}.png` });
+    await p.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 86 });
+    if (pr === 'none') {
+      // the mask: the same frame with the card flashed (renderer: hurt flash 0.9 toward white), nothing else moved
+      await p.evaluate(() => { window.pokewatch.ctx.player.hurtFlash = 100; });
+      await still(p);
+      await p.screenshot({ path: `${out}/mask-${s.id}-${sp}.png` });
+    }
+    const t = await p.evaluate(() => window.pokewatchThree.report());
+    rows.push({ id: name, actorLight: t.actorLight ?? null, logs });
+    console.log(`${name}${logs.length ? '  console: ' + logs.slice(0, 3).join(' | ') : ''}`);
+    await p.close();
+  }
+}
 await b.close();
-writeFileSync(`${out}/report.json`, JSON.stringify(rows, null, 1));
+writeFileSync(`${out}/report${what === 'actorlight' && filter ? '-' + filter : ''}.json`, JSON.stringify(rows, null, 1));
