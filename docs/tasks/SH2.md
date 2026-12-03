@@ -51,8 +51,8 @@ able to reliably infer where they can move, stand, climb, fall, take cover and a
     axis boxes (tick p95 at most 10 % above), navmesh build (at most 1.5 × the boxes' layout), the renderer's frame
     cost headless (`channel: 'chromium'`) with the range's crowd against the 4.0 ms GPU budget; frames of each feature,
     looked at (docs/TESTING.md, headless).
-11. **The validation set** (section 11): Pichu, Totodile, Croconaw, Tauros, Feraligatr, and one hero per traversal kind
-    the hero pick has (name them from src/rules/traversal.ts).
+11. **The validation set** (section 11): Pichu, Totodile, Croconaw, Tauros, Feraligatr, and one hero with glide (the
+    only traversal kind a hero can have today; name it from the species table and src/rules/traversal.ts).
 
 ## Out of scope
 

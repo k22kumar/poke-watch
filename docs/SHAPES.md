@@ -593,9 +593,11 @@ About 48 × 40 m, in two halves joined at the spawn:
 
 **The validation set** (D32 "representative Pokémon of different sizes and supported movement capabilities"): one hero
 per size class from the hero pick, G0b's trainer set: Pichu (Tiny), Totodile (Small), Croconaw (Medium), Tauros
-(Large), Feraligatr (Extra Large); and by movement: jump and dash for all, the ledge rule D30 per Pokémon, and every
-traversal kind the hero pick has (src/rules/traversal.ts: glide, fly, levitate), one hero each, which SH2 names from
-the table (Charizard, Butterfree and Mewtwo are the candidates). The walkers and the watch use the size classes; the owner's walk uses the heroes.
+(Large), Feraligatr (Extra Large); and by movement, the capabilities that exist today: jump and dash for all, the
+ledge rule D30 per Pokémon, and glide (the `glider` template of src/rules/traversal.ts) for one hero that has it, which
+SH2 names from the species table. Fly and levitate are reserved kinds (R6d, R6e; `validateTraversal` rejects them), so
+no hero has them and nothing tests them now; hover is wild-only and swim is water-only. The walkers and the watch use
+the size classes; the owner's walk uses the heroes.
 
 ## 12. The switches
 
