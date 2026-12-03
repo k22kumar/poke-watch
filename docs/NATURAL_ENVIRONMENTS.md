@@ -1321,3 +1321,146 @@ others are the owner's own text, which replaces the option where they differ (na
    independently. Integrate the natural range once it meets the gameplay, collision, navigation, performance and visual
    requirements. Do not treat the temporary environment geometry or layout as permanent constraints on the shape system
    or final environment design. Re-record the reference playthroughs when the natural range is integrated."
+
+### The grilling of question 1 (2026-12-03)
+
+Question 1 is costly to undo, so `/design` grilled it before any brief, in three rounds and a confirmation. The owner's
+words, as given; the questions in short. Recorded as D32 (docs/ROADMAP.md); the tasks are SH0 to SH4 (part 8's N-steps
+regrouped: SH0 table in D32).
+
+**G1. What the first playable step includes.** "The first playable step should establish a general-purpose 3D spatial
+geometry system that can support the environmental structures shown in the attached concept art. Do not limit the
+system to arches or overhangs. These are examples of a broader spatial capability.
+
+Required spatial capabilities:
+- Irregular solid 3D geometry, including angular, curved and asymmetrical shapes.
+- Multiple vertically stacked surfaces at the same horizontal coordinates.
+- Walkable horizontal and sloped surfaces.
+- Vertical faces, ceilings and overhangs.
+- Openings, tunnels, hollows and enclosed spaces.
+- Ledges, gaps, depressions and drop-offs.
+- Continuous transitions between different elevations.
+
+Required gameplay behaviour:
+- Pokémon can move above, below, around and through environmental structures where sufficient space exists.
+- Movement respects the physical dimensions of each Pokémon's collision body and its existing traversal capabilities.
+- Pokémon can stand on valid surfaces and fall when no supporting surface exists.
+- Solid geometry blocks movement, attacks and ordinary line of sight according to the applicable gameplay rules.
+- The third-person camera handles overhead and surrounding geometry correctly.
+- AI navigation supports routes on different elevations, including overlapping upper and lower routes.
+- Gameplay collision corresponds sufficiently closely to visible geometry. Avoid misleading collision boundaries.
+
+Architecture: Implement these capabilities through shared spatial representations and reusable gameplay queries. Do not
+hardcode separate gameplay behaviour for rocks, arches, tree roots, caves or bridges. Keep rendering geometry and
+gameplay collision geometry separable where necessary for performance, but maintain spatial consistency between them.
+Preserve the deterministic simulation architecture and browser performance requirements. Evaluate implementation
+approaches before selecting additional dependencies.
+
+First playable demonstration: Create a compact test environment containing:
+- An irregular faceted boulder with a traversable upper surface.
+- A giant tree-root arch with traversable space above and below it.
+- A natural overhang that provides cover.
+- A traversable hollow or short tunnel.
+- Connected terrain terraces with slopes and ledges.
+- A gap or drop-off that permits falling.
+
+Demonstrate movement, collision, navigation, combat, line of sight and camera behaviour within this environment. Use
+the attached concept art as the environmental design reference. The eventual training grounds should support these
+structures naturally without requiring object-specific gameplay implementations. Do not require full procedural map
+generation, terrain destruction, advanced Pokémon-specific traversal abilities or final environmental art production in
+this first step. The objective is to validate the reusable spatial foundation before expanding its content and
+capabilities." (The concept art: docs/reference/range-concept.)
+
+**G2. Objects that change later.** "Yes. The first step must demonstrate that environmental objects can retain
+independent identities and undergo runtime changes without rebuilding the entire map. Implement a minimal proof of
+concept that validates:
+- Persistent object identity and lifecycle.
+- Changes to position and orientation.
+- Changes to geometry and collision shape.
+- Changes to object state, including destruction or removal.
+- Synchronization between rendering, collision, spatial queries and relevant gameplay systems.
+- Compatibility with the authoritative, deterministic simulation.
+
+Design the architecture to support future systemic interactions between Pokémon, abilities, environmental conditions
+and environmental objects. Use a small number of representative test objects. Do not implement the full environmental
+interaction system, elemental reactions, destruction mechanics or general-purpose physics simulation at this stage.
+Distinguish immutable terrain, static decorative objects and potentially interactive environmental objects. Preserve
+optimization opportunities for each category. The objective is to validate architectural extensibility and correctness,
+not to deliver complete environmental gameplay mechanics."
+
+**G3. How closely collision matches the drawn shape** (today a range rock's collision sits up to 0.1 m off its drawn
+surface, F180). "Prioritize spatial consistency between visible geometry and gameplay geometry. Collision geometry must
+closely follow the visible shape of all gameplay-relevant environmental surfaces. Players must be able to reliably infer
+where they can move, stand, climb, fall, take cover and aim based on the visible environment.
+- Preserve meaningful slopes, openings, overhangs, ledges, hollows and surface contours.
+- Avoid invisible obstructions, visibly floating characters and unintended clipping.
+- Ensure projectile collision and line-of-sight obstruction closely match visible combat cover.
+- Account for differences in Pokémon body sizes when evaluating collision accuracy.
+- Permit simplified collision geometry where it does not materially change gameplay or spatial readability.
+- Ignore minor decorative surface details where collision would unnecessarily obstruct smooth movement.
+- Use exact mesh collision where simplified geometry cannot preserve important spatial relationships.
+
+Do not impose a universal collision approximation tolerance. Determine acceptable tolerances based on object scale,
+Pokémon size, gameplay function and performance requirements. Maintain compatibility with browser-based real-time
+gameplay and the deterministic simulation. Validate collision accuracy and movement behaviour through representative
+gameplay tests."
+
+**G4. Who signs off before rocks, roots and water go into the pool basin:** the owner walks the yard (the recommended
+option): the automatic checks pass, then the owner plays the test ground with small and large Pokémon and says keep or
+change.
+
+**G5. When the work starts** (task PC, Pokémon body collision, was running in the movement code). "Begin the shape
+system's architectural design now. Continue the pool-basin art work in parallel. Implement isolated geometry components
+and tests where they do not interfere with the ongoing Pokémon body collision work. Defer changes to shared movement and
+collision code until the Pokémon body collision implementation is complete and validated. Review that implementation
+before integrating the shape system. Ensure both systems use compatible spatial representations, collision queries and
+movement resolution mechanisms. Avoid temporary implementations that will require replacement during integration."
+
+**G6. How often the owner walks the test ground.** "Use milestone-based playtesting. Provide a playable test ground as
+early as possible, then request my feedback after each meaningful, independently testable milestone. Do not wait until
+the entire implementation is complete. Perform automated tests and independent visual inspections continuously. Request
+my feedback when a decision requires subjective evaluation of gameplay feel, spatial design, traversal, camera behaviour
+or visual fidelity. Prioritize early validation of architectural decisions that would be expensive to reverse later.
+Keep the test ground playable throughout development. Avoid unnecessary interruptions for minor implementation
+decisions."
+
+**G7. What unlocks integration with body collision.** "Allow shape system integration once body collision is
+implemented, reviewed, merged and technically validated. Do not require my gameplay approval before integration begins.
+Verify the correctness and stability of the shared collision and movement contracts before building dependent systems.
+Keep both systems independently controllable through feature flags so I can playtest them separately and together.
+Gameplay approval remains mandatory before enabling either system by default. If playtesting identifies architectural
+problems, resolve them before proceeding with dependent work."
+
+**G8. The art plan.** "Yes, write the shape system plan first, followed by the environment art plan in this chat.
+Maintain them as separate but coordinated plans with explicit ownership, dependencies, milestones and acceptance
+criteria. Both plans must use the same environmental vision, concept art references and pool-basin test scene. Identify
+which work can proceed independently and which work depends on the other system. Do not unnecessarily serialize
+implementation. Validate each system independently and then together in the integrated test scene. The final objective
+is not merely functional geometry or attractive individual assets. It is a cohesive, playable 3D Pokémon environment
+that achieves the intended spatial complexity and artistic quality."
+
+**The confirmation, with refinements.** The plan (SH0 design, SH1 isolated pieces, then after body collision a
+playable test ground in three walked milestones; switches; the art plan next) was confirmed: "Yes, the overall plan,
+milestone sequence, validation walks, switches and separation of the shape and art plans reflect our shared
+understanding. Proceed with the following refinements:
+- Select collision representations based on geometric complexity, gameplay requirements and measured fit. Rotation
+  alone must not require a more complex collision representation.
+- Treat the proposed performance limits as provisional targets. Establish representative benchmarks and justify any
+  necessary adjustments with measured evidence.
+- Use object categories to determine optimization strategies. Do not introduce unnecessary restrictions on object
+  capabilities through these categories.
+- Maintain a consistent authoritative spatial representation across movement, collision, projectiles, line of sight,
+  navigation and environmental interactions.
+- Support the composition of reusable geometry into larger, irregular natural formations.
+- Validate the system with representative Pokémon of different sizes and supported movement capabilities.
+- Allow rock and root art prototyping before N2b. Defer final integration into the pool basin until the necessary
+  geometry capabilities are validated.
+- Ensure the architecture can accommodate future movable, destructible and transformable environmental objects without
+  implementing those additional mechanics prematurely.
+
+Otherwise, proceed as proposed." ("N2b" is SH3, over and under.)
+
+What the refinements change in part 8: "anything turned is a hull" goes. A turned box stays a box collider, and SH0 must
+keep it deterministic without the lattice-exact hull (part 8 "Turned boxes are hulls" measured a yawed cuboid 2–31 %
+cheaper per query). Amendment 1's "a closed trimesh is never a solid's collider" also goes: exact mesh collision is
+allowed where simpler parts cannot keep an important spatial relationship, measured and budgeted.
