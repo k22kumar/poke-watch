@@ -1,0 +1,29 @@
+{
+  "note": "Sample boxes on the concept pictures (docs/reference/range-concept, 1672 x 941 px), chosen by eye from a 25 px grid before any frame of round 2 was captured. Each box: [x, y, half-size] in picture pixels. Pairs and lines name what the marks read (README). tools/conceptmeasure.ts measures them. Picture 04's grass in shade is not sampled: every shaded patch there is under a flower, a leaf or a rock edge at this size (two tries landed on rock and on dirt).",
+  "pictures": {
+    "09-den-dam-and-waterfall.jpg": {
+      "boxes": {
+        "dirt-sun": [900, 815, 8],
+        "dirt-shade": [880, 875, 6],
+        "grass-sun": [700, 730, 8],
+        "grass-sun-2": [520, 690, 8],
+        "grass-sun-3": [1060, 645, 4],
+        "grass-shade": [820, 760, 5],
+        "water": [1150, 600, 4]
+      },
+      "lines": {
+        "path-edge": [650, 784, 650, 816]
+      }
+    },
+    "04-pool-and-waterfall.jpg": {
+      "boxes": {
+        "dirt-sun": [300, 815, 7],
+        "dirt-shade": [260, 770, 5],
+        "grass-sun": [500, 790, 6]
+      },
+      "lines": {
+        "path-edge": [450, 772, 450, 815]
+      }
+    }
+  }
+}
