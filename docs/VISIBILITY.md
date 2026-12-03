@@ -86,3 +86,27 @@ rays start from the partner, not from the lens, and still meet the rung. That is
   (`W.sight`, foliage solid), and nothing else senses.
 - **F193.** Under the `eye` policy, rendering uses the shot's sight test (`eyeSeesPoint`: `MASK.los` under
   `combatFlags`), as CL-Q7 designed it. With `rules.aim.foliageCover` on, foliage would hide a body as it stops a shot.
+
+## Decided without asking (D10)
+
+Each is undoable without moving a recorded decision, a contract or a shipped baseline, is covered by a test or gate,
+and has a measurable result.
+
+1. **The dev parameter is `?vis=camera|eye`.** Anything else gives the default. Alternatives: `?visibility=` (long for
+   a playtest URL), `?peek=` (names only the optional rule). Test: `tests/visibility.test.ts` (the parsing).
+2. **The table is a standalone constant, `VISIBILITY` in `src/rules/visibility.ts`**, as `SIGNALS` is, not a field of
+   `ctx.rules`. Why: it is render only, so it cannot reach the sim or a replay hash. Alternative:
+   `rules.render.visibility` in `defaults.ts`, inside the sim's rules object that the hashed configs carry. Gate: the
+   replay checksum (16 of 16 as recorded).
+3. **Natural hiding's marks are decided by 13 segments from the lens** to points on the card (`VISIBILITY.camera.samples`),
+   foliage open, wall props solid to their tops. Numbers: 5 samples missed slivers of 2.6 % and 8.6 % of the body; 11
+   missed 2.6 %; 13 show the marks at every measured step where the body draws (the least, 254 pixels, 1.4 %) and hide
+   them at every step where none draws. Alternatives: a GPU occlusion query per enemy (exact, but asynchronous, a frame
+   late and different per backend); a depth-buffer readback (a GPU stall every frame). Gate: `vis-3d`.
+4. **The marks keep the eye gate's rate (every 4th frame) and its 0.1 s ease.** Why: a sample that flickers at a cover's
+   edge then eases instead of popping, and the cost per frame stays a quarter pass, as the eye gate's measured cost.
+   Alternative: test every frame with no ease (4× the segments, and a pop at every flicker). Test:
+   `tests/visibility.test.ts` (the staggered tests, the ease).
+5. **The pixel check is a gate** (`vis-3d` in the `render` profile, judged by its `ok` lines), not a one-off capture.
+   Why: the default stays checked by every render task. Alternative: a capture in the report only. Cost: about 3 s on the
+   render profile's wall time.

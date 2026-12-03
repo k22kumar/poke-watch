@@ -649,8 +649,8 @@ and never carries meaning alone (Q23.4(a)); the player's pulse choice turns it o
 
 **The occlusion rules.** "Always visible" and "hidden by the world" marks draw over everything; the second takes its
 enemy's mark share (`render/gate.ts`: `InfoGate.vis` under the `eye` policy; under natural hiding, the default since VR,
-`CameraGate.vis`, seen while any part of the body is clear from the lens; docs/VISIBILITY.md), so it fades with the body over the gate's 0.1 s and is
-not packed at all at zero (`render/signalfill.ts`). The page applies the same gate to its DOM marks and effects: a hit on
+`CameraGate.vis`, seen while any part of the body is clear from the lens; docs/VISIBILITY.md): under `eye` it fades with the body over the gate's 0.1 s, under natural hiding it eases over
+its own 0.1 s share while the body stays whole, and it is not packed at all at zero (`render/signalfill.ts`). The page applies the same gate to its DOM marks and effects: a hit on
 an enemy the eye does not see shows no sparks and no number, a number follows its enemy's share while the enemy lives
 and keeps the last one after a faint (so the killing blow's number stays), and a faint, an ability callout, a reaction
 (steam, freeze, shatter and the rest) or an element ring (a healer's pulse) on enemies the eye does not see shows
