@@ -143,3 +143,65 @@ Two problems were found while measuring variant C on the 3D range. Both also aff
    slides about 2.7 m from Tauros' Tackle although A does not shove it. The owner's answer for C: **"Weight push
    replaces it"**. In C, a charge that touches a Pokémon pushes it only by the momentum shove. A and B keep the fixed
    push. It is one value in the response table.
+3. **Correction, and the owner's final answer on the hit.** Answer 1 rested on a wrong measurement: the probe's target
+   had been spawned four ticks before the hit, inside its 0.25 s spawn grace. Measured again on settled targets: the
+   dash's hit zone reaches 1.5 m, so it usually strikes before the bodies touch. Flag off, Tauros' Tackle passes through
+   a standing Rattata and strikes it twice (95 health); with bodies solid, a shoved Rattata is struck once (48), and a
+   Snorlax that stays put twice (73). The owner was told, and answered: **"One hit per Pokémon"**. With bodies solid,
+   each charge strikes each Pokémon once, in every variant (Rattata 48, Snorlax 37). This replaces answer 1.
+
+## Record (2026-12-03)
+
+Branch `feat/pc-r-real-push`. Ready to play: `?mesh=range&collide=real` (C) against `?mesh=range&collide=mass` (A).
+How it works and how to tune it: `docs/COLLISION.md`.
+
+### Built
+
+- `src/rules/collision.ts`: the `conserve` drive, the fields `bounce`, `forcePart` and `hitKnock`, the preset `real`
+  (variant C), `shoveSpeed` for `conserve`, `afterSpeed` and `reboundSpeed`.
+- `src/sim/contacts.ts`: the bounce (knockback on the mover along the contact normal, after its velocity into the other
+  is removed; the same path as a shove), `contactStats.bounces`, and the strike at the touch (`dashContactHit`).
+- `src/sim/effects.ts`: with the flag on, the dash's hit zone strikes each Pokémon once per charge, and drops the hit's
+  knockback when the dash response says so; `dashContactHit`. `src/sim/types.ts` `dashSerial` (counts the player's
+  charges), `src/sim/pools.ts` `dashHit` (the charge that last struck an enemy), `src/sim/moves.ts` (a charge counts),
+  `src/sim/combat.ts` `hurtable` (the spawn-grace test, shared; `damageEnemy` unchanged).
+- `src/sim/enemies.ts`: an enemy charger's hit on the player has no fixed knockback when the dash response drops it.
+- `src/main.ts` `?collide=real`; `scripts/stuckwatch.ts` and `scripts/perf-sim.ts` `--collide real`.
+- `tests/collision.test.ts`: six probes (the formula's direction, the weight order on the range, the bounce, an enemy
+  charger's bounce, one hit per Pokémon in every variant, determinism). No existing assertion changed.
+
+### Decided without asking (D10)
+
+1. **Names.** The drive `conserve`; the fields `bounce` (e), `forcePart` (k) and `hitKnock`; `afterSpeed` and
+   `reboundSpeed`. One table entry each; `tests/collision.test.ts` covers them.
+2. **Starting values: `bounce` 0.2, `forcePart` 0.5, `maxShove` 30 m/s.** The charger bounces when its weight is below
+   bounce × the target's weight. With 0.2, Squirtle (9 kg) bounces off Snorlax at 4.3 m/s and Tauros (88.4 kg) all but
+   stops on it (0.16 m/s back). Alternatives: 0.5 bounces Tauros off Snorlax at 6.2 m/s and shoves Rattata at 41 m/s;
+   0 never bounces anyone, against the owner's "Bounce back". `maxShove` 30 sits above Geodude's 27.9 m/s, so Scope
+   item 5's order holds; it binds only on Pokémon under about 15 kg struck by Tauros. `forcePart` 0.5 adds 4.5 m/s of
+   Tackle's knockback 9 to the dash's 24 m/s. Every dash move shares the dash archetype's knockback today, so the move's
+   strength differs between moves only through a move's own entry (`byMove`) or a future archetype change. Measured
+   results: `docs/COLLISION.md` "The presets".
+3. **A lighter target stops the charger.** When the charger's speed afterwards is positive, it stops: PC's answer
+   "Shove front one, stop" stands, and D34 amends only the heavier case.
+4. **The bounce** is capped at `maxShove`, is zero on a contact where the bodies already overlap, and ignores the
+   target's resistance (the brief's formula has none there).
+5. **One hit per Pokémon, built as a charge counter.** The player counts its charges (`dashSerial`), and an enemy keeps
+   the count of the charge that last struck it (`dashHit`); the zone and the touch both read it. The touch strikes too,
+   because a 24 m/s dash covers 1.9 m between two of the zone's 0.08 s checks, more than the 1 m between the zone's
+   reach and a touch. Only with the flag on: every replay as recorded. Alternative: strike only at the touch; the zone
+   would then still strike bystanders several times.
+6. **"Weight push replaces it" reaches every Pokémon the charge strikes**, the one it touches and any other inside the
+   hit zone's 1.5 m, and an enemy charger's hit on the player. The zone strikes before the touch, so it cannot tell the
+   touched one apart. A bystander then takes the hit's damage and no push.
+7. **Squirtle stands in for Charmander** in the probes and in "What to look for": Charmander's kit (Ember, Scratch,
+   Dragon Breath) has no charge. Squirtle has Tackle and weighs 9 kg (Charmander 8.5 kg).
+8. **The flag-on gates run by hand**, as PC's did (PC D10 item 9). Commands and results in the report.
+
+### What to look for (replaces the brief's list)
+
+1. Tauros' Tackle into Rattata, Geodude and Snorlax. Does each push match how heavy the target looks?
+2. Squirtle's Tackle into Snorlax (`?go=1&mesh=range&collide=real&species=squirtle`; Tackle is on Move A: right click). Does the
+   bounce-back feel right, or annoying?
+3. Overall, which feels more like a real hit: C or A?
+4. With bodies solid, a charge now strikes each Pokémon once. Does Tackle still feel strong enough?

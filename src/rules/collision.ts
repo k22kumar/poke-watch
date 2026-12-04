@@ -97,7 +97,7 @@ export const COLLISION_PRESETS: Record<CollisionPreset, Record<ContactContext, C
   /** C "real-life push" (task PC-R, D34): a charge's momentum (weight × (speed + forcePart × the move's knockback)) is
    *  shared with the other body by the two weights and the bounciness; the charger stops ("Shove front one, stop"), or
    *  bounces back off a body heavier than its weight ÷ bounce. Starting values (docs/tasks/PC-R.md "Record"): with
-   *  Tauros' Tackle, Rattata 33, Geodude 28 and Snorlax 5.5 m/s (Rattata at the 30 m/s cap); Squirtle's Tackle into
+   *  Tauros' Tackle, Rattata 30 (the cap; 33 uncapped), Geodude 27.9 and Snorlax 5.5 m/s; Squirtle's Tackle into
    *  Snorlax bounces Squirtle back at 4.3 m/s and shoves Snorlax at 0.7 m/s */
   real: {
     move: R({ kind: 'block' }),
