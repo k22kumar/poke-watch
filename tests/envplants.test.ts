@@ -224,6 +224,30 @@ test('GT: the great tree\'s roots meet the ground and never arch: under 4 m, eve
   for (const s of sockets) assert.ok(Math.abs(knollAt(s.at[0], s.at[2]) - G.base) < 0.35, `the socket at (${s.at[0]}, ${s.at[2]}) meets the knoll ${(knollAt(s.at[0], s.at[2]) - G.base).toFixed(2)} m off its base`);
 });
 
+test('GT (D39): every preset\'s crown is whole: its foliage at most 3 pieces, none under 40 triangles (no loose leaf plates, no fragments)', () => {
+  for (const fam of ['great-tree', 'great-tree-wide', 'great-tree-tall']) {
+    const f = fileOf(fam), g = variantOf(f, 0), P = g.positions;
+    const leaf = partsOf(f, 0, 'x').filter((q) => q.slot === 'gt-leaf');
+    // the foliage's pieces: triangles joined where they share a corner (corners welded by position, to the millimetre)
+    const key = (i: number) => `${Math.round(P[i * 3] * 1000)},${Math.round(P[i * 3 + 1] * 1000)},${Math.round(P[i * 3 + 2] * 1000)}`;
+    const parent = new Map<string, string>();
+    const find = (x: string): string => { let r = x; while (parent.get(r) !== r) { if (!parent.has(r)) { parent.set(r, r); break; } r = parent.get(r)!; } return r; };
+    const tris: string[][] = [];
+    for (const p of leaf) for (let i = p.ifirst; i < p.ifirst + p.icount; i += 3) {
+      const ks = [key(g.indices[i]), key(g.indices[i + 1]), key(g.indices[i + 2])];
+      for (const k of ks) if (!parent.has(k)) parent.set(k, k);
+      parent.set(find(ks[1]), find(ks[0])); parent.set(find(ks[2]), find(ks[0]));
+      tris.push(ks);
+    }
+    const size = new Map<string, number>();
+    for (const ks of tris) { const r = find(ks[0]); size.set(r, (size.get(r) ?? 0) + 1); }
+    const sizes = [...size.values()].sort((a, b) => a - b);
+    assert.ok(tris.length > 1000, `${fam}: ${tris.length} foliage triangles`);
+    assert.ok(sizes.length <= 3, `${fam}: the foliage is ${sizes.length} pieces (smallest ${sizes[0]})`);
+    assert.ok(sizes[0] >= 40, `${fam}: a foliage piece of ${sizes[0]} triangles`);
+  }
+});
+
 test('GT: each rock among the great tree\'s roots sits into the knoll: its foot under the surface, most of it over it', () => {
   const G = GREAT_TREE;
   for (const r of G.rocks) {

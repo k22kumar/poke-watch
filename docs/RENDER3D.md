@@ -966,7 +966,7 @@ its marks written before any of its frames.
 
 ### The great tree (GT)
 
-The great tree redrawn by the same script in two rounds, toward the concept (02, 03, 07) and the owner's design
+The great tree redrawn by the same script in three rounds (2 to 4), toward the concept (02, 03, 07) and the owner's design
 reference (docs/reference/great-tree, D38: a canopy 30–40 m high, the main crown at 15–20 m, buttresses rising 6–8 m up
 the trunk, three variation options). The sheet is docs/looksheet/2026-12-03-great-tree. The AI trial is parked
 (docs/environment-art/AI_TRIAL.md); the script stays this piece's method.
@@ -986,10 +986,22 @@ the trunk, three variation options). The sheet is docs/looksheet/2026-12-03-grea
     and sinks 12.5–14.5 m from the axis. Its section is a bell flaring to `GT_ROOT_DEPTH` (0.8 m) under the ground, so
     a root always meets the ground and never arches. It throws two smaller roots off its sides.
   - `gt_limb`: a tapering Catmull–Rom limb.
-  - `gt_mass`: a leaf mass, a dark coarse core under pentagon leaf plates that follow its surface.
-  - `gt_crown`: the limbs and three tiers of masses.
+  - `gt_crown` (round 4, D39): the limbs and the crown as a hierarchy. Each limb carries one crown volume, and a top
+    volume sits over the crotch. A volume's foliage clusters sit at the limb's tip, at its side branches' tips and above
+    the limb, with an upper layer set back and higher. Gaps between the volumes show the limbs.
+  - `gt_puff`: a foliage cluster, a closed faceted dome: a cap, two half-step shoulders, the rim, a hem of long and
+    short leaf tips under it, and an underside drawn up inside. It is longer along its branch, leans out along it, and
+    its outline wanders by a slow wave.
+  - `gt_union`: the clusters merged into one closed shell by Blender's boolean union (the manifold solver). Nothing cuts
+    through anything; slivers under `GT_MIN_PIECE` (40) triangles go. Round 3's crown was 1,060 loose leaf plates
+    cutting through each other and through their cores: the cause of its noise (the sheet's README, "The cause").
 - **New helpers:** `loft` (rings joined into faces wound outward, ends capped), `catmull`, and `mossy` (moss on faces
   that face up, the limit moved by a slow field, so the moss lies in patches).
+- **The crown's tests** (round 4): every preset's crown is whole, at most 3 foliage pieces and none under 40 triangles.
+  Round 3's file fails this test.
+- **The comparison tools:** `tools/blender/gt_preview.py` renders a family from fixed cameras (front, side, elevated,
+  under, close) under fixed light at a fixed scale, in colour, neutral grey and wireframe, and prints the crown's
+  diagnostics. `tools/gtcompare.ts` sets two versions side by side.
 - **The sockets** are where each buttress's ridge meets the ground: 12.68, 13.24, 13.36, 13.48, 14.27 and 14.45 m from
   the axis on the balanced tree. The shape system's solid roots (EA2d) fit to them (D38).
 - **Colours** from the design reference: `gt-bark`, `gt-leaf`, `gt-moss`. The knoll's `gt-turf` and `gt-soil` and the
@@ -1004,10 +1016,12 @@ the trunk, three variation options). The sheet is docs/looksheet/2026-12-03-grea
   - on the knoll: every root's bottom buried at least 0.2 m, every socket within 0.35 m of the knoll's surface, and the
     tree's base on the knoll's top within 2 cm;
   - every rock's foot under the knoll and most of it over it.
-- **Triangles:** 15,447, 18,399 and 12,587 (budget 20,000); knoll 1,512 (2,000); boulder 80 (120).
-- **Measured** (the sheet's `perf-1080p.txt`, 1920 × 1080): +0.05 ms GPU over round 1 and +0.02 ms over round 2 at the
-  median of three paired runs, with 338k triangles in the frame. The absolute limits (p95 4.0 ms; the vegetation's cost
-  +0.6 ms) failed for the unchanged round 1 as well on that loaded machine. They are not judged (F252).
+- **Triangles** (round 4): 15,683, 18,610 and 11,952 (budget 20,000); knoll 1,512 (2,000); boulder 80 (120). The
+  presets' crown tops are 32.1, 31.1 and 38.0 m, their crowns start at 16.0, 15.3 and 20.0 m, and their buttresses leave
+  the trunk at 6.0–7.8, 6.0–7.5 and 6.0–8.0 m: inside the reference's ranges.
+- **Measured** (the sheet's `perf-r4-1080p.txt`, 1920 × 1080, a quieter machine): the vegetation's cost 0.58 ms at the
+  median of three runs (limit +0.6), GPU p95 at most 3.29 ms (budget 4.0), round 4 −0.03 ms against round 3 and
+  +0.05 ms against round 1. F252 closed. Round 3's loaded-machine runs: `perf-1080p.txt`.
 
 **Decided without asking (D10):**
 - **The group at (81, 14), 9 m east of round 2's point.** At the old point, the knoll's shoulder would stand above the
@@ -1019,11 +1033,15 @@ the trunk, three variation options). The sheet is docs/looksheet/2026-12-03-grea
   hid the roots from the gameplay cameras.
 - **The presets as separate files**, not variants in one file: one file would need 32-bit indices, and the bench
   fetches only the one it places.
-- **The three presets' numbers**, all inside the reference's ranges: built heights 30.6, 30.5 and 33.9 m (30–40);
-  crown bases 18, 16 and 20 m (15–20); buttresses leaving the trunk at 6.0–7.8, 6.0–7.5 and 6.0–8.0 m (6–8); crown
-  radii 22, 26 and 17 m (the reference gives no radius: picked so the crown is wider than the tree is tall, as its
-  silhouette shows). The script's `height` parameters (32, 31, 38) are the crown's planned top, not the built one. The
-  owner judges the presets on `presets.jpg`.
+- **The three presets' numbers**, all inside the reference's ranges (round 4: crown tops 32.1, 31.1, 38.0 m; crowns
+  starting at 16.0, 15.3, 20.0 m; buttresses 6.0–8.0 m). Crown radii have no range in the reference: picked so the crown
+  is wider than the tree is tall, as its silhouette shows. The owner judges the presets on `presets.jpg`.
+- **The crown as one shell by boolean union** (round 4), not clusters left overlapping. Overlapping closed clusters
+  would cut through each other wherever they meet (D39: "avoid ... visible geometric intersections"). A voxel remesh
+  would triangulate the shell at random (D39: "do not interpret low-poly as randomly triangulated"). The union keeps
+  each cluster's facets and makes the meeting lines real edges. It is deterministic (two bakes, the same bytes) and is
+  pinned by the crown test.
+- **`GT_MIN_PIECE` 40 triangles**: a real cluster has about 110, a union's slivers 4–16.
 - **The budget 20,000 for a great tree** (EA2c's was 15,000). Measured: +0.05 ms at 1080p against round 1.
 
 ## Dev parameters

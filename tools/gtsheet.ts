@@ -2,6 +2,7 @@
 // BENCH_POSES_GT and EA2c's `e-edge`) at the gameplay cameras of a small, a medium and a large Pokémon, for a build and,
 // optionally, a reference build (the round before), beside the concept pictures; one contact sheet.
 //   npx tsx tools/gtsheet.ts <build>/index.html <out dir> [--ref <reference build>/index.html] [--backend webgpu|webgl]
+//     [--query <extra page query, e.g. ink=0>] [--poses gt-edge,gt-far] [--species charmander]
 // Chrome's new headless mode on the real GPU (no window), capture mode, 1280 × 720, the HUD shown as in play.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,12 +11,14 @@ import { BENCH_POSES_EA2C, BENCH_POSES_GT, BENCH_SPECIES } from '../src/rules/ma
 
 const argv = process.argv.slice(2);
 const val = (k: string) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : undefined);
-const [file, out] = argv.filter((a, i) => !a.startsWith('--') && !['--backend', '--ref'].includes(argv[i - 1]));
+const [file, out] = argv.filter((a, i) => !a.startsWith('--') && !['--backend', '--ref', '--query', '--poses', '--species'].includes(argv[i - 1]));
+const extra = val('--query') ?? '';
+const onlyPoses = val('--poses')?.split(','), onlySpecies = val('--species')?.split(',');
 const ref = val('--ref');
 const backend = val('--backend') ?? 'webgpu';
 fs.mkdirSync(out, { recursive: true });
 type Pose = { id: string; at: readonly number[]; look: readonly number[]; pitch: number; concept: string; reads: string };
-const POSES: Pose[] = [...BENCH_POSES_GT, ...BENCH_POSES_EA2C.filter((p) => p.id === 'e-edge')];
+const POSES: Pose[] = [...BENCH_POSES_GT, ...BENCH_POSES_EA2C.filter((p) => p.id === 'e-edge')].filter((p) => !onlyPoses || onlyPoses.includes(p.id));
 const REF = 'file://' + path.resolve('docs/reference/range-concept');
 const CONCEPT: Record<string, string> = { '02-root-den-and-pool': '02-root-den-and-pool.jpg', '03-basin-from-above': '03-basin-from-above.jpg' };
 
@@ -25,7 +28,7 @@ const browser = await chromium.launch({ headless: true, channel: 'chromium', arg
 async function capture(tag: string, html: string, species: string, pose: Pose) {
   const p = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
   p.on('pageerror', (e) => console.log('pageerror', String(e)));
-  await p.goto(`file://${path.resolve(html)}?capture=1&mesh=artbench&go=1&mode=range&species=${species}&backend=${backend}`);
+  await p.goto(`file://${path.resolve(html)}?capture=1&mesh=artbench&go=1&mode=range&species=${species}&backend=${backend}${extra ? '&' + extra : ''}`);
   await p.waitForFunction(() => (window as any).pokewatch?.ready && !(window as any).pokewatch.loading && (window as any).pokewatch.ctx, null, { timeout: 120000 });
   await p.evaluate(({ at, look, pitch }) => {
     const W = (window as any).pokewatch, c = W.ctx, P = c.player;
@@ -48,7 +51,7 @@ async function capture(tag: string, html: string, species: string, pose: Pose) {
 const rows: string[] = [];
 for (const pose of POSES) {
   const cells: string[] = [];
-  for (const species of Object.values(BENCH_SPECIES)) {
+  for (const species of Object.values(BENCH_SPECIES).filter((s) => !onlySpecies || onlySpecies.includes(s))) {
     if (ref) cells.push(`<figure><img src="${await capture('before', ref, species, pose)}"><figcaption>reference, ${species}</figcaption></figure>`);
     cells.push(`<figure><img src="${await capture('gt', file, species, pose)}"><figcaption>this build, ${species}</figcaption></figure>`);
   }
