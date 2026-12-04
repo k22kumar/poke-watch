@@ -19,3 +19,20 @@ node tools/range3d.mjs <dir>/index.html <out> pose --map shapeground --at -17.4,
 ```
 node tools/range3d.mjs <dir>/index.html <out> pose --at 39,-55 --look 39,-60 --species charmander --ref 0.5 --name after-camroom-charmander
 ```
+
+## The shadow check
+
+The default light (`shade`) draws a body's blob shadow only outside the sun's shadow-map reach, so the frames above do
+not show the ovals under the posed Pokémon. The `ground` mode of `tools/range3d.mjs` reads the decal list instead, with
+the ovals kept (`alblob=keep`), the player and the nearest dummy under the overhang on the floor:
+
+```
+node tools/range3d.mjs <dir>/index.html <out> ground --map shapeground --species pichu
+```
+
+| Build | Player's oval | Enemy's oval | Exit |
+|---|---|---|---|
+| before (main 071ffd2) | 2.460 m (the slab's top) | 2.460 m | 1 |
+| after | 0.060 m (the floor + 0.06) | 0.060 m | 0 |
+
+The thrown bodies' ovals take the same rule (`ref = B.y`) and are not part of this check.

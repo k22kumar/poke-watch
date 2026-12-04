@@ -629,7 +629,9 @@ has no deck table, and a height read with no reference comes from the sky down, 
 and the range's roofs (the camera room, the kiosk) the marks lay on the top above the body. The tile World reads the
 reference only where it has decks, so the tile maps pack what they packed before. A mark with no body under it (the
 objective, the tide's warning, a meteor's landing, a telegraph or a line attack's warning) still reads from the sky
-down: ROADMAP F230. Tests: `tests/signalground.test.ts`; frames: `docs/looksheet/2026-12-03-sh2r/`.
+down: ROADMAP F230. Tests: `tests/signalground.test.ts` (the signals); the shadows, headless:
+`node tools/range3d.mjs <build>/index.html <out> ground --map shapeground` (the player's and an enemy's oval under
+the overhang, ovals kept by `alblob=keep`; exits 1 on a miss); frames: `docs/looksheet/2026-12-03-sh2r/`.
 
 **No aim preview** (task AR; owner, 2026-12-02: "I expect aiming to behave like a conventional third-person
 shooter. Remove the ground targeting indicator"). I2c's `aim` kind is gone from the registry: a reticle at the aim
