@@ -11,7 +11,7 @@ import { CONCEPT_VARIANTS, camouflage, spritePixels } from '../scripts/lib/range
 import { lightAt } from '../src/render/world3d/lighting';
 import { readFileSync } from 'node:fs';
 import { ART_BENCH } from '../src/rules/maps/artbench';
-import { ASSET_FAMILIES, ENV_PATHS, ENV_PIECE_FAMILY, ENV_PLANTING, ENV_PROPS, ENV_SLOTS, ENV_TERMS_R2, GREAT_TREE_AT, VEG_FAMILIES } from '../src/rules/envart';
+import { ASSET_FAMILIES, ENV_PATHS, ENV_PIECE_FAMILY, ENV_PLANTING, ENV_PROPS, ENV_SLOTS, ENV_TERMS_R2, GREAT_TREE, VEG_FAMILIES } from '../src/rules/envart';
 import { parseEam, partsOf, variantBounds, variantOf, type EamFile } from '../src/render/world3d/eam';
 import { ARCHETYPES } from '../src/rules/archetypes';
 import { authoredModel } from '../src/world/gen';
@@ -134,29 +134,105 @@ test('the great tree records the sockets its roots join (EA2d) at its buttresses
   for (const k of s) { assert.ok(Math.abs(k.at[1]) < 0.05, 'at the ground'); assert.ok(Math.hypot(k.at[0], k.at[2]) > 3, 'outside the trunk'); assert.ok(k.width > 0); }
 });
 
-test('GT: the placed great tree stays past the camera keep-out below any camera on the bench; only its crown overhangs, and the band\'s tall families keep off its foot', () => {
-  const e = authoredModel(ART_BENCH, defaultRules), E = envelope(defaultRules), B = e.model.bounds;
-  const P = ENV_PROPS[BENCH_ID].find((p) => p.family === 'great-tree')!;
-  assert.deepEqual(P.at, GREAT_TREE_AT);
-  // the highest camera: the bench's highest floor plus the camera's ceiling above the feet, and a metre's margin
-  const low = Math.max(...e.model.spaces.map((s) => s.floor)) + E.camera.ceiling + 1;
-  const f = fileOf('great-tree'), g = variantOf(f, 0), c = Math.cos(P.yaw), sn = Math.sin(P.yaw);
-  let nearest = Infinity, overhang = 0, lowest = Infinity;
+/** GT: a placed piece's vertices in world space (three.js's turn about +y, as envassets.ts places them) */
+function placedVerts(p: { family: string; variant: number; at: [number, number]; y?: number; yaw: number; scale: number }) {
+  const g = variantOf(fileOf(p.family), p.variant), c = Math.cos(p.yaw), sn = Math.sin(p.yaw), out: number[][] = [];
   for (let v = 0; v < g.positions.length / 3; v++) {
-    const lx = g.positions[v * 3] * P.scale, y = g.positions[v * 3 + 1] * P.scale + (P.y ?? 0), lz = g.positions[v * 3 + 2] * P.scale;
-    // three.js's turn about +y (envassets.ts setFromAxisAngle(up, yaw))
-    const x = P.at[0] + lx * c + lz * sn, z = P.at[1] - lx * sn + lz * c;
-    const out = Math.max(B.min[0] - x, x - B.max[0], B.min[2] - z, z - B.max[2]);
-    if (y < low) nearest = Math.min(nearest, out);
-    else if (out < E.camera.keepOut) { overhang++; lowest = Math.min(lowest, y); }
+    const lx = g.positions[v * 3] * p.scale, ly = g.positions[v * 3 + 1] * p.scale, lz = g.positions[v * 3 + 2] * p.scale;
+    out.push([p.at[0] + lx * c + lz * sn, (p.y ?? 0) + ly, p.at[1] - lx * sn + lz * c]);
   }
-  assert.ok(nearest >= E.camera.keepOut, `below ${low.toFixed(2)} m the tree comes ${nearest.toFixed(2)} m past the edge, inside the ${E.camera.keepOut} m keep-out`);
-  assert.ok(overhang === 0 || lowest > 9, `the overhang inside the keep-out starts at ${lowest.toFixed(2)} m: the crown, above every camera`);
-  // the band beyond the edge keeps its tall families off the tree's foot
+  return out;
+}
+/** GT: the highest surface of a family's variant over a local plan point (NaN where it has none) */
+function surfaceAt(family: string, variant: number, x: number, z: number, below = Infinity) {
+  const g = variantOf(fileOf(family), variant), P = g.positions, I = g.indices;
+  let best = NaN;
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t] * 3, b = I[t + 1] * 3, d = I[t + 2] * 3;
+    if (P[a + 1] > below && P[b + 1] > below && P[d + 1] > below) continue;
+    const den = (P[b + 2] - P[d + 2]) * (P[a] - P[d]) + (P[d] - P[b]) * (P[a + 2] - P[d + 2]);
+    if (Math.abs(den) < 1e-12) continue;
+    const l1 = ((P[b + 2] - P[d + 2]) * (x - P[d]) + (P[d] - P[b]) * (z - P[d + 2])) / den, l2 = ((P[d + 2] - P[a + 2]) * (x - P[d]) + (P[a] - P[d]) * (z - P[d + 2])) / den, l3 = 1 - l1 - l2;
+    if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
+    const y = l1 * P[a + 1] + l2 * P[b + 1] + l3 * P[d + 1];
+    if (!(y <= best)) best = y;
+  }
+  return best;
+}
+/** the lowest surface of a variant over a local plan point, among its triangles under `below` m (NaN where none) */
+function lowestAt(family: string, variant: number, x: number, z: number, below: number) {
+  const g = variantOf(fileOf(family), variant), P = g.positions, I = g.indices;
+  let best = NaN;
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t] * 3, b = I[t + 1] * 3, d = I[t + 2] * 3;
+    if (P[a + 1] > below || P[b + 1] > below || P[d + 1] > below) continue;
+    const den = (P[b + 2] - P[d + 2]) * (P[a] - P[d]) + (P[d] - P[b]) * (P[a + 2] - P[d + 2]);
+    if (Math.abs(den) < 1e-12) continue;
+    const l1 = ((P[b + 2] - P[d + 2]) * (x - P[d]) + (P[d] - P[b]) * (z - P[d + 2])) / den, l2 = ((P[d + 2] - P[a + 2]) * (x - P[d]) + (P[a] - P[d]) * (z - P[d + 2])) / den, l3 = 1 - l1 - l2;
+    if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
+    const y = l1 * P[a + 1] + l2 * P[b + 1] + l3 * P[d + 1];
+    if (!(y >= best)) best = y;
+  }
+  return best;
+}
+
+test('GT: the great tree\'s group stays past the camera keep-out below any camera on the bench (only the crown overhangs, and only ground at or under the edge\'s comes nearer); the band keeps off its knoll', () => {
+  const e = authoredModel(ART_BENCH, defaultRules), E = envelope(defaultRules), B = e.model.bounds;
+  const low = Math.max(...e.model.spaces.map((s) => s.floor)) + E.camera.ceiling + 1;
+  const group = ENV_PROPS[BENCH_ID].filter((p) => p.family.startsWith('great-tree') || p.family.startsWith('gt-'));
+  assert.deepEqual([...new Set(group.map((p) => p.family))].sort(), ['great-tree', 'gt-boulder', 'gt-knoll']);
+  for (const p of group) {
+    let nearest = Infinity, lowest = Infinity;
+    for (const [x, y, z] of placedVerts(p)) {
+      const out = Math.max(B.min[0] - x, x - B.max[0], B.min[2] - z, z - B.max[2]);
+      if (y > 0.05 && y < low) nearest = Math.min(nearest, out);
+      else if (y >= low && out < E.camera.keepOut) lowest = Math.min(lowest, y);
+    }
+    assert.ok(nearest >= E.camera.keepOut, `${p.family}: between the ground and ${low.toFixed(2)} m it comes ${nearest.toFixed(2)} m past the edge, inside the ${E.camera.keepOut} m keep-out`);
+    assert.ok(lowest > 9, `${p.family}: the overhang inside the keep-out starts at ${lowest.toFixed(2)} m`);
+  }
   const b = buildWorld(e.model, { normalMode: () => 'flat', creaseAngle: 30, env: { terms: ENV_TERMS_R2, paths: ENV_PATHS[BENCH_ID] } });
   const placed = placeVegetation({ model: e.model, field: b.envField!, planting: ENV_PLANTING[BENCH_ID], limit: E.dressing, keepOut: E.camera.keepOut });
-  const near = placed.filter((p) => Math.hypot(p.at[0] - P.at[0], p.at[1] - P.at[1]) < 11);
-  assert.deepEqual(near.map((p) => p.rule), []);
+  assert.deepEqual(placed.filter((p) => Math.hypot(p.at[0] - GREAT_TREE.at[0], p.at[1] - GREAT_TREE.at[1]) < 24).map((p) => p.rule), []);
+});
+
+test('GT: the great tree\'s roots meet the ground and never arch: under 4 m, every column through them reaches under the ground; on the knoll every root\'s bottom is buried and every socket meets its surface', () => {
+  for (const fam of ['great-tree', 'great-tree-wide', 'great-tree-tall']) {
+    // the columns: a 1 m lattice over the roots' reach
+    let columns = 0;
+    for (let x = -16; x <= 16; x += 1) for (let z = -16; z <= 16; z += 1) {
+      const y = lowestAt(fam, 0, x + 0.37, z + 0.21, 4);
+      if (Number.isNaN(y)) continue;
+      columns++;
+      assert.ok(y <= -0.05, `${fam}: the column at (${x}, ${z}) has a gap under it: its lowest surface under 4 m is ${y.toFixed(2)} m`);
+    }
+    assert.ok(columns > 150, `${fam}: ${columns} columns`);
+  }
+  // on the bench's knoll (the group's own placement): the knoll's surface over every root bottom, and at every socket
+  const G = GREAT_TREE, T = ENV_PROPS[BENCH_ID].find((p) => p.family === G.tree.family)!;
+  const c = Math.cos(T.yaw - G.knoll.yaw), sn = Math.sin(T.yaw - G.knoll.yaw);
+  const knollAt = (lx: number, lz: number) => surfaceAt(G.knoll.family, 0, lx * c + lz * sn, -lx * sn + lz * c);
+  assert.ok(Math.abs(knollAt(0, 0) - G.base) < 0.02, `the tree's base ${G.base} m, the knoll's top ${knollAt(0, 0).toFixed(3)} m`);
+  const g = variantOf(fileOf(G.tree.family), 0);
+  for (let v = 0; v < g.positions.length / 3; v++) {
+    const ly = g.positions[v * 3 + 1];
+    if (ly > -0.75) continue;   // the roots' and the trunk's bottoms (GT_ROOT_DEPTH, 0.8 m under the tree's ground)
+    const lx = g.positions[v * 3], lz = g.positions[v * 3 + 2], k = knollAt(lx, lz);
+    assert.ok(k >= G.base + ly + 0.2, `a root bottom at (${lx.toFixed(1)}, ${lz.toFixed(1)}): ${(G.base + ly).toFixed(2)} m, the knoll's surface ${k.toFixed(2)} m`);
+  }
+  const sockets = (fileOf(G.tree.family).meta as unknown as { sockets: { at: number[] }[][] }).sockets[0];
+  for (const s of sockets) assert.ok(Math.abs(knollAt(s.at[0], s.at[2]) - G.base) < 0.35, `the socket at (${s.at[0]}, ${s.at[2]}) meets the knoll ${(knollAt(s.at[0], s.at[2]) - G.base).toFixed(2)} m off its base`);
+});
+
+test('GT: each rock among the great tree\'s roots sits into the knoll: its foot under the surface, most of it over it', () => {
+  const G = GREAT_TREE;
+  for (const r of G.rocks) {
+    const k = surfaceAt(G.knoll.family, 0, r.at[0], r.at[1]);   // the knoll is placed unturned (yaw 0)
+    const ys = placedVerts({ family: 'gt-boulder', variant: r.variant, at: [0, 0], y: r.y, yaw: r.yaw, scale: r.scale }).map((q) => q[1]);
+    assert.ok(Math.min(...ys) < k - 0.1, `rock at (${r.at}): its foot ${Math.min(...ys).toFixed(2)} m, the knoll ${k.toFixed(2)} m`);
+    assert.ok(Math.max(...ys) > k + 0.5 * r.scale * 0.5, `rock at (${r.at}): its top ${Math.max(...ys).toFixed(2)} m, the knoll ${k.toFixed(2)} m`);
+  }
+  assert.equal(G.knoll.yaw, 0);
 });
 
 test('the planting: deterministic; everything in reach under the decoration limit, off the paths and out of the water; tall families only beyond the keep-out', () => {

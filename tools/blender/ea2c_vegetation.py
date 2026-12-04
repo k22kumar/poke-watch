@@ -1,7 +1,7 @@
 """EA2c: the vegetation families (docs/RENDER3D.md "Environment art (EA2c)"; src/rules/envart.ts VEG_FAMILIES).
 
 Trees with flared trunks and leaf-cluster canopies, the berry tree and bushes, bamboo, low plants (tufts, broad-leaf
-clumps, ferns, daisies, foxgloves, reeds), logs and stumps, and the great tree's trunk and canopy: faceted (flat faces),
+clumps, ferns, daisies, foxgloves, reeds), logs and stumps, the great tree (three presets) with its knoll and boulders: faceted (flat faces),
 coloured by slot (each part is drawn in one colour slot of the palette, src/rules/envart.ts ENV_SLOTS), with a painted
 value per vertex (lighter outer leaves, darker inner ones) and a baked occlusion. One EAM2 file per family, every seeded
 variant inside.
@@ -442,14 +442,176 @@ def log(seed):
     return m
 
 
-def sweep(m, path, section, slot_of, shade_of, rnd=None, jitter=0.0):
-    """a faceted tube along a polyline whose cross-section is drawn per ring: `section(k, None)` lists ring k's corners,
-    `section(k, i)` gives corner i as a (radius, angle) pair in the ring's frame; `slot_of(face points)` picks each face's
-    slot (moss on the upward faces); `shade_of(k, i)` the painted value per corner. The frame is carried along the path
-    (parallel transport), so a curving limb does not twist."""
-    rings, t_prev = [], None
-    for k, p in enumerate(path):
-        d = (path[min(k + 1, len(path) - 1)] - path[max(k - 1, 0)]).normalized()
+def oriented(m, pts, slot, shade, centre):
+    """a face wound so its normal points away from `centre` (a tube's ring centre): a section drawn in any order or frame
+    still faces out"""
+    n = normal_of(pts[:3])
+    c = sum(pts, Vector((0, 0, 0))) / len(pts)
+    if n.dot(c - centre) < 0:
+        pts = pts[::-1]
+        shade = shade[::-1] if isinstance(shade, (list, tuple)) else shade
+    m.face(pts, slot, shade)
+
+
+def loft(m, rings, slot_of, shade_of, caps=()):
+    """faces between consecutive rings of equal length, each wound outward from its rings' centre; `caps` the ring
+    indices to close (a buried root's tip, so it never reads as an open tube)"""
+    cen = [sum(r, Vector((0, 0, 0))) / len(r) for r in rings]
+    for k in range(len(rings) - 1):
+        n = len(rings[k])
+        c = (cen[k] + cen[k + 1]) / 2
+        for i in range(n):
+            j = (i + 1) % n
+            pts = [rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]]
+            oriented(m, pts, slot_of(pts), [shade_of(k, i), shade_of(k, j), shade_of(k + 1, j), shade_of(k + 1, i)], c)
+    for k in caps:
+        out = cen[k] + (cen[k] - cen[k - 1 if k > 0 else 1])
+        pts = list(rings[k])
+        n = normal_of(pts[:3])
+        if n.dot(out - cen[k]) < 0:
+            pts = pts[::-1]
+        m.face(pts, slot_of(pts), 0.8)
+
+
+def mossy(limit, wave=0.0, moss='gt-moss', bark='gt-bark'):
+    """a face's slot: moss where it faces up more than `limit` (the cosine of its slope), bark elsewhere. `wave` moves
+    the limit by a slow field over the face's centre, so the moss lies in coherent patches along a root's back (a
+    painted stripe if 0); a field, not a random draw per face, which would read as a checkerboard"""
+    def f(pts):
+        n = normal_of(pts[:3])
+        c = (pts[0] + pts[1] + pts[2]) / 3
+        w = math.sin(c.x * 0.9 + c.y * 0.4 + 1.3) * math.sin(c.y * 0.8 - c.z * 0.7 + 0.4)
+        return moss if n.z > limit + wave * w else bark
+    return f
+
+
+def catmull(ctl, t):
+    """a point on a Catmull-Rom curve through `ctl` (tuples or Vectors), t from 0 to 1 over the whole curve"""
+    u = t * (len(ctl) - 1)
+    q = min(int(u), len(ctl) - 2)
+    s = u - q
+    P = [Vector(ctl[max(q - 1, 0)]), Vector(ctl[q]), Vector(ctl[q + 1]), Vector(ctl[min(q + 2, len(ctl) - 1)])]
+    return 0.5 * (2 * P[1] + (P[2] - P[0]) * s + (2 * P[0] - 5 * P[1] + 4 * P[2] - P[3]) * s * s + (3 * P[1] - P[0] - 3 * P[2] + P[3]) * s * s * s)
+
+
+# ---- the great tree (task GT; docs/looksheet/2026-12-03-great-tree) ------------------------------------------------------
+# Three parts, each its own function and parameters: the trunk (a lobed, leaning column), the buttress roots (a ridge
+# falling from high on the trunk to the ground, the section widening down to below the ground, so a root always meets
+# the ground and never arches), and the crown (limbs, and tiers of leaf masses made of leaf plates). The presets are the
+# design reference's variation options; the seeds pick them (GT_SEEDS), one family (file) each. The ground under it (the knoll) and the rocks
+# among its roots are families of their own (gt_knoll, gt_boulder): placed beside it, never part of it.
+
+GT_PRESETS = {
+    # height: the crown's top (m); crotch: where the trunk divides; trunk: its radius at the foot, at 4 m, at the crotch;
+    # buttress: how many, the height they leave the trunk (m), their reach from the axis (m); crown: its radius, the base
+    # of its lowest tier, the leaf masses per tier (outer, middle, top), the share of a mass's surface its plates cover
+    'balanced': dict(height=32.0, crotch=13.0, trunk=(6.4, 3.9, 3.0), lean=(0.9, 0.4), buttress=(6, (5.5, 7.8), (12.5, 14.5)),
+                     minor=5, crown=(22.0, 18.0, (8, 8, 5), 1.0), limbs=5),
+    'wide': dict(height=28.0, crotch=11.5, trunk=(6.6, 4.1, 3.1), lean=(0.6, -0.5), buttress=(7, (5.0, 7.0), (13.0, 14.5)),
+                 minor=6, crown=(26.0, 16.0, (10, 9, 4), 1.0), limbs=6),
+    'tall': dict(height=38.0, crotch=16.0, trunk=(6.0, 3.6, 2.7), lean=(-0.7, 0.8), buttress=(6, (6.0, 8.0), (12.0, 14.0)),
+                 minor=4, crown=(17.0, 22.0, (6, 6, 4), 0.75), limbs=4),
+}
+GT_SEEDS = {701: 'balanced', 702: 'wide', 703: 'tall'}
+GT_ROOT_DEPTH = 0.8     # how far under the ground every root's section reaches (m): the ground may undulate this much
+GT_MOSS = (0.62, 0.14)  # the moss's slope limit and its patches' wave
+GT_RUN = 1.5            # the height of a buttress's long low run before its tip sinks (m)
+
+
+def gt_trunk(m, rnd, P, roots):
+    """the trunk: a curving column whose section is lobed toward the buttresses (deep at the foot, fading by 8 m) and
+    uneven round its girth; it swells at the crotch, where the limbs leave. Returns the crotch's centre and radius"""
+    H, (r0, r4, rc) = P['crotch'], P['trunk']
+    zs = [-GT_ROOT_DEPTH, 0.0, 1.2, 2.6, 4.2, 6.0, 8.0, 10.0, H - 1.2, H, H + 1.4]
+    lean = Vector((P['lean'][0], P['lean'][1], 0))
+    ph1, ph2 = rnd.uniform(0, TAU), rnd.uniform(0, TAU)
+
+    def radius(z):
+        if z <= 4.0:
+            return r4 + (r0 - r4) * (1 - max(0.0, z) / 4.0) ** 2.2   # the foot flares hard into the roots
+        if z > H:   # over the crotch the trunk rounds off into the limbs (no lip where they leave)
+            return rc * (1 - 0.5 * (z - H) / 1.4)
+        f = (z - 4.0) / (H - 4.0)
+        return r4 + (rc - r4) * f + 0.35 * max(0.0, f - 0.75) / 0.25   # the crotch's swell
+
+    def lobes(th, z):
+        # deep at the foot, then a shallow fluting that twists up to the crotch (the buttresses' ribs carried up)
+        a = min(1.0, max(0.0, 1 - z / 8.5)) ** 1.4 * 0.36 + 0.07
+        tw = 0.035 * max(0.0, z)
+        return a * sum(max(0.0, math.cos(th - b - tw)) ** 8 for b in roots)
+    sides = 28
+    rings = []
+    for z in zs:
+        f = min(1.0, max(0.0, z) / H)
+        c = lean * (3 * f * f - 2 * f * f * f) + Vector((0, 0, z))   # an S-curve: upright at the foot, leaning at the top
+        ring = []
+        for i in range(sides):
+            th = TAU * i / sides
+            uneven = 1 + 0.09 * math.sin(th + ph1 + z * 0.15) + 0.06 * math.sin(2 * th + ph2)
+            r = radius(z) * uneven * (1 + lobes(th, z)) * (1 + rnd.uniform(-0.025, 0.025))
+            ring.append(c + Vector((math.cos(th) * r, math.sin(th) * r, 0)))
+        rings.append(ring)
+    # bark grooves: valleys between the lobes and between uneven faces darker, ridges lighter; lighter toward the crotch
+    def shade(k, i):
+        th, z = TAU * i / sides, zs[k]
+        return max(0.62, min(1.22, 0.82 + 0.25 * min(1.0, lobes(th, z) / 0.3) + 0.1 * math.sin(th * 3 + ph1) + 0.1 * z / H))
+    loft(m, rings, mossy(0.92, 0.04), shade, caps=(0, len(rings) - 1))   # closed under the ground, so no column finds a gap
+    top = rings[-3]
+    return sum(top, Vector((0, 0, 0))) / sides, radius(H)
+
+
+def gt_root(m, rnd, start, d, reach, h0, width, depth, steps=12, split=None, sub=0):
+    """a buttress root: its ridge leaves the trunk at height `h0` and falls, steep then long, to under the ground `reach`
+    metres from `start` along the plan direction `d` (wandering sideways); its section is a bell, narrow at the ridge
+    and widening to `width` at the ground, its bottom `depth` under the ground. So it always meets the ground: no
+    arch, no gap under it. At `split` (a share of its length) it throws two smaller roots off its sides. Returns the
+    point where its ridge meets the ground (a socket)"""
+    side = Vector((-d.y, d.x, 0))
+    wander = rnd.uniform(0.6, 1.4) * (1 if rnd.random() < 0.5 else -1)
+    ph = rnd.uniform(0, TAU)
+    rings, sock = [], None
+    n_sec = 10
+    for j in range(steps + 1):
+        f = j / steps
+        # the ground track: out along d, curving sideways (stronger out at the tip)
+        p = start + d * (reach * f) + side * (wander * math.sin(math.pi * f * 0.9 + ph * 0.2) * f * 1.6)
+        # steep off the trunk, then a long low run (GT_RUN high) to the tip, which sinks under the ground
+        ridge = (h0 - GT_RUN) * (1 - f) ** 2.6 + GT_RUN * (1 - f) ** 0.45 - 0.35 * f ** 4
+        w = width * (0.28 + 0.72 * (1 - f) ** 0.8) * (1 + 0.08 * math.sin(f * 9 + ph))
+        top = max(0.15, w * 0.5)
+        # the bell: (side offset, height) from the ridge down one flank, across the bottom, up the other
+        sec = []
+        for i in range(n_sec):
+            g = i / (n_sec - 1)                       # 0 at the ridge, 1 at the bottom
+            hz = ridge + 0.15 - (ridge + 0.15 + depth) * g
+            u = top + (w - top) * math.sin(g * math.pi / 2) ** 0.7   # a rounded back flaring to the ground
+            sec.append((u, hz))
+        ring = [p + side * u + Vector((0, 0, hz)) for u, hz in sec] + [p - side * u + Vector((0, 0, hz)) for u, hz in reversed(sec)]
+        rings.append(ring)
+        if sock is None and ridge <= 0:
+            sock = (p, d, 2 * w)
+    shade = lambda k, i: 0.78 + 0.3 * (1 - k / steps) * (1 - abs(i - n_sec) / n_sec)
+    loft(m, rings, mossy(GT_MOSS[0] - 0.14, GT_MOSS[1]), shade, caps=(len(rings) - 1,))
+    if split is not None and sub < 1:
+        js = int(steps * split)
+        f = js / steps
+        p = start + d * (reach * f)
+        ridge = (h0 - GT_RUN) * (1 - f) ** 2.6 + GT_RUN * (1 - f) ** 0.45
+        for s in (-1, 1):
+            a = math.atan2(d.y, d.x) + s * rnd.uniform(0.45, 0.8)
+            dd = Vector((math.cos(a), math.sin(a), 0))
+            gt_root(m, rnd, p - dd * 0.4, dd, reach * rnd.uniform(0.38, 0.5), ridge * 0.8, width * 0.5, depth, steps=7, sub=sub + 1)
+    return sock if sock else (start + d * reach, d, 2 * width * 0.28)
+
+
+def gt_limb(m, rnd, ctl, r0, r1, sides=9, steps=8):
+    """a limb along a Catmull-Rom curve through `ctl`, tapering from `r0` to `r1`; its top faces mossy where level"""
+    rings = []
+    t_prev = None
+    for j in range(steps + 1):
+        f = j / steps
+        p = catmull(ctl, f)
+        d = (catmull(ctl, min(1, f + 0.02)) - catmull(ctl, max(0, f - 0.02))).normalized()
         if t_prev is None:
             t = frame(d)[0]
         else:
@@ -457,168 +619,193 @@ def sweep(m, path, section, slot_of, shade_of, rnd=None, jitter=0.0):
             t = t.normalized() if t.length > 1e-6 else frame(d)[0]
         b = d.cross(t)
         t_prev = t
-        ring = []
-        for i in range(len(section(k, None))):
-            r, a = section(k, i)
-            if rnd is not None and jitter:
-                r *= 1 + rnd.uniform(-jitter, jitter)
-            ring.append(p + t * (math.cos(a) * r) + b * (math.sin(a) * r))
-        rings.append(ring)
-    for k in range(len(rings) - 1):
-        n = len(rings[k])
-        for i in range(n):
-            j = (i + 1) % n
-            pts = [rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]]
-            m.face(pts, slot_of(pts), [shade_of(k, i), shade_of(k, j), shade_of(k + 1, j), shade_of(k + 1, i)])
-    return rings
+        r = r0 + (r1 - r0) * f ** 0.8
+        rings.append([p + t * (math.cos(TAU * i / sides) * r * (1 + rnd.uniform(-0.05, 0.05))) + b * (math.sin(TAU * i / sides) * r) for i in range(sides)])
+    loft(m, rings, mossy(0.86, 0.06), lambda k, i: 0.86 + 0.12 * k / steps, caps=(len(rings) - 1,))
+    return catmull(ctl, 1.0)
 
 
-def mossy(limit, wave=0.0):
-    """a face's slot: moss where it faces up more than `limit` (the cosine of its slope), bark elsewhere. `wave` moves
-    the limit by a slow field over the face's centre, so the moss lies in coherent patches along a root's back (a
-    painted stripe if 0); a field, not a random draw per face, which would read as a checkerboard"""
-    def f(pts):
-        n = normal_of(pts)
-        c = (pts[0] + pts[1] + pts[2]) / 3
-        w = math.sin(c.x * 0.9 + c.y * 0.4 + 1.3) * math.sin(c.y * 0.8 - c.z * 0.7 + 0.4)
-        return 'moss' if n.z > limit + wave * w else 'bark'
-    return f
+def gt_mass(m, rnd, c, size, light, cover=1.0):
+    """a leaf mass: a dark, coarse core and leaf plates over its upper surface, each plate a pentagon facing out and a
+    little up, lighter on top and outside. `size` its radii (x, y, z); `cover` the share of plates drawn (an open crown
+    shows its core and the sky between plates)"""
+    rx, ry, rz = size
+    vs, fs = ico(1)
+    core = []
+    for p in vs:
+        q = Vector((p.x * rx * 0.82, p.y * ry * 0.82, p.z * rz * 0.78)) * (1 + rnd.uniform(-0.12, 0.12))
+        if q.z < -rz * 0.35:
+            q.z = -rz * 0.35 + (q.z + rz * 0.35) * 0.3
+        core.append(c + q)
+    for a, b, cc in fs:
+        P3 = [core[a], core[b], core[cc]]
+        m.face(P3, 'gt-leaf', [light(p) * 0.72 for p in P3])
+    n = int(round((rx * ry) ** 0.5 * 5.5 * cover))
+    for k in range(n):
+        # a point on the upper 80 % of the ellipsoid, golden-angle spaced, jittered
+        e = math.asin(1 - 1.75 * (k + 0.5) / n)                 # elevation from near the top down to just under the equator
+        a = k * 2.39996 + rnd.uniform(-0.3, 0.3)
+        dirn = Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)))
+        p = c + Vector((dirn.x * rx, dirn.y * ry, dirn.z * rz)) * rnd.uniform(0.94, 1.02)
+        nrm = Vector((dirn.x / rx, dirn.y / ry, dirn.z / rz)).normalized()
+        nrm = (nrm + Vector((0, 0, 0.12)) + Vector((rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1)))).normalized()
+        t, b = frame(nrm)
+        s = rnd.uniform(1.0, 1.35) * (rx * ry) ** 0.25 * 0.7
+        roll = rnd.uniform(0, TAU)
+        # a leaf plate: a pentagon, longer along one axis (a leaf's length), its tip lowered a little
+        corner = []
+        for i in range(5):
+            ang = roll + TAU * i / 5
+            ell = 1.25 if i == 0 else 1.0
+            corner.append(p + (t * math.cos(ang) + b * math.sin(ang)) * s * ell - nrm * (0.12 * s if i == 0 else 0))
+        sh = light(p) * rnd.uniform(0.94, 1.08)
+        if normal_of(corner[:3]).dot(nrm) < 0:
+            corner = corner[::-1]
+        m.face(corner, 'gt-leaf', [sh * 1.04, sh, sh * 0.97, sh * 0.97, sh])
 
 
-GT_ROOT_REACH = (9.0, 10.2)   # the roots' horizontal reach from the trunk's axis (m), before their own radius
+def gt_crown(m, rnd, P, crotch, cr):
+    """the limbs and the crown: limbs climb out of the crotch, curve and spread under the lowest tier; each ends under
+    leaf masses; the tiers stand at different heights and radii, so the crown reads as layered and irregular"""
+    R, base, (n0, n1, n2), cover = P['crown']
+    H = P['height']
+    masses = []
+    nl = P['limbs']
+    offs = rnd.uniform(0, TAU)
+    angles = [offs + TAU * k / nl + rnd.uniform(-0.35, 0.35) for k in range(nl)]
+    for k, a in enumerate(angles):
+        d = Vector((math.cos(a), math.sin(a), 0))
+        reach = R * rnd.uniform(0.55, 0.75)
+        up = base - crotch.z + rnd.uniform(0.5, 2.5)
+        swing = Vector((-d.y, d.x, 0)) * rnd.uniform(-1.5, 1.5)
+        ctl = [crotch - Vector((0, 0, 2.2)) + d * cr * 0.2, crotch + d * cr * 0.6 + Vector((0, 0, 0.4)),
+               crotch + d * reach * 0.35 + Vector((0, 0, up * 0.55)) + swing * 0.4,
+               crotch + d * reach * 0.7 + Vector((0, 0, up * 0.9)) + swing,
+               crotch + d * reach + Vector((0, 0, up * 1.05)) + swing * 1.2]
+        tip = gt_limb(m, rnd, ctl, cr * rnd.uniform(0.62, 0.72), 0.38)
+        # a side branch from the limb's middle toward the middle tier
+        mid = catmull(ctl, 0.55)
+        a2 = a + rnd.uniform(-0.9, 0.9)
+        d2 = Vector((math.cos(a2), math.sin(a2), 0))
+        tip2 = gt_limb(m, rnd, [mid, mid + d2 * 2.0 + Vector((0, 0, 2.0)), mid + d2 * 3.6 + Vector((0, 0, 4.0))], 0.7, 0.25, sides=7, steps=5)
+        masses.append((tip + Vector((0, 0, 1.2)), 0))
+        masses.append((tip2 + Vector((0, 0, 1.0)), 1))
+    # the tiers: the outer (lowest, widest) ring, the middle, the top over the crotch
+    for tier, (n, rr, z0) in enumerate([(n0, (0.65, 0.95), base + 0.8), (n1, (0.3, 0.62), base + (H - base) * 0.36), (n2, (0.0, 0.32), base + (H - base) * 0.58)]):
+        for k in range(n):
+            a = offs + TAU * (k + 0.5 * tier) / n + rnd.uniform(-0.25, 0.25)
+            r = R * rnd.uniform(*rr)
+            masses.append((Vector((math.cos(a) * r + crotch.x, math.sin(a) * r + crotch.y, z0 + rnd.uniform(-0.8, 1.2))), tier))
+    light = canopy_light(Vector((crotch.x, crotch.y, H - 3.0)), R + 2.0, H - base)
+    for c, tier in masses:
+        s = (R * (0.24, 0.25, 0.26)[tier]) * rnd.uniform(0.8, 1.2)
+        gt_mass(m, rnd, c, (s * rnd.uniform(1.0, 1.25), s * rnd.uniform(1.0, 1.25), s * rnd.uniform(0.5, 0.65)), light, cover)
 
 
 def great_tree(seed):
-    """the great tree's trunk and canopy (a hero piece; concept 02, 03, 07). A massive trunk whose cross-section is lobed:
-    each lobe runs down into one of six roots, which leave the trunk at about 3 m, arch out over the ground and dive into
-    it, their backs mossy. Their feet are the sockets the shape system's roots continue from (EA2d; recorded in the file's
-    header). Five thick limbs spread from the crotch, nearly level, each forking under a mass of leaves; the masses stand
-    at different heights, so the crown reads as a broad, tiered umbrella with the limbs showing in its gaps. The den and
-    the root arches in reach are EA2d's."""
+    """the great tree: trunk, buttress roots and crown by the preset its seed names (GT_SEEDS). Its sockets are where its
+    roots' ridges meet the ground (the shape system's later solid roots fit to them, EA2d)"""
+    P = GT_PRESETS[GT_SEEDS[seed]]
     rnd, m = random.Random(seed), Mesh()
+    nb, (h_lo, h_hi), (r_lo, r_hi) = P['buttress']
+    roots = [TAU * k / nb + rnd.uniform(-0.3, 0.3) for k in range(nb)]
+    crotch, cr = gt_trunk(m, rnd, P, roots)
+    r0 = P['trunk'][0]
     sockets = []
-    # ---- the roots' directions: six, unevenly spaced, so the foot does not read as a star -----------------------------
-    roots = [TAU * k / 6 + rnd.uniform(-0.28, 0.28) for k in range(6)]
-    # ---- the trunk: a lobed section; the lobes face the roots, deep at the foot, fading up the trunk ---------------------
-    sides = 24
-    zs = [0.0, 0.9, 2.0, 3.4, 5.0, 6.8, 8.6, 10.0, 11.2]
-    base_r = [3.7, 3.35, 3.0, 2.7, 2.5, 2.35, 2.25, 2.3, 2.55]     # the crotch swells where the limbs leave
-    lobe_a = [0.5, 0.46, 0.4, 0.3, 0.2, 0.14, 0.1, 0.12, 0.24]     # the lobes' depth (a share of the radius)
-    twist = 0.05                                                   # radians a ring: the trunk turns a little as it rises
-    lean = v(0.35, 0.15, 0)
-
-    def lobe(theta, k):
-        return sum(max(0.0, math.cos(theta - a - twist * k)) ** 8 for a in roots)
-
-    path = [v(0, 0, z) + lean * (z / zs[-1]) ** 2 for z in zs]
-    angles = [TAU * i / sides for i in range(sides)]
-
-    def tsec(k, i):
-        if i is None:
-            return angles
-        th = angles[i]
-        return base_r[k] * (1 - lobe_a[k] * 0.45 + lobe_a[k] * lobe(th, k)), th
-
-    def tshade(k, i):
-        # valleys between the lobes darker, ridges lighter; the trunk lighter toward the crotch
-        return max(0.6, min(1.25, 0.8 + 0.18 * min(1.0, lobe(angles[i], k)) + 0.12 * k / (len(zs) - 1)))
-    sweep(m, path, tsec, mossy(0.72, 0.12), tshade, rnd, 0.03)
-    crotch = path[-1]
-    # ---- the roots: each leaves its lobe at about 3 m, arches out and dives under the ground ----------------------------
     for a in roots:
-        d, side = v(math.cos(a), math.sin(a), 0), v(-math.sin(a), math.cos(a), 0)
-        reach = rnd.uniform(GT_ROOT_REACH[0], GT_ROOT_REACH[1])
-        hump = rnd.uniform(2.0, 2.5)     # the arch's top over the ground (m), about half way out
-        snake = rnd.uniform(0.5, 1.0) * (1 if rnd.random() < 0.5 else -1)   # the sideways wave's size (m)
-        phase = rnd.uniform(-0.4, 0.4)
-        # the root's axis as (share of the reach, height) control points: it starts inside the trunk's lobe, leaves it
-        # falling, runs out over a low arch and dives under the ground at its tip; Catmull-Rom between them
-        ctl = [(0.08, 4.6), (0.24, 3.3), (0.4, 2.0), (0.55, hump), (0.72, hump * 0.85), (0.88, 0.75), (1.0, -0.45)]
-        n = 12
-        rp, rr = [], []
-        for j in range(n + 1):
-            u = j / n * (len(ctl) - 1)
-            q = min(int(u), len(ctl) - 2)
-            t = u - q
-            P = [ctl[max(q - 1, 0)], ctl[q], ctl[q + 1], ctl[min(q + 2, len(ctl) - 1)]]
-            cr = lambda i: 0.5 * (2 * P[1][i] + (P[2][i] - P[0][i]) * t + (2 * P[0][i] - 5 * P[1][i] + 4 * P[2][i] - P[3][i]) * t * t + (3 * P[1][i] - P[0][i] - 3 * P[2][i] + P[3][i]) * t * t * t)
-            f, z = cr(0), cr(1)
-            rp.append(d * (reach * f) + side * (snake * math.sin(math.pi * 1.4 * f + phase) * f) + v(0, 0, z))
-            rr.append(0.62 + 1.25 * max(0.0, 1 - f) ** 1.3)
-        rsides = 9
-
-        def rsec(j, i, rr=rr):
-            if i is None:
-                return list(range(rsides))
-            th = TAU * i / rsides
-            return rr[j] * (1.0 + 0.25 * math.cos(th) ** 2), th   # wider than tall
-        rings = sweep(m, rp, rsec, mossy(0.7, 0.12), lambda j, i: 0.82 + 0.25 * (1 - j / n), rnd, 0.04)
-        # cap the tip: beyond the play edge no ground may hide it (it dives below y 0), so it must not read as a cut log
-        tip = rings[-1]
-        out = rp[-1] - rp[-2]
-        if normal_of(tip[:3]).dot(out) < 0:
-            tip = tip[::-1]
-        m.face(tip, 'bark', 0.8)
-        # the socket: where the root's axis meets the ground
-        for j in range(n):
-            if rp[j].z >= 0 > rp[j + 1].z:
-                g = rp[j].z / (rp[j].z - rp[j + 1].z)
-                foot = rp[j].lerp(rp[j + 1], g)
-                w = rr[j] + (rr[j + 1] - rr[j]) * g
-                tg = rp[j + 1] - rp[j]
-                tg = v(tg.x, tg.y, 0).normalized()
-                sockets.append({'at': [round(foot.x, 3), 0, round(-foot.y, 3)], 'dir': [round(tg.x, 3), 0, round(-tg.y, 3)], 'width': round(2 * w * 1.25, 3)})
-                break
-    # ---- the limbs: five, from the crotch, nearly level, each forking under a mass of leaves ----------------------------
-    masses = []   # (centre, size, whether it has a smaller cluster hanging under its edge)
-    limb_angles = []
-    for k in range(5):
-        a = TAU * k / 5 + rnd.uniform(-0.3, 0.3) + 0.3
-        limb_angles.append(a)
-        d = v(math.cos(a), math.sin(a), 0)
-        L = rnd.uniform(7.5, 9.0)
-        rise = rnd.uniform(3.0, 4.5)
-        start = crotch + d * 0.8 - v(0, 0, 0.9)
-        # a limb climbs steeply out of the crotch, then levels and spreads
-        lp = [start + d * (L * f) + v(0, 0, rise * math.sin(f * math.pi / 2) ** 0.8) for f in (0, 0.25, 0.5, 0.75, 1)]
-        lr = [1.5, 1.12, 0.82, 0.58, 0.4]
-        sweep(m, lp, lambda j, i, lr=lr: list(range(8)) if i is None else (lr[j], TAU * i / 8), mossy(0.9, 0.06), lambda j, i: 0.85 + 0.08 * j, rnd, 0.05)
-        tip = lp[-1]
-        # the fork: two branches from the limb's end, each under a leaf mass
-        for s in (-1, 1):
-            fa = a + s * rnd.uniform(0.35, 0.6)
-            fd = v(math.cos(fa), math.sin(fa), 0)
-            bl = rnd.uniform(2.5, 3.4)
-            bp = [lp[-2].lerp(tip, 0.6), tip + fd * bl * 0.5 + v(0, 0, 0.7), tip + fd * bl + v(0, 0, 1.1)]
-            sweep(m, bp, lambda j, i: list(range(6)) if i is None else ([0.45, 0.32, 0.18][j], TAU * i / 6), lambda pts: 'bark', lambda j, i: 0.95, rnd, 0.05)
-            sz = rnd.uniform(4.6, 5.6)
-            masses.append((bp[-1] + v(0, 0, sz * 0.3 + rnd.uniform(-0.8, 0.8)), sz, True))
-    # fill: a mass between each pair of neighbouring limbs, a little lower, so the crown closes into one canopy and the
-    # forks do not stand bare against the sky
-    for k in range(5):
-        a0, a1 = limb_angles[k], limb_angles[(k + 1) % 5] + (TAU if k == 4 else 0)
-        a = (a0 + a1) / 2
-        masses.append((crotch + v(math.cos(a) * 6.2, math.sin(a) * 6.2, rnd.uniform(3.6, 4.6)), rnd.uniform(4.4, 5.2), False))
-    # the crown's top: a tier over the crotch, so the limbs' masses join into one umbrella
-    for k in range(3):
-        a = TAU * k / 3 + rnd.uniform(-0.4, 0.4)
-        masses.append((crotch + v(math.cos(a) * 3.2, math.sin(a) * 3.2, rnd.uniform(6.6, 7.6)), rnd.uniform(5.4, 6.4), True))
-    top_z = max(c.z for c, _, _ in masses)
-    light = canopy_light(v(0, 0, 15.5), 13.0, top_z - 11.0)
-    for c, sz, hang in masses:
-        # a mass: two broad, flat-bottomed leaf clusters side by side and a smaller, coarser one hanging under their edge
-        a0 = rnd.uniform(0, TAU)
-        for j in range(2):
-            a = a0 + math.pi * j + rnd.uniform(-0.4, 0.4)
-            off = v(math.cos(a), math.sin(a), 0) * sz * 0.3 + v(0, 0, rnd.uniform(0.0, 0.6))
-            s = sz * rnd.uniform(0.66, 0.78)
-            cluster(m, c + off, (s * rnd.uniform(1.0, 1.2), s * rnd.uniform(1.0, 1.2), s * 0.72), rnd, 'leaf', subdiv=2, jitter=0.13, light=light, flat=0.9)
-        if not hang:
-            continue
-        a = a0 + math.pi / 2 + rnd.uniform(-0.5, 0.5)
-        s = sz * 0.5
-        cluster(m, c + v(math.cos(a), math.sin(a), 0) * sz * 0.45 - v(0, 0, sz * 0.18), (s, s, s * 0.6), rnd, 'leaf', subdiv=1, jitter=0.15, light=light, flat=0.9)
+        d = Vector((math.cos(a), math.sin(a), 0))
+        p, dd, w = gt_root(m, rnd, d * r0 * 0.35, d, rnd.uniform(r_lo, r_hi) - r0 * 0.35, rnd.uniform(h_lo, h_hi), r0 * rnd.uniform(0.42, 0.52), GT_ROOT_DEPTH, split=rnd.uniform(0.55, 0.68))
+        sockets.append({'at': [round(p.x, 3), 0, round(-p.y, 3)], 'dir': [round(dd.x, 3), 0, round(-dd.y, 3)], 'width': round(w, 3)})
+    # minor roots between the buttresses: low, short, surfacing from the foot
+    for k in range(P['minor']):
+        a = roots[k % nb] + TAU / nb * 0.5 + rnd.uniform(-0.2, 0.2)
+        d = Vector((math.cos(a), math.sin(a), 0))
+        gt_root(m, rnd, d * r0 * 0.6, d, rnd.uniform(4.0, 6.5), rnd.uniform(1.4, 2.4), r0 * 0.22, GT_ROOT_DEPTH, steps=7, sub=1)
+    gt_crown(m, rnd, P, crotch, cr)
     m.sockets = sockets
+    return m
+
+
+# ---- the ground and the rocks it stands among: families of their own, placed beside the tree -------------------------
+
+KNOLL = dict(top=1.0, dome=0.2, plateau=(16.0, 18.0), shoulder=6.0, outer=32.0, rim=-3.0, sides=56, rings=14)
+
+
+def gt_knoll(seed):
+    """a raised, grassy knoll: a near-level top (undulating by under a third of the roots' depth) of uneven outline,
+    a rounded shoulder, then a long fall to `rim` under the ground at `outer` (beyond the play edge no ground meets it).
+    Steep faces show soil. Temporary context for the great tree on the bench; the pool basin's terrain replaces it"""
+    K, rnd, m = KNOLL, random.Random(seed), Mesh()
+    n, nr = K['sides'], K['rings']
+    ph = [rnd.uniform(0, TAU) for _ in range(3)]
+    edge = [K['plateau'][0] + (K['plateau'][1] - K['plateau'][0]) * (0.5 + 0.3 * math.sin(TAU * i / n * 2 + ph[0]) + 0.2 * math.sin(TAU * i / n * 5 + ph[1])) for i in range(n)]
+
+    def height(r, i):
+        e = edge[i]
+        if r <= e:
+            th = TAU * i / n
+            return K['top'] + K['dome'] * (1 - (r / e) ** 2) + 0.12 * math.sin(r * 0.45 + ph[2]) * math.cos(th * 3) * min(1.0, r / 6)
+        if r <= e + K['shoulder']:
+            g = (r - e) / K['shoulder']
+            return K['top'] * (1 - g * g * (3 - 2 * g)) * 1.0
+        g = (r - e - K['shoulder']) / max(1e-6, K['outer'] - e - K['shoulder'])
+        return K['rim'] * g ** 1.3
+    pts = []
+    for k in range(nr + 1):
+        rows = []
+        for i in range(n):
+            f = k / nr
+            if k == 0:
+                r = 0.0
+            else:
+                e = edge[i]
+                # rings dense across the shoulder, sparse on the top and the fall
+                knots = [0, e * 0.45, e * 0.8, e, e + K['shoulder'] * 0.35, e + K['shoulder'] * 0.7, e + K['shoulder'], (e + K['shoulder'] + K['outer']) / 2, K['outer']]
+                r = catmull([(x, 0, 0) for x in knots], f).x
+            th = TAU * i / n + (rnd.uniform(-0.02, 0.02) if 0 < k < nr else 0)
+            jit = rnd.uniform(-0.25, 0.25) if 0 < k < nr else 0
+            rows.append(Vector((math.cos(th) * (r + jit), math.sin(th) * (r + jit), height(r, i))))
+        pts.append(rows)
+    for k in range(nr):
+        for i in range(n):
+            j = (i + 1) % n
+            q = [pts[k][i], pts[k + 1][i], pts[k + 1][j], pts[k][j]] if k else [pts[0][0], pts[1][i], pts[1][j]]
+            for tri in ([q[0], q[1], q[2]], [q[0], q[2], q[3]]) if k else ([q[0], q[1], q[2]],):
+                nz = normal_of(tri)
+                if nz.z < 0:
+                    tri = tri[::-1]
+                    nz = -nz
+                slot = 'gt-soil' if nz.z < 0.6 else 'gt-turf'
+                m.face(tri, slot, [0.92 + 0.08 * (p.z - K['rim']) / (K['top'] - K['rim']) for p in tri])
+    return m
+
+
+def gt_boulder(seed):
+    """a faceted boulder: an icosphere squashed and jittered, then cut by a few planes into large flat faces (the
+    concept's stones); its top faces mossy. About 1 m across before its placement's scale; its foot 0.12 m under its
+    origin, so it sits into the ground"""
+    rnd, m = random.Random(seed), Mesh()
+    vs, fs = ico(1)
+    sx, sy, sz = rnd.uniform(0.9, 1.2), rnd.uniform(0.75, 1.0), rnd.uniform(0.55, 0.8)
+    cuts = []
+    for _ in range(rnd.randint(4, 6)):
+        a, e = rnd.uniform(0, TAU), rnd.uniform(-0.2, 1.2)
+        cuts.append((Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))), rnd.uniform(0.32, 0.42)))
+    pts = []
+    for p in vs:
+        q = Vector((p.x * sx, p.y * sy, p.z * sz)) * 0.5 * (1 + rnd.uniform(-0.08, 0.08))
+        for nrm, dist in cuts:
+            o = q.dot(nrm) - dist
+            if o > 0:
+                q -= nrm * o
+        q.z = max(q.z, -0.25)
+        pts.append(q + Vector((0, 0, 0.25 * 0.5)))
+    for a, b, c in fs:
+        tri = [pts[a], pts[b], pts[c]]
+        nz = normal_of(tri)
+        if nz.length < 1e-9:
+            continue
+        m.face(tri, 'gt-moss' if nz.z > 0.88 else 'gt-rock', [0.95 + 0.1 * (p.z + 0.25) for p in tri])
     return m
 
 
@@ -636,7 +823,12 @@ FAMILIES = {
     'reed': ([551, 552, 553, 554], reed),
     'stump': ([601, 602], stump),
     'log': ([611, 612], log),
+    # the great tree's presets, a file each (one would overflow 16-bit indices; a map fetches only the one it places)
     'great-tree': ([701], great_tree),
+    'great-tree-wide': ([702], great_tree),
+    'great-tree-tall': ([703], great_tree),
+    'gt-knoll': ([801], gt_knoll),
+    'gt-boulder': ([811, 812, 813, 814], gt_boulder),
 }
 
 

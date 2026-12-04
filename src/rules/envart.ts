@@ -60,7 +60,13 @@ export const VEG_FAMILIES: Record<string, FamilyRecord> = {
   reed: veg('reed', [551, 552, 553, 554], 60, ['reed'], 'beyond'),
   stump: veg('stump', [601, 602], 200, ['bark', 'endgrain'], 'piece: the stump archetype (0.80 × 0.80 × 0.45 m)'),
   log: veg('log', [611, 612], 200, ['bark', 'endgrain'], 'beyond (lying, taller than the decoration limit)'),
-  'great-tree': veg('great-tree', [701], 15000, ['bark', 'leaf', 'moss'], 'backdrop: beyond the play edge until its roots and den stand on the shape system (EA2d, EA2f)'),
+  // the great tree (GT): one file per preset of the design reference (balanced, a wider crown, taller and open); a map
+  // fetches only the one it places. Its ground and the rocks among its roots are families of their own
+  'great-tree': veg('great-tree', [701], 20000, ['gt-bark', 'gt-leaf', 'gt-moss'], 'backdrop: beyond the play edge until its solid roots stand on the shape system (EA2d) and the pool basin places it (EA2f)'),
+  'great-tree-wide': veg('great-tree-wide', [702], 20000, ['gt-bark', 'gt-leaf', 'gt-moss'], 'as great-tree: the wider-crown preset'),
+  'great-tree-tall': veg('great-tree-tall', [703], 20000, ['gt-bark', 'gt-leaf', 'gt-moss'], 'as great-tree: the taller, open preset'),
+  'gt-knoll': veg('gt-knoll', [801], 2000, ['gt-turf', 'gt-soil'], 'bench only, beyond the edge: temporary ground under the great tree (GT); the pool basin\'s terrain replaces it', false),
+  'gt-boulder': veg('gt-boulder', [811, 812, 813, 814], 120, ['gt-rock', 'gt-moss'], 'bench only, beyond the edge: rocks among the great tree\'s roots (GT)'),
 };
 
 /** the families the pipeline has built so far. EA2b builds one, the bench marker: a proof of the pipeline and a scale
@@ -95,6 +101,14 @@ export const ENV_SLOTS: Record<string, SlotStyle> = {
   'bamboo-leaf': { role: 'foliage', colour: rgb('86bf3e'), shade: 1, wrap: 0.5, field: false },
   reed: { role: 'foliage', colour: rgb('a4b458'), shade: 0.8, wrap: 0.3, field: false },
   moss: { role: 'foliage', colour: rgb('8cbf3a'), shade: 0.8, wrap: 0, field: false },
+  // GT: the great tree's own colours, from the owner's design reference (2026-12-03): warm orange-brown bark, bright
+  // yellow-green leaves and moss; its knoll's grass is the basin's ground, its soil the basin's; its rocks the basin's stone
+  'gt-bark': { role: 'trunk', colour: rgb('c8875a'), shade: 1, wrap: 0, field: false },
+  'gt-leaf': { role: 'foliage', colour: rgb('b6e04a'), shade: 1, wrap: 0.5, field: false },
+  'gt-moss': { role: 'foliage', colour: rgb('b4d846'), shade: 0.8, wrap: 0, field: false },
+  'gt-turf': { role: 'ground', colour: rgb('aecb38'), shade: 0.6, wrap: 0, field: false },
+  'gt-soil': { role: 'soil', colour: rgb('c98a5a'), shade: 0.6, wrap: 0, field: false },
+  'gt-rock': { role: 'rock', shade: 0.6, wrap: 0, field: false },
 };
 
 /** where the build copies the files, relative to the page (fetched at load, never inside dist/index.html) */
@@ -262,11 +276,34 @@ export const ENV_ON_BY_DEFAULT: ReadonlySet<string> = new Set(['artbench']);
  *  piece stands on the top field at its point. Presentation only: no collider, so it obeys the decoration rules where a
  *  body can reach it (the bench's markers stand beside the walking lines, not on them) */
 export interface PropPlacement { family: string; variant: number; at: [number, number]; yaw: number; scale: number; /** the height it stands at (m); absent: the top field's at its point (EA2c: beyond the play edge) */ y?: number; /** EA2c: the height to draw it at (m), which sets its scale from the variant's own height; absent: `scale` */ height?: number }
+/** GT: the bench's great tree as a group of independent pieces: the tree (a preset's family), the knoll it stands on and
+ *  the rocks among its roots, each placed on its own. `at` the group's plan point (m): beyond the east edge (x 48) and the
+ *  camera keep-out (9.3 m) by the knoll's reach; `base` the tree's ground over the bench's (m), the knoll's top at its
+ *  centre; each rock's `at` relative to the group, its `y` on the knoll's surface less a sink. The knoll is temporary
+ *  context for the bench: the pool basin (EA2f) places the tree on its own terrain, and nothing in the tree depends on
+ *  it. tests/envplants.test.ts checks the fit (the roots under the knoll's surface, the rocks on it, the keep-out) */
+export const GREAT_TREE = {
+  at: [81, 14] as [number, number],
+  base: 1.2,
+  tree: { family: 'great-tree', yaw: 2.4 },
+  knoll: { family: 'gt-knoll', yaw: 0 },
+  rocks: [
+    { variant: 0, at: [-3.9, -8.7], y: 0.7, yaw: 0.7, scale: 4.2 },
+    { variant: 1, at: [7.9, -8.3], y: 0.8, yaw: 2.2, scale: 3.4 },
+    { variant: 2, at: [8.5, 2.3], y: 0.76, yaw: 4.1, scale: 4.8 },
+    { variant: 3, at: [3.2, 12.1], y: 0.8, yaw: 5.0, scale: 3.0 },
+    { variant: 0, at: [-7.5, 6.9], y: 0.72, yaw: 3.3, scale: 3.8 },
+    { variant: 1, at: [-13.3, -2.3], y: 0.82, yaw: 1.1, scale: 2.6 },
+  ] as { variant: number; at: [number, number]; y: number; yaw: number; scale: number }[],
+};
+const G = GREAT_TREE;
+const greatTreeProps = (): PropPlacement[] => [
+  { family: G.knoll.family, variant: 0, at: G.at, y: 0, yaw: G.knoll.yaw, scale: 1 },
+  { family: G.tree.family, variant: 0, at: G.at, y: G.base, yaw: G.tree.yaw, scale: 1 },
+  ...G.rocks.map((r) => ({ family: 'gt-boulder', variant: r.variant, at: [G.at[0] + r.at[0], G.at[1] + r.at[1]] as [number, number], y: r.y, yaw: r.yaw, scale: r.scale })),
+];
 /** the 1 m markers of the bench: a scale reference at each place the contact sheet reads (beside the path, at the bank, at
  *  the wall's foot), neighbours of different variants so the variants' differences show */
-/** the bench's great tree: its plan point (m), beyond the east edge (x 48) and the camera keep-out (9.3 m) by its roots'
- *  reach (task GT; the planting keeps the band's tall families off its foot) */
-export const GREAT_TREE_AT: [number, number] = [72, 14];
 export const ENV_PROPS: Record<string, PropPlacement[]> = {
   artbench: [
     { family: 'bench-marker', variant: 0, at: [5.6, 12.4], yaw: 0.4, scale: 1 },
@@ -275,10 +312,9 @@ export const ENV_PROPS: Record<string, PropPlacement[]> = {
     { family: 'bench-marker', variant: 0, at: [-23.5, -4.9], yaw: 1.2, scale: 1 },
     { family: 'bench-marker', variant: 1, at: [-21.0, -4.9], yaw: 3.3, scale: 1.4 },
     { family: 'bench-marker', variant: 2, at: [-4.2, 17.5], yaw: 5.2, scale: 1 },
-    // EA2c: the great tree's trunk and canopy beyond the east edge, past the camera keep-out, seen over the pond (concept
-    // 04 and 02); its roots and den come on the shape system's parts (EA2d), its place in play with the pool basin (EA2f).
-    // Round 2 (GT): 8 m farther east, so its roots' 10 m sweep stays past the keep-out (tests/envplants.test.ts)
-    { family: 'great-tree', variant: 0, at: GREAT_TREE_AT, y: 0, yaw: 2.4, scale: 1.2 },
+    // EA2c, GT: the great tree on its knoll among rocks, beyond the east edge, past the camera keep-out, seen over the pond
+    // (concept 02, 03); its solid roots come on the shape system's parts (EA2d), its place in play with the pool basin (EA2f)
+    ...greatTreeProps(),
   ],
 };
 
@@ -301,7 +337,7 @@ const LOW = { minHeight: 0.05, pathClear: 0.25 };
 export const ENV_PLANTING: Record<string, Planting> = {
   artbench: {
     seed: 7, dropReach: 5, beyondY: 0,
-    keepClear: [[0, 12, 1.6], [0, -6, 1.2], [8, -2, 1.2], [-6, -12, 1.2], [-14, 2, 1.2], [-26, -14, 1.2], [GREAT_TREE_AT[0], GREAT_TREE_AT[1], 11]],
+    keepClear: [[0, 12, 1.6], [0, -6, 1.2], [8, -2, 1.2], [-6, -12, 1.2], [-14, 2, 1.2], [-26, -14, 1.2], [GREAT_TREE.at[0], GREAT_TREE.at[1], 24]],
     rules: [
       // in reach: under the decoration limit, gathered where two things meet
       { id: 'foot-clumps', family: 'leaf-clump', variants: 4, where: 'wall-foot', reach: [0.1, 1.0], spacing: 0.35, density: 0.85, height: [0.14, 0.23], ...LOW },

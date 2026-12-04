@@ -98,9 +98,9 @@ export const BENCH_POSES_EA2C = [
 /** The great tree's sheet (task GT, round 2 of the great tree): from the bench's east side, from the play edge in front
  *  of it, and from far across the bench */
 export const BENCH_POSES_GT = [
-  { id: 'gt-east', kind: 'close', concept: '03-basin-from-above', at: [36, 4], look: [72, 14], pitch: -10, reads: 'from the bench\'s east side: the whole tree, its crown over the band' },
-  { id: 'gt-edge', kind: 'close', concept: '02-root-den-and-pool', at: [46, 12], look: [72, 14], pitch: -14, reads: 'at the play edge: the trunk, the roots and the limbs under the crown' },
-  { id: 'gt-far', kind: 'close', concept: '03-basin-from-above', at: [6, 10], look: [72, 14], pitch: -4, reads: 'far across the bench: the tree as the landmark over everything' },
+  { id: 'gt-east', kind: 'close', concept: '03-basin-from-above', at: [36, 4], look: [81, 14], pitch: -10, reads: 'from the bench\'s east side: the whole tree, its crown over the band' },
+  { id: 'gt-edge', kind: 'close', concept: '02-root-den-and-pool', at: [46, 12], look: [81, 14], pitch: -14, reads: 'at the play edge: the trunk, the roots and the limbs under the crown' },
+  { id: 'gt-far', kind: 'close', concept: '03-basin-from-above', at: [6, 10], look: [81, 14], pitch: -4, reads: 'far across the bench: the tree as the landmark over everything' },
 ] as const;
 
 /** the species whose gameplay cameras the round-2 sheet uses: small, medium and large */

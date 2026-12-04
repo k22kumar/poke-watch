@@ -49,8 +49,8 @@ const rows: string[] = [];
 for (const pose of POSES) {
   const cells: string[] = [];
   for (const species of Object.values(BENCH_SPECIES)) {
-    if (ref) cells.push(`<figure><img src="${await capture('before', ref, species, pose)}"><figcaption>before, ${species}</figcaption></figure>`);
-    cells.push(`<figure><img src="${await capture('gt', file, species, pose)}"><figcaption>round 2, ${species}</figcaption></figure>`);
+    if (ref) cells.push(`<figure><img src="${await capture('before', ref, species, pose)}"><figcaption>reference, ${species}</figcaption></figure>`);
+    cells.push(`<figure><img src="${await capture('gt', file, species, pose)}"><figcaption>this build, ${species}</figcaption></figure>`);
   }
   cells.push(`<figure><img src="${REF}/${CONCEPT[pose.concept]}"><figcaption>concept ${pose.concept}</figcaption></figure>`);
   rows.push(`<h2>${pose.id}: ${pose.reads}</h2><div class="row">${cells.join('')}</div>`);

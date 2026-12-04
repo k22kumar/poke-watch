@@ -964,32 +964,64 @@ its marks written before any of its frames.
 - **The great tree as a backdrop piece** until its roots and den exist on the shape system (EA2d) and the pool basin
   places it (EA2f): in reach it would need a collider the drawn trunk does not have (D33 answer 3).
 
-### The great tree, round 2 (GT)
+### The great tree (GT)
 
-The great tree redrawn by the same script toward concept 02, 03 and 07 (the sheet: docs/looksheet/2026-12-03-great-tree).
-The AI trial is parked (docs/environment-art/AI_TRIAL.md); the script stays this piece's method.
+The great tree redrawn by the same script in two rounds, toward the concept (02, 03, 07) and the owner's design
+reference (2026-12-03: a canopy 30–40 m high, the main crown at 15–20 m, buttresses rising 6–8 m up the trunk, three
+variation options). The sheet is docs/looksheet/2026-12-03-great-tree. The AI trial is parked
+(docs/environment-art/AI_TRIAL.md); the script stays this piece's method.
 
-- **The shape.** A trunk of lobed section whose six lobes run down into six roots; the roots leave the trunk at about
-  4.6 m, arch out over the ground and dive under it 9.0 to 10.2 m from the axis (`GT_ROOT_REACH`), mossy along their
-  backs. Five thick limbs climb, level and fork under leaf masses; fill masses between the limbs close the crown into a
-  tiered umbrella. Two new helpers: `sweep` (a tube whose cross-section is drawn per ring, its frame carried along the
-  path) and `mossy` (moss on the faces that face up, the limit moved by a slow field so the moss lies in patches).
-  14,842 triangles (budget 15,000).
-- **The sockets** are now where each root's axis meets the ground, the width the root's there.
-- **The placement.** (72, 14), scale 1.2: below any camera on the bench (its highest floor plus the camera's ceiling and
-  a metre) the tree stays past the play edge and the camera keep-out; only the crown, above 9 m, overhangs it. The band
-  beyond the edge keeps off the tree's foot: the planting's points kept clear now hold beyond the edge too
-  (`envplace.ts` `placeBeyond`), with the tree's point at 11 m (`GREAT_TREE_AT`). `tests/envplants.test.ts` asserts both.
-- **Measured** (the sheet's `perf.txt`, 1280 × 720): +0.09 ms GPU at the median of three paired runs; p95 at most
-  3.32 ms (budget 4.0); +17.5k triangles in the frame with the shadow pass.
+- **Three independent pieces.**
+  - The tree: three families, one per preset of the reference (`great-tree` balanced, `great-tree-wide`,
+    `great-tree-tall`; `GT_PRESETS` and `GT_SEEDS` in the script). One file would overflow 16-bit indices, and a map
+    fetches only the one it places.
+  - The knoll (`gt-knoll`, `KNOLL`) and the boulders (`gt-boulder`): families of their own.
+  - The bench places them as one group: `GREAT_TREE` in src/rules/envart.ts, its plan point, the tree's base height,
+    and each rock's offset, height, turn and scale. Nothing in the tree depends on the knoll. The knoll is temporary
+    context: the pool basin's terrain replaces it (owner, 2026-12-03).
+- **The tree's parts**, each a function with its own parameters:
+  - `gt_trunk`: a lobed, fluted, leaning column. It flares hard at the foot, swells at the crotch and rounds off into
+    the limbs. It is closed under the ground.
+  - `gt_root`: a buttress. Its ridge leaves the trunk 5.5–7.8 m up, falls steeply, then runs out low (`GT_RUN`, 1.5 m)
+    and sinks 12.5–14.5 m from the axis. Its section is a bell flaring to `GT_ROOT_DEPTH` (0.8 m) under the ground, so
+    a root always meets the ground and never arches. It throws two smaller roots off its sides.
+  - `gt_limb`: a tapering Catmull–Rom limb.
+  - `gt_mass`: a leaf mass, a dark coarse core under pentagon leaf plates that follow its surface.
+  - `gt_crown`: the limbs and three tiers of masses.
+- **New helpers:** `loft` (rings joined into faces wound outward, ends capped), `catmull`, and `mossy` (moss on faces
+  that face up, the limit moved by a slow field, so the moss lies in patches).
+- **The sockets** are where each buttress's ridge meets the ground: 13.5–14.5 m from the axis on the balanced tree. The
+  shape system's solid roots (EA2d) fit to them.
+- **Colours** from the design reference: `gt-bark`, `gt-leaf`, `gt-moss`. The knoll's `gt-turf` and `gt-soil` and the
+  rocks' `gt-rock` are the basin's ground, soil and stone.
+- **The bench's group** stands at (81, 14). Below any camera on the bench (its highest floor plus the camera's ceiling
+  and a metre), every piece stays past the play edge and the camera keep-out. Only ground at or under the edge's height
+  comes nearer, and only the crown, above 9 m, overhangs. The band beyond the edge keeps 24 m off the group: the
+  planting's points kept clear now hold beyond the edge too (`envplace.ts` `placeBeyond`).
+- **`tests/envplants.test.ts` asserts:**
+  - the keep-out, for the whole group;
+  - no gap under any root: every 1 m column through any preset under 4 m reaches under the ground;
+  - on the knoll: every root's bottom buried at least 0.2 m, every socket within 0.35 m of the knoll's surface, and the
+    tree's base on the knoll's top within 2 cm;
+  - every rock's foot under the knoll and most of it over it.
+- **Triangles:** 15,447, 18,399 and 12,587 (budget 20,000); knoll 1,512 (2,000); boulder 80 (120).
+- **Measured** (the sheet's `perf-1080p.txt`, 1920 × 1080): +0.05 ms GPU over round 1 and +0.02 ms over round 2 at the
+  median of three paired runs, with 338k triangles in the frame. The absolute limits (p95 4.0 ms; the vegetation's cost
+  +0.6 ms) failed for the unchanged round 1 as well on that loaded machine. They are not judged (F252).
 
 **Decided without asking (D10):**
-- **Moved 8 m east and drawn at 1.2.** The concept's roots sweep about twice the trunk's width; at (64, 14) they could
-  reach only 6.7 m before the keep-out. Alternatives: shorter roots on the camera's side (a lopsided tree), or the tree
-  at 1.0 (round 1's size: from far across the bench it stood level with the band's trees). The test pins the margin.
-- **The band's tall families kept off the tree's foot by the existing points kept clear**, not a new field: those
-  points sit inside the bench, the band outside it, so no other placement moves (one bamboo clump fewer, 3,578 placed).
-- **The root tips capped**: 9 triangles each, so they do not read as open tubes where no ground hides them (F249).
+- **The group at (81, 14), 9 m east of round 2's point.** At the old point, the knoll's shoulder would stand above the
+  bench's ground inside the keep-out. The alternative, a smaller knoll, would leave the roots' 14 m reach on its fall.
+  The test pins the margin.
+- **The band's tall families kept 24 m off the group** by the existing points kept clear: the same mechanism as round
+  2, with a radius equal to the knoll's level reach (one bamboo clump and the band's pieces in front of the knoll go).
+- **The knoll's top at 1.0 m over the bench**, lowered from a first try at 1.6 m. From the play edge, the higher crest
+  hid the roots from the gameplay cameras.
+- **The presets as separate files**, not variants in one file: one file would need 32-bit indices, and the bench
+  fetches only the one it places.
+- **The three presets' numbers** (heights 32, 28 and 38 m; crown radii 22, 26 and 17 m; crown bases 18, 16 and 22 m) are
+  picked inside the reference's ranges. The owner judges them on `presets.jpg`.
+- **The budget 20,000 for a great tree** (EA2c's was 15,000). Measured: +0.05 ms at 1080p against round 1.
 
 ## Dev parameters
 

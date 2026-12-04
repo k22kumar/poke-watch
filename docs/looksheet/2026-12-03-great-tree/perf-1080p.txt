@@ -1,0 +1,15 @@
+1 build-ref envplants=0 gpu p50 2.51 p95 3.22 tris 24845 calls 56 envTris 360 envBytes 7020
+1 build-ref plants gpu p50 2.94 p95 4.28 tris 329847 calls 198 envTris 213082 envBytes 763269
+1 build-r2 plants gpu p50 2.84 p95 3.88 tris 347327 calls 201 envTris 221816 envBytes 1126983
+1 build envplants=0 gpu p50 1.91 p95 2.45 tris 24845 calls 56 envTris 360 envBytes 7020
+1 build plants gpu p50 2.86 p95 3.7 tris 338139 calls 215 envTris 217929 envBytes 1222026
+2 build-ref envplants=0 gpu p50 1.91 p95 2.48 tris 24847 calls 56 envTris 360 envBytes 7020
+2 build-ref plants gpu p50 2.75 p95 3.35 tris 329859 calls 201 envTris 213082 envBytes 763269
+2 build-r2 plants gpu p50 2.78 p95 3.57 tris 347327 calls 201 envTris 221816 envBytes 1126983
+2 build envplants=0 gpu p50 2.03 p95 3.08 tris 24859 calls 59 envTris 360 envBytes 7020
+2 build plants gpu p50 2.8 p95 3.67 tris 338155 calls 215 envTris 217929 envBytes 1222026
+3 build-ref envplants=0 gpu p50 1.98 p95 3.12 tris 24841 calls 56 envTris 360 envBytes 7020
+3 build-ref plants gpu p50 2.78 p95 4.19 tris 329857 calls 201 envTris 213082 envBytes 763269
+3 build-r2 plants gpu p50 2.81 p95 4.22 tris 347325 calls 201 envTris 221816 envBytes 1126983
+3 build envplants=0 gpu p50 1.84 p95 2.4 tris 24843 calls 56 envTris 360 envBytes 7020
+3 build plants gpu p50 2.85 p95 4.31 tris 338147 calls 215 envTris 217929 envBytes 1222026
