@@ -964,6 +964,33 @@ its marks written before any of its frames.
 - **The great tree as a backdrop piece** until its roots and den exist on the shape system (EA2d) and the pool basin
   places it (EA2f): in reach it would need a collider the drawn trunk does not have (D33 answer 3).
 
+### The great tree, round 2 (GT)
+
+The great tree redrawn by the same script toward concept 02, 03 and 07 (the sheet: docs/looksheet/2026-12-03-great-tree).
+The AI trial is parked (docs/environment-art/AI_TRIAL.md); the script stays this piece's method.
+
+- **The shape.** A trunk of lobed section whose six lobes run down into six roots; the roots leave the trunk at about
+  4.6 m, arch out over the ground and dive under it 9.0 to 10.2 m from the axis (`GT_ROOT_REACH`), mossy along their
+  backs. Five thick limbs climb, level and fork under leaf masses; fill masses between the limbs close the crown into a
+  tiered umbrella. Two new helpers: `sweep` (a tube whose cross-section is drawn per ring, its frame carried along the
+  path) and `mossy` (moss on the faces that face up, the limit moved by a slow field so the moss lies in patches).
+  14,842 triangles (budget 15,000).
+- **The sockets** are now where each root's axis meets the ground, the width the root's there.
+- **The placement.** (72, 14), scale 1.2: below any camera on the bench (its highest floor plus the camera's ceiling and
+  a metre) the tree stays past the play edge and the camera keep-out; only the crown, above 9 m, overhangs it. The band
+  beyond the edge keeps off the tree's foot: the planting's points kept clear now hold beyond the edge too
+  (`envplace.ts` `placeBeyond`), with the tree's point at 11 m (`GREAT_TREE_AT`). `tests/envplants.test.ts` asserts both.
+- **Measured** (the sheet's `perf.txt`, 1280 × 720): +0.09 ms GPU at the median of three paired runs; p95 at most
+  3.32 ms (budget 4.0); +17.5k triangles in the frame with the shadow pass.
+
+**Decided without asking (D10):**
+- **Moved 8 m east and drawn at 1.2.** The concept's roots sweep about twice the trunk's width; at (64, 14) they could
+  reach only 6.7 m before the keep-out. Alternatives: shorter roots on the camera's side (a lopsided tree), or the tree
+  at 1.0 (round 1's size: from far across the bench it stood level with the band's trees). The test pins the margin.
+- **The band's tall families kept off the tree's foot by the existing points kept clear**, not a new field: those
+  points sit inside the bench, the band outside it, so no other placement moves (one bamboo clump fewer, 3,578 placed).
+- **The root tips capped**: 9 triangles each, so they do not read as open tubes where no ground hides them (F249).
+
 ## Dev parameters
 
 With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend), `profile=lowpoly`, `tod=<hour>`,

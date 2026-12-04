@@ -1,0 +1,6 @@
+1 build-ref gpu p50 2.08 p95 2.6 tris 329849 calls 201 envTris 213082 envBytes 763269
+1 build gpu p50 2.17 p95 2.61 tris 347325 calls 201 envTris 221816 envBytes 1126983
+2 build-ref gpu p50 2.11 p95 2.58 tris 329859 calls 201 envTris 213082 envBytes 763269
+2 build gpu p50 2.34 p95 3.32 tris 347329 calls 201 envTris 221816 envBytes 1126983
+3 build-ref gpu p50 2.16 p95 2.84 tris 329855 calls 201 envTris 213082 envBytes 763269
+3 build gpu p50 2.17 p95 2.6 tris 347327 calls 201 envTris 221816 envBytes 1126983

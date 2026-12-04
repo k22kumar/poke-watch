@@ -264,6 +264,9 @@ export const ENV_ON_BY_DEFAULT: ReadonlySet<string> = new Set(['artbench']);
 export interface PropPlacement { family: string; variant: number; at: [number, number]; yaw: number; scale: number; /** the height it stands at (m); absent: the top field's at its point (EA2c: beyond the play edge) */ y?: number; /** EA2c: the height to draw it at (m), which sets its scale from the variant's own height; absent: `scale` */ height?: number }
 /** the 1 m markers of the bench: a scale reference at each place the contact sheet reads (beside the path, at the bank, at
  *  the wall's foot), neighbours of different variants so the variants' differences show */
+/** the bench's great tree: its plan point (m), beyond the east edge (x 48) and the camera keep-out (9.3 m) by its roots'
+ *  reach (task GT; the planting keeps the band's tall families off its foot) */
+export const GREAT_TREE_AT: [number, number] = [72, 14];
 export const ENV_PROPS: Record<string, PropPlacement[]> = {
   artbench: [
     { family: 'bench-marker', variant: 0, at: [5.6, 12.4], yaw: 0.4, scale: 1 },
@@ -273,8 +276,9 @@ export const ENV_PROPS: Record<string, PropPlacement[]> = {
     { family: 'bench-marker', variant: 1, at: [-21.0, -4.9], yaw: 3.3, scale: 1.4 },
     { family: 'bench-marker', variant: 2, at: [-4.2, 17.5], yaw: 5.2, scale: 1 },
     // EA2c: the great tree's trunk and canopy beyond the east edge, past the camera keep-out, seen over the pond (concept
-    // 04 and 02); its roots and den come on the shape system's parts (EA2d), its place in play with the pool basin (EA2f)
-    { family: 'great-tree', variant: 0, at: [64, 14], y: 0, yaw: 2.4, scale: 1 },
+    // 04 and 02); its roots and den come on the shape system's parts (EA2d), its place in play with the pool basin (EA2f).
+    // Round 2 (GT): 8 m farther east, so its roots' 10 m sweep stays past the keep-out (tests/envplants.test.ts)
+    { family: 'great-tree', variant: 0, at: GREAT_TREE_AT, y: 0, yaw: 2.4, scale: 1.2 },
   ],
 };
 
@@ -291,13 +295,13 @@ export interface PlantRule {
   clump?: number; clumpCut?: number;
 }
 /** a map's planting: a seed, the rules, the drop rule's reach (G1c's 5 m), the height beyond the play edge, and points kept
- *  clear [x, z, radius] (the spawn, the targets, the stations) */
+ *  clear [x, z, radius] (the spawn, the targets, the stations; beyond the edge, the great tree's foot) */
 export interface Planting { seed: number; rules: PlantRule[]; dropReach: number; beyondY: number; keepClear: [number, number, number][] }
 const LOW = { minHeight: 0.05, pathClear: 0.25 };
 export const ENV_PLANTING: Record<string, Planting> = {
   artbench: {
     seed: 7, dropReach: 5, beyondY: 0,
-    keepClear: [[0, 12, 1.6], [0, -6, 1.2], [8, -2, 1.2], [-6, -12, 1.2], [-14, 2, 1.2], [-26, -14, 1.2]],
+    keepClear: [[0, 12, 1.6], [0, -6, 1.2], [8, -2, 1.2], [-6, -12, 1.2], [-14, 2, 1.2], [-26, -14, 1.2], [GREAT_TREE_AT[0], GREAT_TREE_AT[1], 11]],
     rules: [
       // in reach: under the decoration limit, gathered where two things meet
       { id: 'foot-clumps', family: 'leaf-clump', variants: 4, where: 'wall-foot', reach: [0.1, 1.0], spacing: 0.35, density: 0.85, height: [0.14, 0.23], ...LOW },

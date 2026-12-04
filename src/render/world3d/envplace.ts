@@ -114,6 +114,8 @@ function placeBeyond(I: PlaceInput, R: PlantRule, salt: number, out: Placed[]) {
       const x = (i + hash(i, j, salt + 1)) * s, z = (j + hash(i, j, salt + 2)) * s;
       const d = Math.max(x0 - x, x - x1, z0 - z, z - z1);
       if (d < inner || d > outer) continue;
+      // the points kept clear hold beyond the edge too: the great tree's foot (its roots sweep 10 m out)
+      if (I.planting.keepClear.some(([kx, kz, kr]) => Math.hypot(x - kx, z - kz) < kr)) continue;
       if (R.clump && vnoise(x, z, R.clump, salt + 3) < (R.clumpCut ?? 0.5)) continue;
       const h = R.height[0] + (R.height[1] - R.height[0]) * hash(i, j, salt + 4);
       const variant = Math.floor(hash(i, j, salt + 5) * R.variants);
