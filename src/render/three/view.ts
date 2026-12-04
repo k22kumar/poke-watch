@@ -16,7 +16,7 @@ import { dirIndex, frameAt, type AnimState, type CreatureArt } from '../../asset
 import type { SimContext } from '../../sim/types';
 import { isProfileId, type ProfileId } from '../../rules/styles/profiles';
 import { PASS_NEEDS } from '../../rules/styles/passes';
-import { resolve, type ResolvedStyle } from '../../rules/styles/resolve';
+import { resolve, type ResolvedStyle, type RoleMaterial } from '../../rules/styles/resolve';
 import { hourFromParam } from '../../rules/styles/timeofday';
 import type { CreateThreeView, ThreeCamera, ThreeFrame, ThreeReport, ThreeSheet, ThreeView } from '../threehost';
 import { devLayer } from '../world3d/devlayer';
@@ -28,7 +28,7 @@ import type { TopField } from '../world3d/topfield';
 import { ActorLamps } from '../world3d/bake';
 import { createBackend, backendPick } from './backend';
 import { CardBatch, CardLightUniforms, CreatureUniforms, creatureMaterial, litCreatureMaterial } from './billboard';
-import { ACTOR_LIGHT, actorLightOf, shadeTint, sunRight } from '../../rules/actorlight';
+import { ACTOR_LIGHT, actorLightOf, cardSunTint, shadeTint, sunRight } from '../../rules/actorlight';
 import { contactMaterial, contactQuads } from './actorlight';
 import { blobsFiltered, contactList } from '../world3d/actorlists';
 import { Grade, SilhouetteTones, bayer4, buildPipeline, type FogCurve, type Pipeline } from './passes';
@@ -37,7 +37,8 @@ import { LensDissolve, WorldLight, liquidMaterial, worldMaterial, type EnvFieldT
 import type { EnvField } from '../world3d/envfield';
 import { noiseTile } from '../world3d/envbake';
 import type { MapTime } from '../../rules/styles/timeofday';
-import { ENV_PROPS, envArtOf, type EnvArtLayer } from '../../rules/envart';
+import { ENV_LIGHTS, ENV_PIECE_FAMILY, ENV_PLANTING, ENV_PROPS, ENV_SLOTS, VEG_FAMILIES, envArtOf, type EnvArtLayer, type EnvLight, type PropPlacement } from '../../rules/envart';
+import { placeVegetation, pieceHash, type Placed } from '../world3d/envplace';
 import { buildProps, type PropStats } from './envassets';
 import { LENS_PASSES as LENS_ROLES } from '../../rules/lenspasses';
 import { EffectUniforms, atlasTexture, decalMaterial, decalQuads, fxMaterial, fxQuads, glowMaterial, glowQuads, ribbonMaterial, ribbonQuads, type Quads } from './effects';
@@ -118,16 +119,18 @@ export const createThreeView: CreateThreeView = async (host) => {
   let fogScale = 1;
   /** EA2b-R: the map's time with the page's light override (envart's `light`), read by the map load and setHour; and
    *  whether the cards take the key light's brightness without its colour (`envcard=neutral`) */
-  let mapTime: MapTime | null = null, cardNeutral = false;
+  let mapTime: MapTime | null = null, cardLight: Pick<EnvLight, 'cardColour' | 'cardSun'> = ENV_LIGHTS.today;
   /** EA2b-R: the ground field's textures of the current world (disposed with it) */
   let envTex: DataTexture[] = [];
   const apply = (L: LightUniforms) => {
     applied = L;
     W.apply(L); G.apply(L); CU.uLamp.value = L.lamp;
     sun.color.setRGB(L.sun[0], L.sun[1], L.sun[2]); sun.intensity = 1; sunDir = L.sunDir;
-    const sl = 0.2126 * L.sun[0] + 0.7152 * L.sun[1] + 0.0722 * L.sun[2];
     CL.tint.set(...shadeTint(L.ambOpen, AL.ambient));
-    if (cardNeutral) CL.sunCol.set(sl, sl, sl); else CL.sunCol.set(L.sun[0], L.sun[1], L.sun[2]);
+    // the sun's colour only feeds the card's sun visibility (a luminance ratio); the card's colour in sun is the sun tint's
+    CL.sunCol.set(L.sun[0], L.sun[1], L.sun[2]);
+    // EA2c (D35): the card in sun, by the environment's colour influence and the sun gain; (1, 1, 1) without the base
+    CL.sunTint.set(...cardSunTint(L.sun, cardLight.cardColour, cardLight.cardSun));
     CL.sunDir.set(L.sunDir[0], L.sunDir[1], L.sunDir[2]).normalize(); CL.sunRight.set(...sunRight(L.sunDir));
     (uFog.value as Color).setRGB(...L.fogColour); uFogNear.value = L.fogNear * fogScale; uFogFar.value = L.fogFar * fogScale; uFogK.value = L.fogAmount;
     (uHor.value as Color).setRGB(...L.skyHor); (uZen.value as Color).setRGB(...L.skyZen);
@@ -140,6 +143,8 @@ export const createThreeView: CreateThreeView = async (host) => {
   let worldMeshes: Mesh[] = [];
   /** EA2b: the placed props' cost (null when the map has none), and the build the async load belongs to */
   let envProps: PropStats | null = null, worldSerial = 0;
+  /** EA2c: the planting rules' placements of the current world (the report counts them by rule) */
+  let plants: Placed[] = [];
   /** the builders' triangle counts for the last world build (G1b; the report) */
   let builders: GeoSink | null = null, worldSource = '';
   const mats: NodeMaterial[] = [];
@@ -158,7 +163,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     // EA2b: the environment base (docs/RENDER3D.md "Environment art (EA2b)"): only with ?envart=1, or on the art bench
     const E: EnvArtLayer | null = envArtOf(P0, ctx.rules.world.map, w.artKey);
     fogScale = E?.atmosphere.fogScale ?? 1;
-    cardNeutral = !!E?.light.cardNeutral;
+    cardLight = E?.light ?? ENV_LIGHTS.today;
     // EA2b-R: the ground field's textures, made once the world is built (below); every role reads them
     let fieldTex: EnvFieldTextures | null = null;
     const envFor = (role: string): EnvMaterial | undefined => (E ? {
@@ -169,13 +174,24 @@ export const createThreeView: CreateThreeView = async (host) => {
     // G1b: a generated map is drawn through its presentation record (the builders' skins, dressing, tall grass and the
     // station plates), front faces only (F148); an adapter map as its chunks, both sides, until X1b
     const P = w.presentation, gen = !!P;
+    // EA2c: the pieces an environment family draws in place of their builder (their chunk triangles still go: the skins
+    // list stays whole for `unskinned`)
+    const pieceArt = E?.plants ? ENV_PIECE_FAMILY[ctx.rules.world.map] : undefined;
+    // EA2c: a map whose vegetation the planting rules draw drops the generator's dressing and backdrop (the plain tufts and
+    // the blocky backdrop trees), so the two do not stand on each other
+    const plantsReplace = !!E?.plants && !!ENV_PLANTING[ctx.rules.world.map];
+    const drawnPresentation = (Q: NonNullable<typeof P>): NonNullable<typeof P> => ({
+      ...Q,
+      skins: pieceArt ? Q.skins.filter((k) => !(k.archetype && pieceArt[k.archetype])) : Q.skins,
+      ...(plantsReplace ? { dressing: { ...Q.dressing, instances: [], backdrop: [] } } : {}),
+    });
     worldSource = w.model.meta.source;
     builders = new GeoSink();
     const GS = builders;
     built = buildWorld(w.model, {
       normalMode: (r) => S.roles[r].normal, creaseAngle: S.creaseAngle, lamps: P0.get('lamps') === '0' ? [] : w.lamps,
       ...(E ? { env: { terms: E.terms, paths: E.paths } } : {}),
-      ...(P ? { skins: P.skins, parts: (f: TopField) => presentationParts(w.model, P, S.shape, f, GS, S.topTreatment) } : {}),
+      ...(P ? { skins: P.skins, parts: (f: TopField) => presentationParts(w.model, drawnPresentation(P), S.shape, f, GS, S.topTreatment) } : {}),
     });
     if (built.envField) { fieldTex = fieldTextures(built.envField); envTex.push(fieldTex.tex as DataTexture, fieldTex.height as DataTexture); }
     const byRole = new Map<string, NodeMaterial>();
@@ -219,10 +235,40 @@ export const createThreeView: CreateThreeView = async (host) => {
     CU.light.set(...S.actor);
     // EA2b: the map's placed assets, fetched after the world draws (a map with none fetches nothing)
     envProps = null;
-    const serial = ++worldSerial, places = E ? ENV_PROPS[ctx.rules.world.map] : undefined;
-    if (E && places?.length) {
+    const mapId = ctx.rules.world.map, serial = ++worldSerial, places: PropPlacement[] = E ? (ENV_PROPS[mapId] ?? []).filter((q) => E.plants || !VEG_FAMILIES[q.family]) : [];
+    // EA2c: the pieces drawn by a family (fitted to their proxy), then the planting rules (where two things meet)
+    if (E && P && pieceArt) {
+      for (const k of P.skins) {
+        const family = k.archetype ? pieceArt[k.archetype] : undefined;
+        if (!family || !k.piece) continue;
+        const h = pieceHash(k.piece), n = VEG_FAMILIES[family]?.seeds.length ?? 1;
+        places.push({ family, variant: Math.floor(h * n) % n, at: [(k.min[0] + k.max[0]) / 2, (k.min[2] + k.max[2]) / 2], y: k.min[1], yaw: (k.turn ?? 0) * Math.PI / 2 + h * 6.283185307179586, scale: 1 });
+      }
+    }
+    const planting = E?.plants ? ENV_PLANTING[mapId] : undefined;
+    if (E && planting && built.envField && w.limits) {
+      plants = placeVegetation({ model: w.model, field: built.envField, planting, limit: w.limits.dressing, keepOut: w.limits.keepOut });
+      places.push(...plants);
+    } else plants = [];
+    if (E && places.length) {
       const pm = worldMaterial(S.roles.cover, S.paint, W, normalsNeeded, LD, true, envFor('cover')); mats.push(pm);
-      buildProps(places, built.field, pm).then((r) => {
+      // EA2c: a plant part's material by its colour slot (src/rules/envart.ts ENV_SLOTS): its role's shading, its own
+      // colour, the painted shade and the leaf wrap; no strata (a plant is not a layered face); both sides
+      const slotMats = new Map<string, NodeMaterial>(), roles = S.roles as Record<string, RoleMaterial>;
+      const vegPaint = { ...S.paint, strata: 0 };
+      const material = (family: string, slot: string): NodeMaterial => {
+        const st = ENV_SLOTS[slot];
+        if (family === 'bench-marker' || !st) return pm;
+        let m = slotMats.get(slot);
+        if (!m) {
+          const role = roles[st.role] ?? S.roles.foliage, env = envFor(st.role)!;
+          const vegEnv: EnvMaterial = { terms: env.terms, ...(st.field && env.field ? { field: env.field, noise: env.noise, ground: false } : {}), veg: { shade: st.shade, wrap: st.wrap } };
+          m = worldMaterial({ ...role, base: st.colour ?? role.base }, vegPaint, W, normalsNeeded, LD, false, vegEnv);
+          slotMats.set(slot, m); mats.push(m);
+        }
+        return m;
+      };
+      buildProps(places, built.field, material, (family) => VEG_FAMILIES[family]?.castShadow !== false).then((r) => {
         if (serial !== worldSerial) return;
         for (const m of r.meshes) { scene.add(m); worldMeshes.push(m); }
         envProps = r.stats;
@@ -483,7 +529,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       strokes: built.chunks.filter((c) => c.variant === 'stroke').reduce((n, c) => n + c.indices.length / 3, 0),
       muted: built.chunks.filter((c) => c.variant === 'muted').reduce((n, c) => n + c.indices.length / 3, 0),
     } : { source: worldSource, front: false },
-    ...(envProps ? { envProps } : {}),
+    ...(envProps ? { envProps, envPlants: plants.reduce((a, q) => { a[q.rule] = (a[q.rule] ?? 0) + 1; return a; }, {} as Record<string, number>) } : {}),
     boot: Object.fromEntries(Object.entries(T).map(([k, v]) => [k, Math.round(v)])),
   });
 

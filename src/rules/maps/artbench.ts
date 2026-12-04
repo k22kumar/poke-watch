@@ -10,6 +10,7 @@
 //   a pond with banks  the bank soil's blend at the water's edge, the foam-free shore
 //   a terrace and wall the foot of a wall: contact occlusion and moss; stairs up it
 //   four rocks         contact occlusion at the foot of a free-standing mass
+//   trees and stumps   EA2c: the vegetation on gameplay pieces, canopies shading the meadow; plants at every foot
 import type { AuthoredMap, IRMarker, IRPiece, IRStation, Lat } from '../../world/ir';
 
 const c = (m: number): Lat => Math.round(m * 20);
@@ -26,6 +27,12 @@ const PHYSICAL: AuthoredMap['physical'] = {
 };
 
 const ROCKS: IRPiece[] = [[-8, 6], [9, -9], [-12, -2], [22, -4]].map(([x, z], i) => ({ id: `rock-${i + 1}`, archetype: 'rock', space: 'field', at: pt(x, z), turn: 0 }));
+/** EA2c: trees and stumps, gameplay pieces on their archetypes' proxies (a tree's trunk is solid to 3.70 m, its canopy
+ *  above reach; a stump is a walked step), drawn by the vegetation families (src/rules/envart.ts ENV_PIECE_FAMILY). Placed
+ *  clear of the paths, the pond, the terrace, the rocks and the targets, so canopies shade the meadow and pond poses
+ *  (docs/ROADMAP.md F162: the concept's foreground shade) */
+const TREES: IRPiece[] = [[4, 3], [-12, 12], [14, 4], [34, 26], [-36, 4], [-4, -22], [26, -16]].map(([x, z], i) => ({ id: `tree-${i + 1}`, archetype: 'tree', space: 'field', at: pt(x, z), turn: 0 }));
+const STUMPS: IRPiece[] = [[-9, 16], [18, -2]].map(([x, z], i) => ({ id: `stump-${i + 1}`, archetype: 'stump', space: 'field', at: pt(x, z), turn: 0 }));
 const TARGETS: IRMarker[] = [[0, -6], [8, -2], [-6, -12], [-14, 2]].map(([x, z], i) => ({ kind: 'anchor', space: 'field', at: pt(x, z), name: `target-${i + 1}` }));
 const STATIONS: IRStation[] = [
   { id: 'spawn', rule: 'the match starts here', space: 'field', at: pt(0, 12), reach: ['narrow', 'large', 'xl'] },
@@ -50,7 +57,7 @@ export const ART_BENCH: AuthoredMap = {
       { id: 'terrace-stairs', kind: 'stairs', a: 'field', b: 'terrace', rect: { x0: c(-28), z0: c(-6), x1: c(-26), z1: c(-2) }, rise: 'n', from: 0, to: c(2), surface: 'rock' },
     ],
     blocks: [],
-    pieces: ROCKS,
+    pieces: [...ROCKS, ...TREES, ...STUMPS],
     volumes: [],
     terrain: [],
     stations: STATIONS,
@@ -80,6 +87,12 @@ export const BENCH_POSES_R2 = [
   { id: 'c-bank', kind: 'close', concept: '04-pool-and-waterfall', at: [11, 17.5], look: [16.3, 15], pitch: 12, reads: 'the bank from near: grass, exposed soil, wet soil, water' },
   { id: 'h-path-west', kind: 'holdout', concept: '09-central-clearing', at: [4, -2], look: [-6, 3], pitch: 8, reads: 'held out: the second path, a rock\'s foot and its shadow' },
   { id: 'h-pond-east', kind: 'holdout', concept: '04-pool-and-waterfall', at: [36, 4], look: [24, 14], pitch: 6, reads: 'held out: the pond\'s east and north banks' },
+] as const;
+
+/** The trees-and-plants sheet's new poses (task EA2c; docs/looksheet/2026-12-03-plants), fixed before any frame */
+export const BENCH_POSES_EA2C = [
+  { id: 'c-tree', kind: 'close', concept: '05-central-clearing', at: [9, 12], look: [14, 4], pitch: -6, reads: 'open ground under a crown: its shade, the trunk\'s foot, the plants round it' },
+  { id: 'e-edge', kind: 'close', concept: '03-basin-from-above', at: [40, 14], look: [64, 14], pitch: -8, reads: 'beyond the play edge: the tall families and the great tree' },
 ] as const;
 
 /** the species whose gameplay cameras the round-2 sheet uses: small, medium and large */

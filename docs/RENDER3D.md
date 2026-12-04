@@ -906,6 +906,64 @@ marks, set against the concept pictures' measured values before any frame.
 - **The concept light is the bench's default only.** Any other map with the base asked for (`?envart=1`) takes today's
   light unless `envlight` asks, so the range keeps its light (D33 answer 1; `tests/envart.test.ts`).
 
+## Environment art (EA2c)
+
+Trees, plants and the great tree (docs/POOL_BASIN.md M4; D35), and the Pokémon's light in sun. Presentation only, on the
+art bench and behind `?envart=1`; the range's frames are unchanged (the sheet's mark 0). Data: `src/rules/envart.ts`
+(`VEG_FAMILIES`, `ENV_SLOTS`, `ENV_PLANTING`, `ENV_PIECE_FAMILY`, `ENV_LIGHTS`); the sheet: docs/looksheet/2026-12-03-plants,
+its marks written before any of its frames.
+
+- **The families.** One Blender script, `tools/blender/ea2c_vegetation.py` (Blender 5.3.0, pinned; seeded; the same
+  seeds give the same bytes), writes 14 families, one file each: broadleaf trees (6 variants), the berry tree, berry and
+  broad-leaf bushes, bamboo (3 each), tufts, broad-leaf clumps, ferns, daisies, foxgloves, reeds (4 each), stumps, logs
+  (2 each) and the great tree's trunk and canopy (1). The geometry is plain Python (faceted, flat faces: crowns are
+  clusters of jittered icospheres whose facets read as large leaves, on the shell of an ellipsoid round the crown's
+  centre); Blender gives the ray tree for the occlusion bake. Every variant is inside its family's triangle budget
+  (`tests/envplants.test.ts`); the files are 715 KB in all, fetched only by a map that places them.
+- **The file, EAM2** (`src/render/world3d/eam.ts`): EAM1 plus a painted shade per vertex (a colour multiplier 0.5 to 1.5:
+  lighter outer leaves, darker inner ones) and per variant its parts, each drawn in one colour slot. EAM1 still reads.
+- **The colour slots** (`ENV_SLOTS`): a role to shade as (its ramp, shadow tint and ink), a colour of its own, the shade's
+  strength, the leaf wrap (light round a crown's far side) and whether the slot reads the ground field (moss and damp at
+  a trunk's foot). The colours are provisional, picked from concept 02 by eye (D10). The world material builds the two new
+  terms only when a slot asks (`worldmat.ts` `VegMaterial`); every plant part dissolves near the lens as props do.
+- **The fits.** A tree on the bench is a gameplay piece of the `tree` archetype (its trunk solid to 3.70 m in a 0.80 m
+  box); the drawn trunk is a 7-sided column of circumradius 0.45 m (inside the box and its 0.10 m tolerance above the
+  flare), the flare under the decoration limit, no leaf under 3.75 m. A stump is the `stump` archetype: a flat endgrain
+  top at 0.45 m. The pieces keep their proxies; the family draws them in place of the builder (`ENV_PIECE_FAMILY`).
+- **The placement** (`src/render/world3d/envplace.ts`, pure, at load, from the ground field): low plants gather where two
+  things meet (a steep face's foot: walls, rocks, trunks, stumps; a path's edge; a bank) and in sparse clumps of a slow
+  noise on open ground. Everything in reach is at most the decoration limit (0.231 m) tall, less the drop beside it (G1c's
+  eased rule). The tall families stand only beyond the play edge, past the camera keep-out (9.30 m). A planted map drops
+  the generator's dressing and backdrop (the plain tufts, the blocky backdrop trees). The decoration limit and the
+  keep-out come to the scene through the host (`ThreeWorld.limits`), so the side file does not bundle the rules.
+- **The great tree** stands beyond the east edge, seen over the pond. Its trunk ends in six buttresses with mossy tops;
+  their feet are recorded in the file's header (`sockets`: position, direction, width) for the roots EA2d draws on the
+  shape system's parts.
+- **The cards' light in sun (D35 item 1).** Before EA2c the card in sun took the binding's actor light alone, whatever the
+  key light's colour, so EA2b-R's `envcard=neutral` and `world` drew the same card (F242). Now a sun tint
+  (`rules/actorlight.ts cardSunTint`) multiplies it: the gain in sun (`cardSun`) times the key light's colour at luminance
+  1, mixed from white by the environment's colour influence (`cardColour`, 0 to 1). Without the base it is exactly
+  (1, 1, 1). The concept light ships neutral (influence 0) and 1.1 brighter in sun; the shade is EA2a's.
+- **Measured** (docs/looksheet/2026-12-03-plants): the bench with S2's crowd, WebGL 2, 1920 × 1080, three paired runs:
+  GPU p95 3.03 to 3.05 ms (budget 4.0); the vegetation's cost +0.49 to +0.63 ms at the median (+0.64 to +0.79 before the
+  four low families stopped casting shadows: `castShadow` in `VEG_FAMILIES`); 3,579 instances, 213k triangles drawn
+  once, 330k with the shadow pass (25k without the vegetation), 201 draw calls (59). Placement and the field together
+  stay inside the load's 1.0 s. No distance culling yet (F248).
+
+**Decided without asking (D10):**
+- **The sun gain 1.1.** The camouflage lint passes in sun at every gain from 1.0 to 1.4 under the concept light; sprite
+  pixels newly clipped to white are 0.8 % of the roster's at 1.1 and 2.6 % from 1.15 (Metapod 11.8 %). A dev parameter
+  (`envcardsun`); the sheet shows 1.0, 1.1 and 1.3.
+- **Our own geometry in Python, Blender for the bake and the pin**, not Blender's modifiers: the faceted shapes need
+  control per facet, and plain Python streams are deterministic across runs (checked: a second bake is byte-identical).
+- **EAM2, not glTF**: the same reasons as EAM1 (size, a 1 KB loader); the parts and the shade fit in its header and one
+  byte a vertex.
+- **The tall families beyond the keep-out.** Today's restrictions stand until the shape system's steps land (D32): a plant
+  taller than the decoration limit in reach would hide a body the game does not hide (Q15.8), and tall grass hiding is
+  N6's. So the bench's foxgloves, reeds, bushes and bamboo are a far fringe (F244).
+- **The great tree as a backdrop piece** until its roots and den exist on the shape system (EA2d) and the pool basin
+  places it (EA2f): in reach it would need a collider the drawn trunk does not have (D33 answer 3).
+
 ## Dev parameters
 
 With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend), `profile=lowpoly`, `tod=<hour>`,
@@ -925,7 +983,7 @@ Pokémon in the world's light (EA2a; `shade` is the default since EA2a-P): `acto
 and `alshade`, `alambient`, `alcontact`, `alcast`, `alsoft`, `alcsize`, `alblob=keep|outside`, which move one value of
 the picked preset or of the default ("Pokémon in the world's light" above).
 The environment base (EA2b): `envart=0|1` (on by default on `?mesh=artbench`), `envao`, `envaodirect`, `envreach`, `envlit`,
-`envvar`, `envhue`, `envblend`, `envedge`, `envfog`, `envhour` ("Environment art (EA2b)" above). Round 2 (EA2b-R): `envround=1|2`, `envlight=today|concept`, `envfield`, `envpath`, `envwidth`, `envpathedge`, `envgrass`, `envcontact`, `envwallmoss`, `envdamp`, `envbank`, `envsunh`, `envsunturn`, `envsunk`, `envamb`, `envsun=rrggbb`, `envshade=rrggbb`, `envcard=neutral|world` ("Environment art (EA2b-R)" above).
+`envvar`, `envhue`, `envblend`, `envedge`, `envfog`, `envhour` ("Environment art (EA2b)" above). Round 2 (EA2b-R): `envround=1|2`, `envlight=today|concept`, `envfield`, `envpath`, `envwidth`, `envpathedge`, `envgrass`, `envcontact`, `envwallmoss`, `envdamp`, `envbank`, `envsunh`, `envsunturn`, `envsunk`, `envamb`, `envsun=rrggbb`, `envshade=rrggbb`, `envcard=neutral|world` ("Environment art (EA2b-R)" above). EA2c: `envplants=0` (no vegetation), `envcardk=<0..1>` (the cards' colour influence), `envcardsun=<gain>` ("Environment art (EA2c)" above).
 `window.pokewatchThree` has `report()` (its `mesh` field: the map's source, the builders' triangles, the layers), `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.
 
 ## Measuring

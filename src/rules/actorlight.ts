@@ -97,10 +97,21 @@ export function shadeTint(ambOpen: ArrayLike<number>, ambient: number): V3 {
   return [0, 1, 2].map((c) => 1 + ((y > 0 ? a[c] / y : 1) - 1) * ambient) as V3;
 }
 
-/** the card's light multiplier at sun visibility `vis` (1 in sun, 0 in full shadow), over the actor light: exactly 1
- *  in sun; `(1 − shade) × tint` in full shadow. The shader (render/three/billboard.ts) computes the same */
-export function cardLight(A: Pick<ActorLight, 'shade'>, tint: V3, vis: number): V3 {
-  return [0, 1, 2].map((c) => vis + (1 - vis) * (1 - A.shade) * tint[c]) as V3;
+/** the card's light multiplier at sun visibility `vis` (1 in sun, 0 in full shadow), over the actor light: `sun` in sun
+ *  (exactly 1 unless the environment base asks, EA2c: cardSunTint); `(1 − shade) × tint` in full shadow. The shader
+ *  (render/three/billboard.ts) computes the same */
+export function cardLight(A: Pick<ActorLight, 'shade'>, tint: V3, vis: number, sun: V3 = [1, 1, 1]): V3 {
+  return [0, 1, 2].map((c) => vis * sun[c] + (1 - vis) * (1 - A.shade) * tint[c]) as V3;
+}
+
+/** EA2c (D35 item 1): the card's light in sun over the actor light, from the environment base's light: the sun gain
+ *  (`gain`, 1 is the card before EA2c; more is brighter in sun) times the key light's colour at luminance 1 mixed from
+ *  white by the environment's influence (`influence`, 0: the key light's brightness only, the Pokémon's own colours; 1:
+ *  the key light's full colour). `sunColour` is the key light's colour (any luminance) */
+export function cardSunTint(sunColour: readonly number[], influence: number, gain: number): V3 {
+  const y = 0.2126 * sunColour[0] + 0.7152 * sunColour[1] + 0.0722 * sunColour[2];
+  const k = Math.min(1, Math.max(0, influence));
+  return [0, 1, 2].map((c) => gain * (1 + ((y > 0 ? sunColour[c] / y : 1) - 1) * k)) as V3;
 }
 
 /** the sun's horizontal right-hand axis for a card that faces the sun (any axis under a sun straight overhead) */

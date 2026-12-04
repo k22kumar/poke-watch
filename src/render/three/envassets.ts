@@ -6,7 +6,7 @@
 import { BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Quaternion, Vector3, type Mesh } from 'three/webgpu';
 import type { PropPlacement } from '../../rules/envart';
 import type { NodeMaterial } from 'three/webgpu';
-import { parseEam, variantOf, type EamFile } from '../world3d/eam';
+import { parseEam, partsOf, variantBounds, variantOf, type EamFile } from '../world3d/eam';
 import type { TopField } from '../world3d/topfield';
 
 /** family id → the file's path relative to the page; defined by the side file's build (scripts/build.mjs) */
@@ -27,44 +27,54 @@ export function loadFamily(family: string): Promise<EamFile> {
   return p;
 }
 
-/** a geometry of one variant, with the attributes the world material reads (open sky, no lamp, the baked occlusion) */
-function geometryOf(f: EamFile, k: number): BufferGeometry {
-  const v = variantOf(f, k), n = v.positions.length / 3, g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(Float32Array.from(v.positions), 3));
-  g.setAttribute('normal', new BufferAttribute(Float32Array.from(v.normals), 3));
-  g.setAttribute('aSky', new BufferAttribute(new Float32Array(n).fill(1), 1));
-  g.setAttribute('aLamp', new BufferAttribute(new Float32Array(n * 3), 3));
-  g.setAttribute('aFacet', new BufferAttribute(new Float32Array(n), 1));
-  g.setAttribute('aDepth', new BufferAttribute(new Float32Array(n), 1));
-  g.setAttribute('aAO', new BufferAttribute(Float32Array.from(v.ao), 1));
-  g.setIndex(new BufferAttribute(Uint16Array.from(v.indices), 1));
-  g.computeBoundingSphere();
-  return g;
+/** the geometries of one variant, one per part (sharing the vertex attributes), with the attributes the world material
+ *  reads (open sky, no lamp, the baked occlusion, EA2c's painted shade) */
+function geometriesOf(f: EamFile, k: number, fallback: string): { slot: string; geo: BufferGeometry }[] {
+  const v = variantOf(f, k), n = v.positions.length / 3;
+  const attrs: Record<string, BufferAttribute> = {
+    position: new BufferAttribute(Float32Array.from(v.positions), 3), normal: new BufferAttribute(Float32Array.from(v.normals), 3),
+    aSky: new BufferAttribute(new Float32Array(n).fill(1), 1), aLamp: new BufferAttribute(new Float32Array(n * 3), 3),
+    aFacet: new BufferAttribute(new Float32Array(n), 1), aDepth: new BufferAttribute(new Float32Array(n), 1),
+    aAO: new BufferAttribute(Float32Array.from(v.ao), 1), aShade: new BufferAttribute(Float32Array.from(v.shade), 1),
+  };
+  return partsOf(f, k, fallback).map((p) => {
+    const g = new BufferGeometry();
+    for (const [name, a] of Object.entries(attrs)) g.setAttribute(name, a);
+    g.setIndex(new BufferAttribute(Uint16Array.from(v.indices.subarray(p.ifirst, p.ifirst + p.icount)), 1));
+    g.computeBoundingSphere();
+    return { slot: p.slot, geo: g };
+  });
 }
 
-export interface PropStats { placed: number; triangles: number; draws: number; bytes: number }
+export interface PropStats { placed: number; triangles: number; draws: number; bytes: number; families: number }
 
-/** the meshes of a map's props, one instanced mesh per (family, variant), standing on the top field. `material` is the
- *  prop role's world material. Returns the meshes and what they cost */
-export async function buildProps(places: readonly PropPlacement[], field: TopField, material: NodeMaterial): Promise<{ meshes: Mesh[]; stats: PropStats }> {
-  const meshes: Mesh[] = [], stats: PropStats = { placed: 0, triangles: 0, draws: 0, bytes: 0 };
-  const groups = new Map<string, PropPlacement[]>();
+/** the meshes of a map's props, one instanced mesh per (family, variant, part), standing on the top field (or at the
+ *  placement's own height, `y`). `material(family, slot)` gives a part's world material: the bench marker's is the
+ *  `cover` role's, a plant part's its colour slot's (EA2c). Returns the meshes and what they cost */
+export async function buildProps(places: readonly PropPlacement[], field: TopField, material: (family: string, slot: string) => NodeMaterial, casts: (family: string) => boolean = () => true): Promise<{ meshes: Mesh[]; stats: PropStats }> {
+  const meshes: Mesh[] = [], stats: PropStats = { placed: 0, triangles: 0, draws: 0, bytes: 0, families: 0 };
+  const groups = new Map<string, PropPlacement[]>(), files = new Set<string>();
   for (const p of places) { const k = `${p.family}|${p.variant}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(p); }
   const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), s = new Vector3(), t = new Vector3();
   for (const [key, list] of groups) {
     const [family, variant] = key.split('|');
-    const f = await loadFamily(family), geo = geometryOf(f, Number(variant));
-    const mesh = new InstancedMesh(geo, material, list.length);
-    list.forEach((p, i) => {
-      const y = field.at(p.at[0], p.at[1]);
-      t.set(p.at[0], Number.isFinite(y) ? y : 0, p.at[1]); q.setFromAxisAngle(up, p.yaw); s.setScalar(p.scale);
-      mesh.setMatrixAt(i, m.compose(t, q, s));
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
-    meshes.push(mesh);
-    stats.placed += list.length; stats.triangles += (geo.index!.count / 3) * list.length; stats.draws++;
-    stats.bytes = Math.max(stats.bytes, f.meta.vertices * 10 + f.meta.indices * 2);
+    const f = await loadFamily(family);
+    if (!files.has(family)) { files.add(family); stats.bytes += f.meta.vertices * (f.shade ? 11 : 10) + f.meta.indices * 2; }
+    const k = Math.min(Number(variant), f.meta.variants.length - 1), vh = variantBounds(f, k).height;
+    for (const { slot, geo } of geometriesOf(f, k, family)) {
+      const mesh = new InstancedMesh(geo, material(family, slot), list.length);
+      list.forEach((p, i) => {
+        const y = p.y ?? field.at(p.at[0], p.at[1]);
+        t.set(p.at[0], Number.isFinite(y) ? y : 0, p.at[1]); q.setFromAxisAngle(up, p.yaw); s.setScalar(p.height !== undefined && vh > 0 ? p.height / vh : p.scale);
+        mesh.setMatrixAt(i, m.compose(t, q, s));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = casts(family); mesh.receiveShadow = true; mesh.frustumCulled = false;
+      meshes.push(mesh);
+      stats.triangles += (geo.index!.count / 3) * list.length; stats.draws++;
+    }
+    stats.placed += list.length;
   }
+  stats.families = files.size;
   return { meshes, stats };
 }

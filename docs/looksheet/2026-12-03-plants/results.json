@@ -1,0 +1,133 @@
+{
+ "report": {
+  "world": {
+   "triangles": 510,
+   "vertices": 946,
+   "inputVertices": 900,
+   "ms": {
+    "field": 1.5,
+    "parts": 2.900000035762787,
+    "normals": 0.7999999523162842,
+    "bake": 123.40000003576279
+   },
+   "lamps": 0,
+   "maxLampOverlap": 0
+  },
+  "envProps": {
+   "placed": 3579,
+   "triangles": 213082,
+   "draws": 90,
+   "bytes": 763269,
+   "families": 15
+  },
+  "envPlants": {
+   "foot-clumps": 542,
+   "foot-ferns": 324,
+   "foot-tufts": 309,
+   "bank-tufts": 66,
+   "path-tufts": 133,
+   "path-daisies": 79,
+   "open-tufts": 1232,
+   "open-daisies": 397,
+   "beyond-trees": 40,
+   "beyond-berry": 9,
+   "beyond-bamboo": 28,
+   "beyond-bushes": 42,
+   "beyond-berrybush": 25,
+   "beyond-foxglove": 91,
+   "beyond-ferns": 157,
+   "beyond-reeds": 84,
+   "beyond-logs": 5
+  }
+ },
+ "marks": {
+  "2 the vegetation shows in play": {
+   "b04-pool-bank": {
+    "changed": 0.1294,
+    "need": 0.02,
+    "pass": true
+   },
+   "b04-pool-low": {
+    "changed": 0.1301,
+    "need": 0.02,
+    "pass": true
+   },
+   "b07-wall-foot": {
+    "changed": 0.0696,
+    "need": 0.02,
+    "pass": true
+   },
+   "b09-meadow": {
+    "changed": 0.0952,
+    "need": 0.02,
+    "pass": true
+   },
+   "c-path-edge": {
+    "changed": 0.0453,
+    "need": 0.02,
+    "pass": true
+   },
+   "c-wall-foot": {
+    "changed": 0.0484,
+    "need": 0.02,
+    "pass": true
+   },
+   "c-bank": {
+    "changed": 0.0881,
+    "need": 0.02,
+    "pass": true
+   },
+   "c-tree": {
+    "changed": 0.187,
+    "need": 0.02,
+    "pass": true
+   },
+   "e-edge": {
+    "changed": 0.3341,
+    "need": 0.02,
+    "pass": true
+   },
+   "h-path-west": {
+    "changed": 0.1023,
+    "need": 0.01,
+    "pass": true
+   },
+   "h-pond-east": {
+    "changed": 0.1093,
+    "need": 0.01,
+    "pass": true
+   }
+  },
+  "3 plants show at a wall's foot": {
+   "changed": 0.0484,
+   "need": 0.05,
+   "pass": false
+  },
+  "4 crowns shade open ground": {
+   "darkened": 0.0966,
+   "ratio": 0.527,
+   "need": "darkened >= 0.03, ratio 0.55..0.75",
+   "pass": false
+  },
+  "5 the cards are brighter in sun": {
+   "cardPixels": 43022,
+   "shippedGain": 1.1,
+   "medianL": {
+    "gain1": 69.2,
+    "shipped": 70.5
+   },
+   "dL": 1.3,
+   "need": ">= 2",
+   "pass": false
+  },
+  "6 the colour influence is its own value": {
+   "db_influence1_minus_0": 5.5,
+   "neutralShift": {
+    "da": 1.22,
+    "db": 0.3
+   },
+   "need": "db >= 3; |da|, |db| < 1 at influence 0",
+   "pass": false
+  }
+ }
+}

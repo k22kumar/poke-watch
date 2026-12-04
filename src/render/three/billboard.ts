@@ -79,6 +79,9 @@ export class CardLightUniforms {
   readonly tint = new Vector3(1, 1, 1); readonly sunCol = new Vector3(1, 1, 1); readonly sunDir = new Vector3(0, 1, 0); readonly sunRight = new Vector3(1, 0, 0);
   /** the shade tint (rules/actorlight.ts shadeTint), the sun's colour, its direction (toward the sun), its right axis */
   readonly uTint: N = uniform(this.tint); readonly uSunCol: N = uniform(this.sunCol); readonly uSunDir: N = uniform(this.sunDir); readonly uSunRight: N = uniform(this.sunRight);
+  /** EA2c (D35): the card's light in sun over the actor light (rules/actorlight.ts cardSunTint): the sun gain times the key
+   *  light's colour by the environment's influence; (1, 1, 1) unless the environment base asks (every other view as before) */
+  readonly sunTint = new Vector3(1, 1, 1); readonly uSunTint: N = uniform(this.sunTint);
   /** the share of light full shadow removes; the share of the silhouette that casts; the self-shadow margin (m) */
   readonly uShade: N = uniform(0); readonly uCast: N = uniform(1); readonly uMargin: N = uniform(0.15);
 }
@@ -87,14 +90,15 @@ const LUM = [0.2126, 0.7152, 0.0722] as const;
 
 /** the lit card's light (EA2a): the sun's direct light arrives through the lights system with the shadow map applied,
  *  so its luminance over the sun's own gives the card's sun visibility; in sun the card is lit exactly as the unlit card
- *  (`creatureMaterial`: the actor light), in shadow by `(1 − shade) × tint` of it (rules/actorlight.ts cardLight); the
+ *  (`creatureMaterial`: the actor light) times the sun tint (EA2c; (1, 1, 1) unless the environment base asks), in shadow
+ *  by `(1 − shade) × tint` of it (rules/actorlight.ts cardLight); the
  *  lamp channel, the clamp and the hurt flash as the unlit card's */
 class CardLighting extends LightingModel {
   constructor(private readonly L: CardLightUniforms, private readonly key: N, private readonly lamp: N, private readonly flash: N) { super(); }
   direct({ lightColor, reflectedLight }: N) {
     const lum = vec3(...LUM);
     const vis: N = clamp(dot(lightColor, lum).div(max(dot(this.L.uSunCol, lum), 1e-4)), 0, 1);
-    const k: N = vec3(vis).add(float(1).sub(vis).mul(float(1).sub(this.L.uShade)).mul(this.L.uTint));
+    const k: N = this.L.uSunTint.mul(vis).add(float(1).sub(vis).mul(float(1).sub(this.L.uShade)).mul(this.L.uTint));
     reflectedLight.directDiffuse.addAssign(diffuseColor.rgb.mul(this.key).mul(k));
   }
   indirect({ context }: N) {

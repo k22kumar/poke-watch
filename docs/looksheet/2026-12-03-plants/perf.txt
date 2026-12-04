@@ -1,0 +1,6 @@
+1 envplants=0 gpu {'p50': 2.08, 'p95': 2.51} tris 24851 calls 59
+1 envplants=1 gpu {'p50': 2.58, 'p95': 3.03} tris 329859 calls 201
+2 envplants=0 gpu {'p50': 2.1, 'p95': 2.55} tris 24855 calls 59
+2 envplants=1 gpu {'p50': 2.59, 'p95': 3.05} tris 329863 calls 201
+3 envplants=0 gpu {'p50': 2.02, 'p95': 2.49} tris 24851 calls 59
+3 envplants=1 gpu {'p50': 2.65, 'p95': 3.05} tris 329841 calls 198

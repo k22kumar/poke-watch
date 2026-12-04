@@ -87,9 +87,10 @@ function cube(n: N, six: N[]): N {
 
 class WorldLighting extends LightingModel {
   /** `ao`: the occlusion node (1 open, less where surfaces touch), or null for none; `aoDirect` its share on the key light */
-  constructor(private readonly r: Ramp, private readonly W: WorldLight, private readonly tint: [number, number, number], private readonly ao: N | null = null, private readonly aoDirect = 0) { super(); }
+  constructor(private readonly r: Ramp, private readonly W: WorldLight, private readonly tint: [number, number, number], private readonly ao: N | null = null, private readonly aoDirect = 0, private readonly wrap = 0) { super(); }
   direct({ lightDirection, lightColor, reflectedLight }: N) {
-    const ndl = normalView.dot(lightDirection).clamp();
+    // EA2c: leaf wrap, light reaching the far side of a leaf cluster (n·l shifted by `wrap`, rescaled); 0 builds no node
+    const ndl = this.wrap > 0 ? normalView.dot(lightDirection).add(this.wrap).div(1 + this.wrap).clamp() : normalView.dot(lightDirection).clamp();
     let lit: N = ramp(ndl, this.r).mul(lightColor).mul(diffuseColor.rgb);
     // EA2b: a share of the contact occlusion darkens the key light too (envart aoDirect); terms at zero build no node
     if (this.ao && this.aoDirect > 0) lit = lit.mul(mix(float(1), this.ao, this.aoDirect));
@@ -141,7 +142,10 @@ export interface EnvFieldTextures { tex: Texture; height: Texture; x0: number; z
 /** what a material takes from the environment base (task EA2b): the terms, and for a ground role the four colours of the
  *  blend (grass, dirt, moss, bank; sRGB). EA2b-R: the field's textures (`field`), and whether the role is the ground's
  *  (`ground`: the field paints it; any other role reads the field for a wall's base) */
-export interface EnvMaterial { terms: EnvTerms; blend?: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]]; field?: EnvFieldTextures; ground?: boolean; noise?: Texture }
+export interface EnvMaterial { terms: EnvTerms; blend?: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]]; field?: EnvFieldTextures; ground?: boolean; noise?: Texture; veg?: VegMaterial }
+/** EA2c: an asset's colour slot (src/rules/envart.ts ENV_SLOTS): the per-vertex shade the Blender script painted
+ *  (`aShade`, a colour multiplier), its strength (0 builds no node), and the leaf wrap (0 builds no node) */
+export interface VegMaterial { shade: number; wrap: number }
 
 /** EA2b-R: the field's nodes a material reads: the ground's four channels at the fragment, and for a steep face the
  *  height over the ground at its foot (read 0.4 m out along the face's normal) and how steep it is */
@@ -243,6 +247,8 @@ function fieldWall(c0: N, T: EnvTerms, fn: FieldNodes): N {
  *  it and a steep face's base takes moss and damp */
 function painted(base: [number, number, number], P: PaintBlock, env?: EnvMaterial, fn?: FieldNodes | null): N {
   let c: N = vec3(...lin(base));
+  // EA2c: the painted value of a plant's vertex (lighter outer leaves, darker inner ones, a stem's foot)
+  if (env?.veg && env.veg.shade > 0) c = c.mul(mix(float(1), attribute('aShade', 'float'), env.veg.shade));
   if (fn && env) c = env.ground ? fieldGround(c, env.terms, fn) : fieldWall(c, env.terms, fn);
   if (env?.blend && env.terms.blend > 0) {
     const w: N = attribute('aBlend', 'vec4'), B = env.blend.map((x) => vec3(...lin(x)));
@@ -286,7 +292,7 @@ export const normalTarget = (ink: number): N => (vec4 as N)(packNormalToRGB(norm
 export function worldMaterial(m: RoleMaterial, P: PaintBlock, W: WorldLight, normals = false, lens?: LensDissolve, front = false, env?: EnvMaterial): NodeMaterial {
   const fn = env?.field && env.terms.field > 0 ? fieldNodes(env.field) : null;
   const ao = occlusion(env, fn);
-  const mat = new WorldNodeMaterial(() => new WorldLighting(m.ramp, W, m.shadowTint, ao, env?.terms.aoDirect ?? 0));
+  const mat = new WorldNodeMaterial(() => new WorldLighting(m.ramp, W, m.shadowTint, ao, env?.terms.aoDirect ?? 0, env?.veg?.wrap ?? 0));
   tile = fn && env?.noise ? env.noise : null;
   try { mat.colorNode = lens ? dissolved(lens, vec4(painted(m.base, P, env, fn), 1)) : vec4(painted(m.base, P, env, fn), 1); } finally { tile = null; }
   if (normals) mat.mrtNode = mrt({ normal: normalTarget(m.ink) });
