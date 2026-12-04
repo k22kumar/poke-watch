@@ -1,7 +1,10 @@
 # The great tree, rounds 2 to 5 (task GT, 2026-12-03 and 04)
 
 The great tree redrawn by the Blender script. The AI trial is parked (docs/environment-art/AI_TRIAL.md), so the script
-stays the method for this piece. The owner judges the sheet.
+stays the method for this piece. **Round 5 is approved for this stage (D42)**: its structure and foliage, the trunk,
+branching and buttress roots; the wider crown is preferred for the future map, subject to gameplay validation; the
+remaining refinements (foliage colour and cel-shading, outline treatment, bark markings and moss, fine detail,
+integration with the final terrain) go to the art and rendering tasks; the vegetation's shadow cost to task VS.
 
 ## Round 5 (this sheet): foliage identity, mass, and the frame-time question (D41)
 
@@ -212,7 +215,8 @@ quieter than round 3's run (load average about 3).
   most +0.6 at the median; EA2c's own runs had one over too).
 - GPU p95: at most 3.29 ms (budget 4.0).
 - Round 4 against round 3: −0.03 ms at the median. Against round 1: +0.05 ms.
-- This closes F252.
+- This closes F252. *(Withdrawn in round 5: these were capped-frame runs, an instrument that swings by up to ±1 ms; see
+  round 5's "Frame time: the investigation". F252 is answered there.)*
 
 ### Not done in round 4 (deferred, D39: "Defer purely decorative surface refinements")
 
