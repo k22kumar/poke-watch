@@ -122,7 +122,8 @@ G1b (render side) and "G2" reads G2a (headless) or G2b, by the scopes in the tab
 | EA2b | Environment art: the pipeline, materials, light and the art bench | done (2026-12-03; the owner reviewed the first contact sheet the same day: refine, D33, round 2 is EA2b-R) | `feat/ea2b-art-pipeline`. Behind `?envart=1` (the art bench turns it on itself; every frame without it byte-identical to `main`'s, sheet mark 0): asset-family records (`src/rules/envart.ts`), a Blender script pinned to 5.3.0 and the first family, the bench marker, our own EAM1 file (6,956 B against 15,608 B as `.glb`; D10), the build copying `content/env/*.eam` to `dist/art/env/` content-hashed, the loader and instanced draw (`src/render/three/envassets.ts`); the material base on the one family: contact occlusion, the ground's blend of grass, dirt, moss and bank, world-space colour variation, the lit-top tint (`ENV_TERMS`, a dev parameter each); the art bench `?mesh=artbench` (outside `AUTHORED_MAPS`, so no golden or replay moved) with four poses after concept pictures 04, 07 and 09. Marks (docs/looksheet/2026-12-03-envbase, written before any frame): 0, 2, 3, 4, 5 pass; 1 fails as written (two clauses: a term's change at the low pose, and the top rows holding trees and the wall, not sky); 6 not run. Frame cost +0.29 ms at the median (1080p WebGL 2; the first ground spacing, 0.5 m, was +0.47 and failed), world build 145 ms. Record: docs/RENDER3D.md "Environment art (EA2b)". Deviations: the light and atmosphere are only the fixed hour and a fog multiple as data (the sun's height, the sky gradient and aerial perspective are not: F219). F217–F222. |
 | EA2b-R | Environment art: the ground and the light, refined (round 2) | done (2026-12-03; the owner approved it provisionally the same day, D35: contact, damp, Pokémon shadows and banks stay open, F224, F233) | `feat/ea2b-r-ground-light`. D33. Record: docs/RENDER3D.md "Environment art (EA2b-R)"; the sheet, its marks (set against the concept pictures' measured values before any frame), the owner's review of round 1 and the results: docs/looksheet/2026-12-03-envbase2. On the bench only, behind `?envart=1`, and the range is byte-identical (mark 0). The ground is painted per pixel from a map-wide field baked at load: paths of exposed soil with sharp, ragged edges and a changing width, grass by moisture, height and closeness, a wall's foot as contact, damp and moss on the ground and on the wall's base, a bank's dry and wet soil. The light is data through the one time-of-day path: a lower sun with long shadows, a warm key and a cool fill, each value apart (presets `today` and `concept`; `envcard=neutral`). Round 1 stays reachable as `envround=1&envlight=today`, byte-identical to EA2b. Marks: 0, 1, 2, 3, 7, 8, 9 and 10 pass; 4 fails as written (its points read no shadow; a corrected point gives 0.519 against 0.55 to 0.75, cool shift 23.2); 5 passes 2 of 4 clauses; 6 passes at the tuning poses and fails at the held-out one (the card covers its rows). Seen in the frames: the paths, the bank's bands, the long cool shadows and the wall's moss read at gameplay distance; the contact and the damp do not (incomplete, F224); the meadow still reads as one field (composition, F229). Frame cost +0.22 ms at the median (round 1 +0.29), triangles 23,301 (round 1 86,153). Deviations from the brief: sheet B takes each term away from the finished look instead of showing each alone (round 2's terms read the field, which replaces round 1's blend); EA2b's mark 1 was not corrected (F217 stays open); the concept light is the bench's default only, and `?envart=1` elsewhere keeps today's light. F223–F229. |
 | EA2c | Environment art: trees, plants and the great tree | queued, foundation (off hold 2026-12-03: the owner approved EA2b-R provisionally and said to proceed, D35) | Picked by `/next-task` on 2026-12-03. Asked whether the plants should wait for the review of the ground and light they stand on, the owner answered "I review the ground sheet first"; the review's verdict was refine (D33), and after round 2 "proceed with the trees and plants work" (D35). Plants at wall feet and banks ("where two things meet") are this task's. D35 adds to its scope the bench's starting light: the concept sun with neutral-coloured Pokémon, darker in shade and brighter in sun, the strength of the world's colour on them a value of its own. Brief (amended by D35): docs/tasks/EA2c.md. Vegetation families by Blender script; the great tree's trunk and canopy; the AI trial's report before any download (EA1 answer 1). Milestone M4. |
-| EA2d | Environment art: rocks, cliffs and roots on the shape system | queued, foundation; after SH1 and EA2b | Brief: docs/tasks/EA2d.md. The drawn form of the shape system's natural pieces, one shape source; prototypes before SH3 allowed, placement after the owner's sign-off (D32). Milestone M6. D33 answer 3 (2026-12-03): the bench pond's bank rocks and roots are this task's, as real obstacles and cover on shape-system parts, with their collision and traversal properties in data. |
+| FM | The fit check by gameplay consequence | queued, foundation; brief needed (`/design`); the shape lane, after SH3 merges | D36 (owner, 2026-12-03). The fit measure (src/world/shapes/fit.ts, `rules.shapes.fit`, scripts/shapefit.ts) rebuilt so its tolerances follow what a player would notice: movement, cover, sight and projectiles by the smallest and largest Pokémon, projectile sizes and attack types, viewing angles; decorative surface detail allowed where it changes none of them; every tolerance and rule in data. F240 is its cause. EA2d waits for it. |
+| EA2d | Environment art: rocks, cliffs and roots on the shape system | queued, foundation; after SH1 and EA2b, and FM (D36: picked by `/next-task` 2026-12-03 and stopped before code, F240); its brief needs a refresh for D33 answer 3, D36 and SH2–SH3 before it starts | Brief: docs/tasks/EA2d.md. The drawn form of the shape system's natural pieces, one shape source; prototypes before SH3 allowed, placement after the owner's sign-off (D32). Milestone M6. D33 answer 3 (2026-12-03): the bench pond's bank rocks and roots are this task's, as real obstacles and cover on shape-system parts, with their collision and traversal properties in data. |
 | EA2e | Environment art: the look of water | queued, foundation; after EA2b | Brief: docs/tasks/EA2e.md. Pool, stream, falls and splash shaders drawn from the shape system's water volumes (D31 item 6). Milestone M6. |
 | EA2f | The pool basin: the playable test scene (the visual benchmark) | queued, foundation; after SH3, the water step, the owner's sign-off of the shape system and approved rounds of EA2a to EA2e | Brief: docs/tasks/EA2f.md (checked by `/design` before it starts). The integrated vertical slice; the owner's approval makes it the benchmark EA3 waits for. Milestone M7. |
 | EA3 | Environment art standards and the training ground's art | on hold (until the owner approves EA2's benchmark: EA2f, docs/POOL_BASIN.md M7) | D29. "Use the approved visual target to establish reusable environment art standards before applying them to the rest of the map." The range's art goes with G1d's layout (on hold, D25). No brief yet. |
@@ -417,6 +418,28 @@ docs/reference/range-concept).
      readability, competitive gameplay clarity and performance."
   EA2c leaves hold and takes item 1's card light into its scope (docs/tasks/EA2c.md, amended). Round 1 (`envround=1`, F227)
   stays until the owner's final ruling: the approval is provisional.
+- **D36 What you see is what you bump into: tolerances by gameplay consequence** (2026-12-03, `/next-task` EA2d, before
+  any code). Asked how far drawn rock detail may stand from its collision, the owner chose "Tight where Pokémon touch"
+  (the surfaces a Pokémon stands on or takes cover behind held tight, set by the Pokémon's size and the rock's; up to the
+  10 cm cap where nobody reaches): this answers F205, so docs/ENVIRONMENT_ART.md 6.6's single tolerance gives way to
+  docs/SHAPES.md section 4's. EA2d then found the measure as built allows no visible detail at all (F240). The owner's
+  answer to that, verbatim: "Revise the validation criteria to distinguish gameplay-relevant geometry from decorative
+  surface detail.
+  - Require high visual and collision accuracy where geometry meaningfully affects movement, cover, line of sight,
+    projectile collision, or combat interactions.
+  - Allow small decorative variations such as moss, cracks, chips, and surface irregularities where they do not
+    meaningfully affect gameplay.
+  - Determine acceptable tolerances based on gameplay scale, Pokémon dimensions, collision volumes, projectile sizes, and
+    the function of the surface rather than imposing a universal 0.5 cm threshold.
+  - Make collision tolerances and validation rules configurable and data-driven.
+  - Test representative scenarios involving the smallest and largest Pokémon, different attack types, and different
+    viewing angles.
+  - Prevent misleading cover, invisible obstructions, and visually unobstructed attacks being blocked by collision
+    geometry.
+  The objective is for the environment to behave consistently with reasonable player expectations while allowing
+  sufficient artistic freedom to create natural, organic environments. Do not simply relax the existing threshold
+  arbitrarily. Establish and validate appropriate tolerances based on actual gameplay consequences."
+  The work is FM (the task table); EA2d waits for it.
 
 ## Item 3: A1 plan (2026-11-22)
 
@@ -1053,6 +1076,18 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   moved a wall foot's lightness by 3.2 % (first run); with `aoDirect` 0.6, the default, 4.9 to 5.4 % on its own. Contact
   shadows in the concept are painted darker than the light model gives; whether to go further is a look.
 
+### Found in EA2d (2026-12-03)
+
+- **F240. The fit measure allows no visible detail on any face a Pokémon can take cover behind** [FM; D36]: measured on
+  `main` `d14791e` with scripts/shapefit.ts's bodies on the test ground's `boulder` and `ledge-80`. Two causes:
+  (1) take cover's and shoot past's size term, the cover room (keep-away 0.10 m less the smallest class's eye-to-top
+  margin, `0.552 × (1 − eye fraction)`), is 0, so both tolerances fall to the 0.005 m floor; (2) shoot past reads
+  ±Infinity wherever only one of the two shapes is hit, so any change to an outline fails, whatever its size. The drawn
+  shape as the parts grown by 0.005 m already fails take cover (0.007 m against 0.005 m) and shoot past (Infinity);
+  grown by 0.02 m it still passes stand on (0.020 against 0.028) and walk against (0.027 against 0.030). Shrunk by
+  0.005 m, stand on and walk against also read Infinity at edges where the normal line misses the drawing. The owner's
+  direction for the rebuild is D36.
+
 ### Found in PC-R (2026-12-03)
 
 - **F231. A dash's damage depends on how long the target stays in its hit zone** [open, balance; before PC's promotion]:
@@ -1125,6 +1160,8 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   docs/ENVIRONMENT_ART.md 6.6 (one tolerance, 0.10 m; kit 0.05 m); docs/SHAPES.md section 4 sets per-function
   tolerances by Pokémon size and object scale (ceilings 0.03–0.05 m; 0.10 m stays the hard cap). Art that fits 6.6 can
   fail section 4 on a small rock a Tiny reaches. `/design` decides whether 6.6 adopts section 4.
+  **Answered** (owner, 2026-12-03, D36): "Tight where Pokémon touch": section 4 replaces 6.6's single tolerance. The
+  measure itself is rebuilt first (F240, task FM).
 
 ### Found in BR (2026-12-03)
 
