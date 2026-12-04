@@ -10,6 +10,7 @@
 //   a pond with banks  the bank soil's blend at the water's edge, the foam-free shore
 //   a terrace and wall the foot of a wall: contact occlusion and moss; stairs up it
 //   four rocks         contact occlusion at the foot of a free-standing mass
+//   trees and stumps   EA2c: the vegetation on gameplay pieces, canopies shading the meadow; plants at every foot
 import type { AuthoredMap, IRMarker, IRPiece, IRStation, Lat } from '../../world/ir';
 
 const c = (m: number): Lat => Math.round(m * 20);
@@ -26,6 +27,12 @@ const PHYSICAL: AuthoredMap['physical'] = {
 };
 
 const ROCKS: IRPiece[] = [[-8, 6], [9, -9], [-12, -2], [22, -4]].map(([x, z], i) => ({ id: `rock-${i + 1}`, archetype: 'rock', space: 'field', at: pt(x, z), turn: 0 }));
+/** EA2c: trees and stumps, gameplay pieces on their archetypes' proxies (a tree's trunk is solid to 3.70 m, its canopy
+ *  above reach; a stump is a walked step), drawn by the vegetation families (src/rules/envart.ts ENV_PIECE_FAMILY). Placed
+ *  clear of the paths, the pond, the terrace, the rocks and the targets, so canopies shade the meadow and pond poses
+ *  (docs/ROADMAP.md F162: the concept's foreground shade) */
+const TREES: IRPiece[] = [[4, 3], [-12, 12], [14, 4], [34, 26], [-36, 4], [-4, -22], [26, -16]].map(([x, z], i) => ({ id: `tree-${i + 1}`, archetype: 'tree', space: 'field', at: pt(x, z), turn: 0 }));
+const STUMPS: IRPiece[] = [[-9, 16], [18, -2]].map(([x, z], i) => ({ id: `stump-${i + 1}`, archetype: 'stump', space: 'field', at: pt(x, z), turn: 0 }));
 const TARGETS: IRMarker[] = [[0, -6], [8, -2], [-6, -12], [-14, 2]].map(([x, z], i) => ({ kind: 'anchor', space: 'field', at: pt(x, z), name: `target-${i + 1}` }));
 const STATIONS: IRStation[] = [
   { id: 'spawn', rule: 'the match starts here', space: 'field', at: pt(0, 12), reach: ['narrow', 'large', 'xl'] },
@@ -50,7 +57,7 @@ export const ART_BENCH: AuthoredMap = {
       { id: 'terrace-stairs', kind: 'stairs', a: 'field', b: 'terrace', rect: { x0: c(-28), z0: c(-6), x1: c(-26), z1: c(-2) }, rise: 'n', from: 0, to: c(2), surface: 'rock' },
     ],
     blocks: [],
-    pieces: ROCKS,
+    pieces: [...ROCKS, ...TREES, ...STUMPS],
     volumes: [],
     terrain: [],
     stations: STATIONS,

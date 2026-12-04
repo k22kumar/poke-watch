@@ -18,6 +18,7 @@ import { devLayer } from './world3d/devlayer';
 import { isArtKey } from '../rules/styles/bindings';
 import { isProfileId } from '../rules/styles/profiles';
 import { resolve } from '../rules/styles/resolve';
+import { envelope } from '../rules/envelope';
 
 /** a mesh world's map for the scene (task G1b, ROADMAP F147): the generated model the run plays, its style binding, its
  *  presentation record, its halo emitters as lamps and its other atmosphere emitters */
@@ -35,7 +36,8 @@ function meshThreeWorld(ctx: SimContext, W: MeshWorld, params: URLSearchParams):
   if (params.get('worn') === '0') presentation = { ...presentation, dressing: { ...presentation.dressing, instances: presentation.dressing.instances.filter((d) => d.archetype !== 'worn-patch') } };
   const em = presentation.dressing.emitters;
   const lamps = em.filter((q) => q.kind === 'halo').map((q) => ({ position: q.position, colour: HALO.colour, radius: q.radius, intensity: HALO.intensity }));
-  return { model: W.model, artKey, lamps, presentation, atmosphere: em.filter((q) => q.kind !== 'halo'), cues: cuePlaces(W.model, presentation, TopField.of(W.model)) };
+  const E = envelope(ctx.rules);
+  return { model: W.model, artKey, lamps, presentation, atmosphere: em.filter((q) => q.kind !== 'halo'), cues: cuePlaces(W.model, presentation, TopField.of(W.model)), limits: { dressing: E.dressing, keepOut: E.camera.keepOut } };
 }
 
 /** the side file's URL, relative to the page (scripts/build.mjs, scripts/dev.mjs) */

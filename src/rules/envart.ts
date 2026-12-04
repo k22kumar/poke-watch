@@ -35,14 +35,63 @@ export interface FamilyRecord {
   file: string;
 }
 
+
+/** EA2c: the vegetation families (docs/ENVIRONMENT_ART.md 6.2; docs/RENDER3D.md "Environment art (EA2c)"). One Blender
+ *  script writes them all (`tools/blender/ea2c_vegetation.py`, Blender 5.3.0), one EAM2 file each, every variant inside.
+ *  `placement` is where the bench puts it: `piece` (drawn over a gameplay piece's proxy, fitted within its tolerance),
+ *  `low` (in reach, under the decoration limit), `beyond` (where no body reaches: beyond the play edge), `backdrop` */
+const VEG = 'tools/blender/ea2c_vegetation.py', B53 = 'Blender 5.3.0';
+const veg = (id: string, seeds: number[], budget: number, roles: string[], placement: string): FamilyRecord =>
+  ({ id, generator: 'blender', script: VEG, tool: B53, seeds, budget, roles, placement, states: false, file: `content/env/${id}.eam` });
+export const VEG_FAMILIES: Record<string, FamilyRecord> = {
+  'tree-broadleaf': veg('tree-broadleaf', [101, 102, 103, 104, 105, 106], 1500, ['bark', 'leaf'], 'piece: the tree archetype (trunk solid to 3.70 m, the canopy above reach); beyond'),
+  'tree-berry': veg('tree-berry', [201, 202, 203], 1200, ['bark', 'leaf', 'berry'], 'beyond (its canopy is below reach)'),
+  'bush-berry': veg('bush-berry', [301, 302, 303], 600, ['leaf', 'berry'], 'beyond'),
+  'bush-broadleaf': veg('bush-broadleaf', [311, 312, 313], 600, ['leaf-low'], 'beyond'),
+  bamboo: veg('bamboo', [401, 402, 403], 800, ['bamboo', 'bamboo-leaf'], 'beyond'),
+  tuft: veg('tuft', [501, 502, 503, 504], 60, ['grass'], 'low'),
+  'leaf-clump': veg('leaf-clump', [511, 512, 513, 514], 60, ['leaf-low'], 'low'),
+  fern: veg('fern', [521, 522, 523, 524], 60, ['leaf-low'], 'low (scaled under the limit); beyond at full size'),
+  daisy: veg('daisy', [531, 532, 533, 534], 60, ['stem', 'petal-white', 'petal-yellow'], 'low'),
+  foxglove: veg('foxglove', [541, 542, 543, 544], 60, ['stem', 'leaf-low', 'petal-pink'], 'beyond'),
+  reed: veg('reed', [551, 552, 553, 554], 60, ['reed'], 'beyond'),
+  stump: veg('stump', [601, 602], 200, ['bark', 'endgrain'], 'piece: the stump archetype (0.80 × 0.80 × 0.45 m)'),
+  log: veg('log', [611, 612], 200, ['bark', 'endgrain'], 'beyond (lying, taller than the decoration limit)'),
+  'great-tree': veg('great-tree', [701], 15000, ['bark', 'leaf', 'moss'], 'backdrop: beyond the play edge until its roots and den stand on the shape system (EA2d, EA2f)'),
+};
+
 /** the families the pipeline has built so far. EA2b builds one, the bench marker: a proof of the pipeline and a scale
- *  reference on the bench. Rocks, cliffs and roots are EA2d's, trees and plants EA2c's, water EA2e's */
+ *  reference on the bench. Rocks, cliffs and roots are EA2d's, water EA2e's; EA2c adds the vegetation (VEG_FAMILIES) */
 export const ASSET_FAMILIES: Record<string, FamilyRecord> = {
   'bench-marker': {
     id: 'bench-marker', generator: 'blender', script: 'tools/blender/ea2b_marker.py', tool: 'Blender 5.3.0',
     seeds: [11, 23, 37], budget: 160, roles: ['cover'], placement: 'bench only: a scale reference, never in the range', states: false,
     file: 'content/env/bench-marker.eam',
   },
+  ...VEG_FAMILIES,
+};
+
+/** EA2c: a colour slot of the vegetation: the style role it shades as (its ramp, shadow tint and ink), a colour of its own
+ *  (sRGB 0..1; absent: the role's), how strongly the script's per-vertex shade paints it (0..1), the leaf wrap (0..1:
+ *  how far the key light reaches round a leaf cluster), and whether it reads the ground field (moss and damp at its foot).
+ *  Provisional colours, picked from concept 02 by eye (D10, EA2c): the owner judges them on the round's sheet */
+export interface SlotStyle { role: string; colour?: [number, number, number]; shade: number; wrap: number; field: boolean }
+const rgb = (h: string): [number, number, number] => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
+export const ENV_SLOTS: Record<string, SlotStyle> = {
+  bark: { role: 'trunk', colour: rgb('a26a48'), shade: 1, wrap: 0, field: true },
+  endgrain: { role: 'endgrain', shade: 1, wrap: 0, field: false },
+  leaf: { role: 'foliage', colour: rgb('7cbf34'), shade: 1, wrap: 0.5, field: false },
+  'leaf-low': { role: 'foliage', colour: rgb('6aae36'), shade: 1, wrap: 0.4, field: false },
+  berry: { role: 'foliage', colour: rgb('d43a2c'), shade: 0.4, wrap: 0, field: false },
+  grass: { role: 'foliage', colour: rgb('7fbd3c'), shade: 1, wrap: 0.35, field: false },
+  stem: { role: 'foliage', colour: rgb('5c9a34'), shade: 0.6, wrap: 0.3, field: false },
+  'petal-white': { role: 'foliage', colour: rgb('f2efe2'), shade: 0.3, wrap: 0.2, field: false },
+  'petal-yellow': { role: 'foliage', colour: rgb('f0c02c'), shade: 0.3, wrap: 0, field: false },
+  'petal-pink': { role: 'foliage', colour: rgb('b874d6'), shade: 0.6, wrap: 0.2, field: false },
+  bamboo: { role: 'trunk', colour: rgb('a8c45a'), shade: 0.8, wrap: 0, field: true },
+  'bamboo-leaf': { role: 'foliage', colour: rgb('86bf3e'), shade: 1, wrap: 0.5, field: false },
+  reed: { role: 'foliage', colour: rgb('a4b458'), shade: 0.8, wrap: 0.3, field: false },
+  moss: { role: 'foliage', colour: rgb('8cbf3a'), shade: 0.8, wrap: 0, field: false },
 };
 
 /** where the build copies the files, relative to the page (fetched at load, never inside dist/index.html) */
@@ -207,7 +256,7 @@ export const ENV_ON_BY_DEFAULT: ReadonlySet<string> = new Set(['artbench']);
 /** an asset placed on a map: the family, a variant index, the plan point (m), the turn (rad) and a uniform scale. The
  *  piece stands on the top field at its point. Presentation only: no collider, so it obeys the decoration rules where a
  *  body can reach it (the bench's markers stand beside the walking lines, not on them) */
-export interface PropPlacement { family: string; variant: number; at: [number, number]; yaw: number; scale: number }
+export interface PropPlacement { family: string; variant: number; at: [number, number]; yaw: number; scale: number; /** the height it stands at (m); absent: the top field's at its point (EA2c: beyond the play edge) */ y?: number; /** EA2c: the height to draw it at (m), which sets its scale from the variant's own height; absent: `scale` */ height?: number }
 /** the 1 m markers of the bench: a scale reference at each place the contact sheet reads (beside the path, at the bank, at
  *  the wall's foot), neighbours of different variants so the variants' differences show */
 export const ENV_PROPS: Record<string, PropPlacement[]> = {
@@ -218,7 +267,60 @@ export const ENV_PROPS: Record<string, PropPlacement[]> = {
     { family: 'bench-marker', variant: 0, at: [-23.5, -4.9], yaw: 1.2, scale: 1 },
     { family: 'bench-marker', variant: 1, at: [-21.0, -4.9], yaw: 3.3, scale: 1.4 },
     { family: 'bench-marker', variant: 2, at: [-4.2, 17.5], yaw: 5.2, scale: 1 },
+    // EA2c: the great tree's trunk and canopy beyond the east edge, past the camera keep-out, seen over the pond (concept
+    // 04 and 02); its roots and den come on the shape system's parts (EA2d), its place in play with the pool basin (EA2f)
+    { family: 'great-tree', variant: 0, at: [64, 14], y: 0, yaw: 2.4, scale: 1 },
   ],
+};
+
+/** EA2c: a planting rule (src/render/world3d/envplace.ts reads them): which family grows where two things meet.
+ *  `where`: `wall-foot` (the field's distance to a steep face's foot: terrace walls, rocks, trunks, stumps), `bank` (to a
+ *  liquid's edge), `path-edge` (outside a path's edge), `open` (in clumps of a slow noise, so open ground stays mostly
+ *  open), `beyond` (a band beyond the play edge, `reach` metres past the camera keep-out). `reach` the band of that distance
+ *  (m); `spacing` the candidate lattice (m) and `density` the share of its points that grow; `height` the drawn height's
+ *  range (m), capped in reach by the decoration limit and the drop beside it; `minHeight` the least worth drawing;
+ *  `pathClear` how far outside a path's edge it keeps (m); `clump`/`clumpCut` the noise's wave length (m) and cut */
+export interface PlantRule {
+  id: string; family: string; variants: number; where: 'wall-foot' | 'bank' | 'path-edge' | 'open' | 'beyond';
+  reach: [number, number]; spacing: number; density: number; height: [number, number]; minHeight: number; pathClear: number;
+  clump?: number; clumpCut?: number;
+}
+/** a map's planting: a seed, the rules, the drop rule's reach (G1c's 5 m), the height beyond the play edge, and points kept
+ *  clear [x, z, radius] (the spawn, the targets, the stations) */
+export interface Planting { seed: number; rules: PlantRule[]; dropReach: number; beyondY: number; keepClear: [number, number, number][] }
+const LOW = { minHeight: 0.05, pathClear: 0.25 };
+export const ENV_PLANTING: Record<string, Planting> = {
+  artbench: {
+    seed: 7, dropReach: 5, beyondY: 0,
+    keepClear: [[0, 12, 1.6], [0, -6, 1.2], [8, -2, 1.2], [-6, -12, 1.2], [-14, 2, 1.2], [-26, -14, 1.2]],
+    rules: [
+      // in reach: under the decoration limit, gathered where two things meet
+      { id: 'foot-clumps', family: 'leaf-clump', variants: 4, where: 'wall-foot', reach: [0.1, 0.9], spacing: 0.45, density: 0.55, height: [0.14, 0.23], ...LOW },
+      { id: 'foot-ferns', family: 'fern', variants: 4, where: 'wall-foot', reach: [0.15, 1.2], spacing: 0.7, density: 0.35, height: [0.16, 0.23], ...LOW },
+      { id: 'foot-tufts', family: 'tuft', variants: 4, where: 'wall-foot', reach: [0.2, 1.6], spacing: 0.4, density: 0.35, height: [0.12, 0.22], ...LOW },
+      { id: 'bank-tufts', family: 'tuft', variants: 4, where: 'bank', reach: [0.3, 1.8], spacing: 0.4, density: 0.45, height: [0.1, 0.2], ...LOW },
+      { id: 'path-tufts', family: 'tuft', variants: 4, where: 'path-edge', reach: [0.25, 0.9], spacing: 0.45, density: 0.4, height: [0.1, 0.2], ...LOW },
+      { id: 'path-daisies', family: 'daisy', variants: 4, where: 'path-edge', reach: [0.4, 1.6], spacing: 0.6, density: 0.25, height: [0.1, 0.18], ...LOW },
+      { id: 'open-tufts', family: 'tuft', variants: 4, where: 'open', reach: [0, 0], spacing: 0.6, density: 0.3, height: [0.1, 0.2], clump: 7, clumpCut: 0.68, ...LOW },
+      { id: 'open-daisies', family: 'daisy', variants: 4, where: 'open', reach: [0, 0], spacing: 0.7, density: 0.22, height: [0.1, 0.18], clump: 9, clumpCut: 0.74, ...LOW },
+      // beyond the play edge, past the camera keep-out: the tall families
+      { id: 'beyond-trees', family: 'tree-broadleaf', variants: 6, where: 'beyond', reach: [1, 9], spacing: 7, density: 0.55, height: [7, 10], minHeight: 0, pathClear: 0 },
+      { id: 'beyond-berry', family: 'tree-berry', variants: 3, where: 'beyond', reach: [0.5, 5], spacing: 9, density: 0.4, height: [3.5, 5], minHeight: 0, pathClear: 0 },
+      { id: 'beyond-bamboo', family: 'bamboo', variants: 3, where: 'beyond', reach: [0.5, 6], spacing: 4, density: 0.4, height: [4, 6.5], minHeight: 0, pathClear: 0, clump: 16, clumpCut: 0.62 },
+      { id: 'beyond-bushes', family: 'bush-broadleaf', variants: 3, where: 'beyond', reach: [0, 4], spacing: 4, density: 0.4, height: [0.9, 1.5], minHeight: 0, pathClear: 0 },
+      { id: 'beyond-berrybush', family: 'bush-berry', variants: 3, where: 'beyond', reach: [0, 4], spacing: 5, density: 0.35, height: [0.8, 1.2], minHeight: 0, pathClear: 0 },
+      { id: 'beyond-foxglove', family: 'foxglove', variants: 4, where: 'beyond', reach: [0, 2.5], spacing: 1.2, density: 0.35, height: [0.6, 1.0], minHeight: 0, pathClear: 0, clump: 6, clumpCut: 0.6 },
+      { id: 'beyond-ferns', family: 'fern', variants: 4, where: 'beyond', reach: [0, 3], spacing: 1, density: 0.12, height: [0.35, 0.6], minHeight: 0, pathClear: 0 },
+      { id: 'beyond-reeds', family: 'reed', variants: 4, where: 'beyond', reach: [0, 2], spacing: 0.9, density: 0.4, height: [0.6, 1.1], minHeight: 0, pathClear: 0, clump: 8, clumpCut: 0.65 },
+      { id: 'beyond-logs', family: 'log', variants: 2, where: 'beyond', reach: [0, 3], spacing: 12, density: 0.3, height: [0.45, 0.6], minHeight: 0, pathClear: 0 },
+    ],
+  },
+};
+
+/** EA2c: the families that draw a map's gameplay pieces in place of their builder (the piece keeps its proxy: the drawn
+ *  asset is fitted to it within the archetype's tolerance), by archetype; the variant is picked from the piece's id */
+export const ENV_PIECE_FAMILY: Record<string, Record<string, string>> = {
+  artbench: { tree: 'tree-broadleaf', stump: 'stump' },
 };
 
 /** `?envart=1` turns the base on (the bench turns it on itself; `envart=0` turns it off there for a comparison).

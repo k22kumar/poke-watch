@@ -77,6 +77,8 @@ export interface ThreeWorld {
   atmosphere?: Emitter[];
   /** where each inactive station's plate stands (the page's station message reads them) */
   cues?: CuePlace[];
+  /** EA2c: the decoration limit and the camera keep-out (m; rules/envelope.ts), which the vegetation's placement obeys */
+  limits?: { dressing: number; keepOut: number };
 }
 
 export interface ThreeHost {
