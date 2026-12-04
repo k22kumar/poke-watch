@@ -225,6 +225,9 @@ export class Player {
   reflexDash = false;
   /** the move whose dash runs (its key; '' for the Reflex dash) and its knockback: Pokémon collision reads them (task PC) */
   dashMove = ''; dashKnock = 0;
+  /** counts the player's move dashes (charges): with Pokémon collision on, a charge strikes each Pokémon once, and an
+   *  enemy's `dashHit` holds the charge that last struck it (task PC-R, the owner's "One hit per Pokémon", 2026-12-03) */
+  dashSerial = 0;
   /** Slipstream: the coat copied by a Dash (agent index), carried by the next Move A or B */
   slipAg = 0;
   /** liquid exposure of the trainer's body (sim/hazards.ts): liquid kind (0 none, 1 water, 2 lava), s exposed, damage

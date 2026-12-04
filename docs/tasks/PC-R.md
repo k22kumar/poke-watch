@@ -129,3 +129,17 @@ Sim lane. Never run it beside another sim task.
 Take the next free numbers across `main` and the branches in flight. On 2026-12-03 D34 was taken by this brief.
 
 Set the row to its end state on the branch.
+
+## The owner's answers during the build (2026-12-03, `/next-task`)
+
+Two problems were found while measuring variant C on the 3D range. Both also affect variant A.
+
+1. **A charge's hit misses a shoved Pokémon.** The dash's hit zone checks for targets 0.08 s after the dash starts, then
+   every 0.3 s. With bodies solid, a shoved Pokémon has often left the zone before that first check. Measured: Tauros'
+   Tackle into Rattata takes 0 health in A and C (47.6 with the flag off). The owner's answer: **"Hit at contact, all"**.
+   The charge deals its damage once, at the moment it touches, in every variant (A, B and C). Nothing changes with the
+   flag off. This amends "Out of scope: Variants A and B" for this one point.
+2. **The hit's fixed push ignores weight.** The dash hit's own knockback is the same for every target, so in A Snorlax
+   slides about 2.7 m from Tauros' Tackle although A does not shove it. The owner's answer for C: **"Weight push
+   replaces it"**. In C, a charge that touches a Pokémon pushes it only by the momentum shove. A and B keep the fixed
+   push. It is one value in the response table.
