@@ -15,7 +15,7 @@ DINOv3 licence on the website (section 3).
 
 The owner looked at the Blender great tree on the contact sheet and answered "tree fine, drop AI trial". The great tree's
 method is the Blender script. The DINOv3 access request stays pending at Meta and is not needed. Nothing was run: the
-port and the TRELLIS.2 weights were downloaded to `/Users/kajanthkumar/Projects/vibecode/ea2c-ai-trial` (about 15 GB,
+port and the TRELLIS.2 weights were downloaded to `/Users/kajanthkumar/Projects/vibecode/ea2c-ai-trial` (about 16 GB,
 outside the repository) and can be deleted. The trial can be reopened later for the one-off organic pieces EA2d draws
 (section 4, step 6) if the owner asks.
 
