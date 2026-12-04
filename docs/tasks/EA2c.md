@@ -6,7 +6,32 @@ owner's review of the round (docs/POOL_BASIN.md M4).
 **Written:** 2026-12-03, main b9dffe5.
 
 **Assumes:** D29; EA1's record (docs/ENVIRONMENT_ART.md parts 4.4, 4.5, 6.2) and the owner's answer 1 (2026-12-03);
-EA2b merged (the pipeline, the loader, the bench); docs/POOL_BASIN.md.
+EA2b merged (the pipeline, the loader, the bench); docs/POOL_BASIN.md. *Amended 2026-12-03 (main bf55b9f) by D33 and D35:*
+EA2b-R merged (round 2 of the base, the field, the light as data: docs/RENDER3D.md "Environment art (EA2b-R)").
+
+## Added by D35 (owner, 2026-12-03)
+
+The owner's words are D35 in docs/ROADMAP.md. What they add to this task:
+
+1. **The bench's starting light: the concept sun with neutral-coloured Pokémon.**
+   - Make the concept preset start with the cards neutral (`envcard=neutral`'s behaviour).
+   - Make "the strength of environmental colour influence" on the Pokémon a value of its own. It runs from 0 (the key
+     light's brightness only, today's `cardNeutral`) to 1 (the key light's full colour). Give it a dev parameter beside
+     `envcard`.
+   - The Pokémon "become darker in shade and brighter in sunlight" and "retain their recognizable colours". Keep EA2a's
+     shade within the camouflage lint (F208). Brighter in sun means more than today's lit card: measure it with the lint
+     in sun and report any failure. Do not offer a failure as acceptable.
+   - Keep the training range's light unchanged (`?envart=1` elsewhere keeps today's light).
+2. **Every lighting, shadow and material value stays data and adjustable on its own.**
+3. **Contact occlusion, damp bands, Pokémon shadows and pond banks stay open (F224, F233).** Do not let them block this
+   task. Plants at a wall's foot and at a bank are this task's ("where two things meet").
+4. **The evaluation.**
+   - Judge the result on the bench at the gameplay cameras of a small, a medium and a large Pokémon (EA2b-R's
+     `BENCH_SPECIES`).
+   - Use numbers as supporting evidence, not as the verdict. Look at the frames, and report an effect that cannot be seen
+     in play as incomplete.
+   - Prioritise, in this order: a natural look, the Pokémon's readability, competitive clarity, performance.
+   - The integrated test scene (the pool basin) is EA2f's.
 
 ## Goal
 
