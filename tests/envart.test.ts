@@ -158,6 +158,10 @@ test('round 2: the bench defaults to round 2 and the concept light; round 1 and 
   assert.ok(ENV_LIGHTS.concept.override!.sunHeight! < 60, 'the concept light is a lower sun than 11:00\'s 75°');
   assert.deepEqual(Object.keys(ENV_ROUNDS).sort(), ['1', '2']);
   assert.equal(envArtOf(Q(''), 'range', 'meadow'), null, 'the range is untouched');
+  // D33 answer 1: the concept light is the bench's; the range with the base asked for keeps today's light unless asked
+  const R = envArtOf(Q('envart=1'), 'range', 'meadow')!;
+  assert.equal(R.lightName, 'today'); assert.equal(R.light.override, null);
+  assert.equal(envArtOf(Q('envart=1&envlight=concept'), 'range', 'meadow')!.lightName, 'concept', 'reachable when asked');
 });
 
 test('round 2: the light override goes through lightingAt, each value apart; none leaves the light as it was', () => {

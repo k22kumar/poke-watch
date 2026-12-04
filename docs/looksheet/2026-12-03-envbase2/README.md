@@ -38,7 +38,7 @@ build gives. `npx tsx tools/conceptmeasure.ts docs/looksheet/2026-12-03-envbase2
 docs/looksheet/2026-12-03-envbase2` writes `concept-measures.json` and the sample boxes drawn on each picture
 (`*-samples.jpg`). Boxes are 1672 × 941 px picture pixels, chosen by eye on a 25 px grid.
 
-| Measure | 09 (central clearing) | 04 (pool) |
+| Measure | 09 (den, dam and waterfall) | 04 (pool and waterfall) |
 |---|---|---|
 | Path against grass, both in sun (ΔE76) | 51.1 | 58.5 |
 | A path's edge, 10 to 90 % across it (px; its ΔE76) | 5 (26.8) | 6 (52.0) |
@@ -115,11 +115,21 @@ otherwise. The measures are `tools/benchsheet2.ts`'s (`results.json`).
 - **Mark 4's first point is on the stairs**: (−26, −5.4) lies on the stair's cheek (the stairs stand at x −28 to −26), so
   both frames read the wall. The sheet also reads (−23, −5.3), 0.7 m from the terrace's south face in its shadow, and
   both readings are given below.
-- **The held-out poses were read twice.** They were read once on the build of `99aaa54`. Mark 9 then failed on cost (+0.81
-  ms), and the noise moved into a tile (`655f9be`), which changes every noise pattern. The held-out marks below are from
-  that final build. Nothing was tuned between the two reads.
+- **The held-out poses were read twice.** They were read once on the build of `23918bb` (before the rebase: `99aaa54`).
+  Mark 9 then failed on cost (+0.81 ms), and the noise moved into a tile (`44f0547`, before the rebase `655f9be`), which
+  changes every noise pattern. The held-out marks below are from that final build. Nothing was tuned between the two
+  reads.
+- **Sheet B takes each term away; it does not show each term alone.** The brief asked for each new term alone on the
+  before base. Round 2's terms read the field, which replaces round 1's per-vertex blend, so a term "alone on round 1"
+  does not exist. "Alone on round 2 with the others off" would judge each term on a bare ground the owner never plays. Each
+  term taken away from the finished look shows what it adds to what the owner sees, which is the owner's test ("visually
+  negligible"). Mark 8 was written that way before any frame.
+- **EA2b's mark 1 was not corrected (F217).** The brief asked to mask the sky by colour or depth, not by row. Mark 8
+  still leaves out the frame's top 12 % by row, as round 1 did. It was written so before any frame, and changing a mark's
+  measure after the frames was avoided. The sky's own pixels hold no ground term; only the light term and the trees reach
+  the top rows. A sky mask stays F217's, for the next sheet (EA2c).
 
-## Results (2026-12-03, the build of `655f9be`)
+## Results (2026-12-03, the build of `44f0547`, before the rebase `655f9be`; the same code)
 
 Apple M3 Max, Chrome's new headless mode on the real GPU (WebGPU for the frames), 1280 × 720 with the HUD. `npx tsx
 tools/benchsheet2.ts <build>/index.html <out> --holdout`. The four sheets: `sheet-a.jpg` (before and after, three cameras,

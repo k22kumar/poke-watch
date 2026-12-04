@@ -158,6 +158,8 @@ export const ENV_LIGHTS: Record<string, EnvLight> = {
    *  sun's lightness on the same ground (the concept's 09 and 04 measure 0.63 and 0.64: docs/looksheet/2026-12-03-envbase2) */
   concept: { override: { sunHeight: 40, sunTurn: -35, sunColour: [1, 0.84, 0.62], sunK: 1.1, shadeColour: [0.8, 0.84, 1], ambK: 1.2 }, cardNeutral: false },
 };
+/** the bench's default light; any other map with the base on (`?envart=1`) takes `today` unless `envlight` asks (D33 answer 1:
+ *  "Do not change the training range until the visual direction is approved") */
 export const ENV_LIGHT_DEFAULT = 'concept';
 
 /** a worn path as a polyline on the ground and its width (m): the dirt weight rises toward its centre line */
@@ -236,7 +238,7 @@ export function envArtOf(q: URLSearchParams, mapId: string, artKey: string): Env
   const fog = num('envfog'), hour = num('envhour');
   if (fog !== undefined && fog > 0) atmosphere.fogScale = fog;
   if (hour !== undefined) atmosphere.hour = hour;
-  const lightAsked = q.get('envlight') ?? '', lightName = ENV_LIGHTS[lightAsked] ? lightAsked : ENV_LIGHT_DEFAULT, L0 = ENV_LIGHTS[lightName];
+  const lightAsked = q.get('envlight') ?? '', lightName = ENV_LIGHTS[lightAsked] ? lightAsked : onByDefault ? ENV_LIGHT_DEFAULT : 'today', L0 = ENV_LIGHTS[lightName];
   const o: LightOverride = structuredClone(L0.override ?? {});
   const sh = num('envsunh'), st = num('envsunturn'), sk = num('envsunk'), am = num('envamb'), sc = hex('envsun'), sd = hex('envshade');
   if (sh !== undefined) o.sunHeight = Math.max(5, Math.min(89, sh));

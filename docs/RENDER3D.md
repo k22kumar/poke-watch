@@ -886,6 +886,14 @@ marks, set against the concept pictures' measured values before any frame.
   round 2 (F227).
 - **The concept light's fill is 1.2.** The camouflage lint flips for Geodude against rock sides in full shade at fills
   1.05 to 1.15 and 1.25 to 1.3 (50.8 %, the line 50 %), and passes at 1.0 and 1.2 (F226).
+- **The concept sun's turn is −35°, chosen from the bench's geometry before any frame.** It backlights the meadow and
+  pond poses (shadows toward the camera, as in concept 09), and puts the terrace's south face and its foot in shade for the
+  wall-foot read. Alternatives: +35° (the first value; front-lit meadow, the wall foot in sun) and 215° (the wall foot in
+  shade, but the meadow and pond front-lit). It is a dev parameter (`envsunturn`) and a preset value, and the owner picks
+  the light from sheet D.
+- **The concept light is the bench's default only.** Any other map with the base asked for (`?envart=1`) takes today's
+  light unless `envlight` asks, so the range keeps its light (D33 answer 1; `tests/envart.test.ts`).
+
 ## Dev parameters
 
 With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend), `profile=lowpoly`, `tod=<hour>`,
