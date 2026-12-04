@@ -105,7 +105,10 @@ for (const set of SETS) {
     console.log(`vssheet: fixed ${set.name} ${P.id}${ref ? ` changed ${(100 * changed / n).toFixed(3)} %` : ' (reference)'}`);
   }
   // the motions start from the meadow pose; the sim stays still (no advance of its clock beyond one frame a frame)
-  for (const M of MOTIONS) {
+  // a build from before VS has no camera on its view (no world points to project): fixed frames only
+  const hasCamera = await p.evaluate(() => !!(window as any).pokewatchThree.camera);
+  if (!hasCamera && MOTIONS.length) console.log(`vssheet: ${set.name} has no camera on its view: no motion`);
+  for (const M of hasCamera ? MOTIONS : []) {
     await pose(p, ALL_POSES[0].at, ALL_POSES[0].look, ALL_POSES[0].pitch);
     const grid: number[][] = await p.evaluate(({ at }) => {
       const c = (window as any).pokewatch.ctx, pts: number[][] = [];
@@ -145,7 +148,7 @@ fs.writeFileSync(path.join(out, 'metrics.json'), JSON.stringify(metrics, null, 1
 
 const cell = (src: string, cap: string) => `<figure><img src="${src}"><figcaption>${cap}</figcaption></figure>`;
 const rows = POSES.map((P) => `<h2>${P.id}: ${P.reads}</h2><div class="row">${SETS.map((s, i) => cell(`fixed/${s.name}-${P.id}.jpg`, `${s.name}${i ? `: changed ${(100 * metrics.fixed[P.id][s.name].changed).toFixed(2)} %` : ' (reference)'}`)).join('')}</div>`);
-const mrows = MOTIONS.map((M) => `<h2>motion ${M}</h2><div class="row">${SETS.map((s) => cell(`motion/${s.name}-${M}-last.jpg`, `${s.name}: unstable ${(100 * metrics.motion[M][s.name].unstable).toFixed(2)} %`)).join('')}</div>`);
+const mrows = MOTIONS.map((M) => `<h2>motion ${M}</h2><div class="row">${SETS.filter((s) => metrics.motion[M]?.[s.name]).map((s) => cell(`motion/${s.name}-${M}-last.jpg`, `${s.name}: unstable ${(100 * metrics.motion[M][s.name].unstable).toFixed(2)} %`)).join('')}</div>`);
 fs.writeFileSync(path.join(out, 'sheet.html'), `<!doctype html><meta charset="utf-8"><title>Vegetation shadow sheet</title><style>body{font:13px system-ui;margin:16px;background:#fafafa}.row{display:flex;flex-wrap:nowrap;gap:8px}figure{margin:0;width:300px}img{width:300px}h2{font-size:15px}</style>${[...rows, ...mrows].join('')}`);
 const page = await browser.newPage({ viewport: { width: SETS.length * 308 + 32, height: 400 }, deviceScaleFactor: 1 });
 await page.goto('file://' + path.resolve(out, 'sheet.html'));

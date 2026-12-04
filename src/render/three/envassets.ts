@@ -58,6 +58,8 @@ export interface PropDraw {
   /** VS: the batch cell of a family (m; 0: one batch over the map), and whether batches are culled to each view's frustum
    *  (their bounding spheres; src/rules/shadows.ts VEG_BATCHING) */
   cell?: (family: string) => number; cull?: boolean;
+  /** VS: the batches' draw order (three's renderOrder; the world draws at 0) */
+  order?: number;
 }
 
 export async function buildProps(places: readonly PropPlacement[], field: TopField, material: (family: string, slot: string) => NodeMaterial, draw: PropDraw = {}): Promise<{ meshes: Mesh[]; stats: PropStats }> {
@@ -80,7 +82,7 @@ export async function buildProps(places: readonly PropPlacement[], field: TopFie
       // VS: the batch's bounding sphere covers every instance (the materials move no vertex), so culling it to a view's
       // frustum never removes a drawn pixel
       mesh.computeBoundingSphere();
-      mesh.castShadow = casts(family); mesh.receiveShadow = receives(family); mesh.frustumCulled = cull;
+      mesh.castShadow = casts(family); mesh.receiveShadow = receives(family); mesh.frustumCulled = cull; mesh.renderOrder = draw.order ?? 0;
       meshes.push(mesh);
       stats.triangles += (geo.index!.count / 3) * list.length; stats.draws++;
     }

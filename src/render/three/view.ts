@@ -9,7 +9,7 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry,
   ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType,
-  InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, AdditiveBlending, type NodeMaterial,
+  BasicShadowMap, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, AdditiveBlending, type NodeMaterial,
 } from 'three/webgpu';
 import { Fn, attribute, clamp, floor, fog, length, mix, mod, positionGeometry, positionView, positionWorldDirection, pow, screenCoordinate, uniform, vec3, vec4, float, uv } from 'three/tsl';
 import { dirIndex, frameAt, type AnimState, type CreatureArt } from '../../assets/art';
@@ -70,7 +70,9 @@ export const createThreeView: CreateThreeView = async (host) => {
   const shadows = P0.get('shadow') !== '0', canopyShadows = P0.get('canopyshadow') !== '0';
   // VS: the dev switches that turn a class's casting or receiving off, for attributing the shadows' cost (rules/shadows.ts)
   const SD = shadowDevOf(P0), VB = vegBatchingOf(P0);
-  R.shadowMap.enabled = shadows; R.shadowMap.type = PCFShadowMap;
+  // VS: the sun's shadow as data (rules/shadows.ts SUN_SHADOW): its filter, its box or cascades (below)
+  const SS = sunShadowOf(P0), REACH = shadowReachOf(SS);
+  R.shadowMap.enabled = shadows; R.shadowMap.type = SS.filter === 'basic' ? BasicShadowMap : PCFShadowMap;
   R.setClearColor(0x000000, 0);
   T.renderer = performance.now();
   const profile: ProfileId = isProfileId(P0.get('profile')) ? (P0.get('profile') as ProfileId) : 'lowpoly';
@@ -151,10 +153,10 @@ export const createThreeView: CreateThreeView = async (host) => {
   Object.assign(sun.shadow.camera, { left: -SHADOW_EXTENT, right: SHADOW_EXTENT, top: SHADOW_EXTENT, bottom: -SHADOW_EXTENT, near: 1, far: 200 });
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun, sun.target);
-  // VS: the sun's shadow as data (rules/shadows.ts SUN_SHADOW): the box above by default; with `shadowmode=csm` three's
-  // cascaded shadow maps, each cascade a clone of this shadow (its bias, normal bias, filter radius) fitted to a slice of
-  // the view. The oval's reach follows the shadow's (shadowReachOf)
-  const SS = sunShadowOf(P0), REACH = shadowReachOf(SS);
+  // VS: the box above by default (its size from the data); with `shadowmode=csm` three's cascaded shadow maps, each
+  // cascade a clone of this shadow (its bias, normal bias, filter radius) fitted to a slice of the view. The oval's reach
+  // follows the shadow's (shadowReachOf)
+  if (SS.box.size !== SHADOW_SIZE) sun.shadow.mapSize.set(SS.box.size, SS.box.size);
   let csm: CSMShadowNode | null = null, csmKey = '';
   if (shadows && SS.mode === 'csm') {
     sun.shadow.mapSize.set(SS.csm.size, SS.csm.size);
@@ -375,7 +377,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       propsReady = buildProps(places, built.field, material, {
         casts: (family) => !SD.noCast.has(shadowClassOf(family)) && VEG_FAMILIES[family]?.castShadow !== false,
         receives: (family) => !SD.noRecv.has(shadowClassOf(family)),
-        cell: (family) => VB.cell[shadowClassOf(family)], cull: VB.cull,
+        cell: (family) => VB.cell[shadowClassOf(family)], cull: VB.cull, order: VB.order,
       }).then((r) => {
         if (serial !== worldSerial) return;
         for (const m of r.meshes) { scene.add(m); worldMeshes.push(m); }
@@ -627,13 +629,16 @@ export const createThreeView: CreateThreeView = async (host) => {
   const st = { iv: [] as number[], cpu: [] as number[], gpu: [] as number[], calls: 0, tris: 0, shN: [] as number[], shCalls: 0, shTris: 0 };
   // VS: the shadow pass per frame: how many times a shadow map renders, and its draw calls and triangles. Three's shadow
   // pass renders the scene with its shadow pass material as the scene's override, which tells its renders apart
-  const sh = { n: 0, calls: 0, tris: 0 };
+  const sh = { n: 0, calls: 0, tris: 0, at: [] as number[] };
+  // VS: per render call GPU times (?passes=1, WebGPU), keyed `r:<call index in the frame>`
+  const passes = perf && P0.get('passes') === '1', passMs: Record<string, number[]> = {};
   if (perf) {
     const raw = R.render.bind(R);
     (R as N).render = (s: Scene, c: N) => {
       if (!(s.overrideMaterial as N)?.isShadowPassMaterial) return raw(s, c);
       const i = R.info.render as N, c0 = i.drawCalls, t0 = i.triangles;
       const r = raw(s, c);
+      if (passes) sh.at.push(i.frameCalls);
       sh.n++; sh.calls += i.drawCalls - c0; sh.tris += i.triangles - t0;
       return r;
     };
@@ -647,11 +652,12 @@ export const createThreeView: CreateThreeView = async (host) => {
     res: `${host.canvas.width}x${host.canvas.height}`, shadows, hour, binding: style?.binding,
     actorLight: AL,
     // VS: the sun's shadow and the vegetation's batching as drawn
-    sunShadow: SS.mode === 'csm' ? { mode: 'csm', ...SS.csm } : { mode: 'box', ...SS.box }, vegBatching: VB,
+    sunShadow: { filter: SS.filter, ...(SS.mode === 'csm' ? { mode: 'csm', ...SS.csm } : { mode: 'box', ...SS.box }) }, vegBatching: VB,
     frames: iv.length, frameMs: { p50: r2(q(iv, 0.5)), p95: r2(q(iv, 0.95)), p99: r2(q(iv, 0.99)), max: r2(q(iv, 1)) },
     cpuRenderMs: { p50: r2(q(cpu, 0.5)), p95: r2(q(cpu, 0.95)) }, gpuMs: gpu.length ? { p50: r2(q(gpu, 0.5)), p95: r2(q(gpu, 0.95)), p99: r2(q(gpu, 0.99)), max: r2(q(gpu, 1)), p25: r2(q(gpu, 0.25)), p75: r2(q(gpu, 0.75)), mean: r2(gpu.reduce((x, y) => x + y, 0) / gpu.length) } : null,
     // VS: the shadow pass (with ?perf=1): shadow map renders per frame (the most in any frame, and the mean), and the last
     // frame's shadow draw calls and triangles (inside `calls` and `triangles`, which count every pass)
+    ...(passes ? { passMs: Object.fromEntries(Object.entries(passMs).map(([k, a]) => [k, r2(q(a, 0.5))])), shadowCallAt: [...new Set(sh.at)] } : {}),
     ...(perf ? { shadowPass: { rendersMax: st.shN.length ? Math.max(...st.shN) : 0, rendersMean: st.shN.length ? r2(st.shN.reduce((a, b) => a + b, 0) / st.shN.length) : 0, calls: st.shCalls, triangles: st.shTris } } : {}),
     // GT round 5: the GPU times' histogram (0.25 ms bins) to read the spread of one run, not only its percentiles
     gpuHist: gpu.length ? gpu.reduce<Record<string, number>>((h, t) => { const k = (Math.floor(t * 4) / 4).toFixed(2); h[k] = (h[k] ?? 0) + 1; return h; }, {}) : null,
@@ -781,12 +787,22 @@ export const createThreeView: CreateThreeView = async (host) => {
       // rAF tick, so capture mode (many frames in one task, pokewatch.advance) would redraw a stale scene pass
       (R as N)._nodes.nodeFrame.update();
       R.info.autoReset = false; R.info.reset();
-      sh.n = sh.calls = sh.tris = 0;
+      sh.n = sh.calls = sh.tris = 0; if (sh.at.length > 64) sh.at.length = 0;
       pipeline!.pipe.render();
       R.info.autoReset = true;
       if (perf) { st.shN.push(sh.n); st.shCalls = sh.calls; st.shTris = sh.tris; }
       const t1 = performance.now();
-      if (B.timestamps) void R.resolveTimestampsAsync('render');
+      if (B.timestamps) {
+        const pr = R.resolveTimestampsAsync('render');
+        // VS (?passes=1): each render call's GPU time, by its order in the frame (WebGPU keeps one per render context)
+        if (passes) void Promise.resolve(pr).then(() => {
+          const T = (R as N).backend?.timestampQueryPool?.render?.timestamps as Map<string, number> | undefined;
+          if (!T) return;
+          const f: Record<string, number> = {};
+          for (const [uid, ms] of T) { const k = uid.split(':').slice(0, 2).join(':'); f[k] = (f[k] ?? 0) + ms; }
+          for (const [k, ms] of Object.entries(f)) (passMs[k] ??= []).push(ms);
+        });
+      }
       const inf = R.info.render as unknown as { drawCalls: number; triangles: number; timestamp: number };
       st.calls = inf.drawCalls; st.tris = inf.triangles;
       st.cpu.push(t1 - t0);
@@ -802,7 +818,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       }
     },
     report: () => report(),
-    collect: (seconds) => new Promise((res) => { st.iv.length = st.cpu.length = st.gpu.length = st.shN.length = 0; setTimeout(() => res(report()), seconds * 1000); }),
+    collect: (seconds) => new Promise((res) => { st.iv.length = st.cpu.length = st.gpu.length = st.shN.length = 0; for (const k in passMs) delete passMs[k]; sh.at.length = 0; setTimeout(() => res(report()), seconds * 1000); }),
   };
   return view;
 };

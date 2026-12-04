@@ -34,8 +34,12 @@ export function shadowDevOf(q: URLSearchParams): ShadowDev {
  *  sphere, so the main view and the shadow pass draw only the cells their frustum meets. Frustum culling only: never by
  *  distance (F248). A larger cell means fewer draw calls and coarser culling. The dev parameter `vegcell=<class>:<m>,…`
  *  moves one class's cell, and `vegcull=0` draws every batch whatever the frustum (the draw before VS) */
-export interface VegBatching { cell: Record<ShadowClass, number>; cull: boolean }
-export const VEG_BATCHING: VegBatching = { cell: { low: 0, tall: 0, gt: 0, world: 0, cards: 0 }, cull: true };
+export interface VegBatching { cell: Record<ShadowClass, number>; cull: boolean; /** the batches' draw order among the
+ *  opaque world (three's renderOrder: lower draws first; the world draws at 0). The plant materials can discard (the lens
+ *  dissolve), and a tile-based GPU cannot remove what lies behind a discarding draw before it runs, so where they draw
+ *  relative to the world sets what is shaded twice. Opaque, depth-tested drawing gives the same pixels in any order.
+ *  Dev parameter `vegorder=<n>` */ order: number }
+export const VEG_BATCHING: VegBatching = { cell: { low: 0, tall: 0, gt: 0, world: 0, cards: 0 }, cull: true, order: 0 };
 
 export function vegBatchingOf(q: URLSearchParams): VegBatching {
   const cell = { ...VEG_BATCHING.cell };
@@ -43,7 +47,8 @@ export function vegBatchingOf(q: URLSearchParams): VegBatching {
     const [k, v] = kv.split(':'), m = Number(v);
     if ((SHADOW_CLASSES as readonly string[]).includes(k) && Number.isFinite(m) && m >= 0 && m <= 1000) cell[k as ShadowClass] = m;
   }
-  return { cell, cull: q.get('vegcull') !== '0' && VEG_BATCHING.cull };
+  const o = Number(q.get('vegorder'));
+  return { cell, cull: q.get('vegcull') !== '0' && VEG_BATCHING.cull, order: q.get('vegorder') !== null && Number.isInteger(o) && Math.abs(o) <= 10 ? o : VEG_BATCHING.order };
 }
 
 /** the sun's shadow (task VS): `box` is the shadow before VS, one map of `box.size`² texels over a square of ±`box.extent`
@@ -57,11 +62,15 @@ export function vegBatchingOf(q: URLSearchParams): VegBatching {
 export type CsmSplit = 'practical' | 'uniform' | 'logarithmic';
 export interface SunShadow {
   mode: 'box' | 'csm';
+  /** the filter: `pcf` (three's percentage-closer filter, its taps spread by the filter radius: before VS) or `basic`
+   *  (one comparison a pixel). Dev parameter `shadowtype=pcf|basic` */
+  filter: 'pcf' | 'basic';
   box: { extent: number; size: number };
   csm: { cascades: number; size: number; far: number; split: CsmSplit; fade: boolean; margin: number };
 }
 export const SUN_SHADOW: SunShadow = {
   mode: 'box',
+  filter: 'pcf',
   box: { extent: 40, size: 2048 },
   csm: { cascades: 3, size: 2048, far: 80, split: 'practical', fade: true, margin: 60 },
 };
@@ -82,7 +91,8 @@ export function sunShadowOf(q: URLSearchParams): SunShadow {
   const split = (['practical', 'uniform', 'logarithmic'] as const).find((s) => s === q.get('csmsplit')) ?? C.split;
   return {
     mode,
-    box: { ...SUN_SHADOW.box },
+    filter: q.get('shadowtype') === 'basic' ? 'basic' : q.get('shadowtype') === 'pcf' ? 'pcf' : SUN_SHADOW.filter,
+    box: { ...SUN_SHADOW.box, size: Math.round(clampN(q.get('shadowsize'), 256, 4096, SUN_SHADOW.box.size)) },
     csm: {
       cascades: Math.round(clampN(q.get('cascades'), 1, 4, C.cascades)), size: Math.round(clampN(q.get('shadowsize'), 256, 4096, C.size)),
       far: clampN(q.get('shadowfar'), 10, 240, C.far), split, fade: q.has('csmfade') ? q.get('csmfade') !== '0' : C.fade, margin: C.margin,
