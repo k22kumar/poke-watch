@@ -966,7 +966,7 @@ its marks written before any of its frames.
 
 ### The great tree (GT)
 
-The great tree redrawn by the same script in three rounds (2 to 4), toward the concept (02, 03, 07) and the owner's design
+The great tree redrawn by the same script in four rounds (2 to 5), toward the concept (02, 03, 07) and the owner's design
 reference (docs/reference/great-tree, D38: a canopy 30–40 m high, the main crown at 15–20 m, buttresses rising 6–8 m up
 the trunk, three variation options). The sheet is docs/looksheet/2026-12-03-great-tree. The AI trial is parked
 (docs/environment-art/AI_TRIAL.md); the script stays this piece's method.
@@ -997,7 +997,25 @@ the trunk, three variation options). The sheet is docs/looksheet/2026-12-03-grea
     cutting through each other and through their cores: the cause of its noise (the sheet's README, "The cause").
 - **New helpers:** `loft` (rings joined into faces wound outward, ends capped), `catmull`, and `mossy` (moss on faces
   that face up, the limit moved by a slow field, so the moss lies in patches).
+- **The foliage system** (round 5, D41: "a reusable improvement to the vegetation generation system"). The crown is the
+  shared system's, in a style. The parts:
+  - `FOLIAGE`: the styles, as data. A style holds the cluster's shape and lobes, the secondary forms, the leaf's
+    outline, size and fold, each zone's density, arrangement and angles, and the tones.
+  - `foliage_cluster`: a closed cluster with a lobed outline and a short lip, no scalloped hem.
+  - `foliage_secondaries`: smaller forms on each cluster's shoulders.
+  - `shell_union`: round 4's union.
+  - `leaf_sprays`: folded pointed-oval leaves rooted on the shell by zone (tops, outer edges, undersides). On a rim they
+    run in shingled rows; their bases are snapped onto the shell.
+  - `foliage_crown`: puts them together.
+
+  A family supplies only its anchors from its own branching. `demo-broadleaf` (`DEMOS`, not baked) is a second family's
+  look through the same code. The leaves take their own slot, `gt-leaves`. The great tree's limbs: three heavy leaders,
+  S-bends, the mass kept out along the limb, a central leader under the top volume.
+- **EAM index32** (round 5): a file over 65,535 vertices says `index32: true` and stores u32 indices
+  (src/render/world3d/eam.ts; the writer in the vegetation script). Every other file is byte-identical. The balanced
+  tree is 66,156 vertices.
 - **The crown's tests** (round 4): every preset's crown is whole, at most 3 foliage pieces and none under 40 triangles.
+  Round 5 adds: every leaf starts within 0.35 m of the shell, 8 triangles each, 150–900 per tree (mutation-checked).
   Round 3's file fails this test.
 - **The comparison tools:** `tools/blender/gt_preview.py` renders a family from fixed cameras (front, side, elevated,
   under, close) under fixed light at a fixed scale, in colour, neutral grey and wireframe, and prints the crown's
@@ -1016,12 +1034,22 @@ the trunk, three variation options). The sheet is docs/looksheet/2026-12-03-grea
   - on the knoll: every root's bottom buried at least 0.2 m, every socket within 0.35 m of the knoll's surface, and the
     tree's base on the knoll's top within 2 cm;
   - every rock's foot under the knoll and most of it over it.
-- **Triangles** (round 4): 15,683, 18,610 and 11,952 (budget 20,000); knoll 1,512 (2,000); boulder 80 (120). The
-  presets' crown tops are 32.1, 31.1 and 38.0 m, their crowns start at 16.0, 15.3 and 20.0 m, and their buttresses leave
-  the trunk at 6.0–7.8, 6.0–7.5 and 6.0–8.0 m: inside the reference's ranges.
-- **Measured** (the sheet's `perf-r4-1080p.txt`, 1920 × 1080, a quieter machine): the vegetation's cost 0.58 ms at the
-  median of three runs (limit +0.6), GPU p95 at most 3.29 ms (budget 4.0), round 4 −0.03 ms against round 3 and
-  +0.05 ms against round 1. F252 closed. Round 3's loaded-machine runs: `perf-1080p.txt`.
+- **Triangles** (round 5): 22,052, 26,909 and 16,529 (budget 28,000); knoll 1,512 (2,000); boulder 80 (120). Crown
+  tops 32.4, 31.1 and 38.8 m; the shell starts at 16.1, 15.9 and 20.4 m (lowest hanging leaves 15.1, 14.8, 19.0); the
+  buttresses leave the trunk at 6.0–7.8, 6.0–7.5 and 6.0–8.0 m. The sheet's README names the two figures just outside
+  the reference's approximate 15–20 m band.
+- **Measured** (round 5; the sheet's README, "Frame time: the investigation", and `perf/`).
+  - **The method.** A frame capped at 60 fps leaves the GPU to pick its clock each run, so a capped run's GPU median
+    moves by up to ±1 ms between runs of the same setup. The method that holds is `tools/s2perf.mjs --uncapped`,
+    interleaved rounds, the first discarded, medians with bootstrap intervals (`perf/perfstudy.sh`,
+    `perf/perfstats.py`).
+  - **The numbers** (1920 × 1080, WebGL 2, S2's crowd):
+    - round 5 against round 4: +0.02 ms (90 %: −0.03 to +0.05);
+    - the great tree's group: 0.135 ms;
+    - all the vegetation: 1.85 ms, of it the shadow pass 1.54 ms (F254);
+    - frame p95 3.29 ms (budget 4.0).
+  - **Dev parameter `envskip=<family,…>`** leaves families out, for attributing cost.
+  - **The report's GPU stats** now carry `p25`, `p75`, `mean` and a 0.25 ms histogram (`gpuHist`).
 
 **Decided without asking (D10):**
 - **The group at (81, 14), 9 m east of round 2's point.** At the old point, the knoll's shoulder would stand above the
@@ -1042,6 +1070,14 @@ the trunk, three variation options). The sheet is docs/looksheet/2026-12-03-grea
   each cluster's facets and makes the meeting lines real edges. It is deterministic (two bakes, the same bytes) and is
   pinned by the crown test.
 - **`GT_MIN_PIECE` 40 triangles**: a real cluster has about 110, a union's slivers 4–16.
+- **Round 5's leaves as geometry and vertex colour**, not textures or a shader. A leaf's outline at the crown's edge is
+  what makes the crown read as foliage, and only geometry changes an outline. The pipeline has no UVs (EAM). A shader
+  pattern on the domes was the alternative; it would read as a pattern on a smooth dome. Budget: 28,000 triangles for a
+  great tree, measured +0.02 ms against round 4.
+- **32-bit indices only where needed** (`index32`), not a new format for every file: every other file and its loader
+  path stay as they were. The alternative, the leaves as a separate family, would tie two files to one seed.
+- **The uncapped GPU measure as the method** for any frame-cost claim, replacing the capped p50 in GT's records. The
+  capped instrument's spread (±1 ms) exceeds the marks it was asked to judge.
 - **The budget 20,000 for a great tree** (EA2c's was 15,000). Measured: +0.05 ms at 1080p against round 1.
 
 ## Dev parameters

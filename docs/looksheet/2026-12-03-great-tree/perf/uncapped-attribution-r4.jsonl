@@ -1,0 +1,38 @@
+{"round": 1, "cfg": "none", "p50": 1.46, "p95": 2.13, "mean": 1.49, "p25": 1.16, "p75": 1.78, "frames": 4005, "frameP50": 1.9}
+{"round": 1, "cfg": "all", "p50": 2.79, "p95": 3.19, "mean": 2.77, "p25": 2.58, "p75": 2.95, "frames": 1180, "frameP50": 6.7}
+{"round": 1, "cfg": "no-greattree", "p50": 2.62, "p95": 3.11, "mean": 2.6, "p25": 2.42, "p75": 2.77, "frames": 1246, "frameP50": 6.4}
+{"round": 2, "cfg": "none", "p50": 0.9, "p95": 1.17, "mean": 0.93, "p25": 0.85, "p75": 0.99, "frames": 4741, "frameP50": 1.6}
+{"round": 2, "cfg": "all", "p50": 2.61, "p95": 4.14, "mean": 2.61, "p25": 2.29, "p75": 2.82, "frames": 1135, "frameP50": 7}
+{"round": 2, "cfg": "no-greattree", "p50": 2.56, "p95": 3.05, "mean": 2.55, "p25": 2.3, "p75": 2.73, "frames": 1199, "frameP50": 6.6}
+{"round": 3, "cfg": "none", "p50": 0.95, "p95": 1.3, "mean": 0.98, "p25": 0.87, "p75": 1.05, "frames": 4512, "frameP50": 1.7}
+{"round": 3, "cfg": "all", "p50": 2.84, "p95": 4.19, "mean": 2.92, "p25": 2.57, "p75": 3.23, "frames": 1111, "frameP50": 7.2}
+{"round": 3, "cfg": "no-greattree", "p50": 2.53, "p95": 2.93, "mean": 2.55, "p25": 2.32, "p75": 2.68, "frames": 1185, "frameP50": 6.7}
+{"round": 4, "cfg": "none", "p50": 0.94, "p95": 1.19, "mean": 0.96, "p25": 0.88, "p75": 1.02, "frames": 4717, "frameP50": 1.7}
+{"round": 4, "cfg": "all", "p50": 2.76, "p95": 3.12, "mean": 2.7, "p25": 2.49, "p75": 2.92, "frames": 1156, "frameP50": 6.9}
+{"round": 4, "cfg": "no-greattree", "p50": 2.62, "p95": 3, "mean": 2.59, "p25": 2.34, "p75": 2.77, "frames": 1217, "frameP50": 6.5}
+{"round": 5, "cfg": "none", "p50": 0.92, "p95": 1.18, "mean": 0.94, "p25": 0.86, "p75": 1.01, "frames": 4757, "frameP50": 1.7}
+{"round": 5, "cfg": "all", "p50": 2.77, "p95": 3.2, "mean": 2.76, "p25": 2.52, "p75": 2.99, "frames": 1177, "frameP50": 6.7}
+{"round": 5, "cfg": "no-greattree", "p50": 2.58, "p95": 2.92, "mean": 2.59, "p25": 2.43, "p75": 2.72, "frames": 1255, "frameP50": 6.3}
+{"round": 6, "cfg": "none", "p50": 0.9, "p95": 1.18, "mean": 0.93, "p25": 0.84, "p75": 0.99, "frames": 4741, "frameP50": 1.7}
+{"round": 6, "cfg": "all", "p50": 2.75, "p95": 3.15, "mean": 2.74, "p25": 2.47, "p75": 2.87, "frames": 1171, "frameP50": 6.8}
+{"round": 6, "cfg": "no-greattree", "p50": 2.62, "p95": 2.95, "mean": 2.62, "p25": 2.41, "p75": 2.79, "frames": 1273, "frameP50": 6.2}
+{"round": 11, "cfg": "none", "p50": 1.28, "p95": 2.16, "mean": 1.35, "tris": 24847, "calls": 56}
+{"round": 11, "cfg": "all", "p50": 2.71, "p95": 3.17, "mean": 2.73, "tris": 338621, "calls": 215}
+{"round": 11, "cfg": "no-lowplants", "p50": 2.51, "p95": 2.92, "mean": 2.51, "tris": 237415, "calls": 194}
+{"round": 11, "cfg": "all-noshadow", "p50": 1.25, "p95": 1.59, "mean": 1.27, "tris": 222232, "calls": 123}
+{"round": 11, "cfg": "none-noshadow", "p50": 1.06, "p95": 1.77, "mean": 1.12, "tris": 23307, "calls": 33}
+{"round": 12, "cfg": "none", "p50": 0.92, "p95": 1.18, "mean": 0.94, "tris": 24843, "calls": 56}
+{"round": 12, "cfg": "all", "p50": 2.75, "p95": 3.27, "mean": 2.78, "tris": 338627, "calls": 215}
+{"round": 12, "cfg": "no-lowplants", "p50": 2.5, "p95": 2.95, "mean": 2.52, "tris": 237401, "calls": 191}
+{"round": 12, "cfg": "all-noshadow", "p50": 1.25, "p95": 1.59, "mean": 1.26, "tris": 222226, "calls": 123}
+{"round": 12, "cfg": "none-noshadow", "p50": 1.03, "p95": 1.8, "mean": 1.13, "tris": 23315, "calls": 33}
+{"round": 13, "cfg": "none", "p50": 0.92, "p95": 1.18, "mean": 0.94, "tris": 24849, "calls": 56}
+{"round": 13, "cfg": "all", "p50": 2.72, "p95": 3.17, "mean": 2.76, "tris": 338635, "calls": 218}
+{"round": 13, "cfg": "no-lowplants", "p50": 2.55, "p95": 2.92, "mean": 2.54, "tris": 237409, "calls": 194}
+{"round": 13, "cfg": "all-noshadow", "p50": 1.23, "p95": 1.57, "mean": 1.24, "tris": 222224, "calls": 123}
+{"round": 13, "cfg": "none-noshadow", "p50": 1.09, "p95": 1.97, "mean": 1.15, "tris": 23315, "calls": 33}
+{"round": 14, "cfg": "none", "p50": 0.92, "p95": 1.17, "mean": 0.94, "tris": 24851, "calls": 56}
+{"round": 14, "cfg": "all", "p50": 2.77, "p95": 3.32, "mean": 2.79, "tris": 338615, "calls": 215}
+{"round": 14, "cfg": "no-lowplants", "p50": 2.55, "p95": 2.96, "mean": 2.54, "tris": 237399, "calls": 191}
+{"round": 14, "cfg": "all-noshadow", "p50": 1.23, "p95": 1.55, "mean": 1.24, "tris": 222230, "calls": 121}
+{"round": 14, "cfg": "none-noshadow", "p50": 1.14, "p95": 1.91, "mean": 1.21, "tris": 23321, "calls": 33}

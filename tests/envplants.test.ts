@@ -248,6 +248,60 @@ test('GT (D39): every preset\'s crown is whole: its foliage at most 3 pieces, no
   }
 });
 
+test('GT (D41): every preset\'s leaves start on its crown: each leaf a folded pointed oval (8 triangles) within 0.35 m of the shell, a controlled count (no loose plates, no fragments)', () => {
+  // the distance from a point to a triangle (a, b, c), Ericson's closest-point method
+  const sub = (a: number[], b: number[]) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const closest = (p: number[], a: number[], b: number[], c: number[]): number[] => {
+    const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a), d1 = dot(ab, ap), d2 = dot(ac, ap);
+    if (d1 <= 0 && d2 <= 0) return a;
+    const bp = sub(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp);
+    if (d3 >= 0 && d4 <= d3) return b;
+    const vc = d1 * d4 - d3 * d2;
+    if (vc <= 0 && d1 >= 0 && d3 <= 0) { const v = d1 / (d1 - d3); return [a[0] + ab[0] * v, a[1] + ab[1] * v, a[2] + ab[2] * v]; }
+    const cp = sub(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp);
+    if (d6 >= 0 && d5 <= d6) return c;
+    const vb = d5 * d2 - d1 * d6;
+    if (vb <= 0 && d2 >= 0 && d6 <= 0) { const w = d2 / (d2 - d6); return [a[0] + ac[0] * w, a[1] + ac[1] * w, a[2] + ac[2] * w]; }
+    const va = d3 * d6 - d5 * d4;
+    if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const w = (d4 - d3) / (d4 - d3 + (d5 - d6)); return [b[0] + (c[0] - b[0]) * w, b[1] + (c[1] - b[1]) * w, b[2] + (c[2] - b[2]) * w]; }
+    const den = 1 / (va + vb + vc), v = vb * den, w = vc * den;
+    return [a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w, a[2] + ab[2] * v + ac[2] * w];
+  };
+  for (const fam of ['great-tree', 'great-tree-wide', 'great-tree-tall']) {
+    const f = fileOf(fam), g = variantOf(f, 0), P = g.positions, I = g.indices;
+    const pt = (i: number) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+    const parts = partsOf(f, 0, 'x'), shell = parts.filter((q) => q.slot === 'gt-leaf'), leaves = parts.filter((q) => q.slot === 'gt-leaves');
+    // the shell's triangles in a 2 m grid
+    const cell = 2, grid = new Map<string, number[][][]>();
+    for (const p of shell) for (let i = p.ifirst; i < p.ifirst + p.icount; i += 3) {
+      const t = [pt(I[i]), pt(I[i + 1]), pt(I[i + 2])];
+      const lo = [0, 1, 2].map((c) => Math.floor(Math.min(t[0][c], t[1][c], t[2][c]) / cell)), hi = [0, 1, 2].map((c) => Math.floor(Math.max(t[0][c], t[1][c], t[2][c]) / cell));
+      for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) { const k = `${x},${y},${z}`; (grid.get(k) ?? grid.set(k, []).get(k)!).push(t); }
+    }
+    const near = (p: number[]) => {
+      let best = Infinity;
+      const c = p.map((x) => Math.floor(x / cell));
+      for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) for (const t of grid.get(`${c[0] + x},${c[1] + y},${c[2] + z}`) ?? []) {
+        const q = closest(p, t[0], t[1], t[2]), d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+        if (Number.isFinite(d)) best = Math.min(best, d);   // a zero-area sliver a union can leave gives no distance
+      }
+      return best;
+    };
+    // the leaves: 8 triangles each, written one after another (leaf_sprays)
+    const tris = leaves.reduce((n, p) => n + p.icount / 3, 0);
+    assert.equal(tris % 8, 0, `${fam}: ${tris} leaf triangles is not a whole number of leaves`);
+    const count = tris / 8;
+    assert.ok(count >= 150 && count <= 900, `${fam}: ${count} leaves`);
+    let worst = 0;
+    for (const p of leaves) for (let i = p.ifirst; i < p.ifirst + p.icount; i += 24) {
+      let d = Infinity;
+      for (let j = i; j < i + 24; j++) d = Math.min(d, near(pt(I[j])));
+      worst = Math.max(worst, d);
+    }
+    assert.ok(worst <= 0.35, `${fam}: a leaf\'s nearest corner is ${worst.toFixed(2)} m from the crown`);
+  }
+});
+
 test('GT: each rock among the great tree\'s roots sits into the knoll: its foot under the surface, most of it over it', () => {
   const G = GREAT_TREE;
   for (const r of G.rocks) {

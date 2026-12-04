@@ -1,0 +1,14 @@
+{
+ "family": "demo-broadleaf",
+ "triangles": 3378,
+ "foliageTriangles": 2338,
+ "pieces": 1,
+ "smallestPiece": 2338,
+ "medianPiece": 2338,
+ "piecesCutting": 0,
+ "leaves": 49,
+ "leafTriangles": 632,
+ "leafToShellMax": 0.12,
+ "leafToShellMedian": 0.014,
+ "leafPairsCrossing": 8
+}

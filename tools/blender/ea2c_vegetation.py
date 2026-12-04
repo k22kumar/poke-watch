@@ -497,8 +497,8 @@ def catmull(ctl, t):
 # ---- the great tree (task GT; docs/looksheet/2026-12-03-great-tree) ------------------------------------------------------
 # Three parts, each its own function and parameters: the trunk (a lobed, leaning column), the buttress roots (a ridge
 # falling from high on the trunk to the ground, the section widening down to below the ground, so a root always meets
-# the ground and never arches), and the crown (limbs; a volume per limb made of foliage clusters at its branches' tips,
-# each volume one shell). The presets are the
+# the ground and never arches), and the crown (limbs; a volume per limb, its foliage the shared foliage system's in the
+# preset's style). The presets are the
 # design reference's variation options; the seeds pick them (GT_SEEDS), one family (file) each. The ground under it (the knoll) and the rocks
 # among its roots are families of their own (gt_knoll, gt_boulder): placed beside it, never part of it.
 
@@ -506,19 +506,18 @@ GT_PRESETS = {
     # height: the crown's top (m); crotch: where the trunk divides; trunk: its radius at the foot, at 4 m, at the crotch;
     # buttress: how many, the height they leave the trunk (m), their reach from the axis (m); limbs: how many (one crown
     # volume each). crown: `radius` (m), `base` the limbs' lowest tips (m), `rise` how much higher a limb may end (m),
-    # `reach` a limb's reach as a share of the radius, `puff` a cluster's radius (m), `flat` its height over its width,
-    # `segments` its corners round, `noise` how far its outline wanders, `tilt` how far it leans out along its branch,
-    # `hem` how far its longest leaves hang under its rim (a share of its height), `secondaries` side branches (each with
-    # a cluster) per limb, `upper` clusters in a volume's upper layer, `top` clusters in the volume over the crotch
-    'balanced': dict(height=32.0, crotch=13.0, trunk=(6.4, 3.9, 3.0), lean=(0.9, 0.4), buttress=(6, (6.0, 7.8), (12.5, 14.5)),
-                     minor=5, limbs=5, crown=dict(radius=22.0, base=15.5, rise=(0.5, 6.5), reach=(0.55, 0.72), puff=5.6, flat=0.78, hem=0.24,
-                                                  segments=9, noise=0.16, tilt=0.18, secondaries=2, upper=2, top=4)),
-    'wide': dict(height=31.0, crotch=11.5, trunk=(6.6, 4.1, 3.1), lean=(0.6, -0.5), buttress=(7, (6.0, 7.5), (13.0, 14.5)),
-                 minor=6, limbs=6, crown=dict(radius=26.0, base=17.0, rise=(0.0, 4.5), reach=(0.55, 0.72), puff=6.0, flat=0.72, hem=0.24,
-                                              segments=9, noise=0.16, tilt=0.22, secondaries=2, upper=2, top=4)),
-    'tall': dict(height=38.0, crotch=16.0, trunk=(6.0, 3.6, 2.7), lean=(-0.7, 0.8), buttress=(6, (6.0, 8.0), (12.0, 14.0)),
-                 minor=4, limbs=4, crown=dict(radius=17.0, base=18.5, rise=(1.0, 7.5), reach=(0.55, 0.72), puff=5.0, flat=0.82, hem=0.24,
-                                              segments=8, noise=0.18, tilt=0.15, secondaries=1, upper=1, top=3)),
+    # `reach` a limb's reach as a share of the radius, `puff` a cluster's radius (m), `leaders` how many limbs are heavy
+    # (the rest lighter), `secondaries` side branches (each with a cluster) per limb, `upper` clusters in a volume's upper
+    # layer, `top` clusters in the volume over the crotch, `foliage` the style (FOLIAGE) its clusters and leaves take
+    'balanced': dict(height=32.0, crotch=13.0, trunk=(6.6, 4.3, 3.5), lean=(1.6, 0.7), buttress=(6, (6.0, 7.8), (12.5, 14.5)),
+                     minor=5, limbs=5, crown=dict(radius=22.0, base=15.5, rise=(0.5, 6.5), reach=(0.55, 0.72), puff=5.4,
+                                                  leaders=3, secondaries=2, upper=2, top=4, foliage='great')),
+    'wide': dict(height=31.0, crotch=11.5, trunk=(6.8, 4.5, 3.6), lean=(1.0, -0.9), buttress=(7, (6.0, 7.5), (13.0, 14.5)),
+                 minor=6, limbs=6, crown=dict(radius=26.0, base=18.5, rise=(0.0, 4.5), reach=(0.55, 0.72), puff=5.8,
+                                              leaders=3, secondaries=2, upper=2, top=4, foliage='great')),
+    'tall': dict(height=38.0, crotch=16.0, trunk=(6.2, 4.0, 3.2), lean=(-1.2, 1.3), buttress=(6, (6.0, 8.0), (12.0, 14.0)),
+                 minor=4, limbs=4, crown=dict(radius=17.0, base=18.5, rise=(1.0, 7.5), reach=(0.55, 0.72), puff=4.8,
+                                              leaders=2, secondaries=1, upper=1, top=3, foliage='great')),
 }
 GT_SEEDS = {701: 'balanced', 702: 'wide', 703: 'tall'}
 GT_ROOT_DEPTH = 0.8     # how far under the ground every root's section reaches (m): the ground may undulate this much
@@ -545,7 +544,7 @@ def gt_trunk(m, rnd, P, roots):
 
     def lobes(th, z):
         # deep at the foot, then a shallow fluting that twists up to the crotch (the buttresses' ribs carried up)
-        a = min(1.0, max(0.0, 1 - z / 8.5)) ** 1.4 * 0.36 + 0.07
+        a = min(1.0, max(0.0, 1 - z / 8.5)) ** 1.4 * 0.36 + 0.11
         tw = 0.035 * max(0.0, z)
         return a * sum(max(0.0, math.cos(th - b - tw)) ** 8 for b in roots)
     sides = 28
@@ -556,7 +555,8 @@ def gt_trunk(m, rnd, P, roots):
         ring = []
         for i in range(sides):
             th = TAU * i / sides
-            uneven = 1 + 0.09 * math.sin(th + ph1 + z * 0.15) + 0.06 * math.sin(2 * th + ph2)
+            # uneven round its girth, with broad bulges up the trunk (an old trunk is never a clean column)
+            uneven = 1 + 0.09 * math.sin(th + ph1 + z * 0.15) + 0.06 * math.sin(2 * th + ph2) + 0.06 * math.sin(max(0.0, z) * 0.55 + ph1) * math.cos(2 * th + ph2)
             r = radius(z) * uneven * (1 + lobes(th, z)) * (1 + rnd.uniform(-0.025, 0.025))
             ring.append(c + Vector((math.cos(th) * r, math.sin(th) * r, 0)))
         rings.append(ring)
@@ -628,78 +628,127 @@ def gt_limb(m, rnd, ctl, r0, r1, sides=9, steps=8):
             t = t.normalized() if t.length > 1e-6 else frame(d)[0]
         b = d.cross(t)
         t_prev = t
-        r = r0 + (r1 - r0) * f ** 0.8
+        r = r0 + (r1 - r0) * f ** 1.15   # the limb keeps its mass well out before it tapers
         rings.append([p + t * (math.cos(TAU * i / sides) * r * (1 + rnd.uniform(-0.05, 0.05))) + b * (math.sin(TAU * i / sides) * r) for i in range(sides)])
     loft(m, rings, mossy(0.86, 0.06), lambda k, i: 0.86 + 0.12 * k / steps, caps=(len(rings) - 1,))
     return catmull(ctl, 1.0)
 
 
-def gt_puff(rnd, c, s, d, C):
-    """a foliage cluster (the crown's middle level): a closed, faceted dome `s` m in radius, `C['flat']` as high as
-    wide, longer along its branch's direction `d` and tilted a little out along it. Its rings: a cap, two shoulders, the
-    rim, then a hem of leaf tips hanging under the rim (the simplified leaves, the crown's finest level), then an
-    underside drawn up into the cluster. The outline wanders by a slow wave round the cluster (no two alike, no
-    sphere). Returns (vertices, triangles): closed and manifold, for the union"""
-    n = C['segments']
+# ---- the foliage system (GT round 5, D41): reusable by every tree family ------------------------------------------------
+# A crown is built from data: a family's branching code gives the clusters' anchors (where, how big, which way), and a
+# FOLIAGE style says how its foliage looks. Three levels, each its own treatment:
+#   clusters   closed, faceted foliage forms with an irregular, lobed outline (foliage_cluster), each with smaller
+#              secondary forms on its shoulders; all merged into one shell (shell_union), so nothing cuts through anything
+#   leaves     sprays of simplified polygonal leaves (leaf_sprays), rooted in the shell where a style asks for them: its
+#              tops, its outer edges, its undersides; a slot of their own, lighter at the tips
+#   tone       vertex colour: each volume a shade apart, lighter on top and outside (canopy_light), leaves darker at the base
+# Universal requirements (every family): the shell is closed and whole; leaves start on the shell, never float. The
+# artistic choices (shape, lobes, leaf shape and density, zones, angles, tones) are the style's.
+
+FOLIAGE = {
+    # the great tree: broad, lobed clusters with secondary forms on their shoulders; big pointed leaves in sprays along
+    # the outer edges and the tops, a few hanging from the undersides
+    'great': dict(
+        cluster=dict(segments=8, flat=(0.62, 0.8), lobes=(3, 5), lobe_depth=(0.12, 0.22), jitter=0.04, tilt=0.18, lip=0.12),
+        secondary=dict(count=(1, 2), size=(0.45, 0.62), lift=(0.2, 0.5), out=(0.4, 0.65)),
+        leaves=dict(length=(2.0, 3.0), width=0.64, fold=0.16, outline=((0.28, 0.42), (0.62, 0.5)), sink=0.3,
+                    spacing=2.3, density=dict(top=0.07, edge=0.12, under=0.03),
+                    arrange=dict(top='row', edge='row', under='fan'), count=dict(top=(2, 4), edge=(3, 5), under=(2, 3)),
+                    step=0.82, stack=0.12, fan=0.35, lift=dict(top=(0.04, 0.2), edge=(-0.6, -0.25), under=(-1.3, -0.95)),
+                    tone=(0.8, 1.14)),
+        tone=0.06),
+    # a younger broadleaf: rounder, tighter clusters, smaller leaves, denser on the tops (a second family's look through
+    # the same system: rendered by tools/blender/gt_preview.py --family demo-broadleaf, not baked)
+    'broadleaf': dict(
+        cluster=dict(segments=9, flat=(0.75, 0.95), lobes=(2, 4), lobe_depth=(0.08, 0.15), jitter=0.04, tilt=0.1, lip=0.08),
+        secondary=dict(count=(1, 2), size=(0.45, 0.6), lift=(0.25, 0.55), out=(0.4, 0.6)),
+        leaves=dict(length=(0.6, 0.85), width=0.5, fold=0.1, outline=((0.3, 0.42), (0.6, 0.5)), sink=0.12,
+                    spacing=0.75, density=dict(top=0.18, edge=0.45, under=0.06),
+                    arrange=dict(top='fan', edge='row', under='fan'), count=dict(top=(3, 4), edge=(3, 4), under=(2, 3)),
+                    step=0.6, stack=0.1, fan=0.55, lift=dict(top=(0.2, 0.5), edge=(-0.5, -0.15), under=(-1.2, -0.9)),
+                    tone=(0.82, 1.14)),
+        tone=0.05),
+}
+
+
+def foliage_cluster(rnd, c, s, d, F):
+    """one foliage cluster: a closed, faceted form `s` m across its main axis, longer along its branch `d` and leaning
+    out along it. Its outline is lobed (a few broad lobes of their own sizes, not a smooth wave, not a scallop), its top
+    domed by two shoulders, its rim a short lip, its underside drawn up into it. Every corner moves a little at random
+    (`jitter`): facets that read as made, not machined. Returns (vertices, triangles), closed and manifold"""
+    K = F['cluster']
+    n = K['segments']
     up = Vector((0, 0, 1))
     u = Vector((d.x, d.y, 0)).normalized()
-    v = up.cross(u)
-    w = (up + u * C['tilt']).normalized()       # the cluster leans out along its branch
+    w = (up + u * K['tilt']).normalized()
     u = (u - w * u.dot(w)).normalized()
     v = w.cross(u)
-    rx, ry, h = s * rnd.uniform(1.05, 1.25), s * rnd.uniform(0.85, 1.0), s * C['flat'] * rnd.uniform(0.9, 1.1)
-    ph = [rnd.uniform(0, TAU) for _ in range(3)]
-    wav = lambda th: 1 + C['noise'] * (0.55 * math.sin(2 * th + ph[0]) + 0.3 * math.sin(3 * th + ph[1]) + 0.15 * math.sin(5 * th + ph[2]))
-    P = lambda th, rf, zf: c + u * (math.cos(th) * rx * rf * wav(th)) + v * (math.sin(th) * ry * rf * wav(th)) + w * (h * zf)
+    rx, ry = s * rnd.uniform(1.0, 1.25), s * rnd.uniform(0.8, 1.0)
+    h = s * rnd.uniform(*K['flat'])
+    lobes = [(rnd.randint(*K['lobes']), rnd.uniform(*K['lobe_depth']), rnd.uniform(0, TAU)) for _ in range(2)]
+    shape = lambda th: 1 + lobes[0][1] * max(0.0, math.cos(lobes[0][0] * th + lobes[0][2])) ** 1.5 - lobes[1][1] * 0.6 * max(0.0, math.sin(lobes[1][0] * th + lobes[1][2]))
+
+    def P(th, rf, zf):
+        j = 1 + rnd.uniform(-K['jitter'], K['jitter'])
+        return c + u * (math.cos(th) * rx * rf * shape(th) * j) + v * (math.sin(th) * ry * rf * shape(th) * j) + w * (h * zf * (1 + rnd.uniform(-K['jitter'], K['jitter'])))
     dt = TAU / n
-    verts = [P(0, 0, 1.0)]                                                  # the cap
+    verts = [P(0, 0, 1.0)]
 
     def ring(rf, zf, off):
         first = len(verts)
         verts.extend(P(dt * (i + off), rf, zf) for i in range(n))
         return list(range(first, first + n))
-    r1 = ring(0.5, 0.8, 0.0)
-    r2 = ring(0.85, 0.45, 0.5)
+    r1 = ring(0.48, 0.82, 0.0)
+    r2 = ring(0.84, 0.46, 0.5)
     rim = ring(1.0, 0.0, 0.0)
-    hem = []
-    for i in range(2 * n):                                                  # leaf tips between the rim's corners
-        tip = i % 2 == 1
-        drop = C['hem'] * (1.0 if i % 4 == 1 else 0.6)                      # long and short leaves in turn: a hem, not a saw
-        verts.append(P(dt * i / 2, 1.0 if tip else 0.9, -drop if tip else -0.08))
-        hem.append(len(verts) - 1)
-    verts.append(c + w * (h * 0.08))                                        # the underside, drawn up into the cluster
+    lip = ring(0.9, -K['lip'], 0.5)
+    verts.append(c + w * (h * 0.1))
     bot = len(verts) - 1
     tris = [(0, r1[i], r1[(i + 1) % n]) for i in range(n)]
-    for i in range(n):                                                      # the shoulders: rings offset by half a step
+    for i in range(n):
         j = (i + 1) % n
         tris += [(r1[i], r2[i], r1[j]), (r1[j], r2[i], r2[j])]
         tris += [(r2[i], rim[j], r2[j]), (r2[i], rim[i], rim[j])]
-        tris += [(rim[i], hem[2 * i], hem[2 * i + 1]), (rim[i], hem[2 * i + 1], rim[j]), (rim[j], hem[2 * i + 1], hem[(2 * i + 2) % (2 * n)])]
-    for k in range(2 * n):
-        tris.append((hem[k], bot, hem[(k + 1) % (2 * n)]))
-    # wind every face outward from a point inside the cluster
+        tris += [(rim[i], lip[i], rim[j]), (rim[j], lip[i], lip[j])]
+        tris.append((lip[i], bot, lip[j]))
     inside = c + w * (h * 0.3)
     out = []
     for t in tris:
         a, b, cc = verts[t[0]], verts[t[1]], verts[t[2]]
-        nn = (b - a).cross(cc - a)
-        out.append(t if nn.dot((a + b + cc) / 3 - inside) >= 0 else (t[0], t[2], t[1]))
+        out.append(t if (b - a).cross(cc - a).dot((a + b + cc) / 3 - inside) >= 0 else (t[0], t[2], t[1]))
     return verts, out
 
 
-def gt_union(parts):
-    """the clusters of one crown volume merged into one closed shell (Blender's boolean union, the manifold solver):
-    no surface cuts through another, the seams where clusters meet are real edges. Returns its triangles"""
+def foliage_secondaries(rnd, c, s, d, F):
+    """the smaller, irregular forms on a cluster's shoulders (the crown's secondary level): each its own size and lean,
+    raised part way out of its parent, so the merged shell's outline breaks into lumps of several sizes"""
+    S = F['secondary']
+    up = Vector((0, 0, 1))
+    out = []
+    h = s * sum(F['cluster']['flat']) / 2
+    for _ in range(rnd.randint(*S['count'])):
+        a = rnd.uniform(0, TAU)
+        rr = s * rnd.uniform(*S['out'])
+        p = c + Vector((math.cos(a) * rr, math.sin(a) * rr, 0)) + up * (h * rnd.uniform(*S['lift']))
+        out.append((p, s * rnd.uniform(*S['size']), Vector((math.cos(a), math.sin(a), 0))))
+    return out
+
+
+def shell_union(parts, min_piece):
+    """clusters merged into one closed shell (Blender's boolean union, the manifold solver): no surface cuts through
+    another; the seams where clusters meet are real edges. Drops any piece smaller than `min_piece` triangles (the
+    slivers a union can leave). Returns its triangles"""
     objs = []
     for k, (vs, ts) in enumerate(parts):
-        me = bpy.data.meshes.new('gt-part-%d' % k)
+        me = bpy.data.meshes.new('fol-part-%d' % k)
         me.from_pydata([tuple(p) for p in vs], [], [tuple(t) for t in ts])
         me.update()
-        ob = bpy.data.objects.new('gt-part-%d' % k, me)
+        ob = bpy.data.objects.new('fol-part-%d' % k, me)
         bpy.context.scene.collection.objects.link(ob)
         objs.append(ob)
+    coll = None
     if len(objs) > 1:
-        coll = bpy.data.collections.new('gt-operands')
+        coll = bpy.data.collections.new('fol-operands')
         bpy.context.scene.collection.children.link(coll)
         for ob in objs[1:]:
             bpy.context.scene.collection.objects.unlink(ob)
@@ -711,8 +760,8 @@ def gt_union(parts):
     me = ev.to_mesh()
     me.calc_loop_triangles()
     tris = [[Vector(me.vertices[i].co) for i in lt.vertices] for lt in me.loop_triangles]
-    # drop the slivers a union can leave apart from the shell (pieces under GT_MIN_PIECE triangles)
     parent = list(range(len(me.vertices)))
+
     def find(x):
         while parent[x] != x:
             parent[x] = parent[parent[x]]
@@ -726,43 +775,165 @@ def gt_union(parts):
     for lt in me.loop_triangles:
         r = find(lt.vertices[0])
         size[r] = size.get(r, 0) + 1
-    tris = [t for t, lt in zip(tris, me.loop_triangles) if size[find(lt.vertices[0])] >= GT_MIN_PIECE]
+    tris = [t for t, lt in zip(tris, me.loop_triangles) if size[find(lt.vertices[0])] >= min_piece]
     ev.to_mesh_clear()
     for ob in objs:
         mesh = ob.data
         bpy.data.objects.remove(ob)
         bpy.data.meshes.remove(mesh)
-    if len(objs) > 1:
+    if coll:
         bpy.data.collections.remove(coll)
     return tris
 
 
+def leaf_sprays(m, rnd, shell, F, centre, light, slot):
+    """sprays of simplified leaves rooted in the shell (the crown's finest level), placed by zone: the tops (faces
+    facing up), the outer edges (facing out), the undersides (facing down), each zone its own density (sprays per square
+    metre of shell) and angle; never closer than `spacing` to another spray. A spray is a fan of `spray` folded,
+    pointed leaves leaving one point a little inside the shell; top leaves lie along the surface, edge leaves reach out
+    and down, under leaves hang. Lighter at the tips, darker at the base. Returns the sprays' roots (for the tests)"""
+    L = F['leaves']
+    up = Vector((0, 0, 1))
+    cand = []
+    for tri in shell:
+        n = normal_of(tri)
+        area = (tri[1] - tri[0]).cross(tri[2] - tri[0]).length / 2
+        zone = 'top' if n.z > 0.55 else 'under' if n.z < -0.55 else 'edge'
+        k = area * L['density'][zone]
+        while k > 0:
+            if rnd.random() < k:
+                a, b = rnd.random(), rnd.random()
+                if a + b > 1:
+                    a, b = 1 - a, 1 - b
+                cand.append((tri[0] + (tri[1] - tri[0]) * a + (tri[2] - tri[0]) * b, n, zone))
+            k -= 1
+    grid, roots = {}, []
+    sp = L['spacing']
+    # every leaf's base is snapped onto the shell (a row runs along a curved rim: unsnapped, its outer leaves would
+    # leave the surface)
+    surf = BVHTree.FromPolygons([tuple(q) for tri in shell for q in tri], [[3 * i, 3 * i + 1, 3 * i + 2] for i in range(len(shell))], all_triangles=True)
+    for p, n, zone in cand:
+        key = (int(p.x // sp), int(p.y // sp), int(p.z // sp))
+        near = [q for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1) for q in grid.get((key[0] + dx, key[1] + dy, key[2] + dz), [])]
+        if any((q - p).length < sp for q in near):
+            continue
+        grid.setdefault(key, []).append(p)
+        roots.append(p)
+        out = Vector((p.x - centre.x, p.y - centre.y, 0))
+        out = out.normalized() if out.length > 1e-6 else Vector((1, 0, 0))
+        if zone == 'top':                              # along the slope, outward, lifted off the surface
+            fwd = out - n * out.dot(n)
+            fwd = fwd.normalized() if fwd.length > 1e-6 else frame(n)[0]
+            axis = n
+        else:                                          # out from the edge, drooping; or hanging from the underside
+            fwd, axis = out, up
+        base0 = p - n * L['sink']
+        k = rnd.randint(*L['count'][zone])
+        row = L['arrange'][zone] == 'row'
+        along = axis.cross(fwd).normalized()          # the rim's direction at the spray (a row runs along it)
+        for i in range(k):
+            off = (i - (k - 1) / 2)
+            fan = off * (L['fan'] * 0.35 if row else L['fan']) + rnd.uniform(-0.1, 0.1)
+            lift = rnd.uniform(*L['lift'][zone])
+            if row:                                    # shingled: each leaf along the row lies a little over the last
+                lift += L['stack'] * (i - (k - 1) / 2)
+            ln = rnd.uniform(*L['length'])
+            wd = L['width'] * ln * rnd.uniform(0.88, 1.08)
+            # a row: leaves side by side along the rim, each overlapping the next by a share (`step` of a leaf's width);
+            # a fan: leaves from one point
+            base = base0
+            if row:
+                hit = surf.find_nearest(p + along * (off * wd * L['step']))
+                base = (hit[0] - hit[1].normalized() * L['sink']) if hit[0] is not None else base0
+            d0 = fwd * math.cos(fan) + axis.cross(fwd) * math.sin(fan)
+            dirl = (d0 * math.cos(lift) + axis * math.sin(lift)).normalized()
+            side = dirl.cross(axis)
+            side = side.normalized() if side.length > 1e-6 else frame(dirl)[0]
+            nn = side.cross(dirl).normalized()
+            if nn.dot(axis if zone != 'under' else out) < 0:
+                nn = -nn
+            # the leaf: a pointed oval (its outline: pairs of (share of its length, share of its width) between base and
+            # tip), folded along its midrib
+            T = base + dirl * ln
+            ribs = [base + dirl * (ln * f) + nn * (L['fold'] * ln * math.sin(math.pi * f)) for f, _ in L['outline']]
+            left = [base + dirl * (ln * f) + side * (wd * w) for f, w in L['outline']]
+            right = [base + dirl * (ln * f) - side * (wd * w) for f, w in L['outline']]
+            t0, t1 = L['tone']
+            g = light(T) * rnd.uniform(0.95, 1.05)
+            chain = [base] + ribs + [T]
+            tone = lambda j: t0 + (t1 - t0) * j / (len(chain) - 1)
+            tris = []
+            for j in range(len(ribs) + 1):
+                a0, a1 = chain[j], chain[j + 1]
+                for edge in (left, right):
+                    if j < len(ribs):
+                        tris.append(([a0, edge[j], a1], [tone(j), tone(j + 1) * 0.95, tone(j + 1)]))
+                    if j > 0:
+                        e0 = edge[j - 1]
+                        e1 = edge[j] if j < len(ribs) else T
+                        if j < len(ribs):
+                            tris.append(([a0, e0, edge[j]], [tone(j), tone(j) * 0.95, tone(j + 1) * 0.95]))
+                        else:
+                            tris.append(([a0, e0, T], [tone(j), tone(j) * 0.95, t1 * 1.03]))
+            for tri, sh in tris:
+                if normal_of(tri).dot(nn) < 0:
+                    tri, sh = tri[::-1], sh[::-1]
+                m.face(tri, slot, [x * g for x in sh])
+    return roots
+
+
+def foliage_crown(m, rnd, anchors, F, light, centre, shell_slot, leaf_slot, min_piece=40):
+    """a crown from its anchors (a list of volumes, each a list of (centre, size, direction) clusters) in style `F`:
+    each cluster with its secondary forms, all merged into one shell, each volume a tone of its own; then the leaf
+    sprays on it. Returns the shell's triangles and the sprays' roots"""
+    tones = [rnd.uniform(1 - F['tone'], 1 + F['tone']) for _ in anchors]
+    owners, parts = [], []
+    for vi, vol in enumerate(anchors):
+        for c, s, d in vol:
+            owners.append((c, vi))
+            parts.append(foliage_cluster(rnd, c, s, d, F))
+            for c2, s2, d2 in foliage_secondaries(rnd, c, s, d, F):
+                owners.append((c2, vi))
+                parts.append(foliage_cluster(rnd, c2, s2, d2, F))
+    shell = shell_union(parts, min_piece)
+    for tri in shell:
+        g = (tri[0] + tri[1] + tri[2]) / 3
+        tone = tones[min(owners, key=lambda o: (o[0] - g).length_squared)[1]]
+        m.face(tri, shell_slot, [light(p) * tone for p in tri])
+    roots = leaf_sprays(m, rnd, shell, F, centre, light, leaf_slot)
+    return shell, roots
+
+
 def gt_crown(m, rnd, P, crotch, cr):
-    """the limbs and the crown, organised as a hierarchy: each limb carries one crown volume (its big shape), made of
-    foliage clusters at its tip and at its side branches' tips plus one higher cluster that layers it; a top volume sits
-    over the crotch. The volumes stand at different heights and reaches, with gaps between them where the limbs show.
-    Each volume is one shell (gt_union), its leaves the clusters' hems"""
+    """the great tree's limbs and crown. The branching is this family's: a few heavy leaders and lighter limbs climb out
+    of the crotch in S-bends and spread; each carries one crown volume, anchored at its tip, at its side branches' tips,
+    above the limb short of its tip (so the limb passes under it) and in an upper layer set back and higher; a top
+    volume sits over the crotch. The foliage is the shared system's (foliage_crown) in the preset's style (FOLIAGE)"""
     C = P['crown']
+    F = FOLIAGE[C['foliage']]
     R, base, H = C['radius'], C['base'], P['height']
     up = Vector((0, 0, 1))
     volumes = []
     nl = P['limbs']
     offs = rnd.uniform(0, TAU)
+    leaders = set(rnd.sample(range(nl), min(nl, C['leaders'])))
+    flat = sum(F['cluster']['flat']) / 2
     for k in range(nl):
         a = offs + TAU * k / nl + rnd.uniform(-0.3, 0.3)
         d = Vector((math.cos(a), math.sin(a), 0))
         side = Vector((-d.y, d.x, 0))
         reach = R * rnd.uniform(*C['reach'])
         rise = base - crotch.z + rnd.uniform(*C['rise'])
-        swing = side * rnd.uniform(-1.5, 1.5)
-        ctl = [crotch - up * 2.2 + d * cr * 0.2, crotch + d * cr * 0.6 + up * 0.4,
-               crotch + d * reach * 0.35 + up * (rise * 0.6) + swing * 0.4,
-               crotch + d * reach * 0.7 + up * (rise * 0.92) + swing,
-               crotch + d * reach + up * rise + swing * 1.2]
-        r0 = cr * rnd.uniform(0.62, 0.72)
-        tip = gt_limb(m, rnd, ctl, r0, 0.38)
+        swing = side * rnd.uniform(1.0, 2.2) * (1 if rnd.random() < 0.5 else -1)
+        # an S-bend: out one way, back the other, out again at the tip; a kink up where it turns
+        ctl = [crotch - up * 2.4 + d * cr * 0.2, crotch + d * cr * 0.65 + up * 0.5,
+               crotch + d * reach * 0.3 + up * (rise * 0.55) - swing * 0.6,
+               crotch + d * reach * 0.62 + up * (rise * 0.95) + swing * 0.5,
+               crotch + d * reach + up * rise + swing * 1.3]
+        r0 = cr * (rnd.uniform(0.78, 0.9) if k in leaders else rnd.uniform(0.55, 0.66))
+        tip = gt_limb(m, rnd, ctl, r0, 0.42, steps=10)
         s = C['puff'] * rnd.uniform(1.0, 1.25)
-        puffs = [(tip + up * (s * C['flat'] * 0.25), s, d)]
+        vol = [(tip + up * (s * flat * 0.25), s, d)]
         for j in range(C['secondaries']):
             t = (0.5, 0.74)[j % 2]
             p = catmull(ctl, t)
@@ -772,42 +943,34 @@ def gt_crown(m, rnd, P, crotch, cr):
             L2 = reach * rnd.uniform(0.3, 0.42)
             r2 = rnd.uniform(1.5, 3.5)
             end = p + d2 * L2 + up * r2
-            gt_limb(m, rnd, [p, p + d2 * (L2 * 0.5) + up * (r2 * 0.6), end], (r0 + (0.38 - r0) * t ** 0.8) * 0.55, 0.22, sides=7, steps=5)
+            gt_limb(m, rnd, [p, p + d2 * (L2 * 0.5) + up * (r2 * 0.6) - side * 0.6, end], (r0 + (0.42 - r0) * t ** 1.2) * 0.55, 0.24, sides=7, steps=6)
             s2 = C['puff'] * rnd.uniform(0.7, 0.92)
-            puffs.append((end + up * (s2 * C['flat'] * 0.2), s2, d2))
-        # a cluster on the limb itself, short of its tip, so the volume is a mass and not a ring of tips
+            vol.append((end + up * (s2 * flat * 0.2), s2, d2))
         p = catmull(ctl, 0.62)
         s1 = C['puff'] * rnd.uniform(0.8, 1.0)
-        puffs.append((p + up * (s1 * C['flat'] * 0.95), s1, d))   # above the limb, so the limb passes under it, not through it
-        # the upper layer: clusters set back toward the trunk and higher, between the lower ones, so the volume is
-        # layered and domed (neither flat nor a sphere)
-        low = list(puffs)
+        vol.append((p + up * (s1 * flat * 0.95), s1, d))
+        low = list(vol)
         for j in range(C['upper']):
             q0, q1 = low[j % len(low)][0], low[(j + 1) % len(low)][0]
             q = q0.lerp(q1, rnd.uniform(0.35, 0.65))
             q = q + (Vector((crotch.x, crotch.y, q.z)) - q) * rnd.uniform(0.12, 0.25)
             su = C['puff'] * rnd.uniform(0.75, 0.95)
-            puffs.append((q + up * (s * C['flat'] * rnd.uniform(0.95, 1.3)), su, d))
-        volumes.append(puffs)
-    # the top volume over the crotch, reaching the crown's height
+            vol.append((q + up * (s * flat * rnd.uniform(0.95, 1.3)), su, d))
+        volumes.append(vol)
     top = []
     for k in range(C['top']):
         a = offs + TAU * (k + 0.5) / max(1, C['top']) + rnd.uniform(-0.4, 0.4)
         d = Vector((math.cos(a), math.sin(a), 0))
         s = C['puff'] * rnd.uniform(0.95, 1.15)
-        top.append((crotch + d * (R * 0.18) + up * (H - crotch.z - s * C['flat'] * rnd.uniform(0.9, 1.3)), s, d))
+        top.append((crotch + d * (R * 0.18) + up * (H - crotch.z - s * flat * rnd.uniform(0.9, 1.3)), s, d))
     if top:
+        # a central leader carries the top volume (no volume floats: every one sits on a limb)
+        mid = sum((c for c, _, _ in top), Vector((0, 0, 0))) / len(top)
+        lean = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 0))
+        gt_limb(m, rnd, [crotch - up * 2.0, crotch + up * ((mid.z - crotch.z) * 0.4) + lean, mid - up * (C['puff'] * flat * 0.3)], cr * 0.6, 0.45, steps=8)
         volumes.append(top)
-    # the whole crown one shell: where volumes meet they join along a seam, never cut through each other; each volume
-    # keeps a tone of its own (its nearest cluster's), so the volumes still read apart
     light = canopy_light(Vector((crotch.x, crotch.y, H - 3.0)), R + 2.0, H - base)
-    tones = [rnd.uniform(0.94, 1.06) for _ in volumes]
-    owners = [(c, vi) for vi, puffs in enumerate(volumes) for c, _, _ in puffs]
-    parts = [gt_puff(rnd, c, s, d, C) for puffs in volumes for c, s, d in puffs]
-    for tri in gt_union(parts):
-        g = (tri[0] + tri[1] + tri[2]) / 3
-        tone = tones[min(owners, key=lambda o: (o[0] - g).length_squared)[1]]
-        m.face(tri, 'gt-leaf', [light(p) * tone for p in tri])
+    foliage_crown(m, rnd, volumes, F, light, Vector((crotch.x, crotch.y, 0)), 'gt-leaf', 'gt-leaves', GT_MIN_PIECE)
 
 
 def great_tree(seed):
@@ -832,6 +995,28 @@ def great_tree(seed):
     gt_crown(m, rnd, P, crotch, cr)
     m.sockets = sockets
     return m
+
+
+def demo_broadleaf(seed):
+    """a second tree family's crown through the same foliage system, in the `broadleaf` style: a younger tree, a plain
+    trunk and a few limbs, rounder clusters, small dense leaves. Rendered by tools/blender/gt_preview.py to show the
+    system serves other families; not baked (DEMOS)"""
+    rnd, m = random.Random(seed), Mesh()
+    top = trunk(m, rnd, 0.6, 0.42, 4.5, sides=9, flare=0.4, flare_h=0.4)
+    up = Vector((0, 0, 1))
+    vols = []
+    for k in range(4):
+        a = TAU * k / 4 + rnd.uniform(-0.3, 0.3)
+        d = Vector((math.cos(a), math.sin(a), 0))
+        tip = gt_limb(m, rnd, [top - up * 0.5, top + d * 1.2 + up * 1.2, top + d * 2.6 + up * 2.6], 0.3, 0.12, sides=7, steps=5)
+        vols.append([(tip + up * 0.4, rnd.uniform(1.5, 1.9), d), (tip - d * 1.0 + up * 1.4, rnd.uniform(1.2, 1.5), d)])
+    vols.append([(top + up * 4.2, 1.9, Vector((1, 0, 0)))])
+    light = canopy_light(top + up * 4.0, 4.0, 4.0)
+    foliage_crown(m, rnd, vols, FOLIAGE['broadleaf'], light, Vector((top.x, top.y, 0)), 'gt-leaf', 'gt-leaves', 30)
+    return m
+
+
+DEMOS = {'demo-broadleaf': ([901], demo_broadleaf)}
 
 
 # ---- the ground and the rocks it stands among: families of their own, placed beside the tree -------------------------
@@ -1005,14 +1190,15 @@ def write(name, seeds, build, outdir, ver):
                 sh.append(s)
             idx.extend([v0 + base, v0 + base + 1, v0 + base + 2])
             parts[-1]['icount'] += 3
-        if len(pos) - v0 > 65535:
-            sys.exit('ea2c_vegetation: %s seed %d has %d vertices (16-bit indices)' % (name, seed, len(pos) - v0))
         variants.append({'name': '%s-%d' % (name, seed), 'seed': seed, 'vfirst': v0, 'vcount': len(pos) - v0, 'ifirst': i0, 'icount': len(idx) - i0, 'parts': parts})
     lo = [min(p[i] for p in pos) for i in range(3)]
     hi = [max(p[i] for p in pos) for i in range(3)]
     span = [max(hi[i] - lo[i], 1e-9) for i in range(3)]
     q = lambda p: [int(round((p[i] - lo[i]) / span[i] * 65535)) for i in range(3)]
     meta = {'name': name, 'blender': '.'.join(map(str, ver)), 'seeds': seeds, 'min': lo, 'max': hi, 'variants': variants, 'vertices': len(pos), 'indices': len(idx)}
+    wide = len(pos) > 65535                  # a file over 65,535 vertices takes 32-bit indices (src/render/world3d/eam.ts)
+    if wide:
+        meta['index32'] = True
     meta.update(extra)
     js = json.dumps(meta, separators=(',', ':')).encode()
     js += b' ' * (-len(js) % 4)
@@ -1021,9 +1207,7 @@ def write(name, seeds, build, outdir, ver):
         blob += struct.pack('<3H', *q(p)) + struct.pack('<3bBB', *[int(round(max(-1, min(1, c)) * 127)) for c in n], int(round(max(0.0, min(1.0, a)) * 255)), int(round(max(0.0, min(1.0, s - 0.5)) * 255)))
     blob += b'\0' * (-len(blob) % 4)
     for i in idx:
-        if i > 65535:
-            sys.exit('ea2c_vegetation: %s: index %d over 16 bits' % (name, i))
-        blob += struct.pack('<H', i)
+        blob += struct.pack('<I' if wide else '<H', i)
     path = os.path.join(outdir, name + '.eam')
     with open(path, 'wb') as fh:
         fh.write(bytes(blob))

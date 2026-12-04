@@ -1,9 +1,137 @@
-# The great tree, rounds 2 to 4 (task GT, 2026-12-03 and 04)
+# The great tree, rounds 2 to 5 (task GT, 2026-12-03 and 04)
 
 The great tree redrawn by the Blender script. The AI trial is parked (docs/environment-art/AI_TRIAL.md), so the script
 stays the method for this piece. The owner judges the sheet.
 
-## Round 4 (this sheet): the crown (D39)
+## Round 5 (this sheet): foliage identity, mass, and the frame-time question (D41)
+
+The owner's verdict on round 4 (D41): the construction is approved; the look is not yet. The crown "has become overly
+simplified": "smooth, faceted green domes rather than recognizable clusters of stylized leaves". The target is "a
+controlled balance" between round 3's noise and round 4's domes. The tree must read as ancient and monumental, and the
+frame-time margin must be investigated.
+
+### What each visual characteristic is made with
+
+| Characteristic | Made with | Why |
+|---|---|---|
+| Crown volumes (the big shapes) | geometry: a volume per limb, as round 4 | approved; the silhouette and the gaps are geometry |
+| Secondary foliage forms | geometry: smaller clusters on each cluster's shoulders, merged into the shell | they change the outline, which only geometry can |
+| Cluster outline | geometry: a few broad lobes of random size, small random corner offsets; no scalloped hem | the "uniformly rounded or scalloped" read was the outline itself |
+| Leaf shapes | geometry: sprays of folded, pointed oval leaves (8 triangles) rooted on the shell by zone (tops, outer edges, undersides); rows along a rim overlap like shingles | a leaf's silhouette must show at the crown's outline; a texture or shader cannot change an outline, and the pipeline has no textures (EAM has no UVs) |
+| Leaf against mass | vertex colour: a slot of its own (`gt-leaves`, a touch lighter and yellower), darker at the base, lighter at the tip | free at draw time; it reads at the gameplay distance |
+| Fine surface detail (bumps, veins, bark scars) | deferred (F253) | decorative (D41: "defer fine decorative details") |
+| The cel shading, the ink, the crown's lime | rendering, deferred (F250, F253) | material and light, not the asset |
+
+### The foliage system (reusable by every tree family)
+
+The crown is built by the vegetation script's foliage system:
+- `FOLIAGE`: the styles, as data.
+- `foliage_cluster`, `foliage_secondaries`, `shell_union`, `leaf_sprays`: the builders.
+- `foliage_crown`: puts them together.
+
+A family's own branching code gives the anchors (where the clusters sit, how big, which way). A style sets everything
+artistic:
+- the cluster's shape and lobes;
+- the secondary forms' count and size;
+- the leaf's outline, size and fold;
+- each zone's density, arrangement (row or fan) and angles;
+- the tones.
+
+Universal requirements, true of every style and pinned by tests:
+- the shell is closed and whole;
+- every leaf starts on the shell.
+
+`demo-broadleaf` (a younger tree in the `broadleaf` style: rounder clusters, small dense leaves) renders through the
+same system (`presets.jpg`, right column) to show a second family's look. It is not baked.
+
+### Trunk and limbs (the morphology)
+
+- **Leaders:** three of the five limbs are heavy (0.78–0.9 of the crotch's radius); the rest are lighter.
+- **Limbs:** they climb in S-bends and keep their mass well out before tapering.
+- **Central leader:** it carries the top volume (no volume floats).
+- **Trunk:**
+  - The crotch is thicker (3.5 m against 3.0) and the lean stronger (1.7 m).
+  - Flutes run up to the crotch.
+  - Broad bulges up the girth.
+- **Roots:** the approved spread. The sockets sit exactly where round 4's did; their widths are 3 % wider, because the
+  trunk's foot is 6.6 m against 6.4.
+
+### The numbers
+
+| Preset | Triangles | Shell (pieces) | Leaves | Farthest leaf from the shell | Leaf pairs crossing |
+|---|---|---|---|---|---|
+| balanced | 22,052 | 7,378 (1) | 459 | 0.30 m | 123 |
+| wide | 26,909 | 8,798 (1) | 663 | 0.30 m | 172 |
+| tall | 16,529 | 4,410 (3) | 293 | 0.30 m | 79 |
+| demo-broadleaf | 3,378 | 2,338 (1) | 49 | 0.12 m | 8 |
+
+- **Heights:**
+
+  | Preset | Crown top | Shell starts | Lowest hanging leaves |
+  |---|---|---|---|
+  | balanced | 32.4 m | 16.1 m | 15.1 m |
+  | wide | 31.1 m | 15.9 m | 14.8 m |
+  | tall | 38.8 m | 20.4 m | 19.0 m |
+
+  The reference's approximate bands are 30–40 m for the canopy and 15–20 m where the crown starts. Two figures lie just
+  outside the second: the wide preset's lowest leaves (0.2 m under) and the tall preset's shell (0.4 m over).
+- **Leaf pairs crossing:** most are neighbours in a shingled row: each leaf lies a little higher than the last
+  (`stack`) to keep them apart. Round 3: 1,086 pieces crossing.
+- **Budget:** 28,000 triangles for a great tree, up from 20,000 (D10, measured below).
+- **The file format:** the balanced file is 66,156 vertices, over the 16-bit index limit. It now carries 32-bit
+  indices: the file's json says `index32`; every other file is unchanged (src/render/world3d/eam.ts).
+- **Tests:** every preset's leaves start within 0.35 m of the shell, 8 triangles each, 150–900 per tree (mutation: the
+  leaves floated 1.5 m off fail it). The crown test holds.
+
+### The sheet
+
+- `crown-r4-r5.jpg`: round 4 against round 5 at the same cameras, light and scale. Views: front, side, elevated,
+  underside, close. Modes: colour, neutral, wireframe.
+- `contact.jpg`: the gameplay cameras of Tynamo, Charmander and Hariyama, round 4 ("reference") beside round 5 ("this
+  build").
+- `presets.jpg`: balanced, wide, tall and the demo broadleaf, front and elevated.
+- Round 4's: `contact-r4.jpg`, `presets-r4.jpg`.
+
+### Frame time: the investigation (D41)
+
+**The finding: the instrument, not the trees.** The vegetation-cost mark (EA2c's: plants against none, GPU p50, at most
++0.6 ms) was measured with the frame capped at 60 fps (`perf/capped-8rounds-r4.jsonl`, 8 interleaved rounds):
+- the same setup measured twice differed by −1.07 to +1.15 ms (the noise floor);
+- the setup with everything ranged 1.51–2.73 ms in median;
+- yet each run was consistent within itself (one population of frames: the `gpuHist` histograms, added to the report).
+
+Capped, the GPU works a sixth of each frame and picks its clock afresh each run. Its timer then measures the clock as
+much as the work. Round 4's 0.58 ms and the runs over 0.6 were draws from that spread. They establish nothing.
+
+**The instrument that holds: uncapped** (`tools/s2perf.mjs --uncapped`: the GPU kept at full clock), interleaved rounds,
+the first discarded as warm-up, medians with bootstrap intervals (`perf/perfstudy.sh`, `perf/perfstats.py`). Even with
+the machine loaded (load average 4–6), runs of a setup agree within about ±0.05 ms.
+
+`perf/uncapped-r4-r5.jsonl`, 6 rounds, 1920 × 1080, WebGL 2, S2's crowd:
+
+| Measure | Median | 90 % interval |
+|---|---|---|
+| Round 5 against round 4 | +0.02 ms | −0.03 to +0.05 |
+| The great tree's group (tree, knoll, rocks) | 0.135 ms | 0.125 to 0.17 |
+| All the vegetation, against none | 1.85 ms | 1.65 to 1.87 |
+| Of it, the shadow pass | 1.54 ms | 1.54 to 1.56 |
+| The frame's GPU p95 with everything | 3.29 ms (max 3.39) | budget 4.0 |
+
+So:
+- The great tree costs little.
+- The frame budget holds with margin.
+- The vegetation's cost is mostly its shadows: the tall families beyond the edge cast into the shadow map (F254).
+- Measured at full clock, EA2c's +0.6 ms mark is not met (1.85 ms). The mark was set and checked with the capped
+  instrument (F252).
+
+### Not done in round 5
+
+- Decorative detail (F253): leaf bumps, veins, bark scars, claw marks.
+- Rendering (F250, F253): the crown's lime, the banding on large facets, the ink on leaves.
+- The vegetation's shadow cost (F254).
+- The tree stays at its temporary test place (D40).
+
+## Round 4: the crown (D39)
 
 The owner's verdict on round 3 (D39): keep the roots (option A) and the structure; the crown "appears visually noisy,
 irregular in an uncontrolled way, and composed of excessively overlapping angular geometry". Investigate the cause, then

@@ -7,9 +7,11 @@
 //   EAM2  (EA2c) the same, and per vertex a u8 shade: a colour multiplier 0.5 + b / 255 (a painted value, 0.5..1.5),
 //         and per variant its parts: index ranges, each drawn in one colour slot (the family's palette, src/rules/envart.ts
 //         ENV_SLOTS)                                                                                    (11 bytes)
+//   index32 (GT round 5) a file over 65,535 vertices says `index32: true` in its json: its indices are u32. Every
+//         other file is unchanged (u16)
 export interface EamPart { slot: string; ifirst: number; icount: number }
 export interface EamVariant { name: string; seed: number; vfirst: number; vcount: number; ifirst: number; icount: number; parts?: EamPart[] }
-export interface EamMeta { name: string; blender: string; seeds: number[]; min: number[]; max: number[]; variants: EamVariant[]; vertices: number; indices: number }
+export interface EamMeta { name: string; blender: string; seeds: number[]; min: number[]; max: number[]; variants: EamVariant[]; vertices: number; indices: number; index32?: boolean }
 export interface EamFile {
   meta: EamMeta;
   /** metres, y up, dequantized */
@@ -19,8 +21,8 @@ export interface EamFile {
   ao: Float32Array;
   /** a colour multiplier per vertex (EAM2), 1 for EAM1 */
   shade: Float32Array;
-  /** per variant: indices relative to the variant's first vertex */
-  indices: Uint16Array;
+  /** the file's indices (u32 when the json says `index32`) */
+  indices: Uint16Array | Uint32Array;
 }
 
 export function parseEam(buf: ArrayBuffer): EamFile {
@@ -44,8 +46,8 @@ export function parseEam(buf: ArrayBuffer): EamFile {
     if (two) shade[v] = 0.5 + dv.getUint8(o + 10) / 255;
   }
   o += (4 - (o % 4)) % 4;
-  const indices = new Uint16Array(meta.indices);
-  for (let i = 0; i < meta.indices; i++, o += 2) indices[i] = dv.getUint16(o, true);
+  const wide = !!meta.index32, indices = wide ? new Uint32Array(meta.indices) : new Uint16Array(meta.indices);
+  for (let i = 0; i < meta.indices; i++, o += wide ? 4 : 2) indices[i] = wide ? dv.getUint32(o, true) : dv.getUint16(o, true);
   return { meta, positions, normals, ao, shade, indices };
 }
 
@@ -57,12 +59,12 @@ export function partsOf(f: EamFile, k: number, fallback: string): EamPart[] {
 }
 
 /** one variant's arrays, indices from zero */
-export function variantOf(f: EamFile, k: number): { positions: Float32Array; normals: Float32Array; ao: Float32Array; shade: Float32Array; indices: Uint16Array } {
+export function variantOf(f: EamFile, k: number): { positions: Float32Array; normals: Float32Array; ao: Float32Array; shade: Float32Array; indices: Uint16Array | Uint32Array } {
   const v = f.meta.variants[k];
   return {
     positions: f.positions.subarray(v.vfirst * 3, (v.vfirst + v.vcount) * 3), normals: f.normals.subarray(v.vfirst * 3, (v.vfirst + v.vcount) * 3), ao: f.ao.subarray(v.vfirst, v.vfirst + v.vcount),
     shade: f.shade.subarray(v.vfirst, v.vfirst + v.vcount),
-    indices: Uint16Array.from(f.indices.subarray(v.ifirst, v.ifirst + v.icount), (i) => i - v.vfirst),
+    indices: v.vcount > 65536 ? Uint32Array.from(f.indices.subarray(v.ifirst, v.ifirst + v.icount), (i: number) => i - v.vfirst) : Uint16Array.from(f.indices.subarray(v.ifirst, v.ifirst + v.icount), (i: number) => i - v.vfirst),
   };
 }
 

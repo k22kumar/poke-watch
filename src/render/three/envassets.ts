@@ -40,7 +40,7 @@ function geometriesOf(f: EamFile, k: number, fallback: string): { slot: string; 
   return partsOf(f, k, fallback).map((p) => {
     const g = new BufferGeometry();
     for (const [name, a] of Object.entries(attrs)) g.setAttribute(name, a);
-    g.setIndex(new BufferAttribute(Uint16Array.from(v.indices.subarray(p.ifirst, p.ifirst + p.icount)), 1));
+    g.setIndex(new BufferAttribute((v.indices instanceof Uint32Array ? Uint32Array : Uint16Array).from(v.indices.subarray(p.ifirst, p.ifirst + p.icount)), 1));
     g.computeBoundingSphere();
     return { slot: p.slot, geo: g };
   });
@@ -59,7 +59,7 @@ export async function buildProps(places: readonly PropPlacement[], field: TopFie
   for (const [key, list] of groups) {
     const [family, variant] = key.split('|');
     const f = await loadFamily(family);
-    if (!files.has(family)) { files.add(family); stats.bytes += f.meta.vertices * (f.shade ? 11 : 10) + f.meta.indices * 2; }
+    if (!files.has(family)) { files.add(family); stats.bytes += f.meta.vertices * (f.shade ? 11 : 10) + f.meta.indices * (f.meta.index32 ? 4 : 2); }
     const k = Math.min(Number(variant), f.meta.variants.length - 1), vh = variantBounds(f, k).height;
     for (const { slot, geo } of geometriesOf(f, k, family)) {
       const mesh = new InstancedMesh(geo, material(family, slot), list.length);

@@ -62,9 +62,9 @@ export const VEG_FAMILIES: Record<string, FamilyRecord> = {
   log: veg('log', [611, 612], 200, ['bark', 'endgrain'], 'beyond (lying, taller than the decoration limit)'),
   // the great tree (GT): one file per preset of the design reference (balanced, a wider crown, taller and open); a map
   // fetches only the one it places. Its ground and the rocks among its roots are families of their own
-  'great-tree': veg('great-tree', [701], 20000, ['gt-bark', 'gt-leaf', 'gt-moss'], 'backdrop: beyond the play edge until its solid roots stand on the shape system (EA2d) and the pool basin places it (EA2f)'),
-  'great-tree-wide': veg('great-tree-wide', [702], 20000, ['gt-bark', 'gt-leaf', 'gt-moss'], 'as great-tree: the wider-crown preset'),
-  'great-tree-tall': veg('great-tree-tall', [703], 20000, ['gt-bark', 'gt-leaf', 'gt-moss'], 'as great-tree: the taller, open preset'),
+  'great-tree': veg('great-tree', [701], 28000, ['gt-bark', 'gt-leaf', 'gt-leaves', 'gt-moss'], 'backdrop: beyond the play edge until its solid roots stand on the shape system (EA2d) and the pool basin places it (EA2f)'),
+  'great-tree-wide': veg('great-tree-wide', [702], 28000, ['gt-bark', 'gt-leaf', 'gt-leaves', 'gt-moss'], 'as great-tree: the wider-crown preset'),
+  'great-tree-tall': veg('great-tree-tall', [703], 28000, ['gt-bark', 'gt-leaf', 'gt-leaves', 'gt-moss'], 'as great-tree: the taller, open preset'),
   'gt-knoll': veg('gt-knoll', [801], 2000, ['gt-turf', 'gt-soil'], 'bench only, beyond the edge: temporary ground under the great tree (GT); the pool basin\'s terrain replaces it', false),
   'gt-boulder': veg('gt-boulder', [811, 812, 813, 814], 120, ['gt-rock', 'gt-moss'], 'bench only, beyond the edge: rocks among the great tree\'s roots (GT)'),
 };
@@ -105,6 +105,9 @@ export const ENV_SLOTS: Record<string, SlotStyle> = {
   // yellow-green leaves and moss; its knoll's grass is the basin's ground, its soil the basin's; its rocks the basin's stone
   'gt-bark': { role: 'trunk', colour: rgb('c8875a'), shade: 1, wrap: 0, field: false },
   'gt-leaf': { role: 'foliage', colour: rgb('b6e04a'), shade: 1, wrap: 0.5, field: false },
+  // GT round 5 (D41): the leaf sprays on the crown's shell, a touch lighter and yellower than the shell, so the leaves
+  // read against the masses they grow from
+  'gt-leaves': { role: 'foliage', colour: rgb('c2e352'), shade: 1, wrap: 0.5, field: false },
   'gt-moss': { role: 'foliage', colour: rgb('b4d846'), shade: 0.8, wrap: 0, field: false },
   'gt-turf': { role: 'ground', colour: rgb('aecb38'), shade: 0.6, wrap: 0, field: false },
   'gt-soil': { role: 'soil', colour: rgb('c98a5a'), shade: 0.6, wrap: 0, field: false },
@@ -257,7 +260,9 @@ export const ATMOSPHERE: Record<string, Atmosphere> = {
 /** what a page asks for: terms (the defaults with the page's overrides), or null when it asks for nothing */
 /** `plants` (EA2c): the vegetation draws (the planting rules, the families on gameplay pieces); `envplants=0` turns it
  *  off for a comparison, and the map's pieces and dressing draw as before EA2c */
-export interface EnvArtLayer { terms: EnvTerms; paths: PathLine[]; atmosphere: Atmosphere; light: EnvLight; round: string; lightName: string; plants: boolean }
+export interface EnvArtLayer { terms: EnvTerms; paths: PathLine[]; atmosphere: Atmosphere; light: EnvLight; round: string; lightName: string; plants: boolean;
+  /** GT: dev parameter `envskip=<family,…>`: families left out of the placements (cost attribution; none by default) */
+  skip: ReadonlySet<string> }
 
 /** a map's own paths (worn ground between places, docs/ENVIRONMENT_ART.md 6.5 rule 3). Data here, not registered by the
  *  map's file: the scene's side file imports this file and never the maps. The bench's: spawn to the pond's bank, and a
@@ -412,5 +417,6 @@ export function envArtOf(q: URLSearchParams, mapId: string, artKey: string): Env
   const cardColour = ck !== undefined ? Math.min(1, Math.max(0, ck)) : card === 'neutral' ? 0 : card === 'world' ? 1 : L0.cardColour;
   const cardSun = cs !== undefined ? Math.min(2, Math.max(0.5, cs)) : L0.cardSun;
   const light: EnvLight = { override: Object.keys(o).length ? o : null, cardNeutral: cardColour === 0, cardColour, cardSun };
-  return { terms: t, paths: ENV_PATHS[mapId] ?? [], atmosphere, light, round, lightName, plants: q.get('envplants') !== '0' };
+  const skip = new Set((q.get('envskip') ?? '').split(',').map((x) => x.trim()).filter(Boolean));
+  return { terms: t, paths: ENV_PATHS[mapId] ?? [], atmosphere, light, round, lightName, plants: q.get('envplants') !== '0', skip };
 }

@@ -2,7 +2,7 @@
 fixed light at a fixed scale, so two versions of the script (this one and an older copy) compare frame for frame.
 
     blender -b --python tools/blender/gt_preview.py -- --script tools/blender/ea2c_vegetation.py --family great-tree \\
-        --out <dir> [--modes colour,neutral,wire] [--views front,side,elevated,under] [--seed <n>]
+        --out <dir> [--modes colour,neutral,wire] [--views front,side,elevated,under] [--seed <n>] [--scale <s>]
 
 Modes: `colour` (the slots' colours times the painted shade; no baked occlusion, so the geometry reads alone),
 `neutral` (one grey material: the facets and their normals alone), `wire` (neutral with the triangle edges drawn).
@@ -33,15 +33,17 @@ veg = importlib.util.module_from_spec(spec)
 argv, sys.argv = sys.argv, ['x']
 spec.loader.exec_module(veg)
 sys.argv = argv
-seeds, build = veg.FAMILIES[fam]
+seeds, build = (veg.FAMILIES.get(fam) or veg.DEMOS[fam])
 m = build(int(arg('--seed', seeds[0])))
 
-SLOT = {'gt-bark': 'c8875a', 'gt-leaf': 'b6e04a', 'gt-leaf-deep': '7fb83a', 'gt-moss': 'b4d846', 'gt-turf': 'aecb38',
+SLOT = {'gt-bark': 'c8875a', 'gt-leaf': 'b6e04a', 'gt-leaves': 'c4e65a', 'gt-moss': 'b4d846', 'gt-turf': 'aecb38',
         'gt-soil': 'c98a5a', 'gt-rock': 'd8b2aa', 'bark': 'a26a48', 'leaf': '7cbf34', 'moss': '8cbf3a'}
 rgb = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
 
 # ---- the crown's diagnostics -------------------------------------------------------------------------------------
-leaf = [f for f in m.faces if 'leaf' in f[1]]
+# the shell (slot gt-leaf, or every leaf-ish slot of an older script) and, apart, the leaf sprays (slot gt-leaves)
+leaves = [f for f in m.faces if f[1] == 'gt-leaves']
+leaf = [f for f in m.faces if 'leaf' in f[1] and f[1] != 'gt-leaves']
 key = lambda p: (round(p.x, 3), round(p.y, 3), round(p.z, 3))
 parent = {}
 def find(x):
@@ -74,6 +76,34 @@ sizes = sorted(len(v) for v in pieces.values())
 diag = {'family': fam, 'triangles': m.tris(), 'foliageTriangles': len(leaf), 'pieces': len(pieces),
         'smallestPiece': sizes[0] if sizes else 0, 'medianPiece': sizes[len(sizes) // 2] if sizes else 0,
         'piecesCutting': len(cutting)}
+if leaves:
+    # the leaves as pieces (triangles joined at shared corners); each leaf's nearest corner to the shell (attachment),
+    # and how many leaves cut through a leaf of another piece (a row's leaves overlap by design: counted too, and named)
+    lp = {}
+    def lf(x):
+        while lp.setdefault(x, x) != x:
+            lp[x] = lp[lp[x]]
+            x = lp[x]
+        return x
+    for pts, _, _ in leaves:
+        ks = [key(p) for p in pts]
+        for k in ks[1:]:
+            lp[lf(k)] = lf(ks[0])
+    groups = {}
+    for f in leaves:
+        groups.setdefault(lf(key(f[0][0])), []).append(f)
+    groups = list(groups.values())
+    shell_tree = BVHTree.FromPolygons([tuple(p) for f in leaf for p in f[0]], [[3 * i, 3 * i + 1, 3 * i + 2] for i in range(len(leaf))], all_triangles=True)
+    dist = sorted(min(shell_tree.find_nearest(p)[3] for f in g for p in f[0]) for g in groups)
+    ltrees = [BVHTree.FromPolygons([tuple(p) for f in g for p in f[0]], [[3 * i, 3 * i + 1, 3 * i + 2] for i in range(len(g))], all_triangles=True) for g in groups]
+    cent = [sum((p for f in g for p in f[0]), Vector()) / (3 * len(g)) for g in groups]
+    cross = 0
+    for i in range(len(groups)):
+        for j in range(i + 1, len(groups)):
+            if (cent[i] - cent[j]).length < 5.0 and ltrees[i].overlap(ltrees[j]):
+                cross += 1
+    diag.update({'leaves': len(groups), 'leafTriangles': len(leaves), 'leafToShellMax': round(dist[-1], 3),
+                 'leafToShellMedian': round(dist[len(dist) // 2], 3), 'leafPairsCrossing': cross})
 print('gt_preview:', json.dumps(diag))
 with open(os.path.join(out, fam + '-diag.json'), 'w') as fh:
     json.dump(diag, fh, indent=1)
@@ -151,10 +181,12 @@ VIEWS = {  # camera position, target, lens (mm)
     'under': ((0, -9, 2), (0, 0, 22), 16),
     'close': ((-14, -34, 24), (0, 0, 22), 45),
 }
+scale = float(arg('--scale', '1'))   # a smaller family: the same cameras scaled about its foot
 for mode in modes:
     sc, cam = scene(mode)
     for v in views:
         loc, tgt, lens = VIEWS[v]
+        loc, tgt = tuple(x * scale for x in loc), tuple(x * scale for x in tgt)
         cam.location = Vector(loc)
         cam.data.lens = lens
         cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
