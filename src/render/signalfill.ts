@@ -60,7 +60,9 @@ export interface SignalInputs {
   alpha: number;
   /** the player's drawn feet */
   px: number; py: number; pz: number;
-  /** the surface under a point, from the given reference height (World.height) */
+  /** the surface under a point, from the given reference height (World.height). A mark under a body passes the body's
+   *  feet on every map (SH2-R): with no reference a mesh world reads from the sky down, which under an overhang, a roof
+   *  or a deck is the top above the body. The tile World reads the reference only where it has decks (ArenaMap.over) */
   height: (x: number, z: number, ref?: number) => number;
   transients: readonly SignalTransient[];
   /** the dev pattern override of the sheet's variants (rules/signals.ts signalLookFrom) */
@@ -75,7 +77,7 @@ const COAT_VARIANT = (c: number) => COAT_NAMES[c]?.toLowerCase() || undefined;
 export function fillSignals(ctx: SimContext, I: SignalInputs, out: SignalList) {
   out.begin();
   const W = ctx.world, E = ctx.enemies, P = ctx.player, A = I.alpha;
-  const over = !!W.over, pat = I.telegraphPattern;
+  const pat = I.telegraphPattern;
   const share = (i: number) => (I.gate ? I.gate[i] : 1);
   // the objective (always visible): the Hold pad, pulsing while it is offered, its charge as the inner fill
   { const O = ctx.objective;
@@ -90,14 +92,14 @@ export function fillSignals(ctx: SimContext, I: SignalInputs, out: SignalList) {
       out.push('hazard-warning', undefined, x, I.height(x, z), z, 0.6, (Math.floor(x) + Math.floor(z)) % 6 === 0 ? {} : { icon: false });
     }
   }
-  // a Raider's tag: hidden with its body (answer 1)
+  // a Raider's tag: hidden with its body (answer 1); on the ground under the enemy's feet
   for (let i = 0; i < E.hi; i++) {
     if (!E.alive[i] || !(E.roles[i] & ROLE.raider)) continue;
     const x = E.px[i] + (E.x[i] - E.px[i]) * A, z = E.pz[i] + (E.z[i] - E.pz[i]) * A;
-    out.push('raider', undefined, x, I.height(x, z, over ? E.y[i] - E.hover[i] : undefined), z, E.radius[i] * 1.5, { vis: gatedVis('raider', share(i)) });
+    out.push('raider', undefined, x, I.height(x, z, E.y[i] - E.hover[i]), z, E.radius[i] * 1.5, { vis: gatedVis('raider', share(i)) });
   }
-  // the own Pokémon: its marker and facing pip, its coat, its guard
-  const ref = over ? I.py : undefined, gy = I.height(I.px, I.pz, ref), f = P.facing;
+  // the own Pokémon: its marker and facing pip, its coat, its guard, on the ground under its feet (in a jump too)
+  const gy = I.height(I.px, I.pz, I.py), f = P.facing;
   // the marker's icon is its facing pip (part 2), so nothing is drawn over the Pokémon's own feet
   out.push('own-marker', undefined, I.px, gy, I.pz, 0.72, { icon: false });
   out.push('own-marker', undefined, I.px + Math.sin(f) * 0.86, gy, I.pz + Math.cos(f) * 0.86, 0.15, { part: 2 });

@@ -621,6 +621,16 @@ environment cue, listed in `ENV_CUES` with the reserved traits it uses.
 | `objective` | neutral | area | hex | solid; offered: dashed | offered: slow | always | yellow, pulsing |
 | `hazard-warning` | neutral | area | wave | stripe | beat | always | the tide's blue pulse |
 
+**Where a ground mark lies** (task SH2-R; the owner's walk 1 of the shape test ground, 2026-12-03). A mark under a
+body reads the ground down from that body's feet on every map: the own marker, its facing pip, its coat and its guard
+ring from the player's drawn feet, an enemy's tag from its feet (`y − hover`), and the blob shadows of the player, the
+enemies and the bodies the same way (`src/render/signalfill.ts`, `src/render/renderer.ts` `fillDecals`). A mesh world
+has no deck table, and a height read with no reference comes from the sky down, so under the test ground's overhang
+and the range's roofs (the camera room, the kiosk) the marks lay on the top above the body. The tile World reads the
+reference only where it has decks, so the tile maps pack what they packed before. A mark with no body under it (the
+objective, the tide's warning, a meteor's landing, a telegraph or a line attack's warning) still reads from the sky
+down: ROADMAP F230. Tests: `tests/signalground.test.ts`; frames: `docs/looksheet/2026-12-03-sh2r/`.
+
 **No aim preview** (task AR; owner, 2026-12-02: "I expect aiming to behave like a conventional third-person
 shooter. Remove the ground targeting indicator"). I2c's `aim` kind is gone from the registry: a reticle at the aim
 point, red and crossed where cover stops the shot, with three dots along the shot's line; for a primary that is not a

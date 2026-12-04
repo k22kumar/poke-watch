@@ -7,7 +7,7 @@
 //   shape     the shape sheet's frames: one pose per variant of the shape block (dev parameters chamfer, irr, strokes)
 //   concept   the concept sheet's frames (task G1c, docs/looksheet/2026-12-02-concept): four variants over six poses with
 //             Charmander, d-concept also with Tynamo and Hariyama, and each named variable with and without
-//   pose      one frame from anywhere: --at x,z --look x,z [--species id] [--name file], with --query's parameters
+//   pose      one frame from anywhere: --at x,z --look x,z [--species id] [--name file] [--ref m], with --query's parameters
 //   actorlight  the actor-light sheet's frames (task EA2a, docs/looksheet/2026-12-03-actorlight): every preset of
 //             src/rules/actorlight.ts (and no parameter) × four species × its poses, each as <preset>-<pose>-<species>
 //             .png (measured) and .jpg (viewed), plus mask-<pose>-<species>.png (the card flashed white, no parameter):
@@ -31,6 +31,9 @@ const mapId = opt('--map', 'range');
 const mapQuery = mapId === 'range' ? 'mesh=range' : `mesh=${mapId}&shapes=1`;
 const alPresets = opt('--presets', 'none,cast,shade,world');
 const posePitch = Number(opt('--pitch', '0')), poseAt = opt('--at', ''), poseLook = opt('--look', ''), poseSpecies = opt('--species', 'charmander'), poseName = opt('--name', 'pose');
+// `--ref <m>` (SH2-R): the pose stands on the surface under this height (default 40: the top one); under an overhang or a
+// roof, a height under it (0.5) stands the Pokémon on the floor beneath
+const poseRef = Number(opt('--ref', '40'));
 const [file, out, what = 'probe', filter] = argv;
 mkdirSync(out, { recursive: true });
 
@@ -90,9 +93,9 @@ async function open(species, q) {
 }
 
 async function pose(p, s) {
-  await p.evaluate(({ at, look, pitch }) => {
+  await p.evaluate(({ at, look, pitch, ref }) => {
     const W = window.pokewatch, c = W.ctx, P = c.player;
-    const y = c.world.height(at[0], at[1], 40);
+    const y = c.world.height(at[0], at[1], ref ?? 40);
     P.x = P.px = at[0]; P.z = P.pz = at[1]; P.y = P.py = y; P.vx = P.vz = P.vy = 0;
     W.renderer.snapCamera(c);
     const want = Math.atan2(look[0] - at[0], look[1] - at[1]);
@@ -147,7 +150,7 @@ if (what === 'probe') {
 }
 else if (what === 'pose') {
   const { p, logs } = await open(poseSpecies, '');
-  await pose(p, { at: poseAt.split(',').map(Number), look: poseLook.split(',').map(Number), pitch: posePitch });
+  await pose(p, { at: poseAt.split(',').map(Number), look: poseLook.split(',').map(Number), pitch: posePitch, ref: poseRef });
   await p.waitForTimeout(450);
   await p.screenshot({ path: `${out}/${poseName}.jpg`, type: 'jpeg', quality: 82 });
   const fade = await p.evaluate(() => { const b = window.pokewatch.renderer.subjectBox?.(); return b ? { dissolve: b.dissolve, depth: b.depth } : null; });
