@@ -477,7 +477,7 @@ east half's openings added), `scripts/shapecam.ts` (the camera's clearance and p
 | `build` | src/world/gen/build.ts | a formed space builds no floor, roof or wall and takes no part in nesting; its polygon is simple, on the lattice and spans its rectangle; it lies in a space that is not formed; two formed spaces whose footprints overlap have disjoint [floor, ceiling] intervals; no portal, link, block, archetype piece, terrain or enclosure in one; a station in one lies inside its footprint |
 | Polygons | src/world/gen/poly.ts (new) | exact simple-polygon tests on lattice integers: inside (strict on edges), overlap, the fault of a polygon |
 | `emit` | src/world/gen/emit.ts | a formed space's polygon is its model footprint; it has no surface cells and cuts none; `stackSolid`: for every two formed spaces whose footprints overlap, on a 0.25 m grid over the overlap, the solid run under the upper floor is at least `rules.gen.slab` (0.6 m, Q5.3's slab read as the minimum solid, G0b C2) and lies over the lower floor |
-| The model | src/world/model.ts | `footprintBox` (a footprint's bounds); `dress.ts` and `present3d.ts` read it instead of the rectangle's corners 0 and 2 |
+| The model | src/world/model.ts | `footprintBox` (a footprint's bounds); `dress.ts`, `present3d.ts` and `envplace.ts` (EA2c's, after the rebase) read it instead of the rectangle's corners 0 and 2 |
 | The gates | src/world/gen/gates.ts | a size-gated formed space exempts only the polygons between its floor and its ceiling from "no pits" (one layer) |
 | Navigation | src/nav/world.ts | `layerOf`: locate's floor tolerance on a map with stacked air spaces is at most the least floor-to-floor gap less `rules.nav.layerStack` (0.61 m); every shipped map keeps `rules.nav.layer` (2 m). The owner's answer: "Keep the fix" (2026-12-03, F234) |
 | Targets | src/rules/targets.ts, src/sim/targets.ts, src/sim/enemies.ts | a target's optional `y`: the height it is put down from (the surface at or under it), so a dummy stands under the bridge; `spawnEnemy`'s optional `ref`, absent as before |
@@ -876,7 +876,7 @@ at most F120's 6 cm of clipping (deepest 0.000 m). `npx tsx scripts/stuckwatch.t
 --nav navmesh`: no TRAPPED (the gate); 7 player episodes, all Feraligatr (Extra Large) walking back and forth in the
 south-east corner beside the east slope's wall with 91–118 enemies within 2.5 m, and one enemy stuck at the east
 slope's foot in the same crowd, over 9,499 enemy-seconds (F237; SH2's half alone had none). Those numbers were taken
-before the west terrace moved to z 6.5 m (3.10 item 5). The gate run on the commit (`f3889a5`, `stuckwatch-shapes`):
+before the west terrace moved to z 6.5 m (3.10 item 5). The gate run on SH3's work commit, and again on the branch's rebased head (`stuckwatch-shapes`):
 no TRAPPED; 3 player episodes walking back and forth among 60–112 enemies (two in the same south-east corner, one at
 (−6.6, 18.4) by the west terraces), and the same Sentret stuck at the east slope's foot (20.1, 17.1), over 11,496
 enemy-seconds. `npx tsx

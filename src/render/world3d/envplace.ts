@@ -9,7 +9,7 @@
 // beside it (a body in the pond or below a ledge stands lower: G1c's eased rule, src/world/gen/dressconcept.ts capAt).
 // Anything taller stands where no body reaches and no camera goes: beyond the play edge and the camera keep-out.
 import type { PlantRule, PropPlacement, Planting } from '../../rules/envart';
-import type { WorldModel } from '../../world/model';
+import { footprintBox, type WorldModel } from '../../world/model';
 import type { EnvField } from './envfield';
 
 /** a hash of a lattice point and a salt to 0..1 (deterministic; no Math.random in presentation that a test compares) */
@@ -62,7 +62,8 @@ export function placeVegetation(I: PlaceInput): Placed[] {
   const keep = P.keepClear.map(([x, z, r]) => ({ x, z, r }));
   const inBox = (b: { x0: number; z0: number; x1: number; z1: number }, x: number, z: number, m: number) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
   // lower standable surfaces: the liquids' tops and the floors of open spaces (the drop rule)
-  const lower = [...liquids, ...M.spaces.filter((s) => s.medium === 'air').map((s) => ({ x0: s.footprint[0][0], z0: s.footprint[0][1], x1: s.footprint[2][0], z1: s.footprint[2][1], y: s.floor }))];
+  // (a formed space's footprint is a polygon, SH3: its bounds; a rectangle's are its corners 0 and 2, as before)
+  const lower = [...liquids, ...M.spaces.filter((s) => s.medium === 'air').map((s) => { const [x0, z0, x1, z1] = footprintBox(s.footprint); return { x0, z0, x1, z1, y: s.floor }; })];
   const capAt = (x: number, z: number, y: number): number => {
     let cap = LIM;
     for (const q of lower) {
