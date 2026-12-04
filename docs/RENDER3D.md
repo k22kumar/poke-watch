@@ -967,8 +967,8 @@ its marks written before any of its frames.
 ### The great tree (GT)
 
 The great tree redrawn by the same script in two rounds, toward the concept (02, 03, 07) and the owner's design
-reference (2026-12-03: a canopy 30–40 m high, the main crown at 15–20 m, buttresses rising 6–8 m up the trunk, three
-variation options). The sheet is docs/looksheet/2026-12-03-great-tree. The AI trial is parked
+reference (docs/reference/great-tree, D38: a canopy 30–40 m high, the main crown at 15–20 m, buttresses rising 6–8 m up
+the trunk, three variation options). The sheet is docs/looksheet/2026-12-03-great-tree. The AI trial is parked
 (docs/environment-art/AI_TRIAL.md); the script stays this piece's method.
 
 - **Three independent pieces.**
@@ -982,7 +982,7 @@ variation options). The sheet is docs/looksheet/2026-12-03-great-tree. The AI tr
 - **The tree's parts**, each a function with its own parameters:
   - `gt_trunk`: a lobed, fluted, leaning column. It flares hard at the foot, swells at the crotch and rounds off into
     the limbs. It is closed under the ground.
-  - `gt_root`: a buttress. Its ridge leaves the trunk 5.5–7.8 m up, falls steeply, then runs out low (`GT_RUN`, 1.5 m)
+  - `gt_root`: a buttress. Its ridge leaves the trunk 6.0–7.8 m up, falls steeply, then runs out low (`GT_RUN`, 1.5 m)
     and sinks 12.5–14.5 m from the axis. Its section is a bell flaring to `GT_ROOT_DEPTH` (0.8 m) under the ground, so
     a root always meets the ground and never arches. It throws two smaller roots off its sides.
   - `gt_limb`: a tapering Catmull–Rom limb.
@@ -990,8 +990,8 @@ variation options). The sheet is docs/looksheet/2026-12-03-great-tree. The AI tr
   - `gt_crown`: the limbs and three tiers of masses.
 - **New helpers:** `loft` (rings joined into faces wound outward, ends capped), `catmull`, and `mossy` (moss on faces
   that face up, the limit moved by a slow field, so the moss lies in patches).
-- **The sockets** are where each buttress's ridge meets the ground: 13.5–14.5 m from the axis on the balanced tree. The
-  shape system's solid roots (EA2d) fit to them.
+- **The sockets** are where each buttress's ridge meets the ground: 12.68, 13.24, 13.36, 13.48, 14.27 and 14.45 m from
+  the axis on the balanced tree. The shape system's solid roots (EA2d) fit to them (D38).
 - **Colours** from the design reference: `gt-bark`, `gt-leaf`, `gt-moss`. The knoll's `gt-turf` and `gt-soil` and the
   rocks' `gt-rock` are the basin's ground, soil and stone.
 - **The bench's group** stands at (81, 14). Below any camera on the bench (its highest floor plus the camera's ceiling
@@ -1019,8 +1019,11 @@ variation options). The sheet is docs/looksheet/2026-12-03-great-tree. The AI tr
   hid the roots from the gameplay cameras.
 - **The presets as separate files**, not variants in one file: one file would need 32-bit indices, and the bench
   fetches only the one it places.
-- **The three presets' numbers** (heights 32, 28 and 38 m; crown radii 22, 26 and 17 m; crown bases 18, 16 and 22 m) are
-  picked inside the reference's ranges. The owner judges them on `presets.jpg`.
+- **The three presets' numbers**, all inside the reference's ranges: built heights 30.6, 30.5 and 33.9 m (30–40);
+  crown bases 18, 16 and 20 m (15–20); buttresses leaving the trunk at 6.0–7.8, 6.0–7.5 and 6.0–8.0 m (6–8); crown
+  radii 22, 26 and 17 m (the reference gives no radius: picked so the crown is wider than the tree is tall, as its
+  silhouette shows). The script's `height` parameters (32, 31, 38) are the crown's planned top, not the built one. The
+  owner judges the presets on `presets.jpg`.
 - **The budget 20,000 for a great tree** (EA2c's was 15,000). Measured: +0.05 ms at 1080p against round 1.
 
 ## Dev parameters

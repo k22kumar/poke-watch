@@ -505,12 +505,12 @@ GT_PRESETS = {
     # height: the crown's top (m); crotch: where the trunk divides; trunk: its radius at the foot, at 4 m, at the crotch;
     # buttress: how many, the height they leave the trunk (m), their reach from the axis (m); crown: its radius, the base
     # of its lowest tier, the leaf masses per tier (outer, middle, top), the share of a mass's surface its plates cover
-    'balanced': dict(height=32.0, crotch=13.0, trunk=(6.4, 3.9, 3.0), lean=(0.9, 0.4), buttress=(6, (5.5, 7.8), (12.5, 14.5)),
+    'balanced': dict(height=32.0, crotch=13.0, trunk=(6.4, 3.9, 3.0), lean=(0.9, 0.4), buttress=(6, (6.0, 7.8), (12.5, 14.5)),
                      minor=5, crown=(22.0, 18.0, (8, 8, 5), 1.0), limbs=5),
-    'wide': dict(height=28.0, crotch=11.5, trunk=(6.6, 4.1, 3.1), lean=(0.6, -0.5), buttress=(7, (5.0, 7.0), (13.0, 14.5)),
+    'wide': dict(height=31.0, crotch=11.5, trunk=(6.6, 4.1, 3.1), lean=(0.6, -0.5), buttress=(7, (6.0, 7.5), (13.0, 14.5)),
                  minor=6, crown=(26.0, 16.0, (10, 9, 4), 1.0), limbs=6),
     'tall': dict(height=38.0, crotch=16.0, trunk=(6.0, 3.6, 2.7), lean=(-0.7, 0.8), buttress=(6, (6.0, 8.0), (12.0, 14.0)),
-                 minor=4, crown=(17.0, 22.0, (6, 6, 4), 0.75), limbs=4),
+                 minor=4, crown=(17.0, 20.0, (6, 6, 4), 0.75), limbs=4),
 }
 GT_SEEDS = {701: 'balanced', 702: 'wide', 703: 'tall'}
 GT_ROOT_DEPTH = 0.8     # how far under the ground every root's section reaches (m): the ground may undulate this much

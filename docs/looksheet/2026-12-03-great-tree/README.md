@@ -5,8 +5,8 @@ stays the method for this piece. The owner judges the sheet.
 
 ## Round 3 (this sheet)
 
-The owner's verdict on round 2: keep its direction, but the tree "still resembles an enlarged ordinary tree". The owner's
-design reference (2026-12-03, the low-poly great tree sheet) sets the targets: a canopy 30–40 m high, the main crown at
+The owner's verdict on round 2 (D38): keep its direction, but the tree "still resembles an enlarged ordinary tree". The
+owner's design reference (docs/reference/great-tree) sets the targets: a canopy 30–40 m high, the main crown at
 15–20 m, the buttresses rising 6–8 m up the trunk, and three variation options. The owner's answer on the ground: a knoll
 and rocks now, as temporary context; the tree, the knoll and the rocks modular and independently configurable; thick,
 irregular, tapered buttress roots that enter the ground gradually; no root arches, tunnels, dens or passages; root
@@ -20,13 +20,13 @@ What changed against round 2:
   - the knoll (`gt-knoll`);
   - the boulders (`gt-boulder`, four variants).
   The bench places them as one group (`GREAT_TREE` in src/rules/envart.ts). Nothing in the tree depends on the knoll.
-- **The tree at true scale, about 32 m high** (round 2: about 24 m at a placement scale of 1.2). The tree is placed at
-  scale 1.
+- **The tree at true scale, 30.6 m high** (round 2: about 24 m at a placement scale of 1.2). The tree is placed at
+  scale 1. The presets: wide 30.5 m, tall 33.9 m; crown bases 18, 16 and 20 m; all inside the reference's ranges.
 - **Trunk:** 6.4 m in radius at the foot, flaring hard into the roots; 3.9 m at 4 m; 3.0 m at the crotch (13 m), where it
   swells and rounds off into the limbs. Its section is lobed toward the buttresses. Shallow flutes twist up to the
   crotch. It leans in an S-curve and is uneven round its girth.
-- **Buttress roots:** six on the balanced tree. Each ridge leaves the trunk 5.5–7.8 m up, falls steeply, then runs out
-  low (1.5 m) to 12.5–14.5 m from the axis and sinks.
+- **Buttress roots:** six on the balanced tree. Each ridge leaves the trunk 6.0–7.8 m up, falls steeply, then runs out
+  low (1.5 m) and meets the ground 12.7–14.5 m from the axis (the sockets), then sinks.
   - The section is a bell: a rounded back that flares to the ground and reaches 0.8 m under it. So a root always meets
     the ground: no arch, no gap under it.
   - Each buttress throws two smaller roots off its sides at 55–68 % of its length.
