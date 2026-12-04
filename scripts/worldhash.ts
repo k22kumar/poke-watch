@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { AUTHORED_MAPS } from '../src/rules/maps/range';
 import { defaultRules } from '../src/rules/defaults';
 import { generateAuthored, WORLD_VERSION } from '../src/world/gen';
-import { gameplayHash } from '../src/world/hash';
+import { gameplayHash, requirementsStamp } from '../src/world/hash';
 import { MODEL_VERSION } from '../src/world/model';
 
 const GOLDEN = 'tests/fixtures/worldhashes.json';
@@ -41,7 +41,8 @@ for (const id of Object.keys(node)) {
 if (process.argv.includes('--record')) {
   if (bad) { console.log('not recorded: the engines disagree'); process.exit(1); }
   const rec: Record<string, unknown> = {};
-  for (const id of Object.keys(node)) rec[id] = { gameplayHash: node[id], modelVersion: MODEL_VERSION, worldVersion: WORLD_VERSION, requirementsHash: null };
+  // the requirements stamp (task SH3, src/world/hash.ts requirementsStamp): what each map's gates check
+  for (const id of Object.keys(node)) rec[id] = { gameplayHash: node[id], modelVersion: MODEL_VERSION, worldVersion: WORLD_VERSION, requirementsHash: requirementsStamp(AUTHORED_MAPS[id]) };
   writeFileSync(GOLDEN, JSON.stringify(rec, null, 2) + '\n');
   console.log(`recorded ${GOLDEN}`);
 }

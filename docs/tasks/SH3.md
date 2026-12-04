@@ -50,6 +50,13 @@ docs/WORLDGEN3D.md Q2, Q5.3, Q7, Q12.2; docs/CAMERA.md; `src/nav/graph.ts` `loca
 - **Can wait:** the crest width and the hollow's size (tuned on the map by the judges and the walk).
 - **Needs play (walk 2):** the lines below.
 
+## The owner's answers
+
+- **F204's stop (2026-12-03, asked at SH3's checkpoint):** `locate` swapped levels off the navmesh, beside the walls
+  under the bridge (docs/SHAPES.md 3.10 item 8). Asked: keep a fix for maps with stacked levels only (enemies match a
+  level within 1.4 m of their feet there, 2 m elsewhere), remove it and log it, or stop the task. The owner's answer:
+  "Keep the fix (Recommended)". ROADMAP F234.
+
 ## What to look for (walk 2)
 
 - Walk under the root arch, climb onto it, cross its top: does each look and feel possible where it does?

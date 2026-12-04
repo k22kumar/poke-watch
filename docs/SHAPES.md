@@ -18,7 +18,8 @@ docs/NATURAL_ENVIRONMENTS.md parts 3, 4, 6, 8 and 9.
 
 1. In short
 2. The requirements
-3. The authoritative representation (3.8: the library as built, SH1; 3.9: the integration as built, SH2)
+3. The authoritative representation (3.8: the library as built, SH1; 3.9: the integration as built, SH2; 3.10: over
+   and under as built, SH3)
 4. Collision fidelity: the fit measure
 5. Object identity and run-time change
 6. Stacked surfaces and spaces
@@ -462,6 +463,87 @@ systems read, or a shipped baseline (no shipped map has a part; every replay as 
 The switch's page parameter `?shapes=1` shares its name with G1c's dev parameter `shapes=<language>`; `1` is no
 language, so the two never meet, but one page cannot take both: F212, not a decision.
 
+### 3.10 Over and under as built (SH3)
+
+SH3 (2026-12-03) built the test ground's east half (section 11) and stacked spaces in the IR (6.2), behind the same
+switch. Tests: `tests/shapestack.test.ts` (polygons, formed spaces and the minimum solid, F204, routes on both levels,
+size-dependent passage, sight and shots between levels, the bridge's dummies). Reports: `scripts/shapejudges.ts` (the
+east half's openings added), `scripts/shapecam.ts` (the camera's clearance and pull-in, 6.4), `scripts/shapebench.ts`
+(unchanged). Measurements: 9.5.
+
+| Reader | Where | What it does now |
+|---|---|---|
+| The IR | src/world/ir.ts | `IRSpace.formed` (a space whose floor and ceiling are shape objects' surfaces) and `IRSpace.poly` (a formed space's footprint polygon inside its rectangle) |
+| `build` | src/world/gen/build.ts | a formed space builds no floor, roof or wall and takes no part in nesting; its polygon is simple, on the lattice and spans its rectangle; it lies in a space that is not formed; two formed spaces whose footprints overlap have disjoint [floor, ceiling] intervals; no portal, link, block, archetype piece, terrain or enclosure in one; a station in one lies inside its footprint |
+| Polygons | src/world/gen/poly.ts (new) | exact simple-polygon tests on lattice integers: inside (strict on edges), overlap, the fault of a polygon |
+| `emit` | src/world/gen/emit.ts | a formed space's polygon is its model footprint; it has no surface cells and cuts none; `stackSolid`: for every two formed spaces whose footprints overlap, on a 0.25 m grid over the overlap, the solid run under the upper floor is at least `rules.gen.slab` (0.6 m, Q5.3's slab read as the minimum solid, G0b C2) and lies over the lower floor |
+| The model | src/world/model.ts | `footprintBox` (a footprint's bounds); `dress.ts` and `present3d.ts` read it instead of the rectangle's corners 0 and 2 |
+| The gates | src/world/gen/gates.ts | a size-gated formed space exempts only the polygons between its floor and its ceiling from "no pits" (one layer) |
+| Navigation | src/nav/world.ts | `layerOf`: locate's floor tolerance on a map with stacked air spaces is at most the least floor-to-floor gap less `rules.nav.layerStack` (0.61 m); every shipped map keeps `rules.nav.layer` (2 m). The owner's answer: "Keep the fix" (2026-12-03, F234) |
+| Targets | src/rules/targets.ts, src/sim/targets.ts, src/sim/enemies.ts | a target's optional `y`: the height it is put down from (the surface at or under it), so a dummy stands under the bridge; `spawnEnemy`'s optional `ref`, absent as before |
+| The hash | src/world/hash.ts | `requirementsStamp`: an authored map's requirements stamp, the hash of its stations' checked fields (Q19(d)); `scripts/worldhash.ts` records it beside every golden, `tests/worldhash.test.ts` checks it |
+
+Where the build differs from, or settles, the design and the brief:
+1. **The arch is 3.70 m clear, not 3.0 m, and the tunnel 1.45 m, not 1.6 m.** The point-wise clearance (3.9 item 3)
+   refuses a clearance within the keep-away of a body: 3.0 m lies inside Extra Large's 2.21–3.57 m, 1.6 m inside
+   Large's 1.56–1.84 m. 3.70 m keeps "room under it for every class"; 1.45 m keeps "Tiny to Medium pass". The crest
+   is 0.6 m thick (the minimum solid), so its top is 4.30 m.
+2. **The crest is a slab on two tapered root legs, and the tunnel two walls and a roof, not `chain` profiles.** A
+   chain's profile is a regular polygon of `sides` points: its underside sweeps every height from the floor to the
+   top, which the point-wise clearance refuses over walkable ground, and a flat walkable top 1.6 m wide needs a hexagon
+   2.8 m thick. A chain profile parameter (a flat top and underside) would let roots be crests (F238).
+3. **The arch and its roots take the `rock` roles.** The lens passes `trunk`, `cover` and `foliage` props (F165), so a
+   root drawn as a trunk would let the camera through the arch and the bridge.
+4. **The bridge's underside is 1.40 m clear.** Its top is 2.0 m over the lower path (F204's case) and its solid is the
+   0.6 m minimum, so only the narrow group passes under it; Large and Extra Large cross it or go round.
+5. **The west terrace runs from z 6.5 m, not 3 m.** From 3 m (or 6 m) the navmesh joins a 7 m strip of the flat top
+   and the slope into one polygon across the tile seam at z 5.6 m, and that polygon's vertex average lies inside the
+   slope's wedge, which `tests/shapeground.test.ts` refuses (F235).
+6. **No `refuse` on the tunnel's station.** Class A's refusal routes to the goal snapped up to `rules.nav.goalSnap`
+   (4 m); a Large polygon 2 m outside the tunnel's wall meets it. The refusal is checked by the judges and by
+   `tests/shapestack.test.ts` (no floor polygon of Large or Extra Large in the tunnel or under the bridge) (F236).
+7. **The judges' corridor.** `scripts/shapejudges.ts` reads a group as routed through an opening also when its navmesh
+   has a polygon within the climb of the ground at every 0.25 m of the straight line: the field's distance over the open
+   field's large polygons read the straight walks under the arch and through the tunnel as 8 m longer than they are
+   (F239).
+8. **F204 found a swap, off the navmesh.** On every point where the narrow group has its own polygon, `locate` keeps
+   the agent on its level, on the bridge, under it, on the crest and under it (tested). Where the polygon is eroded
+   (0.5 m beside each wall under the bridge), feet on the ground or a step up found the deck 2.0 m over them: 389 of
+   2,301 samples, with the 2 m layer tolerance. With `layerOf` (1.39 m on the test ground): none. On the slopes the
+   worst floor read is 0.735 m (a polygon reads its floor from its vertices, F78): own level, half the least gap away
+   at most (tested), but a slope directly under a deck 2.0 m up could still swap (F234).
+
+**Decided without asking in SH3 (D10).** Each can be undone without moving a recorded decision, a contract other
+systems read, or a shipped baseline (every replay prints as recorded; the range's fingerprints hold), and each has a
+test or gate.
+1. **Formed spaces as two optional IR fields** (`formed`, `poly`). Alternatives: stacked spaces in the kit with their
+   own slabs (G2a's design, F149; every stack a 0.6 m box, no root or rock between), or no spaces for the east half (the
+   brief's scope 2 asks for them). Criterion: the stacked pairs build and measure 0.6 m of solid; overlapping intervals
+   and a thin solid are refused. Covered by the formed-space tests of `tests/shapestack.test.ts`.
+2. **The minimum solid on a 0.25 m grid, the run under the upper floor.** Alternative: the nominal interval only (no
+   check that the solid exists). Criterion: a 0.45 m deck fails at 0.450 m; a top space past the deck is measured only
+   over the overlap. Covered by "formed spaces: the solid between two stacked spaces ...".
+3. **Formed spaces have no surface cells.** Alternative: cells at the formed floor (stacked cells over the field's;
+   the parts' surfaces carry no cells yet, I4 decides). Criterion: the field keeps all 576 of its cells under a deck.
+   Covered by "formed spaces: two stacked by interval ...".
+4. **The test ground's numbers** (items 1, 4, 5 and the layout of section 11's east half). Alternative: the brief's,
+   refused by the backstops the brief keeps. Criterion: `emit`, worldcheck and the watch pass. Covered by the
+   `worldcheck` gate and `tests/shapestack.test.ts`.
+5. **A target's `y`.** Alternative: a second marker kind for lower targets. Criterion: the two dummies stand at 0 and
+   2.0 m at one plan point; every replay as recorded. Covered by "the test ground's targets ...".
+6. **The authored map's requirements stamp** (`requirementsStamp`). The test ground's golden moves with its new half,
+   and the version rule (scripts/hashrule.ts, Q19.6(b) as adjusted by (d)) accepts a moved golden with a version bump
+   or a changed stamp. Alternatives: bump `WORLD_VERSION` (moves the range's goldens for a map the range does not
+   contain), or edit the rule (an owner rule). The stamp hashes what the gates check (the stations' ids, spaces, plan
+   points, objects, reach, refuse, needs, waits), so it changes exactly when the map's requirements change. Criterion:
+   every golden record's stamp equals the map's (the range's two stamps recorded with unchanged fingerprints, which the
+   rule calls no map change). Covered by the two stamp tests of `tests/worldhash.test.ts`.
+7. **`layerOf` from the model's spaces** (owner's answer to F204 above: keep). Alternatives: the detail mesh (the wasm
+   fails, F78), an asymmetric tolerance for every map (moves the navmesh replays). Criterion: no feet under the deck
+   reach it; the range and range-slice keep 2 m. Covered by the F204 test.
+8. **The judges' corridor** (item 7). Alternative: a larger detour allowance (would hide real round routes). Criterion:
+   the tunnel reads narrow through and Large and Extra Large round; the overhang's reading unchanged.
+
 ## 4. Collision fidelity: the fit measure
 
 D32 item 3: no universal tolerance; tolerances by object scale, Pokémon size, gameplay function and cost.
@@ -614,7 +696,9 @@ One limit to watch (SH3): `NavGraph.locate` reads a polygon's height from its ow
 the floor nearest the feet within the layer tolerance (2 m). On the stack yard both arch tops (3.6 m) read 3.29 m: a
 0.31 m read error (not traced; the likely cause is a top polygon that runs onto the ramp, whose vertices lie lower). Two layers closer than such an error plus the
 tolerance could swap (F204). On the stack yard the layers are 3.6 m apart and nothing swapped; SH3's test ground must
-include an upper route no more than 2.0 m over a lower one and check `locate` on both.
+include an upper route no more than 2.0 m over a lower one and check `locate` on both. *(SH3, 3.10 item 8: on its own
+polygon an agent keeps its level; off it, beside a wall under the 2.0 m bridge, feet found the deck until `layerOf`,
+F234.)*
 
 ### 6.2 Spaces
 
@@ -766,6 +850,52 @@ missing there: no dangerous disagreement.
 0.028–0.030 m (stand on, walk against) and the 0.005 m floor (take cover, shoot past: the lowest class's cover room is
 0): today's plain look draws the parts themselves. It reads more once EA2d draws its own meshes.
 
+### 9.5 The test ground with SH3's east half
+
+Measured on the branch (Apple M3 Max, Node 24), 2026-12-03; each line names its command.
+
+| What | The test ground | The same layout as axis boxes | Target | Verdict |
+|---|---|---|---|---|
+| Crowd at 500, both flags, min of 3, tick p95 / p99 (`PERF_RULES='{"world":{"source":"mesh","map":"<map>","shapes":true}}' npx tsx scripts/shapebench.ts crowd 500 --repeat 3 --physics rapier --nav navmesh`) | 1.486 / 1.708 ms | 1.379 / 1.584 ms | p95 at most 10 % above the boxes | **holds**: +7.8 %; both pass the 2 / 3 ms gate |
+| Physics' share per tick, mean | 0.479 ms (38.8 %) | 0.411 ms (36.7 %) | | |
+| Navmesh build, 3 groups, median of 5 (`npx tsx scripts/shapebench.ts nav`) | 51.2 ms | 44.2 ms | at most 1.5 × the boxes | **holds**: 1.16 × |
+| Renderer, Chrome's new headless mode on the real GPU, 1280 × 720, S2's 240-actor crowd (`node tools/s2perf.mjs <build>/index.html 'mesh=shapeground&shapes=1&backend=webgpu'`) | GPU p95 1.32 ms; CPU render p95 0.6 ms; 41 calls, 16,193 triangles | | 4.0 ms GPU p95 (I2a) | **holds** |
+
+**Walkers, the watch and the judges.** `npx tsx scripts/worldcheck.ts shapeground`: class A and C pass (the hash line
+apart, re-recorded once: section 10's rule, the commit's reason line); every trainer arrives at every station its group
+must reach, the arch's crest and the bridge's top for Large too, and an enemy of every width group pursues to each with
+at most F120's 6 cm of clipping (deepest 0.000 m). `npx tsx scripts/stuckwatch.ts mesh:shapeground 3 --physics rapier
+--nav navmesh`: no TRAPPED (the gate); 7 player episodes, all Feraligatr (Extra Large) walking back and forth in the
+south-east corner beside the east slope's wall with 91–118 enemies within 2.5 m, and one enemy stuck at the east
+slope's foot in the same crowd, over 9,499 enemy-seconds (F237; SH2's half alone had none). These numbers were taken
+before the west terrace moved to z 6.5 m (3.10 item 5); the gate run on the commit repeats the watch. `npx tsx
+scripts/shapejudges.ts`: no dangerous disagreement; the tunnel lets Tiny to Medium through, the narrow navmesh routes
+through it and Large and Extra Large go round; under the arch every class and every group; under the bridge Tiny to
+Medium and the narrow group; along the crest every class, the narrow and the Large navmesh (Extra Large's navmesh has no
+polygon on it: safe); over the bridge and up the three slopes every class and every group.
+
+**The camera** (`npx tsx scripts/shapecam.ts`; G0b's probe and the rig riding walks in and out; a report, the owner's
+walk judges):
+
+| Place | Tiny (eye 0.33) | Small | Medium | Large | Extra Large | Giant |
+|---|---|---|---|---|---|---|
+| tunnel, inside (1.45 m clear) | 25 % (overhead 1.02 m) | 25 % (0.63 m) | 25 % (0.39 m) | does not fit | does not fit | does not fit |
+| under the root arch (3.70 m) | 95 % | 95 % | 80 % | 70 % | 70 % | 70 % (overhead 0.39 m) |
+| under the root bridge (1.40 m) | 85 % (overhead 0.97 m) | 35 % (0.58 m) | 25 % (0.34 m) | does not fit | does not fit | does not fit |
+| on the bridge's top, on the crest | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % |
+| open field (reference) | 100 % | 100 % | 100 % | 100 % | 96 % | 100 % |
+
+(The share of poses where the follow distance fits.) The tunnel and the underside of the bridge let the follow
+distance fit only along their length (25 %: 2 of 8 headings): the camera pulls in on every turn there, as G0b's 2.6 m
+tunnel did. Walking in and out (Tynamo, Charmander, Croconaw, Tauros, Hariyama; the rig at the page's frame): the lens
+never behind or inside a solid (0 frames), the player's own Pokémon never faded over half (0 frames), the lens never
+under 0.5 m from the eye (least 1.21 m, Tynamo in the tunnel); one frame of a lens move over 0.5 m (0.69 m, Croconaw at
+the tunnel's mouth: the pull-in in one step). Frames looked at (`node tools/range3d.mjs <build>/index.html <out> pose
+--map shapeground ...`, headless, WebGPU): the arch from the south-west, under it with Tauros, its crest with
+Charmander, the tunnel's mouth and inside it, the bridge from the south (both dummies, one on it and one under it), under
+it, its top with Tauros, and an overview with Feraligatr. Every feature drew in today's plain look, with no console
+error; nothing floated or showed a gap at a part's base.
+
 ## 10. The contract change
 
 All in SH2 (the first task allowed into shared code, after PC):
@@ -820,6 +950,10 @@ About 48 × 40 m, in two halves joined at the spawn:
 - **Upper and lower routes that overlap:** a root bridge 2.0 m over a lower path (the case of 6.1), each end on its own
   terrace.
 - **Targets:** a dummy on the bridge and one under it; enemies that choose either route.
+- *As built (SH3, 3.10):* the arch 3.70 m clear with its crest at 4.30 m on two tapered root legs, reached from the arch
+  terrace (4.30 m), which a slope joins to the east terrace; the tunnel 1.45 m clear; the bridge's top 2.0 m over the
+  lower path (1.40 m clear under it) between the west and east terraces (2.0 m), each reached from the ground by a slope
+  between walls.
 
 **The validation set** (D32 "representative Pokémon of different sizes and supported movement capabilities"): one hero
 per size class from the hero pick, G0b's trainer set: Pichu (Tiny), Totodile (Small), Croconaw (Medium), Tauros

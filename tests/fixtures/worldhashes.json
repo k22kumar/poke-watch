@@ -3,18 +3,18 @@
     "gameplayHash": "a5a888fceca56d2f",
     "modelVersion": 4,
     "worldVersion": 2,
-    "requirementsHash": null
+    "requirementsHash": "85d79a5e2ad51d6e"
   },
   "range-slice": {
     "gameplayHash": "b0a8580a49da79d9",
     "modelVersion": 4,
     "worldVersion": 2,
-    "requirementsHash": null
+    "requirementsHash": "98561a1eda44543d"
   },
   "shapeground": {
-    "gameplayHash": "959f651e72e4cd17",
+    "gameplayHash": "c0e241b0963bc89e",
     "modelVersion": 4,
     "worldVersion": 2,
-    "requirementsHash": null
+    "requirementsHash": "36a3393f1c9e05eb"
   }
 }

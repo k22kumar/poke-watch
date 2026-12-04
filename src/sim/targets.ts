@@ -45,8 +45,9 @@ export function startTargets(ctx: SimContext, set: TargetSet) {
 function spawnTarget(ctx: SimContext, k: number) {
   const T = ctx.targets!, d = T.set.targets[k], sp = SPECIES_BY_ID[d.species], E = ctx.enemies, R = ctx.rules.enemy, TR = ctx.rules.targets, W = worldOf(ctx);
   let x = T.ax[k] + d.dx, z = T.az[k] + d.dz;
-  if (!allowedAt(ctx, d.species, x, z)) [x, z] = W.nearestWalkableAt(x, GROUND, z);
-  const i = spawnEnemy(ctx, d.species, x, z, ROLE.target | (d.kind === 'strafe' ? ROLE.ranged : 0));
+  const ref = d.y ?? GROUND;
+  if (!allowedAt(ctx, d.species, x, z)) [x, z] = W.nearestWalkableAt(x, ref, z);
+  const i = spawnEnemy(ctx, d.species, x, z, ROLE.target | (d.kind === 'strafe' ? ROLE.ranged : 0), ref);
   T.back[k] = -1;
   if (i < 0) { T.slot[k] = -1; return; }
   T.slot[k] = i; T.gen[k] = E.gen[i]; T.of[i] = k; T.wp[k] = 0;

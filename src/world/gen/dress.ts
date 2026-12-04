@@ -13,7 +13,7 @@ import { Rng, streamSeed } from '../../core/rng';
 import type { Envelope } from '../../rules/envelope';
 import type { ShapeLanguage } from '../../rules/styles/profiles';
 import type { AuthoredMap } from '../ir';
-import type { WorldModel, Vec3 } from '../model';
+import { footprintBox, type WorldModel, type Vec3 } from '../model';
 import { dressConceptSet } from './dressconcept';
 
 export interface DressInstance {
@@ -58,12 +58,12 @@ export function dress(M: WorldModel, map: AuthoredMap, E: Envelope, seed = 0, ex
   if (set === 'concept') return dressConceptSet(M, map, E, rng, K);
   const b = M.bounds, PER = Math.round(1 / E.lattice);
   for (const s of map.ir.spaces) {
-    if (s.medium !== 'air' || s.ceiling !== null || s.enclosure || s.terrain || (s.surface !== 'ground' && s.surface !== 'soil')) continue;
+    if (s.formed || s.medium !== 'air' || s.ceiling !== null || s.enclosure || s.terrain || (s.surface !== 'ground' && s.surface !== 'soil')) continue;
     const x0 = s.rect.x0 / PER, z0 = s.rect.z0 / PER, x1 = s.rect.x1 / PER, z1 = s.rect.z1 / PER, y = s.floor / PER;
     const n = Math.floor(((x1 - x0) * (z1 - z0)) / 16);
     for (let k = 0; k < n; k++) {
       const x = x0 + rng.next() * (x1 - x0), z = z0 + rng.next() * (z1 - z0), yaw = rng.next() * 6.283185307179586, h = E.dressing * (0.5 + 0.5 * rng.next());
-      if (inKeepOut(K, x, z) || M.spaces.some((o) => o.id !== s.id && o.footprint[0][0] < x && o.footprint[2][0] > x && o.footprint[0][1] < z && o.footprint[2][1] > z)) continue;
+      if (inKeepOut(K, x, z) || M.spaces.some((o) => { if (o.id === s.id) return false; const [bx0, bz0, bx1, bz1] = footprintBox(o.footprint); return bx0 < x && bx1 > x && bz0 < z && bz1 > z; })) continue;
       out.instances.push({ archetype: 'flowers', position: [x, y, z], yaw, height: h });
     }
   }

@@ -6,7 +6,12 @@
 //   floor     every space: one box from the bounds floor to its floor height (Q3: one floor box per room), less the
 //             spaces nested in its rectangle (a pond in a field, a terrace on it: each builds its own floor there). A
 //             liquid space's floor is its bed: not walkable (D10-3), with the liquid above it to the space's ceiling.
-//             Two spaces overlap in plan only by nesting (stacked spaces are not in the first kit)
+//             Two spaces overlap in plan only by nesting, or as formed spaces stacked by interval (below)
+//   formed    a formed space (task SH3; docs/SHAPES.md 6.2): its floor and ceiling are shape objects' surfaces, so no
+//             floor, roof or wall is built for it and it takes no part in nesting. Its footprint is its polygon (or its
+//             rectangle), inside a space that is not formed. Two formed spaces whose footprints overlap have disjoint
+//             [floor, ceiling] intervals; the solid between them is measured by `emit`. No portal, link, block,
+//             archetype piece, terrain or enclosure in one
 //   room      a space with an enclosure: wall boxes outside its rectangle on the listed edges, from the bounds floor to
 //             its ceiling, with each portal cut as an opening (a lintel over it when the rung is under the ceiling; a
 //             window's opening filled by a body-only grate, Q5b), and a roof slab of rules.gen.slab over it
@@ -30,6 +35,7 @@ import { topFault } from '../../rules/envelope';
 import { archetypeOf, type ArchetypeKind } from '../../rules/archetypes';
 import type { MarkerKind, TeamId, VolumeKind } from '../model';
 import { contains, overlaps, subtract } from './rects';
+import { footprintOf, insidePoly, polyBounds, polyFault, polysOverlap } from './poly';
 import { dcos, dsin } from '../../core/detmath';
 import type { IRObject } from '../ir';
 import type { ObjectCategory } from '../model';
@@ -174,21 +180,41 @@ export function build(map: AuthoredMap, E: Envelope, S: ShapeRules = SHAPE_RULES
     spaces.set(s.id, s);
     rectOk(s.rect, s.id);
   }
+  // formed spaces (SH3): a simple footprint inside the rectangle, inside a space that is not formed, open or covered air
+  for (const s of ir.spaces) {
+    if (s.poly && !s.formed) bad('formed', s.id, 'a polygon footprint is for a formed space only in this kit');
+    if (!s.formed) continue;
+    if (s.poly) {
+      const f = polyFault(s.poly);
+      if (f) bad('formed', s.id, `its polygon: ${f}`);
+      else if (!s.poly.every(([x, z]) => isInt(x) && isInt(z))) bad('formed', s.id, 'its polygon is off the lattice');
+      else { const b = polyBounds(s.poly); if (b.x0 !== s.rect.x0 || b.z0 !== s.rect.z0 || b.x1 !== s.rect.x1 || b.z1 !== s.rect.z1) bad('formed', s.id, 'its rectangle is not its polygon\'s bounds'); }
+    }
+    if (s.medium !== 'air' || s.terrain || s.enclosure) bad('formed', s.id, 'a formed space is air, with no terrain and no enclosure');
+    if (s.ceiling !== null && !(s.ceiling > s.floor)) bad('formed', s.id, 'its ceiling is not above its floor');
+    if (!ir.spaces.some((p) => !p.formed && contains(p.rect, s.rect))) bad('formed', s.id, 'it lies in no space that is not formed');
+  }
   for (const a of ir.spaces) for (const c of ir.spaces) {
-    if (a === c || !overlaps(a.rect, c.rect)) continue;
+    if (a.id >= c.id || !a.formed || !c.formed || !overlaps(a.rect, c.rect) || !polysOverlap(footprintOf(a), footprintOf(c))) continue;
+    const lo = a.floor <= c.floor ? a : c, hi = lo === a ? c : a;
+    if (lo.ceiling === null || lo.ceiling > hi.floor) bad('stack', `${a.id} | ${c.id}`, 'formed spaces overlap in plan with overlapping [floor, ceiling] intervals');
+  }
+  for (const a of ir.spaces) for (const c of ir.spaces) {
+    if (a === c || a.formed || c.formed || !overlaps(a.rect, c.rect)) continue;
     if (a.id < c.id && contains(a.rect, c.rect) && contains(c.rect, a.rect)) bad('overlap', `${a.id} | ${c.id}`, 'two spaces on one rectangle');
     else if (a.id < c.id && !contains(a.rect, c.rect) && !contains(c.rect, a.rect)) bad('overlap', `${a.id} | ${c.id}`, 'spaces overlap in plan without nesting');
   }
   /** the spaces nested in s's rectangle */
-  const nested = (s: IRSpace) => ir.spaces.filter((c) => c !== s && contains(s.rect, c.rect) && !contains(c.rect, s.rect));
+  const nested = (s: IRSpace) => ir.spaces.filter((c) => c !== s && !c.formed && contains(s.rect, c.rect) && !contains(c.rect, s.rect));
   /** the smallest space s is nested in */
   const parentOf = (s: IRSpace): IRSpace | null => {
     let parent: IRSpace | null = null;
-    for (const p of ir.spaces) if (p !== s && contains(p.rect, s.rect) && !contains(s.rect, p.rect) && (!parent || contains(parent.rect, p.rect))) parent = p;
+    for (const p of ir.spaces) if (p !== s && !p.formed && contains(p.rect, s.rect) && !contains(s.rect, p.rect) && (!parent || contains(parent.rect, p.rect))) parent = p;
     return parent;
   };
   // a nested space raised over the space around it is a solid's top there (Q15.5): a legal top
   for (const s of ir.spaces) {
+    if (s.formed) continue;
     const parent = parentOf(s);
     if (parent && s.medium === 'air' && s.floor > parent.floor) { const f = topFault(E, (s.floor - parent.floor) * E.lattice); if (f) bad('top', s.id, f); }
   }
@@ -228,6 +254,7 @@ export function build(map: AuthoredMap, E: Envelope, S: ShapeRules = SHAPE_RULES
 
   // floors, liquids, rooms and roofs
   for (const s of ir.spaces) {
+    if (s.formed) continue;
     const R = s.rect, liquid = s.medium !== 'air';
     if (!s.terrain) subtract(R, nested(s).map((c) => c.rect)).forEach((q, i) => keep({
       k: 'box', id: `floor:${s.id}:${i}`, min: [q.x0, B, q.z0], max: [q.x1, s.floor, q.z1], role: s.side ?? 'cliff', top: s.surface, kind: 'solid', world: 'terrain', walk: !liquid, base: B, under: false,
@@ -274,11 +301,14 @@ export function build(map: AuthoredMap, E: Envelope, S: ShapeRules = SHAPE_RULES
       strip(at, a1, B, ceil, String(n));
     }
   }
-  for (const p of ir.portals) { space(p.a, p.id); space(p.b, p.id); }
+  /** a formed space takes no kit piece (SH3) */
+  const noFormed = (s: IRSpace, what: string, where: string) => { if (s.formed) bad('formed', where, `a ${what} in formed space '${s.id}'`); };
+  for (const p of ir.portals) { noFormed(space(p.a, p.id), 'portal', p.id); noFormed(space(p.b, p.id), 'portal', p.id); }
 
   // blocks
   for (const b of ir.blocks) {
     const s = space(b.space, b.id);
+    noFormed(s, 'block', b.id);
     rectOk(b.rect, b.id);
     const f = topFault(E, b.top * E.lattice);
     if (f) bad('top', b.id, f);
@@ -289,7 +319,7 @@ export function build(map: AuthoredMap, E: Envelope, S: ShapeRules = SHAPE_RULES
 
   // ramps and stairs
   for (const l of ir.links) {
-    space(l.a, l.id); space(l.b, l.id);
+    noFormed(space(l.a, l.id), 'link', l.id); noFormed(space(l.b, l.id), 'link', l.id);
     if (l.kind !== 'ramp' && l.kind !== 'stairs') continue;
     if (!l.rect || !l.rise || l.from === undefined || l.to === undefined) { bad('link', l.id, 'a ramp needs a rectangle, a rise edge and its two heights'); continue; }
     rectOk(l.rect, l.id);
@@ -308,6 +338,7 @@ export function build(map: AuthoredMap, E: Envelope, S: ShapeRules = SHAPE_RULES
   // archetype proxies
   for (const p of ir.pieces) {
     const s = space(p.space, p.id), A = archetypeOf(p.archetype);
+    noFormed(s, 'archetype piece', p.id);
     const ex = A.exaggeration ?? E.exaggeration;
     A.proxy.forEach((q, i) => {
       // plan extents scaled and rounded up to an even cell count, so the box's faces stay on the lattice about its centre
@@ -403,6 +434,7 @@ export function build(map: AuthoredMap, E: Envelope, S: ShapeRules = SHAPE_RULES
   }
   for (const st of ir.stations) {
     const s = space(st.space, st.id);
+    if (s.formed && !insidePoly(footprintOf(s), st.at[0], st.at[1])) bad('formed', st.id, `outside formed space '${s.id}'s footprint`);
     if (ids.has(st.id)) bad('ids', st.id, 'a second station or marker with this name');
     ids.add(st.id);
     const y = st.on !== undefined ? onTop(st.on, st.at, st.id) : floorAt(s, st.at[0], st.at[1]);
