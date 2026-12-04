@@ -1402,7 +1402,9 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   PC's "Do crowds jam?"]: `npx tsx scripts/stuckwatch.ts mesh:shapeground 3 --physics rapier --nav navmesh` (PC off):
   no TRAPPED, but 7 player episodes, all Feraligatr beside the east slope's wall at (23.1, 18–19) with 91–118 enemies
   within 2.5 m, and one enemy (Sentret) stuck at the east slope's foot in the same crowd, over 9,499 enemy-seconds. SH2's
-  half alone had none. The corner between the slope's wall and the map's edge is a pocket a crowd fills.
+  half alone had none. The corner between the slope's wall and the map's edge is a pocket a crowd fills. On SH3's
+  commit (the gate run, the west terrace from z 6.5): no TRAPPED, 3 player episodes among 60–112 enemies (two in that
+  corner, one at (−6.6, 18.4)) and the same Sentret stuck at the east slope's foot, over 11,496 enemy-seconds.
 - **F238. `chain` profiles are regular polygons** [the generators; EA2d, the natural range]: a chain's cross-section is
   `sides` points on a circle, so its underside sweeps every height over the ground under it (the point-wise clearance
   refuses it over walkable ground) and a flat walkable top 1.6 m wide needs a hexagon 2.8 m thick. SH3 built the root

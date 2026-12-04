@@ -867,8 +867,11 @@ must reach, the arch's crest and the bridge's top for Large too, and an enemy of
 at most F120's 6 cm of clipping (deepest 0.000 m). `npx tsx scripts/stuckwatch.ts mesh:shapeground 3 --physics rapier
 --nav navmesh`: no TRAPPED (the gate); 7 player episodes, all Feraligatr (Extra Large) walking back and forth in the
 south-east corner beside the east slope's wall with 91–118 enemies within 2.5 m, and one enemy stuck at the east
-slope's foot in the same crowd, over 9,499 enemy-seconds (F237; SH2's half alone had none). These numbers were taken
-before the west terrace moved to z 6.5 m (3.10 item 5); the gate run on the commit repeats the watch. `npx tsx
+slope's foot in the same crowd, over 9,499 enemy-seconds (F237; SH2's half alone had none). Those numbers were taken
+before the west terrace moved to z 6.5 m (3.10 item 5). The gate run on the commit (`f3889a5`, `stuckwatch-shapes`):
+no TRAPPED; 3 player episodes walking back and forth among 60–112 enemies (two in the same south-east corner, one at
+(−6.6, 18.4) by the west terraces), and the same Sentret stuck at the east slope's foot (20.1, 17.1), over 11,496
+enemy-seconds. `npx tsx
 scripts/shapejudges.ts`: no dangerous disagreement; the tunnel lets Tiny to Medium through, the narrow navmesh routes
 through it and Large and Extra Large go round; under the arch every class and every group; under the bridge Tiny to
 Medium and the narrow group; along the crest every class, the narrow and the Large navmesh (Extra Large's navmesh has no
