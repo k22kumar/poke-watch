@@ -104,7 +104,7 @@ real GPU, WebGPU, frames 1280 × 720 with the HUD. Every number is in `results.j
 | 3. Flow streaks and white water | 0.78 % (≥ 1 %) | **fail** (F257) |
 | 3. The splash | 1.30 % (≥ 1 %) | pass |
 | 3. The mist | 0.50 % (≥ 0.3 %) | pass |
-| 3. The whole look | 7.10 % (≥ 5 %) | pass |
+| 3. The whole look | 7.09 % (≥ 5 %) | pass |
 | 4. The waterfall's sheet | 68.6 −8.8 −25.1 (the concept: 75–76, b\* −28 to −32) | pass |
 | 5. The splash is white | 89.3 −1.7 −9.5 (the concept: 90.5–95.2) | pass |
 | 6. Readability | `tests/envwater.test.ts` | pass |

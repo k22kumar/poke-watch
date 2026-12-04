@@ -465,22 +465,6 @@ docs/reference/range-concept).
      hardcoding assumptions."
   Then: "Write it up, queue it." The brief is docs/tasks/FM.md. Decided in the brief: soft detail stays drawn only, so
   the running game gets no new collision response; a profile response that needs one becomes its own row.
-- **D43 The water round: real water, stepped; reactions planned** (2026-12-04, `/next-task` EA2e, before any code). The
-  owner's answers to two questions:
-  1. The stream and the waterfall before the water-shapes step: "Proceed with real water, stepped, as recommended. Keep
-     the water representation modular and replaceable. Do not introduce permanent architectural constraints or design
-     the terrain around temporary limitations of the current water system. Preserve the intended natural appearance of
-     the stream, cascades and waterfall. Use temporary visual effects for falling water where physical behavior is not
-     yet supported. Implement and validate the remaining water interactions during the water-shapes step." So the bench's
-     stream is a chain of level pools, each real water that swims as today; the falls between them are drawn effects on
-     real rock faces. The brief's stand-in volume is not built.
-  2. Water reacting to Pokémon: "Defer water reactions to a dedicated environmental interaction task after this round.
-     Ensure the water architecture supports future reactions without requiring significant rework. The future system
-     should be modular, data-driven, reusable across all water bodies, and compatible with Pokémon of different sizes,
-     anatomies, movement speeds, and movement states. Support entry and exit splashes, wading ripples, swimming wakes,
-     landing splashes, and displacement effects where appropriate. Scale reactions according to relevant physical
-     properties and movement intensity rather than implementing Pokémon-specific effects. Record this as planned work,
-     not an optional visual enhancement." Task WR (the task table).
 
 - **D38 The great tree: round 2 kept as the direction; a knoll and rocks as temporary context, drawn buttresses without
   arches** (2026-12-03, the owner's verdict on GT round 2 and the answer to round 3's question). The owner's references
@@ -595,6 +579,23 @@ docs/reference/range-concept).
   5. "Preserve the existing branch dependencies, review requirements and implementation architecture. Proceed with the
      next development stage without unnecessary further iteration on the Great Tree geometry."
   The task VS takes item 4 (the row in the queue).
+- **D43 The water round: real water, stepped; reactions planned** (2026-12-04, `/next-task` EA2e, before any code). The
+  owner's answers to two questions:
+  1. The stream and the waterfall before the water-shapes step: "Proceed with real water, stepped, as recommended. Keep
+     the water representation modular and replaceable. Do not introduce permanent architectural constraints or design
+     the terrain around temporary limitations of the current water system. Preserve the intended natural appearance of
+     the stream, cascades and waterfall. Use temporary visual effects for falling water where physical behavior is not
+     yet supported. Implement and validate the remaining water interactions during the water-shapes step." So the bench's
+     stream is a chain of level pools, each real water that swims as today; the falls between them are drawn effects on
+     real rock faces. The brief's stand-in volume is not built.
+  2. Water reacting to Pokémon: "Defer water reactions to a dedicated environmental interaction task after this round.
+     Ensure the water architecture supports future reactions without requiring significant rework. The future system
+     should be modular, data-driven, reusable across all water bodies, and compatible with Pokémon of different sizes,
+     anatomies, movement speeds, and movement states. Support entry and exit splashes, wading ripples, swimming wakes,
+     landing splashes, and displacement effects where appropriate. Scale reactions according to relevant physical
+     properties and movement intensity rather than implementing Pokémon-specific effects. Record this as planned work,
+     not an optional visual enhancement." Task WR (the task table).
+
 ## Item 3: A1 plan (2026-11-22)
 
 For the hero shooter. It replaces `docs/archive/size-extremes-plan.md` "Proposed stage A1", whose loader keyed on stages,
