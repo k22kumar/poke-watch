@@ -1047,7 +1047,7 @@ the trunk, three variation options). The sheet is docs/looksheet/2026-12-03-grea
     - round 5 against round 4: +0.02 ms (90 %: −0.03 to +0.05);
     - the great tree's group: 0.135 ms;
     - all the vegetation: 1.85 ms, of it the shadow pass 1.54 ms (F254);
-    - frame p95 3.29 ms at the median (budget 4.0); 2 of 15 runs with everything reached 4.14 and 4.19 ms under load,
+    - frame p95 3.29 ms at the median (budget 4.0); 2 of 21 runs with everything reached 4.14 and 4.19 ms under load,
       so the tail's margin is not established.
   - **Dev parameter `envskip=<family,…>`** leaves families out, for attributing cost.
   - **The report's GPU stats** now carry `p25`, `p75`, `mean` and a 0.25 ms histogram (`gpuHist`).

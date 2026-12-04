@@ -1135,7 +1135,7 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   README, "Frame time: the investigation"). The capped GPU p50 is not a reliable instrument: the same setup measured
   twice differs by up to ±1 ms, because the GPU picks its clock each run. Uncapped and interleaved, the measures agree to
   about ±0.05 ms:
-  - the frame's p95 is 3.29 ms at the median (budget 4.0); 2 of 15 runs with everything reached 4.14 and 4.19 ms under
+  - the frame's p95 is 3.29 ms at the median (budget 4.0); 2 of 21 runs with everything reached 4.14 and 4.19 ms under
     load, so the tail's margin is not established;
   - the great tree's group costs 0.135 ms;
   - all the vegetation costs 1.85 ms, so EA2c's +0.6 ms vegetation mark is not met at full clock (F254).

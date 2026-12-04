@@ -131,7 +131,7 @@ How the files were made and read:
 So:
 - The great tree costs little: 0.135 ms, and round 5 adds 0.02 ms over round 4.
 - The frame budget holds at the median, but its margin at the tail is not established. The frame's p95 is inside 4.0 ms
-  in every round 5 run (6 of 6) and in 13 of 15 runs with everything on across both uncapped files. The two over (4.14
+  in every round 5 run (6 of 6) and in 19 of 21 runs with everything on across both uncapped files (after warm-up). The two over (4.14
   and 4.19 ms) were round 4's runs in rounds 2 and 3 of the attribution file, on a machine at load average 4–6. Their
   medians (2.61, 2.84 ms) are ordinary, so a few slow frames, not a slower frame, made the tail. Their cause is not shown.
 - The vegetation's cost is mostly its shadows: the tall families beyond the edge cast into the shadow map (F254).
