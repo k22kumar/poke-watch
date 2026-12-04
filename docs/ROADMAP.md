@@ -1378,8 +1378,9 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
 
 - **F234. Feet under a deck found the deck where their own polygon is eroded** [SH3; done on the test ground; the
   natural range and G2a]: with `locate`'s 2 m layer tolerance (rules.nav.layer) and the root bridge 2.0 m over the
-  lower path, feet on the ground or a step up within 0.5 m of either wall under the bridge (the narrow group's polygon
-  eroded there) were located on the deck: 361 of 2,301 samples (docs/SHAPES.md 3.10 item 8). On the agent's own polygon
+  lower path, feet within 0.5 m of either wall under the bridge (the narrow group's polygon eroded there) were located
+  on the deck: 361 of 2,301 samples with feet at the ground (the narrow group, every 0.05 m under the bridge), 1,083 of
+  6,903 with feet also 0.3 and 0.6 m up (docs/SHAPES.md 3.10 item 8). On the agent's own polygon
   `locate` never swapped. **The owner's answer (2026-12-03): "Keep the fix (Recommended)"**: on a map with stacked air
   spaces the tolerance is the least floor-to-floor gap less rules.nav.layerStack (0.61 m; src/nav/world.ts `layerOf`):
   1.39 m on the test ground, none located on the deck; the shipped maps keep 2 m. Open: a polygon reads its floor from

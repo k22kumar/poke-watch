@@ -508,8 +508,9 @@ Where the build differs from, or settles, the design and the brief:
    (F239).
 8. **F204 found a swap, off the navmesh.** On every point where the narrow group has its own polygon, `locate` keeps
    the agent on its level, on the bridge, under it, on the crest and under it (tested). Where the polygon is eroded
-   (0.5 m beside each wall under the bridge), feet on the ground or a step up found the deck 2.0 m over them: 361 of
-   2,301 samples, with the 2 m layer tolerance. With `layerOf` (1.39 m on the test ground): none. On the slopes the
+   (0.5 m beside each wall under the bridge), feet found the deck 2.0 m over them, with the 2 m layer tolerance: 361 of
+   2,301 samples (the narrow group, feet at the ground, every 0.05 m under the bridge: x 16.05–18.95 by z 7.05–8.95);
+   1,083 of 6,903 with feet also 0.3 and 0.6 m up. With `layerOf` (1.39 m on the test ground): none. On the slopes the
    worst floor read is 0.668 m (a polygon reads its floor from its vertices, F78): own level, half the least gap away
    at most (tested), but a slope directly under a deck 2.0 m up could still swap (F234).
 
@@ -546,7 +547,10 @@ test or gate.
    fails, F78), an asymmetric tolerance for every map (moves the navmesh replays). Criterion: no feet under the deck
    reach it; the range and range-slice keep 2 m. Covered by the F204 test.
 8. **The judges' corridor** (item 7). Alternative: a larger detour allowance (would hide real round routes). Criterion:
-   the tunnel reads narrow through and Large and Extra Large round; the overhang's reading unchanged.
+   the tunnel reads narrow through and Large and Extra Large round; the overhang's reading unchanged. Covered by the
+   size-passage and route tests of `tests/shapestack.test.ts`, which pin the same navmesh facts the corridor reads (the
+   narrow group's floor polygons through the tunnel and under the arch, none of Large or Extra Large in the tunnel or
+   under the bridge); the judges themselves are a report.
 
 ## 4. Collision fidelity: the fit measure
 
