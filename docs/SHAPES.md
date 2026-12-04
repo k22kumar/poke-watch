@@ -508,9 +508,9 @@ Where the build differs from, or settles, the design and the brief:
    (F239).
 8. **F204 found a swap, off the navmesh.** On every point where the narrow group has its own polygon, `locate` keeps
    the agent on its level, on the bridge, under it, on the crest and under it (tested). Where the polygon is eroded
-   (0.5 m beside each wall under the bridge), feet on the ground or a step up found the deck 2.0 m over them: 389 of
+   (0.5 m beside each wall under the bridge), feet on the ground or a step up found the deck 2.0 m over them: 361 of
    2,301 samples, with the 2 m layer tolerance. With `layerOf` (1.39 m on the test ground): none. On the slopes the
-   worst floor read is 0.735 m (a polygon reads its floor from its vertices, F78): own level, half the least gap away
+   worst floor read is 0.668 m (a polygon reads its floor from its vertices, F78): own level, half the least gap away
    at most (tested), but a slope directly under a deck 2.0 m up could still swap (F234).
 
 **Decided without asking in SH3 (D10).** Each can be undone without moving a recorded decision, a contract other
@@ -537,7 +537,11 @@ test or gate.
    contain), or edit the rule (an owner rule). The stamp hashes what the gates check (the stations' ids, spaces, plan
    points, objects, reach, refuse, needs, waits), so it changes exactly when the map's requirements change. Criterion:
    every golden record's stamp equals the map's (the range's two stamps recorded with unchanged fingerprints, which the
-   rule calls no map change). Covered by the two stamp tests of `tests/worldhash.test.ts`.
+   rule calls no map change). Covered by the two stamp tests of `tests/worldhash.test.ts`. *Not a D10 choice after all
+   (review round 1: it redefines the stamp that WORLDGEN3D Q19(d) defined for generated maps, to meet the owner's CI
+   rule), so it was asked: the owner's answer (2026-12-04): "Keep the spot record (Recommended)". A planned edit that
+   changes which spots must be reached or refused counts as justified; moving walls with no spot changed still needs a
+   version bump.*
 7. **`layerOf` from the model's spaces** (owner's answer to F204 above: keep). Alternatives: the detail mesh (the wasm
    fails, F78), an asymmetric tolerance for every map (moves the navmesh replays). Criterion: no feet under the deck
    reach it; the range and range-slice keep 2 m. Covered by the F204 test.
@@ -888,9 +892,9 @@ walk judges):
 | on the bridge's top, on the crest | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % |
 | open field (reference) | 100 % | 100 % | 100 % | 100 % | 96 % | 100 % |
 
-(The share of poses where the follow distance fits.) The tunnel and the underside of the bridge let the follow
-distance fit only along their length (25 %: 2 of 8 headings): the camera pulls in on every turn there, as G0b's 2.6 m
-tunnel did. Walking in and out (Tynamo, Charmander, Croconaw, Tauros, Hariyama; the rig at the page's frame): the lens
+(The share of poses where the follow distance fits.) In the tunnel the follow distance fits only along its length
+for Tiny to Medium (25 %: 2 of 8 headings), and under the bridge 25 % for Medium, 35 % for Small and 85 % for Tiny:
+the camera pulls in on most turns there, as G0b's 2.6 m tunnel did. Walking in and out (Tynamo, Charmander, Croconaw, Tauros, Hariyama; the rig at the page's frame): the lens
 never behind or inside a solid (0 frames), the player's own Pokémon never faded over half (0 frames), the lens never
 under 0.5 m from the eye (least 1.21 m, Tynamo in the tunnel); one frame of a lens move over 0.5 m (0.69 m, Croconaw at
 the tunnel's mouth: the pull-in in one step). Frames looked at (`node tools/range3d.mjs <build>/index.html <out> pose
