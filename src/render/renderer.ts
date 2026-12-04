@@ -1232,7 +1232,8 @@ export class Renderer {
       const x = E.px[i] + (E.x[i] - E.px[i]) * alpha, z = E.pz[i] + (E.z[i] - E.pz[i]) * alpha;
       const dx = x - this.eye[0], dz = z - this.eye[2];
       if (dx * dx + dz * dz > 90 * 90) continue;
-      ref = W.over ? E.y[i] - E.hover[i] : undefined;
+      // its shadow on the ground under its feet on every map (SH2-R: a mesh world's sky-down read is the roof above it)
+      ref = E.y[i] - E.hover[i];
       const seen = this.vis ? this.vis.body(i) : 1;
       if (seen <= 0) continue;
       put(D, x, z, E.radius[i] * 1.25, [0, 0, 0], seen, 0);
@@ -1245,13 +1246,14 @@ export class Renderer {
         if (!B.alive[b]) continue;
         const T = BODY_TEMPLATES[BODY_KINDS[B.kind[b]]];
         const x = B.px[b] + (B.x[b] - B.px[b]) * alpha, z = B.pz[b] + (B.z[b] - B.pz[b]) * alpha;
-        ref = W.over ? B.y[b] : undefined;
+        ref = B.y[b];
         put(D, x, z, T.radius * 1.1, [0, 0, 0], 1, 0);
         // thrown at you: a red ring under it; yours: a white one
         if (tile && !hideO && B.team[b] !== 0 && Math.hypot(B.vx[b], B.vz[b]) > 4) put(D, x, z, T.radius * 1.45, B.team[b] === 2 ? [1, 0.3, 0.25] : [1, 1, 1], 0.75, 1, 0.14, 0, 0);
       } }
+    // the rest (the tile path's own marks, the zones, the rings) keep the deck rule: the owner's feet where there are decks
     ref = W.over ? py : undefined;
-    if (hideO) { const pArt0 = this.sheets.get(ctx.player.species.id)?.art; put(D, px, pz, [0.42, 0.55, 0.8][pArt0?.shadowSize ?? 1] ?? 0.55, [0, 0, 0], 1, 0, 0, 0, 0, W.height(px, pz, ref)); return; }
+    if (hideO) { const pArt0 = this.sheets.get(ctx.player.species.id)?.art; put(D, px, pz, [0.42, 0.55, 0.8][pArt0?.shadowSize ?? 1] ?? 0.55, [0, 0, 0], 1, 0, 0, 0, 0, W.height(px, pz, py)); return; }
     // objectives (blueprint section 9): the Hold pad fills as it charges, the goal and the egg pulse, the
     // Hunt target wears a red ring and its Mender a green one
     { const O = ctx.objective, E = ctx.enemies, R = ctx.rules.objectives;
@@ -1264,7 +1266,7 @@ export class Renderer {
       if (tile) for (let i = 0; i < E.hi; i++) if (E.alive[i] && E.roles[i] & ROLE.raider) put(D, E.x[i], E.z[i], E.radius[i] * 1.5, [1, 0.6, 0.15], 0.85, 1, 0.14);
     }
     const pArt = this.sheets.get(ctx.player.species.id)?.art;
-    put(D, px, pz, [0.42, 0.55, 0.8][pArt?.shadowSize ?? 1] ?? 0.55, [0, 0, 0], 1, 0, 0, 0, 0, W.height(px, pz, ref));
+    put(D, px, pz, [0.42, 0.55, 0.8][pArt?.shadowSize ?? 1] ?? 0.55, [0, 0, 0], 1, 0, 0, 0, 0, W.height(px, pz, py));
     { const m = ctx.player.m; if (tile && m && m.coat) put(T, px, pz, 0.8, COAT_RING[m.coat], 0.9, 1, 0.16, 0, 0, W.height(px, pz, ref)); }
     // the active Pokémon's marker (art direction: own = cyan-white, never used by hostile signals): a ring at its
     // feet and a pip toward its facing, so it can be found in a swarm at a glance

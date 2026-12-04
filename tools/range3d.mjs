@@ -7,7 +7,9 @@
 //   shape     the shape sheet's frames: one pose per variant of the shape block (dev parameters chamfer, irr, strokes)
 //   concept   the concept sheet's frames (task G1c, docs/looksheet/2026-12-02-concept): four variants over six poses with
 //             Charmander, d-concept also with Tynamo and Hariyama, and each named variable with and without
-//   pose      one frame from anywhere: --at x,z --look x,z [--species id] [--name file], with --query's parameters
+//   ground    SH2-R's check: the blob shadows of the player and an enemy under the test ground's overhang lie on the
+//             floor (ovals kept by alblob=keep); exits 1 on a miss. Use with --map shapeground
+//   pose      one frame from anywhere: --at x,z --look x,z [--species id] [--name file] [--ref m], with --query's parameters
 //   actorlight  the actor-light sheet's frames (task EA2a, docs/looksheet/2026-12-03-actorlight): every preset of
 //             src/rules/actorlight.ts (and no parameter) × four species × its poses, each as <preset>-<pose>-<species>
 //             .png (measured) and .jpg (viewed), plus mask-<pose>-<species>.png (the card flashed white, no parameter):
@@ -16,7 +18,7 @@
 //             before EA2a-P draws its unlit card there, the sheet's control)
 //   --map <id>: another map by name (`artbench`, EA2b's art bench; `shapeground`, SH2's shape test ground); any map but
 //             the range opens with the shape switch, shapes=1. --pitch <rad> pitches the pose's view (EA2b)
-// usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape|concept|pose|actorlight> [--backend webgpu|webgl] [--query 'k=v&…'] [--map id] [--headed] [filter]
+// usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape|concept|pose|ground|actorlight> [--backend webgpu|webgl] [--query 'k=v&…'] [--map id] [--headed] [filter]
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
@@ -31,6 +33,9 @@ const mapId = opt('--map', 'range');
 const mapQuery = mapId === 'range' ? 'mesh=range' : `mesh=${mapId}&shapes=1`;
 const alPresets = opt('--presets', 'none,cast,shade,world');
 const posePitch = Number(opt('--pitch', '0')), poseAt = opt('--at', ''), poseLook = opt('--look', ''), poseSpecies = opt('--species', 'charmander'), poseName = opt('--name', 'pose');
+// `--ref <m>` (SH2-R): the pose stands on the surface under this height (default 40: the top one); under an overhang or a
+// roof, a height under it (0.5) stands the Pokémon on the floor beneath
+const poseRef = Number(opt('--ref', '40'));
 const [file, out, what = 'probe', filter] = argv;
 mkdirSync(out, { recursive: true });
 
@@ -90,9 +95,9 @@ async function open(species, q) {
 }
 
 async function pose(p, s) {
-  await p.evaluate(({ at, look, pitch }) => {
+  await p.evaluate(({ at, look, pitch, ref }) => {
     const W = window.pokewatch, c = W.ctx, P = c.player;
-    const y = c.world.height(at[0], at[1], 40);
+    const y = c.world.height(at[0], at[1], ref ?? 40);
     P.x = P.px = at[0]; P.z = P.pz = at[1]; P.y = P.py = y; P.vx = P.vz = P.vy = 0;
     W.renderer.snapCamera(c);
     const want = Math.atan2(look[0] - at[0], look[1] - at[1]);
@@ -145,9 +150,46 @@ if (what === 'probe') {
     await p.close();
   }
 }
+else if (what === 'ground') {
+  // SH2-R: the blob shadows under the bodies read the ground from their feet. The shape test ground's overhang with the
+  // ovals kept everywhere (`alblob=keep`: the default light draws them only outside the shadow map's reach), the player
+  // and the dummy under the slab on the floor; every oval at a body must lie on the floor (+0.06 m), not on the slab's
+  // top. Prints one line per body and exits 1 on a miss (run it with --map shapeground)
+  const { p, logs } = await open(poseSpecies, 'alblob=keep');
+  await pose(p, { at: [-17.4, 0], look: [-21, 0], pitch: 0, ref: 0.5 });
+  const res = await p.evaluate(() => {
+    const W = window.pokewatch, c = W.ctx, E = c.enemies, P = c.player, w = c.world;
+    let e = -1, best = 1e9;
+    for (let i = 0; i < E.hi; i++) if (E.alive[i]) { const d = Math.hypot(E.x[i] + 17.9, E.z[i]); if (d < best) { best = d; e = i; } }
+    if (e >= 0) { E.x[e] = E.px[e] = -18.2; E.z[e] = E.pz[e] = 1.2; E.y[e] = w.height(-18.2, 1.2, 0.5) + E.hover[e]; E.vx[e] = E.vz[e] = 0; }
+    return e;
+  });
+  await p.evaluate('window.pokewatch.advance(1 / 60, { frames: 1 })');
+  await p.waitForTimeout(80);
+  const rowsG = await p.evaluate((e) => {
+    const W = window.pokewatch, c = W.ctx, E = c.enemies, P = c.player, w = c.world, f = W.renderer.frame3.decals;
+    const bodies = [{ who: 'player', x: P.x, z: P.z, feet: P.y }];
+    if (e >= 0) bodies.push({ who: 'enemy', x: E.x[e], z: E.z[e], feet: E.y[e] - E.hover[e] });
+    return bodies.map((b) => {
+      let y = null;
+      for (let i = 0; i < f.count; i++) { const s = i * 12; if (f.data[s + 8] === 0 && Math.abs(f.data[s] - b.x) < 0.05 && Math.abs(f.data[s + 2] - b.z) < 0.05) y = f.data[s + 1]; }
+      return { ...b, oval: y, floor: w.height(b.x, b.z, b.feet) + 0.06, sky: w.height(b.x, b.z) + 0.06 };
+    });
+  }, res);
+  let bad = 0;
+  for (const r of rowsG) {
+    const ok = r.oval !== null && Math.abs(r.oval - r.floor) < 0.02;
+    if (!ok) bad++;
+    console.log(`${ok ? 'ok  ' : 'MISS'} ${r.who}: oval ${r.oval === null ? 'none' : r.oval.toFixed(3)}, floor ${r.floor.toFixed(3)}, sky-down ${r.sky.toFixed(3)}`);
+  }
+  if (rowsG.length < 2) { bad++; console.log('MISS no enemy to check'); }
+  rows.push({ id: 'ground', rows: rowsG, logs });
+  await p.close();
+  if (bad) process.exitCode = 1;
+}
 else if (what === 'pose') {
   const { p, logs } = await open(poseSpecies, '');
-  await pose(p, { at: poseAt.split(',').map(Number), look: poseLook.split(',').map(Number), pitch: posePitch });
+  await pose(p, { at: poseAt.split(',').map(Number), look: poseLook.split(',').map(Number), pitch: posePitch, ref: poseRef });
   await p.waitForTimeout(450);
   await p.screenshot({ path: `${out}/${poseName}.jpg`, type: 'jpeg', quality: 82 });
   const fade = await p.evaluate(() => { const b = window.pokewatch.renderer.subjectBox?.(); return b ? { dissolve: b.dissolve, depth: b.depth } : null; });
