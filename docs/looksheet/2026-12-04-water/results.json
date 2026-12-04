@@ -1,5 +1,5 @@
 {
- "build": "/private/tmp/claude-501/-Users-kajanthkumar-Projects-vibecode-poke-watch/2bfba75d-550c-4dea-b288-ee8f3edff3bd/scratchpad/bfinal2/index.html",
+ "build": "/private/tmp/claude-501/-Users-kajanthkumar-Projects-vibecode-poke-watch/2bfba75d-550c-4dea-b288-ee8f3edff3bd/scratchpad/bfinal3/index.html",
  "holdout": true,
  "marks": {
   "1 the pool's colour (L* 52-72, a* <= -15, b* <= -10)": {
@@ -78,7 +78,7 @@
    },
    "the whole look": {
     "pose": "w-fall",
-    "moved": 0.071,
+    "moved": 0.0709,
     "min": 0.05,
     "pass": true
    }

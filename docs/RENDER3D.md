@@ -1120,10 +1120,10 @@ frames, the concept's colours measured first.
   along the landing (an icosahedron split once, squashed and turned per puff), sized by the drop, swelling out of step
   (STYLE_NOTES §10). **The mist** (F152's first emitter): soft cards over a fall from 2 m up, turned to the camera,
   rising and fading over 4 s. The falls and the splash are 80 % self-lit: thin falling water glows in the concept.
-- **The frame cost** (mark 9, WebGL 2, 1920 × 1080, S2's crowd, uncapped, interleaved, with EA2c's vegetation): the
-  bench's GPU p95 3.18 ms with the water (budget 4.0); the water's own cost +0.065 ms at the median with the waterfall
-  filling the view (+8 draw calls, +5,160 triangles), +0.005 ms at the crowd's orbit, where the water is mostly out of
-  view.
+- **The frame cost** (mark 9, WebGL 2, 1920 × 1080, S2's crowd, uncapped, interleaved, on `main` f53ad69 with EA2c's
+  vegetation and GT's great tree): the bench's GPU p95 3.315 ms with the water at the crowd's orbit (budget 4.0); the
+  water's own cost +0.06 ms at the median with the waterfall filling the view (+8 draw calls, +5,160 triangles), within
+  noise at the orbit, where the water is mostly out of view.
 - **One clock**: the sim's time (`ctx.time`), so capture mode draws the same frame for the same tick (mark 7).
 - **The hook for water reactions (WR, D43 item 2).** The surface's whites are summed in one place, which takes an
   optional `SurfaceTerm` (the fragment's shore distance, depth, flow, speed, time and plan position in, a foam amount

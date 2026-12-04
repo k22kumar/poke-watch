@@ -67,6 +67,6 @@ Set the row to its end state on the branch.
   - Scope 2's stand-in volume is replaced by real water, stepped (D43 item 1). The bench gained a cliff, a head pool, two
     stream pools on ledges, a bowl bed for the pond and two stepping stones.
   - "Drawn from the volume form": the look reads the model's liquid volumes as bodies with outlines of any shape. Today
-    those are level boxes; the water step's volumes need the level-surface assumption lifted (F259).
+    those are level boxes; the water step's volumes need the level-surface assumption lifted (F260).
 - Open for the owner: the round's contact sheets (`sheet-a.jpg`, `sheet-b.jpg`), with the flow streaks under their mark
-  at the stream pose (F256).
+  at the stream pose (F257).

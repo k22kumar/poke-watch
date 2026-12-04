@@ -72,22 +72,26 @@ apply (each pose's own world points are listed in `tools/watersheet.ts`).
 ## Changes made after the marks were written
 
 Each is named so the order stays on record. None changed a mark's threshold or what it measures.
-- **The read points of marks 1, 2 and 4 moved off the Pokémon's card.** The first run read the pond's middle and its
+- **The read points of marks 1 and 2 moved off the Pokémon's card.** The first run read the pond's middle and its
   shallow west edge at `w-fall` through Charmander's card (L\* 70.1 with a\* +3.1: the card's orange), the trap F225
   names. The points are now the pond at (26, −0.25, 18) and its shallow south edge at (26, −0.25, 21.6), right of the
-  card. Mark 1 at `w-pool` reads the point it always read.
+  card. Mark 1 reads the moved middle point at both of its poses, `w-pool` and `w-fall` (as written it read (24, −0.25,
+  15) at both). Mark 4's point, the sheet at (31.9, 2.5, 18), did not move.
 - **`w-bank` moved and takes the medium Pokémon.** As written (Tynamo at (11, 17.5)) the low lens saw mostly grass, and
-  the bank's lip hides the shore from a small Pokémon's camera (F257). It stands at (14.5, 18), looking at (22, 14),
+  the bank's lip hides the shore from a small Pokémon's camera (F258). It stands at (14.5, 18), looking at (22, 14),
   pitched 18°, with Charmander.
 - **The bench changed during the round.** Two stepping stones in the pond (so the water has something to ring round),
   and, after EA2c merged, its trees and plants; the cliff now ends at z = 24 to keep EA2c's tree at (34, 26) clear.
-- **The held-out poses were rendered three times**, all on builds after tuning: once before the rebase onto EA2c, once
-  when the capture did not wait for EA2c's trees and plants to load, and the final time. No look value changed after the
-  first of them.
+  The new cliff (x 32 to 44, z 10 to 24, 5 m high) changes earlier bench sheets: EA2c's pose `e-edge` stands at (40, 14),
+  inside it (so on its top), and GT's `gt-far` sightline from (6, 10) to (81, 14) crosses it. A rerun of those sheets on
+  this bench does not reproduce their frames.
+- **The held-out poses were rendered four times**, all on builds after tuning: once before the rebase onto EA2c, once
+  when the capture did not wait for EA2c's trees and plants to load, once on 5a80a32, and the final time on f53ad69 (after
+  GT merged; review round 1). No look value changed after the first of them.
 
 ## Results (2026-12-04)
 
-Build: `feat/ea2e-water` on `main` 5a80a32 (EA2c merged), three 0.187, Apple M3 Max, Chrome's new headless mode on the
+Build: `feat/ea2e-water` on `main` f53ad69 (EA2c and GT merged), three 0.187, Apple M3 Max, Chrome's new headless mode on the
 real GPU, WebGPU, frames 1280 × 720 with the HUD. Every number is in `results.json`
 (`npx tsx tools/watersheet.ts <build>/index.html docs/looksheet/2026-12-04-water frames --holdout --ref <main build>`).
 
@@ -97,7 +101,7 @@ real GPU, WebGPU, frames 1280 × 720 with the HUD. Every number is in `results.j
 | 2. Depth reads | shallow 71.0 against middle 60.9: ΔL\* 10.1 (the concept: 11.1) | pass |
 | 3. Foam and rings | 1.93 % of the pixels (≥ 1.5 %) | pass |
 | 3. The bed's stones | 5.32 % (≥ 1.5 %) | pass |
-| 3. Flow streaks and white water | 0.78 % (≥ 1 %) | **fail** (F256) |
+| 3. Flow streaks and white water | 0.78 % (≥ 1 %) | **fail** (F257) |
 | 3. The splash | 1.30 % (≥ 1 %) | pass |
 | 3. The mist | 0.50 % (≥ 0.3 %) | pass |
 | 3. The whole look | 7.10 % (≥ 5 %) | pass |
@@ -105,11 +109,11 @@ real GPU, WebGPU, frames 1280 × 720 with the HUD. Every number is in `results.j
 | 5. The splash is white | 89.3 −1.7 −9.5 (the concept: 90.5–95.2) | pass |
 | 6. Readability | `tests/envwater.test.ts` | pass |
 | 7. Deterministic | `w-stream` twice: identical | pass |
-| 8. The range is unchanged | its spawn frame against `main`'s 5a80a32: identical (0 pixels move) | pass |
-| 9. The frame cost | bench p95 3.18 ms (highest run 3.33; ≤ 4.0); the water's cost +0.005 ms at the orbit, +0.065 ms at `w-fall` (≤ +0.35) | pass |
+| 8. The range is unchanged | its spawn frame against `main`'s f53ad69: identical (0 pixels move) | pass |
+| 9. The frame cost | bench p95 3.315 ms at the orbit (highest run 3.35; ≤ 4.0); the water's cost −0.015 ms at the orbit, +0.06 ms at `w-fall` (≤ +0.35) | pass |
 
 **Hold-outs.** `h-cliff`: the pond 65.7 −21.8 −18.6, the head pool 65.1 −21.1 −19.0 (both inside mark 1's band).
-`h-north`: both points read the ledge's rock face (59.0 +15.3 −5.0); the water is not in view (F255).
+`h-north`: both points read the ledge's rock face (59.0 +15.3 −5.0); the water is not in view (F256).
 
 **The sheets.** `sheet-a.jpg`: each pose with today's water, the look, and the concept picture. `sheet-b.jpg`: each
 effect taken away (mark 3). The frames are the `a-*.jpg` and `b-*.jpg` files.
@@ -120,9 +124,10 @@ dropped as warm-up, GPU time in ms:
 
 | Setup | p50 with the look | p50 today's water | Paired difference (median) | p95 with the look (highest run) |
 |---|---|---|---|---|
-| The crowd's orbit | 2.74 | 2.73 | +0.005 | 3.175 (3.21) |
-| The camera held at `w-fall` | 3.12 | 3.06 | +0.065 | 3.21 (3.33) |
+| The crowd's orbit | 2.795 | 2.81 | −0.015 | 3.315 (3.35) |
+| The camera held at `w-fall` | 3.17 | 3.12 | +0.06 | 3.27 (3.32) |
 
-At the orbit the draw calls are the same with and without the look (204): from the spawn the water is mostly out of
-view, so the orbit says little about the water. The held pose is its measure: +8 draw calls and +5,160 triangles (217
-calls, 361,567 triangles). Both include EA2c's vegetation.
+At the orbit the draw calls are the same with and without the look (220): from the spawn the water is mostly out of
+view, so the orbit says little about the water. The held pose is its measure: +8 draw calls and +5,160 triangles (236
+calls, 383,087 triangles in round 2). Both include EA2c's vegetation and GT's round-5 great tree. (A first measure on
+5a80a32, before GT merged, gave +0.065 ms at `w-fall` and a bench p95 of 3.175 ms; this table replaces it.)
