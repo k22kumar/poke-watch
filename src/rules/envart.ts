@@ -33,6 +33,9 @@ export interface FamilyRecord {
   states: boolean;
   /** the committed file (content/env/), copied to dist/art/env/ with its content hash by the build */
   file: string;
+  /** EA2c: does it cast into the sun's shadow map (default true)? Low plants do not: under the decoration limit their
+   *  shadows hardly show, and the shadow pass would draw them all again (the frame budget, the sheet's mark 1) */
+  castShadow?: boolean;
 }
 
 
@@ -41,18 +44,18 @@ export interface FamilyRecord {
  *  `placement` is where the bench puts it: `piece` (drawn over a gameplay piece's proxy, fitted within its tolerance),
  *  `low` (in reach, under the decoration limit), `beyond` (where no body reaches: beyond the play edge), `backdrop` */
 const VEG = 'tools/blender/ea2c_vegetation.py', B53 = 'Blender 5.3.0';
-const veg = (id: string, seeds: number[], budget: number, roles: string[], placement: string): FamilyRecord =>
-  ({ id, generator: 'blender', script: VEG, tool: B53, seeds, budget, roles, placement, states: false, file: `content/env/${id}.eam` });
+const veg = (id: string, seeds: number[], budget: number, roles: string[], placement: string, castShadow = true): FamilyRecord =>
+  ({ id, generator: 'blender', script: VEG, tool: B53, seeds, budget, roles, placement, states: false, file: `content/env/${id}.eam`, castShadow });
 export const VEG_FAMILIES: Record<string, FamilyRecord> = {
   'tree-broadleaf': veg('tree-broadleaf', [101, 102, 103, 104, 105, 106], 1500, ['bark', 'leaf'], 'piece: the tree archetype (trunk solid to 3.70 m, the canopy above reach); beyond'),
   'tree-berry': veg('tree-berry', [201, 202, 203], 1200, ['bark', 'leaf', 'berry'], 'beyond (its canopy is below reach)'),
   'bush-berry': veg('bush-berry', [301, 302, 303], 600, ['leaf', 'berry'], 'beyond'),
   'bush-broadleaf': veg('bush-broadleaf', [311, 312, 313], 600, ['leaf-low'], 'beyond'),
   bamboo: veg('bamboo', [401, 402, 403], 800, ['bamboo', 'bamboo-leaf'], 'beyond'),
-  tuft: veg('tuft', [501, 502, 503, 504], 60, ['grass'], 'low'),
-  'leaf-clump': veg('leaf-clump', [511, 512, 513, 514], 60, ['leaf-low'], 'low'),
-  fern: veg('fern', [521, 522, 523, 524], 60, ['leaf-low'], 'low (scaled under the limit); beyond at full size'),
-  daisy: veg('daisy', [531, 532, 533, 534], 60, ['stem', 'petal-white', 'petal-yellow'], 'low'),
+  tuft: veg('tuft', [501, 502, 503, 504], 60, ['grass'], 'low', false),
+  'leaf-clump': veg('leaf-clump', [511, 512, 513, 514], 60, ['leaf-low'], 'low', false),
+  fern: veg('fern', [521, 522, 523, 524], 60, ['leaf-low'], 'low (scaled under the limit); beyond at full size', false),
+  daisy: veg('daisy', [531, 532, 533, 534], 60, ['stem', 'petal-white', 'petal-yellow'], 'low', false),
   foxglove: veg('foxglove', [541, 542, 543, 544], 60, ['stem', 'leaf-low', 'petal-pink'], 'beyond'),
   reed: veg('reed', [551, 552, 553, 554], 60, ['reed'], 'beyond'),
   stump: veg('stump', [601, 602], 200, ['bark', 'endgrain'], 'piece: the stump archetype (0.80 × 0.80 × 0.45 m)'),
@@ -297,8 +300,8 @@ export const ENV_PLANTING: Record<string, Planting> = {
     keepClear: [[0, 12, 1.6], [0, -6, 1.2], [8, -2, 1.2], [-6, -12, 1.2], [-14, 2, 1.2], [-26, -14, 1.2]],
     rules: [
       // in reach: under the decoration limit, gathered where two things meet
-      { id: 'foot-clumps', family: 'leaf-clump', variants: 4, where: 'wall-foot', reach: [0.1, 0.9], spacing: 0.45, density: 0.55, height: [0.14, 0.23], ...LOW },
-      { id: 'foot-ferns', family: 'fern', variants: 4, where: 'wall-foot', reach: [0.15, 1.2], spacing: 0.7, density: 0.35, height: [0.16, 0.23], ...LOW },
+      { id: 'foot-clumps', family: 'leaf-clump', variants: 4, where: 'wall-foot', reach: [0.1, 1.0], spacing: 0.35, density: 0.85, height: [0.14, 0.23], ...LOW },
+      { id: 'foot-ferns', family: 'fern', variants: 4, where: 'wall-foot', reach: [0.15, 1.4], spacing: 0.5, density: 0.6, height: [0.16, 0.23], ...LOW },
       { id: 'foot-tufts', family: 'tuft', variants: 4, where: 'wall-foot', reach: [0.2, 1.6], spacing: 0.4, density: 0.35, height: [0.12, 0.22], ...LOW },
       { id: 'bank-tufts', family: 'tuft', variants: 4, where: 'bank', reach: [0.3, 1.8], spacing: 0.4, density: 0.45, height: [0.1, 0.2], ...LOW },
       { id: 'path-tufts', family: 'tuft', variants: 4, where: 'path-edge', reach: [0.25, 0.9], spacing: 0.45, density: 0.4, height: [0.1, 0.2], ...LOW },

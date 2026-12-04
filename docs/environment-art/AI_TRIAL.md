@@ -76,9 +76,12 @@ not used: the kit's assets are vertex-coloured from the palette (Q23.6 forbids t
 
 1. **The Blender version first.** The great tree's trunk and canopy by Blender script, to the kit's rules (the faceted
    trunk with its flare, leaf-cluster canopy, baked occlusion, the palette), within its triangle budget.
-2. **The input.** Two crops of the great tree from the concept pictures (02 and 09), each with its background removed
-   by a hand-drawn mask (the port needs a transparent background). The pictures show the tree in part, so the model
-   invents the hidden side; this is part of what the trial measures.
+2. **The input.** Two crops of the great tree from the concept pictures, each with its background removed by a
+   hand-drawn polygon mask (the port needs a transparent background): `tools/ea2c_aicrop.py`. *Changed 2026-12-03,
+   before any run:* picture 03 (the basin from above) replaces 09 as the main input, because it shows the trunk, the
+   buttresses and most of the crown, where 02 and 09 cut the tree at the frame's edge; 02 stays the second input. The
+   mask is rough at the crown's edge, where background trees touch it in 03. The model invents the hidden side; this is
+   part of what the trial measures.
 3. **The AI version.** TRELLIS.2 at 512, one run per crop, with two seeds each (four meshes). The best one is chosen by
    its silhouette against the crop before any cleanup, and the choice is recorded.
 4. **The same cleanup rules as the Blender version**, by a Blender script: decimate to the same triangle budget, re-facet

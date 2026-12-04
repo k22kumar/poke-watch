@@ -89,5 +89,11 @@ export const BENCH_POSES_R2 = [
   { id: 'h-pond-east', kind: 'holdout', concept: '04-pool-and-waterfall', at: [36, 4], look: [24, 14], pitch: 6, reads: 'held out: the pond\'s east and north banks' },
 ] as const;
 
+/** The trees-and-plants sheet's new poses (task EA2c; docs/looksheet/2026-12-03-plants), fixed before any frame */
+export const BENCH_POSES_EA2C = [
+  { id: 'c-tree', kind: 'close', concept: '05-central-clearing', at: [9, 12], look: [14, 4], pitch: -6, reads: 'open ground under a crown: its shade, the trunk\'s foot, the plants round it' },
+  { id: 'e-edge', kind: 'close', concept: '03-basin-from-above', at: [40, 14], look: [64, 14], pitch: -8, reads: 'beyond the play edge: the tall families and the great tree' },
+] as const;
+
 /** the species whose gameplay cameras the round-2 sheet uses: small, medium and large */
 export const BENCH_SPECIES = { small: 'tynamo', medium: 'charmander', large: 'hariyama' } as const;

@@ -268,7 +268,7 @@ export const createThreeView: CreateThreeView = async (host) => {
         }
         return m;
       };
-      buildProps(places, built.field, material).then((r) => {
+      buildProps(places, built.field, material, (family) => VEG_FAMILIES[family]?.castShadow !== false).then((r) => {
         if (serial !== worldSerial) return;
         for (const m of r.meshes) { scene.add(m); worldMeshes.push(m); }
         envProps = r.stats;

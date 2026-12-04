@@ -51,7 +51,7 @@ export interface PropStats { placed: number; triangles: number; draws: number; b
 /** the meshes of a map's props, one instanced mesh per (family, variant, part), standing on the top field (or at the
  *  placement's own height, `y`). `material(family, slot)` gives a part's world material: the bench marker's is the
  *  `cover` role's, a plant part's its colour slot's (EA2c). Returns the meshes and what they cost */
-export async function buildProps(places: readonly PropPlacement[], field: TopField, material: (family: string, slot: string) => NodeMaterial): Promise<{ meshes: Mesh[]; stats: PropStats }> {
+export async function buildProps(places: readonly PropPlacement[], field: TopField, material: (family: string, slot: string) => NodeMaterial, casts: (family: string) => boolean = () => true): Promise<{ meshes: Mesh[]; stats: PropStats }> {
   const meshes: Mesh[] = [], stats: PropStats = { placed: 0, triangles: 0, draws: 0, bytes: 0, families: 0 };
   const groups = new Map<string, PropPlacement[]>(), files = new Set<string>();
   for (const p of places) { const k = `${p.family}|${p.variant}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(p); }
@@ -69,7 +69,7 @@ export async function buildProps(places: readonly PropPlacement[], field: TopFie
         mesh.setMatrixAt(i, m.compose(t, q, s));
       });
       mesh.instanceMatrix.needsUpdate = true;
-      mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+      mesh.castShadow = casts(family); mesh.receiveShadow = true; mesh.frustumCulled = false;
       meshes.push(mesh);
       stats.triangles += (geo.index!.count / 3) * list.length; stats.draws++;
     }
