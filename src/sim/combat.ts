@@ -77,10 +77,13 @@ function enemyElements(ctx: SimContext, e: number) {
   return ctx.speciesIndex[ctx.enemies.species[e]].elements;
 }
 
+/** an enemy a hit can reach: alive, and past its spawn grace */
+export const hurtable = (ctx: SimContext, e: number) => ctx.enemies.alive[e] === 1 && !(ctx.enemies.spawnT[e] < 0.25);
+
 /** Applies a player-side hit to enemy e. Returns damage dealt. */
 export function damageEnemy(ctx: SimContext, e: number, base: number, spec: DamageSpec): number {
   const E = ctx.enemies;
-  if (!E.alive[e] || E.spawnT[e] < 0.25) return 0;
+  if (!hurtable(ctx, e)) return 0;
   const R = ctx.rules.damage;
   const P = ctx.player;
   const d = P.derived;

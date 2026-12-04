@@ -67,9 +67,9 @@ const repeat = Math.max(1, Number(process.argv[process.argv.indexOf('--repeat') 
 const aimed = process.argv.includes('--aim');
 // `--viewsight` turns rules.aim.viewSight on (CL: spatial shots launch from and are checked from the anatomical eye)
 const viewSight = process.argv.includes('--viewsight');
-// PC: `--collide mass|shove`: Pokémon collision on with that preset (the 3D stack only: pass both flags)
+// PC: `--collide mass|shove|real`: Pokémon collision on with that preset (the 3D stack only: pass both flags)
 const collide = process.argv.includes('--collide') ? process.argv[process.argv.indexOf('--collide') + 1] : null;
-if (collide !== null && collide !== 'mass' && collide !== 'shove') throw new Error(`--collide mass|shove, not ${collide}`);
+if (collide !== null && collide !== 'mass' && collide !== 'shove' && collide !== 'real') throw new Error(`--collide mass|shove|real, not ${collide}`);
 // PERF_RULES='<json>' (I1c): rule overrides merged into every run, for measuring a variant (e.g. no drop links:
 // '{"nav":{"drops":{"max":0}}}')
 const PERF_RULES = process.env.PERF_RULES ? JSON.parse(process.env.PERF_RULES) as Record<string, unknown> : {};

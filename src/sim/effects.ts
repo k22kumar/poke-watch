@@ -3,7 +3,7 @@ import { partnerHeight, partnerRadius } from '../rules/sizing';
 import { channelOf } from '../rules/stats';
 import { datan2, dcos, dhypot, dsin } from '../core/detmath';
 import { ELEMENTS } from '../rules/elements';
-import { AILMENTS, damageEnemy, damagePlayer, type DamageSpec } from './combat';
+import { AILMENTS, damageEnemy, damagePlayer, hurtable, type DamageSpec } from './combat';
 import { enemiesInRadius, hitScratch } from './moves';
 import { PK, ZK } from './pools';
 import { deflecting } from './player';
@@ -60,6 +60,8 @@ import { Contacts, MASK, SK, SK_WORLD, spatialQuery, sweep } from './spatial';
 import { combatFlags } from './aim';
 import { GROUND, worldOf } from './worldquery';
 import { RayHit } from '../world/sight';
+import { collisionOn } from './contacts';
+import { responseFor } from '../rules/collision';
 
 /** I1c (ROADMAP F65): the 3D stack's world stop for an enemy shot and a planar player shot. The segment it flew this
  *  tick against Rapier, in shots mode with every wall's column (no QF.tops) and foliage solid: the tile model's
@@ -92,6 +94,24 @@ function fill(ctx: SimContext, i: number, kx: number, kz: number, fromZone = fal
   ds.push = fromZone ? ctx.zones.pushP[i] : ctx.projectiles.pushP[i];
   ds.extra = fromZone ? ctx.zones.extra[i] : ctx.projectiles.extra[i];
   return ds;
+}
+
+/** Task PC-R (the owner's "One hit per Pokémon", 2026-12-03): the player's charge touches enemy `e` (Pokémon
+ *  collision). The charge's hit zone checks every 0.08 s, and a 24 m/s dash can reach a body between two checks and shove
+ *  it out of reach, so the touch strikes it now unless this charge struck it already. `knock` false drops the hit's own
+ *  fixed knockback (variant C, the owner: "Weight push replaces it"). False when it did not strike */
+export function dashContactHit(ctx: SimContext, e: number, knock: boolean): boolean {
+  const Z = ctx.zones, P = ctx.player, E = ctx.enemies;
+  if (E.dashHit[e] === P.dashSerial || !hurtable(ctx, e)) return false;
+  for (let i = 0; i < Z.hi; i++) {
+    if (!Z.alive[i] || Z.kind[i] !== ZK.dashHit || !Z.attach[i]) continue;
+    E.dashHit[e] = P.dashSerial;
+    const spec = fill(ctx, i, E.x[e] - P.x, E.z[e] - P.z, true);
+    if (!knock) spec.knock = 0;
+    damageEnemy(ctx, e, Z.dmg[i], spec);
+    return true;
+  }
+  return false;
 }
 
 /** Phase 8b: where a shot ends (it hits, stops or runs out): Kindle puts Heat on the ground there */
@@ -332,6 +352,9 @@ export const zoneSystem = {
     const E = ctx.enemies;
     const P = ctx.player;
     const W = worldOf(ctx);
+    // Pokémon collision (task PC-R): a charge strikes each Pokémon once; the dash response (the running move's own entry
+    // first, as the touch reads it in sim/contacts.ts) says whether its hit keeps its own knockback
+    const CA = collisionOn(ctx), hitKnock = !CA || responseFor(ctx.rules.collision, 'dash', P.reflexDash ? undefined : P.dashMove).hitKnock;
     for (let i = 0; i < Z.hi; i++) {
       if (!Z.alive[i]) continue;
       if (Z.attach[i]) { Z.x[i] = P.x; Z.z[i] = P.z; }
@@ -389,7 +412,14 @@ export const zoneSystem = {
         if (kind === ZK.root) E.root[e] = Math.max(E.root[e], 0.3);
         if (!doTick) continue;
         if (kind === ZK.dashHit) {
-          damageEnemy(ctx, e, Z.dmg[i], fill(ctx, i, E.x[e] - P.x, E.z[e] - P.z, true));
+          // Pokémon collision (task PC-R): one hit per Pokémon per charge, and the hit's own knockback per the response
+          if (CA) {
+            if (E.dashHit[e] === P.dashSerial || !hurtable(ctx, e)) continue;
+            E.dashHit[e] = P.dashSerial;
+            const spec = fill(ctx, i, E.x[e] - P.x, E.z[e] - P.z, true);
+            if (!hitKnock) spec.knock = 0;
+            damageEnemy(ctx, e, Z.dmg[i], spec);
+          } else damageEnemy(ctx, e, Z.dmg[i], fill(ctx, i, E.x[e] - P.x, E.z[e] - P.z, true));
         } else {
           damageEnemy(ctx, e, Z.dmg[i], fill(ctx, i, E.x[e] - Z.x[i], E.z[e] - Z.z[i], true));
         }

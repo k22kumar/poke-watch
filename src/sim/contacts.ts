@@ -11,15 +11,20 @@
 // is knockback on the other body (its kx, kz), which its own move then carries through walls and the navmesh as any knock;
 // a shoved body that meets another blocks there (the knock context), so nothing chains through a crowd (the owner,
 // 2026-12-03: "Shove front one, stop").
+//
+// Task PC-R (D34): a 'conserve' response (variant C) also bounces the mover back off a much heavier body ("Bounce back").
+// The bounce is knockback on the mover along the contact normal, through the same path as a shove: its own move carries it
+// through walls and the navmesh, and a bouncing body that meets another blocks there (the knock context).
 import { dhypot } from '../core/detmath';
 import { partnerHeight, partnerRadius } from '../rules/sizing';
 import { applyParam } from '../rules/balance';
-import { baseMass, exceptionFor, responseFor, shoveSpeed, type CollisionResponse, type ContactContext, type ContactFacts } from '../rules/collision';
+import { baseMass, exceptionFor, reboundSpeed, responseFor, shoveSpeed, type CollisionResponse, type ContactContext, type ContactFacts } from '../rules/collision';
 import { is3D } from '../rules/defaults';
 import type { SimContext } from './types';
 import { THROWING } from './actions';
 import { moveBodyBy } from './locomotion';
 import { worldOf } from './worldquery';
+import { dashContactHit } from './effects';
 
 /** the player's actor id in a contact (enemies are their pool index) */
 export const PLAYER = -1;
@@ -37,8 +42,8 @@ export interface Contact {
 
 
 /** counts for the probe tests and tools: what the response did since the run started */
-export interface ContactStats { contacts: number; blocks: number; shoves: number; stops: number; passes: number; softs: number }
-export const newContactStats = (): ContactStats => ({ contacts: 0, blocks: 0, shoves: 0, stops: 0, passes: 0, softs: 0 });
+export interface ContactStats { contacts: number; blocks: number; shoves: number; stops: number; passes: number; softs: number; bounces: number }
+export const newContactStats = (): ContactStats => ({ contacts: 0, blocks: 0, shoves: 0, stops: 0, passes: 0, softs: 0, bounces: 0 });
 
 /** on for this run: the flag and the 3D stack */
 export const collisionOn = (ctx: SimContext) => ctx.rules.collision.actors && is3D(ctx.rules) && ctx.nav !== null && ctx.nav.full;
@@ -229,8 +234,11 @@ export function collidePlayer(ctx: SimContext, px: number, py: number, pz: numbe
     : dhypot(P.kx, P.kz) > C.knockMin ? 'knock' : P.guardT >= 0 || P.carrying ? 'other' : 'move';
   const resp = settle(ctx, PLAYER, px, pz, P.x, P.z, Math.min(py, P.y), height + Math.abs(P.y - py), partnerRadius(P.species, ctx.rules), context, 0, scripted && !P.reflexDash ? P.dashMove : undefined);
   if (!resp) return;
-  report(ctx, PLAYER, FIRST, context, resp, (P.vx + P.kx) * -FIRST.nx + (P.vz + P.kz) * -FIRST.nz, scripted ? P.dashKnock : 0);
+  const back = report(ctx, PLAYER, FIRST, context, resp, (P.vx + P.kx) * -FIRST.nx + (P.vz + P.kz) * -FIRST.nz, scripted ? P.dashKnock : 0);
   if (resp.stop && scripted) P.dashT = 0;
+  // the charge's touch strikes the Pokémon unless this charge struck it already (PC-R, the owner's "One hit per
+  // Pokémon"), with or without the hit's own knockback
+  if (context === 'dash' && FIRST.other !== PLAYER) dashContactHit(ctx, FIRST.other, resp.hitKnock);
   // the body back to its start, then the clipped move (and the tick's vertical travel) through the world's mover
   const dy = P.y - py, ex = END[0], ez = END[1];
   P.x = px; P.y = py; P.z = pz;
@@ -238,6 +246,8 @@ export function collidePlayer(ctx: SimContext, px: number, py: number, pz: numbe
   // the velocity into the others ends (its part along the side is kept)
   killInto(P, FIRST.nx, FIRST.nz);
   if (SECOND.other !== -2) killInto(P, SECOND.nx, SECOND.nz);
+  // the bounce (PC-R): knockback away from the other body
+  if (back > 0) { P.kx += FIRST.nx * back; P.kz += FIRST.nz * back; }
 }
 
 /** remove a body's velocity and knockback into a contact (normal from the other toward the body) */
@@ -246,14 +256,18 @@ function killInto(b: { vx: number; vz: number; kx: number; kz: number }, nx: num
   const k = b.kx * nx + b.kz * nz; if (k < 0) { b.kx -= k * nx; b.kz -= k * nz; }
 }
 
-/** the shove a response gives and the event; counts */
-function report(ctx: SimContext, mover: number, c: Contact, context: ContactContext, resp: CollisionResponse, speedIn: number, force: number) {
+/** the shove a response gives and the event; counts. Returns the mover's bounce-back speed (m/s, 0: none; PC-R) */
+function report(ctx: SimContext, mover: number, c: Contact, context: ContactContext, resp: CollisionResponse, speedIn: number, force: number): number {
   const S = ctx.contactStats;
-  const v = c.overlapping ? 0 : shoveSpeed(resp, massOf(ctx, mover), massOf(ctx, c.other), resistanceOf(ctx, c.other), Math.max(0, speedIn), force);
+  const mm = massOf(ctx, mover), om = massOf(ctx, c.other), vin = Math.max(0, speedIn);
+  const v = c.overlapping ? 0 : shoveSpeed(resp, mm, om, resistanceOf(ctx, c.other), vin, force);
   if (v > 0) { shove(ctx, c.other, c.nx, c.nz, v); S.shoves++; } else S.blocks++;
   if (resp.stop) S.stops++;
+  const back = c.overlapping ? 0 : reboundSpeed(resp, mm, om, vin);
+  if (back > 0) S.bounces++;
   const x = mover === PLAYER ? ctx.player.x : ctx.enemies.x[mover], z = mover === PLAYER ? ctx.player.z : ctx.enemies.z[mover];
   ctx.events.push({ t: 'contact', x, z, mover, other: c.other, context, shove: v });
+  return back;
 }
 
 const E_VEL = { vx: 0, vz: 0, kx: 0, kz: 0 };
@@ -271,7 +285,7 @@ export function collideEnemy(ctx: SimContext, i: number, ox: number, oz: number,
   // the queue exception's clock: it runs while the move meets its own side (blocked by them, or let through by an
   // exception), so a queue that went soft stays soft while it is still pressed against them; it resets when free
   if (!resp) { E.blockT[i] = D_TEAM ? E.blockT[i] + dt : 0; return; }
-  report(ctx, i, FIRST, context, resp, (E.vx[i] + E.kx[i]) * -FIRST.nx + (E.vz[i] + E.kz[i]) * -FIRST.nz, 0);
+  const back = report(ctx, i, FIRST, context, resp, (E.vx[i] + E.kx[i]) * -FIRST.nx + (E.vz[i] + E.kz[i]) * -FIRST.nz, 0);
   if (resp.stop && charging) { E.state[i] = 0; E.attackCd[i] = ctx.rules.enemy.chargeCooldown; }
   // held up by its own side (the queue exception's clock)
   E.blockT[i] = FIRST.other !== PLAYER || D_TEAM ? E.blockT[i] + dt : 0;
@@ -279,5 +293,7 @@ export function collideEnemy(ctx: SimContext, i: number, ox: number, oz: number,
   E_VEL.vx = E.vx[i]; E_VEL.vz = E.vz[i]; E_VEL.kx = E.kx[i]; E_VEL.kz = E.kz[i];
   killInto(E_VEL, FIRST.nx, FIRST.nz);
   if (SECOND.other !== -2) killInto(E_VEL, SECOND.nx, SECOND.nz);
+  // the bounce (PC-R): knockback away from the other body
+  if (back > 0) { E_VEL.kx += FIRST.nx * back; E_VEL.kz += FIRST.nz * back; }
   E.vx[i] = E_VEL.vx; E.vz[i] = E_VEL.vz; E.kx[i] = E_VEL.kx; E.kz[i] = E_VEL.kz;
 }

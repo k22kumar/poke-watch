@@ -13,6 +13,7 @@ import { enemyHeight, enemyRadius, footprintOf, navWide, partnerFootprint, partn
 import { DIAG_R } from '../world/navblocks';
 import { clearLanding, flushShoves, newShoves, pushFootprint } from './locomotion';
 import { collideEnemy, collisionOn } from './contacts';
+import { responseFor } from '../rules/collision';
 
 const CEND: [number, number] = [0, 0];
 import { damageEnemy, damagePlayer, enemyAttackMult, killEnemy, playerAbility } from './combat';
@@ -439,7 +440,9 @@ export const enemySystem = {
         if (E.contactCd[i] <= 0 && !frozen && E.dmg[i] > 0) {
           E.contactCd[i] = R.contactCooldown;
           const charging = sp.behaviour === 'charger' && E.state[i] === 2;
-          const res = damagePlayer(ctx, E.dmg[i] * (charging ? 1.5 : 1) * enemyAttackMult(ctx, i), E.x[i], E.z[i], 1, weightClass(sp), sp.elements[0], { kind: 'creature', name: sp.name }, channelOf(sp));
+          // a charge's hit under Pokémon collision keeps its fixed knockback unless the dash response drops it (PC-R)
+          const knockMult = charging && CA && !responseFor(ctx.rules.collision, 'dash').hitKnock ? 0 : 1;
+          const res = damagePlayer(ctx, E.dmg[i] * (charging ? 1.5 : 1) * enemyAttackMult(ctx, i), E.x[i], E.z[i], knockMult, weightClass(sp), sp.elements[0], { kind: 'creature', name: sp.name }, channelOf(sp));
           // your Pokémon's Static or Effect Spore: 30% to stun whatever touched it
           if (res === 'hit' && (playerAbility(ctx) === AB_STATIC || playerAbility(ctx) === AB_SPORE) && ctx.rng.combat.next() < 0.3) {
             E.stun[i] = Math.max(E.stun[i], 1.2);

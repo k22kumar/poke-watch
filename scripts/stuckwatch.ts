@@ -55,11 +55,11 @@ const navAt = process.argv.indexOf('--nav');
 const NAV_ENGINE = navAt > 1 ? process.argv.splice(navAt, 2)[1] : 'flow';
 if (NAV_ENGINE !== 'flow' && NAV_ENGINE !== 'navmesh') throw new Error(`--nav flow|navmesh, not ${NAV_ENGINE}`);
 if (NAV_ENGINE === 'navmesh') await initNavNode();
-// PC: `--collide mass|shove` (anywhere on the command line) watches runs with Pokémon collision on (rules.collision.actors,
+// PC: `--collide mass|shove|real` (anywhere on the command line) watches runs with Pokémon collision on (rules.collision.actors,
 // that preset; it works on the 3D stack only, so pass both flags with it)
 const colAt = process.argv.indexOf('--collide');
 const COLLIDE = colAt > 1 ? process.argv.splice(colAt, 2)[1] : null;
-if (COLLIDE !== null && COLLIDE !== 'mass' && COLLIDE !== 'shove') throw new Error(`--collide mass|shove, not ${COLLIDE}`);
+if (COLLIDE !== null && COLLIDE !== 'mass' && COLLIDE !== 'shove' && COLLIDE !== 'real') throw new Error(`--collide mass|shove|real, not ${COLLIDE}`);
 /** I1b: the escape probe's move on physics (the controller writes nothing the sim reads) */
 const BM: BodyMove = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, r: 0, h: 0, stepUp: 0, supported: true, onGround: false, ceiling: false, stepped: false };
 /** World.shore's room: a walkable pocket smaller than this (in tiles) is a trap */
