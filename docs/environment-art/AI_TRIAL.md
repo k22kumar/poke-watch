@@ -11,6 +11,14 @@ Asked whether to download the AI model maker and try it on the great tree (about
 owner makes): **"Yes, try it"**. The downloads wait for the owner's Hugging Face account and their acceptance of the
 DINOv3 licence on the website (section 3).
 
+## Status (2026-12-03, later): parked
+
+The owner's DINOv3 access request is pending at Meta, and the owner does not want to give real personal details to the
+form. The trial is parked, not cancelled. The great tree's method stays the Blender script (section 4, step 1). Already
+done and kept: the port is built and the TRELLIS.2 weights (about 15 GB) are downloaded in
+`/Users/kajanthkumar/Projects/vibecode/ea2c-ai-trial`; the crops are made. Missing: DINOv3 (1.2 GB). If Meta approves the
+request, the trial resumes at section 4 step 3. The other candidates stay out for the reasons in section 2.
+
 ## 1. What the trial answers
 
 Can an AI image-to-3D model give the great tree (trunk and canopy) a better base than the Blender script, once both are
