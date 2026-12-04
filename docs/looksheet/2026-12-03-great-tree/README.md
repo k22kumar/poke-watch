@@ -111,7 +111,9 @@ the first discarded as warm-up, medians with bootstrap intervals. Even with the 
 of a setup agree within about ±0.05 ms.
 
 How the files were made and read:
-- `perf/runs.sh` holds the exact loops that wrote the three files (`capped`, `uncapped`, `r4r5`).
+- `perf/runs.sh` holds the loops as run: the same setups, the same order, the same rounds (`capped`, `uncapped`,
+  `r4r5`). Each file's line carried a few more fields than the script's line: `capped` load, p99 and frameP95;
+  `uncapped` p25, p75, frames and frameP50 (and no tris); `r4r5` load. The analysis reads only round, cfg, p50 and p95.
 - `perf/perfstats.py` reads any of them; its header gives the commands that print this section's numbers.
 - The builds: round 4 is `3d662b2` with this round's `envskip` and `gpuHist` instrumentation; round 5 is `b1f460d`.
 
@@ -123,11 +125,15 @@ How the files were made and read:
 | The great tree's group (tree, knoll, rocks) | 0.135 ms | 0.125 to 0.17 |
 | All the vegetation, against none | 1.85 ms | 1.65 to 1.87 |
 | Of it, the shadow pass | 1.54 ms | 1.54 to 1.56 |
-| The frame's GPU p95 with everything | 3.29 ms (max 3.39) | budget 4.0 |
+| The frame's GPU p95 with everything, round 5 | median 3.29 ms, maximum 3.39 (6 runs) | budget 4.0 |
+| The same, round 4 (`uncapped-attribution-r4.jsonl`) | median 3.20 ms, maximum 4.19; 2 of 9 runs over 4.0 (4.14, 4.19) | budget 4.0 |
 
 So:
-- The great tree costs little.
-- The frame budget holds with margin.
+- The great tree costs little: 0.135 ms, and round 5 adds 0.02 ms over round 4.
+- The frame budget holds at the median, but its margin at the tail is not established. The frame's p95 is inside 4.0 ms
+  in every round 5 run (6 of 6) and in 13 of 15 runs with everything on across both uncapped files. The two over (4.14
+  and 4.19 ms) were round 4's runs in rounds 2 and 3 of the attribution file, on a machine at load average 4–6. Their
+  medians (2.61, 2.84 ms) are ordinary, so a few slow frames, not a slower frame, made the tail. Their cause is not shown.
 - The vegetation's cost is mostly its shadows: the tall families beyond the edge cast into the shadow map (F254).
 - Measured at full clock, EA2c's +0.6 ms mark is not met (1.85 ms). The mark was set and checked with the capped
   instrument (F252).

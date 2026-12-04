@@ -1135,7 +1135,8 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   README, "Frame time: the investigation"). The capped GPU p50 is not a reliable instrument: the same setup measured
   twice differs by up to ±1 ms, because the GPU picks its clock each run. Uncapped and interleaved, the measures agree to
   about ±0.05 ms:
-  - the frame's p95 is 3.29 ms (budget 4.0, held);
+  - the frame's p95 is 3.29 ms at the median (budget 4.0); 2 of 15 runs with everything reached 4.14 and 4.19 ms under
+    load, so the tail's margin is not established;
   - the great tree's group costs 0.135 ms;
   - all the vegetation costs 1.85 ms, so EA2c's +0.6 ms vegetation mark is not met at full clock (F254).
   *(Reopened by D41: round 4's 0.58 ms median against the 0.6 limit, with one of three runs over, was not a robust
@@ -1161,7 +1162,9 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   The cost is the tall families beyond the play edge (trees, bamboo, bushes, logs) drawn into the shadow map. EA2c's mark
   (+0.6 ms, set and checked with the capped instrument) is not met when measured properly. Options to weigh: no shadow
   casting past the keep-out (their shadows fall on the band and the haze), a cheaper caster LOD, distance culling (F247),
-  a smaller shadow frustum. The frame's p95 (3.29 ms) is inside the 4.0 budget, so nothing is blocked.
+  a smaller shadow frustum. The frame's p95 is inside the 4.0 budget at the median (3.29 ms, round 5, 6 of 6 runs), but
+  its tail is not established: 2 of 9 uncapped round-4 runs reached 4.14 and 4.19 ms under load (the sheet's README).
+  Nothing is blocked today; a margin claim needs a quiet-machine run.
 
 ### Found in EA2a-P (2026-12-03)
 

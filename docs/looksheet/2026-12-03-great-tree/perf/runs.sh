@@ -1,6 +1,7 @@
 #!/bin/zsh
-# GT round 5's frame-time runs (docs/looksheet/2026-12-03-great-tree/README.md "Frame time: the investigation"): the exact
-# loops that wrote this folder's three files. Run from the repository root. Each run: tools/s2perf.mjs, the art bench,
+# GT round 5's frame-time runs (docs/looksheet/2026-12-03-great-tree/README.md "Frame time: the investigation"): the loops
+# as run for this folder's three files (setups, order, rounds). Each file's line held a few more fields than this one's
+# (the README lists them); perfstats.py reads only round, cfg, p50 and p95. Run from the repository root. Each run: tools/s2perf.mjs, the art bench,
 # WebGL 2, 1920 x 1080, S2's crowd, 8 s after 3 s warm-up; one JSON line per run.
 #   zsh runs.sh capped    <build r4>/index.html                       > capped-8rounds-r4.jsonl
 #   zsh runs.sh uncapped  <build r4, with gpuHist>/index.html         > uncapped-attribution-r4.jsonl
