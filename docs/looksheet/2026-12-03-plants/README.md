@@ -73,9 +73,9 @@ What the marks do not judge: whether it looks like the concept. That is the owne
 | 1 | The frame budget holds | **pass**: GPU p95 3.03, 3.05, 3.05 ms (budget 4.0); the vegetation's cost +0.50, +0.49, +0.63 ms at the median, the median of the three runs +0.50 (limit +0.6); one of the three runs is over. 330k triangles in the frame (shadow pass included) against 25k before; 201 draw calls against 59 (`perf.txt`; before the shadow change, `perf-before-shadow-change.txt`) |
 | 2 | The vegetation shows in play | **pass** at all 9 tuning poses (2.8 to 33 % of the frame) and both held-out poses (10.2 %, 10.9 %; need 1 %) |
 | 3 | Plants show at a wall's foot | **fails as written**: 4.84 % (need 5 %) |
-| 4 | Crowns shade open ground | **fails as written**: 9.7 % of the lower half darkens (need 3 %), but the shade is 0.527 of the open grass's L\* (band 0.55 to 0.75; the concept 0.63). The plants pass the first clause; the ratio is the concept light's (its fill 1.2, F226 bounds it): F244 |
-| 5 | The cards are brighter in sun | **fails as written**: +1.3 L\* at gain 1.1 (need 2). In sheet C gains 1.0, 1.1 and 1.3 look nearly alike: by the owner's rule, incomplete (F245) |
-| 6 | The colour influence is its own value | **fails as written**: influence 1 against 0, +5.5 b\* (need 3: passes); but the neutral clause compares the shipped frame (gain 1.1) with gain 1.0 and reads the gain's own shift (Δa\* 1.22, need under 1): the clause measures the gain, not a colour cast (F246) |
+| 4 | Crowns shade open ground | **fails as written**: 9.7 % of the lower half darkens (need 3 %), but the shade is 0.527 of the open grass's L\* (band 0.55 to 0.75; the concept 0.63). The plants pass the first clause; the ratio is the concept light's (its fill 1.2, F226 bounds it): F245 |
+| 5 | The cards are brighter in sun | **fails as written**: +1.3 L\* at gain 1.1 (need 2). In sheet C gains 1.0, 1.1 and 1.3 look nearly alike: by the owner's rule, incomplete (F246) |
+| 6 | The colour influence is its own value | **fails as written**: influence 1 against 0, +5.5 b\* (need 3: passes); but the neutral clause compares the shipped frame (gain 1.1) with gain 1.0 and reads the gain's own shift (Δa\* 1.22, need under 1): the clause measures the gain, not a colour cast (F247) |
 | 7 | Readability holds | **pass** (`tests/envplants.test.ts`) |
 | 8 | The rules hold | **pass** (`tests/envplants.test.ts`) |
 
@@ -83,11 +83,11 @@ What the marks do not judge: whether it looks like the concept. That is the owne
 - **Sheet A, the three cameras.** Trees with round faceted crowns and a tree line now stand round the meadow and the pond;
   their shade crosses the ground in the pond and meadow views. The Pokémon read clearly against the plants at every
   camera. At Tynamo's low camera the in-reach plants are barely visible: under 0.23 m they are tiny at that distance
-  (F243). The open meadow is still mostly one lime field, with sparse tufts and daisies (F229).
+  (F244). The open meadow is still mostly one lime field, with sparse tufts and daisies (F229).
 - **Sheet B, before and with.** The generator's blocky backdrop trees and plain tufts are gone; the crowns, bamboo and
   bushes of the band beyond the edge and the great tree replace them (`e-edge`, 33 % of the frame). Clumps and ferns line
   the terrace's foot (`c-wall-foot`), thin. The pond's banks hold almost no plants: the drop rule caps them near zero
-  within about a metre of the water (F242).
+  within about a metre of the water (F243).
 - **Sheet C, the Pokémon in the light.** The differences between the gains are hard to see at the gameplay camera; full
   colour (influence 1) warms the card a little. At `c-tree` the Pokémon stands in sun, so this sheet shows no card in a
   crown's shade.
