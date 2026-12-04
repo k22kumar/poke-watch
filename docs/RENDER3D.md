@@ -948,10 +948,10 @@ its marks written before any of its frames.
   GPU p95 3.03 to 3.05 ms (budget 4.0); the vegetation's cost +0.49 to +0.63 ms at the median (+0.64 to +0.79 before the
   four low families stopped casting shadows: `castShadow` in `VEG_FAMILIES`); 3,579 instances, 213k triangles drawn
   once, 330k with the shadow pass (25k without the vegetation), 201 draw calls (59). Placement and the field together
-  stay inside the load's 1.0 s. No distance culling yet (F247). *Corrected 2026-12-04 (D42): these were capped-frame
+  stay inside the load's 1.0 s. No distance culling yet (F248). *Corrected 2026-12-04 (D42): these were capped-frame
   runs; the capped GPU p50 swings by up to ±1 ms between runs of one setup, so the "+0.6 ms" mark was not shown met.
-  Measured uncapped (GT round 5), the vegetation costs 1.85 ms, 1.54 of it the shadow pass: the mark is not met (F252,
-  F254; task VS).*
+  Measured uncapped (GT round 5), the vegetation costs 1.85 ms, 1.54 of it the shadow pass: the mark is not met (F253,
+  F255; task VS).*
 
 **Decided without asking (D10):**
 - **The sun gain 1.1.** The camouflage lint passes in sun at every gain from 1.0 to 1.4 under the concept light; sprite
@@ -1049,7 +1049,7 @@ the trunk, three variation options). The sheet is docs/looksheet/2026-12-03-grea
   - **The numbers** (1920 × 1080, WebGL 2, S2's crowd):
     - round 5 against round 4: +0.02 ms (90 %: −0.03 to +0.05);
     - the great tree's group: 0.135 ms;
-    - all the vegetation: 1.85 ms, of it the shadow pass 1.54 ms (F254);
+    - all the vegetation: 1.85 ms, of it the shadow pass 1.54 ms (F255);
     - frame p95 3.29 ms at the median (budget 4.0); 2 of 21 runs with everything reached 4.14 and 4.19 ms under load,
       so the tail's margin is not established.
   - **Dev parameter `envskip=<family,…>`** leaves families out, for attributing cost.

@@ -22,8 +22,8 @@ frame-time margin must be investigated.
 | Cluster outline | geometry: a few broad lobes of random size, small random corner offsets; no scalloped hem | the "uniformly rounded or scalloped" read was the outline itself |
 | Leaf shapes | geometry: sprays of folded, pointed oval leaves (8 triangles) rooted on the shell by zone (tops, outer edges, undersides); rows along a rim overlap like shingles | a leaf's silhouette must show at the crown's outline; a texture or shader cannot change an outline, and the pipeline has no textures (EAM has no UVs) |
 | Leaf against mass | vertex colour: a slot of its own (`gt-leaves`, a touch lighter and yellower), darker at the base, lighter at the tip | free at draw time; it reads at the gameplay distance |
-| Fine surface detail (bumps, veins, bark scars) | deferred (F253) | decorative (D41: "defer fine decorative details") |
-| The cel shading, the ink, the crown's lime | rendering, deferred (F250, F253) | material and light, not the asset |
+| Fine surface detail (bumps, veins, bark scars) | deferred (F254) | decorative (D41: "defer fine decorative details") |
+| The cel shading, the ink, the crown's lime | rendering, deferred (F251, F254) | material and light, not the asset |
 
 ### The foliage system (reusable by every tree family)
 
@@ -137,15 +137,15 @@ So:
   in every round 5 run (6 of 6) and in 19 of 21 runs with everything on across both uncapped files (after warm-up). The two over (4.14
   and 4.19 ms) were round 4's runs in rounds 2 and 3 of the attribution file, on a machine at load average 4–6. Their
   medians (2.61, 2.84 ms) are ordinary, so a few slow frames, not a slower frame, made the tail. Their cause is not shown.
-- The vegetation's cost is mostly its shadows: the tall families beyond the edge cast into the shadow map (F254).
+- The vegetation's cost is mostly its shadows: the tall families beyond the edge cast into the shadow map (F255).
 - Measured at full clock, EA2c's +0.6 ms mark is not met (1.85 ms). The mark was set and checked with the capped
-  instrument (F252).
+  instrument (F253).
 
 ### Not done in round 5
 
-- Decorative detail (F253): leaf bumps, veins, bark scars, claw marks.
-- Rendering (F250, F253): the crown's lime, the banding on large facets, the ink on leaves.
-- The vegetation's shadow cost (F254).
+- Decorative detail (F254): leaf bumps, veins, bark scars, claw marks.
+- Rendering (F251, F254): the crown's lime, the banding on large facets, the ink on leaves.
+- The vegetation's shadow cost (F255).
 - The tree stays at its temporary test place (D40).
 
 ## Round 4: the crown (D39)
@@ -161,7 +161,7 @@ rebuild the crown as a hierarchy of crown volumes, foliage clusters and simplifi
 | Foliage generation | Round 3's crown was 5,651 triangles in 1,088 separate pieces: 1,060 loose pentagon leaf plates (3 triangles each) over 28 coarse cores. 1,086 pieces cut through another (`crown-diag-r3.json`). | **The cause.** |
 | Mesh construction, overlapping surfaces | Plates were placed on each mass's ellipsoid independently, so they cut through each other and through the cores. The noise shows the same in the plain-grey and wireframe renders as in colour (`diag-r3-colour-neutral-wire.jpg`). | Part of the cause. |
 | Normals | Each plate faced its own way, so neighbouring plates took different light. Not a winding fault: the plates faced out. | Amplifies the cause. |
-| Materials, lighting | The game's banded (cel) shading puts neighbouring plates in different bands; the crown draws darker than the reference's lime (F250). | Amplifies; not the cause. |
+| Materials, lighting | The game's banded (cel) shading puts neighbouring plates in different bands; the crown draws darker than the reference's lime (F251). | Amplifies; not the cause. |
 | Ink (the outline pass) | With `ink=0` the noise stays (`diag-ink-on-off-r3.jpg`, left on, right off). | Minor. |
 
 ### The fix: the crown generator, rebuilt
@@ -215,15 +215,15 @@ quieter than round 3's run (load average about 3).
   most +0.6 at the median; EA2c's own runs had one over too).
 - GPU p95: at most 3.29 ms (budget 4.0).
 - Round 4 against round 3: −0.03 ms at the median. Against round 1: +0.05 ms.
-- This closes F252. *(Withdrawn in round 5: these were capped-frame runs, an instrument that swings by up to ±1 ms; see
-  round 5's "Frame time: the investigation". F252 is answered there.)*
+- This closes F253. *(Withdrawn in round 5: these were capped-frame runs, an instrument that swings by up to ±1 ms; see
+  round 5's "Frame time: the investigation". F253 is answered there.)*
 
 ### Not done in round 4 (deferred, D39: "Defer purely decorative surface refinements")
 
-- **Surface detail:** leaf bumps on the clusters' tops, bark scars, claw marks, moss tufts (F253).
+- **Surface detail:** leaf bumps on the clusters' tops, bark scars, claw marks, moss tufts (F254).
 - **The material side:**
-  - The crown's colour against the reference's lime (F250).
-  - The banded shading's look on large facets, and the ink's width on foliage: rendering, not geometry (F253).
+  - The crown's colour against the reference's lime (F251).
+  - The banded shading's look on large facets, and the ink's width on foliage: rendering, not geometry (F254).
 
 ## Round 3
 
@@ -294,17 +294,17 @@ rounds of five runs: round 1 (`877d796`) without plants and with them, round 2, 
   - Round 3 measures a vegetation cost of 0.95, 0.77 and 1.01 ms (limit +0.6 ms) and a p95 of 3.70, 3.67 and 4.31 ms
     (budget 4.0).
   - Both limits fail for round 1 as well as round 3 in these runs. They cannot be judged from this machine state. A
-    re-measure on a quiet machine is owed (F252).
+    re-measure on a quiet machine is owed (F253).
 - `perf-r2-720p.txt`: round 2's 1280 × 720 runs.
 
 ### What it does not do
 
-- **The crown's shadow reaches into the bench (F251).** The concept sun stands east-south-east at 40°. The 22 m crown
+- **The crown's shadow reaches into the bench (F252).** The concept sun stands east-south-east at 40°. The 22 m crown
   18–32 m up throws its shade 18–29 m west-north-west: over the bench's north-east corner, about x 30–48, z 10–40. The
   sheet's `gt-edge` frames stand in it. The pond and the main lanes are clear.
-- **The band beyond the edge still stands over the haze (F249).** The knoll gives the tree ground. The rest of the band
+- **The band beyond the edge still stands over the haze (F250).** The knoll gives the tree ground. The rest of the band
   has none.
-- **The crown is still darker than the reference's lime (F250).** The brighter slot colour helps, but the foliage
+- **The crown is still darker than the reference's lime (F251).** The brighter slot colour helps, but the foliage
   role's ramp, the occlusion and the light dominate.
 - **No den, no hollow, no claw marks, no water.** The den and the solid roots are EA2d's. Water is EA2e's and EA2f's.
   Marks are decals.
