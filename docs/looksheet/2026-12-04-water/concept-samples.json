@@ -1,0 +1,28 @@
+{
+  "pictures": {
+    "04-pool-and-waterfall.jpg": {
+      "boxes": {
+        "water-shallow": [1060, 795, 6],
+        "water-mid": [880, 640, 10],
+        "water-deep": [700, 610, 8], "water-under-fall": [1400, 640, 8],
+        "bed-cell": [1080, 690, 8],
+        "bed-seam": [1010, 720, 4],
+        
+        "fall-sheet": [1520, 260, 8],
+        "fall-streak": [1490, 380, 4],
+        "splash": [1430, 485, 10],
+        "cascade": [565, 576, 4],
+        "grass-sun-3": [300, 640, 8],
+        "rock-sun": [800, 540, 8]
+      }
+    },
+    "09-den-dam-and-waterfall.jpg": {
+      "boxes": {
+        "water-pool": [1120, 470, 8],
+        "fall-sheet": [1265, 330, 8],
+        "splash": [1230, 440, 6],
+        "cascade": [1280, 590, 4]
+      }
+    }
+  }
+}

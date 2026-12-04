@@ -42,6 +42,9 @@ import { placeVegetation, pieceHash, type Placed } from '../world3d/envplace';
 import { buildProps, type PropStats } from './envassets';
 import { LENS_PASSES as LENS_ROLES } from '../../rules/lenspasses';
 import { EffectUniforms, atlasTexture, decalMaterial, decalQuads, fxMaterial, fxQuads, glowMaterial, glowQuads, ribbonMaterial, ribbonQuads, type Quads } from './effects';
+import { WaterUniforms, waterFieldTexture, waterMistMaterial, waterSheetMaterial, waterSplashMaterial, waterSurfaceMaterial } from './watermat';
+import { buildWater, type Geometry as WaterGeometry, type WaterBuild } from '../world3d/water';
+import { envWaterOf, type WaterLook } from '../../rules/envwater';
 
 type N = any; // TSL node chains are loosely typed in @types/three 0.187 (S2 F42)
 
@@ -84,6 +87,38 @@ export const createThreeView: CreateThreeView = async (host) => {
   CL.uShade.value = AL.shade; CL.uCast.value = AL.castStrength; CL.uMargin.value = ACTOR_LIGHT.selfMargin;
   // props dissolve between the lens and the Pokémon (I2b; the render-side endgrain is a cut trunk top)
   const LD = new LensDissolve(), LENS_PASSES = new Set<string>([...LENS_ROLES, 'endgrain']);
+  // EA2e: the look of water (rules/envwater.ts): its clock, and the current world's water counts for the report
+  const WU = new WaterUniforms();
+  let waterStats: WaterBuild['stats'] | null = null;
+  /** EA2e: draws the model's water with the look: a surface per body over its field, the falls' sheets, the splash and
+   *  the mist. Called by the world's load with the meshes and materials it disposes */
+  const addWater = (model: Parameters<typeof buildWater>[0], L: WaterLook, meshes: Mesh[], materials: NodeMaterial[], textures: DataTexture[]): WaterBuild['stats'] => {
+    const B = buildWater(model, L, () => performance.now());
+    const geo = (g: WaterGeometry) => {
+      const b = new BufferGeometry();
+      b.setAttribute('position', new BufferAttribute(g.positions, 3));
+      for (const [k, a] of Object.entries(g.attributes)) b.setAttribute(k, new BufferAttribute(a.data, a.size));
+      if (!g.attributes.normal) { const n = new Float32Array(g.positions.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; b.setAttribute('normal', new BufferAttribute(n, 3)); }
+      b.setIndex(new BufferAttribute(g.indices, 1)); b.computeBoundingSphere();
+      return b;
+    };
+    const add = (g: WaterGeometry, m: NodeMaterial, order: number, shadow: { cast: boolean; receive: boolean }) => {
+      if (!g.indices.length) return;
+      const mesh = new Mesh(geo(g), m);
+      mesh.renderOrder = order; mesh.castShadow = shadow.cast; mesh.receiveShadow = shadow.receive;
+      scene.add(mesh); meshes.push(mesh);
+      if (!materials.includes(m)) materials.push(m);
+    };
+    const noise = noiseTexture();
+    B.fields.forEach((F, i) => {
+      const tex = waterFieldTexture(F); textures.push(tex);
+      add(B.surfaces[i], waterSurfaceMaterial(F, tex, L, W, WU, noise, uHor), 1, { cast: false, receive: true });
+    });
+    add(B.sheets, waterSheetMaterial(L, W, WU, noise), 2, { cast: false, receive: true });
+    add(B.splash, waterSplashMaterial(L, W, WU), 0, { cast: false, receive: true });
+    add(B.mist, waterMistMaterial(L, WU, EU.uRight, EU.uUp) as unknown as NodeMaterial, 3, { cast: false, receive: false });
+    return B.stats;
+  };
   const uFog: N = uniform(new Color()), uFogNear: N = uniform(30), uFogFar: N = uniform(130), uFogK: N = uniform(0.85);
   const uHor: N = uniform(new Color()), uZen: N = uniform(new Color());
   // today's fog curve (render/tilestage.ts FOG_GLSL): a squared ramp to the biome's amount at `far`, then a veil
@@ -196,7 +231,10 @@ export const createThreeView: CreateThreeView = async (host) => {
     if (built.envField) { fieldTex = fieldTextures(built.envField); envTex.push(fieldTex.tex as DataTexture, fieldTex.height as DataTexture); }
     const byRole = new Map<string, NodeMaterial>();
     const normalsNeeded = S.passes.some((id) => PASS_NEEDS[id].normals);
+    // EA2e: with the look of water on, the water's chunks give way to its own surfaces (other liquids draw as before)
+    const WL = envWaterOf(P0, !!E);
     for (const c of built.chunks) {
+      if (WL && c.kind === 'liquid' && (c.liquid ?? 'water') === 'water') continue;
       const g = new BufferGeometry();
       g.setAttribute('position', new BufferAttribute(c.positions, 3));
       g.setAttribute('normal', new BufferAttribute(c.normals, 3));
@@ -232,6 +270,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       mesh.castShadow = c.kind !== 'liquid' && c.variant !== 'decal' && (c.layer === 'world' || (!!c.cast && canopyShadows)); mesh.receiveShadow = c.layer !== 'backdrop';
       scene.add(mesh); worldMeshes.push(mesh);
     }
+    waterStats = WL ? addWater(w.model, WL, worldMeshes, mats, envTex) : null;
     CU.light.set(...S.actor);
     // EA2b: the map's placed assets, fetched after the world draws (a map with none fetches nothing)
     envProps = null;
@@ -534,6 +573,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       muted: built.chunks.filter((c) => c.variant === 'muted').reduce((n, c) => n + c.indices.length / 3, 0),
     } : { source: worldSource, front: false },
     ...(envProps ? { envProps, envPlants: plants.reduce((a, q) => { a[q.rule] = (a[q.rule] ?? 0) + 1; return a; }, {} as Record<string, number>) } : {}),
+    ...(waterStats ? { water: waterStats } : {}),
     boot: Object.fromEntries(Object.entries(T).map(([k, v]) => [k, Math.round(v)])),
   });
 
@@ -558,6 +598,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       CU.right.set(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)); CU.fwd.set(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
       CU.cam.set(cam.eye[0], cam.eye[1], cam.eye[2]); CU.uLean.value = cam.leanFrom;
       LD.set(cam.eye, cam.feet, cam.subject);
+      WU.time.value = ctx.time;
       placeSlab(cam);
       if (benchCards) {
         // camera right and up for the camera-facing cards
