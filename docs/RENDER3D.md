@@ -971,8 +971,8 @@ its marks written before any of its frames.
 
 The great tree redrawn by the same script in four rounds (2 to 5), toward the concept (02, 03, 07) and the owner's design
 reference (docs/reference/great-tree, D38: a canopy 30–40 m high, the main crown at 15–20 m, buttresses rising 6–8 m up
-the trunk, three variation options). The sheet is docs/looksheet/2026-12-03-great-tree. The AI trial is parked
-(docs/environment-art/AI_TRIAL.md); the script stays this piece's method.
+the trunk, three variation options). The sheet is docs/looksheet/2026-12-03-great-tree. The AI trial was dropped on the
+owner's word (F249, docs/environment-art/AI_TRIAL.md); the script is this piece's method.
 
 - **Three independent pieces.**
   - The tree: three families, one per preset of the reference (`great-tree` balanced, `great-tree-wide`,
@@ -1044,7 +1044,7 @@ the trunk, three variation options). The sheet is docs/looksheet/2026-12-03-grea
 - **Measured** (round 5; the sheet's README, "Frame time: the investigation", and `perf/`).
   - **The method.** A frame capped at 60 fps leaves the GPU to pick its clock each run, so a capped run's GPU median
     moves by up to ±1 ms between runs of the same setup. The method that holds is `tools/s2perf.mjs --uncapped`,
-    interleaved rounds, the first discarded, medians with bootstrap intervals (`perf/perfstudy.sh`,
+    interleaved rounds, the first discarded, medians with bootstrap intervals (`perf/runs.sh`,
     `perf/perfstats.py`).
   - **The numbers** (1920 × 1080, WebGL 2, S2's crowd):
     - round 5 against round 4: +0.02 ms (90 %: −0.03 to +0.05);

@@ -1,7 +1,7 @@
 # The great tree, rounds 2 to 5 (task GT, 2026-12-03 and 04)
 
-The great tree redrawn by the Blender script. The AI trial is parked (docs/environment-art/AI_TRIAL.md), so the script
-stays the method for this piece. **Round 5 is approved for this stage (D42)**: its structure and foliage, the trunk,
+The great tree redrawn by the Blender script. The AI trial was dropped on the owner's word (F249, docs/environment-art/AI_TRIAL.md), so the
+script is the method for this piece. **Round 5 is approved for this stage (D42)**: its structure and foliage, the trunk,
 branching and buttress roots; the wider crown is preferred for the future map, subject to gameplay validation; the
 remaining refinements (foliage colour and cel-shading, outline treatment, bark markings and moss, fine detail,
 integration with the final terrain) go to the art and rendering tasks; the vegetation's shadow cost to task VS.
