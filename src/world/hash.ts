@@ -16,6 +16,7 @@
 // little-endian; −0 as +0; a non-finite value is refused. Strings as UTF-8 with their length; an absent optional field is a
 // 0 byte, a present one a 1 byte and the value.
 import { Hash64 } from '../core/hash64';
+import type { AuthoredMap } from './ir';
 import { MODEL_VERSION, type Aabb, type Collider, type Marker, type OffMeshLink, type Volume, type When, type WorldModel } from './model';
 
 const opt = <T>(h: Hash64, v: T | undefined, f: (v: T) => void) => { if (v === undefined) h.byte(0); else { h.byte(1); f(v); } };
@@ -96,4 +97,23 @@ export function hashModel(h: Hash64, M: WorldModel): Hash64 {
 /** The map fingerprint: 16 hex digits */
 export function gameplayHash(M: WorldModel): string {
   return hashModel(new Hash64(), M).hex();
+}
+
+/** The requirements stamp of an authored map (task SH3; Q19(d): a validation stamp kept beside the fingerprint in the
+ *  golden record, never inside it). A generated map's stamp is its compiled requirements (Q14.5); an authored map's is
+ *  what its gates are told to check: each station's id, space, plan point, the object it stands on, the width groups it
+ *  must reach and must refuse, the capabilities it needs and the task it waits for, sorted by id. A planned layout
+ *  change that adds or changes stations therefore changes the stamp, which scripts/hashrule.ts accepts with the reason
+ *  line (Q19.6(b) as adjusted by (d)); a geometry change under unchanged stations still needs a version bump.
+ *  tests/worldhash.test.ts checks every golden record's stamp against this. */
+export function requirementsStamp(map: AuthoredMap): string {
+  const h = new Hash64();
+  h.str('authored-requirements').u32(map.ir.stations.length);
+  for (const s of byId(map.ir.stations)) {
+    h.str(s.id).str(s.space).f64(s.at[0]).f64(s.at[1]);
+    opt(h, s.on, (o) => h.str(o));
+    strs(h, s.reach); strs(h, s.refuse); strs(h, s.needs);
+    opt(h, s.waits, (w) => h.str(w));
+  }
+  return h.hex();
 }

@@ -33,7 +33,9 @@ import { NavBridge } from './navseam';
 
 import { targetGoal } from './targets';
 import { GROUND, worldOf } from './worldquery';
-export function spawnEnemy(ctx: SimContext, id: string, x: number, z: number, roles = 0): number {
+/** `ref`: the height the body is put down from (the surface at or under it; task SH3, a target under a bridge); absent:
+ *  the highest surface there (GROUND) */
+export function spawnEnemy(ctx: SimContext, id: string, x: number, z: number, roles = 0, ref: number | undefined = GROUND): number {
   const sp = SPECIES_BY_ID[id];
   if (!sp) throw new Error('unknown species ' + id);
   const E = ctx.enemies, W = worldOf(ctx);
@@ -57,11 +59,11 @@ export function spawnEnemy(ctx: SimContext, id: string, x: number, z: number, ro
   if (beh === 'ranged') speed *= 0.85;
   // a ground body with a footprint is put down where it fits: a tile centre, or a wide block's centre
   const foot = tv.groundNav ? footprintOf(sp, size, ctx.rules) : 0;
-  if (foot > 0) [x, z] = W.place(x, GROUND, z, foot, navWide(foot, ctx.rules), true, enemyHeight(sp, size, ctx.rules));
-  else if (tv.groundNav && !W.walkableAt(x, GROUND, z)) [x, z] = W.nearestWalkableAt(x, GROUND, z);
+  if (foot > 0) [x, z] = W.place(x, ref, z, foot, navWide(foot, ctx.rules), true, enemyHeight(sp, size, ctx.rules));
+  else if (tv.groundNav && !W.walkableAt(x, ref, z)) [x, z] = W.nearestWalkableAt(x, ref, z);
   E.x[i] = x; E.z[i] = z; E.px[i] = x; E.pz[i] = z;
   E.hover[i] = hv ? hv.height + ((i * 37) % hv.levels) * hv.step : 0;
-  E.y[i] = W.surfaceAt(x, GROUND, z) + E.hover[i]; E.py[i] = E.y[i];
+  E.y[i] = W.surfaceAt(x, ref, z) + E.hover[i]; E.py[i] = E.y[i];
   E.hp[i] = E.maxHp[i] = hp;
   E.speed[i] = speed;
   E.dmg[i] = R.dmgBase + sp.stats.atk * R.dmgPerAtk + sp.stats.spa * R.dmgPerSpa;

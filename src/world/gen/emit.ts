@@ -36,6 +36,7 @@ import {
 } from '../model';
 import type { IRSpace } from '../ir';
 import { contains, overlaps, subtract, type R4 } from './rects';
+import { footprintOf, insidePoly, polysOverlap } from './poly';
 import type { Skin, SkinKind } from '../presentation';
 import type { WorldObject } from '../model';
 import { dcos, dsin } from '../../core/detmath';
@@ -396,9 +397,9 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen' | 'nav'>): 
 
   // the space IR's projection (Q2), sorted by id (Q2b)
   const spaceRec = (s: IRSpace): Space => {
-    const r = s.rect;
+    // a formed space's polygon (SH3), else its rectangle's corners in their old order
     return {
-      id: s.id, role: s.role, tags: [...s.tags].sort(), footprint: [[m(r.x0), m(r.z0)], [m(r.x0), m(r.z1)], [m(r.x1), m(r.z1)], [m(r.x1), m(r.z0)]],
+      id: s.id, role: s.role, tags: [...s.tags].sort(), footprint: footprintOf(s).map(([x, z]) => [m(x), m(z)] as [number, number]),
       floor: m(s.floor), ceiling: s.ceiling === null ? null : m(s.ceiling), medium: s.medium,
     };
   };
@@ -412,9 +413,10 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen' | 'nav'>): 
     return { id: q.id, a: q.a, b: q.b, centre: along ? [m(q.at), m(a.floor) + h / 2, m(c)] : [m(c), m(a.floor) + h / 2, m(q.at)], width: E.widths[q.width], height: h } as Portal;
   }).sort(byId);
 
-  // surface cells (Q21.5): per space, the 1 m cells whose centre lies in its rectangle
-  const cells: SurfaceCells[] = [...ir.spaces].sort(byId).map((s) => {
-    const kids = ir.spaces.filter((c) => c !== s && contains(s.rect, c.rect) && !contains(c.rect, s.rect)).map((c) => c.rect);
+  // surface cells (Q21.5): per space, the 1 m cells whose centre lies in its rectangle; a formed space has none (SH3: its
+  // floor is shape objects' surfaces, which carry no cells yet) and cuts none from the space it lies in
+  const cells: SurfaceCells[] = [...ir.spaces].filter((s) => !s.formed).sort(byId).map((s) => {
+    const kids = ir.spaces.filter((c) => c !== s && !c.formed && contains(s.rect, c.rect) && !contains(c.rect, s.rect)).map((c) => c.rect);
     const inKid = (x: number, z: number) => kids.some((c) => x > m(c.x0) && x < m(c.x1) && z > m(c.z0) && z < m(c.z1));
     const r = s.rect, i0 = Math.ceil(m(r.x0) - 0.5), i1 = Math.floor(m(r.x1) - 0.5 - 1e-9), j0 = Math.ceil(m(r.z0) - 0.5), j1 = Math.floor(m(r.z1) - 0.5 - 1e-9);
     const ii: number[] = [], jj: number[] = [];
@@ -621,6 +623,8 @@ function backstops(b: Built, E: Envelope, m: (c: number) => number, bad: (gate: 
   // ---- over parts (SH2) ----
   const parts = b.objects.flatMap((o) => o.parts.filter((p) => p.collide));
   if (parts.length) partBackstops(parts, walk, solids, geometry, cosWalk, E, bad);
+  // stacked formed spaces (SH3; docs/SHAPES.md 6.2; WORLDGEN3D Q5.3 as read by G0b C2)
+  stackSolid(b, parts, solids, overhead, geometry, E, m, bad);
 
   // gaps (Q6.4, Q17.3): two solids that both rise a wall's height over the floor between them leave a gap clear of every
   // footprint threshold (a clean rung or sealed)
@@ -638,6 +642,46 @@ function backstops(b: Built, E: Envelope, m: (c: number) => number, bad: (gate: 
     if (f) bad('gap', `${A.id} | ${B.id}`, f);
   }
 }
+
+/** The solid between two stacked formed spaces (SH3; docs/SHAPES.md 6.2): for every two formed spaces whose footprints
+ *  overlap, on a STACK_STEP grid over the overlap, the solid run that holds the upper floor (just under it) is at least
+ *  the slab thickness (rules.gen.slab, Q5.3's 0.6 m: the "minimum solid", measured point by point through the parts and
+ *  boxes) and lies over the lower space's floor. Exported for the SH3 report (`stackReport`) */
+export function stackSolid(b: Built, parts: readonly PartPiece[], solids: readonly Solid[], overhead: readonly Solid[], geometry: Map<string, PartGeometry>, E: Envelope, m: (c: number) => number, bad: (gate: string, where: string, detail: string) => void): { pair: string; min: number; samples: number }[] {
+  const out: { pair: string; min: number; samples: number }[] = [];
+  const F = b.map.ir.spaces.filter((s) => s.formed), PER = Math.round(1 / E.lattice);
+  for (const a of F) for (const c of F) {
+    if (a.id >= c.id || !polysOverlap(footprintOf(a), footprintOf(c))) continue;
+    const lo = a.floor <= c.floor ? a : c, hi = lo === a ? c : a, A = footprintOf(lo), B = footprintOf(hi);
+    const x0 = m(Math.max(lo.rect.x0, hi.rect.x0)), x1 = m(Math.min(lo.rect.x1, hi.rect.x1)), z0 = m(Math.max(lo.rect.z0, hi.rect.z0)), z1 = m(Math.min(lo.rect.z1, hi.rect.z1));
+    const yf = m(hi.floor), ylo = m(lo.floor), nx = Math.max(1, Math.ceil((x1 - x0) / STACK_STEP)), nz = Math.max(1, Math.ceil((z1 - z0) / STACK_STEP));
+    let min = Infinity, n = 0, faulted = false;
+    for (let i = 0; i <= nx && !faulted; i++) for (let j = 0; j <= nz && !faulted; j++) {
+      const x = x0 + ((x1 - x0) * i) / nx, z = z0 + ((z1 - z0) * j) / nz;
+      if (!insidePoly(A, x * PER, z * PER) || !insidePoly(B, x * PER, z * PER)) continue;
+      // every solid's run over (x, z), merged
+      const runs: [number, number][] = [];
+      for (const q of parts) { if (!q.collide) continue; const G = geometry.get(q.id); if (G) runs.push(...insideRuns(G.pos, G.tris, x, z)); }
+      for (const q of [...solids, ...overhead]) if (x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) runs.push([q.base, q.top]);
+      runs.sort((p, q) => p[0] - q[0]);
+      const merged: [number, number][] = [];
+      for (const r of runs) { const t = merged[merged.length - 1]; if (t && r[0] <= t[1] + 1e-6) t[1] = Math.max(t[1], r[1]); else merged.push([r[0], r[1]]); }
+      const run = merged.find(([p, q]) => p < yf - 0.01 && q > yf - 0.01);
+      n++;
+      if (!run) { bad('stack', `${lo.id} | ${hi.id}`, `no solid under '${hi.id}'s floor at (${x.toFixed(2)}, ${z.toFixed(2)})`); faulted = true; continue; }
+      if (!(run[0] > ylo + 1e-6)) { bad('stack', `${lo.id} | ${hi.id}`, `the solid under '${hi.id}' reaches '${lo.id}'s floor at (${x.toFixed(2)}, ${z.toFixed(2)})`); faulted = true; continue; }
+      const t = run[1] - run[0];
+      min = Math.min(min, t);
+      if (t < E.slab - 1e-6) { bad('stack', `${lo.id} | ${hi.id}`, `${t.toFixed(3)} m of solid between them at (${x.toFixed(2)}, ${z.toFixed(2)}), under the ${E.slab} m minimum`); faulted = true; }
+    }
+    if (!n) bad('stack', `${lo.id} | ${hi.id}`, 'their footprints overlap but no sample point lies inside both');
+    out.push({ pair: `${lo.id} | ${hi.id}`, min, samples: n });
+  }
+  return out;
+}
+
+/** the stack measure's grid (m): the point-wise clearance's */
+const STACK_STEP = 0.25;
 
 /** The backstops over parts (SH2; module header): the step band at every walkable part region's rim, and the point-wise
  *  clearance under every overhead part */

@@ -50,6 +50,18 @@ docs/WORLDGEN3D.md Q2, Q5.3, Q7, Q12.2; docs/CAMERA.md; `src/nav/graph.ts` `loca
 - **Can wait:** the crest width and the hollow's size (tuned on the map by the judges and the walk).
 - **Needs play (walk 2):** the lines below.
 
+## The owner's answers
+
+- **F204's stop (2026-12-03, asked at SH3's checkpoint):** `locate` swapped levels off the navmesh, beside the walls
+  under the bridge (docs/SHAPES.md 3.10 item 8). Asked: keep a fix for maps with stacked levels only (enemies match a
+  level within 1.4 m of their feet there, 2 m elsewhere), remove it and log it, or stop the task. The owner's answer:
+  "Keep the fix (Recommended)". ROADMAP F234.
+- **The map guard (2026-12-04, asked after review round 1):** the test ground's fingerprint moved with its new half;
+  the version rule (WORLDGEN3D Q19.6(b)) accepts a version bump or a changed requirements stamp. Asked: keep a stamp
+  for hand-built maps from the spots their checks test (who must reach, who must be kept out), bump the builder's
+  version instead, or accept a written reason alone. The owner's answer: "Keep the spot record (Recommended)".
+  docs/SHAPES.md 3.10 item 6.
+
 ## What to look for (walk 2)
 
 - Walk under the root arch, climb onto it, cross its top: does each look and feel possible where it does?
@@ -60,6 +72,9 @@ docs/WORLDGEN3D.md Q2, Q5.3, Q7, Q12.2; docs/CAMERA.md; `src/nav/graph.ts` `loca
 ## Gate profile
 
 `full`, with the test ground in the walkers and the watch.
+
+Allowed missing gate (amended 2026-12-03 by the conductor after review round 1, as in SH2): `holdplay` is "not built
+yet"; G2b writes it. Every other gate of `full` must pass.
 
 ## Stop conditions
 

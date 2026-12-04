@@ -43,7 +43,8 @@ export interface Enclosure {
   roof: MaterialRole;
 }
 
-/** A space: a prism over a rectangle (Q5.1). Flat floors only in the first kit, or a terrain patch's grid. */
+/** A space: a prism over a rectangle (Q5.1), or over a polygon when it is formed (SH3). Flat floors only in the first
+ *  kit, or a terrain patch's grid. */
 export interface IRSpace {
   id: SpaceId;
   role: IRSpaceRole;
@@ -61,6 +62,15 @@ export interface IRSpace {
   enclosure?: Enclosure;
   /** the floor follows this terrain patch's grid instead of `floor` (which is then the patch's lowest height) */
   terrain?: string;
+  /** a formed space (task SH3; docs/SHAPES.md 6.2, WORLDGEN3D Q5.3 as read by G0b C2): its floor and ceiling are the
+   *  surfaces of shape objects, so `build` makes no floor, roof or walls for it and it takes no part in nesting. It may
+   *  overlap other formed spaces in plan when their [floor, ceiling] intervals are disjoint, with at least the slab
+   *  thickness (rules.gen.slab) of solid between them, measured point by point through the parts (`emit`). It lies inside
+   *  a space that is not formed. Physics and navigation never read it; the gates read it per layer */
+  formed?: true;
+  /** the footprint polygon (cells, (x, z) corners, counter-clockwise or clockwise, no self-crossing) inside `rect`, which
+   *  is then its bounds; absent: the rectangle. Formed spaces only in this kit (SH3) */
+  poly?: [Lat, Lat][];
 }
 
 /** Q5.5: an opening (bodies and sight pass), a door (the same, static in v1: Q5c), a window (sight and shots, no

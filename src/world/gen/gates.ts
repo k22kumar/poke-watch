@@ -105,8 +105,10 @@ export function classA(map: AuthoredMap, M: WorldModel, P: Probe, E: Envelope, r
   const inBox = (q: Vec3) => kills.some((b) => q[0] >= b.min[0] && q[0] <= b.max[0] && q[2] >= b.min[2] && q[2] <= b.max[2] && q[1] <= b.max[1] + 0.5);
   const inWaiting = (q: Vec3) => waiting.some((r) => q[0] >= m(r.x0) && q[0] <= m(r.x1) && q[2] >= m(r.z0) && q[2] <= m(r.z1));
   for (const g of WIDTH_GROUPS) {
-    const gated = map.ir.spaces.filter((s) => map.ir.stations.some((st) => st.space === s.id && st.refuse?.includes(g))).map((s) => s.rect);
-    const inGated = (q: Vec3) => gated.some((r) => q[0] >= m(r.x0) && q[0] <= m(r.x1) && q[2] >= m(r.z0) && q[2] <= m(r.z1));
+    // a formed space (SH3) is one layer: only the polygons between its floor and its ceiling are in it
+    const gated = map.ir.spaces.filter((s) => map.ir.stations.some((st) => st.space === s.id && st.refuse?.includes(g)));
+    const inGated = (q: Vec3) => gated.some((s) => q[0] >= m(s.rect.x0) && q[0] <= m(s.rect.x1) && q[2] >= m(s.rect.z0) && q[2] <= m(s.rect.z1)
+      && (!s.formed || (q[1] >= m(s.floor) - 0.5 && (s.ceiling === null || q[1] <= m(s.ceiling)))));
     const all = P.noReturn(g, home), stuck = all.filter((q) => !inBox(q) && !inWaiting(q) && !inGated(q)), exempt = all.length - stuck.length;
     push('pits', `${map.id}/${g}`, stuck.length === 0, (stuck.length ? `${stuck.length} polygons with no way back, e.g. (${stuck[0].map((v) => v.toFixed(1)).join(', ')})` : 'every polygon returns') + (exempt ? `; ${exempt} in a kill volume, a waiting station's space or a space that refuses the group` : ''));
   }

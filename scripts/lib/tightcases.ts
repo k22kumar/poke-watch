@@ -31,6 +31,8 @@ export interface TightCase {
   note: string;
   yaw: number;
   ticks: number;
+  /** the mesh map (default `range`; task SH3: `shapeground`, opened with the shape switch) */
+  map?: string;
   place(ctx: SimContext): void;
   input(ctx: SimContext, t: number): Partial<InputFrame>;
 }
@@ -164,7 +166,8 @@ const H = new RayHit();
 
 /** ride the rig on case `c` with `species` (a fresh mesh-range run, freed after) */
 export function measure(c: TightCase, species: string): TightRow[] {
-  const ctx: SimContext = createRun({ mode: RANGE, seed: 1, species, ruleOverrides: MESH as never });
+  const map = c.map ?? 'range', rules = map === 'range' ? MESH : { ...MESH, world: { source: 'mesh', map, shapes: true } };
+  const ctx: SimContext = createRun({ mode: RANGE, seed: 1, species, ruleOverrides: rules as never });
   const rows: TightRow[] = [];
   try {
     const P = ctx.player, W = worldOf(ctx), M = ctx.world as unknown as MeshWorld;
@@ -200,4 +203,27 @@ export function summarise(rows: readonly TightRow[]): TightSummary {
     behind: cnt((r) => r.behind), under: cnt((r) => r.under), wet: cnt((r) => r.wet),
     maxDrop: max((r) => r.drop), maxJump: max((r) => r.jump), jumps: cnt((r) => r.jump > 0.5), maxStep: max((r) => Math.abs(r.step)), shoulder: rows[0]?.shoulder ?? 0,
   };
+}
+
+// ---- the shape test ground's enclosed places (task SH3; docs/SHAPES.md 6.4): the camera's pull-in walking into and out
+// of the tunnel, under the root arch and under the root bridge, and along the crest and over the bridge. The view looks
+// along the walk. The trainer of a size class the place refuses is stopped at its mouth (its camera is still measured)
+const E_ = Math.PI / 2, N_ = Math.PI, W_ = -Math.PI / 2;
+/** the ways up: to the west terrace, and to the arch terrace by the east terrace */
+const UP_WEST: [number, number][] = [[10, 18.8], [14, 18.8], [14, 11], [14, 8]];
+const UP_ARCH: [number, number][] = [[10, 18.8], [21, 18.8], [21, 11], [21, -1], [21, -8.6], [18.6, -10]];
+
+export function shapeCases(): TightCase[] {
+  const go = (id: string, note: string, yaw: number, from: [number, number][], to: [number, number], ticks: number): TightCase => ({
+    id, note, yaw, ticks, map: 'shapeground',
+    place: (ctx) => walk(ctx, from),
+    input: (ctx) => toward(ctx, to[0], to[1], 0.3) ?? {},
+  });
+  return [
+    go('tunnel', 'walk east into the tunnel (1.45 m clear), through it and out', E_, [[3, -16]], [13.5, -16], 240),
+    go('arch-under', 'walk north under the root arch (3.70 m clear) and out', N_, [[13, -5]], [13, -14], 200),
+    go('bridge-under', 'walk south along the lower path under the root bridge (1.40 m clear) and out', 0, [[17.5, 2.5]], [17.5, 13], 220),
+    go('crest', 'walk west along the arch\'s crest (4.30 m, 1.6 m wide) from the arch terrace', W_, UP_ARCH, [10.4, -10], 180),
+    go('bridge-over', 'walk east over the root bridge from the west terrace', E_, UP_WEST, [21.5, 8], 160),
+  ];
 }

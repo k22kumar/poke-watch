@@ -151,6 +151,10 @@ export const defaultRules = {
     /** [C] m: a point is on a polygon whose floor there lies within this of its feet (polygons have no detail mesh, so
      *  one spanning flat ground and a ramp reads up to a ramp's rise off); under a deck's 2.9 m rise over its ground */
     layer: 2,
+    /** [C] m: on a map with stacked spaces locate's tolerance stays this far under the least floor-to-floor gap (task SH3,
+     *  ROADMAP F204; src/nav/world.ts layerOf): one step of rise (0.6 m) and a cell more, so feet up to a step over their
+     *  own floor never reach the floor above. A map with no stacked spaces keeps `layer` */
+    layerStack: 0.61,
     /** [C] m: navReached's snap (a spawn or relocation spot must lie this close to the reached navmesh) */
     reachSnap: 1,
     /** [C] m: a goal off a group's navmesh seeds its field from the nearest polygon this close (rules.size.wideSeed) */

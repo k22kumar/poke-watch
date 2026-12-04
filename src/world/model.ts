@@ -300,6 +300,13 @@ export interface Space {
   medium: Medium;
 }
 
+/** a footprint's bounding box [x0, z0, x1, z1] (m): a rectangle's corners or a formed space's polygon (SH3) */
+export function footprintBox(f: readonly (readonly [number, number])[]): [number, number, number, number] {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const [x, z] of f) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  return [x0, z0, x1, z1];
+}
+
 /** the opening between spaces a and b (Q2) */
 export interface Portal {
   id: PortalId;

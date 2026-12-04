@@ -2,7 +2,7 @@
 // tall grass over each concealment volume, and a plate at each inactive station. Also where each plate goes, which the
 // page's station message reads too (one placement for the plate and the message). Pure arrays, no three.
 import type { ShapeBlock } from '../../rules/styles/profiles';
-import type { WorldModel, Vec3 } from '../../world/model';
+import { footprintBox, type WorldModel, type Vec3 } from '../../world/model';
 import type { Presentation, StationCue } from '../../world/presentation';
 import { GeoSink, buildDressing, buildPlate, buildSkin, buildTallGrass, type BuildCtx, type Part } from './builders';
 import type { TopField } from './topfield';
@@ -22,7 +22,8 @@ export function cuePlaces(model: WorldModel, P: Presentation, field: TopField): 
     if (c.state !== 'inactive' || !c.cue) continue;
     let [x, , z] = c.position;
     const space = model.spaces.find((s) => s.id === c.space);
-    const inSpace = (px: number, pz: number) => !!space && px > space.footprint[0][0] - 0.5 && px < space.footprint[2][0] + 0.5 && pz > space.footprint[0][1] - 0.5 && pz < space.footprint[2][1] + 0.5;
+    const sb = space ? footprintBox(space.footprint) : null;
+    const inSpace = (px: number, pz: number) => !!sb && px > sb[0] - 0.5 && px < sb[2] + 0.5 && pz > sb[1] - 0.5 && pz < sb[3] + 0.5;
     const out0 = inLiquid(x, z) || (!c.reachable && c.ownsSpace && inSpace(x, z));
     if (out0) {
       const dx = sp[0] - x, dz = sp[2] - z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
@@ -44,7 +45,8 @@ export function cueNear(places: CuePlace[], model: WorldModel, x: number, z: num
   for (const p of places) {
     const d = Math.hypot(p.at[0] - x, p.at[2] - z);
     const sp = p.cue.ownsSpace ? model.spaces.find((s) => s.id === p.cue.space) : undefined;
-    const inside = !!sp && x > sp.footprint[0][0] && x < sp.footprint[2][0] && z > sp.footprint[0][1] && z < sp.footprint[2][1];
+    const b = sp ? footprintBox(sp.footprint) : null;
+    const inside = !!b && x > b[0] && x < b[2] && z > b[1] && z < b[3];
     if (d < bd || (inside && !best)) { best = p; bd = Math.min(d, bd); }
   }
   if (!best) return null;

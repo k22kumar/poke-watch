@@ -16,6 +16,23 @@ import { isAdapterModel } from '../world/adapter';
 import { NavSoup, NavTiles, type AgentCells, type NavConfig, type Obstacle } from './build';
 import { NavGraph, NONE, type DropConfig, type Field, type FieldFilter } from './graph';
 import { VolumeRoutes } from './routes';
+import { polysOverlap } from '../world/gen/poly';
+
+/** locate's floor tolerance on this map (task SH3; ROADMAP F204): rules.nav.layer, but on a map whose spaces are stacked
+ *  (two air spaces whose footprints overlap with disjoint [floor, ceiling] intervals: a bridge over a path) at most the least
+ *  floor-to-floor gap less rules.nav.layerStack, so feet under a deck never find the deck when their own floor polygon is
+ *  eroded away beside a wall. A map with no stacked spaces (every shipped map) keeps rules.nav.layer. */
+export function layerOf(model: WorldModel, rules: Pick<Rules, 'nav'>): number {
+  let gap = Infinity;
+  const S = model.spaces ?? [];
+  for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) {
+    const lo = S[i].floor <= S[j].floor ? S[i] : S[j], hi = lo === S[i] ? S[j] : S[i];
+    // air spaces only: a liquid space's interval is its bed to its surface, under the open space it lies in
+    if (lo.medium !== 'air' || hi.medium !== 'air' || lo.ceiling === null || lo.ceiling > hi.floor || !polysOverlap(lo.footprint, hi.footprint)) continue;
+    gap = Math.min(gap, hi.floor - lo.floor);
+  }
+  return Math.min(rules.nav.layer, gap - rules.nav.layerStack);
+}
 
 /** the shared Recast settings of rules.nav */
 export function navConfig(rules: Rules): NavConfig {
@@ -83,7 +100,7 @@ export class NavWorld {
   /** build every width group's navmesh for `model` (rules.nav; an adapter map's radii from rules.nav.adapterRadius;
    *  `extra` groups for reports) */
   static build(model: WorldModel, rules: Rules, extra: { name: string; agent: AgentCells }[] = [], drops: DropOptions | null = null): NavWorld {
-    const adapter = isAdapterModel(model), N = new NavWorld(model, navConfig(rules), groupsOf(rules, extra, adapter), model.bounds, rules.nav.layer, drops);
+    const adapter = isAdapterModel(model), N = new NavWorld(model, navConfig(rules), groupsOf(rules, extra, adapter), model.bounds, layerOf(model, rules), drops);
     if (!adapter) for (const G of N.graphs) G.funnelMargin = rules.nav.funnelMargin;
     return N;
   }

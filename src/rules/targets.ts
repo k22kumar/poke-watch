@@ -16,6 +16,9 @@ interface TargetDef {
   from: AnchorFrom;
   /** metres from the anchor */
   dx: number; dz: number;
+  /** the height (m) it is put down from: the surface at or under it (task SH3: a dummy under the bridge); absent: the
+   *  highest surface there */
+  y?: number;
   /** patrol: the loop, metres from the anchor (it walks to each in turn and back to the first) */
   path?: [number, number][];
 }
@@ -33,13 +36,17 @@ export const RANGE_TARGETS: TargetSet = {
 };
 
 /** the shape test ground's set (task SH2; docs/SHAPES.md section 11; src/rules/maps/shapeground.ts, spawn at (0, 2)): a
- *  dummy behind the boulder, a dummy under the overhang, and a strafing walker on the terraces */
+ *  dummy behind the boulder, a dummy under the overhang, and a strafing walker on the terraces; and (SH3) a dummy on the
+ *  root bridge and one under it */
 export const SHAPEGROUND_TARGETS: TargetSet = {
   id: 'shapeground',
   targets: [
     { species: 'geodude', kind: 'dummy', from: 'spawn', dx: -8, dz: -16.6 },
     { species: 'geodude', kind: 'dummy', from: 'spawn', dx: -17.9, dz: -2 },
     { species: 'rattata', kind: 'strafe', from: 'spawn', dx: -10.5, dz: 7.5 },
+    // SH3's east half: a dummy on the root bridge and one under it, at one plan point (17.5, 8)
+    { species: 'geodude', kind: 'dummy', from: 'spawn', dx: 17.5, dz: 6 },
+    { species: 'geodude', kind: 'dummy', from: 'spawn', dx: 17.5, dz: 6, y: 0 },
   ],
 };
 
