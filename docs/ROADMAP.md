@@ -126,7 +126,8 @@ G1b (render side) and "G2" reads G2a (headless) or G2b, by the scopes in the tab
 | VS | The vegetation's shadow cost (F255) | queued, foundation (performance); after GT; before the vegetation system's final approval (D42) | D42 (owner, 2026-12-04). Brief needed (`/design`). The shadow pass is about 83 % of the vegetation's measured cost (1.54 of 1.85 ms uncapped at 1080p on the bench; F255). Evaluate reusable, configurable shadow optimisations that keep visual quality, gameplay readability and consistent lighting: for example caster distance or importance tiers in data, a cheaper caster geometry per family, cascade or frustum fitting, caching static casters' shadows. Not wanted: switching vegetation shadows off wholesale or lowering geometry quality. Measure with the uncapped, interleaved method (docs/looksheet/2026-12-03-great-tree/perf/), against the frame's p95 budget (4.0 ms) and a vegetation-cost target the brief sets; establish the p95 tail's margin on a quiet machine (F253). |
 | FM | The fit check by gameplay consequence | queued, foundation; the shape lane, after SH3 merges | Brief: docs/tasks/FM.md (`/design`, 2026-12-03). D36, D37 (owner, 2026-12-03). The fit measure (src/world/shapes/fit.ts, `rules.shapes.fit`, scripts/shapefit.ts) rebuilt by gameplay consequence: structural parts against decorative detail with reusable collision profiles (movement, shots, sight); world-space limits by surface role and Pokémon size, screen-space limits from the gameplay camera poses; shots by their visible core; every limit in data, defaults proposed from a calibration scene and confirmed by the owner. F240 is its cause; F241 found. EA2d waits for it. |
 | EA2d | Environment art: rocks, cliffs and roots on the shape system | queued, foundation; after SH1 and EA2b, and FM (D36: picked by `/next-task` 2026-12-03 and stopped before code, F240); its brief needs a refresh for D33 answer 3, D36 and SH2–SH3 before it starts | Brief: docs/tasks/EA2d.md. The drawn form of the shape system's natural pieces, one shape source; prototypes before SH3 allowed, placement after the owner's sign-off (D32). Milestone M6. D33 answer 3 (2026-12-03): the bench pond's bank rocks and roots are this task's, as real obstacles and cover on shape-system parts, with their collision and traversal properties in data. *GT (2026-12-03): the great tree now draws its own buttress roots (visual, beyond the edge) and records its sockets where each buttress meets the ground, 12.7–14.5 m from its axis on the balanced preset; EA2d's solid roots fit to them. D38: no root arches, tunnels, dens or passages on the tree; traversal and collision come at this stage.* |
-| EA2e | Environment art: the look of water | queued, foundation; after EA2b | Brief: docs/tasks/EA2e.md. Pool, stream, falls and splash shaders drawn from the shape system's water volumes (D31 item 6). Milestone M6. |
+| EA2e | Environment art: the look of water | done (2026-12-04, round 1; the owner reviews the sheet, docs/POOL_BASIN.md M6) | `feat/ea2e-water`. D29, D31 item 6, D33, D43; brief docs/tasks/EA2e.md. Record: docs/RENDER3D.md "Environment art (EA2e)"; the sheet, its marks (written before its frames) and results: docs/looksheet/2026-12-04-water. On the art bench only (`?mesh=artbench`; `envwater=0` draws today's water); the range is unchanged. D43 (owner, 2026-12-04): the bench's stream is real water, stepped (a cliff with a waterfall, two stepped stream pools, the pond's bed a bowl); falling water is a drawn effect; reactions are WR. Marks: 1, 2, 4, 5, 6, 7, 8 pass; 3 passes for five of six effects (the flow streaks: 0.78 %, the mark 1 %, F257); 9 passes on `main` f53ad69 with GT's great tree (the bench's GPU p95 3.315 ms with the water at the crowd's orbit, budget 4.0; the water's own cost +0.06 ms at the median with the waterfall filling the view, limit +0.35). Follow-ups F256–F262. |
+| WR | Water reactions to Pokémon | queued, foundation; after EA2e's round and the water-shapes step's volumes; brief needed (`/design`) | D43 item 2 (owner, 2026-12-04): planned work, not an optional visual enhancement. Entry and exit splashes, wading ripples, swimming wakes, landing splashes and displacement, scaled by physical properties (size, anatomy, speed, movement state) and movement intensity, never per species; modular, data-driven, on every water body. EA2e leaves the hook (its record names it). |
 | EA2f | The pool basin: the playable test scene (the visual benchmark) | queued, foundation; after SH3, the water step, the owner's sign-off of the shape system and approved rounds of EA2a to EA2e | Brief: docs/tasks/EA2f.md (checked by `/design` before it starts). The integrated vertical slice; the owner's approval makes it the benchmark EA3 waits for. Milestone M7. *D40 (owner, 2026-12-04): the great tree is the map's primary central landmark; the basin's terrain, water, routes, combat spaces, sightlines and spawns are composed around it as one environment, without compromising balance, movement or camera visibility; the bench's peripheral placement is a temporary test only. The brief needs this before it starts.* *D42 (owner, 2026-12-04): the wider-crown preset (`great-tree-wide`) is preferred for the map, subject to gameplay camera, traversal and performance validation here; all three presets and the foliage system stay.* |
 | EA3 | Environment art standards and the training ground's art | on hold (until the owner approves EA2's benchmark: EA2f, docs/POOL_BASIN.md M7) | D29. "Use the approved visual target to establish reusable environment art standards before applying them to the rest of the map." The range's art goes with G1d's layout (on hold, D25). No brief yet. |
 | X1a | Cutover: flags on, fixed views retired, new replay baseline | queued, bet: the 3D range plays better than the tile range; it starts on the owner's go after the owner plays the 3D range (owner, 2026-12-01) | D9 (supersedes G0 answer B of 2026-11-24): the cutover is the training range. X1a makes the 3D stack the game once the 3D range plays. **Needs I1c, I2a, I2b, I2c, G1a and G1b, not I4.** *(I2c since D16.)* D15: the range ships with its tall grass (Fire burning it) and its breakable and timed-hazard stations inert until I4, accepted as a short gap; the pond's swimming keeps working, on the tile model's liquid rule through G1a's mesh-world seam; Q9's new liquid rules stay I4's. It retires the fixed views (D4), takes Hold out of `MODES` until G2b (`TITLE_MODES` is already `[RANGE]`), records the new range replay baseline (the range scenarios re-scripted against the station markers, WORLDGEN3D Q22.7), and sets the mesh-world perf and stuck baselines. Every map ships `lowpoly` (D11) on one fixed time of day (D12). CL's aim rule (F51) turns on here. When the bot moves onto the spatial path (it sends no crosshair ray today; THIRD_PERSON_IMPLEMENTATION.md Stage 7A), it takes the eye check and the eye launch of WORLDGEN3D CL-Q10 and CL-Q11; the fixed views retire here rather than move. F37 (determinism on Firefox, WebKit and Windows) is owed before it. It takes CL-Q9's fade-rate report on the range if I2b merged without it (F100). D31 item 7 (owner, 2026-12-03): the cutover does not wait for the natural range; the range's replays are re-recorded again when G1d lands. |
@@ -578,6 +579,23 @@ docs/reference/range-concept).
   5. "Preserve the existing branch dependencies, review requirements and implementation architecture. Proceed with the
      next development stage without unnecessary further iteration on the Great Tree geometry."
   The task VS takes item 4 (the row in the queue).
+- **D43 The water round: real water, stepped; reactions planned** (2026-12-04, `/next-task` EA2e, before any code). The
+  owner's answers to two questions:
+  1. The stream and the waterfall before the water-shapes step: "Proceed with real water, stepped, as recommended. Keep
+     the water representation modular and replaceable. Do not introduce permanent architectural constraints or design
+     the terrain around temporary limitations of the current water system. Preserve the intended natural appearance of
+     the stream, cascades and waterfall. Use temporary visual effects for falling water where physical behavior is not
+     yet supported. Implement and validate the remaining water interactions during the water-shapes step." So the bench's
+     stream is a chain of level pools, each real water that swims as today; the falls between them are drawn effects on
+     real rock faces. The brief's stand-in volume is not built.
+  2. Water reacting to Pokémon: "Defer water reactions to a dedicated environmental interaction task after this round.
+     Ensure the water architecture supports future reactions without requiring significant rework. The future system
+     should be modular, data-driven, reusable across all water bodies, and compatible with Pokémon of different sizes,
+     anatomies, movement speeds, and movement states. Support entry and exit splashes, wading ripples, swimming wakes,
+     landing splashes, and displacement effects where appropriate. Scale reactions according to relevant physical
+     properties and movement intensity rather than implementing Pokémon-specific effects. Record this as planned work,
+     not an optional visual enhancement." Task WR (the task table).
+
 ## Item 3: A1 plan (2026-11-22)
 
 For the hero shooter. It replaces `docs/archive/size-extremes-plan.md` "Proposed stage A1", whose loader keyed on stages,
@@ -1104,6 +1122,30 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   `VISIBILITY.camera.samples` reach ±1.5 radius; a sprite much wider or narrower than its body radius could show its
   marks a sliver early or late at a cover's edge (measured on Snorlax only: shown from 1.4 % of the body drawn, hidden
   when none draws).
+
+### Found in EA2e (2026-12-04)
+
+- **F256. The held-out pose `h-north` sees the ledge's face, not the water** [the next water sheet's poses]: from (35, −11)
+  the upper stream pool lies on a 2 m ledge above the lens, so both of the pose's read points fall on rock (L\* 59,
+  a\* +15). A held-out pose needs its subject in view checked before any frame, without looking at the frame (as F225
+  says for the card).
+- **F257. The flow streaks are under their mark at the stream pose** [the owner's review of the sheet]: taking streaks and
+  white water away moves 0.78 % of `w-stream`'s pixels (mark 3: at least 1 %). The pose shows mostly the pond; the stream
+  pools are a thin strip at the large Pokémon's camera, and the lines show only in front of the cascade's landing. Either
+  stronger streaks or a pose on the stream; the owner's review decides whether they read.
+- **F258. A low lens cannot see the pond's shore foam** [the water step; D33 answer 3]: the pond's surface lies 0.25 m under
+  its bank, so the bank's lip hides the first metre of water from a small Pokémon's camera. The bank pose uses a medium
+  Pokémon. Sloped natural banks are the water step's.
+- **F259. A rock in a liquid space is a flat stepping stone** [EA2d; the shape system]: the generator stands it 5 cm proud
+  of the surface, drawn as a flat slab in the rock colour. The concept's rocks rise well out of the pool.
+- **F260. The look assumes a level surface per body** [the water step; D31 item 6]: `WaterBody.level` and the fall finder
+  (which crosses a rim level with the water) read today's level liquids. A sloped stream surface needs the surface's
+  height per point and the flow from its slope.
+- **F261. Falls are drawn only** [N6; WORLDGEN3D U29]: a sheet hides nothing from the sim's sight, and a Pokémon behind one
+  is drawn through it. Every fall on the bench runs down a rock face, so none has room behind it. A fall with a space
+  behind it needs N6's sight screen.
+- **F262. The camouflage lint reads water as a lit top** [the readability lint's owner]: water is 45 % self-lit, so in
+  full shade it is brighter than the lint assumes, and the lint is the stricter of the two. Kept as is: it passed.
 
 ### Found in EA2c (2026-12-03)
 

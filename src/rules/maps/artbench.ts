@@ -33,10 +33,40 @@ const ROCKS: IRPiece[] = [[-8, 6], [9, -9], [-12, -2], [22, -4]].map(([x, z], i)
  *  (docs/ROADMAP.md F162: the concept's foreground shade) */
 const TREES: IRPiece[] = [[4, 3], [-12, 12], [14, 4], [34, 26], [-36, 4], [-4, -22], [26, -16]].map(([x, z], i) => ({ id: `tree-${i + 1}`, archetype: 'tree', space: 'field', at: pt(x, z), turn: 0 }));
 const STUMPS: IRPiece[] = [[-9, 16], [18, -2]].map(([x, z], i) => ({ id: `stump-${i + 1}`, archetype: 'stump', space: 'field', at: pt(x, z), turn: 0 }));
+/** EA2e: two rocks standing in the pond (concept 04's rocks in the pool), so the water has something to foam and ring round */
+const POND_ROCKS: IRPiece[] = [[27, 12], [21, 18.5]].map(([x, z], i) => ({ id: `pond-rock-${i + 1}`, archetype: 'rock', space: 'pond', at: pt(x, z), turn: 0 }));
 const TARGETS: IRMarker[] = [[0, -6], [8, -2], [-6, -12], [-14, 2]].map(([x, z], i) => ({ kind: 'anchor', space: 'field', at: pt(x, z), name: `target-${i + 1}` }));
 const STATIONS: IRStation[] = [
   { id: 'spawn', rule: 'the match starts here', space: 'field', at: pt(0, 12), reach: ['narrow', 'large', 'xl'] },
   { id: 'terrace', rule: 'stairs climb 2.00 m', space: 'terrace', at: pt(-26, -14), reach: ['narrow', 'large', 'xl'] },
+];
+
+/** EA2e (D43, owner 2026-12-04: "real water, stepped"): a cliff band 5 m high east of the pond with a head pool on top,
+ *  whose spill is the waterfall into the pond (concept 04's fall, right of the pool bank pose), and a stream of two
+ *  level pools on two ledges north of the pond, stepping down 1.55 m and 0.7 m into it (concept 04 and 10's stepped
+ *  stream). Each pool's surface is level with the rock it spills over. These are spaces like any other: the water step
+ *  (D31 item 6) replaces level boxes with natural volumes and the look reads whichever it is given */
+const WATER_SPACES: AuthoredMap['ir']['spaces'] = [
+  { id: 'cliff', role: 'vantage', tags: [], rect: { x0: c(32), z0: c(10), x1: c(44), z1: c(24) }, floor: c(5), ceiling: null, medium: 'air', surface: 'ground' },
+  { id: 'head-pool', role: 'transit', tags: [], rect: { x0: c(32.6), z0: c(16), x1: c(38), z1: c(20) }, floor: c(4.2), ceiling: c(5), medium: 'water', surface: 'bed', side: 'soil' },
+  { id: 'ledge-1', role: 'vantage', tags: [], rect: { x0: c(25), z0: c(-8), x1: c(32), z1: c(0) }, floor: c(2), ceiling: null, medium: 'air', surface: 'ground' },
+  { id: 'stream-1', role: 'transit', tags: [], rect: { x0: c(26.5), z0: c(-6.5), x1: c(30.5), z1: c(-0.4) }, floor: c(1.35), ceiling: c(2), medium: 'water', surface: 'bed', side: 'soil' },
+  { id: 'ledge-2', role: 'vantage', tags: [], rect: { x0: c(25), z0: c(0), x1: c(32), z1: c(8) }, floor: c(0.45), ceiling: null, medium: 'air', surface: 'ground' },
+  { id: 'stream-2', role: 'transit', tags: [], rect: { x0: c(26.5), z0: c(0), x1: c(30.5), z1: c(7.6) }, floor: c(-0.2), ceiling: c(0.45), medium: 'water', surface: 'bed', side: 'soil' },
+];
+/** the pond's bed (EA2e): a bowl from 0.2 m under the surface at the bank to 1.4 m in its middle, on 1 m terrain cells
+ *  (a real bed: the water's depth colour reads it, as it will read the water step's beds) */
+const POND_BED: number[] = (() => {
+  const nx = 16, nz = 14, out: number[] = [];
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const u = (2 * i) / nx - 1, v = (2 * j) / nz - 1, r = Math.min(1, Math.sqrt(Math.sqrt(u * u * u * u + v * v * v * v)));
+    out.push(c(-0.25 - 0.2 - 1.2 * (1 - r * r)));
+  }
+  return out;
+})();
+const WATER_LINKS: AuthoredMap['ir']['links'] = [
+  { id: 'cliff-stairs', kind: 'stairs', a: 'field', b: 'cliff', rect: { x0: c(40), z0: c(0), x1: c(42), z1: c(10) }, rise: 's', from: 0, to: c(5), surface: 'rock' },
+  { id: 'ledge-1-stairs', kind: 'stairs', a: 'field', b: 'ledge-1', rect: { x0: c(32), z0: c(-8), x1: c(37), z1: c(-5) }, rise: 'w', from: 0, to: c(2), surface: 'rock' },
 ];
 
 export const ART_BENCH: AuthoredMap = {
@@ -50,16 +80,20 @@ export const ART_BENCH: AuthoredMap = {
     spaces: [
       { id: 'field', role: 'combat', tags: ['cover-zone'], rect: { x0: c(-48), z0: c(-40), x1: c(48), z1: c(40) }, floor: 0, ceiling: null, medium: 'air', surface: 'ground' },
       { id: 'terrace', role: 'vantage', tags: [], rect: { x0: c(-34), z0: c(-22), x1: c(-18), z1: c(-6) }, floor: c(2), ceiling: null, medium: 'air', surface: 'ground' },
-      { id: 'pond', role: 'transit', tags: [], rect: { x0: c(16), z0: c(8), x1: c(32), z1: c(22) }, floor: c(-1.2), ceiling: c(-0.25), medium: 'water', surface: 'bed', side: 'soil' },
+      { id: 'pond', role: 'transit', tags: [], rect: { x0: c(16), z0: c(8), x1: c(32), z1: c(22) }, floor: Math.min(...POND_BED), ceiling: c(-0.25), medium: 'water', surface: 'bed', side: 'soil', terrain: 'pond-bed' },
+      // EA2e (D43): the water round's real water, stepped. Every pool is a level liquid space that swims as the pond
+      // does; the falls between them are drawn where a pool's edge meets a drop to a lower one (render/world3d/water.ts)
+      ...WATER_SPACES,
     ],
     portals: [],
     links: [
       { id: 'terrace-stairs', kind: 'stairs', a: 'field', b: 'terrace', rect: { x0: c(-28), z0: c(-6), x1: c(-26), z1: c(-2) }, rise: 'n', from: 0, to: c(2), surface: 'rock' },
+      ...WATER_LINKS,
     ],
     blocks: [],
-    pieces: [...ROCKS, ...TREES, ...STUMPS],
+    pieces: [...ROCKS, ...TREES, ...STUMPS, ...POND_ROCKS],
     volumes: [],
-    terrain: [],
+    terrain: [{ id: 'pond-bed', rect: { x0: c(16), z0: c(8), x1: c(32), z1: c(22) }, heights: POND_BED, surface: 'bed' }],
     stations: STATIONS,
     markers: [
       { kind: 'spawn', space: 'field', at: pt(0, 12), name: 'spawn-point' },
@@ -105,3 +139,18 @@ export const BENCH_POSES_GT = [
 
 /** the species whose gameplay cameras the round-2 sheet uses: small, medium and large */
 export const BENCH_SPECIES = { small: 'tynamo', medium: 'charmander', large: 'hariyama' } as const;
+
+/** The water round's poses (task EA2e; docs/looksheet/2026-12-04-water), fixed before any of the sheet's frames, after
+ *  concept pictures 04 and 09. `kind`: `tune` poses are looked at while tuning; `holdout` poses are not rendered until
+ *  the final build (the sheet's method, docs/ENVIRONMENT_ART.md 7.3). `species` is the gameplay camera's Pokémon:
+ *  small, medium and large across the set (BENCH_SPECIES) */
+export const WATER_POSES = [
+  { id: 'w-pool', kind: 'tune', concept: '04-pool-and-waterfall', at: [6, 17], look: [20, 14], pitch: 4, species: 'charmander', reads: 'the pool from the path, the waterfall behind' },
+  { id: 'w-fall', kind: 'tune', concept: '04-pool-and-waterfall', at: [13, 21], look: [31, 16], pitch: 7, species: 'charmander', reads: 'the pool and the waterfall, concept 04\'s composition' },
+  { id: 'w-bank', kind: 'tune', concept: '04-pool-and-waterfall', at: [14.5, 18], look: [22, 14], pitch: 18, species: 'charmander', reads: 'the bank from near: foam, rings, the bed through shallow water' },
+  { id: 'w-stream', kind: 'tune', concept: '09-den-dam-and-waterfall', at: [21, 5], look: [29, 1], pitch: 9, species: 'hariyama', reads: 'the stream\'s two cascades and its flow' },
+  { id: 'w-foot', kind: 'tune', concept: '04-pool-and-waterfall', at: [25, 25], look: [32, 17], pitch: 3, species: 'charmander', reads: 'the waterfall\'s foot: the sheet, the splash, the mist' },
+  { id: 'w-low', kind: 'tune', concept: '04-pool-and-waterfall', at: [6, 17], look: [20, 14], pitch: 0, species: 'tynamo', reads: 'the pool at a low lens with a small Pokémon' },
+  { id: 'h-cliff', kind: 'holdout', concept: '09-den-dam-and-waterfall', at: [40, 22], look: [24, 15], pitch: 14, species: 'hariyama', reads: 'held out: from the cliff top over the head pool\'s lip, down to the pond' },
+  { id: 'h-north', kind: 'holdout', concept: '09-den-dam-and-waterfall', at: [35, -11], look: [28, -3], pitch: 8, species: 'charmander', reads: 'held out: the upper stream pool and its cascade from the north-east' },
+] as const;
