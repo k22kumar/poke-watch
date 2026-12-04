@@ -948,7 +948,10 @@ its marks written before any of its frames.
   GPU p95 3.03 to 3.05 ms (budget 4.0); the vegetation's cost +0.49 to +0.63 ms at the median (+0.64 to +0.79 before the
   four low families stopped casting shadows: `castShadow` in `VEG_FAMILIES`); 3,579 instances, 213k triangles drawn
   once, 330k with the shadow pass (25k without the vegetation), 201 draw calls (59). Placement and the field together
-  stay inside the load's 1.0 s. No distance culling yet (F248).
+  stay inside the load's 1.0 s. No distance culling yet (F248). *Corrected 2026-12-04 (D42): these were capped-frame
+  runs; the capped GPU p50 swings by up to ±1 ms between runs of one setup, so the "+0.6 ms" mark was not shown met.
+  Measured uncapped (GT round 5), the vegetation costs 1.85 ms, 1.54 of it the shadow pass: the mark is not met (F253,
+  F255; task VS).*
 
 **Decided without asking (D10):**
 - **The sun gain 1.1.** The camouflage lint passes in sun at every gain from 1.0 to 1.4 under the concept light; sprite
@@ -963,6 +966,123 @@ its marks written before any of its frames.
   N6's. So the bench's foxgloves, reeds, bushes and bamboo are a far fringe (F244).
 - **The great tree as a backdrop piece** until its roots and den exist on the shape system (EA2d) and the pool basin
   places it (EA2f): in reach it would need a collider the drawn trunk does not have (D33 answer 3).
+
+### The great tree (GT)
+
+The great tree redrawn by the same script in four rounds (2 to 5), toward the concept (02, 03, 07) and the owner's design
+reference (docs/reference/great-tree, D38: a canopy 30–40 m high, the main crown at 15–20 m, buttresses rising 6–8 m up
+the trunk, three variation options). The sheet is docs/looksheet/2026-12-03-great-tree. The AI trial was dropped on the
+owner's word (F249, docs/environment-art/AI_TRIAL.md); the script is this piece's method.
+
+- **Three independent pieces.**
+  - The tree: three families, one per preset of the reference (`great-tree` balanced, `great-tree-wide`,
+    `great-tree-tall`; `GT_PRESETS` and `GT_SEEDS` in the script). One file would overflow 16-bit indices, and a map
+    fetches only the one it places.
+  - The knoll (`gt-knoll`, `KNOLL`) and the boulders (`gt-boulder`): families of their own.
+  - The bench places them as one group: `GREAT_TREE` in src/rules/envart.ts, its plan point, the tree's base height,
+    and each rock's offset, height, turn and scale. Nothing in the tree depends on the knoll. The knoll is temporary
+    context: the pool basin's terrain replaces it (owner, 2026-12-03).
+- **The tree's parts**, each a function with its own parameters:
+  - `gt_trunk`: a lobed, fluted, leaning column. It flares hard at the foot, swells at the crotch and rounds off into
+    the limbs. It is closed under the ground.
+  - `gt_root`: a buttress. Its ridge leaves the trunk 6.0–7.8 m up, falls steeply, then runs out low (`GT_RUN`, 1.5 m)
+    and sinks 12.5–14.5 m from the axis. Its section is a bell flaring to `GT_ROOT_DEPTH` (0.8 m) under the ground, so
+    a root always meets the ground and never arches. It throws two smaller roots off its sides.
+  - `gt_limb`: a tapering Catmull–Rom limb.
+  - `gt_crown` (round 4, D39): the limbs and the crown as a hierarchy. Each limb carries one crown volume, and a top
+    volume sits over the crotch. A volume's foliage clusters sit at the limb's tip, at its side branches' tips and above
+    the limb, with an upper layer set back and higher. Gaps between the volumes show the limbs.
+  - `gt_puff`: a foliage cluster, a closed faceted dome: a cap, two half-step shoulders, the rim, a hem of long and
+    short leaf tips under it, and an underside drawn up inside. It is longer along its branch, leans out along it, and
+    its outline wanders by a slow wave.
+  - `gt_union`: the clusters merged into one closed shell by Blender's boolean union (the manifold solver). Nothing cuts
+    through anything; slivers under `GT_MIN_PIECE` (40) triangles go. Round 3's crown was 1,060 loose leaf plates
+    cutting through each other and through their cores: the cause of its noise (the sheet's README, "The cause").
+- **New helpers:** `loft` (rings joined into faces wound outward, ends capped), `catmull`, and `mossy` (moss on faces
+  that face up, the limit moved by a slow field, so the moss lies in patches).
+- **The foliage system** (round 5, D41: "a reusable improvement to the vegetation generation system"). The crown is the
+  shared system's, in a style. The parts:
+  - `FOLIAGE`: the styles, as data. A style holds the cluster's shape and lobes, the secondary forms, the leaf's
+    outline, size and fold, each zone's density, arrangement and angles, and the tones.
+  - `foliage_cluster`: a closed cluster with a lobed outline and a short lip, no scalloped hem.
+  - `foliage_secondaries`: smaller forms on each cluster's shoulders.
+  - `shell_union`: round 4's union.
+  - `leaf_sprays`: folded pointed-oval leaves rooted on the shell by zone (tops, outer edges, undersides). On a rim they
+    run in shingled rows; their bases are snapped onto the shell.
+  - `foliage_crown`: puts them together.
+
+  A family supplies only its anchors from its own branching. `demo-broadleaf` (`DEMOS`, not baked) is a second family's
+  look through the same code. The leaves take their own slot, `gt-leaves`. The great tree's limbs: three heavy leaders,
+  S-bends, the mass kept out along the limb, a central leader under the top volume.
+- **EAM index32** (round 5): a file over 65,535 vertices says `index32: true` and stores u32 indices
+  (src/render/world3d/eam.ts; the writer in the vegetation script). Every other file is byte-identical. The balanced
+  tree is 66,156 vertices.
+- **The crown's tests** (round 4): every preset's crown is whole, at most 3 foliage pieces and none under 40 triangles.
+  Round 5 adds: every leaf starts within 0.35 m of the shell, 8 triangles each, 150–900 per tree (mutation-checked).
+  Round 3's file fails this test.
+- **The comparison tools:** `tools/blender/gt_preview.py` renders a family from fixed cameras (front, side, elevated,
+  under, close) under fixed light at a fixed scale, in colour, neutral grey and wireframe, and prints the crown's
+  diagnostics. `tools/gtcompare.ts` sets two versions side by side.
+- **The sockets** are where each buttress's ridge meets the ground: 12.68, 13.24, 13.36, 13.48, 14.27 and 14.45 m from
+  the axis on the balanced tree. The shape system's solid roots (EA2d) fit to them (D38).
+- **Colours** from the design reference: `gt-bark`, `gt-leaf`, `gt-moss`. The knoll's `gt-turf` and `gt-soil` and the
+  rocks' `gt-rock` are the basin's ground, soil and stone.
+- **The bench's group** stands at (81, 14). Below any camera on the bench (its highest floor plus the camera's ceiling
+  and a metre), every piece stays past the play edge and the camera keep-out. Only ground at or under the edge's height
+  comes nearer, and only the crown, above 9 m, overhangs. The band beyond the edge keeps 24 m off the group: the
+  planting's points kept clear now hold beyond the edge too (`envplace.ts` `placeBeyond`).
+- **`tests/envplants.test.ts` asserts:**
+  - the keep-out, for the whole group;
+  - no gap under any root: every 1 m column through any preset under 4 m reaches under the ground;
+  - on the knoll: every root's bottom buried at least 0.2 m, every socket within 0.35 m of the knoll's surface, and the
+    tree's base on the knoll's top within 2 cm;
+  - every rock's foot under the knoll and most of it over it.
+- **Triangles** (round 5): 22,052, 26,909 and 16,529 (budget 28,000); knoll 1,512 (2,000); boulder 80 (120). Crown
+  tops 32.4, 31.1 and 38.8 m; the shell starts at 16.1, 15.9 and 20.4 m (lowest hanging leaves 15.1, 14.8, 19.0); the
+  buttresses leave the trunk at 6.0–7.8, 6.0–7.5 and 6.0–8.0 m. The sheet's README names the two figures just outside
+  the reference's approximate 15–20 m band.
+- **Measured** (round 5; the sheet's README, "Frame time: the investigation", and `perf/`).
+  - **The method.** A frame capped at 60 fps leaves the GPU to pick its clock each run, so a capped run's GPU median
+    moves by up to ±1 ms between runs of the same setup. The method that holds is `tools/s2perf.mjs --uncapped`,
+    interleaved rounds, the first discarded, medians with bootstrap intervals (`perf/runs.sh`,
+    `perf/perfstats.py`).
+  - **The numbers** (1920 × 1080, WebGL 2, S2's crowd):
+    - round 5 against round 4: +0.02 ms (90 %: −0.03 to +0.05);
+    - the great tree's group: 0.135 ms;
+    - all the vegetation: 1.85 ms, of it the shadow pass 1.54 ms (F255);
+    - frame p95 3.29 ms at the median (budget 4.0); 2 of 21 runs with everything reached 4.14 and 4.19 ms under load,
+      so the tail's margin is not established.
+  - **Dev parameter `envskip=<family,…>`** leaves families out, for attributing cost.
+  - **The report's GPU stats** now carry `p25`, `p75`, `mean` and a 0.25 ms histogram (`gpuHist`).
+
+**Decided without asking (D10):**
+- **The group at (81, 14), 9 m east of round 2's point.** At the old point, the knoll's shoulder would stand above the
+  bench's ground inside the keep-out. The alternative, a smaller knoll, would leave the roots' 14 m reach on its fall.
+  The test pins the margin.
+- **The band's tall families kept 24 m off the group** by the existing points kept clear: the same mechanism as round
+  2, with a radius equal to the knoll's level reach (one bamboo clump and the band's pieces in front of the knoll go).
+- **The knoll's top at 1.0 m over the bench**, lowered from a first try at 1.6 m. From the play edge, the higher crest
+  hid the roots from the gameplay cameras.
+- **The presets as separate files**, not variants in one file: one file would need 32-bit indices, and the bench
+  fetches only the one it places.
+- **The three presets' numbers**, all inside the reference's ranges (round 4: crown tops 32.1, 31.1, 38.0 m; crowns
+  starting at 16.0, 15.3, 20.0 m; buttresses 6.0–8.0 m). Crown radii have no range in the reference: picked so the crown
+  is wider than the tree is tall, as its silhouette shows. The owner judges the presets on `presets.jpg`.
+- **The crown as one shell by boolean union** (round 4), not clusters left overlapping. Overlapping closed clusters
+  would cut through each other wherever they meet (D39: "avoid ... visible geometric intersections"). A voxel remesh
+  would triangulate the shell at random (D39: "do not interpret low-poly as randomly triangulated"). The union keeps
+  each cluster's facets and makes the meeting lines real edges. It is deterministic (two bakes, the same bytes) and is
+  pinned by the crown test.
+- **`GT_MIN_PIECE` 40 triangles**: a real cluster has about 110, a union's slivers 4–16.
+- **Round 5's leaves as geometry and vertex colour**, not textures or a shader. A leaf's outline at the crown's edge is
+  what makes the crown read as foliage, and only geometry changes an outline. The pipeline has no UVs (EAM). A shader
+  pattern on the domes was the alternative; it would read as a pattern on a smooth dome. Budget: 28,000 triangles for a
+  great tree, measured +0.02 ms against round 4.
+- **32-bit indices only where needed** (`index32`), not a new format for every file: every other file and its loader
+  path stay as they were. The alternative, the leaves as a separate family, would tie two files to one seed.
+- **The uncapped GPU measure as the method** for any frame-cost claim, replacing the capped p50 in GT's records. The
+  capped instrument's spread (±1 ms) exceeds the marks it was asked to judge.
+- **The budget 20,000 for a great tree** (EA2c's was 15,000). Measured: +0.05 ms at 1080p against round 1.
 
 ## Dev parameters
 

@@ -250,6 +250,8 @@ export const createThreeView: CreateThreeView = async (host) => {
       plants = placeVegetation({ model: w.model, field: built.envField, planting, limit: w.limits.dressing, keepOut: w.limits.keepOut });
       places.push(...plants);
     } else plants = [];
+    // GT: `envskip` leaves families out (a dev parameter for attributing the frame's cost)
+    if (E?.skip.size) { plants = plants.filter((q) => !E.skip.has(q.family)); for (let i = places.length - 1; i >= 0; i--) if (E.skip.has(places[i].family)) places.splice(i, 1); }
     if (E && places.length) {
       const pm = worldMaterial(S.roles.cover, S.paint, W, normalsNeeded, LD, true, envFor('cover')); mats.push(pm);
       // EA2c: a plant part's material by its colour slot (src/rules/envart.ts ENV_SLOTS): its role's shading, its own
@@ -519,7 +521,9 @@ export const createThreeView: CreateThreeView = async (host) => {
     res: `${host.canvas.width}x${host.canvas.height}`, shadows, hour, binding: style?.binding,
     actorLight: AL,
     frames: iv.length, frameMs: { p50: r2(q(iv, 0.5)), p95: r2(q(iv, 0.95)), p99: r2(q(iv, 0.99)) },
-    cpuRenderMs: { p50: r2(q(cpu, 0.5)), p95: r2(q(cpu, 0.95)) }, gpuMs: gpu.length ? { p50: r2(q(gpu, 0.5)), p95: r2(q(gpu, 0.95)) } : null,
+    cpuRenderMs: { p50: r2(q(cpu, 0.5)), p95: r2(q(cpu, 0.95)) }, gpuMs: gpu.length ? { p50: r2(q(gpu, 0.5)), p95: r2(q(gpu, 0.95)), p25: r2(q(gpu, 0.25)), p75: r2(q(gpu, 0.75)), mean: r2(gpu.reduce((x, y) => x + y, 0) / gpu.length) } : null,
+    // GT round 5: the GPU times' histogram (0.25 ms bins) to read the spread of one run, not only its percentiles
+    gpuHist: gpu.length ? gpu.reduce<Record<string, number>>((h, t) => { const k = (Math.floor(t * 4) / 4).toFixed(2); h[k] = (h[k] ?? 0) + 1; return h; }, {}) : null,
     calls: st.calls, triangles: st.tris, creaturesDrawn: drawn, world: built?.stats ?? null, bench: benchStats,
     // G1b: the map's source and its presentation (generated maps): the builders' triangles, by layer, the shape block
     mesh: built && builders?.used.size ? {

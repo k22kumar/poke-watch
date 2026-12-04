@@ -121,11 +121,13 @@ G1b (render side) and "G2" reads G2a (headless) or G2b, by the scopes in the tab
 | EA2a-P | Pokémon in the world's light: `shade` becomes the default | done (2026-12-03) | `feat/ea2a-p-shade-default`. Record: docs/RENDER3D.md "Pokémon in the world's light" (decisions 45–47) and docs/looksheet/2026-12-03-actorlight "EA2a-P" (the brief, written by `/design` on `main` e20d215, went with the task). The owner's verdict (2026-12-03), asked which treatment: "the recommended shade one"; asked whether every player sees it by default: "Make it the default". Every 3D view draws `shade` with no parameter (own silhouette shadow, a quarter darker in shade, the contact disc, the oval only beyond the shadow map or with `?shadow=0`); the `today` preset and the unlit card's branches in `view.ts` are gone; `cast`, `world` and the `al*` overrides stay as dev parameters (an override alone moves the default; an unknown name draws the default). `tests/actorlight.test.ts` pins the default (the brief's named assertion changes). Frame check: 20 of 20 frames with no parameter equal `main` 7570199's `actorlight=shade` frames pixel for pixel, the 60 preset frames are unchanged, marks 2 and 3 equal EA2a's, `?shadow=0` leaves the card exactly as before; GPU p95 1.96 ms on the 3D range (1.88 before). F215. Render lane. |
 | EA2b | Environment art: the pipeline, materials, light and the art bench | done (2026-12-03; the owner reviewed the first contact sheet the same day: refine, D33, round 2 is EA2b-R) | `feat/ea2b-art-pipeline`. Behind `?envart=1` (the art bench turns it on itself; every frame without it byte-identical to `main`'s, sheet mark 0): asset-family records (`src/rules/envart.ts`), a Blender script pinned to 5.3.0 and the first family, the bench marker, our own EAM1 file (6,956 B against 15,608 B as `.glb`; D10), the build copying `content/env/*.eam` to `dist/art/env/` content-hashed, the loader and instanced draw (`src/render/three/envassets.ts`); the material base on the one family: contact occlusion, the ground's blend of grass, dirt, moss and bank, world-space colour variation, the lit-top tint (`ENV_TERMS`, a dev parameter each); the art bench `?mesh=artbench` (outside `AUTHORED_MAPS`, so no golden or replay moved) with four poses after concept pictures 04, 07 and 09. Marks (docs/looksheet/2026-12-03-envbase, written before any frame): 0, 2, 3, 4, 5 pass; 1 fails as written (two clauses: a term's change at the low pose, and the top rows holding trees and the wall, not sky); 6 not run. Frame cost +0.29 ms at the median (1080p WebGL 2; the first ground spacing, 0.5 m, was +0.47 and failed), world build 145 ms. Record: docs/RENDER3D.md "Environment art (EA2b)". Deviations: the light and atmosphere are only the fixed hour and a fog multiple as data (the sun's height, the sky gradient and aerial perspective are not: F219). F217–F222. |
 | EA2b-R | Environment art: the ground and the light, refined (round 2) | done (2026-12-03; the owner approved it provisionally the same day, D35: contact, damp, Pokémon shadows and banks stay open, F224, F233) | `feat/ea2b-r-ground-light`. D33. Record: docs/RENDER3D.md "Environment art (EA2b-R)"; the sheet, its marks (set against the concept pictures' measured values before any frame), the owner's review of round 1 and the results: docs/looksheet/2026-12-03-envbase2. On the bench only, behind `?envart=1`, and the range is byte-identical (mark 0). The ground is painted per pixel from a map-wide field baked at load: paths of exposed soil with sharp, ragged edges and a changing width, grass by moisture, height and closeness, a wall's foot as contact, damp and moss on the ground and on the wall's base, a bank's dry and wet soil. The light is data through the one time-of-day path: a lower sun with long shadows, a warm key and a cool fill, each value apart (presets `today` and `concept`; `envcard=neutral`). Round 1 stays reachable as `envround=1&envlight=today`, byte-identical to EA2b. Marks: 0, 1, 2, 3, 7, 8, 9 and 10 pass; 4 fails as written (its points read no shadow; a corrected point gives 0.519 against 0.55 to 0.75, cool shift 23.2); 5 passes 2 of 4 clauses; 6 passes at the tuning poses and fails at the held-out one (the card covers its rows). Seen in the frames: the paths, the bank's bands, the long cool shadows and the wall's moss read at gameplay distance; the contact and the damp do not (incomplete, F224); the meadow still reads as one field (composition, F229). Frame cost +0.22 ms at the median (round 1 +0.29), triangles 23,301 (round 1 86,153). Deviations from the brief: sheet B takes each term away from the finished look instead of showing each alone (round 2's terms read the field, which replaces round 1's blend); EA2b's mark 1 was not corrected (F217 stays open); the concept light is the bench's default only, and `?envart=1` elsewhere keeps today's light. F223–F229. |
-| EA2c | Environment art: trees, plants and the great tree | done (2026-12-03, round 1; the owner reviews the sheet; the AI comparison is dropped, F249) | `feat/ea2c-plants`. D29, D33, D35; brief docs/tasks/EA2c.md. Record: docs/RENDER3D.md "Environment art (EA2c)"; the sheet, its marks (written before its frames) and results: docs/looksheet/2026-12-03-plants. On the art bench and behind `?envart=1`; the range byte-identical (mark 0). One Blender script (5.3.0, seeded, byte-deterministic) writes 14 families as EAM2 files (parts in colour slots, a painted shade per vertex, baked occlusion): broadleaf trees, the berry tree, two bushes, bamboo, tufts, broad-leaf clumps, ferns, daisies, foxgloves, reeds, stumps, logs and the great tree's trunk and canopy (six root sockets recorded for EA2d). Trees and stumps draw gameplay pieces fitted to their archetypes' proxies; low plants gather where two things meet under the decoration limit (placement rules in data, `ENV_PLANTING`); the tall families stand beyond the play edge past the camera keep-out; the great tree beyond the east edge. The cards' light in sun (D35 item 1): neutral, 1.1 brighter, the colour influence its own value (`envcardk`, `envcardsun`). Marks: 0, 1, 2, 7, 8 pass; 3 fails as written (4.84 % for 5 %); 4 fails on its shade ratio (0.527 for 0.55 to 0.75, the concept light's fill: F245); 5 fails (+1.3 L\*, hardly visible: F246); 6 fails on a clause that reads the gain (F247). Frame cost +0.50 ms at the median of three runs (one over the +0.6 limit), p95 3.05 ms (budget 4.0). The AI trial: the report (docs/environment-art/AI_TRIAL.md), the owner's approval ("Yes, try it"), the port built and the weights downloaded outside the repository; nothing run. The owner dropped the comparison on 2026-12-04 after seeing the Blender great tree ("tree fine, drop AI trial"): the great tree's method is the Blender script (F249). Deviation: scope item 3's comparison was dropped on the owner's word. F242–F249. |
+| EA2c | Environment art: trees, plants and the great tree | done (2026-12-03, round 1; the owner reviews the sheet; the AI comparison is dropped, F249) | `feat/ea2c-plants`. D29, D33, D35; brief docs/tasks/EA2c.md. Record: docs/RENDER3D.md "Environment art (EA2c)"; the sheet, its marks (written before its frames) and results: docs/looksheet/2026-12-03-plants. On the art bench and behind `?envart=1`; the range byte-identical (mark 0). One Blender script (5.3.0, seeded, byte-deterministic) writes 14 families as EAM2 files (parts in colour slots, a painted shade per vertex, baked occlusion): broadleaf trees, the berry tree, two bushes, bamboo, tufts, broad-leaf clumps, ferns, daisies, foxgloves, reeds, stumps, logs and the great tree's trunk and canopy (six root sockets recorded for EA2d). Trees and stumps draw gameplay pieces fitted to their archetypes' proxies; low plants gather where two things meet under the decoration limit (placement rules in data, `ENV_PLANTING`); the tall families stand beyond the play edge past the camera keep-out; the great tree beyond the east edge. The cards' light in sun (D35 item 1): neutral, 1.1 brighter, the colour influence its own value (`envcardk`, `envcardsun`). Marks: 0, 1, 2, 7, 8 pass; 3 fails as written (4.84 % for 5 %); 4 fails on its shade ratio (0.527 for 0.55 to 0.75, the concept light's fill: F245); 5 fails (+1.3 L\*, hardly visible: F246); 6 fails on a clause that reads the gain (F247). Frame cost +0.50 ms at the median of three runs (one over the +0.6 limit), p95 3.05 ms (budget 4.0). The AI trial: the report (docs/environment-art/AI_TRIAL.md), the owner's approval ("Yes, try it"), the port built and the weights downloaded outside the repository; nothing run. The owner dropped the comparison on 2026-12-04 after seeing the Blender great tree ("tree fine, drop AI trial"): the great tree's method is the Blender script (F249). Deviation: scope item 3's comparison was dropped on the owner's word. F242–F249. *Corrected by D42 (2026-12-04): the sheet's mark 1 (the vegetation's cost at most +0.6 ms) is **not met**. Its runs used the capped GPU p50, which GT round 5 showed swings by up to ±1 ms between runs of one setup; measured uncapped, the vegetation costs 1.85 ms, 1.54 of it the shadow pass (F253, F255; VS).* |
+| GT | The great tree, rounds 2 to 5, by Blender script | done; approved by the owner for this stage (D42, 2026-12-04): round 5's structure and foliage; the wider crown preferred for the future map, subject to gameplay validation; merges after EA2c | `feat/ea2c-great-tree`, on `feat/ea2c-plants` (merges after EA2c). The owner asked to continue the great tree with the Blender script while the AI trial is parked (F249); round 2's verdict: "keep this direction, but do not consider the Great Tree finalized", with the owner's design reference (docs/reference/great-tree: canopy 30–40 m, main crown 15–20 m, buttresses 6–8 m up the trunk, three variation options) and the answer on the ground (D38). Round 3: three tree presets (`great-tree`, `-wide`, `-tall`), a knoll (`gt-knoll`) and boulders (`gt-boulder`), placed as one group (`GREAT_TREE`) at (81, 14); a 30.6 m tree (wide 30.5, tall 33.9; crowns set to start at 18, 16, 20 m, measured lowest leaves 14.3, 12.9, 17.3 m; heights and buttresses inside the reference's ranges), 6.4 m trunk foot, six buttresses from 6.0–7.8 m that split and sink 12.7–14.5 m out with a bell section 0.8 m under the ground, the reference's colours; 15,447 triangles (budget 20,000). Tests: the group's keep-out, no gap under any root, roots buried in the knoll, rocks set in it. +0.05 ms GPU over round 1 at 1080p (paired; absolute limits not judged on a loaded machine, F253). **Deviation from EA2c's brief:** the tree draws its roots (visual, out of reach), where the brief left roots to EA2d; the owner's round-3 answer keeps drawn buttresses and defers solid roots. The sockets moved from round 1's buttress feet (about 4.6 m) to where each buttress meets the ground (12.7–14.5 m on the balanced preset). D38. Round 4 (D39, 2026-12-04): the crown rebuilt as a hierarchy. Round 3's noise was its foliage generation: 1,060 loose leaf plates cutting through each other and their cores (ink and material only amplified it). Now crown volumes per limb are made of closed faceted clusters at the branch tips with a hem of leaves, merged by a boolean union into one shell (1 piece, nothing cutting through anything; a test pins every preset's crown whole). The cluster on each limb sits above it. Crown tops 32.1, 31.1, 38.0 m; crowns start at 16.0, 15.3, 20.0 m. Comparison renders at fixed cameras (colour, neutral, wireframe; front, side, elevated, under, close) by `tools/blender/gt_preview.py` and `tools/gtcompare.ts`. Vegetation cost 0.58 ms at the median, p95 at most 3.29 (F253 closed). D40 (the tree as the future map's central landmark) noted on EA2f. Round 5 (D41): the crown's construction kept; foliage identity added through a reusable foliage system (styles as data: lobed clusters, secondary forms, shingled sprays of folded pointed leaves rooted on the shell by zone, leaf slot `gt-leaves`), demonstrated on a second style (`demo-broadleaf`, not baked); heavier S-bent limbs, three leaders, a central leader under the top volume, a thicker crotch and stronger lean; 22,052 triangles (budget 28,000); EAM `index32` for files over 65,535 vertices; leaf test (every leaf on the shell). The frame-time investigation: the capped GPU p50 swings ±1 ms between runs (the GPU's clock), so EA2c's +0.6 ms mark and round 4's 0.58 were noise; uncapped, round 5 costs +0.02 ms over round 4, the great tree's group 0.135 ms, all vegetation 1.85 ms of which shadows 1.54 (F255); frame p95 3.29 (budget 4.0). Record: docs/RENDER3D.md "The great tree (GT)"; sheet docs/looksheet/2026-12-03-great-tree; tool `tools/gtsheet.ts`. Follow-ups F250–F255. |
+| VS | The vegetation's shadow cost (F255) | queued, foundation (performance); after GT; before the vegetation system's final approval (D42) | D42 (owner, 2026-12-04). Brief needed (`/design`). The shadow pass is about 83 % of the vegetation's measured cost (1.54 of 1.85 ms uncapped at 1080p on the bench; F255). Evaluate reusable, configurable shadow optimisations that keep visual quality, gameplay readability and consistent lighting: for example caster distance or importance tiers in data, a cheaper caster geometry per family, cascade or frustum fitting, caching static casters' shadows. Not wanted: switching vegetation shadows off wholesale or lowering geometry quality. Measure with the uncapped, interleaved method (docs/looksheet/2026-12-03-great-tree/perf/), against the frame's p95 budget (4.0 ms) and a vegetation-cost target the brief sets; establish the p95 tail's margin on a quiet machine (F253). |
 | FM | The fit check by gameplay consequence | queued, foundation; the shape lane, after SH3 merges | Brief: docs/tasks/FM.md (`/design`, 2026-12-03). D36, D37 (owner, 2026-12-03). The fit measure (src/world/shapes/fit.ts, `rules.shapes.fit`, scripts/shapefit.ts) rebuilt by gameplay consequence: structural parts against decorative detail with reusable collision profiles (movement, shots, sight); world-space limits by surface role and Pokémon size, screen-space limits from the gameplay camera poses; shots by their visible core; every limit in data, defaults proposed from a calibration scene and confirmed by the owner. F240 is its cause; F241 found. EA2d waits for it. |
-| EA2d | Environment art: rocks, cliffs and roots on the shape system | queued, foundation; after SH1 and EA2b, and FM (D36: picked by `/next-task` 2026-12-03 and stopped before code, F240); its brief needs a refresh for D33 answer 3, D36 and SH2–SH3 before it starts | Brief: docs/tasks/EA2d.md. The drawn form of the shape system's natural pieces, one shape source; prototypes before SH3 allowed, placement after the owner's sign-off (D32). Milestone M6. D33 answer 3 (2026-12-03): the bench pond's bank rocks and roots are this task's, as real obstacles and cover on shape-system parts, with their collision and traversal properties in data. |
+| EA2d | Environment art: rocks, cliffs and roots on the shape system | queued, foundation; after SH1 and EA2b, and FM (D36: picked by `/next-task` 2026-12-03 and stopped before code, F240); its brief needs a refresh for D33 answer 3, D36 and SH2–SH3 before it starts | Brief: docs/tasks/EA2d.md. The drawn form of the shape system's natural pieces, one shape source; prototypes before SH3 allowed, placement after the owner's sign-off (D32). Milestone M6. D33 answer 3 (2026-12-03): the bench pond's bank rocks and roots are this task's, as real obstacles and cover on shape-system parts, with their collision and traversal properties in data. *GT (2026-12-03): the great tree now draws its own buttress roots (visual, beyond the edge) and records its sockets where each buttress meets the ground, 12.7–14.5 m from its axis on the balanced preset; EA2d's solid roots fit to them. D38: no root arches, tunnels, dens or passages on the tree; traversal and collision come at this stage.* |
 | EA2e | Environment art: the look of water | queued, foundation; after EA2b | Brief: docs/tasks/EA2e.md. Pool, stream, falls and splash shaders drawn from the shape system's water volumes (D31 item 6). Milestone M6. |
-| EA2f | The pool basin: the playable test scene (the visual benchmark) | queued, foundation; after SH3, the water step, the owner's sign-off of the shape system and approved rounds of EA2a to EA2e | Brief: docs/tasks/EA2f.md (checked by `/design` before it starts). The integrated vertical slice; the owner's approval makes it the benchmark EA3 waits for. Milestone M7. |
+| EA2f | The pool basin: the playable test scene (the visual benchmark) | queued, foundation; after SH3, the water step, the owner's sign-off of the shape system and approved rounds of EA2a to EA2e | Brief: docs/tasks/EA2f.md (checked by `/design` before it starts). The integrated vertical slice; the owner's approval makes it the benchmark EA3 waits for. Milestone M7. *D40 (owner, 2026-12-04): the great tree is the map's primary central landmark; the basin's terrain, water, routes, combat spaces, sightlines and spawns are composed around it as one environment, without compromising balance, movement or camera visibility; the bench's peripheral placement is a temporary test only. The brief needs this before it starts.* *D42 (owner, 2026-12-04): the wider-crown preset (`great-tree-wide`) is preferred for the map, subject to gameplay camera, traversal and performance validation here; all three presets and the foliage system stay.* |
 | EA3 | Environment art standards and the training ground's art | on hold (until the owner approves EA2's benchmark: EA2f, docs/POOL_BASIN.md M7) | D29. "Use the approved visual target to establish reusable environment art standards before applying them to the rest of the map." The range's art goes with G1d's layout (on hold, D25). No brief yet. |
 | X1a | Cutover: flags on, fixed views retired, new replay baseline | queued, bet: the 3D range plays better than the tile range; it starts on the owner's go after the owner plays the 3D range (owner, 2026-12-01) | D9 (supersedes G0 answer B of 2026-11-24): the cutover is the training range. X1a makes the 3D stack the game once the 3D range plays. **Needs I1c, I2a, I2b, I2c, G1a and G1b, not I4.** *(I2c since D16.)* D15: the range ships with its tall grass (Fire burning it) and its breakable and timed-hazard stations inert until I4, accepted as a short gap; the pond's swimming keeps working, on the tile model's liquid rule through G1a's mesh-world seam; Q9's new liquid rules stay I4's. It retires the fixed views (D4), takes Hold out of `MODES` until G2b (`TITLE_MODES` is already `[RANGE]`), records the new range replay baseline (the range scenarios re-scripted against the station markers, WORLDGEN3D Q22.7), and sets the mesh-world perf and stuck baselines. Every map ships `lowpoly` (D11) on one fixed time of day (D12). CL's aim rule (F51) turns on here. When the bot moves onto the spatial path (it sends no crosshair ray today; THIRD_PERSON_IMPLEMENTATION.md Stage 7A), it takes the eye check and the eye launch of WORLDGEN3D CL-Q10 and CL-Q11; the fixed views retire here rather than move. F37 (determinism on Firefox, WebKit and Windows) is owed before it. It takes CL-Q9's fade-rate report on the range if I2b merged without it (F100). D31 item 7 (owner, 2026-12-03): the cutover does not wait for the natural range; the range's replays are re-recorded again when G1d lands. |
 | X1b | Delete the tile stack | queued, bet: the 3D range plays better than the tile range; it starts on the owner's go after the owner plays the 3D range (owner, 2026-12-01) | Directly after X1a (D9). Tests whose subject is the Hold or habitat hazards and whose fixtures X1b deletes become named skips on G2b's or I4's gate list, each with an F-row, never silently deleted. It deletes the flags and their off paths (docs/OVERHAUL_3D.md "Migration rules"). Closes F1, F2, F3 (D7). |
@@ -463,6 +465,119 @@ docs/reference/range-concept).
   Then: "Write it up, queue it." The brief is docs/tasks/FM.md. Decided in the brief: soft detail stays drawn only, so
   the running game gets no new collision response; a profile response that needs one becomes its own row.
 
+- **D38 The great tree: round 2 kept as the direction; a knoll and rocks as temporary context, drawn buttresses without
+  arches** (2026-12-03, the owner's verdict on GT round 2 and the answer to round 3's question). The owner's references
+  are in docs/reference/great-tree.
+  1. Round 2: "Round 2 is an improvement in scale, silhouette and branching direction. Keep this direction, but do not
+     consider the Great Tree finalized. The tree still resembles an enlarged ordinary tree rather than the ancient,
+     monumental tree depicted in the concept art."
+  2. Priorities: "Develop a substantially thicker trunk base with large, organic buttress roots. Introduce more natural
+     curvature, tapering, asymmetry and transitions between the trunk, limbs and roots. Improve canopy volume, layering,
+     irregularity and foliage cluster variation. Integrate the roots with the surrounding terrain, elevation, rocks and
+     water. Preserve gameplay readability, camera visibility, traversal and accurate collision." "Prioritize large-scale
+     morphology, silhouette and environmental integration before surface detail. Do not compensate for structural
+     weaknesses by simply adding more foliage, textures or decorative assets." "Evaluate the result against the concept
+     art and from actual gameplay cameras across Pokémon of different sizes." "Preserve modularity, reusability and
+     configurable generation parameters wherever practical."
+  3. The ground (asked how far round 3 goes; answered "Proceed with the knoll and rocks approach"): "Keep the tree,
+     terrain and rocks modular and independently configurable. Integrate the roots naturally with the ground, slope and
+     surrounding rocks. Use thick, irregular, tapered buttress roots that gradually enter the ground. Do not create root
+     arches, tunnels, dens or traversable passages. Follow the latest low-poly Great Tree design reference for geometry,
+     proportions, colours and foliage. Treat the current knoll as temporary environmental context for visual validation.
+     Defer playable root traversal, water integration and collision implementation until the appropriate development
+     stage. Avoid temporary implementation decisions that constrain the final pool-basin layout or require changes to the
+     tree asset itself."
+  GT round 3 implements it (docs/RENDER3D.md "The great tree (GT)"). It changes EA2c's scope for the great tree: the tree
+  draws its buttress roots (visual, out of reach), where EA2c left roots to EA2d; EA2d's solid roots fit to the tree's
+  sockets, and the tree carries no arches, tunnels, dens or passages.
+- **D39 The great tree's crown: a hierarchy of volumes, clusters and leaves, not loose plates** (2026-12-04, the owner's
+  verdict on GT round 3). "Approve option A. Keep the wider buttress root spread and the current structural improvements.
+  However, do not finalize the Great Tree yet. The canopy currently appears visually noisy, irregular in an uncontrolled
+  way, and composed of excessively overlapping angular geometry." "Investigate the underlying cause before making
+  changes." The direction: "Preserve the stylized low-to-mid-poly, cel-shaded 3D art direction. Establish a hierarchy of
+  large crown volumes, medium foliage clusters and simplified leaf geometry. Organize foliage clusters around the
+  underlying branch structure. Create broad, organic, asymmetrical and layered crown volumes. Preserve intentional
+  polygonal facets while reducing unnecessary visual noise. Avoid excessive overlapping geometry, random protrusions,
+  fragmented surfaces and visible geometric intersections. Avoid uniformly spherical foliage clusters, flat
+  umbrella-shaped crowns and overly conical silhouettes. Introduce controlled variation in foliage cluster dimensions,
+  orientation, density and elevation. Preserve selected gaps between foliage clusters to reveal the underlying branches
+  and improve depth. Maintain a coherent silhouette from all viewing directions. Preserve the thick, ancient trunk and
+  wide, grounded buttress roots. Do not introduce root arches, tunnels or passages." "Do not interpret low-poly as
+  randomly triangulated or excessively primitive geometry." "Separate geometry problems from material and rendering
+  problems. Resolve structural geometry problems now. Defer purely decorative surface refinements where appropriate."
+  "Improve the underlying tree generation system rather than creating a one-off correction for this specific tree."
+  "Provide comparative renders using identical cameras, lighting and scale. Include front, side, elevated, underside and
+  actual gameplay views. Include neutral-material and wireframe diagnostic views where necessary." "Evaluate the result
+  against the concept art before requesting approval." Option A: the reference's "6–8 m root spread" is how high the
+  buttresses climb the trunk; the roots keep their 12.7–14.5 m reach. The owner's pictures: docs/reference/great-tree
+  (03–05).
+- **D40 The great tree anchors the future map** (2026-12-04, the owner). "I want the Great Tree to become the primary
+  central landmark of the future map, with the environment composed around it. Keep its current placement for temporary
+  visual testing. However, do not make permanent design or implementation decisions based on its current peripheral
+  placement. When developing the new map, evaluate the tree's placement, surrounding terrain, water features, traversal
+  routes, combat spaces, sightlines and spawn locations as an interconnected environment. The tree should anchor the map
+  visually and spatially without compromising competitive balance, movement or camera visibility." The pool basin
+  (EA2f, docs/POOL_BASIN.md) composes around it; its brief needs this before it starts.
+- **D41 The great tree, round 4: the construction approved, the look not yet** (2026-12-04, the owner's verdict on GT
+  round 4). "Round 4 is a substantial improvement. Approve the new crown construction architecture and retain the
+  improvements to geometry organization, branch visibility and silhouette readability. However, the current artistic
+  appearance is not yet approved." "The new crown is considerably cleaner but has become overly simplified. Its foliage
+  resembles smooth, faceted green domes rather than recognizable clusters of stylized leaves. The target is a controlled
+  balance between these two extremes."
+  1. Canopy: "Preserve the coherent primary crown volumes and the existing structural improvements. Introduce smaller,
+     irregular secondary foliage forms within and around the primary crown volumes. Introduce simplified polygonal leaf
+     shapes selectively across the upper surfaces, outer edges and undersides of the canopy. Use leaf-shaped silhouette
+     details to make the crown recognizable as foliage without recreating the geometric noise of Round 3. Vary the size,
+     shape, orientation, elevation and density of foliage clusters in a controlled manner. Reduce the appearance of
+     uniformly rounded, spherical or scalloped foliage masses. Preserve meaningful gaps between crown volumes and
+     visibility of the underlying branches. Maintain a broad, organic, asymmetrical and layered canopy. Evaluate whether
+     geometry, materials, vertex colours, textures, shaders or a hybrid approach provide the most efficient and effective
+     implementation of each visual characteristic." "Do not assume that every leaf must be individually modelled or that
+     every foliage component must belong to a single connected mesh. Preserve the current clean construction where
+     beneficial, but prioritize artistic quality, rendering stability and performance over a specific mesh topology."
+  2. Trunk, branches, roots: "The tree must resemble an ancient, monumental landmark rather than an enlarged ordinary
+     tree. Improve the organic curvature, tapering, asymmetry and visual mass of the trunk and primary limbs where
+     necessary. Preserve natural transitions between the trunk, branches and buttress roots. Keep the approved wide root
+     spread. The roots must gradually integrate with the terrain. Do not introduce root arches, tunnels, dens or
+     traversable passages."
+  3. Art direction: "Maintain the established stylized, low-to-mid-poly, cel-shaded 3D fantasy art direction inspired by
+     a modernized PlayStation 3-era Spyro game. Prioritize intentional geometry, expressive silhouettes, recognizable
+     natural forms, controlled polygonal facets and vibrant colour relationships. The supplied concept art is the primary
+     artistic reference." "Resolve the structural characteristics now. Defer fine decorative details where appropriate,
+     but implement sufficient representative foliage detail to validate the intended visual style."
+  4. Architecture: "Avoid one-off corrections specific to the Great Tree where a reusable improvement to the vegetation
+     generation system is appropriate. Distinguish configurable artistic preferences from universal geometry
+     requirements. Different tree families must support different crown structures, foliage treatments, branching
+     patterns and proportions."
+  5. Validation: matched renders of round 4 and the refinement (front, side, elevated, underside, close-up and gameplay;
+     neutral and wireframe where useful); evaluate "silhouette readability, foliage identity, organic morphology, concept
+     art fidelity, geometric artifacts and rendering performance". "Investigate the remaining frame-time variability. The
+     reported median of 0.58 ms against a 0.6 ms limit leaves limited performance headroom, and one of three runs
+     exceeded the limit. Do not treat the performance margin as robustly established." "Do not finalize the asset until
+     the artistic direction and technical results have been reviewed."
+- **D42 The great tree approved for this stage; the vegetation's shadow cost a task of its own** (2026-12-04, the owner's
+  verdict on GT round 5). "Approve Round 5 as the Great Tree's structural and foliage design. The foliage now has an
+  appropriate balance between coherent crown volumes, recognizable leaf geometry, controlled polygonal facets and visual
+  detail. Keep the current foliage density. Do not perform another major geometry iteration without a demonstrated
+  need. Approve the trunk, branching and buttress root morphology for this development stage."
+  1. Preset: "Select the wider crown as the preferred Great Tree preset for the future map, subject to gameplay camera,
+     traversal and performance validation. Retain all three configurable presets and the reusable foliage generation
+     system."
+  2. Deferred to the art and rendering tasks: "Foliage colour relationships and cel-shading. Foliage outline treatment.
+     Bark markings, scars and moss. Fine decorative surface details. Integration with the final terrain, rocks,
+     vegetation and water."
+  3. Kept: "Keep the Great Tree as the intended central landmark of the future map. Preserve the requirement for grounded
+     buttress roots without root arches, tunnels, dens or passages."
+  4. Performance: "Approve the Great Tree's structural design independently of the outstanding vegetation performance
+     issue. Investigate and resolve [F255; F254 when said] as a separate performance task before final approval of the vegetation system.
+     Prioritize the shadow pass because it accounts for approximately 83% of the measured vegetation cost. Evaluate
+     reusable, configurable shadow optimization methods that preserve visual quality, gameplay readability and
+     consistent lighting. Avoid indiscriminately disabling vegetation shadows or reducing geometry quality." "Correct the
+     previous vegetation performance record to reflect the invalidated measurement methodology and the newly established
+     results. Do not record an unmet performance requirement as passed."
+  5. "Preserve the existing branch dependencies, review requirements and implementation architecture. Proceed with the
+     next development stage without unnecessary further iteration on the Great Tree geometry."
+  The task VS takes item 4 (the row in the queue).
 ## Item 3: A1 plan (2026-11-22)
 
 For the hero shooter. It replaces `docs/archive/size-extremes-plan.md` "Proposed stage A1", whose loader keyed on stages,
@@ -1025,6 +1140,55 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   about 16 GB with the tools) and can be deleted. The DINOv3 request at Meta is no longer needed. The input crops tool
   (`tools/ea2c_aicrop.py`) stays. The trial can be reopened for EA2d's one-off organic pieces if the owner asks
   (docs/environment-art/AI_TRIAL.md "Status (2026-12-04): dropped").
+
+### Found in GT (2026-12-03)
+
+- **F250. The art bench has no ground past its edge** [EA2f, or a backdrop-ground step; the owner]: the band beyond the
+  edge stands at y 0 over the haze. *(GT round 3: the great tree now stands on its own knoll; the rest of the band has
+  no ground.)*
+- **F251. The crowns draw darker than the concept's lime** [the next light round, with F245; the owner]: at the gameplay
+  camera every tree's crown, the great tree's included, reads mid-green where concept 02 and 03 show a light lime top.
+  The leaf slot's colour (`7cbf34`) and the concept light set it, not the geometry. *(GT round 3: the great tree's own
+  slot `gt-leaf` is brighter, b6e04a; its crown still reads darker than the reference's. Round 4 rebuilt the crown's
+  geometry; the colour stays open, F254.)*
+- **F252. The great tree's crown shades the bench's north-east corner** [EA2f, where the pool basin places the tree; the
+  owner]: the concept sun stands east-south-east at 40°, so the 22 m crown 18–32 m up throws its shade 18–29 m
+  west-north-west, about x 30–48, z 10–40 on the bench (the sheet's `gt-edge` frames stand in it). The camouflage lint
+  holds in full shade (EA2a), but where the tree stands in the pool basin decides which play space lies in its shade.
+- **F253. The frame budget's absolute limits were not judged for GT** — **answered** (GT round 5, 2026-12-04; the sheet's
+  README, "Frame time: the investigation"). The capped GPU p50 is not a reliable instrument: the same setup measured
+  twice differs by up to ±1 ms, because the GPU picks its clock each run. Uncapped and interleaved, the measures agree to
+  about ±0.05 ms:
+  - the frame's p95 is 3.29 ms at the median (budget 4.0); 2 of 21 runs with everything reached 4.14 and 4.19 ms under
+    load, so the tail's margin is not established;
+  - the great tree's group costs 0.135 ms;
+  - all the vegetation costs 1.85 ms, so EA2c's +0.6 ms vegetation mark is not met at full clock (F255).
+  *(Reopened by D41: round 4's 0.58 ms median against the 0.6 limit, with one of three runs over, was not a robust
+  margin.)* (Round 4 measured the vegetation's cost at 0.58 ms at the median and the p95 at most 3.29 ms; the
+  sheet's `perf-r4-1080p.txt`.)
+  [the next quiet-machine perf run; EA2c's merge]:
+  the 1080p runs ran on a loaded machine, where the unchanged round 1 also failed both limits (vegetation cost 0.80 ms
+  median against +0.6; p95 up to 4.28 against 4.0). GT's own increment was +0.05 ms at the median. Re-run
+  `tools/s2perf.mjs` at 1920 × 1080 on a quiet machine (no plants, round 1, GT) and record it in the sheet.
+- **F254. The great tree's decorative surface and its rendering are deferred** [the next light and material round, with
+  F245 and F251; the owner] (D39, D41: "Defer fine decorative details where appropriate"; round 5 added the leaf shapes
+  themselves). Four items:
+  - leaf bumps on the clusters' tops, the bark's scars and claw marks, moss tufts;
+  - the banded (cel) shading on large foliage facets;
+  - the ink's width on foliage (round 3's diagnosis: a minor contribution);
+  - the crown's colour against the reference's lime (F251).
+  The geometry is round 4's.
+- **F255. The vegetation's shadows cost 1.54 ms at full clock** [the owner; a light or performance round; EA2f]: measured
+  uncapped (GT round 5):
+  - all the vegetation: 1.85 ms against none;
+  - the vegetation with shadows off: 0.31 ms over none;
+  - the great tree's group: 0.135 ms.
+  The cost is the tall families beyond the play edge (trees, bamboo, bushes, logs) drawn into the shadow map. EA2c's mark
+  (+0.6 ms, set and checked with the capped instrument) is not met when measured properly. Options to weigh: no shadow
+  casting past the keep-out (their shadows fall on the band and the haze), a cheaper caster LOD, distance culling (F248),
+  a smaller shadow frustum. The frame's p95 is inside the 4.0 budget at the median (3.29 ms, round 5, 6 of 6 runs), but
+  its tail is not established: 2 of 9 uncapped round-4 runs reached 4.14 and 4.19 ms under load (the sheet's README).
+  Nothing is blocked today; a margin claim needs a quiet-machine run.
 
 ### Found in EA2a-P (2026-12-03)
 

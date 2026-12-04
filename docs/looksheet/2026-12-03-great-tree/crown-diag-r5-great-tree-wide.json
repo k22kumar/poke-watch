@@ -1,0 +1,15 @@
+{
+ "family": "great-tree-wide",
+ "triangles": 26909,
+ "foliageTriangles": 8798,
+ "pieces": 1,
+ "smallestPiece": 8798,
+ "medianPiece": 8798,
+ "piecesCutting": 0,
+ "leaves": 714,
+ "leafGroups": 663,
+ "leafTriangles": 5712,
+ "leafToShellMax": 0.3,
+ "leafToShellMedian": 0.052,
+ "leafGroupPairsCrossing": 172
+}
