@@ -176,10 +176,10 @@ export const createThreeView: CreateThreeView = async (host) => {
     const P = w.presentation, gen = !!P;
     // EA2c: the pieces an environment family draws in place of their builder (their chunk triangles still go: the skins
     // list stays whole for `unskinned`)
-    const pieceArt = E ? ENV_PIECE_FAMILY[ctx.rules.world.map] : undefined;
+    const pieceArt = E?.plants ? ENV_PIECE_FAMILY[ctx.rules.world.map] : undefined;
     // EA2c: a map whose vegetation the planting rules draw drops the generator's dressing and backdrop (the plain tufts and
     // the blocky backdrop trees), so the two do not stand on each other
-    const plantsReplace = !!E && !!ENV_PLANTING[ctx.rules.world.map];
+    const plantsReplace = !!E?.plants && !!ENV_PLANTING[ctx.rules.world.map];
     const drawnPresentation = (Q: NonNullable<typeof P>): NonNullable<typeof P> => ({
       ...Q,
       skins: pieceArt ? Q.skins.filter((k) => !(k.archetype && pieceArt[k.archetype])) : Q.skins,
@@ -235,7 +235,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     CU.light.set(...S.actor);
     // EA2b: the map's placed assets, fetched after the world draws (a map with none fetches nothing)
     envProps = null;
-    const mapId = ctx.rules.world.map, serial = ++worldSerial, places: PropPlacement[] = E ? [...(ENV_PROPS[mapId] ?? [])] : [];
+    const mapId = ctx.rules.world.map, serial = ++worldSerial, places: PropPlacement[] = E ? (ENV_PROPS[mapId] ?? []).filter((q) => E.plants || !VEG_FAMILIES[q.family]) : [];
     // EA2c: the pieces drawn by a family (fitted to their proxy), then the planting rules (where two things meet)
     if (E && P && pieceArt) {
       for (const k of P.skins) {
@@ -245,7 +245,7 @@ export const createThreeView: CreateThreeView = async (host) => {
         places.push({ family, variant: Math.floor(h * n) % n, at: [(k.min[0] + k.max[0]) / 2, (k.min[2] + k.max[2]) / 2], y: k.min[1], yaw: (k.turn ?? 0) * Math.PI / 2 + h * 6.283185307179586, scale: 1 });
       }
     }
-    const planting = E ? ENV_PLANTING[mapId] : undefined;
+    const planting = E?.plants ? ENV_PLANTING[mapId] : undefined;
     if (E && planting && built.envField && w.limits) {
       plants = placeVegetation({ model: w.model, field: built.envField, planting, limit: w.limits.dressing, keepOut: w.limits.keepOut });
       places.push(...plants);

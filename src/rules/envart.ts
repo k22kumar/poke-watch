@@ -238,7 +238,9 @@ export const ATMOSPHERE: Record<string, Atmosphere> = {
 };
 
 /** what a page asks for: terms (the defaults with the page's overrides), or null when it asks for nothing */
-export interface EnvArtLayer { terms: EnvTerms; paths: PathLine[]; atmosphere: Atmosphere; light: EnvLight; round: string; lightName: string }
+/** `plants` (EA2c): the vegetation draws (the planting rules, the families on gameplay pieces); `envplants=0` turns it
+ *  off for a comparison, and the map's pieces and dressing draw as before EA2c */
+export interface EnvArtLayer { terms: EnvTerms; paths: PathLine[]; atmosphere: Atmosphere; light: EnvLight; round: string; lightName: string; plants: boolean }
 
 /** a map's own paths (worn ground between places, docs/ENVIRONMENT_ART.md 6.5 rule 3). Data here, not registered by the
  *  map's file: the scene's side file imports this file and never the maps. The bench's: spawn to the pond's bank, and a
@@ -331,7 +333,8 @@ export const ENV_PIECE_FAMILY: Record<string, Record<string, string>> = {
  *  width's change, m), `envpathedge` (the sharp half-width, m), `envgrass`, `envcontact`, `envwallmoss`, `envdamp`,
  *  `envbank` (the dry soil band, m; `envbank=0` turns both bands off); the light's `envsunh` and `envsunturn` (degrees),
  *  `envsunk`, `envamb`, `envsun` and `envshade` (six-digit hex colours), `envcard=neutral|world` (the cards' colour
- *  influence 0 or 1), `envcardk` (that influence, 0..1) and `envcardsun` (the cards' gain in sun, 0.5..2); `envfog` (the fog's
+ *  influence 0 or 1), `envcardk` (that influence, 0..1) and `envcardsun` (the cards' gain in sun, 0.5..2); `envplants=0` (EA2c: no
+ *  vegetation); `envfog` (the fog's
  *  scale) and `envhour`. `mapId` selects the map's own paths */
 export function envArtOf(q: URLSearchParams, mapId: string, artKey: string): EnvArtLayer | null {
   const flag = q.get('envart'), onByDefault = ENV_ON_BY_DEFAULT.has(mapId);
@@ -366,5 +369,5 @@ export function envArtOf(q: URLSearchParams, mapId: string, artKey: string): Env
   const cardColour = ck !== undefined ? Math.min(1, Math.max(0, ck)) : card === 'neutral' ? 0 : card === 'world' ? 1 : L0.cardColour;
   const cardSun = cs !== undefined ? Math.min(2, Math.max(0.5, cs)) : L0.cardSun;
   const light: EnvLight = { override: Object.keys(o).length ? o : null, cardNeutral: cardColour === 0, cardColour, cardSun };
-  return { terms: t, paths: ENV_PATHS[mapId] ?? [], atmosphere, light, round, lightName };
+  return { terms: t, paths: ENV_PATHS[mapId] ?? [], atmosphere, light, round, lightName, plants: q.get('envplants') !== '0' };
 }
