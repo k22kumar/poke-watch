@@ -28,7 +28,7 @@ import type { TopField } from '../world3d/topfield';
 import { ActorLamps } from '../world3d/bake';
 import { createBackend, backendPick } from './backend';
 import { CardBatch, CardLightUniforms, CreatureUniforms, creatureMaterial, litCreatureMaterial } from './billboard';
-import { ACTOR_LIGHT, actorLightOf, shadeTint, sunRight } from '../../rules/actorlight';
+import { ACTOR_LIGHT, actorLightOf, cardSunTint, shadeTint, sunRight } from '../../rules/actorlight';
 import { contactMaterial, contactQuads } from './actorlight';
 import { blobsFiltered, contactList } from '../world3d/actorlists';
 import { Grade, SilhouetteTones, bayer4, buildPipeline, type FogCurve, type Pipeline } from './passes';
@@ -37,7 +37,7 @@ import { LensDissolve, WorldLight, liquidMaterial, worldMaterial, type EnvFieldT
 import type { EnvField } from '../world3d/envfield';
 import { noiseTile } from '../world3d/envbake';
 import type { MapTime } from '../../rules/styles/timeofday';
-import { ENV_PROPS, envArtOf, type EnvArtLayer } from '../../rules/envart';
+import { ENV_LIGHTS, ENV_PROPS, envArtOf, type EnvArtLayer, type EnvLight } from '../../rules/envart';
 import { buildProps, type PropStats } from './envassets';
 import { LENS_PASSES as LENS_ROLES } from '../../rules/lenspasses';
 import { EffectUniforms, atlasTexture, decalMaterial, decalQuads, fxMaterial, fxQuads, glowMaterial, glowQuads, ribbonMaterial, ribbonQuads, type Quads } from './effects';
@@ -118,16 +118,18 @@ export const createThreeView: CreateThreeView = async (host) => {
   let fogScale = 1;
   /** EA2b-R: the map's time with the page's light override (envart's `light`), read by the map load and setHour; and
    *  whether the cards take the key light's brightness without its colour (`envcard=neutral`) */
-  let mapTime: MapTime | null = null, cardNeutral = false;
+  let mapTime: MapTime | null = null, cardLight: Pick<EnvLight, 'cardColour' | 'cardSun'> = ENV_LIGHTS.today;
   /** EA2b-R: the ground field's textures of the current world (disposed with it) */
   let envTex: DataTexture[] = [];
   const apply = (L: LightUniforms) => {
     applied = L;
     W.apply(L); G.apply(L); CU.uLamp.value = L.lamp;
     sun.color.setRGB(L.sun[0], L.sun[1], L.sun[2]); sun.intensity = 1; sunDir = L.sunDir;
-    const sl = 0.2126 * L.sun[0] + 0.7152 * L.sun[1] + 0.0722 * L.sun[2];
     CL.tint.set(...shadeTint(L.ambOpen, AL.ambient));
-    if (cardNeutral) CL.sunCol.set(sl, sl, sl); else CL.sunCol.set(L.sun[0], L.sun[1], L.sun[2]);
+    // the sun's colour only feeds the card's sun visibility (a luminance ratio); the card's colour in sun is the sun tint's
+    CL.sunCol.set(L.sun[0], L.sun[1], L.sun[2]);
+    // EA2c (D35): the card in sun, by the environment's colour influence and the sun gain; (1, 1, 1) without the base
+    CL.sunTint.set(...cardSunTint(L.sun, cardLight.cardColour, cardLight.cardSun));
     CL.sunDir.set(L.sunDir[0], L.sunDir[1], L.sunDir[2]).normalize(); CL.sunRight.set(...sunRight(L.sunDir));
     (uFog.value as Color).setRGB(...L.fogColour); uFogNear.value = L.fogNear * fogScale; uFogFar.value = L.fogFar * fogScale; uFogK.value = L.fogAmount;
     (uHor.value as Color).setRGB(...L.skyHor); (uZen.value as Color).setRGB(...L.skyZen);
@@ -158,7 +160,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     // EA2b: the environment base (docs/RENDER3D.md "Environment art (EA2b)"): only with ?envart=1, or on the art bench
     const E: EnvArtLayer | null = envArtOf(P0, ctx.rules.world.map, w.artKey);
     fogScale = E?.atmosphere.fogScale ?? 1;
-    cardNeutral = !!E?.light.cardNeutral;
+    cardLight = E?.light ?? ENV_LIGHTS.today;
     // EA2b-R: the ground field's textures, made once the world is built (below); every role reads them
     let fieldTex: EnvFieldTextures | null = null;
     const envFor = (role: string): EnvMaterial | undefined => (E ? {

@@ -201,7 +201,7 @@ export function affordance(C: RangeLintCtx) {
 
 let ART: Record<string, { art?: { atlas?: string } }> | null = null;
 /** a species' opaque sprite pixels (linear RGB), sampled to at most `n` */
-function spritePixels(id: string, n = 4000): V3[] {
+export function spritePixels(id: string, n = 4000): V3[] {
   ART ??= JSON.parse(readFileSync(new URL('../../src/content/art.json', import.meta.url), 'utf8')).species;
   const url = ART![id]?.art?.atlas;
   if (!url) return [];

@@ -149,14 +149,25 @@ export const ENV_ROUNDS: Record<string, EnvTerms> = { 1: ENV_TERMS, 2: ENV_TERMS
 export const ENV_ROUND_DEFAULT = '2';
 
 /** the light as data (EA2b-R, D33 answer 1): each value independent, applied through the one time-of-day path
- *  (rules/styles/timeofday.ts `LightOverride`); `today` changes nothing. `cardNeutral`: the Pokémon's cards take the
- *  key light's brightness but not its colour (a look the owner picks from the sheet; the default follows the world) */
-export interface EnvLight { override: LightOverride | null; cardNeutral: boolean }
+ *  (rules/styles/timeofday.ts `LightOverride`); `today` changes nothing.
+ *  The Pokémon's cards in sun (EA2c, D35 item 1: "Use the new warm sunlight with neutral-coloured Pokémon as the starting
+ *  configuration", "darker in shade and brighter in sunlight", "Make the strength of environmental colour influence
+ *  independently configurable"; rules/actorlight.ts cardSunTint):
+ *    `cardColour`  the environment's colour influence on them, 0 (the key light's brightness only: their own colours) to
+ *                  1 (the key light's full colour)
+ *    `cardSun`     the gain in sun over the card before EA2c (1). The shade is EA2a's (`shade`, inside the camouflage lint)
+ *    `cardNeutral` true when `cardColour` is 0 (EA2b-R's switch, kept as its reading)
+ *  Before EA2c the card in sun took the binding's actor light alone, whatever the key light's colour, so EA2b-R's
+ *  `envcard=neutral` and `world` drew the same card (F234) */
+export interface EnvLight { override: LightOverride | null; cardNeutral: boolean; cardColour: number; cardSun: number }
 export const ENV_LIGHTS: Record<string, EnvLight> = {
-  today: { override: null, cardNeutral: false },
+  today: { override: null, cardNeutral: true, cardColour: 0, cardSun: 1 },
   /** the concept's light: a lower sun (long shadows), warm, over a cool blue-violet shade. Shade at about 0.63 of the
-   *  sun's lightness on the same ground (the concept's 09 and 04 measure 0.63 and 0.64: docs/looksheet/2026-12-03-envbase2) */
-  concept: { override: { sunHeight: 40, sunTurn: -35, sunColour: [1, 0.84, 0.62], sunK: 1.1, shadeColour: [0.8, 0.84, 1], ambK: 1.2 }, cardNeutral: false },
+   *  sun's lightness on the same ground (the concept's 09 and 04 measure 0.63 and 0.64: docs/looksheet/2026-12-03-envbase2).
+   *  The cards neutral (D35) and 1.1 brighter in sun (D10, EA2c: the camouflage lint passes in sun at every gain from 1 to
+   *  1.4; colours newly clipped to white are 0.8 % of the roster's sprite pixels at 1.1, 2.6 % from 1.15, Metapod 11.8 %:
+   *  docs/RENDER3D.md "Environment art (EA2c)") */
+  concept: { override: { sunHeight: 40, sunTurn: -35, sunColour: [1, 0.84, 0.62], sunK: 1.1, shadeColour: [0.8, 0.84, 1], ambK: 1.2 }, cardNeutral: true, cardColour: 0, cardSun: 1.1 },
 };
 /** the bench's default light; any other map with the base on (`?envart=1`) takes `today` unless `envlight` asks (D33 answer 1:
  *  "Do not change the training range until the visual direction is approved") */
@@ -217,7 +228,8 @@ export const ENV_PROPS: Record<string, PropPlacement[]> = {
  *  `envedge`; round 2's `envfield` (0: round 1's per-vertex blend), `envpath` (the ragged edge, m), `envwidth` (the
  *  width's change, m), `envpathedge` (the sharp half-width, m), `envgrass`, `envcontact`, `envwallmoss`, `envdamp`,
  *  `envbank` (the dry soil band, m; `envbank=0` turns both bands off); the light's `envsunh` and `envsunturn` (degrees),
- *  `envsunk`, `envamb`, `envsun` and `envshade` (six-digit hex colours), `envcard=neutral|world`; `envfog` (the fog's
+ *  `envsunk`, `envamb`, `envsun` and `envshade` (six-digit hex colours), `envcard=neutral|world` (the cards' colour
+ *  influence 0 or 1), `envcardk` (that influence, 0..1) and `envcardsun` (the cards' gain in sun, 0.5..2); `envfog` (the fog's
  *  scale) and `envhour`. `mapId` selects the map's own paths */
 export function envArtOf(q: URLSearchParams, mapId: string, artKey: string): EnvArtLayer | null {
   const flag = q.get('envart'), onByDefault = ENV_ON_BY_DEFAULT.has(mapId);
@@ -248,7 +260,9 @@ export function envArtOf(q: URLSearchParams, mapId: string, artKey: string): Env
   if (am !== undefined) o.ambK = Math.max(0, am);
   if (sc) o.sunColour = sc;
   if (sd) o.shadeColour = sd;
-  const card = q.get('envcard');
-  const light: EnvLight = { override: Object.keys(o).length ? o : null, cardNeutral: card === 'neutral' ? true : card === 'world' ? false : L0.cardNeutral };
+  const card = q.get('envcard'), ck = num('envcardk'), cs = num('envcardsun');
+  const cardColour = ck !== undefined ? Math.min(1, Math.max(0, ck)) : card === 'neutral' ? 0 : card === 'world' ? 1 : L0.cardColour;
+  const cardSun = cs !== undefined ? Math.min(2, Math.max(0.5, cs)) : L0.cardSun;
+  const light: EnvLight = { override: Object.keys(o).length ? o : null, cardNeutral: cardColour === 0, cardColour, cardSun };
   return { terms: t, paths: ENV_PATHS[mapId] ?? [], atmosphere, light, round, lightName };
 }
