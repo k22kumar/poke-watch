@@ -11,13 +11,13 @@ Asked whether to download the AI model maker and try it on the great tree (about
 owner makes): **"Yes, try it"**. The downloads wait for the owner's Hugging Face account and their acceptance of the
 DINOv3 licence on the website (section 3).
 
-## Status (2026-12-03, later): parked
+## Status (2026-12-04): dropped
 
-The owner's DINOv3 access request is pending at Meta, and the owner does not want to give real personal details to the
-form. The trial is parked, not cancelled. The great tree's method stays the Blender script (section 4, step 1). Already
-done and kept: the port is built and the TRELLIS.2 weights (about 15 GB) are downloaded in
-`/Users/kajanthkumar/Projects/vibecode/ea2c-ai-trial`; the crops are made. Missing: DINOv3 (1.2 GB). If Meta approves the
-request, the trial resumes at section 4 step 3. The other candidates stay out for the reasons in section 2.
+The owner looked at the Blender great tree on the contact sheet and answered "tree fine, drop AI trial". The great tree's
+method is the Blender script. The DINOv3 access request stays pending at Meta and is not needed. Nothing was run: the
+port and the TRELLIS.2 weights were downloaded to `/Users/kajanthkumar/Projects/vibecode/ea2c-ai-trial` (about 15 GB,
+outside the repository) and can be deleted. The trial can be reopened later for the one-off organic pieces EA2d draws
+(section 4, step 6) if the owner asks.
 
 ## 1. What the trial answers
 
