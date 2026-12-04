@@ -1,0 +1,546 @@
+{
+ "build": "/private/tmp/claude-501/-Users-kajanthkumar-Projects-vibecode-poke-watch/4f6c4cb1-615d-4c57-a087-09e6a2663ce2/scratchpad/build/index.html",
+ "holdout": true,
+ "backend": "webgpu",
+ "marks": {
+  "b04-pool-bank before": {
+   "6 bank bands (dE76 between neighbours, three rows)": [
+    {
+     "grassSoil": 27.1,
+     "soilWet": 4.5,
+     "wetWater": 13.4
+    },
+    {
+     "grassSoil": 33.4,
+     "soilWet": 10.1,
+     "wetWater": 42.6
+    },
+    {
+     "grassSoil": 31,
+     "soilWet": 13.8,
+     "wetWater": 36.5
+    }
+   ],
+   "7 grass spread": {
+    "tiles": 13,
+    "spreadL": 1.1,
+    "noiseL": 0
+   }
+  },
+  "b04-pool-bank after": {
+   "6 bank bands (dE76 between neighbours, three rows)": [
+    {
+     "grassSoil": 25.3,
+     "soilWet": 27.5,
+     "wetWater": 29
+    },
+    {
+     "grassSoil": 57.6,
+     "soilWet": 27.7,
+     "wetWater": 59.2
+    },
+    {
+     "grassSoil": 54.6,
+     "soilWet": 16,
+     "wetWater": 58.1
+    }
+   ],
+   "7 grass spread": {
+    "tiles": 13,
+    "spreadL": 26.4,
+    "noiseL": 0
+   }
+  },
+  "b07-wall-foot before": {
+   "7 grass spread": {
+    "tiles": 10,
+    "spreadL": 1.3,
+    "noiseL": 0
+   }
+  },
+  "b07-wall-foot after": {
+   "7 grass spread": {
+    "tiles": 10,
+    "spreadL": 5.7,
+    "noiseL": 0
+   }
+  },
+  "b09-meadow before": {
+   "1 path against grass (dE76)": 31.2,
+   "7 grass spread": {
+    "tiles": 13,
+    "spreadL": 1.3,
+    "noiseL": 0
+   }
+  },
+  "b09-meadow after": {
+   "1 path against grass (dE76)": 57.7,
+   "7 grass spread": {
+    "tiles": 13,
+    "spreadL": 28.7,
+    "noiseL": 0
+   }
+  },
+  "h-path-west before": {
+   "1 path against grass (dE76)": 37.6,
+   "7 grass spread": {
+    "tiles": 13,
+    "spreadL": 2.8,
+    "noiseL": 0
+   }
+  },
+  "h-path-west after": {
+   "1 path against grass (dE76)": 58.8,
+   "7 grass spread": {
+    "tiles": 13,
+    "spreadL": 1.9,
+    "noiseL": 0
+   }
+  },
+  "h-pond-east before": {
+   "6 bank bands (dE76 between neighbours, three rows)": [
+    {
+     "grassSoil": 0,
+     "soilWet": 0,
+     "wetWater": 0
+    },
+    {
+     "grassSoil": 31,
+     "soilWet": 91.7,
+     "wetWater": 0
+    },
+    {
+     "grassSoil": 91.8,
+     "soilWet": 51.7,
+     "wetWater": 6.4
+    }
+   ],
+   "7 grass spread": {
+    "tiles": 13,
+    "spreadL": 1.8,
+    "noiseL": 0
+   }
+  },
+  "h-pond-east after": {
+   "6 bank bands (dE76 between neighbours, three rows)": [
+    {
+     "grassSoil": 0,
+     "soilWet": 0,
+     "wetWater": 0
+    },
+    {
+     "grassSoil": 55.7,
+     "soilWet": 68.4,
+     "wetWater": 0
+    },
+    {
+     "grassSoil": 96.1,
+     "soilWet": 71.4,
+     "wetWater": 15.7
+    }
+   ],
+   "7 grass spread": {
+    "tiles": 13,
+    "spreadL": 0.5,
+    "noiseL": 0
+   }
+  },
+  "8 each term moves the frame (share of pixels, dE76 >= 2)": {
+   "path edge": {
+    "pose": "c-path-edge",
+    "moved": 0.0164
+   },
+   "grass": {
+    "pose": "b09-meadow",
+    "moved": 0.0749
+   },
+   "contact": {
+    "pose": "c-wall-foot",
+    "moved": 0.0739
+   },
+   "wall moss": {
+    "pose": "c-wall-foot",
+    "moved": 0.1056
+   },
+   "damp": {
+    "pose": "c-wall-foot",
+    "moved": 0.0362
+   },
+   "bank": {
+    "pose": "c-bank",
+    "moved": 0.0507
+   },
+   "light": {
+    "pose": "b09-meadow",
+    "moved": 0.79
+   }
+  },
+  "c-path-edge before": {
+   "2 3 path edge scans (px between 10 and 90 %, the 50 % crossing in m from the scan start)": [
+    {
+     "total": 43,
+     "px": 135.4,
+     "at": 1.1
+    },
+    {
+     "total": 46.5,
+     "px": 7.1,
+     "at": 0.23
+    },
+    {
+     "total": 42.9,
+     "px": 60,
+     "at": 1.1
+    },
+    {
+     "total": 46.5,
+     "px": 58.1,
+     "at": 0.92
+    },
+    {
+     "total": 43.5,
+     "px": 92.1,
+     "at": 1.24
+    },
+    {
+     "total": 43.1,
+     "px": 53.8,
+     "at": 0.96
+    },
+    {
+     "total": 44,
+     "px": 103.9,
+     "at": 1.05
+    },
+    {
+     "total": 42.1,
+     "px": 55.6,
+     "at": 1.05
+    }
+   ]
+  },
+  "c-path-edge after": {
+   "2 3 path edge scans (px between 10 and 90 %, the 50 % crossing in m from the scan start)": [
+    {
+     "total": 61.4,
+     "px": 9.2,
+     "at": 0.96
+    },
+    {
+     "total": 51.5,
+     "px": 7.1,
+     "at": 0.23
+    },
+    {
+     "total": 60,
+     "px": 8.1,
+     "at": 0.87
+    },
+    {
+     "total": 50,
+     "px": 14.3,
+     "at": 1.33
+    },
+    {
+     "total": 58.3,
+     "px": 4.1,
+     "at": 1.05
+    },
+    {
+     "total": 58.4,
+     "px": 8.2,
+     "at": 1.19
+    },
+    {
+     "total": 61.1,
+     "px": 29.3,
+     "at": 0.92
+    },
+    {
+     "total": 59.9,
+     "px": 5,
+     "at": 1.15
+    }
+   ]
+  },
+  "c-path-edge after-today-light": {
+   "2 3 path edge scans (px between 10 and 90 %, the 50 % crossing in m from the scan start)": [
+    {
+     "total": 58.6,
+     "px": 9.2,
+     "at": 0.96
+    },
+    {
+     "total": 53.8,
+     "px": 7.1,
+     "at": 0.23
+    },
+    {
+     "total": 57.1,
+     "px": 4,
+     "at": 0.87
+    },
+    {
+     "total": 52.2,
+     "px": 14.3,
+     "at": 1.33
+    },
+    {
+     "total": 55.4,
+     "px": 4.1,
+     "at": 1.05
+    },
+    {
+     "total": 55.7,
+     "px": 8.2,
+     "at": 1.19
+    },
+    {
+     "total": 57.7,
+     "px": 29.3,
+     "at": 0.92
+    },
+    {
+     "total": 56.3,
+     "px": 5,
+     "at": 1.15
+    }
+   ]
+  },
+  "c-wall-foot before": {
+   "5 wall foot (Lab)": {
+    "foot": [
+     57.59142850174979,
+     -21.898810222585052,
+     47.097488828335976
+    ],
+    "away": [
+     73.27166398677018,
+     -15.098698196246485,
+     57.072622689688636
+    ],
+    "wallBase": [
+     28.781459688328518,
+     8.112397864267374,
+     -6.51622963670675
+    ],
+    "wallHigh": [
+     39.003696792893706,
+     9.621524603680376,
+     -7.690041495914446
+    ],
+    "wallBaseHigh": 10.4
+   }
+  },
+  "c-wall-foot after": {
+   "5 wall foot (Lab)": {
+    "foot": [
+     25.95397753412073,
+     -24.52215322193266,
+     22.37644070214928
+    ],
+    "away": [
+     67.34092922191844,
+     2.5793847045662566,
+     46.62157942154289
+    ],
+    "wallBase": [
+     25.414936459183465,
+     -12.42047352097514,
+     9.925574529322123
+    ],
+    "wallHigh": [
+     44.539816395139994,
+     11.705211803043792,
+     -17.217755835128813
+    ],
+    "wallBaseHigh": 41
+   }
+  },
+  "c-wall-foot after-today-light": {
+   "5 wall foot (Lab)": {
+    "foot": [
+     51.563343853709014,
+     -27.965254687057183,
+     43.58236768666307
+    ],
+    "away": [
+     64.19239163174252,
+     2.1537544480963455,
+     46.1217292708193
+    ],
+    "wallBase": [
+     22.913519162876966,
+     -12.1415361500882,
+     11.9957451883565
+    ],
+    "wallHigh": [
+     41.01268565864095,
+     9.807474914038162,
+     -10.529930724104553
+    ],
+    "wallBaseHigh": 36.3
+   }
+  },
+  "c-bank before": {
+   "6 bank bands (dE76 between neighbours, three rows)": [
+    {
+     "grassSoil": 27.4,
+     "soilWet": 3,
+     "wetWater": 2.2
+    },
+    {
+     "grassSoil": 50.2,
+     "soilWet": 24.2,
+     "wetWater": 15.1
+    },
+    {
+     "grassSoil": 28.6,
+     "soilWet": 22.4,
+     "wetWater": 8.2
+    }
+   ]
+  },
+  "c-bank after": {
+   "6 bank bands (dE76 between neighbours, three rows)": [
+    {
+     "grassSoil": 24.5,
+     "soilWet": 42.6,
+     "wetWater": 38.5
+    },
+    {
+     "grassSoil": 29.6,
+     "soilWet": 32.3,
+     "wetWater": 26
+    },
+    {
+     "grassSoil": 54.7,
+     "soilWet": 26.6,
+     "wetWater": 27.1
+    }
+   ]
+  },
+  "c-bank after-today-light": {
+   "6 bank bands (dE76 between neighbours, three rows)": [
+    {
+     "grassSoil": 25.1,
+     "soilWet": 41.3,
+     "wetWater": 37.2
+    },
+    {
+     "grassSoil": 30.8,
+     "soilWet": 31.3,
+     "wetWater": 25.3
+    },
+    {
+     "grassSoil": 51.7,
+     "soilWet": 25.6,
+     "wetWater": 26.3
+    }
+   ]
+  },
+  "5 wall foot separations (after; footL = L* with the term / without)": {
+   "contact": {
+    "footL": 0.892,
+    "footDE": 4,
+    "wallBaseHigh": 40.8
+   },
+   "damp": {
+    "footL": 0.942,
+    "footDE": 1.8,
+    "wallBaseHigh": 40.7
+   },
+   "no wall terms": {
+    "footL": 0.826,
+    "footDE": 8.4,
+    "wallBaseHigh": 9.2
+   }
+  },
+  "4 sun against shade on the same ground (shadow map off against on)": {
+   "b07-wall-foot (-26, -5.4) concept": {
+    "lit": [
+     65.9,
+     16.8,
+     -5.3
+    ],
+    "shade": [
+     65.9,
+     16.8,
+     -5.3
+    ],
+    "ratioL": 1,
+    "coolShift": 0
+   },
+   "b07-wall-foot (-26, -5.4) today": {
+    "lit": [
+     47.4,
+     12.3,
+     -8.5
+    ],
+    "shade": [
+     47.4,
+     12.3,
+     -8.5
+    ],
+    "ratioL": 1,
+    "coolShift": 0
+   },
+   "b07-wall-foot (-23, -5.3) concept": {
+    "lit": [
+     60.6,
+     -30.7,
+     48.4
+    ],
+    "shade": [
+     31.5,
+     -27.5,
+     25.2
+    ],
+    "ratioL": 0.519,
+    "coolShift": 23.2
+   },
+   "b07-wall-foot (-23, -5.3) today": {
+    "lit": [
+     57.8,
+     -29.8,
+     47.4
+    ],
+    "shade": [
+     57.8,
+     -29.8,
+     47.4
+    ],
+    "ratioL": 1,
+    "coolShift": 0
+   },
+   "h-path-west (-13.3, -1.6) concept": {
+    "lit": [
+     50.4,
+     -17.3,
+     29.7
+    ],
+    "shade": [
+     50.4,
+     -17.3,
+     29.7
+    ],
+    "ratioL": 1,
+    "coolShift": 0
+   },
+   "h-path-west (-13.3, -1.6) today": {
+    "lit": [
+     32.7,
+     -13.6,
+     19.7
+    ],
+    "shade": [
+     32.7,
+     -13.6,
+     19.7
+    ],
+    "ratioL": 1,
+    "coolShift": 0
+   }
+  }
+ }
+}

@@ -819,6 +819,81 @@ there). The range and every frame without the parameter are byte-identical to be
   moss on up-facing parts of rocks, the leaf wrap, the liquid's foam rings and ripple arcs (6.3). The bench marker is the
   pipeline's proof, not a rock.
 
+## Environment art (EA2b-R)
+
+Round 2 of the environment base: the owner's review of round 1, "too subtle compared with the concept art" (D33). It is
+still presentation only, on the art bench and behind `?envart=1`, and the range's frames are unchanged. The bench now draws
+round 2 under the concept light by default. `envround=1&envlight=today` draws round 1 exactly as EA2b did (byte-identical
+frames). Data: `src/rules/envart.ts` (`ENV_TERMS_R2`, `ENV_LIGHTS`). The sheet: docs/looksheet/2026-12-03-envbase2, with its
+marks, set against the concept pictures' measured values before any frame.
+
+- **The causes, by layer.**
+  - The paths were gradients because round 1's blend was per vertex, 0.75 m apart, interpolated. This was distribution,
+    not colour.
+  - The grass varied by two random fields unrelated to the world: distribution.
+  - The light had the sun 75° up and no cool shade: lighting.
+  - The wall foot's occlusion was faint, and its moss was a ground colour only: lighting and materials.
+  - The bank was a soft tint: distribution. The bank's shape is geometry (the water step).
+  - Most of the remaining gap is composition: plants (EA2c), rocks and roots (EA2d), water (EA2e).
+- **The ground field** (`src/render/world3d/envfield.ts`, pure, baked at load).
+  - One grid over the map at `field` m (0.25), with these channels:
+    - the signed distance to the nearest path's edge;
+    - the distance to the nearest liquid's footprint;
+    - the distance to the foot of the nearest wall on the same level;
+    - broad contact occlusion;
+    - the lowest surface's height.
+  - A wall's foot is the bottom edge of a steep face that rises at least 0.4 m over the ground on one side. The low side is
+    read off the top field, so the faces' winding does not matter, and a cliff's skirt below the ground still counts.
+  - It is uploaded as two half-float textures, filtered linearly.
+- **The ground painted per pixel** (`worldmat.ts` `fieldGround`). In order:
+  - grass leaning lush toward water, a wall's foot and closed-in ground, drier on higher ground, with a slow break-up;
+  - moss in patches with a sharp, ragged edge at a wall's foot;
+  - the damp over it;
+  - a bank's exposed soil;
+  - the path;
+  - a bank's wet edge.
+
+  Every edge is a threshold on a distance broken by noise at three scales, so it is sharp and ragged at the pixel. Each
+  path widens and narrows at two scales, leaning wider than its own width. The soil varies toward a worn colour in
+  patches, with sparse sharp flecks.
+- **A steep face's base** (`fieldWall`): moss up to `wallMossHeight` over the ground at its foot, with a sharp ragged top.
+  Below that comes the damp, and the contact darkening at the meeting line. The contact also darkens the ground beside it
+  (`occlusion`).
+- **The light as data** (`LightOverride` in `src/rules/styles/timeofday.ts`, D33 answer 1).
+  - These values are each independent:
+    - the sun's height and turn;
+    - its colour (luminance 1) and a multiple of its strength;
+    - a colour and a multiple for the ambient fill, which is the shade's light.
+  - `lightingAt` applies them after the keyframes, so D12's one path holds (`tests/timeofday.test.ts`).
+  - A lower sun keeps an open top's key light (the intensity follows the height), so the height moves the shadows and not
+    the brightness.
+  - The presets are `today` (no override) and `concept`: 40° up, turned −35° (backlit at the meadow and pond poses), warm,
+    over a cool fill, ×1.2.
+  - Each value is a dev parameter. `envcard=neutral` makes the cards take the key light's brightness but not its colour.
+- **The noise tile** (`envbake.ts` `noiseTile`): code-made, deterministic, 256² RGBA (four independent value-noise
+  channels), repeating, mipmapped. A round-2 material samples it once per noise call, where the hash cost four sines.
+  Round 1 keeps the hash.
+
+**Decided without asking (D10):**
+- **The field is baked in the browser at load, as round 1's bakes were.** 130 to 138 ms on the bench, the field included
+  (budget 1.0 s). Alternative kept: a Node bake written to a file, for a map ten times the bench.
+- **Half-float textures.** WebGL 2 filters them linearly without an extension; float32 would need
+  `OES_texture_float_linear`.
+- **A noise tile, not hash noise.** With hash noise the base cost +0.81 ms at the median and failed mark 9; with the tile
+  it costs +0.22 ms (limit +0.35). Alternative kept: hash noise, which never repeats, if the tile's 16-cell period shows.
+- **The ground is no longer refined in round 2.** It has 23,301 triangles against round 1's 86,153 (F220).
+- **Round 1 is kept as `envround=1`** for the before-and-after comparison the owner asked for, until the owner rules on
+  round 2 (F227).
+- **The concept light's fill is 1.2.** The camouflage lint flips for Geodude against rock sides in full shade at fills
+  1.05 to 1.15 and 1.25 to 1.3 (50.8 %, the line 50 %), and passes at 1.0 and 1.2 (F226).
+- **The concept sun's turn is −35°, chosen from the bench's geometry before any frame.** It backlights the meadow and
+  pond poses (shadows toward the camera, as in concept 09), and puts the terrace's south face and its foot in shade for the
+  wall-foot read. Alternatives: +35° (the first value; front-lit meadow, the wall foot in sun) and 215° (the wall foot in
+  shade, but the meadow and pond front-lit). It is a dev parameter (`envsunturn`) and a preset value, and the owner picks
+  the light from sheet D.
+- **The concept light is the bench's default only.** Any other map with the base asked for (`?envart=1`) takes today's
+  light unless `envlight` asks, so the range keeps its light (D33 answer 1; `tests/envart.test.ts`).
+
 ## Dev parameters
 
 With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend), `profile=lowpoly`, `tod=<hour>`,
@@ -838,7 +913,7 @@ Pokémon in the world's light (EA2a; `shade` is the default since EA2a-P): `acto
 and `alshade`, `alambient`, `alcontact`, `alcast`, `alsoft`, `alcsize`, `alblob=keep|outside`, which move one value of
 the picked preset or of the default ("Pokémon in the world's light" above).
 The environment base (EA2b): `envart=0|1` (on by default on `?mesh=artbench`), `envao`, `envaodirect`, `envreach`, `envlit`,
-`envvar`, `envhue`, `envblend`, `envedge`, `envfog`, `envhour` ("Environment art (EA2b)" above).
+`envvar`, `envhue`, `envblend`, `envedge`, `envfog`, `envhour` ("Environment art (EA2b)" above). Round 2 (EA2b-R): `envround=1|2`, `envlight=today|concept`, `envfield`, `envpath`, `envwidth`, `envpathedge`, `envgrass`, `envcontact`, `envwallmoss`, `envdamp`, `envbank`, `envsunh`, `envsunturn`, `envsunk`, `envamb`, `envsun=rrggbb`, `envshade=rrggbb`, `envcard=neutral|world` ("Environment art (EA2b-R)" above).
 `window.pokewatchThree` has `report()` (its `mesh` field: the map's source, the builders' triangles, the layers), `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.
 
 ## Measuring

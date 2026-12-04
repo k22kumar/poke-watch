@@ -5,7 +5,7 @@
 // partial ranges and the preview controls are task TD's; it moves `hour` and nothing else.
 //
 // Pure data and maths (core/detmath, the rules layer's determinism rule), no three, no clock: the sim never reads it.
-import { dcos, dhypot, dsin } from '../../core/detmath';
+import { datan2, dcos, dhypot, dsin } from '../../core/detmath';
 import { hexRgb, type BiomeBinding } from './bindings';
 
 export type RGB = [number, number, number];
@@ -41,6 +41,23 @@ export interface MapTime {
   hour: number;
   /** the horizontal team axis the sun's path plane is perpendicular to (Q18.8); unit (x, z) */
   teamAxis: [number, number];
+  /** a page's change to the evaluated light (EA2b-R, D33 answer 1: the art bench's light as data); absent, none */
+  light?: LightOverride;
+}
+
+/** Changes to the evaluated light, each independent (EA2b-R, D33 answer 1: "Keep the sun angle, light colour, shadow
+ *  colour, and intensity independently configurable"). Applied by `lightingAt` after the keyframes, so the light still
+ *  has one path (D12). A field absent leaves the keyframe's value.
+ *  - `sunHeight`: the key light's height over the horizon (degrees); `sunTurn`: its direction turned about the vertical
+ *    from the path's (degrees, counter-clockwise seen from above);
+ *  - `sunColour`: the key light's colour (sRGB 0..1, scaled to luminance 1 as the keyframes' are); `sunK`: a multiple of
+ *    its intensity;
+ *  - `shadeColour`: a colour the ambient fill (what lights the shade) is multiplied by (sRGB 0..1, as a linear
+ *    multiplier); `ambK`: a multiple of the ambient fill */
+export interface LightOverride {
+  sunHeight?: number; sunTurn?: number;
+  sunColour?: RGB; sunK?: number;
+  shadeColour?: RGB; ambK?: number;
 }
 
 // ---- keyframes from a binding -------------------------------------------------------------------------------------
@@ -166,11 +183,30 @@ export function lightingAt(t: MapTime, hour: number): Lighting {
   const span = wrap24(b.hour - a.hour) || 24, u = K.length === 1 ? 0 : wrap24(h - a.hour) / span;
   // the key light fades out near the horizon (sun and moon swap there)
   const fade = Math.min(1, Math.abs(sunSine(h)) / 0.12);
+  const O = t.light;
+  let sunDir = keyLightDir(h, t.teamAxis), sunColour = lerp3(a.sun.colour, b.sun.colour, u), sunI = lerp(a.sun.intensity, b.sun.intensity, u) * fade;
+  let open = lerp6(a.ambient.open, b.ambient.open, u), enclosed = lerp6(a.ambient.enclosed, b.ambient.enclosed, u);
+  if (O) {
+    if (O.sunHeight !== undefined || O.sunTurn !== undefined) {
+      // the direction turned about the vertical, then raised to the height asked for; the intensity follows so an open
+      // top takes the key light it took on the path (the keyframes' calibration), and `sunK` alone changes how bright
+      const hl = dhypot(sunDir[0], sunDir[2]), fx = hl > 1e-6 ? sunDir[0] / hl : t.teamAxis[1], fz = hl > 1e-6 ? sunDir[2] / hl : -t.teamAxis[0];
+      const turn = ((O.sunTurn ?? 0) * Math.PI) / 180, tx = fx * dcos(turn) - fz * dsin(turn), tz = fx * dsin(turn) + fz * dcos(turn);
+      const el = O.sunHeight !== undefined ? (O.sunHeight * Math.PI) / 180 : datan2(sunDir[1], dhypot(sunDir[0], sunDir[2]));
+      const y = dsin(el), c = dcos(el);
+      sunI *= Math.max(0.035, sunDir[1]) / Math.max(0.035, y);
+      sunDir = [tx * c, y, tz * c];
+    }
+    if (O.sunColour) sunColour = norm(O.sunColour);
+    if (O.sunK !== undefined) sunI *= O.sunK;
+    const shade: RGB = mulc(O.shadeColour ? norm(O.shadeColour) : [1, 1, 1], O.ambK ?? 1);
+    if (O.shadeColour || O.ambK !== undefined) { open = six((i) => mulc(open[i], shade)); enclosed = six((i) => mulc(enclosed[i], shade)); }
+  }
   return {
     hour: h,
-    sunDir: keyLightDir(h, t.teamAxis),
-    sun: { colour: lerp3(a.sun.colour, b.sun.colour, u), intensity: lerp(a.sun.intensity, b.sun.intensity, u) * fade },
-    ambient: { open: lerp6(a.ambient.open, b.ambient.open, u), enclosed: lerp6(a.ambient.enclosed, b.ambient.enclosed, u) },
+    sunDir,
+    sun: { colour: sunColour, intensity: sunI },
+    ambient: { open, enclosed },
     sky: { hor: lerp3(a.sky.hor, b.sky.hor, u), zen: lerp3(a.sky.zen, b.sky.zen, u) },
     fog: { colour: lerp3(a.fog.colour, b.fog.colour, u), near: lerp(a.fog.near, b.fog.near, u), far: lerp(a.fog.far, b.fog.far, u), amount: lerp(a.fog.amount, b.fog.amount, u) },
     grade: { lift: lerp3(a.grade.lift, b.grade.lift, u), gamma: lerp3(a.grade.gamma, b.grade.gamma, u), gain: lerp3(a.grade.gain, b.grade.gain, u), saturation: lerp(a.grade.saturation, b.grade.saturation, u) },

@@ -8,8 +8,8 @@
 //   - emissive for self-lit liquids.
 // The liquid kind is the same family with transparency (Q18.3). Normal modes are the geometry's (render/world3d/mesh.ts).
 // Every value here comes from a ResolvedStyle (rules/styles) or the LightUniforms of the one time-of-day path.
-import { DoubleSide, FrontSide, LightingModel, NodeMaterial, Vector3 } from 'three/webgpu';
-import { Discard, Fn, attribute, clamp, diffuseColor, dot, float, floor, fract, length, max, min, mix, mod, mrt, normalView, normalWorld, packNormalToRGB, positionWorld, screenCoordinate, select, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { DoubleSide, FrontSide, LightingModel, NodeMaterial, Vector3, type Texture } from 'three/webgpu';
+import { Discard, Fn, attribute, clamp, diffuseColor, dot, float, floor, fract, length, max, min, mix, mod, mrt, normalView, normalWorld, packNormalToRGB, positionWorld, screenCoordinate, select, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import type { Ramp } from '../../rules/styles/profiles';
 import type { RoleMaterial } from '../../rules/styles/resolve';
 import type { PaintBlock } from '../../rules/styles/profiles';
@@ -86,12 +86,13 @@ function cube(n: N, six: N[]): N {
 }
 
 class WorldLighting extends LightingModel {
-  constructor(private readonly r: Ramp, private readonly W: WorldLight, private readonly tint: [number, number, number], private readonly ao = 0, private readonly aoDirect = 0) { super(); }
+  /** `ao`: the occlusion node (1 open, less where surfaces touch), or null for none; `aoDirect` its share on the key light */
+  constructor(private readonly r: Ramp, private readonly W: WorldLight, private readonly tint: [number, number, number], private readonly ao: N | null = null, private readonly aoDirect = 0) { super(); }
   direct({ lightDirection, lightColor, reflectedLight }: N) {
     const ndl = normalView.dot(lightDirection).clamp();
     let lit: N = ramp(ndl, this.r).mul(lightColor).mul(diffuseColor.rgb);
     // EA2b: a share of the contact occlusion darkens the key light too (envart aoDirect); terms at zero build no node
-    if (this.ao > 0 && this.aoDirect > 0) lit = lit.mul(mix(float(1), attribute('aAO', 'float'), this.ao * this.aoDirect));
+    if (this.ao && this.aoDirect > 0) lit = lit.mul(mix(float(1), this.ao, this.aoDirect));
     reflectedLight.directDiffuse.addAssign(lit);
   }
   indirect(builder: N) {
@@ -99,7 +100,7 @@ class WorldLighting extends LightingModel {
     const sky: N = attribute('aSky', 'float');
     let amb: N = mix(cube(normalWorld, this.W.uEnclosed), cube(normalWorld, this.W.uOpen), sky).mul(vec3(...this.tint));
     // EA2b: the baked contact occlusion removes `ao` of the ambient where surfaces touch (terms at zero build no node)
-    if (this.ao > 0) amb = amb.mul(mix(float(1), attribute('aAO', 'float'), this.ao));
+    if (this.ao) amb = amb.mul(this.ao);
     const lamp: N = attribute('aLamp', 'vec3').mul(this.W.uLamp);
     reflectedLight.indirectDiffuse.addAssign(amb.add(lamp).mul(diffuseColor.rgb));
   }
@@ -114,22 +115,135 @@ const lin = (c: [number, number, number]): [number, number, number] => [srgbToLi
 
 /** a hash of a lattice point to 0..1 (the shader twin of render/world3d/envbake.ts valueNoise) */
 const h2 = (p: N): N => fract(dot(p, vec2(127.1, 311.7)).sin().mul(43758.5453));
-/** smooth value noise in 0..1 with a wave length in metres */
-function vnoise(wave: number, salt: number): N {
+/** smooth value noise in 0..1 with a wave length in metres, from the hash (four sines a sample) */
+function hashNoise(wave: number, salt: number): N {
   const q: N = positionWorld.xz.div(wave).add(salt * 17.3), i: N = floor(q), f: N = fract(q), u: N = f.mul(f).mul(float(3).sub(f.mul(2)));
   const a: N = h2(i), b: N = h2(i.add(vec2(1, 0))), c: N = h2(i.add(vec2(0, 1))), d: N = h2(i.add(vec2(1, 1)));
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
+/** EA2b-R: the noise tile (render/world3d/envbake.ts noiseTile) the material being built samples instead, one fetch a
+ *  sample (the round's frame budget); set only while a round-2 material builds its nodes, so round 1 draws as before */
+let tile: Texture | null = null;
+const TILE_CELLS = 16;
+const CH = ['x', 'y', 'z', 'w'] as const;
+/** smooth value noise in 0..1 with a wave length in metres: from the tile when one is set (a channel and an offset per
+ *  salt, so uses do not repeat one another), else from the hash */
+function vnoise(wave: number, salt: number): N {
+  if (!tile) return hashNoise(wave, salt);
+  const off = vec2((salt * 0.1373) % 1, (salt * 0.3119) % 1);
+  return (texture(tile, positionWorld.xz.div(wave * TILE_CELLS).add(off)) as N)[CH[salt % 4]];
+}
+
+/** the ground field's textures and their plan (EA2b-R; render/world3d/envfield.ts): `tex` RGBA = path, water, foot, ao;
+ *  `height` R = the ground's height */
+export interface EnvFieldTextures { tex: Texture; height: Texture; x0: number; z0: number; w: number; d: number }
 
 /** what a material takes from the environment base (task EA2b): the terms, and for a ground role the four colours of the
- *  blend (grass, dirt, moss, bank; sRGB) */
-export interface EnvMaterial { terms: EnvTerms; blend?: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]] }
+ *  blend (grass, dirt, moss, bank; sRGB). EA2b-R: the field's textures (`field`), and whether the role is the ground's
+ *  (`ground`: the field paints it; any other role reads the field for a wall's base) */
+export interface EnvMaterial { terms: EnvTerms; blend?: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]]; field?: EnvFieldTextures; ground?: boolean; noise?: Texture }
+
+/** EA2b-R: the field's nodes a material reads: the ground's four channels at the fragment, and for a steep face the
+ *  height over the ground at its foot (read 0.4 m out along the face's normal) and how steep it is */
+interface FieldNodes { F: N; h: N; side: N }
+function fieldNodes(fx: EnvFieldTextures): FieldNodes {
+  const uvOf = (xz: N): N => xz.sub(vec2(fx.x0, fx.z0)).div(vec2(fx.w, fx.d));
+  const F: N = texture(fx.tex, uvOf(positionWorld.xz));
+  const gh: N = texture(fx.height, uvOf(positionWorld.xz.add(normalWorld.xz.mul(0.4)))).x;
+  return { F, h: positionWorld.y.sub(gh), side: float(1).sub(smoothstep(0.35, 0.6, normalWorld.y.abs())) };
+}
+
+/** EA2b-R: the occlusion a material's light takes: round 1's per-vertex contact occlusion, or with the field the ground's
+ *  broad occlusion from the field and the contact darkening at a wall's foot, on the ground and on the wall's base */
+function occlusion(env: EnvMaterial | undefined, fn: FieldNodes | null): N | null {
+  if (!env || !(env.terms.ao > 0 || (fn && env.terms.contact > 0))) return null;
+  const T = env.terms;
+  if (fn && env.ground) {
+    let o: N = mix(float(1), fn.F.w, T.ao);
+    if (T.contact > 0) o = o.mul(float(1).sub(float(1).sub(smoothstep(0, T.contactReach, fn.F.z)).mul(T.contact)));
+    return o;
+  }
+  let o: N = T.ao > 0 ? mix(float(1), attribute('aAO', 'float'), T.ao) : float(1);
+  if (fn && T.contact > 0) o = o.mul(float(1).sub(float(1).sub(smoothstep(0, T.contactReach * 0.6, fn.h)).mul(fn.side).mul(T.contact)));
+  return o;
+}
+
+/** EA2b-R: the ground painted from the field (docs/RENDER3D.md "Environment art (EA2b-R)"): grass by its surroundings,
+ *  the damp and moss at a wall's foot, the bank's soil, the path, the bank's wet edge, in that order. Every edge is a
+ *  threshold on a distance broken by noise at three scales, so it is sharp and ragged at the pixel, never a gradient
+ *  between vertices. Terms at zero build no node */
+function fieldGround(c0: N, T: EnvTerms, fn: FieldNodes): N {
+  const F = fn.F;
+  let c: N = c0;
+  const n1: N = vnoise(0.9, 11).sub(0.5), n2: N = vnoise(2.7, 12).sub(0.5), n3: N = vnoise(0.3, 13).sub(0.5);
+  if (T.grassField > 0) {
+    // lush toward water, a wall's foot and closed-in ground, a slow break-up, drier on higher ground
+    const moist: N = float(1).sub(smoothstep(0, T.moistReach, F.y)), foot: N = float(1).sub(smoothstep(0, T.moistReach * 0.4, F.z));
+    const closed: N = float(1).sub(F.w), brk: N = vnoise(18, 17).sub(0.5).mul(2 * T.grassBreak), elev: N = clamp(positionWorld.y.mul(T.elevLean), -0.5, 0.5);
+    const lush: N = clamp(moist.mul(0.85).add(foot.mul(0.5)).add(closed.mul(0.8)).add(brk.mul(0.35)).sub(elev).add(0.12), 0, 1);
+    c = mix(c, vec3(...lin(T.grassLush)), lush.mul(T.grassField));
+  }
+  if (T.wallMoss > 0 && T.mossReach > 0) {
+    // moss in patches with a sharp, ragged edge, reaching out from the foot to about `mossReach`
+    const m: N = float(1).sub(smoothstep(T.mossReach * 0.7 - 0.04, T.mossReach * 0.7 + 0.04, F.z.add(n1.mul(0.7)).add(n3.mul(0.35))));
+    c = mix(c, vec3(...lin(T.mossColour)), m.mul(0.9));
+  }
+  if (T.damp > 0) {
+    // the damp darkens whatever is at the foot, moss included: a soft band (moisture has no edge)
+    const d: N = float(1).sub(smoothstep(0, T.dampReach, F.z.add(n1.mul(0.25))));
+    c = mix(c, c.mul(vec3(...T.dampColour)), d.mul(T.damp));
+  }
+  const bankOn = T.bankWet + T.bankDry > 0, wd: N = bankOn ? F.y.add(n1.mul(T.bankRagged)).add(n2.mul(T.bankRagged * 0.6)) : null, e = 0.05;
+  if (bankOn && T.bankDry > 0) {
+    const soil: N = float(1).sub(smoothstep(T.bankWet + T.bankDry - e, T.bankWet + T.bankDry + e, wd));
+    c = mix(c, vec3(...lin(T.bankSoil)).mul(float(1).add(n3.mul(0.2))), soil);
+  }
+  if (T.pathEdge > 0 || T.pathRagged > 0) {
+    // the width changes at two scales along the path, a long swell and a shorter one, leaning to wider than the path's
+    // own width (a worn path spreads where it is walked; it never thins to a thread)
+    const wv: N = vnoise(T.pathWidthWave, 14).sub(0.38).mul(2 * T.pathWidthVar * 0.7).add(vnoise(T.pathWidthWave * 0.4, 18).sub(0.38).mul(2 * T.pathWidthVar * 0.3));
+    const dp: N = F.x.sub(wv).add(n1.mul(T.pathRagged)).add(n2.mul(T.pathRagged * 0.7)).add(n3.mul(T.pathRagged * 0.3));
+    const soft: N = mix(float(Math.max(0.005, T.pathEdge)), float(Math.max(0.005, T.pathSoft)), smoothstep(1 - T.pathSoftShare - 0.08, 1 - T.pathSoftShare + 0.08, vnoise(6, 15)));
+    const dirt: N = float(1).sub(smoothstep(float(0).sub(soft), soft, dp));
+    // the soil varies toward its worn colour in broad patches, with sparse small flecks of it (small-scale definition,
+    // the concept's 04 and 09, never per-pixel noise: each fleck is a threshold on a 0.35 m field, sharp-edged)
+    const worn: N = smoothstep(0.3, 0.75, vnoise(1.4, 16)).mul(T.dirtVar);
+    const fleck: N = smoothstep(0.74, 0.78, vnoise(0.35, 19)).mul(T.dirtVar * 0.8);
+    const dc: N = mix(vec3(...lin(T.dirtColour)), vec3(...lin(T.dirtDeep)), clamp(worn.add(fleck), 0, 1));
+    c = mix(c, dc, dirt);
+  }
+  if (bankOn && T.bankWet > 0) {
+    const wet: N = float(1).sub(smoothstep(T.bankWet - e, T.bankWet + e, wd));
+    c = mix(c, vec3(...lin(T.bankDamp)), wet);
+  }
+  return c;
+}
+
+/** EA2b-R: a steep face's base: moss up to `wallMossHeight` m over the ground at its foot (a ragged top), and the damp
+ *  darkening of its lowest 0.35 m */
+function fieldWall(c0: N, T: EnvTerms, fn: FieldNodes): N {
+  let c: N = c0;
+  const above: N = smoothstep(-0.08, 0, fn.h);
+  if (T.wallMoss > 0 && T.wallMossHeight > 0) {
+    // a sharp, ragged top edge (moss stops, it does not fade), its height varying along the wall at two scales
+    const nm: N = vnoise(0.8, 21).sub(0.5).mul(T.wallMossHeight * 0.9).add(vnoise(0.22, 22).sub(0.5).mul(T.wallMossHeight * 0.3));
+    const m: N = float(1).sub(smoothstep(T.wallMossHeight * 0.85 - 0.025, T.wallMossHeight * 0.85 + 0.025, fn.h.sub(nm))).mul(fn.side).mul(above);
+    c = mix(c, vec3(...lin(T.mossColour)), m.mul(T.wallMoss));
+  }
+  if (T.damp > 0) {
+    const d: N = float(1).sub(smoothstep(0, 0.35, fn.h)).mul(fn.side).mul(above);
+    c = mix(c, c.mul(vec3(...T.dampColour)), d.mul(T.damp));
+  }
+  return c;
+}
 
 /** the paint terms on the base colour (Q23.6): facet tone, the vertical gradient below the local top, strata on steep
  *  faces. Terms at zero build no nodes. EA2b adds, only with `env`: the ground's blend of four colours in place of the
- *  one base, then world-space colour variation and the lit-top tint */
-function painted(base: [number, number, number], P: PaintBlock, env?: EnvMaterial): N {
+ *  one base, then world-space colour variation and the lit-top tint. EA2b-R: with the field, the ground is painted from
+ *  it and a steep face's base takes moss and damp */
+function painted(base: [number, number, number], P: PaintBlock, env?: EnvMaterial, fn?: FieldNodes | null): N {
   let c: N = vec3(...lin(base));
+  if (fn && env) c = env.ground ? fieldGround(c, env.terms, fn) : fieldWall(c, env.terms, fn);
   if (env?.blend && env.terms.blend > 0) {
     const w: N = attribute('aBlend', 'vec4'), B = env.blend.map((x) => vec3(...lin(x)));
     const blended: N = B[0].mul(w.x).add(B[1].mul(w.y)).add(B[2].mul(w.z)).add(B[3].mul(w.w));
@@ -170,8 +284,11 @@ export const normalTarget = (ink: number): N => (vec4 as N)(packNormalToRGB(norm
  *  role, which dissolves between the lens and the Pokémon; `front`: back faces culled (G1b, F148: generated maps, whose
  *  faces `emit` and the builders wind outward) */
 export function worldMaterial(m: RoleMaterial, P: PaintBlock, W: WorldLight, normals = false, lens?: LensDissolve, front = false, env?: EnvMaterial): NodeMaterial {
-  const mat = new WorldNodeMaterial(() => new WorldLighting(m.ramp, W, m.shadowTint, env?.terms.ao ?? 0, env?.terms.aoDirect ?? 0));
-  mat.colorNode = lens ? dissolved(lens, vec4(painted(m.base, P, env), 1)) : vec4(painted(m.base, P, env), 1);
+  const fn = env?.field && env.terms.field > 0 ? fieldNodes(env.field) : null;
+  const ao = occlusion(env, fn);
+  const mat = new WorldNodeMaterial(() => new WorldLighting(m.ramp, W, m.shadowTint, ao, env?.terms.aoDirect ?? 0));
+  tile = fn && env?.noise ? env.noise : null;
+  try { mat.colorNode = lens ? dissolved(lens, vec4(painted(m.base, P, env, fn), 1)) : vec4(painted(m.base, P, env, fn), 1); } finally { tile = null; }
   if (normals) mat.mrtNode = mrt({ normal: normalTarget(m.ink) });
   // the adapter's side faces are not consistently wound (ROADMAP F104): DoubleSide until X1b deletes it
   mat.side = front ? FrontSide : DoubleSide;

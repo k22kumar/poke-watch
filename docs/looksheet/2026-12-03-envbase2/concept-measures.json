@@ -1,0 +1,127 @@
+{
+ "09-den-dam-and-waterfall.jpg": {
+  "boxes": {
+   "dirt-sun": {
+    "lab": [
+     79.8,
+     16.1,
+     40.3
+    ],
+    "hex": "#fab87b"
+   },
+   "dirt-shade": {
+    "lab": [
+     50.6,
+     10.4,
+     10.8
+    ],
+    "hex": "#907268"
+   },
+   "grass-sun": {
+    "lab": [
+     84.1,
+     -21.1,
+     75
+    ],
+    "hex": "#d3db30"
+   },
+   "grass-sun-2": {
+    "lab": [
+     82.6,
+     -23.1,
+     72.7
+    ],
+    "hex": "#cbd831"
+   },
+   "grass-sun-3": {
+    "lab": [
+     83.6,
+     -20.7,
+     71.3
+    ],
+    "hex": "#ced83b"
+   },
+   "grass-shade": {
+    "lab": [
+     53.2,
+     -23.4,
+     46.4
+    ],
+    "hex": "#658329"
+   },
+   "water": {
+    "lab": [
+     53.8,
+     -14.9,
+     -20.9
+    ],
+    "hex": "#4b8da7"
+   }
+  },
+  "path against grass (dE76, both in sun)": 51.1,
+  "grass sun against shade (dE76)": 42.2,
+  "grass shade lightness (shade L / sun L)": 0.633,
+  "grass shade cool shift (b* sun - b* shade)": 28.6,
+  "dirt sun against shade (dE76)": 41.9,
+  "dirt shade lightness (shade L / sun L)": 0.634,
+  "dirt shade cool shift (b* sun - b* shade)": 29.5,
+  "bank sand against grass (dE76)": null,
+  "bank sand against water (dE76)": null,
+  "sunlit grass spread (L* range, max dE76)": {
+   "L": 1.5,
+   "dE": 3.8
+  },
+  "lines": {
+   "path-edge": {
+    "width": 5,
+    "total": 26.8,
+    "at": 5
+   }
+  }
+ },
+ "04-pool-and-waterfall.jpg": {
+  "boxes": {
+   "dirt-sun": {
+    "lab": [
+     73.7,
+     23.5,
+     44.1
+    ],
+    "hex": "#f19f63"
+   },
+   "dirt-shade": {
+    "lab": [
+     47.3,
+     10.5,
+     5.9
+    ],
+    "hex": "#836968"
+   },
+   "grass-sun": {
+    "lab": [
+     76.6,
+     -27.2,
+     73.1
+    ],
+    "hex": "#b1c71c"
+   }
+  },
+  "path against grass (dE76, both in sun)": 58.5,
+  "grass sun against shade (dE76)": null,
+  "grass shade lightness (shade L / sun L)": null,
+  "grass shade cool shift (b* sun - b* shade)": null,
+  "dirt sun against shade (dE76)": 48.2,
+  "dirt shade lightness (shade L / sun L)": 0.642,
+  "dirt shade cool shift (b* sun - b* shade)": 38.2,
+  "bank sand against grass (dE76)": null,
+  "bank sand against water (dE76)": null,
+  "sunlit grass spread (L* range, max dE76)": null,
+  "lines": {
+   "path-edge": {
+    "width": 6,
+    "total": 52,
+    "at": 7
+   }
+  }
+ }
+}
