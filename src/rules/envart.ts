@@ -210,7 +210,7 @@ export const ENV_ROUND_DEFAULT = '2';
  *    `cardSun`     the gain in sun over the card before EA2c (1). The shade is EA2a's (`shade`, inside the camouflage lint)
  *    `cardNeutral` true when `cardColour` is 0 (EA2b-R's switch, kept as its reading)
  *  Before EA2c the card in sun took the binding's actor light alone, whatever the key light's colour, so EA2b-R's
- *  `envcard=neutral` and `world` drew the same card (F234) */
+ *  `envcard=neutral` and `world` drew the same card (F241) */
 export interface EnvLight { override: LightOverride | null; cardNeutral: boolean; cardColour: number; cardSun: number }
 export const ENV_LIGHTS: Record<string, EnvLight> = {
   today: { override: null, cardNeutral: true, cardColour: 0, cardSun: 1 },

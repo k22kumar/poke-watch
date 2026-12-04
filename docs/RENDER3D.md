@@ -940,10 +940,15 @@ its marks written before any of its frames.
   their feet are recorded in the file's header (`sockets`: position, direction, width) for the roots EA2d draws on the
   shape system's parts.
 - **The cards' light in sun (D35 item 1).** Before EA2c the card in sun took the binding's actor light alone, whatever the
-  key light's colour, so EA2b-R's `envcard=neutral` and `world` drew the same card (F234). Now a sun tint
+  key light's colour, so EA2b-R's `envcard=neutral` and `world` drew the same card (F241). Now a sun tint
   (`rules/actorlight.ts cardSunTint`) multiplies it: the gain in sun (`cardSun`) times the key light's colour at luminance
   1, mixed from white by the environment's colour influence (`cardColour`, 0 to 1). Without the base it is exactly
   (1, 1, 1). The concept light ships neutral (influence 0) and 1.1 brighter in sun; the shade is EA2a's.
+- **Measured** (docs/looksheet/2026-12-03-plants): the bench with S2's crowd, WebGL 2, 1920 × 1080, three paired runs:
+  GPU p95 3.03 to 3.05 ms (budget 4.0); the vegetation's cost +0.49 to +0.63 ms at the median (+0.64 to +0.79 before the
+  four low families stopped casting shadows: `castShadow` in `VEG_FAMILIES`); 3,579 instances, 213k triangles drawn
+  once, 330k with the shadow pass (25k without the vegetation), 201 draw calls (59). Placement and the field together
+  stay inside the load's 1.0 s. No distance culling yet (F247).
 
 **Decided without asking (D10):**
 - **The sun gain 1.1.** The camouflage lint passes in sun at every gain from 1.0 to 1.4 under the concept light; sprite
@@ -955,7 +960,7 @@ its marks written before any of its frames.
   byte a vertex.
 - **The tall families beyond the keep-out.** Today's restrictions stand until the shape system's steps land (D32): a plant
   taller than the decoration limit in reach would hide a body the game does not hide (Q15.8), and tall grass hiding is
-  N6's. So the bench's foxgloves, reeds, bushes and bamboo are a far fringe (F236).
+  N6's. So the bench's foxgloves, reeds, bushes and bamboo are a far fringe (F243).
 - **The great tree as a backdrop piece** until its roots and den exist on the shape system (EA2d) and the pool basin
   places it (EA2f): in reach it would need a collider the drawn trunk does not have (D33 answer 3).
 

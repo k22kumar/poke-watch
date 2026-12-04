@@ -53,3 +53,46 @@ Written 2026-12-03, before any frame of this sheet was captured, and committed o
 | 8 | The rules hold | `tests/envplants.test.ts`: every plant in reach under the decoration limit, off the paths and out of the water; tall families only past the keep-out; the trunk and stump fits; the budgets |
 
 What the marks do not judge: whether it looks like the concept. That is the owner's verdict, from the contact sheets.
+
+## Changes made after the marks were written
+
+- **The capture tool, not the marks.** The first runs of `tools/plantsheet.ts` stood on several poses on one page (the
+  rig's look turns by deltas, so every pose after the first started from the last one's pitch), and took each picture
+  before the vegetation was drawn (capture mode draws only when the sim advances, and the plants arrive after the last
+  advance). Both are fixed: one page per frame, one more advance once the plants are in the scene. No mark changed.
+- **The HUD is shown** (as in round 2's sheet and in play), not hidden as the method first said.
+- **Tuning, at the tuning poses only:** the plants at a wall's foot denser (mark 3: 2.8 % → 4.8 %), and the four low
+  families cast no shadow (mark 1: the vegetation's median cost +0.64 to +0.79 ms → +0.49 to +0.63 ms). The held-out
+  poses were captured once, on the final build.
+
+## Results (the final build, `859f61e`)
+
+| # | Mark | Result |
+|---|---|---|
+| 0 | The range is unchanged | **pass**: 4 of 4 poses byte-identical to `main` `aa8f709`'s build |
+| 1 | The frame budget holds | **pass**: GPU p95 3.03, 3.05, 3.05 ms (budget 4.0); the vegetation's cost +0.50, +0.49, +0.63 ms at the median, the median of the three runs +0.50 (limit +0.6); one of the three runs is over. 330k triangles in the frame (shadow pass included) against 25k before; 201 draw calls against 59 (`perf.txt`; before the shadow change, `perf-before-shadow-change.txt`) |
+| 2 | The vegetation shows in play | **pass** at all 9 tuning poses (2.8 to 33 % of the frame) and both held-out poses (10.2 %, 10.9 %; need 1 %) |
+| 3 | Plants show at a wall's foot | **fails as written**: 4.84 % (need 5 %) |
+| 4 | Crowns shade open ground | **fails as written**: 9.7 % of the lower half darkens (need 3 %), but the shade is 0.527 of the open grass's L\* (band 0.55 to 0.75; the concept 0.63). The plants pass the first clause; the ratio is the concept light's (its fill 1.2, F226 bounds it): F244 |
+| 5 | The cards are brighter in sun | **fails as written**: +1.3 L\* at gain 1.1 (need 2). In sheet C gains 1.0, 1.1 and 1.3 look nearly alike: by the owner's rule, incomplete (F245) |
+| 6 | The colour influence is its own value | **fails as written**: influence 1 against 0, +5.5 b\* (need 3: passes); but the neutral clause compares the shipped frame (gain 1.1) with gain 1.0 and reads the gain's own shift (Δa\* 1.22, need under 1): the clause measures the gain, not a colour cast (F246) |
+| 7 | Readability holds | **pass** (`tests/envplants.test.ts`) |
+| 8 | The rules hold | **pass** (`tests/envplants.test.ts`) |
+
+**Seen in the frames** (the verdict is the owner's; these are Claude's notes):
+- **Sheet A, the three cameras.** Trees with round faceted crowns and a tree line now stand round the meadow and the pond;
+  their shade crosses the ground in the pond and meadow views. The Pokémon read clearly against the plants at every
+  camera. At Tynamo's low camera the in-reach plants are barely visible: under 0.23 m they are tiny at that distance
+  (F243). The open meadow is still mostly one lime field, with sparse tufts and daisies (F229).
+- **Sheet B, before and with.** The generator's blocky backdrop trees and plain tufts are gone; the crowns, bamboo and
+  bushes of the band beyond the edge and the great tree replace them (`e-edge`, 33 % of the frame). Clumps and ferns line
+  the terrace's foot (`c-wall-foot`), thin. The pond's banks hold almost no plants: the drop rule caps them near zero
+  within about a metre of the water (F242).
+- **Sheet C, the Pokémon in the light.** The differences between the gains are hard to see at the gameplay camera; full
+  colour (influence 1) warms the card a little. At `c-tree` the Pokémon stands in sun, so this sheet shows no card in a
+  crown's shade.
+- **Sheet D, beyond the edge.** The great tree reads as the monumental piece behind the pond, its buttresses at its foot;
+  the tall families are a far fringe past the camera keep-out.
+- **Against the concept** (02, 03, 04, 05, 09): the largest gaps that remain are the plants at meeting places taller
+  than the limit (ferns, foxgloves, broad leaves at a path's edge and a bank), rocks and roots (EA2d), water (EA2e), and
+  the composition of the pool basin (EA2f).
