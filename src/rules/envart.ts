@@ -211,7 +211,8 @@ export const ENV_PROPS: Record<string, PropPlacement[]> = {
 };
 
 /** `?envart=1` turns the base on (the bench turns it on itself; `envart=0` turns it off there for a comparison).
- *  `envround=1|2` picks the round (default 2); `envlight=today|concept` the light (default concept). Overrides, each a
+ *  `envround=1|2` picks the round (default 2); `envlight=today|concept` the light (default: concept on the bench, today
+ *  elsewhere). Overrides, each a
  *  strength or a length: round 1's `envao`, `envaodirect`, `envlit`, `envvar`, `envhue`, `envblend`, `envreach`,
  *  `envedge`; round 2's `envfield` (0: round 1's per-vertex blend), `envpath` (the ragged edge, m), `envwidth` (the
  *  width's change, m), `envpathedge` (the sharp half-width, m), `envgrass`, `envcontact`, `envwallmoss`, `envdamp`,

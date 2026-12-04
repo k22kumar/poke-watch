@@ -222,7 +222,7 @@ if (only.includes('c')) {
   M['5 wall foot separations (after; footL = L* with the term / without)'] = sep;
 }
 
-// ---- sheet D: the light (mark 9) ----
+// ---- sheet D: the light (mark 4) ----
 if (only.includes('d')) {
   sheets.d = { title: 'The light (medium camera): today, the concept light, the concept light with neutral cards', rows: [] };
   for (const pid of ['b09-meadow', 'b07-wall-foot', ...(holdout ? ['h-path-west'] : [])]) {
@@ -232,17 +232,17 @@ if (only.includes('d')) {
     }
     sheets.d.rows.push({ title: pid, cells, concept: CONCEPT[P.concept] });
   }
-  // mark 9: the same ground point lit and shaded (the shadow map off against on), under each light
-  const m9: Record<string, unknown> = {};
+  // mark 4: the same ground point lit and shaded (the shadow map off against on), under each light
+  const m4: Record<string, unknown> = {};
   for (const [pid, pt] of [['b07-wall-foot', [-26, -5.4]], ['b07-wall-foot', [-23, -5.3]], ...(holdout ? [['h-path-west', [-13.3, -1.6]]] : [])] as [string, number[]][]) {
     for (const [k, q] of [['concept', ''], ['today', 'envlight=today']] as const) {
       const lit = await shot(`${q}${q ? '&' : ''}shadow=0`, pose(pid), BENCH_SPECIES.medium, `d9-${pid}-${k}-noshadow`);
       const s = (await project(lit.page, [pt]))[0], a = at(lit.img, s, 3); await lit.page.close();
       const sh = await shot(q, pose(pid), BENCH_SPECIES.medium, `d9-${pid}-${k}`), b = at(sh.img, s, 3); await sh.page.close();
-      m9[`${pid} (${pt.join(", ")}) ${k}`] = a && b ? { lit: a.map((v) => +v.toFixed(1)), shade: b.map((v) => +v.toFixed(1)), ratioL: +(b[0] / a[0]).toFixed(3), coolShift: +(a[2] - b[2]).toFixed(1) } : 'off screen';
+      m4[`${pid} (${pt.join(", ")}) ${k}`] = a && b ? { lit: a.map((v) => +v.toFixed(1)), shade: b.map((v) => +v.toFixed(1)), ratioL: +(b[0] / a[0]).toFixed(3), coolShift: +(a[2] - b[2]).toFixed(1) } : 'off screen';
     }
   }
-  M['9 sun against shade on the same ground (shadow map off against on)'] = m9;
+  M['4 sun against shade on the same ground (shadow map off against on)'] = m4;
 }
 
 fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify(results, null, 1) + '\n');
