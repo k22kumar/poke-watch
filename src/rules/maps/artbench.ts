@@ -33,6 +33,8 @@ const ROCKS: IRPiece[] = [[-8, 6], [9, -9], [-12, -2], [22, -4]].map(([x, z], i)
  *  (docs/ROADMAP.md F162: the concept's foreground shade) */
 const TREES: IRPiece[] = [[4, 3], [-12, 12], [14, 4], [34, 26], [-36, 4], [-4, -22], [26, -16]].map(([x, z], i) => ({ id: `tree-${i + 1}`, archetype: 'tree', space: 'field', at: pt(x, z), turn: 0 }));
 const STUMPS: IRPiece[] = [[-9, 16], [18, -2]].map(([x, z], i) => ({ id: `stump-${i + 1}`, archetype: 'stump', space: 'field', at: pt(x, z), turn: 0 }));
+/** EA2e: two rocks standing in the pond (concept 04's rocks in the pool), so the water has something to foam and ring round */
+const POND_ROCKS: IRPiece[] = [[27, 12], [21, 18.5]].map(([x, z], i) => ({ id: `pond-rock-${i + 1}`, archetype: 'rock', space: 'pond', at: pt(x, z), turn: 0 }));
 const TARGETS: IRMarker[] = [[0, -6], [8, -2], [-6, -12], [-14, 2]].map(([x, z], i) => ({ kind: 'anchor', space: 'field', at: pt(x, z), name: `target-${i + 1}` }));
 const STATIONS: IRStation[] = [
   { id: 'spawn', rule: 'the match starts here', space: 'field', at: pt(0, 12), reach: ['narrow', 'large', 'xl'] },
@@ -45,7 +47,7 @@ const STATIONS: IRStation[] = [
  *  stream). Each pool's surface is level with the rock it spills over. These are spaces like any other: the water step
  *  (D31 item 6) replaces level boxes with natural volumes and the look reads whichever it is given */
 const WATER_SPACES: AuthoredMap['ir']['spaces'] = [
-  { id: 'cliff', role: 'vantage', tags: [], rect: { x0: c(32), z0: c(10), x1: c(44), z1: c(26) }, floor: c(5), ceiling: null, medium: 'air', surface: 'ground' },
+  { id: 'cliff', role: 'vantage', tags: [], rect: { x0: c(32), z0: c(10), x1: c(44), z1: c(24) }, floor: c(5), ceiling: null, medium: 'air', surface: 'ground' },
   { id: 'head-pool', role: 'transit', tags: [], rect: { x0: c(32.6), z0: c(16), x1: c(38), z1: c(20) }, floor: c(4.2), ceiling: c(5), medium: 'water', surface: 'bed', side: 'soil' },
   { id: 'ledge-1', role: 'vantage', tags: [], rect: { x0: c(25), z0: c(-8), x1: c(32), z1: c(0) }, floor: c(2), ceiling: null, medium: 'air', surface: 'ground' },
   { id: 'stream-1', role: 'transit', tags: [], rect: { x0: c(26.5), z0: c(-6.5), x1: c(30.5), z1: c(-0.4) }, floor: c(1.35), ceiling: c(2), medium: 'water', surface: 'bed', side: 'soil' },
@@ -89,7 +91,7 @@ export const ART_BENCH: AuthoredMap = {
       ...WATER_LINKS,
     ],
     blocks: [],
-    pieces: [...ROCKS, ...TREES, ...STUMPS],
+    pieces: [...ROCKS, ...TREES, ...STUMPS, ...POND_ROCKS],
     volumes: [],
     terrain: [{ id: 'pond-bed', rect: { x0: c(16), z0: c(8), x1: c(32), z1: c(22) }, heights: POND_BED, surface: 'bed' }],
     stations: STATIONS,
@@ -145,7 +147,7 @@ export const BENCH_SPECIES = { small: 'tynamo', medium: 'charmander', large: 'ha
 export const WATER_POSES = [
   { id: 'w-pool', kind: 'tune', concept: '04-pool-and-waterfall', at: [6, 17], look: [20, 14], pitch: 4, species: 'charmander', reads: 'the pool from the path, the waterfall behind' },
   { id: 'w-fall', kind: 'tune', concept: '04-pool-and-waterfall', at: [13, 21], look: [31, 16], pitch: 7, species: 'charmander', reads: 'the pool and the waterfall, concept 04\'s composition' },
-  { id: 'w-bank', kind: 'tune', concept: '04-pool-and-waterfall', at: [11, 17.5], look: [16.3, 15], pitch: 12, species: 'tynamo', reads: 'the bank from near: foam, rings, the bed through shallow water' },
+  { id: 'w-bank', kind: 'tune', concept: '04-pool-and-waterfall', at: [14.5, 18], look: [22, 14], pitch: 18, species: 'charmander', reads: 'the bank from near: foam, rings, the bed through shallow water' },
   { id: 'w-stream', kind: 'tune', concept: '09-den-dam-and-waterfall', at: [21, 5], look: [29, 1], pitch: 9, species: 'hariyama', reads: 'the stream\'s two cascades and its flow' },
   { id: 'w-foot', kind: 'tune', concept: '04-pool-and-waterfall', at: [25, 25], look: [32, 17], pitch: 3, species: 'charmander', reads: 'the waterfall\'s foot: the sheet, the splash, the mist' },
   { id: 'w-low', kind: 'tune', concept: '04-pool-and-waterfall', at: [6, 17], look: [20, 14], pitch: 0, species: 'tynamo', reads: 'the pool at a low lens with a small Pokémon' },

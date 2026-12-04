@@ -37,8 +37,9 @@ export interface WaterLook {
   glint: number; glintSize: number;
   /** the sky's colour taken at a grazing view (a cheap reflection): strength (0 builds no node) */
   sky: number;
-  /** the share of the colour that is self-lit (water reads its colour in shade too); the rest takes the world's light */
-  selfLit: number;
+  /** the share of the colour that is self-lit (water reads its colour in shade too); the rest takes the world's light. The
+   *  falls and the splash take their own share: thin falling water and spray glow, lit through (concept 04 and 09) */
+  selfLit: number; fallSelfLit: number;
   // ---- falls ----
   /** a fall needs at least this drop (m); a lip may stand this far (m) from the edge of the body it falls into */
   minDrop: number; reach: number;
@@ -64,14 +65,14 @@ const hex = (h: string): Rgb => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.s
 
 /** the look the bench draws: after concept pictures 04 and 09 */
 export const WATER_LOOK: WaterLook = {
-  deep: hex('#0a8ea6'), shallow: hex('#2fc6cf'), deepDepth: 1.3, opacityShallow: 0.72, opacityDeep: 0.94,
-  bedCell: 1.7, bed: 0.6, bedDepth: 1.6, bedLight: hex('#3fd0d6'), bedSeam: hex('#078fa6'),
-  foamWidth: 0.1, foamRagged: 0.08, foam: 1, foamColour: hex('#eaf6fb'),
-  rings: 2, ringSpacing: 0.32, ringSpeed: 0.22, ringReach: 0.9, ring: 0.55,
-  lipSpeed: 0.9, landSpeed: 1.1, landReach: 3.5, streakSize: 0.35, streak: 0.45, whiteWater: 0.9,
-  glint: 0.6, glintSize: 0.22,
+  deep: hex('#0a96a8'), shallow: hex('#1fbfd0'), deepDepth: 1.3, opacityShallow: 0.72, opacityDeep: 0.94,
+  bedCell: 1.7, bed: 0.8, bedDepth: 1.6, bedLight: hex('#3fd0d6'), bedSeam: hex('#078fa6'),
+  foamWidth: 0.16, foamRagged: 0.1, foam: 1, foamColour: hex('#eaf6fb'),
+  rings: 3, ringSpacing: 0.4, ringSpeed: 0.22, ringReach: 1.5, ring: 1,
+  lipSpeed: 1.2, landSpeed: 1.2, landReach: 4.5, streakSize: 0.35, streak: 0.7, whiteWater: 0.9,
+  glint: 0.5, glintSize: 0.06,
   sky: 0.12,
-  selfLit: 0.45,
+  selfLit: 0.45, fallSelfLit: 0.8,
   minDrop: 0.3, reach: 1.2,
   throwSpeed: 0.9,
   fallColour: hex('#86cbf3'), fallStreakColour: hex('#5abdf4'), fallWhite: hex('#e6f5fd'), fallOpacity: 0.92,

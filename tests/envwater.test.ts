@@ -64,7 +64,9 @@ test('the field: shore distance grows from the bank, depth reads the bed, the fl
     return { shore: F.data[k], depth: F.data[k + 1], vx: F.data[k + 2], vz: F.data[k + 3] };
   };
   const pond = W.bodies.findIndex((b) => b.level === -0.25), s1 = W.bodies.findIndex((b) => b.level === 2);
-  assert.ok(at(pond, 16.3, 15).shore < 0.4 && at(pond, 18, 15).shore > 1.8 && at(pond, 24, 15).shore > 6, 'shore distance');
+  assert.ok(at(pond, 16.3, 15).shore < 0.4 && at(pond, 18, 15).shore > 1.8 && at(pond, 24, 15).shore > 3, 'shore distance');
+  // a rock standing in the pond is shore too (src/rules/maps/artbench.ts POND_ROCKS: one at (27, 12))
+  assert.ok(at(pond, 27, 12).shore < 0.05 && at(pond, 29.5, 12).shore > 1, 'round a rock');
   // the pond's bed is a bowl: shallow at the bank, deep in its middle (src/rules/maps/artbench.ts POND_BED)
   assert.ok(at(pond, 16.3, 15).depth < 0.4 && at(pond, 24, 15).depth > 1.2, `depth ${at(pond, 16.3, 15).depth} .. ${at(pond, 24, 15).depth}`);
   // the upper stream pool runs toward its lip (+z), the pond away from where the waterfall lands (−x, from x = 31)

@@ -105,7 +105,7 @@ export function waterSurfaceMaterial(F: WaterField, tex: Texture, L: WaterLook, 
   const s0: N = nz(along(xz.sub(flow.mul(ph0.mul(2)))), L.streakSize, 'x'), s1: N = nz(along(xz.sub(flow.mul(ph1.mul(2)))).add(5.3), L.streakSize, 'x');
   const streakN: N = mix(s0, s1, wgt);
   // a glint ripple field drifting slowly, and a ragged break-up for the foam
-  const rippleN: N = nz(xz.add(vec2(t.mul(0.21), t.mul(0.13))), L.glintSize * 4, 'y');
+  const rippleN: N = nz(xz.add(vec2(t.mul(0.21), t.mul(0.13))), L.glintSize, 'y');
   const ragged: N = nz(xz.add(vec2(t.mul(0.05), 0)), 0.6, 'z').sub(0.5).mul(2 * L.foamRagged);
 
   const surface: N = Fn(() => {
@@ -127,8 +127,16 @@ export function waterSurfaceMaterial(F: WaterField, tex: Texture, L: WaterLook, 
     let white: N = float(0);
     // streaks carried by the flow, stronger where it runs fast; white water where it runs fastest (a landing, a lip)
     const fast: N = clamp(speed.div(Math.max(0.01, L.landSpeed)), 0, 1);
-    if (L.streak > 0) white = white.add(smoothstep(0.64, 0.7, streakN).mul(clamp(speed.div(Math.max(0.01, L.lipSpeed)), 0, 1)).mul(L.streak));
-    if (L.whiteWater > 0) white = white.add(smoothstep(0.7, 0.62, streakN.sub(fast.mul(0.25))).mul(smoothstep(0.5, 0.9, fast)).mul(L.whiteWater));
+    // streaks: thin lines along the noise's contours, carried by the flow, stronger where it runs fast
+    if (L.streak > 0) {
+      const line: N = float(1).sub(smoothstep(0.03, 0.08, abs(fract(streakN.mul(3)).sub(0.5))));
+      white = white.add(line.mul(clamp(speed.div(Math.max(0.01, L.lipSpeed)), 0, 1)).mul(L.streak));
+    }
+    // white water: thin lines where the streak noise crosses a band, the band widening as the water runs faster
+    if (L.whiteWater > 0) {
+      const line: N = float(1).sub(smoothstep(0.0, fast.mul(0.05).add(0.012), abs(streakN.sub(0.5))));
+      white = white.add(line.mul(smoothstep(0.35, 0.85, fast)).mul(L.whiteWater));
+    }
     // ripple rings moving out from the shore, `rings` of them within reach, fading outward
     if (L.ring > 0 && L.rings > 0) {
       const r: N = shore.sub(L.foamWidth).sub(t.mul(L.ringSpeed)), band: N = fract(r.div(L.ringSpacing));
@@ -145,7 +153,7 @@ export function waterSurfaceMaterial(F: WaterField, tex: Texture, L: WaterLook, 
     return vec4(c, clamp(max(a, k), 0, 1));
   })();
   // glints: the ripple field's crests, on the key light only
-  const glint: N | null = L.glint > 0 ? smoothstep(0.78, 0.86, rippleN).mul(L.glint) : null;
+  const glint: N | null = L.glint > 0 ? smoothstep(0.84, 0.9, rippleN).mul(L.glint) : null;
   const mat = new WaterNodeMaterial(() => new WaterLighting(W, glint));
   mat.colorNode = vec4(surface.rgb.mul(1 - L.selfLit), surface.a);
   (mat as N).emissiveNode = surface.rgb.mul(L.selfLit);
@@ -154,7 +162,7 @@ export function waterSurfaceMaterial(F: WaterField, tex: Texture, L: WaterLook, 
 }
 
 /** the falls' sheets (render/world3d/water.ts fallsGeometry): streaks falling at `fallSpeed`, white at the lip and at
- *  the foot, softened at the run's two ends; self-lit by the look's share, the rest on the world's light */
+ *  the foot, softened at the run's two ends; self-lit by the falls' share, the rest on the world's light */
 export function waterSheetMaterial(L: WaterLook, W: WorldLight, U: WaterUniforms, noise: Texture): NodeMaterial {
   const v: N = attribute('aV', 'float'), u: N = attribute('aU', 'float'), len: N = attribute('aLen', 'float'), wid: N = attribute('aWidth', 'float');
   const t: N = U.time;
@@ -173,14 +181,14 @@ export function waterSheetMaterial(L: WaterLook, W: WorldLight, U: WaterUniforms
     return vec4(c, clamp(a, 0, 1));
   })();
   const mat = new WaterNodeMaterial(() => new WaterLighting(W, null));
-  mat.colorNode = vec4(colour.rgb.mul(1 - L.selfLit), colour.a);
-  (mat as N).emissiveNode = colour.rgb.mul(L.selfLit);
+  mat.colorNode = vec4(colour.rgb.mul(1 - L.fallSelfLit), colour.a);
+  (mat as N).emissiveNode = colour.rgb.mul(L.fallSelfLit);
   mat.transparent = true; mat.depthWrite = false; mat.side = DoubleSide;
   return mat;
 }
 
 /** the splash's puffs (splashGeometry): each swells and settles about its centre at `splashRate`, out of step with its
- *  neighbours; white, lit as the world is, with the look's self-lit share */
+ *  neighbours; white, lit as the world is, with the falls' self-lit share */
 export function waterSplashMaterial(L: WaterLook, W: WorldLight, U: WaterUniforms): NodeMaterial {
   const centre: N = attribute('aCentre', 'vec3'), phase: N = attribute('aPhase', 'float');
   const mat = new WaterNodeMaterial(() => new WaterLighting(W, null));
@@ -189,8 +197,8 @@ export function waterSplashMaterial(L: WaterLook, W: WorldLight, U: WaterUniform
     return centre.add(positionGeometry.sub(centre).mul(k));
   })();
   const c: N = lin(L.splashColour);
-  mat.colorNode = vec4(c.mul(1 - L.selfLit), 1);
-  (mat as N).emissiveNode = c.mul(L.selfLit);
+  mat.colorNode = vec4(c.mul(1 - L.fallSelfLit), 1);
+  (mat as N).emissiveNode = c.mul(L.fallSelfLit);
   mat.side = FrontSide;
   return mat;
 }
