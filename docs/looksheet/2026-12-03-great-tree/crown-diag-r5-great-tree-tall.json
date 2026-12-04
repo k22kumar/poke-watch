@@ -6,9 +6,10 @@
  "smallestPiece": 266,
  "medianPiece": 636,
  "piecesCutting": 0,
- "leaves": 293,
+ "leaves": 312,
+ "leafGroups": 293,
  "leafTriangles": 2496,
  "leafToShellMax": 0.3,
  "leafToShellMedian": 0.055,
- "leafPairsCrossing": 79
+ "leafGroupPairsCrossing": 79
 }

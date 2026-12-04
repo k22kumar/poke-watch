@@ -15,6 +15,7 @@ import importlib.util
 import json
 import math
 import os
+import re
 import sys
 
 import bpy
@@ -36,8 +37,12 @@ sys.argv = argv
 seeds, build = (veg.FAMILIES.get(fam) or veg.DEMOS[fam])
 m = build(int(arg('--seed', seeds[0])))
 
-SLOT = {'gt-bark': 'c8875a', 'gt-leaf': 'b6e04a', 'gt-leaves': 'c4e65a', 'gt-moss': 'b4d846', 'gt-turf': 'aecb38',
-        'gt-soil': 'c98a5a', 'gt-rock': 'd8b2aa', 'bark': 'a26a48', 'leaf': '7cbf34', 'moss': '8cbf3a'}
+# the slots' colours from the game's own data (src/rules/envart.ts ENV_SLOTS), so a render and the game agree; a slot
+# without a colour of its own (it takes its role's, like gt-rock) falls back to the table here
+SLOT = {'gt-rock': 'd8b2aa'}
+_envart = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'rules', 'envart.ts')
+for _m in re.finditer(r"^\s*'?([a-z-]+)'?: \{ role: '[a-z]+', colour: rgb\('([0-9a-f]{6})'\)", open(_envart).read(), re.M):
+    SLOT[_m.group(1)] = _m.group(2)
 rgb = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
 
 # ---- the crown's diagnostics -------------------------------------------------------------------------------------
@@ -77,8 +82,9 @@ diag = {'family': fam, 'triangles': m.tris(), 'foliageTriangles': len(leaf), 'pi
         'smallestPiece': sizes[0] if sizes else 0, 'medianPiece': sizes[len(sizes) // 2] if sizes else 0,
         'piecesCutting': len(cutting)}
 if leaves:
-    # the leaves as pieces (triangles joined at shared corners); each leaf's nearest corner to the shell (attachment),
-    # and how many leaves cut through a leaf of another piece (a row's leaves overlap by design: counted too, and named)
+    # the leaves: 8 triangles each (leaf_sprays), so `leaves` is their triangles / 8; `leafGroups` joins leaves that touch
+    # at a corner (a fan shares its base). Per group: its nearest corner to the shell (attachment), and how many groups
+    # cut through another (a row's shingles overlap by design: counted too, and named)
     lp = {}
     def lf(x):
         while lp.setdefault(x, x) != x:
@@ -102,8 +108,8 @@ if leaves:
         for j in range(i + 1, len(groups)):
             if (cent[i] - cent[j]).length < 5.0 and ltrees[i].overlap(ltrees[j]):
                 cross += 1
-    diag.update({'leaves': len(groups), 'leafTriangles': len(leaves), 'leafToShellMax': round(dist[-1], 3),
-                 'leafToShellMedian': round(dist[len(dist) // 2], 3), 'leafPairsCrossing': cross})
+    diag.update({'leaves': len(leaves) // 8, 'leafGroups': len(groups), 'leafTriangles': len(leaves), 'leafToShellMax': round(dist[-1], 3),
+                 'leafToShellMedian': round(dist[len(dist) // 2], 3), 'leafGroupPairsCrossing': cross})
 print('gt_preview:', json.dumps(diag))
 with open(os.path.join(out, fam + '-diag.json'), 'w') as fh:
     json.dump(diag, fh, indent=1)

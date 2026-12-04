@@ -58,12 +58,12 @@ same system (`presets.jpg`, right column) to show a second family's look. It is 
 
 ### The numbers
 
-| Preset | Triangles | Shell (pieces) | Leaves | Farthest leaf from the shell | Leaf pairs crossing |
+| Preset | Triangles | Shell (pieces) | Leaves (groups) | Farthest leaf from the shell | Group pairs crossing |
 |---|---|---|---|---|---|
-| balanced | 22,052 | 7,378 (1) | 459 | 0.30 m | 123 |
-| wide | 26,909 | 8,798 (1) | 663 | 0.30 m | 172 |
-| tall | 16,529 | 4,410 (3) | 293 | 0.30 m | 79 |
-| demo-broadleaf | 3,378 | 2,338 (1) | 49 | 0.12 m | 8 |
+| balanced | 22,052 | 7,378 (1) | 504 (459) | 0.30 m | 123 |
+| wide | 26,909 | 8,798 (1) | 714 (663) | 0.30 m | 172 |
+| tall | 16,529 | 4,410 (3) | 312 (293) | 0.30 m | 79 |
+| demo-broadleaf | 3,378 | 2,338 (1) | 79 (49) | 0.12 m | 8 |
 
 - **Heights:**
 
@@ -75,7 +75,9 @@ same system (`presets.jpg`, right column) to show a second family's look. It is 
 
   The reference's approximate bands are 30–40 m for the canopy and 15–20 m where the crown starts. Two figures lie just
   outside the second: the wide preset's lowest leaves (0.2 m under) and the tall preset's shell (0.4 m over).
-- **Leaf pairs crossing:** most are neighbours in a shingled row: each leaf lies a little higher than the last
+- **Leaves and groups:** a leaf is 8 triangles, so the leaves are the slot's triangles / 8. A group joins leaves that
+  touch at a corner (a fan's leaves share their base). The diagnostics (`crown-diag-r5-*.json`) give both.
+- **Group pairs crossing:** most are neighbours in a shingled row: each leaf lies a little higher than the last
   (`stack`) to keep them apart. Round 3: 1,086 pieces crossing.
 - **Budget:** 28,000 triangles for a great tree, up from 20,000 (D10, measured below).
 - **The file format:** the balanced file is 66,156 vertices, over the 16-bit index limit. It now carries 32-bit
@@ -85,7 +87,8 @@ same system (`presets.jpg`, right column) to show a second family's look. It is 
 
 ### The sheet
 
-- `crown-r4-r5.jpg`: round 4 against round 5 at the same cameras, light and scale. Views: front, side, elevated,
+- `crown-r4-r5.jpg`: round 4 against round 5 at the same cameras, light and scale, in the game's slot colours
+  (`tools/blender/gt_preview.py` reads them from src/rules/envart.ts). Views: front, side, elevated,
   underside, close. Modes: colour, neutral, wireframe.
 - `contact.jpg`: the gameplay cameras of Tynamo, Charmander and Hariyama, round 4 ("reference") beside round 5 ("this
   build").
@@ -104,8 +107,13 @@ Capped, the GPU works a sixth of each frame and picks its clock afresh each run.
 much as the work. Round 4's 0.58 ms and the runs over 0.6 were draws from that spread. They establish nothing.
 
 **The instrument that holds: uncapped** (`tools/s2perf.mjs --uncapped`: the GPU kept at full clock), interleaved rounds,
-the first discarded as warm-up, medians with bootstrap intervals (`perf/perfstudy.sh`, `perf/perfstats.py`). Even with
-the machine loaded (load average 4–6), runs of a setup agree within about ±0.05 ms.
+the first discarded as warm-up, medians with bootstrap intervals. Even with the machine loaded (load average 4–6), runs
+of a setup agree within about ±0.05 ms.
+
+How the files were made and read:
+- `perf/runs.sh` holds the exact loops that wrote the three files (`capped`, `uncapped`, `r4r5`).
+- `perf/perfstats.py` reads any of them; its header gives the commands that print this section's numbers.
+- The builds: round 4 is `3d662b2` with this round's `envskip` and `gpuHist` instrumentation; round 5 is `b1f460d`.
 
 `perf/uncapped-r4-r5.jsonl`, 6 rounds, 1920 × 1080, WebGL 2, S2's crowd:
 
