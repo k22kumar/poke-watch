@@ -167,8 +167,9 @@ How it works and how to tune it: `docs/COLLISION.md`.
   `src/sim/combat.ts` `hurtable` (the spawn-grace test, shared; `damageEnemy` unchanged).
 - `src/sim/enemies.ts`: an enemy charger's hit on the player has no fixed knockback when the dash response drops it.
 - `src/main.ts` `?collide=real`; `scripts/stuckwatch.ts` and `scripts/perf-sim.ts` `--collide real`.
-- `tests/collision.test.ts`: six probes (the formula's direction, the weight order on the range, the bounce, an enemy
-  charger's bounce, one hit per Pokémon in every variant, determinism). No existing assertion changed.
+- `tests/collision.test.ts`: seven probes (the formula's direction, the weight order on the range, the bounce, an enemy
+  charger's bounce, one hit per Pokémon in every variant, the hit zone's push on a bystander with and without a move's
+  own entry, determinism). No existing assertion changed.
 
 ### Decided without asking (D10)
 
@@ -193,7 +194,8 @@ How it works and how to tune it: `docs/COLLISION.md`.
    would then still strike bystanders several times.
 6. **"Weight push replaces it" reaches every Pokémon the charge strikes**, the one it touches and any other inside the
    hit zone's 1.5 m, and an enemy charger's hit on the player. The zone strikes before the touch, so it cannot tell the
-   touched one apart. A bystander then takes the hit's damage and no push.
+   touched one apart. A bystander then takes the hit's damage and no push. The zone and the touch read the same response
+   (a move's own `byMove` entry first; review round 1). Covered by the bystander probe.
 7. **Squirtle stands in for Charmander** in the probes and in "What to look for": Charmander's kit (Ember, Scratch,
    Dragon Breath) has no charge. Squirtle has Tackle and weighs 9 kg (Charmander 8.5 kg).
 8. **The flag-on gates run by hand**, as PC's did (PC D10 item 9). Commands and results in the report.

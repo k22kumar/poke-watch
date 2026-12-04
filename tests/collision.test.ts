@@ -308,6 +308,36 @@ test('collision (PC-R, the owner\'s "One hit per Pokémon"): with bodies solid a
   }
 });
 
+test('collision C "real" (PC-R): the charge\'s hit zone drops its fixed push on a Pokémon it strikes but never touches, unless the move\'s own entry keeps it', () => {
+  const result = (byMove: object) => {
+    const ctx = meshRun('tauros', { actors: true, preset: 'real', byMove });
+    try {
+      settle(ctx);
+      const P = ctx.player, E = ctx.enemies;
+      const front = standSettled(ctx, 'snorlax', P.x, P.z - 3);
+      // a bystander beside the path, inside the hit zone's reach, clear of the dasher's body
+      const by = standSettled(ctx, 'rattata', P.x + 1.35, P.z - 1.4);
+      const x0 = E.x[by], z0 = E.z[by];
+      let hits = 0, least = Infinity;
+      for (let t = 0; t < 90; t++) {
+        step(ctx, { ...NO_INPUT, btn: t < 4 ? BTN.basic : 0, press: t === 0 ? BTN.basic : 0, aimX: E.x[front], aimZ: E.z[front] });
+        for (const ev of ctx.events as { t: string; enemy?: number }[]) {
+          if (ev.t === 'hit' && ev.enemy === by) hits++;
+        }
+        least = Math.min(least, gap(ctx, by));
+      }
+      return { hits, touched: least < 0.02, moved: Math.hypot(E.x[by] - x0, E.z[by] - z0) };
+    } finally { disposeRun(ctx); }
+  };
+  const plain = result({}), kept = result({ tackle: { ...COLLISION_PRESETS.real.dash, hitKnock: true } });
+  for (const r of [plain, kept]) {
+    assert.equal(r.hits, 1, 'the hit zone struck the bystander once');
+    assert.equal(r.touched, false, 'the charge never touched the bystander');
+  }
+  assert.ok(plain.moved < 0.05, `C: no fixed push on the bystander (moved ${plain.moved.toFixed(3)} m)`);
+  assert.ok(kept.moved > 0.3, `Tackle's own entry keeps the push (moved ${kept.moved.toFixed(2)} m)`);
+});
+
 test('collision C "real" (PC-R): deterministic (the same input, the same state hash)', () => {
   const hashes: number[] = [];
   for (let k = 0; k < 2; k++) {

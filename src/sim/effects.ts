@@ -352,9 +352,9 @@ export const zoneSystem = {
     const E = ctx.enemies;
     const P = ctx.player;
     const W = worldOf(ctx);
-    // Pokémon collision (task PC-R): a charge strikes each Pokémon once; the dash response says whether its hit keeps
-    // its own knockback
-    const CA = collisionOn(ctx), hitKnock = !CA || responseFor(ctx.rules.collision, 'dash').hitKnock;
+    // Pokémon collision (task PC-R): a charge strikes each Pokémon once; the dash response (the running move's own entry
+    // first, as the touch reads it in sim/contacts.ts) says whether its hit keeps its own knockback
+    const CA = collisionOn(ctx), hitKnock = !CA || responseFor(ctx.rules.collision, 'dash', P.reflexDash ? undefined : P.dashMove).hitKnock;
     for (let i = 0; i < Z.hi; i++) {
       if (!Z.alive[i]) continue;
       if (Z.attach[i]) { Z.x[i] = P.x; Z.z[i] = P.z; }
