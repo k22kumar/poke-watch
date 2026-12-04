@@ -1,0 +1,119 @@
+{
+ "build": "/private/tmp/claude-501/-Users-kajanthkumar-Projects-vibecode-poke-watch/2bfba75d-550c-4dea-b288-ee8f3edff3bd/scratchpad/bfinal2/index.html",
+ "holdout": true,
+ "marks": {
+  "1 the pool's colour (L* 52-72, a* <= -15, b* <= -10)": {
+   "w-pool": [
+    63.7,
+    -19.9,
+    -22.1
+   ],
+   "w-fall": [
+    60.9,
+    -20.8,
+    -22.6
+   ],
+   "pass": true
+  },
+  "2 depth reads (shallow - middle dL* >= 4)": {
+   "shallow": [
+    71,
+    -22.6,
+    -19.9
+   ],
+   "middle": [
+    60.9,
+    -20.8,
+    -22.6
+   ],
+   "dL": 10.1,
+   "pass": true
+  },
+  "4 the waterfall's sheet (L* 65-85, b* <= -12)": {
+   "sheet": [
+    68.6,
+    -8.8,
+    -25.1
+   ],
+   "pass": true
+  },
+  "5 the splash is white (L* >= 82)": {
+   "splash": [
+    89.3,
+    -1.7,
+    -9.5
+   ],
+   "pass": true
+  },
+  "3 each effect is visible (share of pixels moving by dE76 >= 5 when it is taken away)": {
+   "foam and rings": {
+    "pose": "w-bank",
+    "moved": 0.0193,
+    "min": 0.015,
+    "pass": true
+   },
+   "the bed": {
+    "pose": "w-bank",
+    "moved": 0.0532,
+    "min": 0.015,
+    "pass": true
+   },
+   "flow streaks and white water": {
+    "pose": "w-stream",
+    "moved": 0.0078,
+    "min": 0.01,
+    "pass": false
+   },
+   "the splash": {
+    "pose": "w-foot",
+    "moved": 0.013,
+    "min": 0.01,
+    "pass": true
+   },
+   "the mist": {
+    "pose": "w-foot",
+    "moved": 0.005,
+    "min": 0.003,
+    "pass": true
+   },
+   "the whole look": {
+    "pose": "w-fall",
+    "moved": 0.071,
+    "min": 0.05,
+    "pass": true
+   }
+  },
+  "7 deterministic (w-stream twice, pixel for pixel)": {
+   "pass": true
+  },
+  "8 the range is unchanged (its spawn frame against main's, pixel for pixel)": {
+   "ref": "/private/tmp/claude-501/-Users-kajanthkumar-Projects-vibecode-poke-watch/2bfba75d-550c-4dea-b288-ee8f3edff3bd/scratchpad/bmain/index.html",
+   "pass": true,
+   "moved": 0
+  },
+  "hold-out h-cliff": {
+   "pondMiddle": [
+    65.7,
+    -21.8,
+    -18.6
+   ],
+   "headPool": [
+    65.1,
+    -21.1,
+    -19
+   ]
+  },
+  "hold-out h-north": {
+   "streamPool": [
+    59,
+    15.3,
+    -5
+   ],
+   "sheet": [
+    58.2,
+    15.3,
+    -5
+   ]
+  }
+ }
+}

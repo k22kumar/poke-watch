@@ -68,3 +68,61 @@ A mark that fails is reported as failed; the frames are still shown.
 
 `h-cliff` and `h-north` are rendered once, on the final build, after tuning, and their marks 1 to 5 are read where they
 apply (each pose's own world points are listed in `tools/watersheet.ts`).
+
+## Changes made after the marks were written
+
+Each is named so the order stays on record. None changed a mark's threshold or what it measures.
+- **The read points of marks 1, 2 and 4 moved off the Pokémon's card.** The first run read the pond's middle and its
+  shallow west edge at `w-fall` through Charmander's card (L\* 70.1 with a\* +3.1: the card's orange), the trap F225
+  names. The points are now the pond at (26, −0.25, 18) and its shallow south edge at (26, −0.25, 21.6), right of the
+  card. Mark 1 at `w-pool` reads the point it always read.
+- **`w-bank` moved and takes the medium Pokémon.** As written (Tynamo at (11, 17.5)) the low lens saw mostly grass, and
+  the bank's lip hides the shore from a small Pokémon's camera (F257). It stands at (14.5, 18), looking at (22, 14),
+  pitched 18°, with Charmander.
+- **The bench changed during the round.** Two stepping stones in the pond (so the water has something to ring round),
+  and, after EA2c merged, its trees and plants; the cliff now ends at z = 24 to keep EA2c's tree at (34, 26) clear.
+- **The held-out poses were rendered three times**, all on builds after tuning: once before the rebase onto EA2c, once
+  when the capture did not wait for EA2c's trees and plants to load, and the final time. No look value changed after the
+  first of them.
+
+## Results (2026-12-04)
+
+Build: `feat/ea2e-water` on `main` 5a80a32 (EA2c merged), three 0.187, Apple M3 Max, Chrome's new headless mode on the
+real GPU, WebGPU, frames 1280 × 720 with the HUD. Every number is in `results.json`
+(`npx tsx tools/watersheet.ts <build>/index.html docs/looksheet/2026-12-04-water frames --holdout --ref <main build>`).
+
+| Mark | Read | Result |
+|---|---|---|
+| 1. The pool's colour | `w-pool` 63.7 −19.9 −22.1; `w-fall` 60.9 −20.8 −22.6 | pass |
+| 2. Depth reads | shallow 71.0 against middle 60.9: ΔL\* 10.1 (the concept: 11.1) | pass |
+| 3. Foam and rings | 1.93 % of the pixels (≥ 1.5 %) | pass |
+| 3. The bed's stones | 5.32 % (≥ 1.5 %) | pass |
+| 3. Flow streaks and white water | 0.78 % (≥ 1 %) | **fail** (F256) |
+| 3. The splash | 1.30 % (≥ 1 %) | pass |
+| 3. The mist | 0.50 % (≥ 0.3 %) | pass |
+| 3. The whole look | 7.10 % (≥ 5 %) | pass |
+| 4. The waterfall's sheet | 68.6 −8.8 −25.1 (the concept: 75–76, b\* −28 to −32) | pass |
+| 5. The splash is white | 89.3 −1.7 −9.5 (the concept: 90.5–95.2) | pass |
+| 6. Readability | `tests/envwater.test.ts` | pass |
+| 7. Deterministic | `w-stream` twice: identical | pass |
+| 8. The range is unchanged | its spawn frame against `main`'s 5a80a32: identical (0 pixels move) | pass |
+| 9. The frame cost | bench p95 3.18 ms (highest run 3.33; ≤ 4.0); the water's cost +0.005 ms at the orbit, +0.065 ms at `w-fall` (≤ +0.35) | pass |
+
+**Hold-outs.** `h-cliff`: the pond 65.7 −21.8 −18.6, the head pool 65.1 −21.1 −19.0 (both inside mark 1's band).
+`h-north`: both points read the ledge's rock face (59.0 +15.3 −5.0); the water is not in view (F255).
+
+**The sheets.** `sheet-a.jpg`: each pose with today's water, the look, and the concept picture. `sheet-b.jpg`: each
+effect taken away (mark 3). The frames are the `a-*.jpg` and `b-*.jpg` files.
+
+**Mark 9** (`npx tsx tools/watersheet.ts <build>/index.html docs/looksheet/2026-12-04-water perf 7`; `perf.jsonl` holds
+every run, `perf.json` the medians). WebGL 2, 1920 × 1080, S2's crowd of 240, uncapped, 7 interleaved rounds, round 1
+dropped as warm-up, GPU time in ms:
+
+| Setup | p50 with the look | p50 today's water | Paired difference (median) | p95 with the look (highest run) |
+|---|---|---|---|---|
+| The crowd's orbit | 2.74 | 2.73 | +0.005 | 3.175 (3.21) |
+| The camera held at `w-fall` | 3.12 | 3.06 | +0.065 | 3.21 (3.33) |
+
+At the orbit the draw calls are the same with and without the look (204): from the spawn the water is mostly out of
+view, so the orbit says little about the water. The held pose is its measure: +8 draw calls and +5,160 triangles (217
+calls, 361,567 triangles). Both include EA2c's vegetation.

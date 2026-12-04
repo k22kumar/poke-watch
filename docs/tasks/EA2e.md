@@ -59,3 +59,14 @@ Set the row to its end state on the branch.
      swims as today. The falls are drawn effects on real rock faces.
 2. Water reacting to Pokémon: deferred to task WR, recorded as planned work (D43 item 2). This round keeps the water's
    surface shading open to a later reaction input.
+
+### The round (2026-12-04)
+
+- Built: docs/RENDER3D.md "Environment art (EA2e)". The sheet, its marks and results: docs/looksheet/2026-12-04-water.
+- Deviations from the brief:
+  - Scope 2's stand-in volume is replaced by real water, stepped (D43 item 1). The bench gained a cliff, a head pool, two
+    stream pools on ledges, a bowl bed for the pond and two stepping stones.
+  - "Drawn from the volume form": the look reads the model's liquid volumes as bodies with outlines of any shape. Today
+    those are level boxes; the water step's volumes need the level-surface assumption lifted (F259).
+- Open for the owner: the round's contact sheets (`sheet-a.jpg`, `sheet-b.jpg`), with the flow streaks under their mark
+  at the stream pose (F256).

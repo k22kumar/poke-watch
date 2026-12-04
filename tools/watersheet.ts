@@ -21,8 +21,9 @@ import { decodePng } from '../scripts/lib/png.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k: string, d: string) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
-const [file, out, mode = 'frames', arg] = argv.filter((a, i) => !a.startsWith('--') && !['--ref'].includes(argv[i - 1]));
-if (!file || !out) { console.error('usage: npx tsx tools/watersheet.ts <build>/index.html <out dir> frames|perf [--holdout] [--ref <main build>/index.html]'); process.exit(2); }
+const [file, outArg, mode = 'frames', arg] = argv.filter((a, i) => !a.startsWith('--') && !['--ref'].includes(argv[i - 1]));
+const out = path.resolve(outArg ?? '');
+if (!file || !outArg) { console.error('usage: npx tsx tools/watersheet.ts <build>/index.html <out dir> frames|perf [--holdout] [--ref <main build>/index.html]'); process.exit(2); }
 const holdout = argv.includes('--holdout'), ref = opt('--ref', '');
 fs.mkdirSync(out, { recursive: true });
 const REF = path.resolve('docs/reference/range-concept');
@@ -47,9 +48,12 @@ async function shot(browser: Browser, build: string, q: string, P: Pose, name: s
   await p.goto(`file://${path.resolve(build)}?capture=1&mesh=${map}&go=1&mode=range&species=${P.species}&backend=webgpu${q ? '&' + q : ''}`);
   await p.waitForFunction(() => (window as any).pokewatch?.ready && !(window as any).pokewatch.loading && (window as any).pokewatch.ctx, null, { timeout: 120000 });
   if (map === 'artbench') await place(p, P);
-  // one step per frame (CLAUDE.md "Capture mode"): 0.5 s, so the water's clock reads 0.5 s past the load on every run
+  // one step per frame (CLAUDE.md "Capture mode"): 0.5 s, then 0.1 s more once the placed assets (EA2c's trees and
+  // plants) are in the scene, as tools/plantsheet.ts does, so the water's clock reads 0.6 s past the load on every run
   await p.evaluate('window.pokewatch.advance(0.5, { frames: 30 })');
+  if (map === 'artbench') await p.waitForFunction(() => (window as any).pokewatchThree?.report?.().envProps, null, { timeout: 60000 });
   await p.waitForFunction(() => !(window as any).pokewatch.loading, null, { timeout: 60000 });
+  await p.evaluate('window.pokewatch.advance(0.1, { frames: 6 })');
   await p.waitForTimeout(700);
   const png = await p.screenshot({ type: 'png' });
   fs.writeFileSync(path.join(out, `${name}.jpg`), await p.screenshot({ type: 'jpeg', quality: 86 }));
@@ -175,7 +179,7 @@ if (mode === 'perf') {
     await p.waitForFunction(() => (window as any).pokewatch?.ready && (window as any).pokewatchThree, null, { timeout: 120000 });
     const CROWD = ['rattata', 'sandshrew', 'sentret', 'ekans', 'poliwag', 'gengar', 'geodude', 'zubat', 'cetoddle', 'centiskorch'];
     await p.evaluate((crowd) => { const G = Math.PI * (3 - Math.sqrt(5)); for (let k = 0; k < 240; k++) { const a = k * G, r = 6 + 24 * ((k * 0.618034) % 1); (window as any).pokewatch.spawn(crowd[k % crowd.length], Math.cos(a) * r, Math.sin(a) * r); } }, CROWD);
-    await p.waitForFunction(() => !(window as any).pokewatch.loading, null, { timeout: 60000 });
+    await p.waitForFunction(() => !(window as any).pokewatch.loading && (window as any).pokewatchThree.report().envProps, null, { timeout: 60000 });
     await place(p, P);
     await p.waitForTimeout(3000);
     const r = await p.evaluate(() => (window as any).pokewatchThree.collect(8));

@@ -1084,6 +1084,75 @@ owner's word (F249, docs/environment-art/AI_TRIAL.md); the script is this piece'
   capped instrument's spread (±1 ms) exceeds the marks it was asked to judge.
 - **The budget 20,000 for a great tree** (EA2c's was 15,000). Measured: +0.05 ms at 1080p against round 1.
 
+## Environment art (EA2e)
+
+The look of water, round 1 (docs/tasks/EA2e.md; docs/POOL_BASIN.md M6). Presentation only, never hashed, drawn where the
+environment base is on (the art bench, or `?envart=1`) unless `envwater=0`, which draws today's water. The range and
+every page without the base are unchanged (the sheet's mark 8: the range's frame is pixel-identical to `main`'s). The data
+is `src/rules/envwater.ts` (`WATER_LOOK`); the sheet is docs/looksheet/2026-12-04-water, its marks written before its
+frames, the concept's colours measured first.
+
+- **Real water, stepped (D43).** The bench gains a 5 m cliff east of the pond with a head pool whose spill is a waterfall
+  (5.25 m) into the pond, and a stream of two level pools on ledges north of it, stepping down 1.55 m and 0.7 m. Every pool
+  is a liquid space that swims as the pond does; each surface is level with the rock it spills over. The pond's bed is a
+  bowl on a terrain patch (0.2 m deep at the bank, 1.4 m in the middle), and two of the range's rocks stand in it (the
+  generator makes a rock in a liquid space a stepping stone 5 cm proud). `scripts/worldcheck.ts artbench` passes it.
+- **The water is read, not authored** (`src/render/world3d/water.ts`, pure, Node-tested):
+  - *bodies*: one per liquid volume of `water` (other liquids draw as before), with an outline of any simple polygon,
+    so the water step's natural volumes need no change here (D43: "keep the water representation modular and
+    replaceable"; `tests/envwater.test.ts` runs a hexagon into an irregular pool);
+  - *falls*: each body's edges sampled every 0.25 m and marched outward across a rim level with the water to where the
+    ground drops, then to a lower body within `reach` (1.2 m) and at least `minDrop` (0.3 m) down. A run of samples that
+    land in one body is one fall. The bench has three, found, not placed;
+  - *the field*, per body on a 0.125 m grid, a half-float texture: the distance to the nearest shore (land outside the
+    body, or a surface in it at or above the water: a bank, a stepping stone), exact on its grid (a squared distance
+    transform); the depth to the highest solid surface beneath (no bed: twice `deepDepth`); the flow toward each lip and
+    away from each landing, easing to nothing at the shore.
+- **The surface** (`src/render/three/watermat.ts`, TSL on both backends): colour by depth, shallow to deep; the bed's flat
+  stones through shallow water (a jittered cell pattern with a sine-free hash, lighter toward each stone's middle,
+  darker seams); a ragged foam line at the shore and round anything standing out of it; three ripple rings moving out
+  from it; streaks and white water as thin lines carried by the flow (a two-phase flow map over the noise tile, read in
+  the flow's own frame, stretched along it); small sun glints on the key light only (so a canopy's shadow puts them
+  out); the sky's horizon colour at a grazing view. 45 % of its colour is self-lit, the rest takes the world's light;
+  the world's shadows fall on it.
+- **The falls**: a sheet per fall over the rim's film and down a thrown curve (`throwSpeed`, a parabola), streaks falling
+  at `fallSpeed`, white over the lip and at the foot, thinner at the run's ends. **The splash**: solid faceted puffs
+  along the landing (an icosahedron split once, squashed and turned per puff), sized by the drop, swelling out of step
+  (STYLE_NOTES §10). **The mist** (F152's first emitter): soft cards over a fall from 2 m up, turned to the camera,
+  rising and fading over 4 s. The falls and the splash are 80 % self-lit: thin falling water glows in the concept.
+- **The frame cost** (mark 9, WebGL 2, 1920 × 1080, S2's crowd, uncapped, interleaved, with EA2c's vegetation): the
+  bench's GPU p95 3.18 ms with the water (budget 4.0); the water's own cost +0.065 ms at the median with the waterfall
+  filling the view (+8 draw calls, +5,160 triangles), +0.005 ms at the crowd's orbit, where the water is mostly out of
+  view.
+- **One clock**: the sim's time (`ctx.time`), so capture mode draws the same frame for the same tick (mark 7).
+- **The hook for water reactions (WR, D43 item 2).** The surface's whites are summed in one place, which takes an
+  optional `SurfaceTerm` (the fragment's shore distance, depth, flow, speed, time and plan position in, a foam amount
+  out). WR adds its splashes, wakes and ripples there, on every body, without rebuilding the surface. This round passes
+  none.
+- **Readability**: the camouflage lint passes for the range's targets, the featured heroes, Tynamo, Hariyama, Eternatus,
+  Squirtle and Totodile against the deep and shallow water, the foam, the bed's light stone, the sheet and the splash,
+  under the concept light and today's, in sun and in full shade (`tests/envwater.test.ts`).
+- **Tools.** `npx tsx tools/watersheet.ts <build>/index.html <out> frames [--holdout] [--ref <main build>/index.html]`
+  (the sheet and marks 1 to 5, 7, 8) and `… perf [rounds]` (mark 9: S2's crowd and orbit, and the camera held at
+  `w-fall`, each with the look and with today's water, interleaved and uncapped).
+
+**Decided without asking (D10):**
+- **A field per body, not one per map.** Each body's texture covers its own outline and 0.25 m round it (the pond's is
+  132 × 116 cells). A map-wide field would cost texels for the land between distant pools and could not hold stacked
+  water. Alternative kept: an atlas, if a map has many small bodies.
+- **Falls are found from the drops**, not authored, so any map's water and the water step's volumes get them. The two
+  numbers (`minDrop` 0.3 m, `reach` 1.2 m) are data; the bench's three falls are pinned by `tests/envwater.test.ts`.
+- **The look keys on the liquid id `water`.** Lava and other liquids keep today's material until their own look.
+- **Water has its own lighting model** (the key light on n·l, the open sky's ambient cube, glints on the key light) over
+  the world's shared uniforms, rather than exporting the world material's (EA2c's branch was editing the adjacent
+  lines). The ambient cube is duplicated (twelve lines).
+- **The deep colour is the concept's mid pool among the colours the lint passes.** The greener `#009196` flips the lint
+  for Snorlax in full shade under today's light (53.5 %, the line 50 %); `#0a96a8` passes (28.2 %) and renders at L\* 61,
+  a\* −21, b\* −23 (the concept's mid pool: 56.8, −25.2, −20.2).
+- **The bench's new heights avoid the rung bands**: ledges at 2.0 m and 0.45 m and the cliff at 5 m (1.8 m and 0.9 m fall
+  within 0.1 m of a size class's rung; 0.6 m between ledges is in the step's dead band). The cliff stops at z = 24 so
+  EA2c's tree at (34, 26) keeps its clearance.
+
 ## Dev parameters
 
 With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend), `profile=lowpoly`, `tod=<hour>`,
@@ -1103,7 +1172,7 @@ Pokémon in the world's light (EA2a; `shade` is the default since EA2a-P): `acto
 and `alshade`, `alambient`, `alcontact`, `alcast`, `alsoft`, `alcsize`, `alblob=keep|outside`, which move one value of
 the picked preset or of the default ("Pokémon in the world's light" above).
 The environment base (EA2b): `envart=0|1` (on by default on `?mesh=artbench`), `envao`, `envaodirect`, `envreach`, `envlit`,
-`envvar`, `envhue`, `envblend`, `envedge`, `envfog`, `envhour` ("Environment art (EA2b)" above). Round 2 (EA2b-R): `envround=1|2`, `envlight=today|concept`, `envfield`, `envpath`, `envwidth`, `envpathedge`, `envgrass`, `envcontact`, `envwallmoss`, `envdamp`, `envbank`, `envsunh`, `envsunturn`, `envsunk`, `envamb`, `envsun=rrggbb`, `envshade=rrggbb`, `envcard=neutral|world` ("Environment art (EA2b-R)" above). EA2c: `envplants=0` (no vegetation), `envcardk=<0..1>` (the cards' colour influence), `envcardsun=<gain>` ("Environment art (EA2c)" above).
+`envvar`, `envhue`, `envblend`, `envedge`, `envfog`, `envhour` ("Environment art (EA2b)" above). Round 2 (EA2b-R): `envround=1|2`, `envlight=today|concept`, `envfield`, `envpath`, `envwidth`, `envpathedge`, `envgrass`, `envcontact`, `envwallmoss`, `envdamp`, `envbank`, `envsunh`, `envsunturn`, `envsunk`, `envamb`, `envsun=rrggbb`, `envshade=rrggbb`, `envcard=neutral|world` ("Environment art (EA2b-R)" above). EA2c: `envplants=0` (no vegetation), `envcardk=<0..1>` (the cards' colour influence), `envcardsun=<gain>` ("Environment art (EA2c)" above). EA2e: `envwater=0` (today's water), and multiples of one term: `envwfoam`, `envwring`, `envwbed`, `envwstreak` (streaks and white water), `envwglint`, `envwsplash` (the puffs' size), `envwmist` (the mist's count) ("Environment art (EA2e)" above).
 `window.pokewatchThree` has `report()` (its `mesh` field: the map's source, the builders' triangles, the layers), `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.
 
 ## Measuring
