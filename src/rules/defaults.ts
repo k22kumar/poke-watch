@@ -725,8 +725,8 @@ export const defaultRules = {
     // wind-up is refunded from the next cooldown, so damage per second is unchanged.
     windup: { strike: 0.1, dash: 0.06, cone: 0.1, nova: 0.1, spin: 0.08, aura: 0.1, homing: 0.08, orb: 0.09, bolt: 0.07, barrage: 0.08, lob: 0.1, boomerang: 0.08, beam: 0.12, chain: 0.12, vortex: 0.12, meteor: 0.14, smite: 0.12, drain: 0.08, orbit: 0.1, trail: 0.06, trap: 0.1, buff: 0.12, weather: 0.12 } as Record<string, number>,
   },
-  /** Pokémon collision (task PC, D27): bodies solid to each other, responses as data (src/rules/collision.ts). A gameplay
-   *  experiment: `actors` is off by default and works on the 3D stack only (is3D) */
+  /** Pokémon collision (task PC, D27): bodies solid to each other, responses as data (src/rules/collision.ts). On by
+   *  default on the 3D stack (is3D; task PC-P); the tile game has none */
   collision: COLLISION_DEFAULT,
   /** the shape system's tunables (docs/SHAPES.md 3.2, 3.4, 4.2, 4.3; src/rules/worldshapes.ts): the form budgets, the fit
    *  measure, the small-part rule. The library in src/world/shapes reads them from here (task SH2) */

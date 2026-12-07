@@ -1,4 +1,4 @@
-// Pokémon collision (task PC; owner D27): detection and the response, on the 3D stack only, behind rules.collision.actors.
+// Pokémon collision (task PC; owner D27): detection and the response, on by default on the 3D stack (task PC-P; D46).
 //
 // Detection (`firstContact`) reports the first body a moving Pokémon's body meets on its move this tick, and decides
 // nothing. A body is an upright cylinder: its radius from rules.size (partnerRadius / enemyRadius, the hit body the crowd
@@ -52,8 +52,9 @@ export const newContactStats = (): ContactStats => ({ contacts: 0, blocks: 0, sh
  *  detection and the response together; performance timing only, never in the output */
 export const ContactClock: { now: (() => number) | null; ms: number } = { now: null, ms: 0 };
 
-/** on for this run: the flag and the 3D stack */
-export const collisionOn = (ctx: SimContext) => ctx.rules.collision.actors && is3D(ctx.rules) && ctx.nav !== null && ctx.nav.full;
+/** on for this run: the 3D stack (both flags on, task PC-P). Off it (the tile game, frozen until X1b: D8) no contact
+ *  runs, and each caller keeps its tile-only branch */
+export const collisionOn = (ctx: SimContext) => is3D(ctx.rules) && ctx.nav !== null && ctx.nav.full;
 
 /** the largest enemy body radius this tick (the grid query's reach), cached per tick */
 let RMAX_TICK = -1, RMAX_CTX: SimContext | null = null, RMAX = 0;

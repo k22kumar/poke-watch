@@ -1,11 +1,13 @@
 // Where Pokémon collision's cost goes as the crowd grows (task PC-P Scope item 1; docs/COLLISION.md "Cost").
 //
-//   npx tsx scripts/contactcost.ts [sizes=50,100,200,300,500] [--repeat N] [--collide on|off|both] [--seconds S]
+//   npx tsx scripts/contactcost.ts [sizes=50,100,200,300,500] [--repeat N] [--seconds S] [--save F.json] [--against F.json]
+//   (before task PC-P only: [--collide on|off|both], which sets PC's flag rules.collision.actors, preset C)
 //
 // perf-sim's scene (scripts/perf-sim.ts): the crowd of scripts/lib/crowd.ts chasing the bot, on the 3D stack (Rapier
 // and the navmesh), hazards on, the runs totodile seed 1, cyndaquil seed 2 and bulbasaur seed 3 to S seconds (240), the
-// ticks sampled while the live count sits within ±10 % of the size. The bot is kept alive (F200). For each size, with
-// Pokémon collision on and off:
+// ticks sampled while the live count sits within ±10 % of the size. The bot is kept alive (F200). Since PC-P collision is
+// on by default on the 3D stack and has no switch, so a run measures the defaults ("default"); `--collide` measures a
+// commit before PC-P with PC's flag on ("C") or off ("off"). For each size:
 // - the tick's p95 and p99 (min of N, as perf-sim's gate reads them) and its mean;
 // - the mean ms per tick in the contacts (detection and response, sim/contacts.ts ContactClock), in navigation
 //   (NavBridge.clock: steering, fields, the shore search), in the 3D stack's enemy moves (actorMs: the navmesh walk and
@@ -15,7 +17,9 @@
 //   softs: the queue and overlap exceptions);
 // - the crowd's packing, every 60th sampled tick: the bodies within 4 m of the player, a body's neighbours within 3 m,
 //   and the pairs whose bodies overlap (closer than the sum of their radii less 1 cm).
-// Collision's added time is the "on" tick less the "off" tick at the same size; per body it is that over the size.
+// Collision's added time is the "C" (or "default") tick less the "off" tick at the same size, both from this run or the
+// "off" rows of an earlier run saved with --save and named by --against (PC-P: the base commit's cost without collision);
+// per body it is that over the size.
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { botInput } from '../src/sim/bot';
 import { initPhysicsNode } from '../src/physics/node';
@@ -25,6 +29,7 @@ import { NavBridge } from '../src/sim/navseam';
 import { NavGraph } from '../src/nav/graph';
 import { ContactClock, type ContactStats } from '../src/sim/contacts';
 
+import fs from 'node:fs';
 import { assertRunning } from './lib/ended';
 import { crowd, keepBotAlive } from './lib/crowd';
 import type { SimContext } from '../src/sim/types';
@@ -38,14 +43,17 @@ const arg = (k: string) => (process.argv.includes(k) ? process.argv[process.argv
 const sizes = (process.argv.slice(2).find((a, i, A) => /^[\d,]+$/.test(a) && A[i - 1] !== '--repeat' && A[i - 1] !== '--seconds') ?? '50,100,200,300,500').split(',').map(Number);
 const repeat = Math.max(1, Number(arg('--repeat')) || 1);
 const seconds = Number(arg('--seconds')) || 240;
-const which = arg('--collide') ?? 'both';
-const modes = which === 'both' ? [false, true] : [which === 'on'];
+type Mode = 'off' | 'C' | 'default';
+const which = arg('--collide');
+const modes: Mode[] = which === undefined ? ['default'] : which === 'both' ? ['off', 'C'] : which === 'on' ? ['C'] : ['off'];
+const OVERRIDE: Record<Mode, object> = { off: { collision: { actors: false } }, C: { collision: { actors: true, preset: 'real' } }, default: {} };
+const save = arg('--save'), against = arg('--against');
 const RUNS: [string, number][] = [['totodile', 1], ['cyndaquil', 2], ['bulbasaur', 3]];
 
 const COUNTERS = ['moves', 'queries', 'candidates', 'sweeps', 'contacts', 'blocks', 'shoves', 'softs', 'passes', 'bounces'] as const;
 
 interface Result {
-  n: number; on: boolean; ticks: number;
+  n: number; mode: Mode; ticks: number;
   p95: number; p99: number; mean: number; contactMs: number; navMs: number; actorMs: number; physMs: number;
   /** per body per tick */
   per: Record<(typeof COUNTERS)[number], number>;
@@ -72,7 +80,7 @@ function packing(ctx: SimContext, acc: { near4: number; within3: number; overlap
   acc.near4 += near4; acc.within3 += within3 / Math.max(1, idx.length); acc.overlap += overlap; acc.bodies += idx.length; acc.samples++;
 }
 
-function measure(n: number, on: boolean): Result {
+function measure(n: number, mode: Mode): Result {
   const best: number[] = [];
   let ticks = 0, tsum = 0, csum = 0, nsum = 0, asum = 0, psum = 0;
   const cnt: Record<string, number> = Object.fromEntries(COUNTERS.map((k) => [k, 0]));
@@ -81,7 +89,7 @@ function measure(n: number, on: boolean): Result {
   for (const [species, seed] of RUNS) {
     let mins: Float64Array | null = null, mask: Uint8Array | null = null;
     for (let r = 0; r < repeat; r++) {
-      const ctx = createRun({ seed, species, mods: [crowd(n)], ruleOverrides: { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, collision: { actors: on, preset: 'real' } } as never });
+      const ctx = createRun({ seed, species, mods: [crowd(n)], ruleOverrides: { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, ...OVERRIDE[mode] } as never });
       const times: number[] = [], inBand: number[] = [];
       let sampled = 0;
       while (ctx.time < seconds) {
@@ -112,21 +120,22 @@ function measure(n: number, on: boolean): Result {
   const q = pct(best);
   const per = Object.fromEntries(COUNTERS.map((k) => [k, cnt[k] / Math.max(1, bodyTicks)])) as Result['per'];
   const S = Math.max(1, pk.samples);
-  return { n, on, ticks, p95: q(0.95), p99: q(0.99), mean: tsum / Math.max(1, ticks), contactMs: csum / Math.max(1, ticks), navMs: nsum / Math.max(1, ticks), actorMs: asum / Math.max(1, ticks), physMs: psum / Math.max(1, ticks), per, near4: pk.near4 / S, within3: pk.within3 / S, overlapPairs: pk.overlap / S, bodies: pk.bodies / S };
+  return { n, mode, ticks, p95: q(0.95), p99: q(0.99), mean: tsum / Math.max(1, ticks), contactMs: csum / Math.max(1, ticks), navMs: nsum / Math.max(1, ticks), actorMs: asum / Math.max(1, ticks), physMs: psum / Math.max(1, ticks), per, near4: pk.near4 / S, within3: pk.within3 / S, overlapPairs: pk.overlap / S, bodies: pk.bodies / S };
 }
 
 const f = (v: number, d = 3) => v.toFixed(d);
 const out: Result[] = [];
+const base: Result[] = against ? JSON.parse(fs.readFileSync(against, 'utf8')) : [];
+const added = (on: Result, off: Result) => console.log(`${String(on.n).padStart(3)} added  p95 ${f(on.p95 - off.p95)} ms (${f((1000 * (on.p95 - off.p95)) / on.n, 2)} µs per body)  mean ${f(on.mean - off.mean)} ms (${f((1000 * (on.mean - off.mean)) / on.n, 2)} µs per body); in the contacts ${f(on.contactMs)} ms (${f((1000 * on.contactMs) / on.n, 2)} µs per body); candidates per query ${f(on.per.candidates / Math.max(1e-9, on.per.queries), 1)}, sweeps per query ${f(on.per.sweeps / Math.max(1e-9, on.per.queries), 2)}`);
 for (const n of sizes) {
-  for (const on of modes) {
+  for (const mode of modes) {
     const t0 = performance.now();
-    const R = measure(n, on);
+    const R = measure(n, mode);
     out.push(R);
-    console.log(`${String(n).padStart(3)} ${on ? 'C  ' : 'off'}  ticks ${R.ticks}  p95 ${f(R.p95)}  p99 ${f(R.p99)}  mean ${f(R.mean)} ms | contacts ${f(R.contactMs)}  nav ${f(R.navMs)}  actors ${f(R.actorMs)}  rapier ${f(R.physMs)} ms/tick | per body per tick: moves ${f(R.per.moves, 2)}  queries ${f(R.per.queries, 2)}  candidates ${f(R.per.candidates, 1)}  sweeps ${f(R.per.sweeps, 2)}  contacts ${f(R.per.contacts, 2)}  shoves ${f(R.per.shoves, 4)}  softs ${f(R.per.softs, 3)} | packing: ${f(R.near4, 1)} within 4 m of the player, ${f(R.within3, 1)} neighbours within 3 m, ${f(R.overlapPairs, 1)} overlapping pairs of ${f(R.bodies, 0)}  (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
+    console.log(`${String(n).padStart(3)} ${mode.padEnd(7)}  ticks ${R.ticks}  p95 ${f(R.p95)}  p99 ${f(R.p99)}  mean ${f(R.mean)} ms | contacts ${f(R.contactMs)}  nav ${f(R.navMs)}  actors ${f(R.actorMs)}  rapier ${f(R.physMs)} ms/tick | per body per tick: moves ${f(R.per.moves, 2)}  queries ${f(R.per.queries, 2)}  candidates ${f(R.per.candidates, 1)}  sweeps ${f(R.per.sweeps, 2)}  contacts ${f(R.per.contacts, 2)}  shoves ${f(R.per.shoves, 4)}  softs ${f(R.per.softs, 3)} | packing: ${f(R.near4, 1)} within 4 m of the player, ${f(R.within3, 1)} neighbours within 3 m, ${f(R.overlapPairs, 1)} overlapping pairs of ${f(R.bodies, 0)}  (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
   }
-  if (modes.length === 2) {
-    const off = out[out.length - 2], on = out[out.length - 1];
-    console.log(`${String(n).padStart(3)} added  p95 ${f(on.p95 - off.p95)} ms (${f((1000 * (on.p95 - off.p95)) / n, 2)} µs per body)  mean ${f(on.mean - off.mean)} ms (${f((1000 * (on.mean - off.mean)) / n, 2)} µs per body); in the contacts ${f(on.contactMs)} ms (${f((1000 * on.contactMs) / n, 2)} µs per body); candidates per query ${f(on.per.candidates / Math.max(1e-9, on.per.queries), 1)}, sweeps per query ${f(on.per.sweeps / Math.max(1e-9, on.per.queries), 2)}`);
-  }
+  const off = out.find((x) => x.n === n && x.mode === 'off') ?? base.find((x) => x.n === n && x.mode === 'off');
+  const on = out.find((x) => x.n === n && x.mode !== 'off');
+  if (off && on) added(on, off);
 }
-
+if (save) fs.writeFileSync(save, JSON.stringify(out, null, 1) + '\n');

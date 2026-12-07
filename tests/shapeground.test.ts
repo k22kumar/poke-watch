@@ -186,29 +186,27 @@ test('the lens passes a prop hull of a lens-pass role, and a turned prop box by 
   void q4;
 });
 
-const MESH = (map: string, shapes: boolean, collide: boolean) => ({ physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map, shapes }, ...(collide ? { collision: { actors: true, preset: 'mass' } } : {}) });
-const run = (map: string, shapes: boolean, collide: boolean, species = 'croconaw', ticks = 120) => {
-  const ctx = createRun({ mode: RANGE, seed: 1, species, targets: map === 'shapeground' ? SHAPEGROUND_TARGETS : RANGE_TARGETS, ruleOverrides: MESH(map, shapes, collide) as never });
+// Pokémon collision is on by default on the 3D stack (task PC-P): PC's switch, which these runs once toggled, is gone
+const MESH = (map: string, shapes: boolean) => ({ physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map, shapes } });
+const run = (map: string, shapes: boolean, species = 'croconaw', ticks = 120) => {
+  const ctx = createRun({ mode: RANGE, seed: 1, species, targets: map === 'shapeground' ? SHAPEGROUND_TARGETS : RANGE_TARGETS, ruleOverrides: MESH(map, shapes) as never });
   try {
     for (let t = 0; t < ticks; t++) step(ctx, { ...NO_INPUT, mx: t < 60 ? -1 : 0, mz: t < 60 ? -0.4 : 0 });
     return stateHash(ctx);
   } finally { disposeRun(ctx); }
 };
 
-test('the shape switch: the test ground refuses without it and loads with it; the range plays the same either way; all four combinations with PC\'s switch run', () => {
-  assert.throws(() => run('shapeground', false, false), /needs rules\.world\.shapes/);
-  assert.throws(() => run('shapeground', false, true), /needs rules\.world\.shapes/);
-  for (const collide of [false, true]) {
-    assert.equal(run('range', true, collide), run('range', false, collide), `the range with PC ${collide ? 'on' : 'off'}: the switch changes nothing`);
-    assert.ok(run('shapeground', true, collide), `the test ground with PC ${collide ? 'on' : 'off'}`);
-  }
+test('the shape switch: the test ground refuses without it and loads with it; the range plays the same either way (Pokémon collision on)', () => {
+  assert.throws(() => run('shapeground', false), /needs rules\.world\.shapes/);
+  assert.equal(run('range', true), run('range', false), 'the range with collision on: the switch changes nothing');
+  assert.ok(run('shapeground', true), 'the test ground with collision on');
 });
 
 test('the test ground: its targets stand; the validation set (one hero per size class and a glider) spawns, walks and stands on the boulder', () => {
   const heroes = ['pichu', 'totodile', 'croconaw', 'tauros', 'feraligatr', 'charizard'];
   assert.ok(traversalOf(SPECIES_BY_ID.charizard).glide, 'Charizard glides');
   for (const sp of heroes) {
-    const ctx = createRun({ mode: RANGE, seed: 1, species: sp, targets: SHAPEGROUND_TARGETS, ruleOverrides: MESH('shapeground', true, false) as never });
+    const ctx = createRun({ mode: RANGE, seed: 1, species: sp, targets: SHAPEGROUND_TARGETS, ruleOverrides: MESH('shapeground', true) as never });
     try {
       assert.equal(ctx.targets!.slot.filter((s) => s >= 0).length, SHAPEGROUND_TARGETS.targets.length, `${sp}: every target stands`);
       const P = ctx.player;

@@ -67,9 +67,8 @@ const repeat = Math.max(1, Number(process.argv[process.argv.indexOf('--repeat') 
 const aimed = process.argv.includes('--aim');
 // `--viewsight` turns rules.aim.viewSight on (CL: spatial shots launch from and are checked from the anatomical eye)
 const viewSight = process.argv.includes('--viewsight');
-// PC: `--collide mass|shove|real`: Pokémon collision on with that preset (the 3D stack only: pass both flags)
-const collide = process.argv.includes('--collide') ? process.argv[process.argv.indexOf('--collide') + 1] : null;
-if (collide !== null && collide !== 'mass' && collide !== 'shove' && collide !== 'real') throw new Error(`--collide mass|shove|real, not ${collide}`);
+// PC-P: Pokémon collision is on by default on the 3D stack (both flags); PC's `--collide` went with its flag
+if (process.argv.includes('--collide')) throw new Error('--collide was removed (task PC-P): Pokémon collision is on by default with --physics rapier --nav navmesh');
 // PERF_RULES='<json>' (I1c): rule overrides merged into every run, for measuring a variant (e.g. no drop links:
 // '{"nav":{"drops":{"max":0}}}')
 const PERF_RULES = process.env.PERF_RULES ? JSON.parse(process.env.PERF_RULES) as Record<string, unknown> : {};
@@ -83,7 +82,7 @@ let coated = 0, coatSamples = 0;
 for (const [species, seed] of [['totodile', 1], ['cyndaquil', 2], ['bulbasaur', 3]] as [string, number][]) {
   let mins: Float64Array | null = null, mask: Uint8Array | null = null;
   for (let r = 0; r < (process.argv.includes('--repeat') ? repeat : 1); r++) {
-    const ctx = createRun({ seed, species, mods: [crowd(target)], ruleOverrides: deepMerge({ physics: { engine }, nav: { engine: navEngine }, ...(viewSight ? { aim: { viewSight: true } } : {}), ...(collide ? { collision: { actors: true, preset: collide } } : {}) }, PERF_RULES) as never });
+    const ctx = createRun({ seed, species, mods: [crowd(target)], ruleOverrides: deepMerge({ physics: { engine }, nav: { engine: navEngine }, ...(viewSight ? { aim: { viewSight: true } } : {}) }, PERF_RULES) as never });
     if (r === 0 && ctx.nav) navBuilds.push(`${species} seed ${seed} ${ctx.nav.buildMs.map((v) => v.toFixed(0)).join('+')} ms`);
     if (r === 0 && ctx.nav?.full) actorRuns.push(ctx);
     const times: number[] = [], inBand: number[] = [];
