@@ -49,6 +49,7 @@ import { graphicsBackend, loadSettings, SETTINGS_DEFAULT, signalsPulse } from '.
 import { pageSetup, shippedRules } from './rules/shipped';
 import { deepMerge, type DeepPartial } from './core/util';
 import type { Rules } from './rules/defaults';
+import { worldOf } from './sim/worldquery';
 import { signalLookFrom } from './rules/signals';
 import { bodyPolicyFrom } from './rules/visibility';
 import { teamPalettes, toHex } from './rules/teamcolours';
@@ -400,14 +401,21 @@ function matchStarted(ctx: SimContext, mode: Mode, species: string) {
   (window as any).pokewatch.ctx = ctx;
 }
 
-/** The title's backdrop on the 3D page (task X1a): one run on the shipped map, the Pokémon standing where a match starts
- *  (the spawn marker, its height from the world) while the camera turns slowly round it. It is never stepped. A new
- *  one replaces (and frees) the old; a match frees it (startRun3D) */
+/** The title's backdrop on the 3D page (task X1a, brief item 4: at a landmark marker): one run on the shipped map, the
+ *  Pokémon standing at the map's landmark marker (the range's `landmark-target-field`, in the firing field; the spawn
+ *  marker on a map without one), its height from the world, while the camera turns slowly round it. It is never stepped.
+ *  A new one replaces (and frees) the old; a match frees it (startRun3D) */
 function makeBackdrop() {
   dropRun(attract);
-  attract = createRun({ seed: 7, species: DEFAULT_SPECIES, ruleOverrides: page.overrides as never });
-  renderer.setStage(attract);
-  renderer.resetView(attract);
+  const c = createRun({ seed: 7, species: DEFAULT_SPECIES, ruleOverrides: page.overrides as never });
+  attract = c;
+  const mark = worldOf(c).tiles.mesh?.model.markers.find((m) => m.kind === 'landmark');
+  if (mark) {
+    const P = c.player, [x, , z] = mark.position;
+    P.x = P.px = x; P.z = P.pz = z; P.y = P.py = c.world.height(x, z);
+  }
+  renderer.setStage(c);
+  renderer.resetView(c);
 }
 /** the backdrop's turn (rad/s): one turn round the Pokémon in about 80 s */
 const BACKDROP_TURN = 0.08;

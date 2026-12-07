@@ -168,6 +168,12 @@ export const GATES: Record<string, GateDef> = {
     run: ['node', 'tools/sitecheck.mjs', '{build}', '{run}/site-3d', '--python', '{python}'],
     script: 'tools/sitecheck.mjs', needs: ['build'], browser: 'python', est: 150, judge: 'okLines',
   },
+  'boot-3d': {
+    id: 'boot-3d', what: 'the shipped page\'s boot failures: Rapier, recast or the three.js side file refused, or WebGL off, shows a plain message and starts nothing (headless, SwiftShader)',
+    from: 'ROADMAP X1a; docs/tasks/X1a.md item 2',
+    run: ['node', 'tools/bootcheck.mjs', '{build}'], script: 'tools/bootcheck.mjs',
+    needs: ['build'], browser: 'node', est: 60, judge: 'okLines',
+  },
   'gpu-release': {
     id: 'gpu-release', what: 'the GPU release gate: the shipped page at 1920 x 1080 with 50 Pokémon on the 3D range, WebGL 2 GPU p95 <= 4.0 ms (Chrome\'s new headless mode on the real GPU); WebGPU reported, never judged (F123)',
     from: 'ROADMAP X1a; D50 (owner, 2026-12-07); docs/RENDER3D.md "Budgets"',
@@ -230,7 +236,7 @@ export const PROFILES: Record<ProfileName, string[]> = {
   // G1a's: the generator's own gate, and the walkers, the watch and the cost on what it generates
   world: [...BASE, 'worldcheck', 'navwalk-3d', 'stuckwatch-3d', 'stuckwatch-shapes', 'stuckwatch-mesh', 'navhash', 'perf-sim-3d-50', 'perf-sim-3d', 'perf-sim-mesh-50', 'perf-sim-mesh'],
   // I2a's; G1b's 3D range and its lints; X1a's shipped page on the staged site and the GPU release gate
-  render: [...BASE, 'three-signal', 'vis-3d', 'range-three', 'range-3d', 'site-3d', 'gpu-release'],
+  render: [...BASE, 'three-signal', 'vis-3d', 'range-three', 'range-3d', 'site-3d', 'boot-3d', 'gpu-release'],
   // habitat hazards and objectives (tile), and G2b's Hold
   hazards: [...BASE, 'habplay-raid', 'hazplay', 'holdplay'],
   full: [],

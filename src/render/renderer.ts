@@ -942,7 +942,7 @@ export class Renderer {
     // the signals (I2c): the registry's kinds from sim state, the gate and the transients
     for (let k = this.sigT.length - 1; k >= 0; k--) { const t = this.sigT[k]; t.life -= dt; if (t.life <= 0) this.sigT.splice(k, 1); }
     { const W = ctx.world;
-      fillSignals(ctx, { gate: this.gate?.vis ?? null, alpha, px, py, pz, height: (x, z, r) => W.height(x, z, r), transients: this.sigT, telegraphPattern: this.telegraphPattern, cx: this.camX, cz: this.camZ }, this.sig);
+      fillSignals(ctx, { gate: this.gate?.vis ?? null, alpha, px, py, pz, height: (x, z, r) => (r === undefined ? this.ground(ctx, x, z) : W.height(x, z, r)), transients: this.sigT, telegraphPattern: this.telegraphPattern, cx: this.camX, cz: this.camZ }, this.sig);
       if (this.signalCheck) this.fillCheck(); }
     this.px.update(simDt);
     this.px.beginFx();
@@ -1334,7 +1334,7 @@ export class Renderer {
       if (k === ZK.dashHit) continue;
       if (k === ZK.steam) {
         put(D, Z.x[i], Z.z[i], Z.radius[i], [0.92, 0.95, 1], Math.min(1, lifeF * 2) * 0.55, 4);
-        if (Math.random() < dt * 14 * Z.radius[i]) { const a = rnd(0, TAU), rr = Math.sqrt(Math.random()) * Z.radius[i]; this.px.spawn('snow', Z.x[i] + Math.cos(a) * rr, W.height(Z.x[i], Z.z[i]) + 0.3, Z.z[i] + Math.sin(a) * rr, rnd(-0.3, 0.3), rnd(0.6, 1.4), rnd(-0.3, 0.3), 1.1, 1.6); }
+        if (Math.random() < dt * 14 * Z.radius[i]) { const a = rnd(0, TAU), rr = Math.sqrt(Math.random()) * Z.radius[i]; this.px.spawn('snow', Z.x[i] + Math.cos(a) * rr, this.ground(ctx, Z.x[i], Z.z[i]) + 0.3, Z.z[i] + Math.sin(a) * rr, rnd(-0.3, 0.3), rnd(0.6, 1.4), rnd(-0.3, 0.3), 1.1, 1.6); }
         continue;
       }
       if (Z.pull[i] > 0) put(D, Z.x[i], Z.z[i], Z.radius[i], c, Math.min(1, lifeF * 3), 3, 0.2, this.time * 1.5);
@@ -1372,7 +1372,7 @@ export class Renderer {
       const lift = hasLoc && art === 'chargestone' ? 0.35 + Math.sin(this.time * 2.1 + b * 1.7) * 0.1 : 0;
       this.px.sprite(hasLoc ? locSprite : T.sprite, x, ctx.world.height(x, z, B.y[b]) + T.radius * 0.95 + lift, z, T.scale, rot, fading, hurt + (B.team[b] === 2 ? 0.12 + 0.12 * Math.sin(this.time * 18) : 0));
       if (lift && Math.random() < 0.04) this.px.spawn('spark', x + rnd(-0.4, 0.4), ctx.world.height(x, z, B.y[b]) + 0.15, z + rnd(-0.4, 0.4), 0, rnd(0.2, 0.6), 0, 0.3, 1);
-      if (sp > 4 && Math.random() < 0.35) this.px.spawn('dust', x, ctx.world.height(x, z) + 0.2, z, rnd(-0.5, 0.5), rnd(0.3, 0.8), rnd(-0.5, 0.5), 0.4, 1);
+      if (sp > 4 && Math.random() < 0.35) this.px.spawn('dust', x, ctx.world.height(x, z, B.y[b]) + 0.2, z, rnd(-0.5, 0.5), rnd(0.3, 0.8), rnd(-0.5, 0.5), 0.4, 1);
     }
     const Pr = ctx.projectiles;
     for (let i = 0; i < Pr.hi; i++) {

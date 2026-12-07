@@ -61,7 +61,7 @@ test('gates (task X1a): the shipped 3D range\'s perf and stuck gates, the shippe
   assert.ok(bench.benchmark && bench.run.includes('mesh:range') && bench.run.includes('500'), 'its 500 run is a benchmark');
   assert.ok(stuck.run.includes('mesh:range') && stuck.run.includes('120'), 'the watch on the mesh range, 120 s a run');
   for (const p of ['movement', 'nav', 'world'] as const) for (const id of ['perf-sim-mesh-50', 'perf-sim-mesh', 'stuckwatch-mesh']) assert.ok(PROFILES[p].includes(id), `${p} runs ${id}`);
-  for (const id of ['site-3d', 'gpu-release', 'range-3d']) assert.ok(PROFILES.render.includes(id), `render runs ${id}`);
+  for (const id of ['site-3d', 'boot-3d', 'gpu-release', 'range-3d']) assert.ok(PROFILES.render.includes(id), `render runs ${id}`);
   assert.ok(!GATES['range-3d'].run.includes('--query'), 'range-3d checks the shipped page, no query');
   assert.ok(GATES['range-three'].run.join(' ').includes('tiles=1') && GATES['three-signal'].run.join(' ').includes('tiles=1'), 'the tile range\'s three.js gates open the tile game');
   assert.ok(!GATES['gpu-release'].benchmark, 'the GPU release gate is judged');
