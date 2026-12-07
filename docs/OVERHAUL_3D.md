@@ -25,7 +25,7 @@ The re-plan (owner, 2026-11-25, evening): D8 to D14. Where one supersedes or ame
 - D9 The cutover is the training range (supersedes G0 answer B of 2026-11-24).
   - X1a makes the 3D stack the game once the 3D range plays. It needs I1c, I2a, I2b, G1a and G1b, not I4. The range's liquid, breakable and timed-hazard stations are built as geometry by G1a, and the range gate lists them as inert until I4. *(Amended by D15: the pond's swimming keeps working at X1a; Q9's new liquid rules stay I4's.)*
   - X1a retires the fixed views (D4), takes Hold out of `MODES` until G2b (`TITLE_MODES` is already `[RANGE]`), records the new range replay baseline, and sets the mesh-world perf and stuck baselines.
-  - X1b follows X1a directly. Tests whose subject is the Hold or habitat hazards and whose fixtures X1b deletes become named skips on G2b's or I4's gate list, each with an F-row, never silently deleted.
+  - X1b follows X1a directly. *(D50, 2026-12-07: SM-D runs between X1a and X1b: X1a → SM-D → X1b.)* Tests whose subject is the Hold or habitat hazards and whose fixtures X1b deletes become named skips on G2b's or I4's gate list, each with an F-row, never silently deleted.
   - I4 and G2b then build on the 3D stack only, with no flags and no tile parity. X1c runs after G2b. River Gorge layer 1 stays G2's scope; layers 2 to 5 stay after X1c.
 - D10 Engineering choices (amends CLAUDE.md "Working with the owner", the stop list).
   - Claude Code makes an engineering choice itself when all three hold:
@@ -48,7 +48,7 @@ The re-plan (owner, 2026-11-25, evening): D8 to D14. Where one supersedes or ame
   - G1b (render side): the render-side mesh builders, the kit-piece skin list, hull-proxy visuals, the range's readability lints, `range.py` with every flag on and `?render=three`. Needs G1a, I2a.
   - G2a (headless): `plan`, `embed`, the Hold template with all five route roles, gate classes B, D and E, the repairs, the curated-seed fallback. Needs G1a.
   - G2b: layer 1's liquids, timed hazards and breakables, the spawn barrier, `holdplay`, the calibrations of "Numbers that G2 measures", the Hold scenarios. Needs G2a, I4, X1b.
-  - Order: lane A, a gate-runner task (GR; its own prompt) → G1a → G1b → G2a; lane B, I2a → I1c → I2b; then X1a → X1b → I4 → G2b → X1c. After X1c: storybook (SB), the time-of-day cycle (TD), then P1, T1, T2 as before.
+  - Order: lane A, a gate-runner task (GR; its own prompt) → G1a → G1b → G2a; lane B, I2a → I1c → I2b; then X1a → X1b → I4 → G2b → X1c. After X1c: storybook (SB), the time-of-day cycle (TD), then P1, T1, T2 as before. *(D50, 2026-12-07: SM-D runs between X1a and X1b: X1a → SM-D → X1b.)*
 - D14 Follow-ups F39, F77 and F49.
   - F39 waived: S2 decision 1 (WebGPURenderer + TSL, WebGL 2 fallback by its backend) stands without the lower-end-machine condition; measure one if it turns up.
   - F77 answered, widen: on generated maps the narrow clear-width rung (WORLDGEN3D Q7's table, 1.10 m) becomes 1.20 m; G1a pins it with a test that a 1.20 m neck is open to the 5-cell narrow agent at every plan offset and refused to Large. The 5-cell narrow agent stays, and G1a recomputes and lists every number derived from the rung. *(Wording from the owner's review of RP, 2026-11-25: it replaces "at least 1.20 m" and a measure-plus-margin step.)*
@@ -295,11 +295,11 @@ Task I2a (2026-11-27): the three.js scene behind `?render=three` (default off un
 - New behaviour is judged on its own gates, not by matching the tile game (D8). A rule that ties flag-on behaviour to the tile game's no longer binds later tasks, and a test whose only subject is "flag-on equals tile" may be retired by the task that improves on it, named in the report, with the reason in the commit. With both flags on the stuckwatch gate is "no TRAPPED"; the identity comparison against the flag-off run stays as a diagnostic.
 - With a flag on, new scenarios are recorded under names that say which flags they use.
 - The tile adapter (world/adapter.ts, fromArenaMap) expresses tile maps as a WorldModel so physics, renderer and navigation can be built and compared on maps that already pass the playability gates. It is temporary and is deleted at X1b.
-- Deleted at X1b: world/tiles.ts, arenas.ts, builder.ts, navblocks.ts, adapter.ts, habitat/, locgen/, locations/; sim/world.ts, spatial.ts, cells.ts, props.ts and the tile parts of hazards.ts; the tile stage in render/ and the painters in overworld/; the tile gates in scripts/ and tests/ whose behaviour has a mesh-world equivalent by then; the flags and their off paths. X1b follows X1a directly (D9), before I4 and G2b: tests whose subject is the Hold or habitat hazards and whose fixtures X1b deletes become named skips on G2b's or I4's gate list, each with an F-row, never silently deleted.
+- Deleted at X1b: world/tiles.ts, arenas.ts, builder.ts, navblocks.ts, adapter.ts, habitat/, locgen/, locations/; sim/world.ts, spatial.ts, cells.ts, props.ts and the tile parts of hazards.ts; the tile stage in render/ and the painters in overworld/; the tile gates in scripts/ and tests/ whose behaviour has a mesh-world equivalent by then; the flags and their off paths. X1b follows X1a directly (D9; D50, 2026-12-07: after SM-D), before I4 and G2b: tests whose subject is the Hold or habitat hazards and whose fixtures X1b deletes become named skips on G2b's or I4's gate list, each with an F-row, never silently deleted.
 - Async WASM (Rapier, recast) is initialised once at boot and once in a shared test setup; createRun stays synchronous.
 
 ## Tasks
-Order since the re-plan (D13): the done tasks; then lane A, GR → G1a → G1b → G2a, beside lane B, I2a → I1c → I2b (G1b also needs I2a); then X1a → X1b → I4 → G2b → X1c; after X1c, SB and TD, then P1, T1 and T2. Where a section above says G1 or G2, it reads G1a or G1b, G2a or G2b, by the scopes in D13. Status and notes: docs/ROADMAP.md.
+Order since the re-plan (D13): the done tasks; then lane A, GR → G1a → G1b → G2a, beside lane B, I2a → I1c → I2b (G1b also needs I2a); then X1a → X1b → I4 → G2b → X1c (D50, 2026-12-07: X1a → SM-D → X1b); after X1c, SB and TD, then P1, T1 and T2. Where a section above says G1 or G2, it reads G1a or G1b, G2a or G2b, by the scopes in D13. Status and notes: docs/ROADMAP.md.
 
 | ID | Task |
 |---|---|
@@ -325,7 +325,7 @@ Order since the re-plan (D13): the done tasks; then lane A, GR → G1a → G1b �
 | I1c | Enemies, bodies and bots on physics and navigation |
 | I2b | Actors, effects and camera |
 | X1a | Cutover: flags on, fixed views retired, new replay baseline; the cutover is the 3D range (needs I1c, I2a, I2b, G1a, G1b) |
-| X1b | Delete the tile stack; directly after X1a |
+| X1b | Delete the tile stack; directly after X1a (D50, 2026-12-07: after SM-D) |
 | I4 | Hazards, surface states and destructibles; on the 3D stack only |
 | G2b | The first 3D Hold map: hazards and the Hold (needs G2a, I4, X1b) |
 | X1c | Docs and instructions; after G2b |

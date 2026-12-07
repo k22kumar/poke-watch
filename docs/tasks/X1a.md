@@ -1,0 +1,237 @@
+# X1a: the cutover, the 3D range becomes the game
+
+**Type:** production implementation. A player feels the change, so the report carries a feel check.
+
+**Written:** 2026-12-07, main facfa7e (`/design`). The code facts below were read on facfa7e.
+
+**Assumes:**
+- D46 (2026-12-06): the owner's go for the cutover ("yep confirmed 3d is better"); answer 1 "Today's look for now";
+  answer 2 "Collision first" (PC-P merged at facfa7e).
+- D50 (2026-12-07, this brief's owner answers): the graphics setting; the start hitch fixed by SM-D, after X1a; the order
+  X1a → SM-D → X1b.
+- D1, D2 (determinism), D4 (the fixed views retire at X1a), D8 (the tile game is frozen test ground until X1b), D9 (the
+  cutover is the training range; Hold leaves `MODES` until G2b), D10, D11 (`lowpoly`), D12 (one fixed time of day), D15
+  (the range's inert stations; the pond keeps swimming), D26 (natural hiding by default), D31 item 7 (the cutover does
+  not wait for the natural range; the range's replays are re-recorded again when G1d lands), D32 (the shape switch stays
+  off until the owner signs off the shape yard), D47 (Chrome only), D49 (the collision budget at a realistic crowd).
+- docs/WORLDGEN3D.md Q22.4 (targets and tests anchor to markers), Q22.7 (the range scenarios are re-scripted against the
+  markers and re-recorded at X1a), Q19 (the stop on a moved `gameplayHash`), CL-Q10 and CL-Q11 (shots from the eye: F51).
+- docs/tasks/G1a.md "D10-9" (the range emits a named marker at every target place; X1a re-scripts the targets).
+- `docs/DESIGN.md` Systems rows: The training range, Aim and shooting, Camera, Hold, Rendering and look, Pokémon
+  collision.
+
+## Goal
+
+Open the site with no parameter, and the game is the 3D range on the 3D stack: Rapier physics, the navmesh, the
+generated range (`authored:range`), the three.js scene, Pokémon collision, and shots launched from the eye. The range has
+a new replay baseline, and the mesh world has its own perf and stuck baselines.
+
+The owner's words: "yep confirmed 3d is better" (2026-12-06). "Today's look for now". "Collision first".
+
+## Today
+
+On main facfa7e:
+- The page turns the 3D stack on only by URL. `?mesh=range` forces Rapier, the navmesh and the three scene
+  (`src/main.ts:65-81`), injected as rule overrides in `startRun` (`:357`). Boot fetches Rapier, recast and the three
+  side file only when their flag is on (`:658-707`).
+- `src/rules/defaults.ts` holds the tile defaults: `world.source 'tiles'`, `physics.engine 'tiles'`, `nav.engine 'flow'`,
+  `aim.viewSight false`. The page sets no `aim.viewSight`, even on `?mesh=range`.
+- 51 test files that call `createRun` rely on those defaults. If the defaults flipped, the 10 base scenarios would move,
+  the single-flag runs (`-rapier`, `-navmesh`, the perf-sim flags-off reference) would throw (a mesh world needs both
+  flags, `src/sim/run.ts`), and the stuckwatch and navwalk "flag-off" runs would become 3D runs.
+- The title makes a pre-paint run and an `attract` backdrop run with `createRun` and no overrides, never disposed, and
+  `paintNext` makes another every 250 ms (`main.ts:764-792`). The attract orbit writes only x and z (`main.ts:543`). The
+  roster grades heroes with `defaultRules` (`main.ts:223`).
+- The fixed views: Settings → Display → Camera offers Chase, Classic, Steep and Wide (`src/render/camera.ts:16-24`,
+  `src/ui/ui.ts`), `?cam=` picks one (`main.ts:672`), and "Screen shake (fixed views)" is a setting. On the three scene the
+  fixed views still drive the lens (F106).
+- Settings → World (Regions, Map, Map seed) and a saved `settings.map` choose tile maps. A saved map loads the habitat
+  target set, whose anchors fall back to the spawn on a mesh world (`src/sim/targets.ts:27-30`).
+- `MODES` is `[RANGE, HOLD]` (`src/mods/index.ts:71`). On a mesh world Hold never opens (`MeshWorld.hab` is null).
+- No Settings entry for the renderer exists (F107). The backend is WebGPU where the browser has it, WebGL 2 elsewhere;
+  `?backend=webgl|webgpu` forces one (`src/render/three/backend.ts`).
+- No replay scenario and no perf or stuck gate runs on the generated range. The 16 scenarios run the tile range, the
+  habitats and the locations; the `-3d` pair runs tile maps through the adapter on both flags. Tracks are scripted in
+  tile coordinates with helpers that read `W.map`, which is an inert stub on the mesh world. Targets anchor only to
+  `spawn`, `contest`, `stageA` and `stageB` (`src/rules/targets.ts`). The range writes `target-1` to `target-4` at
+  `RANGE_TARGETS`' spawn offsets (`src/rules/maps/range.ts:27`).
+- perf-sim plays the tile meadow arena (`perf-sim-3d-50` is judged there). stuckwatch has `mesh:<map>` (it forces
+  `shapes: true`); no gate runs `mesh:range`.
+- `tests/browser/range.py` checks the 3D range only with `--query mesh=range` (gate `range-3d`). `range-three` and
+  `three-signal` open the tile range on the three scene.
+
+## Scope
+
+1. **The shipped rules.** Add one constant in `src/rules/` that holds the shipped game's rule overrides: Rapier, the
+   navmesh, `world.source = 'mesh'`, `world.map = 'range'`, `aim.viewSight` on. Add a pure function from URL parameters
+   to rule overrides, with a Node test: no query gives the shipped rules; `?tiles=1` gives today's page (the tile game).
+   The page, the new scenarios, the new gates and the roster grading read the constant.
+   - Keep `src/rules/defaults.ts` as it is. X1b deletes the flags and their off paths, and the defaults become the 3D
+     stack then (D8: no churn in tile-only code). Record this as a D10 choice, and add a dated note to
+     docs/OVERHAUL_3D.md "Migration rules": the flags are on at the page at X1a; the rule defaults change with the flags
+     at X1b.
+   - `?tiles=1` is a dev parameter only. It opens the frozen tile game for the tile browser gates until X1b deletes it.
+     The old URL flags (`?mesh=`, `?physics=`, `?nav=`, `?render=`) keep working.
+2. **Boot.** Fetch Rapier, recast and the three side file in parallel, under the loading bar, before the first
+   `createRun`. If the browser has no WebGL 2, or a fetch fails, show a plain message on the page. Never fall back to the
+   tile game (D8).
+3. **The graphics setting (D50).** The owner's words: "Add Automatic (default) and Compatibility mode (WebGL 2) under
+   Settings → Display. Remember the choice and apply it on page reload. Keep ?backend=webgl as a recovery option that
+   overrides the saved preference if the player can't reach Settings."
+   - Automatic is today's pick (WebGPU where the browser has it). Compatibility forces the WebGL 2 backend.
+   - Save the choice with the other settings. Apply it at the next page load, and say so beside the setting.
+   - `?backend=` overrides the saved choice.
+   - Tests pin the load, the save, the default and the override order.
+4. **The title.** The attract backdrop plays on the 3D range, on a fixed path or at a landmark marker, with heights from
+   the world (not an x and z orbit). Keep one backdrop run, and dispose it when it is replaced or a match starts. On the
+   3D page make no pre-paint run and no `paintNext` (tile stage painting does nothing on the three scene). Add a Node
+   test: a run made after another run on the same map hashes the same as a fresh run (watch the generator cache in
+   `src/world/gen/` and the navigation clocks).
+5. **The fixed views retire (D4).** Remove the Camera choices (Classic, Steep, Wide) and the "Screen shake (fixed views)"
+   setting. Ignore `?cam=` (a console warning). A saved fixed view migrates to the 3D camera. The 3D lens no longer reads
+   them. Leave the tile renderer's fixed-view code in place: X1b deletes it.
+6. **Hold leaves `MODES` (D9).** `MODES` becomes `[RANGE]`; `?mode=hold` opens the range. Tests keep importing `HOLD`
+   directly until X1b.
+7. **Settings → World goes from the 3D page.** It only chooses tile maps, which stop shipping (D9). Hide the section and
+   ignore a saved map on the 3D page. Without `?tiles=1`, the tile-only parameters (`loc`, `map`, `world`, `stage`,
+   `stageTime`, `tp`, `cam`) print a console warning and change nothing.
+8. **Targets on markers (Q22.4).** Add a `marker` anchor kind (by name) and `MESH_TARGETS.range`, with patrol paths
+   relative to their marker. A missing marker name throws at `createRun`. A test pins that the resolved places equal
+   `RANGE_TARGETS`' spawn offsets. The tile range does not change.
+9. **F137, first and in its own commit.** Move the replay aim bot's lens to `followDistance` (`scripts/lib/aimbot.ts`).
+   Re-record `range-mewtwo-viewsight`, `range-charmander-3d` and `gorge-hold-3d` once, named in the commit.
+10. **The new range baseline (Q22.7).** Add `range-charmander-mesh`, `range-caterpie-mesh`, `range-tauros-mesh`,
+    `range-mewtwo-mesh` and `range-swap-mesh` on the shipped rules and `MESH_TARGETS.range`.
+    - Script each track as a chain of named markers and stations (stair foot, stair top, station). A track never reads
+      `W.map`, `W.half` or `W.hab`, and makes no navmesh query at run time. Station names survive G1d's re-record.
+    - Coverage: keep each tile twin's needs, except `cells` and `tileBurn` on `range-charmander-mesh` (the grass's
+      burning is inert until I4, D15; name this in the commit). Add `contacts`, `eyeCasts` and, on one track, `swimTicks`
+      (the pond's swimming ships, D15).
+    - If swap fails on the mesh world for a reason outside X1a, open an F-row and keep `range-swap` until X1b.
+    - The 16 existing scenarios stay as recorded, apart from item 9. The `-mesh` ids may be renamed at X1b: the hash does
+      not read the id.
+11. **The mesh-world perf and stuck baselines.**
+    - perf-sim takes `mesh:<map>` as an argument (as stuckwatch does). A new judged gate runs `mesh:range` at
+      `REALISTIC_CROWD` (50) with `--aim` and viewSight on, min of 3: p95 ≤ 2 ms, p99 ≤ 3 ms. The 500 run on the mesh is
+      a reported benchmark, never judged. `perf-sim-3d-50` stays on the meadow until X1b.
+    - A new stuckwatch gate runs `mesh:range` on both flags: seeds 1–3, both partners, an empty known list, on the
+      shipped `shapes` setting (or show that `shapes: true` gives the same range hash). Record one run on seeds 1–5 as the
+      baseline.
+    - Add both gates to the `world`, `movement` and `nav` profiles. Write their numbers into CLAUDE.md "Commands".
+12. **The browser gates.**
+    - `range-3d` runs `range.py` with no query: the shipped page. With no query, `range.py` asserts that Rapier loaded
+      and the physics engine is `rapier`; recast loaded and the navigation engine is `navmesh`; the world source is
+      `mesh` and the model is `authored:range`, with colliders; and the three scene draws the range's builders. Its
+      other checks stay (title, hero pick, fire at a dummy, a Breakthrough, no console errors).
+    - A new site gate stages `site/` as `.github/workflows/deploy.yml` does, serves it over HTTP under a Pages-style
+      subpath (for example `http://127.0.0.1:<port>/poke-watch/`), and runs the same no-query checks there.
+    - `range-three` and `three-signal` add `tiles=1` and stay as they are until X1b.
+    - **The GPU release gate.** On the shipped page at 1920 × 1080 with 50 Pokémon on the range, the WebGL 2 backend's
+      GPU p95 is ≤ 4.0 ms (the rule of docs/RENDER3D.md, on its baseline backend). It runs in Chrome's new headless mode
+      on the real GPU (`channel: 'chromium'`). It prints the WebGPU number beside it, never judged (F123). Add it to the
+      `render` profile (and so `full`).
+13. **F153.** The page's height reads without a reference height take the ground, so a damage number or a particle over
+    a covered space stands on the ground, not on the roof.
+14. **F100.** Report CL-Q9's fade rate on the 3D range (the 5.5 % line while moving), split as CL-Q9 says.
+15. **Node against Chromium.** Extend `scripts/worldhash.ts` to compare one mesh scenario's end hash in Node and headless
+    Chromium if that takes under half a day. Otherwise open an F-row.
+16. **Docs.** Fix only the sentences that become false: CLAUDE.md (the overview's "flags that default off", the perf
+    baselines, the merge check, the Hold URL), README, docs/RANGE.md, docs/RENDER3D.md (the flag sections, the dev
+    parameters with `tiles=1`, the graphics setting), docs/CAMERA.md, docs/CONTROLS.md, docs/TESTING.md, tools/README.md,
+    and the dated note in docs/OVERHAUL_3D.md "Migration rules". DESIGN rows get facts only: no status changes without the
+    owner's word. Add to the X1b row: delete `?tiles=1` and fold the shipped constant into the defaults. Broad rewrites are
+    X1c's (F33, F101).
+
+## Commit order
+
+1. F137 (item 9), with its named re-record.
+2. The shipped rules, the URL function and their test (item 1).
+3. The page: boot, the graphics setting, the title, the fixed views, Hold, Settings → World (items 2–7).
+4. Targets on markers (item 8).
+5. The new scenarios and their recording (item 10).
+6. The gates (items 11, 12), then F153, F100, the Node-against-Chromium check (items 13–15).
+7. Docs and records (item 16).
+
+## Named test changes
+
+These assertions change by recorded decisions (docs/PROCESS.md "Tests"):
+- `tests/sim.test.ts:94-95`: `MODES` is `['range']` (D9); the `TITLE_MODES` message no longer names the Hold URL.
+- `tests/settings.test.ts:30-31`: a fixed view the player saved (`classic`, `wide`, `steep`) migrates to the 3D camera
+  (D4); `chase` is kept.
+
+Every other test change is additive.
+
+## Out of scope
+
+- Deleting tile code (X1b).
+- I4's inert stations (the grass's burning, the breakable and timed-hazard stations; D15).
+- The shape switch (D32).
+- The look picks F156 and F171 (D46: today's look as stand-ins).
+- The natural range (G1d).
+- The lens (F184, SM-A to SM-C).
+- The match-start hitch (F186): SM-D, directly after X1a (D50).
+- F185 and F187: listed as known gaps in the report.
+- Changing which backend Automatic picks (the renderer is on the stop list).
+- Charged moves (CM), F270, F91.
+- Broad doc rewrites (X1c: F33, F101).
+
+## Records to read
+
+- docs/ROADMAP.md: rows X1a, SM-D, X1b; D8, D9, D15, D46, D49, D50; F51, F100, F107, F123, F137, F153, F184–F187.
+- docs/OVERHAUL_3D.md: "Migration rules", "World (G1a)", "Actors (I1c)".
+- docs/WORLDGEN3D.md: Q22 (items 4 and 7).
+- docs/tasks/G1a.md: "D10-9".
+- docs/RENDER3D.md: "The 3D range (G1b)", "Dev parameters", the budget rule.
+- docs/RANGE.md: "The 3D range".
+- docs/CAMERA.md; docs/COLLISION.md "Cost".
+- docs/PROCESS.md; docs/TESTING.md.
+
+## Open questions
+
+- Decide now: none. D50 answered the two that blocked.
+- Can wait: none.
+- Needs play (the feel check's "what to look for"):
+  - Shots leave from the Pokémon's eyes. A Pokémon whose eyes are below a wall's top cannot shoot over it, even when
+    the crosshair sees the target (F51).
+  - The title backdrop on the 3D range.
+  - The graphics setting: Compatibility after a reload, and `?backend=webgl` over a saved Automatic.
+  - Solid Pokémon on the range (D46 answer 2).
+  - The known hitch at every match start, until SM-D (F186).
+
+## Feel check (in the report)
+
+Under `## For you to do`: open the built site with no parameter (served, since it fetches `art/`, `music/` and the side
+files), pick Charmander, and play the range. Give the "what to look for" lines above.
+
+## Gate profile
+
+`full`. `holdplay` may be "not built yet" (G2b writes it). Nothing else may be skipped: the browser gates and the GPU
+release gate are required. The new gates (items 11 and 12) are X1a's to build.
+
+## Stop conditions
+
+Stop and report if:
+- a scenario hash moves, apart from item 9's named re-record;
+- `MESH_TARGETS.range` moves a mesh-range test or the worldcheck golden;
+- a `-mesh` scenario misses a coverage need other than the two D15 removes;
+- the mesh range at 50 Pokémon fails the perf bar;
+- stuckwatch finds a TRAPPED on `mesh:range` (adding a known site needs the owner);
+- the GPU release gate fails (WebGL 2 at 1080p with 50 Pokémon over 4.0 ms p95);
+- a browser gate or the subpath site gate fails;
+- the work needs tile-only code beyond the page switch and `?tiles=1`;
+- Node and Chromium hashes differ (if measured);
+- `dist/index.html` exceeds 3 MB;
+- anything on the docs/PROCESS.md stop list.
+
+## Lanes
+
+Sim and render: `src/main.ts`, `src/ui/`, the scenarios, the targets, the gates. Never run it beside another sim task.
+Before starting, preview conflicts with any running render task (`git merge-tree --write-tree --name-only`). SM-D starts
+after X1a merges (D50).
+
+## F-number note
+
+At writing time the next free numbers are F272 and D51 (D50 is this brief's). Check again across `main` and the
+branches in flight when the task writes rows (docs/PROCESS.md "F-numbers and D-numbers").
+
+Set the row to its end state on the branch.
