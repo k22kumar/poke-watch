@@ -580,7 +580,7 @@ function frame(now: number) {
     updateLockHint(null);
     // attract mode: slowly orbit an empty meadow behind the title
     if (attract && !tilesPage) {
-      // the 3D page: the camera turns slowly round the Pokémon at the spawn (makeBackdrop)
+      // the 3D page: the camera turns slowly round the Pokémon at the map's landmark marker (the spawn marker on a map without one; makeBackdrop)
       renderer.look(BACKDROP_TURN * real, 0);
       draw(attract, 1, real, real);
     } else if (attract) {
