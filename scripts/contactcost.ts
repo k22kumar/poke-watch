@@ -50,7 +50,7 @@ const OVERRIDE: Record<Mode, object> = { off: { collision: { actors: false } }, 
 const save = arg('--save'), against = arg('--against');
 const RUNS: [string, number][] = [['totodile', 1], ['cyndaquil', 2], ['bulbasaur', 3]];
 
-const COUNTERS = ['moves', 'queries', 'candidates', 'sweeps', 'contacts', 'blocks', 'shoves', 'softs', 'passes', 'bounces'] as const;
+const COUNTERS = ['moves', 'queries', 'candidates', 'sweeps', 'contacts', 'blocks', 'shoves', 'softs', 'passes', 'bounces', 'shortcuts', 'scanCandidates', 'playerCandidates'] as const;
 
 interface Result {
   n: number; mode: Mode; ticks: number;
@@ -106,7 +106,7 @@ function measure(n: number, mode: Mode): Result {
         if (r === 0 && ok) {
           ticks++; tsum += dt; csum += ContactClock.ms - cm0; nsum += ctx.nav ? ctx.nav.ms - nm0 : 0; asum += ctx.nav ? ctx.nav.actorMs - am0 : 0;
           const pw1 = ctx.physics?.physics; psum += pw1 ? (pw1 === pw ? pw1.stats.ms - pm0 : pw1.stats.ms) : 0;
-          for (const k of COUNTERS) cnt[k] += ctx.contactStats[k] - s0[k];
+          for (const k of COUNTERS) cnt[k] += (ctx.contactStats[k] ?? 0) - (s0[k] ?? 0);
           bodyTicks += live + 1;
           if (sampled++ % 60 === 0) packing(ctx, pk);
         }
@@ -132,7 +132,7 @@ for (const n of sizes) {
     const t0 = performance.now();
     const R = measure(n, mode);
     out.push(R);
-    console.log(`${String(n).padStart(3)} ${mode.padEnd(7)}  ticks ${R.ticks}  p95 ${f(R.p95)}  p99 ${f(R.p99)}  mean ${f(R.mean)} ms | contacts ${f(R.contactMs)}  nav ${f(R.navMs)}  actors ${f(R.actorMs)}  rapier ${f(R.physMs)} ms/tick | per body per tick: moves ${f(R.per.moves, 2)}  queries ${f(R.per.queries, 2)}  candidates ${f(R.per.candidates, 1)}  sweeps ${f(R.per.sweeps, 2)}  contacts ${f(R.per.contacts, 2)}  shoves ${f(R.per.shoves, 4)}  softs ${f(R.per.softs, 3)} | packing: ${f(R.near4, 1)} within 4 m of the player, ${f(R.within3, 1)} neighbours within 3 m, ${f(R.overlapPairs, 1)} overlapping pairs of ${f(R.bodies, 0)}  (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
+    console.log(`${String(n).padStart(3)} ${mode.padEnd(7)}  ticks ${R.ticks}  p95 ${f(R.p95)}  p99 ${f(R.p99)}  mean ${f(R.mean)} ms | contacts ${f(R.contactMs)}  nav ${f(R.navMs)}  actors ${f(R.actorMs)}  rapier ${f(R.physMs)} ms/tick | per body per tick: moves ${f(R.per.moves, 2)}  queries ${f(R.per.queries, 2)}  candidates ${f(R.per.candidates, 1)}  sweeps ${f(R.per.sweeps, 2)}  contacts ${f(R.per.contacts, 2)}  shoves ${f(R.per.shoves, 4)}  softs ${f(R.per.softs, 3)}  shortcuts ${f(R.per.shortcuts ?? 0, 3)}  scan candidates ${f(R.per.scanCandidates ?? 0, 1)}  player candidates ${f(R.per.playerCandidates ?? 0, 2)} | packing: ${f(R.near4, 1)} within 4 m of the player, ${f(R.within3, 1)} neighbours within 3 m, ${f(R.overlapPairs, 1)} overlapping pairs of ${f(R.bodies, 0)}  (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
   }
   const off = out.find((x) => x.n === n && x.mode === 'off') ?? base.find((x) => x.n === n && x.mode === 'off');
   const on = out.find((x) => x.n === n && x.mode !== 'off');
