@@ -407,7 +407,13 @@ between the origin and the lens (props excepted), the fade, and the rig's own ac
   look-ahead step that would leave the lens blocked holds it in place. The target is never nearer the body than the
   wanted lens or `fadeFrom`.
 
-**Measured** (this machine, 2026-12-06; the base commit 47b437a against the fix):
+**Measured** (this machine, 2026-12-06; the base commit 47b437a against the fix). The per-case report, every run's
+line before and after, is `docs/camaudit/2026-12-06-ce-before.txt` and `docs/camaudit/2026-12-06-ce-after.txt`. The
+before file is the base rig's: it was made on this branch before any change to the rig's behaviour, with only the
+diagnostic flags of that time added (they name the old rig's moves: sideHop, sideSnap, backHop, backOut, sideGlide,
+backGlide). To make it again: extract 47b437a with `git archive`, copy this branch's `scripts/lib/tightcases.ts` and
+`scripts/camtight.ts` into it, replace their `RIG_MOVE` import with an empty stub, link `node_modules`, and run
+`npx tsx scripts/camtight.ts --enclosed`.
 
 | `camtight --enclosed` (300 runs) | Before | After |
 |---|---|---|
@@ -433,6 +439,7 @@ between the origin and the lens (props excepted), the fade, and the rig's own ac
 | The wall exercise (`scripts/camlab.ts`, F133), Hariyama: the largest shift; hops (tiles / Rapier) | 2.38 m; 3 / 2.38 m; 3 | 1.09 m; 1 / 0.70 m; 0 |
 | The wall exercise, Wailord (tiles / Rapier) | 3.19 m; 4 / 3.19 m; 4 | 1.32 m; 1 / 1.30 m; 1 |
 | All sixteen replay tracks (`scripts/rigstats.ts --gate`): hops; fading while moving; the lens within its clearance | 122; 1.8 %; 0 | 63; 2.7 %; 0 |
+| Fading while moving, per replay track that changed by over 0.5 points: gorge-hold (Tauros, the adapter's River Gorge on tile physics); gorge-hold-navmesh; gorge-hold-3d (the 3D stack) | 1.5 %; 0.0 %; 1.3 % | 7.9 %; 3.0 %; 1.5 % |
 | The probe's cost in Node on Rapier and on both flags (replay tracks, µs a frame; rays a frame) | 12–53; 15–48 | 28–92; 33–86 |
 
 `tests/rig3d-enclosed.test.ts` pins it: twelve runs that each broke an invariant before (a move over 0.5 m against the
@@ -447,7 +454,8 @@ range's flight up (Hariyama) and down (Tauros), and round rock-1 (Croconaw), at 
 before. A pose composes the lens from rest, and at rest the two rigs choose the same lens, so the frames match: the
 fix is in the motion between frames, which the measure above shows. No frame shows the inside of a solid.
 
-**Decided without asking** (D10; each reversible by a number in `RIG3D`, covered by the tests above, measured here):
+**Decided without asking** (D10; the first two reversible in code, the last two by a number in `RIG3D`; each covered by
+the tests above and measured here):
 
 - The lens as one point instead of two shares. Alternatives: keep the two shares and only add the visibility test
   (measured: cause 1 stays); a lens that slides along the geometry (the owner's "sliding along obstructing geometry",
@@ -469,7 +477,8 @@ Wailord, Tauros at the edge) with 4–5 m arms, and fast flicks and dashes. A fl
 at 30 m/s, faster than the lens may move. Where the arm is cut faster than the lens may follow and the eye would not
 see it there, the lens takes the nearest good point at once: a smaller hop than before, but a hop (ROADMAP F263).
 Fading rose with the view turning (52 to 165 frames), where lenses that used to hide behind a wall now stand in front
-of it (F265), and the probe costs about twice what it did (F264).
+of it; one replay track, gorge-hold on tile physics (the frozen test ground, D8), now fades 7.9 % of the time it moves,
+over CL-Q9's per-map line of 5.5 %, while the same track on the 3D stack stays at 1.5 % (F265), and the probe costs about twice what it did (F264).
 
 ## Camera lab (task CR)
 
