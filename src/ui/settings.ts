@@ -1,6 +1,6 @@
 // Saved settings: the defaults and how a browser's saved copy is brought up to date. Pure (no DOM), so tests/settings.test.ts
 // can pin the camera default down. main.ts reads and writes localStorage around it.
-import { CAMERA_DEFAULT, CAMERA_PRESETS } from '../render/camera';
+import { CAMERA_DEFAULT } from '../render/camera';
 import { DEFAULT_KEYS, DEFAULT_PAD, restoreUnbound, sanitizeKeyOverrides, sanitizePadOverrides, type KeyBindings, type PadBindings } from '../input/bindings';
 import { PRESETS, PRESET_DEFAULT, PRESET_IDS, isHex, toHex, type PresetId } from '../rules/teamcolours';
 
@@ -15,22 +15,22 @@ export const SETTINGS_DEFAULT = { volume: 0.8, music: 0.55, master: 0.8, cries: 
    *  is 'custom'), and whether signals pulse ('auto' follows the system's reduced-motion setting). Presentation only:
    *  none of them changes what a player can see or detect */
   teamColours: PRESET_DEFAULT as PresetId, ownColour: toHex(PRESETS[PRESET_DEFAULT].own.main), hostileColour: toHex(PRESETS[PRESET_DEFAULT].hostile.main),
-  signalPulse: 'auto' as 'auto' | 'on' | 'off' };
+  signalPulse: 'auto' as 'auto' | 'on' | 'off',
+  /** Settings → Display → Graphics (task X1a; owner, 2026-12-07, D50): 'auto' is the browser's best backend (WebGPU where
+   *  it has it, else WebGL 2), 'compat' the WebGL 2 backend. Read once at page load (graphicsBackend) */
+  graphics: 'auto' as 'auto' | 'compat' };
 type Settings = typeof SETTINGS_DEFAULT;
 
-/** The settings to use given what the browser saved (anything, or nothing). A new player gets the defaults, so the
- *  third-person camera. A copy saved before the third-person camera existed (no `camV`, or the old `bonklab` key)
- *  keeps its other choices but moves to it once. After that a camera the player picked (Classic, Overhead, Wide) is
- *  their choice and is kept; Settings → Camera → Third person, or Reset to defaults, brings the default back. A camera
- *  id that no longer exists falls back to the default. */
+/** The settings to use given what the browser saved (anything, or nothing). A new player gets the defaults. The camera
+ *  is the third-person one: the fixed views (Classic, Overhead, Wide) retired at the cutover (task X1a, D4), so a saved
+ *  one moves to it, with the copy's other choices kept. */
 export function loadSettings(saved: unknown): Settings {
   const s: Settings = { ...SETTINGS_DEFAULT };
   const o = saved && typeof saved === 'object' ? (saved as Record<string, unknown>) : {};
   Object.assign(s, o);
   if (o.worldV !== 2) s.world = 'locations';
   s.worldV = 2;
-  if (o.camV !== 2) { s.camera = CAMERA_DEFAULT; s.camV = 2; }
-  if (!CAMERA_PRESETS.some((p) => p.id === s.camera)) s.camera = CAMERA_DEFAULT;
+  s.camera = CAMERA_DEFAULT; s.camV = 2;
   // Map and Map seed (habitat recipes, docs/HABITATS.md): the picker writes '' or `id` / `id:variant` and a whole number
   // ≥ 0 (-1 = from the run seed); a saved copy that holds anything else gets the default rotation and the run seed
   s.map = typeof o.map === 'string' ? o.map : '';
@@ -44,7 +44,18 @@ export function loadSettings(saved: unknown): Settings {
   if (!isHex(o.ownColour)) s.ownColour = SETTINGS_DEFAULT.ownColour;
   if (!isHex(o.hostileColour)) s.hostileColour = SETTINGS_DEFAULT.hostileColour;
   if (!['auto', 'on', 'off'].includes(o.signalPulse as string)) s.signalPulse = 'auto';
+  // the graphics choice (X1a): anything but the compatibility mode is Automatic
+  s.graphics = o.graphics === 'compat' ? 'compat' : 'auto';
   return s;
+}
+
+/** The three.js backend the page asks for (task X1a; owner, 2026-12-07, D50: "Keep ?backend=webgl as a recovery option
+ *  that overrides the saved preference if the player can't reach Settings"): a `?backend=` value the renderer knows
+ *  (auto, webgl, webgpu) wins; else the saved choice, Compatibility being the WebGL 2 backend. The page reads it once,
+ *  at load (render/three/backend.ts backendPick) */
+export function graphicsBackend(saved: 'auto' | 'compat', query: string | null): 'auto' | 'webgl' | 'webgpu' {
+  if (query === 'auto' || query === 'webgl' || query === 'webgpu') return query;
+  return saved === 'compat' ? 'webgl' : 'auto';
 }
 
 /** whether signals pulse: the player's choice, or with 'auto' the system's reduced-motion setting (owner, 2026-12-02) */

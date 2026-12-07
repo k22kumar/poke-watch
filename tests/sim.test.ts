@@ -91,8 +91,8 @@ test('mods and modes plug in without engine changes', () => {
   const ctx = createRun({ seed: 5, species: 'charmander', mode: RANGE, mods: [probe, crowd(30)] });
   assert.equal(ctx.rules.damage.stab, 1.8, 'a mod\'s rules merge over the mode\'s');
   assert.equal(ctx.hooks.modifyDamage.length, 1);
-  assert.deepEqual(MODES.map((m) => m.id), ['range', 'hold'], 'the shipped modes (Q48)');
-  assert.deepEqual(TITLE_MODES.map((m) => m.id), ['range'], 'Hold is URL-only until T2 (?go=1&mode=hold&map=<habitat>)');
+  assert.deepEqual(MODES.map((m) => m.id), ['range'], 'the shipped modes (Q48; Hold left at the cutover until G2b, D9)');
+  assert.deepEqual(TITLE_MODES.map((m) => m.id), ['range'], 'the title offers the range');
   while (ctx.time < 60 && !ended(ctx)) step(ctx, botInput(ctx));
   assert.equal(kills, ctx.stats.kills);
   assert.ok(kills > 0 && hits > 0);

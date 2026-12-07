@@ -65,12 +65,14 @@ export const RANGE_SWAP: Mode = {
 };
 
 // ---------------------------------------------------------------- modes
-/** The shipped modes (docs/hero-shooter-pivot.md Q48): the training range and Hold. The survivor modes (Classic,
- *  Survival, Glass Cannon, Boss Rush) and their example mods were deleted at pivot step 9; the Mode / Mod mechanism
- *  stays (src/mods/types.ts). RANGE_SWAP is the swap system's own mode, used by its replay scenario. */
-export const MODES: Mode[] = [RANGE, HOLD];
+/** The shipped modes (docs/hero-shooter-pivot.md Q48): the training range. Hold left at the cutover (task X1a, D9): it
+ *  needs a habitat map, which the 3D game does not ship, and it comes back with G2b on River Gorge; `?mode=hold` opens
+ *  the range. Tests import HOLD directly until X1b. The survivor modes (Classic, Survival, Glass Cannon, Boss Rush) and
+ *  their example mods were deleted at pivot step 9; the Mode / Mod mechanism stays (src/mods/types.ts). RANGE_SWAP is
+ *  the swap system's own mode, used by its replay scenarios. */
+export const MODES: Mode[] = [RANGE];
 
-/** The modes the title screen offers. Hold is hidden until T2 (owner, 2026-11-21): it only does something on a habitat
- *  map, and the title's default world is not one. Reach it with `?go=1&mode=hold&map=river-gorge` (any habitat recipe). */
+/** The modes the title screen offers: the range (Hold returns with G2b, and stays off the title until T2: owner,
+ *  2026-11-21). */
 export const TITLE_MODES: Mode[] = [RANGE];
 

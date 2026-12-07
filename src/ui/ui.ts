@@ -32,7 +32,6 @@ import { NO_FORCE, consoleModel, type ConsoleKeys, type HudForce } from './hudmo
 import { tagLineOf } from '../rules/tags';
 import { drawText, textWidth } from '../overworld/font';
 import { registry } from '../assets/registry';
-import { CAMERA_PRESETS } from '../render/camera';
 import { signalSection, type SignalSettings } from './signalsettings';
 import { TYPE_OF, typeBadge, itemIcon, glyphImg, ICON_LICENSE } from './pixicons';
 import { WEIGHT_NAMES } from '../rules/species';
@@ -60,7 +59,7 @@ function h(tag: string, attrs: Attrs = {}, ...kids: Kid[]): HTMLElement {
 }
 const btn = (label: Kid | Kid[], onclick: () => void, cls = 'btn', extra: Attrs = {}) => h('button', { type: 'button', class: cls, onclick, ...extra }, ...(Array.isArray(label) ? label : [label]));
 
-interface UISettings extends SignalSettings { volume: number; music: number; master: number; cries: number; muted: boolean; quality: number; numbers: boolean; camera: string; shake: number; combat: 'aimed' | 'assist' | 'auto'; sens: number; invertY: boolean; fov: number; world: 'authored' | 'locations'; map: string; mapSeed: number; keys: KeyBindings; pad: PadBindings }
+interface UISettings extends SignalSettings { volume: number; music: number; master: number; cries: number; muted: boolean; quality: number; numbers: boolean; camera: string; shake: number; combat: 'aimed' | 'assist' | 'auto'; sens: number; invertY: boolean; fov: number; world: 'authored' | 'locations'; map: string; mapSeed: number; keys: KeyBindings; pad: PadBindings; graphics: 'auto' | 'compat' }
 interface UIHooks {
   start(mode: Mode, species: string, seed: number): void;
   /** `via`: 'click' from the Resume button (a user gesture, so the mouse can be captured in it), 'key' from Esc / Backspace
@@ -88,8 +87,23 @@ interface UIHooks {
   sizeRules(): SizeRules;
   /** restart the current run (same mode and seed) as another species; false when there is no run or it is not selectable */
   become(id: string): boolean;
-  /** the 3D view draws the game (?render=three until X1a): Settings shows the Signals section (task I2c) */
+  /** the 3D view draws the game (the shipped page since X1a; with ?tiles=1 only under ?render=three): Settings shows the
+   *  Signals section (task I2c) and the graphics choice (X1a, D50) */
   signals3d?: boolean;
+  /** the frozen tile game (?tiles=1, until X1b): Settings shows the World section, which chooses tile maps only (X1a) */
+  tileWorld?: boolean;
+}
+
+/** Settings → Display → Graphics (task X1a; owner, 2026-12-07, D50: "Add Automatic (default) and Compatibility mode
+ *  (WebGL 2) under Settings → Display. Remember the choice and apply it on page reload"). The page reads it once, at load
+ *  (ui/settings.ts graphicsBackend; ?backend= overrides it), so the row says when it applies */
+function graphicsRow(
+  S: { graphics: 'auto' | 'compat' },
+  h: (tag: string, attrs?: Record<string, unknown>, ...kids: (Node | string | null | false | undefined)[]) => HTMLElement,
+  seg: (label: string, opts: [string, string | number][], get: () => string | number, set: (v: any) => void) => HTMLElement[],
+): HTMLElement[] {
+  const [label, group] = seg('Graphics', [['Automatic', 'auto'], ['Compatibility mode (WebGL 2)', 'compat']], () => S.graphics, (v) => { S.graphics = v; });
+  return [label, group, h('small', {}, 'Applies when the page reloads')];
 }
 
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -823,7 +837,6 @@ export class UI {
       const b: HTMLElement = btn(get() ? 'On' : 'Off', () => { set(!get()); b.textContent = get() ? 'On' : 'Off'; b.setAttribute('aria-pressed', String(get())); this.hooks.applySettings(); this.hooks.sound('ui'); }, 'btn small', { 'aria-pressed': String(get()) });
       return [h('label', {}, label), b, h('span', {})];
     };
-    const cams = CAMERA_PRESETS.map((p) => [p.name, p.id] as [string, string]);
     scr.append(h('div', { class: 'box menu settingsbox' },
       h('h2', {}, 'Settings'),
       h('h3', {}, 'Sound'),
@@ -839,16 +852,20 @@ export class UI {
         ...toggle('Invert look (Y)', () => S.invertY, (v) => { S.invertY = v; }),
         ...seg('Field of view', [['Narrow', -6], ['Normal', 0], ['Wide', 8]], () => S.fov, (v) => { S.fov = v; })),
       h('p', { class: 'note' }, 'Third person: the mouse (click the game to capture it) or the right stick turns the camera and aims; Esc pauses and releases the mouse. Aimed: left mouse / RT fires your basic attack along the aim (hold to repeat); Move A and Move B fire on RMB / R (LT / RB). Assist: the same buttons, but the basic attack picks the nearest enemy. Auto (classic): every move fires on its own.'),
-      h('h3', {}, 'World'),
-      h('div', { class: 'settings' },
-        ...seg('Regions', [['Handcrafted', 'authored'], ['Pokémon locations', 'locations']], () => S.world, (v) => { S.world = v as UISettings['world']; })),
-      h('div', { class: 'settings' }, ...this.mapPicker(S)),
-      h('p', { class: 'note' }, 'Pokémon locations: the first region is built from Viridian Forest and the last from Mt. Moon, new for every seed (tiers, ramps, bridges, overlooks, landmarks); the others stay handcrafted. Same seed, same map. Takes effect on the next run.'),
+      // World chooses tile maps only, which stopped shipping at the cutover (X1a, D9): the tile game alone shows it
+      ...(this.hooks.tileWorld ? [
+        h('h3', {}, 'World'),
+        h('div', { class: 'settings' },
+          ...seg('Regions', [['Handcrafted', 'authored'], ['Pokémon locations', 'locations']], () => S.world, (v) => { S.world = v as UISettings['world']; })),
+        h('div', { class: 'settings' }, ...this.mapPicker(S)),
+        h('p', { class: 'note' }, 'Pokémon locations: the first region is built from Viridian Forest and the last from Mt. Moon, new for every seed (tiers, ramps, bridges, overlooks, landmarks); the others stay handcrafted. Same seed, same map. Takes effect on the next run.'),
+      ] : []),
       h('h3', {}, 'Display'),
+      // the fixed views and their screen shake retired at the cutover (X1a, D4): third person is the only camera, and it
+      // never shakes (its lens is where the crosshair ray starts, docs/THIRD_PERSON.md "Camera")
       h('div', { class: 'settings' },
-        ...seg('Camera', cams, () => S.camera, (v) => { S.camera = v; }),
-        // (third person never shakes: its lens is where the crosshair ray starts, docs/THIRD_PERSON.md "Camera")
-        ...seg('Screen shake (fixed views)', [['Full', 1], ['Reduced', 0.35], ['Off', 0]], () => S.shake, (v) => { S.shake = v; }),
+        // the graphics choice (X1a; owner, 2026-12-07, D50): read once when the page loads
+        ...(this.hooks.signals3d ? graphicsRow(S, h, seg) : []),
         ...toggle('Damage numbers', () => S.numbers, (v) => { S.numbers = v; })),
       ...(this.hooks.signals3d ? signalSection(S, h, seg, (l, f, c) => btn(l, f, c), () => this.hooks.applySettings(), rebuild) : []),
       h('div', { class: 'row-btns' },
