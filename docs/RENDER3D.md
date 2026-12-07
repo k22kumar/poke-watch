@@ -10,7 +10,8 @@ time-of-day cycle TD's.
 
 **The game's renderer since X1a.** The page with no query draws with it (the shipped game, `src/rules/shipped.ts`
 pageSetup): the side file loads at boot beside Rapier and recast, under the loading bar, and a browser without WebGL 2, or
-a side file that does not load, gets a plain message on the page, never the tile game. In the frozen tile game
+a side file that does not load, gets a plain message on the page, never the tile game (gate `boot-3d`,
+`tools/bootcheck.mjs`). In the frozen tile game
 (`?tiles=1`, until X1b) `?render=three` turns it on as before; without it the three side file is never fetched and the
 page renderer draws exactly what it drew.
 

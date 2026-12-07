@@ -241,7 +241,8 @@ Set the row to its end state on the branch.
 
 Branch `feat/x1a-cutover`, from main `be64132`. Commits in the brief's order: F137 (`e7f91dc`), the shipped rules
 (`70cedbd`), the page (`0a393c6`), targets on markers (`5081470`), the mesh scenarios (`24ee7ea`), the gates
-(`5a2847c`), F153 (`2bb5034`), F100 (`d7a730a`), Node against Chromium (`053c5ec`), then the docs and records.
+(`5a2847c`), F153 (`2bb5034`), F100 (`d7a730a`), Node against Chromium (`053c5ec`), the docs and records (`908f7dd`,
+`ee4adea`), then review round 1's fixes.
 
 ### Deviations from the brief
 
@@ -265,17 +266,21 @@ Branch `feat/x1a-cutover`, from main `be64132`. Commits in the brief's order: F1
    `src/world/gen`. Covered by `tests/shipped.test.ts`.
 2. **The 3D page's run gets no worldgen overrides** (none applies to a mesh world), so the page's run, the `-mesh`
    scenarios and the gates build the same run. The tile page keeps its code path unchanged.
-3. **Boot:** the tile `Renderer` is made first; Rapier, recast and the three side file then load with `Promise.all`, the
-   loading bar at a fifth per engine. WebGL 2 is tested with a throwaway canvas. A failure throws a `BootFailure`, which
-   the page shows as a plain box with a sentence per cause; any other error keeps the old stack box.
+3. **Boot:** the tile `Renderer` is made first; Rapier, recast and the three side file then load with `Promise.all`,
+   together filling the loading bar's first fifth (each engine a third of it). WebGL 2 is tested with a throwaway canvas.
+   A failure throws a `BootFailure`, which the page shows as a plain box with a sentence per cause; any other error keeps
+   the old stack box. Covered by the gate `boot-3d` (`tools/bootcheck.mjs`, review round 1): with Rapier's wasm, recast's
+   wasm or the three side file refused, and with WebGL off, the box shows its sentence and no run, no title and no tile
+   game starts; with nothing refused the page boots.
 4. **The graphics setting's plumbing:** `settings.graphics` (`auto` | `compat`); the page sets `backend` on a copy of its
    URL parameters for the three view, so the page/side contract (`src/render/threehost.ts`) does not change. Covered by
    `tests/settings.test.ts`.
-5. **The title's backdrop:** the Pokémon at the spawn marker (its height from the world), never stepped, the camera
-   turning 0.08 rad/s round it (about 80 s a turn). Freed when a match starts, made again on quit. Alternatives: a walk
-   along a path (it needs stepping or writes x and z only, as before), a landmark away from the spawn. Covered by
-   `tests/runreuse.test.ts` (a run after a backdrop and an earlier match hashes as the fresh one); its look is a needs-play
-   line.
+5. **The title's backdrop** (the brief's "at a landmark marker"): the Pokémon at the map's landmark marker (the range's
+   `landmark-target-field`, in the firing field; the spawn marker on a map without one), its height from the world,
+   never stepped, the camera turning 0.08 rad/s round it (about 80 s a turn). Freed when a match starts, made again on
+   quit. The alternative was the brief's fixed path (it needs stepping, or writes x and z only, as before). Review round
+   1: the first build stood it at the spawn marker, which is not a landmark. Covered by `tests/runreuse.test.ts` (a run
+   after a backdrop and an earlier match hashes as the fresh one); its look is a needs-play line.
 6. **Hold:** `MODES` is `[RANGE]` on every page, the tile game's too; `?mode=<not a mode>` opens the range with a
    console warning.
 7. **The marker anchor's shape:** `from: 'marker'` with a `marker` name field (the anchor kinds stay strings).
@@ -295,7 +300,12 @@ Branch `feat/x1a-cutover`, from main `be64132`. Commits in the brief's order: F1
 13. **F153's rule:** a page effect with no height of its own takes the surface at or below the player's feet on a mesh
     world, and the highest surface where the ground there stands above the feet. The probe that chose it: with the feet as
     reference a raised block or the terrace read 0.60 m (the ray starts inside the solid), so the highest surface takes
-    over there. Covered by `tests/ground.test.ts`.
+    over there. Covered by `tests/ground.test.ts`. Where it applies: the renderer's event effects (a reaction's label and
+    snow, a smite, a strike's burst, a chain, a shove's word, a move's name), a steam zone's snow, and the signal marks
+    that pass no reference (the objective, the hazard warning, area and transient telegraphs); a fast body's dust takes
+    the body's own height, as its sprite does (review round 1). Left on the highest surface on purpose: the aim's ground
+    point (`chaseAim`, the sim's aim input), the rain and the ambient particles (they fall from above every roof). Tile
+    only, unchanged: the cell overlays and the tide sheet.
 14. **rigstats on a mesh world** builds its probe's prop index from the model, as the page's rig does.
 15. **Node against Chromium:** `scripts/worldhash.ts` bundles the scenario module with Rapier and recast loaded as the
     page loads them and the Node test setups stubbed; the default scenario is `range-charmander-mesh`. It is run by hand,
@@ -308,6 +318,8 @@ Branch `feat/x1a-cutover`, from main `be64132`. Commits in the brief's order: F1
 - `stuckwatch-mesh`, seeds 1–5 (the baseline): 0 TRAPPED; 15 player episodes, all Feraligatr pinned in a crowd of about
   100 with every heading free (F270); 0 enemy episodes over 9,389 enemy-seconds.
 - `gpu-release`: WebGL 2 GPU p95 1.90 ms at 1920 × 1080 with 54 Pokémon on the range (50 spawned, the 4 targets);
-  WebGPU 2.03 ms, reported.
+  WebGPU 2.03 ms, reported. The number moves between runs: in the gate runner's parallel phase, beside CPU-heavy gates,
+  the implementer's runs gave 1.77 / 1.93 and 1.74 / 2.03 (WebGL 2 / WebGPU), the reviewer's 2.65 / 4.55; every one
+  under the 4.0 ms bar on WebGL 2.
 - F100: fade while moving 4.4 %, stationary 0.1 % (F272).
 - Node v24.21.0 against HeadlessChrome/158.0.8127.18: `range-charmander-mesh` equal at every checkpoint and the end.
