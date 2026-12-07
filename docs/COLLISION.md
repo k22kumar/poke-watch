@@ -120,6 +120,68 @@ At 500 enemies chasing the player on the 3D stack (`scripts/perf-sim.ts 500 --re
 --collide mass`, hazards off): p95 2.61 ms (B: 2.64 ms) against 1.47 ms with the flag off. That is above the 2 ms bar.
 The range and the Hold have far fewer bodies. ROADMAP F199.
 
+### Where the cost goes (task PC-P Scope item 1, 2026-12-07)
+
+Measured on the branch's first commit (`d44ea5e`: main `4c41318` with the counters and the tool), before PC's flag went.
+Command: `npx tsx scripts/contactcost.ts 50,100,200,300,500 --repeat 3 --collide both`: perf-sim's crowd on the 3D stack
+(Rapier and the navmesh), hazards on, the three runs (totodile 1, cyndaquil 2, bulbasaur 3) to 240 s, the bot kept alive
+(F200), ticks sampled while the crowd is within ±10 % of its size; p95 and p99 are the min of 3, as perf-sim's gate
+reads them; the rest is the mean of the first pass. "C" is PC's flag on with preset C; "off" is the flag off. Collision's
+added time is C less off at the same size.
+
+| Bodies | off p95 / p99 (ms) | C p95 / p99 (ms) | added p95 (µs per body) | added mean (µs per body) | contacts, ms per tick (µs per body) |
+|---|---|---|---|---|---|
+| 50 | 0.366 / 0.526 | 0.321 / 0.416 | −0.045 ms (−0.91) | 0.031 ms (0.62) | 0.043 (0.86) |
+| 100 | 0.510 / 0.679 | 0.480 / 0.599 | −0.030 ms (−0.30) | 0.067 ms (0.67) | 0.109 (1.09) |
+| 200 | 0.780 / 0.953 | 1.116 / 1.355 | 0.336 ms (1.68) | 0.257 ms (1.28) | 0.370 (1.85) |
+| 300 | 1.057 / 1.233 | 2.321 / 2.944 | 1.264 ms (4.21) | 0.675 ms (2.25) | 0.798 (2.66) |
+| 500 | 1.547 / 1.868 | 7.917 / 9.060 | 6.370 ms (12.74) | 2.554 ms (5.11) | 2.704 (5.41) |
+
+The detection's work, per body per tick with C (`ctx.contactStats`), and the crowd's packing (every 60th sampled tick):
+
+| Bodies | queries | candidates (per query) | sweeps (per query) | exception checks | of them let through | within 4 m of the player, off → C | overlapping pairs, off → C |
+|---|---|---|---|---|---|---|---|
+| 50 | 1.13 | 17.4 (15.4) | 3.40 (3.00) | 1.31 | 1.13 | 3.9 → 17.7 | 23 → 67 |
+| 100 | 1.17 | 42.0 (36.0) | 11.33 (9.72) | 5.93 | 5.73 | 9.6 → 35.9 | 130 → 435 |
+| 200 | 1.19 | 74.0 (62.2) | 30.73 (25.84) | 17.27 | 17.00 | 16.5 → 110.5 | 650 → 2,723 |
+| 300 | 1.22 | 109.8 (90.0) | 48.95 (40.13) | 27.62 | 27.32 | 29.1 → 157.9 | 2,142 → 6,365 |
+| 500 | 1.40 | 221.6 (158.6) | 125.40 (89.78) | 73.10 | 72.61 | 70.2 → 246.2 | 8,044 → 18,752 |
+
+By part, at 500 bodies (a CPU profile of the same scene, 200 s per run, sampled every 0.25 ms):
+- **The detection: 66 % of the run's time.** `firstContact` (inclusive) 64 %: its own loop, the reach reject and the
+  swept test, 33 %; the exception filter on each contact it meets (`excepted`, `exceptionFor`) 18 %; the grid query's copy
+  of whole cells 6 %.
+- **The slide's second query:** queries per body per tick grow from 1.13 to 1.40: more moves slide along the body they
+  meet. Its cost is inside the detection's.
+- **The exceptions:** 72.6 of the 73.1 contacts a body meets per tick at 500 are teammates the exceptions let through
+  (the queue exception; the overlap one at spawns). The filter is called on every one.
+- **The response:** shoves and bounces 0.4 % (this crowd has no chargers; the bot's own dashes are rare).
+- **The enemies' soft spacing:** 3.4 % for the whole enemy update, which holds it; it reads at most 24 neighbours.
+- **Navigation:** its time falls with collision (500: 0.138 → 0.056 ms per tick): a body held at the player asks for
+  fewer new directions. Not a cost.
+- **The 3D moves** (the navmesh walk, the Rapier sweeps of knocked bodies): 0.368 → 0.283 ms per tick at 500. Not a cost.
+
+Why the work per body grows: the player is solid and the crowd is not solid to itself once it is held up. A Pokémon held
+up by its own side for 0.75 s goes soft on them (the queue exception), so the crowd that cannot reach the player piles
+into itself around the player: 246 of 500 bodies within 4 m of the player, 125 neighbours within 3 m of a body, 18,752
+overlapping pairs (without collision the crowd pushes the player away and spreads: 70, 87 and 8,044). The detection
+handles a held-up mover's move like any other: it walks the whole 3 m grid cells around it (159 bodies at 500), sweeps
+every body within reach (90) and asks the exceptions about each teammate it approaches (73), though the exceptions let
+every one of them through and only the player can stop the move. The pile's density grows with the crowd, so the work
+per body grows with it: from 200 to 500 bodies the candidates per query grow 2.5 times, the sweeps 3.5 times and the
+exception checks 4.2 times, and the added p95 per body 7.6 times (the brief's measurement on 5e3676a: 6.7 times; this
+one runs on JL's main, with the bot kept alive).
+
+Classified (docs/tasks/PC-P.md Scope item 7):
+1. **Fundamental, fixed now:** a mover whose own side the exceptions all let through is checked against every teammate in
+   reach. The work per body grows with the pile's density. The fix asks the player alone, and stops at the first teammate
+   the move meets (the queue exception's clock needs only that one).
+2. **Fundamental, fixed now:** the broad phase was a grid query inside the detection that copied whole cells into a
+   shared buffer, so no caller could stop early and a finer structure would have changed the detection. It is now one
+   module, walked without copying (`src/sim/broadphase.ts`).
+3. **Not a cost of the detection:** the pile itself, a crowd that cannot reach the player overlapping itself, is how
+   variant C and the queue exception behave on main. It stays as it is (Out of scope: C's behaviours). F270.
+
 ## Tests
 
 `tests/collision.test.ts`: experiment probes (the path runs, is deterministic and safe). They pin no feel value; C's
