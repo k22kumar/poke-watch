@@ -21,7 +21,7 @@ import { SPECIES_BY_ID } from '../../src/rules/species';
 import { lawFor } from '../../src/rules/framing';
 import { bodyOf } from '../../src/rules/sizing';
 import { classOutline } from '../../src/render/framing';
-import { Rig3D, gapFade } from '../../src/render/rig3d';
+import { Rig3D, RIG_MOVE, gapFade } from '../../src/render/rig3d';
 import { rigWorldFor } from '../../src/render/rigworld';
 import { RayHit, SK } from '../../src/world/sight';
 
@@ -35,6 +35,9 @@ export interface TightCase {
   map?: string;
   place(ctx: SimContext): void;
   input(ctx: SimContext, t: number): Partial<InputFrame>;
+  /** the view turned before tick t's frame, as the page turns it (render/renderer.ts look → Rig3D.look, between frames):
+   *  [dyaw, dpitch] in rad (+ turns right, + looks down). Absent: the view holds `yaw` (task CE) */
+  look?(t: number): [number, number] | null;
 }
 
 /** walk at (x, z) at full stick; null within `stop` m */
@@ -158,6 +161,16 @@ export interface TightRow {
   step: number;
   /** the law's shoulder for the body (m) */
   shoulder: number;
+  /** the lens's move since the last frame against the same rig's with nothing in the way, in the view's own frame (m;
+   *  task CE): what the world made the camera do, apart from the body's own move, the view's turn and the stair smoothing */
+  rel: number;
+  /** the body's own move since the last frame (m) */
+  body: number;
+  /** the rig's RIG_MOVE bits of the frame's update, and of its look() between frames */
+  moves: number; lookMoves: number;
+  /** the lens is behind a solid that stops it (not a prop, which the lens passes and the scene dissolves), seen from
+   *  the origin (task CE: `behind` counts props too) */
+  behindSolid: boolean;
 }
 
 const MESH = { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map: 'range' } };
@@ -174,34 +187,64 @@ export function measure(c: TightCase, species: string): TightRow[] {
     c.place(ctx);
     const def = SPECIES_BY_ID[species], an = anatomyOf(def, ctx.rules), out = classOutline(bodyOf(def, ctx.rules.size).visualM);
     const rig = new Rig3D(), probe = rigWorldFor(ctx, M.model);
-    rig.snapTo(P.x, P.y, P.z, c.yaw);
-    let last: number[] | null = null;
+    // the same rig with nothing in the way: the camera the law asks for (task CE: `rel` is the lens's move against it)
+    const ideal = new Rig3D();
+    rig.snapTo(P.x, P.y, P.z, c.yaw); ideal.snapTo(P.x, P.y, P.z, c.yaw);
+    let last: number[] | null = null, lastI: number[] | null = null, lastB: number[] | null = null;
     for (let t = 0; t < c.ticks; t++) {
       step(ctx, { ...NO_INPUT, ...c.input(ctx, t) } as InputFrame);
       // the renderer's feet: over a fall it holds the last safe height (render/renderer.ts `cy`)
       const cy = P.y < P.safeY && P.hzRecover === 'fall' ? Math.max(P.y, P.safeY) : P.y;
-      rig.update({ dt: 1 / 60, x: P.x, y: cy, z: P.z, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: out, law: lawFor(species), lookYaw: 0, lookPitch: 0, probe });
+      rig.moves = 0;
+      // the page turns the view between frames, then draws the frame (src/main.ts lookInput, render/renderer.ts)
+      const lk = c.look?.(t);
+      if (lk && t > 0) { rig.look(lk[0], lk[1]); ideal.look(lk[0], lk[1]); }
+      const lookMoves = rig.moves;
+      rig.moves = 0;
+      const fr = { dt: 1 / 60, x: P.x, y: cy, z: P.z, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: out, law: lawFor(species), lookYaw: 0, lookPitch: 0 };
+      rig.update({ ...fr, probe });
+      ideal.update({ ...fr, probe: null });
       const o = rig.origin, e = rig.eye, dx = e[0] - o[0], dy = e[1] - o[1], dz = e[2] - o[2], d = Math.hypot(dx, dy, dz);
       const behind = d > 1e-3 && W.raycast(o[0], o[1], o[2], dx / d, dy / d, dz / d, d, SOLID, H, 0, 0, 0);
+      const behindSolid = behind && probe.ray(o[0], o[1], o[2], dx / d, dy / d, dz / d, d) < d - 1e-3;
       // under the ground: a ray down from well above the lens meets a surface above it
       const top = 30, under = W.raycast(e[0], e[1] + top, e[2], 0, -1, 0, top, SK.terrain | SK.deck | SK.wall, H, 0, 0, 0) && H.y > e[1] + 1e-3;
       const lv = M.liquidVolumeAt(e[0], e[2]), wet = !!lv && e[1] < lv.level!;
       const jump = last ? Math.hypot(e[0] - last[0], e[1] - last[1], e[2] - last[2]) : 0;
-      last = [e[0], e[1], e[2]];
-      rows.push({ t, x: P.x, y: P.y, z: P.z, grounded: P.grounded, dist: d, arm: rig.boomUsed, side: rig.shoulderUsed, drop: an.eye.up - (o[1] - P.y), gap: rig.lensGap, fade: gapFade(rig.lensGap), behind, under, wet, jump, step: rig.stepOffset, shoulder: rig.shoulderWant });
+      // in the view's own frame (right, up, forward of the yaw both rigs share): a turn of the view and the body's own
+      // move are not moves of the camera; what the world did to the lens is
+      const ie = ideal.eye, wx = e[0] - ie[0], wz = e[2] - ie[2], cyw = Math.cos(rig.yaw), syw = Math.sin(rig.yaw);
+      const rx = -wx * cyw + wz * syw, ry = e[1] - ie[1], rz = wx * syw + wz * cyw;
+      const rel = lastI ? Math.hypot(rx - lastI[0], ry - lastI[1], rz - lastI[2]) : 0;
+      const body = lastB ? Math.hypot(P.x - lastB[0], cy - lastB[1], P.z - lastB[2]) : 0;
+      last = [e[0], e[1], e[2]]; lastI = [rx, ry, rz]; lastB = [P.x, cy, P.z];
+      rows.push({ t, x: P.x, y: P.y, z: P.z, grounded: P.grounded, dist: d, arm: rig.boomUsed, side: rig.shoulderUsed, drop: an.eye.up - (o[1] - P.y), gap: rig.lensGap, fade: gapFade(rig.lensGap), behind, under, wet, jump, step: rig.stepOffset, shoulder: rig.shoulderWant, rel, body, moves: rig.moves, lookMoves, behindSolid });
     }
   } finally { disposeRun(ctx); }
   return rows;
 }
 
 /** a case's run in numbers */
-export interface TightSummary { minDist: number; near: number; faded: number; behind: number; under: number; wet: number; maxDrop: number; maxJump: number; jumps: number; maxStep: number; shoulder: number }
+export interface TightSummary {
+  minDist: number; near: number; faded: number; behind: number; under: number; wet: number; maxDrop: number; maxJump: number; jumps: number; maxStep: number; shoulder: number;
+  /** task CE: the largest move against the unblocked rig (m), the frames over JERK m, and the tick of the largest */
+  maxRel: number; jerks: number; relAt: number;
+  /** frames behind a solid that stops the lens (props excepted) */
+  behindSolid: number;
+}
+/** a frame's move against the unblocked rig over this is abrupt (m; task CE starts from CT's 0.5 m in one frame) */
+export const JERK = 0.5;
+/** the names of a frame's RIG_MOVE bits */
+export function movesOf(m: number): string {
+  return (Object.keys(RIG_MOVE) as (keyof typeof RIG_MOVE)[]).filter((k) => m & RIG_MOVE[k]).join('+') || '-';
+}
 export function summarise(rows: readonly TightRow[]): TightSummary {
   const cnt = (f: (r: TightRow) => boolean) => rows.filter(f).length, max = (f: (r: TightRow) => number) => Math.max(...rows.map(f));
   return {
     minDist: Math.min(...rows.map((r) => r.dist)), near: cnt((r) => r.dist < 0.5), faded: cnt((r) => r.fade > 0.5),
     behind: cnt((r) => r.behind), under: cnt((r) => r.under), wet: cnt((r) => r.wet),
     maxDrop: max((r) => r.drop), maxJump: max((r) => r.jump), jumps: cnt((r) => r.jump > 0.5), maxStep: max((r) => Math.abs(r.step)), shoulder: rows[0]?.shoulder ?? 0,
+    maxRel: max((r) => r.rel), jerks: cnt((r) => r.rel > JERK), relAt: rows.reduce((b, r) => (r.rel > rows[b].rel ? r.t : b), 0), behindSolid: cnt((r) => r.behindSolid),
   };
 }
 
@@ -227,3 +270,67 @@ export function shapeCases(): TightCase[] {
     go('bridge-over', 'walk east over the root bridge from the west terrace', E_, UP_WEST, [21.5, 8], 160),
   ];
 }
+
+// ---- task CE (docs/tasks/CE.md): the camera in enclosed places, as the owner moves through them on walk 2 (2026-12-04):
+// walking, dashing and jumping, turning the view. Each place is walked in five ways, the view turned as the page turns
+// it (between frames, render/renderer.ts look):
+//   walk    the view held along the walk (the SH3 and CT tracks)
+//   turn    the view swept left and right (±CE_LOOK.sweep rad, a CE_LOOK.period s period) and up and down
+//           (±CE_LOOK.pitch rad): a player looking about as they walk
+//   flick   a fast turn of CE_LOOK.flick rad over CE_LOOK.flickFrames frames every CE_LOOK.flickEvery ticks, alternating
+//           right and left: a player snapping round
+//   dash    the turn, with a dash every CE_LOOK.dashEvery ticks
+//   jump    the turn, with a jump every CE_LOOK.jumpEvery ticks
+/** the view turns and the actions of the CE variants (a measure's inputs, not game numbers) */
+export const CE_LOOK = { sweep: 1.2, period: 2.5, pitch: 0.2, flick: 2.0, flickFrames: 8, flickEvery: 50, dashEvery: 45, jumpEvery: 40 };
+export type CeVariant = 'walk' | 'turn' | 'flick' | 'dash' | 'jump';
+export const CE_VARIANTS: readonly CeVariant[] = ['walk', 'turn', 'flick', 'dash', 'jump'];
+
+/** the turn: the derivative of a sweep, per frame */
+function sweepLook(t: number): [number, number] {
+  const w = (2 * Math.PI) / (CE_LOOK.period * 60);
+  return [CE_LOOK.sweep * w * Math.cos(w * t), CE_LOOK.pitch * 1.7 * w * Math.cos(1.7 * w * t)];
+}
+function flickLook(t: number): [number, number] | null {
+  const k = t % CE_LOOK.flickEvery, n = Math.floor(t / CE_LOOK.flickEvery);
+  return k < CE_LOOK.flickFrames ? [((n % 2 ? -1 : 1) * CE_LOOK.flick) / CE_LOOK.flickFrames, 0] : null;
+}
+
+/** case `c` walked the way `v` names */
+export function ceVariant(c: TightCase, v: CeVariant): TightCase {
+  if (v === 'walk') return c;
+  const look = v === 'flick' ? flickLook : sweepLook;
+  const input = v === 'dash' ? (ctx: SimContext, t: number) => ({ ...c.input(ctx, t), dash: t % CE_LOOK.dashEvery === 10 })
+    : v === 'jump' ? (ctx: SimContext, t: number) => ({ ...c.input(ctx, t), ...jumpAt(t % CE_LOOK.jumpEvery, 6) })
+    : c.input;
+  return { ...c, id: `${c.id}+${v}`, note: `${c.note} (${v})`, look, input };
+}
+
+/** the enclosed places CE walks: the test ground's (SH3's, and the west half's overhang and stair between walls) and
+ *  the range's tight places (CT's stairs and rock) */
+export function enclosedCases(): TightCase[] {
+  // walk a route of waypoints in turn
+  const route = (id: string, note: string, yaw: number, from: [number, number][], pts: [number, number][], ticks: number): TightCase => {
+    let i = 0;
+    return {
+      id, note, yaw, ticks, map: 'shapeground',
+      place: (ctx) => { i = 0; walk(ctx, from); },
+      input: (ctx) => { let f = toward(ctx, pts[i][0], pts[i][1], 0.3); while (!f && i < pts.length - 1) { i++; f = toward(ctx, pts[i][0], pts[i][1], 0.3); } return f ?? {}; },
+    };
+  };
+  const shape = shapeCases().filter((c) => c.id !== 'bridge-over');
+  const range = new Map(tightCases().map((c) => [c.id, c]));
+  return [
+    ...shape,
+    // the overhang: a slab 2.0 m clear east of its rock base (x −18.8..−17.2, z −1.7..1.7): in under it from the east,
+    // to the base, and back out
+    route('overhang', 'walk west in under the overhang to its rock base and back out east', W_, [[-12, 0]], [[-18.4, 0], [-18.4, 1.2], [-12, 1.2]], 300),
+    // the test ground's stair between walls: up the slope (between its walls) to the first terrace, up the worn stair
+    // (between its walls, 3.3 m) to the second, and back down
+    route('sg-stair', 'walk up the slope and the worn stair between their walls, then back down', W_, [[-3, 14.2]], [[-9.5, 14.2], [-13.8, 14.2], [-9.5, 14.2], [-3, 14.2]], 420),
+    range.get('stairs-up')!, range.get('stairs-down')!, range.get('rock-side')!, range.get('rock-along-4.8')!,
+  ];
+}
+
+/** the bodies CE measures, one of each size class and a giant of the largest (Wailord) */
+export const CE_SPECIES = ['tynamo', 'charmander', 'croconaw', 'tauros', 'hariyama', 'wailord'];

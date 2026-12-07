@@ -152,6 +152,13 @@ export class RigWorld implements RigProbe {
     return t < len ? Math.max(0, t - REACH_MARGIN) : len;
   }
 
+  /** does the eye see the point: no solid that stops the lens between them (props are passed; rig3d.ts RigProbe.sees,
+   *  task CE) */
+  sees(ox: number, oy: number, oz: number, x: number, y: number, z: number): boolean {
+    const dx = x - ox, dy = y - oy, dz = z - oz, d = Math.hypot(dx, dy, dz);
+    return d < 1e-6 || this.ray(ox, oy, oz, dx / d, dy / d, dz / d, d) >= d - 1e-3;
+  }
+
   up(ox: number, oy: number, oz: number, len: number): number {
     this.rays++;
     return this.W.raycast(ox, oy, oz, 0, 1, 0, len, LENS_MASK | SK.wall, HIT, 0, 0, LENS_FLAGS) ? HIT.t : len;
