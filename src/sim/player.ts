@@ -130,8 +130,8 @@ export const playerSystem = {
       } else { t.footSpeed = 1; t.grip = 1; stepBallistic(W, P, it, t, R, dt, STEP); }
       mx = it.mx; mz = it.mz; // the wish the body was driven by (footing scales it): facing turns toward it
     }
-    // Pokémon collision (task PC, behind rules.collision.actors on the 3D stack): the body stops at the first Pokémon its
-    // move met, and the table decides the rest (sim/contacts.ts)
+    // Pokémon collision (task PC; on by default on the 3D stack, PC-P): the body stops at the first Pokémon its move met,
+    // and the table decides the rest (sim/contacts.ts). Off the 3D stack (the tile game, until X1b) it does not run
     if (collisionOn(ctx)) collidePlayer(ctx, P.px, P.py, P.pz, integ === LOCO.scripted, t.foot, t.height, t.stepUp);
     if (STEP.jumped) ctx.events.push({ t: 'jump' });
     P.loco.integrator = selectIntegrator(P.dashT > 0, P.grounded);

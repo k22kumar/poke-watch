@@ -1,7 +1,8 @@
-// Pokémon collision (task PC; owner D27, 2026-12-02; docs/tasks/PC.md): experiment probes. They prove the flagged path
-// runs, is deterministic and is safe (a mover never ends inside another body); they pin no feel value (the numbers are
-// rules.collision, src/rules/collision.ts). The flag is off by default, and off it nothing changes (the replay
-// fixtures, tests/replays.test.ts).
+// Pokémon collision (task PC; owner D27, 2026-12-02; docs/tasks/PC.md, PC-R.md, PC-P.md): behaviour pins of variant C,
+// which the owner played and kept (2026-12-03: "settle on c"). They pin what C does (blocks and slides, shoves the front
+// one and stops, the weight order, the bounce, one hit per charge, no Pokémon inside another or in geometry), never a feel
+// value (the numbers are rules.collision, src/rules/collision.ts). Collision is on by default on the 3D stack (task
+// PC-P); off it (the tile game, until X1b) no contact runs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/physics';
@@ -12,7 +13,7 @@ import { BTN, NO_INPUT, type InputFrame, type SimContext } from '../src/sim/type
 import { spawnEnemy } from '../src/sim/enemies';
 import { partnerRadius } from '../src/rules/sizing';
 import { stateHash } from '../src/sim/checksum';
-import { afterSpeed, exceptionFor, reboundSpeed, shoveSpeed, COLLISION_DEFAULT, COLLISION_PRESETS } from '../src/rules/collision';
+import { afterSpeed, exceptionFor, reboundSpeed, shoveSpeed, COLLISION_DEFAULT, COLLISION_RESPONSES } from '../src/rules/collision';
 import { worldOf } from '../src/sim/worldquery';
 import { defaultRules } from '../src/rules/defaults';
 
@@ -47,8 +48,9 @@ function tackle(ctx: SimContext, i: number, ticks = 60) {
   return { least, ended, wasDashing };
 }
 
-test('collision rules: off by default; the exceptions and the shove are table lookups', () => {
-  assert.equal(defaultRules.collision.actors, false, 'the experiment is off by default (D20)');
+test('collision rules: on by default on the 3D stack, with C\'s table; the exceptions and the shove are table lookups', () => {
+  assert.equal(defaultRules.collision.responses, COLLISION_RESPONSES, 'the default table is C\'s (task PC-P): no flag, no preset switch');
+  assert.ok(!('actors' in defaultRules.collision) && !('preset' in defaultRules.collision), 'no switch: on by default on the 3D stack');
   const C = COLLISION_DEFAULT;
   const facts = { teammates: true, overlapping: false, flyingVsGround: false, context: 'move' as const, blockedByTeam: 0, blockedByFoe: 0 };
   assert.equal(exceptionFor(C, facts), null, 'teammates are solid by default (the owner, 2026-12-03)');
@@ -57,17 +59,18 @@ test('collision rules: off by default; the exceptions and the shove are table lo
   assert.equal(exceptionFor(C, { ...facts, teammates: false, blockedByTeam: 10 }), null, 'the queue exception is teammates only');
   assert.equal(exceptionFor(C, { ...facts, overlapping: true })?.then, 'soft', 'overlapping teammates part softly');
   assert.equal(exceptionFor(C, { ...facts, teammates: false, overlapping: true }), null, 'overlapping opponents are never pushed deeper');
-  // variant A: mass decides; variant B: the attack's force against resistance
-  assert.ok(shoveSpeed(COLLISION_PRESETS.mass.dash, 88, 3.5, 1, 10, 9) > 0, 'A: heavy shoves light');
-  assert.equal(shoveSpeed(COLLISION_PRESETS.mass.dash, 88, 460, 1, 10, 9), 0, 'A: light does not shove heavy');
-  assert.ok(shoveSpeed(COLLISION_PRESETS.shove.dash, 88, 460, 1, 10, 9) > 0, 'B: an attack always shoves');
-  assert.ok(shoveSpeed(COLLISION_PRESETS.shove.dash, 88, 460, 4, 10, 9) < shoveSpeed(COLLISION_PRESETS.shove.dash, 88, 460, 1, 10, 9), 'B: resistance resists');
-  assert.equal(shoveSpeed(COLLISION_PRESETS.mass.move, 88, 3.5, 1, 10, 9), 0, 'ordinary movement blocks');
+  assert.equal(shoveSpeed(COLLISION_RESPONSES.move, 88, 3.5, 1, 10, 9), 0, 'ordinary movement blocks');
+  // no weight on either side (rules.collision.defaultMass 0 for a Pokémon with no canonical weight): nothing to share,
+  // no shove and no bounce (PC-P kept the result A's ratio test gave)
+  assert.equal(shoveSpeed(COLLISION_RESPONSES.dash, 0, 0, 1, 24, 9), 0, '0 kg against 0 kg: no shove');
+  assert.equal(afterSpeed(COLLISION_RESPONSES.dash, 0, 0, 24), 0, '0 kg against 0 kg: no bounce');
 });
 
-test('collision: walking into a Pokémon stops at its body with the flag on, passes through it with the flag off', () => {
+test('collision: walking into a Pokémon stops at its body on the 3D stack, passes through it off the 3D stack (physics alone)', () => {
   for (const on of [false, true]) {
-    const ctx = meshRun('tauros', on ? { actors: true } : null);
+    // off the 3D stack: the tile range on the physics flag alone, no navmesh (a mesh world needs both flags); collision
+    // runs only on the 3D stack until X1b (task PC-P)
+    const ctx = on ? meshRun('tauros', null) : createRun({ mode: RANGE, seed: 1, species: 'tauros', ruleOverrides: { physics: { engine: 'rapier' } } as never });
     try {
       settle(ctx);
       const P = ctx.player, i = stand(ctx, 'snorlax', P.x, P.z - 4);
@@ -78,46 +81,28 @@ test('collision: walking into a Pokémon stops at its body with the flag on, pas
         assert.ok(least < 0.05, `walked up to it: least gap ${least.toFixed(4)} m`);
         assert.ok(ctx.contactStats.blocks > 0, 'the movement response blocked');
       } else {
-        assert.ok(least < -0.3, `flag off: passes into the other body (gap ${least.toFixed(2)} m)`);
-        assert.equal(ctx.contactStats.contacts, 0, 'flag off: no contact');
+        assert.ok(least < -0.3, `off the 3D stack: passes into the other body (gap ${least.toFixed(2)} m)`);
+        assert.equal(ctx.contactStats.contacts, 0, 'off the 3D stack: no contact');
       }
     } finally { disposeRun(ctx); }
   }
 });
 
-test('collision A "mass decides": Tackle shoves a lighter Pokémon and stops; against a heavier one it stops without a shove', () => {
-  for (const [id, shoved] of [['rattata', true], ['snorlax', false]] as const) {
-    const ctx = meshRun('tauros', { actors: true, preset: 'mass' });
-    try {
-      settle(ctx);
-      const P = ctx.player, i = stand(ctx, id, P.x, P.z - 3);
-      const x0 = ctx.enemies.x[i], z0 = ctx.enemies.z[i];
-      const r = tackle(ctx, i);
-      assert.ok(r.wasDashing, 'Tackle ran its dash');
-      assert.ok(r.least > -0.01, `${id}: never inside the other body (least gap ${r.least.toFixed(4)} m)`);
-      assert.ok(ctx.contactStats.stops > 0, `${id}: the dash stopped at the contact`);
-      const moved = Math.hypot(ctx.enemies.x[i] - x0, ctx.enemies.z[i] - z0);
-      if (shoved) { assert.ok(ctx.contactStats.shoves > 0 && moved > 0.3, `${id} was shoved ${moved.toFixed(2)} m`); }
-      else assert.equal(ctx.contactStats.shoves, 0, `${id}: no shove (Tackle's hit knockback still applies, as with the flag off)`);
-    } finally { disposeRun(ctx); }
-  }
-});
-
-test('collision B "attacks shove": Tackle shoves even a heavier Pokémon', () => {
-  const ctx = meshRun('tauros', { actors: true, preset: 'shove' });
+test('collision (PC-P): walking into a Pokémon off its centre slides along its side and goes past it, never inside it', () => {
+  const ctx = meshRun('tauros', null);
   try {
     settle(ctx);
-    const P = ctx.player, i = stand(ctx, 'snorlax', P.x, P.z - 3);
-    const x0 = ctx.enemies.x[i], z0 = ctx.enemies.z[i];
-    const r = tackle(ctx, i);
-    assert.ok(r.least > -0.01, `never inside the other body (least gap ${r.least.toFixed(4)} m)`);
-    const moved = Math.hypot(ctx.enemies.x[i] - x0, ctx.enemies.z[i] - z0);
-    assert.ok(ctx.contactStats.shoves > 0 && moved > 0.1, `snorlax shoved ${moved.toFixed(2)} m`);
+    const P = ctx.player, i = stand(ctx, 'snorlax', P.x + 0.6, P.z - 4);
+    let least = Infinity;
+    for (let t = 0; t < 150; t++) { step(ctx, { ...NO_INPUT, mz: -1 }); least = Math.min(least, gap(ctx, i)); }
+    assert.ok(ctx.contactStats.blocks > 0, 'the movement response blocked');
+    assert.ok(least > -0.01, `never inside the other body: least gap ${least.toFixed(4)} m`);
+    assert.ok(P.z < ctx.enemies.z[i] - 1, `slid past it: the player at z ${P.z.toFixed(2)}, Snorlax at ${ctx.enemies.z[i].toFixed(2)}`);
   } finally { disposeRun(ctx); }
 });
 
 test('collision: a dash into a packed line shoves the front one as far as it has room, and nothing ends inside another', () => {
-  const ctx = meshRun('tauros', { actors: true, preset: 'shove' });
+  const ctx = meshRun('tauros', null);
   try {
     settle(ctx);
     const P = ctx.player, E = ctx.enemies;
@@ -136,7 +121,7 @@ test('collision: a dash into a packed line shoves the front one as far as it has
 test('collision: deterministic (the same input, the same state hash)', () => {
   const hashes: number[] = [];
   for (let k = 0; k < 2; k++) {
-    const ctx = meshRun('tauros', { actors: true, preset: 'mass' });
+    const ctx = meshRun('tauros', null);
     try {
       settle(ctx);
       const P = ctx.player;
@@ -151,7 +136,7 @@ test('collision: deterministic (the same input, the same state hash)', () => {
 });
 
 test('collision: a crowd chasing the player never ends inside it, and keeps reaching it', () => {
-  const ctx = meshRun('tauros', { actors: true });
+  const ctx = meshRun('tauros', null);
   try {
     settle(ctx);
     const P = ctx.player, E = ctx.enemies, ids: number[] = [];
@@ -172,7 +157,7 @@ test('collision: a crowd chasing the player never ends inside it, and keeps reac
 });
 
 test('collision: a file held up behind its own front goes soft and stays soft while pressed (the queue exception), never inside the player', () => {
-  const ctx = meshRun('tauros', { actors: true });
+  const ctx = meshRun('tauros', null);
   try {
     settle(ctx);
     const P = ctx.player, E = ctx.enemies, ids: number[] = [];
@@ -201,11 +186,14 @@ test('collision: a file held up behind its own front goes soft and stays soft wh
 // real life" (2026-12-03). The probes pin the formula's direction (which way each value moves), never its feel values.
 
 test('collision C "real" (PC-R): the momentum shove falls with the target\'s weight, rises with the move\'s strength, and a much heavier target bounces the charger back', () => {
-  const C = COLLISION_PRESETS.real.dash;
+  const C = COLLISION_RESPONSES.dash;
   assert.equal(C.drive, 'conserve', 'C\'s charge conserves momentum');
   assert.equal(C.hitKnock, false, 'C: the weight push replaces the hit\'s fixed push (the owner, 2026-12-03)');
-  assert.ok(COLLISION_PRESETS.mass.dash.hitKnock && COLLISION_PRESETS.shove.dash.hitKnock, 'A and B keep the hit\'s fixed push');
-  for (const c of ['move', 'knock', 'other'] as const) assert.deepEqual(COLLISION_PRESETS.real[c], COLLISION_PRESETS.mass[c], `C's ${c} response is A's`);
+  for (const c of ['move', 'other'] as const) {
+    const m = COLLISION_RESPONSES[c];
+    assert.ok(m.kind === 'block' && m.slide && !m.stop, `C's ${c}: block and slide`);
+  }
+  { const k = COLLISION_RESPONSES.knock; assert.ok(k.kind === 'block' && k.stop && !k.slide, 'C\'s knock: block and stop'); }
   // the attacker fixed (88 kg at 24 m/s, knockback 9): heavier targets are shoved slower, every one faster than zero
   const masses = [3.5, 20, 460];
   const v = masses.map((m) => shoveSpeed(C, 88, m, 1, 24, 9));
@@ -218,8 +206,6 @@ test('collision C "real" (PC-R): the momentum shove falls with the target\'s wei
   // the bounce: a much heavier target reverses the charger, a much lighter one does not
   assert.ok(afterSpeed(C, 9, 460, 24) < 0 && reboundSpeed(C, 9, 460, 24) > 0, 'a 9 kg charger bounces off 460 kg');
   assert.ok(afterSpeed(C, 88, 3.5, 24) > 0 && reboundSpeed(C, 88, 3.5, 24) === 0, 'an 88 kg charger does not bounce off 3.5 kg');
-  assert.equal(reboundSpeed(COLLISION_PRESETS.mass.dash, 9, 460, 24), 0, 'A never bounces');
-  assert.equal(reboundSpeed(COLLISION_PRESETS.shove.dash, 9, 460, 24), 0, 'B never bounces');
 });
 
 /** a standing Pokémon past its spawn grace */
@@ -249,7 +235,7 @@ function outOfGeometry(ctx: SimContext, i: number, label: string) {
 test('collision C "real" (PC-R): Tauros\' Tackle shoves Rattata farther than Geodude, Geodude farther than Snorlax, Snorlax a little; nothing ends inside another or in geometry', () => {
   const moved: number[] = [];
   for (const id of ['rattata', 'geodude', 'snorlax']) {
-    const ctx = meshRun('tauros', { actors: true, preset: 'real' });
+    const ctx = meshRun('tauros', null);
     try {
       settle(ctx);
       const P = ctx.player, i = standSettled(ctx, id, P.x, P.z - 3);
@@ -266,7 +252,7 @@ test('collision C "real" (PC-R): Tauros\' Tackle shoves Rattata farther than Geo
 
 test('collision C "real" (PC-R): a light charger bounces back off Snorlax, and Snorlax moves less than under Tauros\' Tackle', () => {
   const run = (hero: string, btn: number) => {
-    const ctx = meshRun(hero, { actors: true, preset: 'real' });
+    const ctx = meshRun(hero, null);
     try {
       settle(ctx);
       const P = ctx.player, i = standSettled(ctx, 'snorlax', P.x, P.z - 3);
@@ -284,7 +270,7 @@ test('collision C "real" (PC-R): a light charger bounces back off Snorlax, and S
 });
 
 test('collision C "real" (PC-R): an enemy charger bounces off a much heavier player', () => {
-  const ctx = meshRun('snorlax', { actors: true, preset: 'real' });
+  const ctx = meshRun('snorlax', null);
   try {
     settle(ctx);
     const P = ctx.player, E = ctx.enemies;
@@ -297,20 +283,20 @@ test('collision C "real" (PC-R): an enemy charger bounces off a much heavier pla
   } finally { disposeRun(ctx); }
 });
 
-test('collision (PC-R, the owner\'s "One hit per Pokémon"): with bodies solid a charge strikes each Pokémon once, in every variant', () => {
-  for (const preset of ['mass', 'shove', 'real'] as const) for (const id of ['rattata', 'snorlax']) {
-    const ctx = meshRun('tauros', { actors: true, preset });
+test('collision (PC-R, the owner\'s "One hit per Pokémon"): with bodies solid a charge strikes each Pokémon once', () => {
+  for (const id of ['rattata', 'snorlax']) {
+    const ctx = meshRun('tauros', null);
     try {
       settle(ctx);
       const P = ctx.player, i = standSettled(ctx, id, P.x, P.z - 3);
-      assert.equal(charge(ctx, i, BTN.basic).hits, 1, `${preset}: Tackle struck ${id} once`);
+      assert.equal(charge(ctx, i, BTN.basic).hits, 1, `Tackle struck ${id} once`);
     } finally { disposeRun(ctx); }
   }
 });
 
 test('collision C "real" (PC-R): the charge\'s hit zone drops its fixed push on a Pokémon it strikes but never touches, unless the move\'s own entry keeps it', () => {
   const result = (byMove: object) => {
-    const ctx = meshRun('tauros', { actors: true, preset: 'real', byMove });
+    const ctx = meshRun('tauros', { byMove });
     try {
       settle(ctx);
       const P = ctx.player, E = ctx.enemies;
@@ -329,7 +315,7 @@ test('collision C "real" (PC-R): the charge\'s hit zone drops its fixed push on 
       return { hits, touched: least < 0.02, moved: Math.hypot(E.x[by] - x0, E.z[by] - z0) };
     } finally { disposeRun(ctx); }
   };
-  const plain = result({}), kept = result({ tackle: { ...COLLISION_PRESETS.real.dash, hitKnock: true } });
+  const plain = result({}), kept = result({ tackle: { ...COLLISION_RESPONSES.dash, hitKnock: true } });
   for (const r of [plain, kept]) {
     assert.equal(r.hits, 1, 'the hit zone struck the bystander once');
     assert.equal(r.touched, false, 'the charge never touched the bystander');
@@ -341,7 +327,7 @@ test('collision C "real" (PC-R): the charge\'s hit zone drops its fixed push on 
 test('collision C "real" (PC-R): deterministic (the same input, the same state hash)', () => {
   const hashes: number[] = [];
   for (let k = 0; k < 2; k++) {
-    const ctx = meshRun('tauros', { actors: true, preset: 'real' });
+    const ctx = meshRun('tauros', null);
     try {
       settle(ctx);
       const P = ctx.player;

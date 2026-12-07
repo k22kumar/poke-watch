@@ -365,8 +365,9 @@ export const enemySystem = {
       let nx = Math.fround(clamp(ox + (E.vx[i] + E.kx[i] + sx * sepK) * dt, -W.bound, W.bound));
       let nz = Math.fround(clamp(oz + (E.vz[i] + E.kz[i] + sz * sepK) * dt, -W.bound, W.bound));
       E.kx[i] *= kdecay; E.kz[i] *= kdecay;
-      // Pokémon collision (task PC, behind rules.collision.actors on the 3D stack): the move stops at the first Pokémon it
-      // meets, and the table decides the rest (sim/contacts.ts); the world then resolves what is left of it
+      // Pokémon collision (task PC; on by default on the 3D stack, PC-P): the move stops at the first Pokémon it meets, and
+      // the table decides the rest (sim/contacts.ts); the world then resolves what is left of it. Off the 3D stack (the
+      // tile game, until X1b) it does not run
       if (CA) { collideEnemy(ctx, i, ox, oz, nx, nz, dt, CEND); nx = CEND[0]; nz = CEND[1]; }
       if (N3 && ground) {
         // I1c: on its navmesh, over a drop link, or off the mesh through Rapier (sim/enemy3d.ts); a walk refused at the

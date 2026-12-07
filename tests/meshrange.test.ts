@@ -60,6 +60,9 @@ test('mesh range: spawn, walk, jump, hit a dummy, hold and throw a loose object'
     let b = -1, bd = Infinity;
     for (let i = 0; i < B.hi; i++) if (B.alive[i]) { const d = (B.x[i] - P.x) ** 2 + (B.z[i] - P.z) ** 2; if (d < bd) { bd = d; b = i; } }
     assert.ok(b >= 0, 'a throwable');
+    // PC-P: with Pokémon solid on the 3D stack the Tackles shove the dummy and Tauros stops at it, so Tauros is no longer
+    // beside a throwable: walk to the nearest one first (within 1.2 m, the replay tracks' hold reach)
+    drive(ctx, 600, () => ((B.x[b] - P.x) ** 2 + (B.z[b] - P.z) ** 2 > 1.2 * 1.2 ? toward(ctx, B.x[b], B.z[b]) : {}));
     const slot = P.moves.findIndex((m) => m.key === 'wrap'), bit = slot === 1 ? BTN.a : BTN.b;
     let holds = 0, throws = 0, was = 0;
     for (let t = 0; t < 400; t++) {

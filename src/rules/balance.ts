@@ -64,7 +64,7 @@ export const BALANCE_PARAMS = [
   { id: 'ledgeCatch', name: 'ledge catch', unit: 'on / off', sides: ['player'], read: 'traversalOf(species).ledge.catch (physics/controller.ts rule 5)', min: 0, max: 1, switch: true, about: "on: a jump that just fails to clear a top rides up onto it while you push toward it; off: it rolls back off" },
   { id: 'ledgeRise', name: 'ledge rise', unit: 'm', sides: ['player'], read: 'traversalOf(species).ledge.rise', min: 0, max: 0.6, about: 'the highest edge above the feet a ledge catch rides onto (never above the step, 0.6 m)' },
   { id: 'ledgeIntent', name: 'ledge intent', unit: 'cosine', sides: ['player'], read: 'traversalOf(species).ledge.intent', min: 0, max: 1, about: 'how straight you must push at the edge for a ledge catch (0 any push toward it, 1 straight at it)' },
-  // bodies (task PC, D27: read only while Pokémon collision is on)
+  // bodies (task PC, D27: read on the 3D stack, where Pokémon collide; task PC-P)
   { id: 'mass', name: 'mass', unit: 'kg', sides: ['player', 'enemy'], read: 'canon.weightKg, else rules.collision.defaultMass (sim/contacts.ts massOf: who shoves whom)', min: 0.1, max: 10000, about: 'how heavy the body is when Pokémon collide: a heavier body is harder to shove and shoves harder' },
   { id: 'resistance', name: 'resistance', unit: '×', sides: ['player', 'enemy'], read: '1 (sim/contacts.ts resistanceOf): a shove\'s speed is divided by it', min: 0.05, max: 100, about: 'resistance to being shoved when Pokémon collide (2 halves every shove it takes)' },
   // stats

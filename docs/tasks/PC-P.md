@@ -280,3 +280,79 @@ Take the next free numbers across `main` and the branches in flight. On 2026-12-
 from F268 on. The task that merges second renumbers its own.
 
 Set the row to its end state on the branch.
+
+## Record (2026-12-07)
+
+Branch `feat/pc-p-collision-default`, from main `4c41318` (JL merged). How it works, its cost and how to tune it:
+`docs/COLLISION.md`. Commits in the brief's order: the counters and the cost tool (`d44ea5e`), the investigation's record
+(`8db6505`), the promotion (`47bdbc3`), the two replays (`ec21465`), the fixes (`b3cc926`), the gates and the records.
+
+### Decided without asking (D10)
+
+1. **The realistic gate:** `perf-sim-3d-50`, `npx tsx scripts/perf-sim.ts 50 --repeat 3 --gate --physics rapier --nav
+   navmesh`, in `movement`, `nav` and `world` (so `full`), before `perf-sim-3d`. The crowd is `REALISTIC_CROWD` (50) in
+   `scripts/lib/gateprofiles.ts`, one constant perf-sim and the profiles read. Measured: p95 0.317, p99 0.415 ms.
+2. **How the benchmark is never judged:** on the 3D stack perf-sim's `--gate` judges the bar only up to
+   `REALISTIC_CROWD`; above it the line reads `benchmark ...` and the run exits 0 unless it fails to finish. The runner
+   prints "reported" for a gate marked `benchmark` (its JSON status stays `pass`: it ran to the end). The tile stack's
+   `--gate` is unchanged. Alternatives: a new runner status (changes the `gates/1` summary schema and its counts
+   assertion in `tests/gates.test.ts`); dropping `--gate` from the benchmark's command (fails the gates test's rule that
+   every perf-sim gate carries `--gate`). Neither assertion is in the brief's list. Covered by `tests/gates.test.ts`
+   ("the 3D budget holds at the realistic crowd; the 500 run is a benchmark beside it", added in review round 1: the
+   benchmark mark, `REALISTIC_CROWD` in the realistic gate's command, both gates in `movement`, `nav` and `world`);
+   measured: the benchmark's line at 500 and the gate run's "reported".
+3. **F200 in the tools:** `scripts/lib/crowd.ts` `keepBotAlive` refills the bot's health and holds its liquid clock
+   (`hzT`) at 0 before each step, so a shove into a lethal liquid drains it but never ends the run; perf-sim and
+   contactcost use it. The clock decides only the knockout's deadline; flag-off runs, which never reached it, are
+   unchanged. Alternatives: a respawn rule (the bot leaves the scene for seconds), hazards off (not the realistic scene).
+4. **The teammate shortcut reads the table:** a move takes it when `exceptionFor` lets a teammate contact through with
+   its per-contact facts (overlapping, flying against walking) false: such an exception matches whatever those facts are.
+   Nothing names the queue exception. Alternative: a test on `blockT` against the queue's `blockedFor` (breaks when the
+   table changes). Covered by `tests/contactref.test.ts`.
+5. **The broad phase's shape:** a cursor over the existing grid (`NearCursor`, no copy, early stop), in the grid's own
+   order; the reference (`NEAR_REFERENCE.on`, every slot, and no shortcut in `settle`) for the pin only. Alternatives: keep
+   `Grid.query`'s copy (no early stop); a finer contact grid now (specialised by the brief, F271).
+6. **The detection's counters** in `ctx.contactStats` (`moves`, `queries`, `candidates`, `sweeps`, `shortcuts`,
+   `scanCandidates`, `playerCandidates`) and the `ContactClock`, never read by the sim; `scripts/contactcost.ts` kept as
+   the tool that reads them (`--collide` works only on a commit before the promotion: since it the tool refuses it, as
+   item 9's tools do; `--save` and `--against` compare with a base run).
+7. **The `drive` field stays with its one value `conserve`:** C's formula test asserts it, and a later drive is a data
+   change.
+8. **A zero-mass guard** in `shoveSpeed` and `afterSpeed`: with A's ratio test gone, two bodies of 0 kg would divide 0
+   by 0; the guard returns 0, as the ratio test did. 0 kg comes only from `rules.collision.defaultMass` set to 0, for
+   Pokémon with no canonical weight (a balance rule's `mass` is clamped to at least 0.1 kg). Covered by the first test of
+   `tests/collision.test.ts` (0 kg against 0 kg: no shove, no bounce; added in review round 1).
+9. **The tools refuse `--collide`** with a message (perf-sim, stuckwatch, and contactcost since review round 1), so an
+   old command does not run a different scene silently. The page ignores `&collide=`, as the brief says.
+10. **The off half of the walking test** runs the tile range on the physics flag alone: a mesh world refuses to load
+    without both flags.
+11. **The meshrange track:** after the Tackles, Tauros walks to the nearest throwable until within 1.2 m (the replay
+    tracks' hold reach, `tests/fixtures/scenarios.ts`), then holds and throws as before.
+12. **A slide pin** (`collision (PC-P): walking into a Pokémon off its centre slides along its side ...`): the brief lists
+    "walking blocks and slides" among C's pins and no test pinned the slide. Additive.
+
+### Changed test lines (Scope item 10)
+
+- `tests/collision.test.ts`: the header comment; the import of `COLLISION_RESPONSES` for `COLLISION_PRESETS`. 1: the
+  first test's title, and "off by default" became "the default table is C's" (`responses === COLLISION_RESPONSES`, no
+  `actors` or `preset` key). 2: the four A and B `shoveSpeed` asserts went; "ordinary movement blocks" reads
+  `COLLISION_RESPONSES.move`. 3: the walking test's title, its off half on a run off the 3D stack (the tile range, physics
+  alone) and its two messages. 4: the tests "collision A ..." and "collision B ..." went. 5: the packed line and the
+  first determinism test run on the default table. 6: the crowd and queue tests drop `{ actors: true }`. 7: in C's
+  formula test `COLLISION_PRESETS.real.dash` reads `COLLISION_RESPONSES.dash`; "A and B keep the hit's fixed push", "A
+  never bounces" and "B never bounces" went; "C's move, knock and other responses equal A's" became C's own: `move` and
+  `other` block and slide, `knock` blocks and stops. 8: one hit per charge runs on the default table only (its loop over
+  presets went). 9: every other C test drops its override; the bystander test keeps `{ byMove }` and reads
+  `COLLISION_RESPONSES.dash`. Added: the slide pin.
+- `tests/shapeground.test.ts`: `MESH` and `run` lose `collide`; the switch test asserts once, with collision on, under
+  a new title; the validation-set test's `MESH` call.
+- `tests/meshrange.test.ts`: the input track only (decision 11); every assertion stays.
+- `tests/fixtures/scenarios.ts`: the `contacts` counter (a `contact` event), a need of 1 on the two `-3d` scenarios, and
+  their `covers` text.
+- `tests/fixtures/replays.json`: `range-charmander-3d` and `gorge-hold-3d` re-recorded, in their own commit.
+- `tests/contactref.test.ts`: new, the reference pin.
+
+### Feel check (for the owner)
+
+Collision on the 3D range is C as the owner played it with `&collide=real`: the same table, the same values, and the
+probes that pinned C's behaviour pass unchanged in substance. The owner's feel check is in the report.

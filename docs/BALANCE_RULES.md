@@ -120,8 +120,8 @@ The "why" view shows the base value of each one for the Pokémon you play.
 | `sp. def` | × | every Pokémon | Special damage taken is divided by this. |
 | `hit damage` | HP | enemies | An enemy's base hit damage: contact, shots, slams and throws. A player's damage comes from `attack` and `sp. atk`. |
 | `regeneration` | HP/s | players | Health regained every second. |
-| `mass` | kg | every Pokémon | How heavy the body is when Pokémon collide: a heavier body is harder to shove and shoves harder. The base is the canonical weight. Read only while Pokémon collision is on (docs/COLLISION.md). |
-| `resistance` | × | every Pokémon | Resistance to being shoved when Pokémon collide: 2 halves every shove it takes. The base is 1. Read only while Pokémon collision is on. |
+| `mass` | kg | every Pokémon | How heavy the body is when Pokémon collide: a heavier body is harder to shove and shoves harder. The base is the canonical weight. Read on the 3D stack, where Pokémon collide (docs/COLLISION.md). |
+| `resistance` | × | every Pokémon | Resistance to being shoved when Pokémon collide: 2 halves every shove it takes. The base is 1. Read on the 3D stack. |
 
 Some names have short forms: `speed` is `run speed`, `dashes` is `dash count`, `hp` is `health`, `special attack` is
 `sp. atk`, `damage` is `hit damage`.

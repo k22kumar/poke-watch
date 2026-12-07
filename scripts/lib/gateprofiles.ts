@@ -56,7 +56,16 @@ export interface GateDef {
   /** regexes (multiline sources) whose last match per pattern is the gate's one-line note */
   note?: string[];
   reference?: ReferenceDef;
+  /** a benchmark (D49): it runs and prints its numbers, which are never judged; only a run that does not finish fails it.
+   *  The runner prints "reported" for it, not "pass" */
+  benchmark?: boolean;
 }
+
+/** The crowd the 3D stack's cost budget (p95 <= 2 ms, p99 <= 3 ms) holds at: the owner's "realistic gameplay conditions"
+ *  (D49, 2026-12-07). Today's largest fight is the Hold's raid party of 5 with the player, a 3v3 with raid parties stays
+ *  under 20; 50 leaves more than twice that and stays below the crowds deferred to co-op waves (docs/tasks/PC-P.md Scope
+ *  item 8). perf-sim's --gate judges the bar on the 3D stack up to this crowd; above it the run is a benchmark */
+export const REALISTIC_CROWD = 50;
 
 const TSX = ['npx', 'tsx'];
 /** both flags on: the 3D stack (is3D, decision D8) */
@@ -158,11 +167,17 @@ export const GATES: Record<string, GateDef> = {
     id: 'holdplay', what: 'the Hold played on the 3D Hold map', from: 'ROADMAP G2b (D13)',
     run: [...TSX, 'scripts/holdplay.ts'], script: 'scripts/holdplay.ts', notBuilt: 'G2b writes it',
   },
+  'perf-sim-3d-50': {
+    id: 'perf-sim-3d-50', what: `sim cost per tick at ${REALISTIC_CROWD} Pokémon, both flags, collision and hazards on (p95 <= 2 ms, p99 <= 3 ms, min of 3): the budget under realistic conditions (D49)`,
+    from: 'CLAUDE.md Commands (performance); D49; ROADMAP PC-P',
+    run: [...TSX, 'scripts/perf-sim.ts', String(REALISTIC_CROWD), '--repeat', '3', '--gate', ...BOTH], script: 'scripts/perf-sim.ts',
+    alone: true, est: 60, note: ['^min of \\d+: .*$', '^gate .*$'],
+  },
   'perf-sim-3d': {
-    id: 'perf-sim-3d', what: 'sim cost per tick at 500 enemies, both flags (p95 <= 2 ms, p99 <= 3 ms, min of 3)',
-    from: 'CLAUDE.md Commands (performance); ROADMAP I1b, I3, I1c; D8',
+    id: 'perf-sim-3d', what: 'sim cost per tick at 500 enemies, both flags, collision on: the scalability benchmark (D49), printed, never judged',
+    from: 'CLAUDE.md Commands (performance); ROADMAP I1b, I3, I1c, PC-P; D8, D49',
     run: [...TSX, 'scripts/perf-sim.ts', '500', '--repeat', '3', '--gate', ...BOTH], script: 'scripts/perf-sim.ts',
-    alone: true, est: 150, note: ['^min of \\d+: .*$', '^gate .*$'],
+    alone: true, est: 150, note: ['^min of \\d+: .*$', '^benchmark .*$'], benchmark: true,
     reference: {
       id: 'perf-sim-flags-off', run: [...TSX, 'scripts/perf-sim.ts', '500', '--repeat', '3'], alone: true, compare: 'perfSim',
     },
@@ -177,11 +192,11 @@ const BASE = ['typecheck', 'test', 'build', 'checksum'];
 export const PROFILES: Record<ProfileName, string[]> = {
   base: BASE,
   // I1b's gates, on both flags (D8)
-  movement: [...BASE, 'navwalk-3d', 'stuckwatch-3d', 'jumptiming-rapier', 'locomotion-rapier', 'perf-sim-3d'],
+  movement: [...BASE, 'navwalk-3d', 'stuckwatch-3d', 'jumptiming-rapier', 'locomotion-rapier', 'perf-sim-3d-50', 'perf-sim-3d'],
   // I3's and I1c's
-  nav: [...BASE, 'navwalk-3d', 'stuckwatch-3d', 'navhash', 'perf-sim-3d'],
+  nav: [...BASE, 'navwalk-3d', 'stuckwatch-3d', 'navhash', 'perf-sim-3d-50', 'perf-sim-3d'],
   // G1a's: the generator's own gate, and the walkers, the watch and the cost on what it generates
-  world: [...BASE, 'worldcheck', 'navwalk-3d', 'stuckwatch-3d', 'stuckwatch-shapes', 'navhash', 'perf-sim-3d'],
+  world: [...BASE, 'worldcheck', 'navwalk-3d', 'stuckwatch-3d', 'stuckwatch-shapes', 'navhash', 'perf-sim-3d-50', 'perf-sim-3d'],
   // I2a's; G1b's 3D range and its lints
   render: [...BASE, 'three-signal', 'vis-3d', 'range-three', 'range-3d'],
   // habitat hazards and objectives (tile), and G2b's Hold

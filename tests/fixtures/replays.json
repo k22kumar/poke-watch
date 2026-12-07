@@ -144,22 +144,22 @@
   "range-charmander-3d": {
    "checkpoints": [
     "f5367a88",
-    "844ef0e0",
-    "c59a169d",
-    "ebc9195d",
-    "eec3a3ed"
+    "6e3c9123",
+    "953a4691",
+    "233e7d3d",
+    "a3b663a9"
    ],
-   "end": "69d074a8"
+   "end": "6c79b3d1"
   },
   "gorge-hold-3d": {
    "checkpoints": [
-    "4d3f821d",
-    "ba315c3b",
-    "a8a787ba",
-    "116ecc6a",
-    "e2ec60ec"
+    "1f389560",
+    "e9a88b2a",
+    "1805a371",
+    "b184ae0d",
+    "75d4d510"
    ],
-   "end": "c6c411f9"
+   "end": "861dc33e"
   }
  }
 }

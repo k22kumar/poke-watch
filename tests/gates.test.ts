@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { GATES, PROFILES, PROFILE_NAMES } from '../scripts/lib/gateprofiles';
+import { GATES, PROFILES, PROFILE_NAMES, REALISTIC_CROWD } from '../scripts/lib/gateprofiles';
 import {
   FREE_CORES, JUDGES, NICE, checkSummary, defaultJobs, judge, planProfile, recordedScenarios, schedule, summarize,
   type GateResult, type Job,
@@ -44,6 +44,15 @@ test('gates: under D8 every navwalk, stuckwatch and perf-sim gate runs both flag
     if (g.reference) assert.doesNotMatch(g.reference.run.join(' '), /--physics rapier/, `${g.id}: its reference is flag-off`);
   }
   for (const g of Object.values(GATES)) if (g.browser) assert.ok(g.needs?.includes('build'), `${g.id}: a browser gate needs the build`);
+});
+
+test('gates (D49, task PC-P): the 3D budget holds at the realistic crowd; the 500 run is a benchmark beside it', () => {
+  const real = GATES['perf-sim-3d-50'], bench = GATES['perf-sim-3d'];
+  assert.ok(real && !real.benchmark, 'the realistic gate is judged');
+  assert.ok(real.run.includes(String(REALISTIC_CROWD)), `the realistic gate runs ${REALISTIC_CROWD} Pokémon`);
+  assert.equal(bench.benchmark, true, 'the 500 run is a benchmark');
+  assert.ok(bench.run.includes('500'), 'the benchmark runs 500 Pokémon');
+  for (const p of ['movement', 'nav', 'world'] as const) for (const id of ['perf-sim-3d-50', 'perf-sim-3d']) assert.ok(PROFILES[p].includes(id), `${p} runs ${id}`);
 });
 
 const row = (id: string, status: GateResult['status'], exit: number | null): GateResult => ({ id, status, what: id, cmd: id, script: null, exit, wallSec: exit === null ? null : 1, note: '', log: exit === null ? null : `.gates/x/logs/${id}.log` });

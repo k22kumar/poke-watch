@@ -95,7 +95,7 @@ npm run dev          # rebuild-on-change server at http://localhost:5173
 npm run check        # typecheck, tests, and production build
 npm test             # every tests/*.test.ts suite (headless, deterministic); one suite: npx tsx --test tests/<name>.test.ts
 npx tsx scripts/checksum.ts [scenario|all] [--update]   # the replay baseline (below)
-npx tsx scripts/perf-sim.ts 500 --repeat 3 --gate       # sim cost per tick at ~500 enemies (the test crowd, scripts/lib/crowd.ts); fails if p95 > 2 ms or p99 > 3 ms; --aim drives the spatial aim; --physics rapier runs on Rapier and prints its share
+npx tsx scripts/perf-sim.ts 500 --repeat 3 --gate       # sim cost per tick at ~500 enemies (the test crowd, scripts/lib/crowd.ts); fails if p95 > 2 ms or p99 > 3 ms; --aim drives the spatial aim; --physics rapier runs on Rapier and prints its share; on the 3D stack (--physics rapier --nav navmesh) the bar is judged up to 50 Pokémon and the 500 run is a benchmark (D49)
 npx tsx scripts/navwalk.ts all 5                        # real walkers of every size class reach every mandatory space (docs/SIZING.md)
 npx tsx scripts/stuckwatch.ts all 3                     # live movement-deadlock watch (bot + crowd)
 npx tsx scripts/shotbench.ts --gate                     # player shots over a ~475-enemy crowd: planar vs 3D swept

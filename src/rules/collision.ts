@@ -1,10 +1,10 @@
 // Pokémon collision (task PC; owner D27, 2026-12-02): every Pokémon's body is solid to every other's, and what a contact
 // does is data. Detection (src/sim/contacts.ts) only reports contacts; this table decides the response, by the context
-// the moving Pokémon is in, then by its move, then by the exceptions. Pure: no sim state, runs in Node. The record and
-// the owner's answers: docs/tasks/PC.md; the how-to: docs/COLLISION.md.
+// the moving Pokémon is in, then by its move, then by the exceptions. Pure: no sim state, runs in Node. The records and
+// the owner's answers: docs/tasks/PC.md, docs/tasks/PC-R.md, docs/tasks/PC-P.md; the how-to: docs/COLLISION.md.
 //
-// A gameplay experiment behind `rules.collision.actors` (off by default, D20), on the 3D stack only (both flags on). With
-// the flag off nothing here is read, and every replay hash stays as recorded.
+// On by default on the 3D stack (both flags on; task PC-P, after the owner's verdict of 2026-12-03 on playing it: keep C,
+// "settle on c"; D46: "Collision first"). Off the 3D stack (the tile game, frozen until X1b: D8) nothing here is read.
 //
 // The owner's answers of 2026-12-03:
 //   1. A dash into a crowd that cannot move: "Shove front one, stop". The dash shoves the first Pokémon it meets as far as
@@ -13,10 +13,10 @@
 //   2. Teammates: "Solid, pass-through as a switch". The `teammates` exception is off by default.
 //
 // Task PC-R (the owner's D34, 2026-12-03): "I want weight and amount of force applied to be accounted together similar to
-// real life". Variant C (`real`) adds the momentum drive (`conserve`): the attacker's weight, its speed and the move's
-// strength against the target's weight, with a bounciness; a charger bounces back off a much heavier Pokémon ("Bounce
-// back"). The front one is still the only one shoved.
-import { dpow } from '../core/detmath';
+// real life". The response is variant C, the real-life push (the `conserve` drive): the attacker's weight, its speed and
+// the move's strength against the target's weight, with a bounciness; a charger bounces back off a much heavier Pokémon
+// ("Bounce back"). The front one is still the only one shoved. Variants A "mass decides" and B "attacks shove" were played
+// against it and removed (the owner, 2026-12-03: "Remove them"; task PC-P).
 
 /** what the moving Pokémon is doing when it meets another (the owner's contexts: movement, attacks, knockback, other) */
 export type ContactContext = 'move' | 'dash' | 'knock' | 'other';
@@ -27,21 +27,14 @@ export const CONTACT_CONTEXTS: readonly ContactContext[] = ['move', 'dash', 'kno
  *  bodies' radii, which set where the contact is), speed, momentum, applied force and resistance to displacement. */
 export interface CollisionResponse {
   kind: 'block' | 'shove';
-  /** shove only when the mover's mass ÷ the other's mass is at least this (0: always). Below it the response blocks */
-  minMassRatio: number;
-  /** what drives the shove: 'momentum' (the mover's speed into the contact), 'force' (the move's knockback; the mover's
-   *  speed when the move has none), or 'conserve' (momentum conserved between the two bodies, task PC-R: see
-   *  `shoveSpeed` and `reboundSpeed`) */
-  drive: 'momentum' | 'force' | 'conserve';
-  /** 'momentum' and 'force': the shove's speed (m/s) = scale × drive × (mover mass ÷ other's mass)^massExp ÷ the other's
-   *  resistance, at most maxShove. massExp 0 ignores the masses (an attack's own force against resistance alone).
-   *  'conserve' reads neither scale nor massExp */
-  scale: number;
-  massExp: number;
+  /** what drives a shove: 'conserve', momentum conserved between the two bodies (task PC-R: see `shoveSpeed` and
+   *  `reboundSpeed`). The one drive since task PC-P removed variant A's and B's */
+  drive: 'conserve';
+  /** a shove's and a bounce's speed at most (m/s) */
   maxShove: number;
-  /** 'conserve' only: the bounciness e, 0 (the two bodies move on together) to 1 (a fully elastic hit) */
+  /** the bounciness e, 0 (the two bodies move on together) to 1 (a fully elastic hit) */
   bounce: number;
-  /** 'conserve' only: k, how much of the move's knockback (m/s) adds to the mover's speed in its momentum */
+  /** k, how much of the move's knockback (m/s) adds to the mover's speed in its momentum */
   forcePart: number;
   /** dash only: the charge's hit keeps its own fixed knockback on the Pokémon it touched (true), or the shove alone
    *  pushes it (false; the owner for variant C, 2026-12-03: "Weight push replaces it") */
@@ -73,49 +66,27 @@ export interface CollisionException {
   about: string;
 }
 
-export type CollisionPreset = 'mass' | 'shove' | 'real';
-
 const R = (r: Partial<CollisionResponse> & Pick<CollisionResponse, 'kind'>): CollisionResponse =>
-  ({ minMassRatio: 0, drive: 'momentum', scale: 1, massExp: 1, maxShove: 12, bounce: 0, forcePart: 0, hitKnock: true, stop: false, slide: true, ...r });
+  ({ drive: 'conserve', maxShove: 12, bounce: 0, forcePart: 0, hitKnock: true, stop: false, slide: true, ...r });
 
-/** The variants to compare (docs/tasks/PC.md "Variants", docs/tasks/PC-R.md). Ordinary movement blocks and slides in each */
-export const COLLISION_PRESETS: Record<CollisionPreset, Record<ContactContext, CollisionResponse>> = {
-  /** A "mass decides": a charge shoves a lighter Pokémon and stops against a heavier one */
-  mass: {
-    move: R({ kind: 'block' }),
-    dash: R({ kind: 'shove', minMassRatio: 1, drive: 'momentum', scale: 0.6, massExp: 0.5, stop: true, slide: false }),
-    knock: R({ kind: 'block', stop: true, slide: false }),
-    other: R({ kind: 'block' }),
-  },
-  /** B "attacks shove": an attack always shoves by its force against the other's resistance */
-  shove: {
-    move: R({ kind: 'block' }),
-    dash: R({ kind: 'shove', minMassRatio: 0, drive: 'force', scale: 1.5, massExp: 0, stop: true, slide: false }),
-    knock: R({ kind: 'block', stop: true, slide: false }),
-    other: R({ kind: 'block' }),
-  },
-  /** C "real-life push" (task PC-R, D34): a charge's momentum (weight × (speed + forcePart × the move's knockback)) is
-   *  shared with the other body by the two weights and the bounciness; the charger stops ("Shove front one, stop"), or
-   *  bounces back off a body heavier than its weight ÷ bounce. Starting values (docs/tasks/PC-R.md "Record"): with
-   *  Tauros' Tackle, Rattata 30 (the cap; 33 uncapped), Geodude 27.9 and Snorlax 5.5 m/s; Squirtle's Tackle into
-   *  Snorlax bounces Squirtle back at 4.3 m/s and shoves Snorlax at 0.7 m/s */
-  real: {
-    move: R({ kind: 'block' }),
-    dash: R({ kind: 'shove', minMassRatio: 0, drive: 'conserve', bounce: 0.2, forcePart: 0.5, maxShove: 30, hitKnock: false, stop: true, slide: false }),
-    knock: R({ kind: 'block', stop: true, slide: false }),
-    other: R({ kind: 'block' }),
-  },
+/** The response for each context: variant C "real-life push" (task PC-R, D34; kept by the owner, 2026-12-03). Ordinary
+ *  movement and other actions block and slide, a knocked body blocks and stops. A charge's momentum (weight × (speed +
+ *  forcePart × the move's knockback)) is shared with the other body by the two weights and the bounciness; the charger
+ *  stops ("Shove front one, stop"), or bounces back off a body heavier than its weight ÷ bounce. Starting values
+ *  (docs/tasks/PC-R.md "Record"): with Tauros' Tackle, Rattata 30 (the cap; 33 uncapped), Geodude 27.9 and Snorlax
+ *  5.5 m/s; Squirtle's Tackle into Snorlax bounces Squirtle back at 4.3 m/s and shoves Snorlax at 0.7 m/s */
+export const COLLISION_RESPONSES: Record<ContactContext, CollisionResponse> = {
+  move: R({ kind: 'block' }),
+  dash: R({ kind: 'shove', bounce: 0.2, forcePart: 0.5, maxShove: 30, hitKnock: false, stop: true, slide: false }),
+  knock: R({ kind: 'block', stop: true, slide: false }),
+  other: R({ kind: 'block' }),
 };
 
 /** The rule block (rules.collision). Every number is a tunable; the per-Pokémon mass and resistance come through the
  *  balance rules (src/rules/balance.ts `mass`, `resistance`) */
 export const COLLISION_DEFAULT = {
-  /** the experiment's flag (D20): off by default; the page's `?collide=mass`, `?collide=shove` or `?collide=real` turns
-   *  it on */
-  actors: false,
-  /** the variant: which preset's responses apply */
-  preset: 'mass' as CollisionPreset,
-  presets: COLLISION_PRESETS,
+  /** the response for each context */
+  responses: COLLISION_RESPONSES,
   /** a move that names its own response (its key → a response); it replaces the context's for that move's dash */
   byMove: {} as Record<string, CollisionResponse>,
   /** the exceptions, checked in this order */
@@ -146,7 +117,7 @@ export function baseMass(sp: { readonly canon?: { readonly weightKg?: number } }
 /** the response for a contact in this context (a move's own entry first) */
 export function responseFor(C: CollisionRules, context: ContactContext, moveKey?: string): CollisionResponse {
   if (moveKey && context === 'dash') { const m = C.byMove[moveKey]; if (m) return m; }
-  return C.presets[C.preset][context];
+  return C.responses[context];
 }
 
 /** what a contact needs to pick its exception */
@@ -182,33 +153,25 @@ export function exceptionFor(C: CollisionRules, f: ContactFacts): CollisionExcep
 }
 
 /** The shove's speed (m/s) for a response, or 0 when it blocks. `speedIn` is the mover's speed into the contact (m/s),
- *  `force` the move's knockback (m/s; 0 when the move has none).
- *  'conserve' (task PC-R): the mover's momentum p = moverMass × (speedIn + forcePart × force); the shove is
- *  (1 + bounce) × p ÷ (moverMass + otherMass) ÷ the other's resistance, at most maxShove */
+ *  `force` the move's knockback (m/s; 0 when the move has none). The mover's momentum p = moverMass × (speedIn +
+ *  forcePart × force); the shove is (1 + bounce) × p ÷ (moverMass + otherMass) ÷ the other's resistance, at most
+ *  maxShove (task PC-R) */
 export function shoveSpeed(r: CollisionResponse, moverMass: number, otherMass: number, otherResistance: number, speedIn: number, force: number): number {
-  if (r.kind !== 'shove') return 0;
-  const ratio = moverMass / otherMass;
-  if (!(ratio >= r.minMassRatio)) return 0;
-  if (r.drive === 'conserve') {
-    const p = moverMass * (speedIn + r.forcePart * Math.max(0, force));
-    const v = (1 + r.bounce) * p / (moverMass + otherMass) / Math.max(0.05, otherResistance);
-    return Math.min(r.maxShove, Math.max(0, v));
-  }
-  const drive = r.drive === 'force' && force > 0 ? force : speedIn;
-  const v = r.scale * drive * (r.massExp === 0 ? 1 : dpow(ratio, r.massExp)) / Math.max(0.05, otherResistance);
+  if (r.kind !== 'shove' || !(moverMass + otherMass > 0)) return 0; // no weight on either side (a balance rule's 0 kg): nothing to share
+  const p = moverMass * (speedIn + r.forcePart * Math.max(0, force));
+  const v = (1 + r.bounce) * p / (moverMass + otherMass) / Math.max(0.05, otherResistance);
   return Math.min(r.maxShove, Math.max(0, v));
 }
 
-/** The mover's speed along the contact after a 'conserve' shove (task PC-R): speedIn × (moverMass − bounce × otherMass) ÷
+/** The mover's speed along the contact after a shove (task PC-R): speedIn × (moverMass − bounce × otherMass) ÷
  *  (moverMass + otherMass). Negative: the mover bounces back at that speed (the owner, 2026-12-03: "Bounce back"). 0 for
- *  any other response, or one that does not shove */
+ *  a response that does not shove */
 export function afterSpeed(r: CollisionResponse, moverMass: number, otherMass: number, speedIn: number): number {
-  if (r.kind !== 'shove' || r.drive !== 'conserve' || !(moverMass / otherMass >= r.minMassRatio)) return 0;
+  if (r.kind !== 'shove' || !(moverMass + otherMass > 0)) return 0;
   return speedIn * (moverMass - r.bounce * otherMass) / (moverMass + otherMass);
 }
 
-/** The bounce-back speed (m/s, ≥ 0) of a mover after a 'conserve' shove: the negative part of `afterSpeed`, at most
- *  maxShove */
+/** The bounce-back speed (m/s, ≥ 0) of a mover after a shove: the negative part of `afterSpeed`, at most maxShove */
 export function reboundSpeed(r: CollisionResponse, moverMass: number, otherMass: number, speedIn: number): number {
   return Math.min(r.maxShove, Math.max(0, -afterSpeed(r, moverMass, otherMass, speedIn)));
 }

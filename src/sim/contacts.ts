@@ -1,4 +1,4 @@
-// Pokémon collision (task PC; owner D27): detection and the response, on the 3D stack only, behind rules.collision.actors.
+// Pokémon collision (task PC; owner D27): detection and the response, on by default on the 3D stack (task PC-P; D46).
 //
 // Detection (`firstContact`) reports the first body a moving Pokémon's body meets on its move this tick, and decides
 // nothing. A body is an upright cylinder: its radius from rules.size (partnerRadius / enemyRadius, the hit body the crowd
@@ -25,6 +25,7 @@ import { THROWING } from './actions';
 import { moveBodyBy } from './locomotion';
 import { worldOf } from './worldquery';
 import { dashContactHit } from './effects';
+import { NEAR_REFERENCE, NearCursor } from './broadphase';
 
 /** the player's actor id in a contact (enemies are their pool index) */
 export const PLAYER = -1;
@@ -41,12 +42,22 @@ export interface Contact {
 }
 
 
-/** counts for the probe tests and tools: what the response did since the run started */
-export interface ContactStats { contacts: number; blocks: number; shoves: number; stops: number; passes: number; softs: number; bounces: number }
-export const newContactStats = (): ContactStats => ({ contacts: 0, blocks: 0, shoves: 0, stops: 0, passes: 0, softs: 0, bounces: 0 });
+/** counts for the probe tests and tools: what the response did since the run started. The detection's own work (task
+ *  PC-P, docs/COLLISION.md "Cost"): `moves` (moves that ran the detection), `queries` (`firstContact` calls: a move's
+ *  first leg, a slide's second, and the teammate scan), `candidates` (bodies the broad phase handed back), `sweeps`
+ *  (candidates within reach, the same height band and taking part: the narrow phase's swept test), `shortcuts` (moves
+ *  resolved by the teammate shortcut, `settle`), `scanCandidates` (of the candidates, those the shortcut's teammate scan
+ *  walked), `playerCandidates` (those the player's own moves walked). Never read by the sim */
+export interface ContactStats { contacts: number; blocks: number; shoves: number; stops: number; passes: number; softs: number; bounces: number; moves: number; queries: number; candidates: number; sweeps: number; shortcuts: number; scanCandidates: number; playerCandidates: number }
+export const newContactStats = (): ContactStats => ({ contacts: 0, blocks: 0, shoves: 0, stops: 0, passes: 0, softs: 0, bounces: 0, moves: 0, queries: 0, candidates: 0, sweeps: 0, shortcuts: 0, scanCandidates: 0, playerCandidates: 0 });
 
-/** on for this run: the flag and the 3D stack */
-export const collisionOn = (ctx: SimContext) => ctx.rules.collision.actors && is3D(ctx.rules) && ctx.nav !== null && ctx.nav.full;
+/** a profiling clock (scripts/contactcost.ts sets it): ms spent in the contacts of the player and the enemies, the
+ *  detection and the response together; performance timing only, never in the output */
+export const ContactClock: { now: (() => number) | null; ms: number } = { now: null, ms: 0 };
+
+/** on for this run: the 3D stack (both flags on, task PC-P). Off it (the tile game, frozen until X1b: D8) no contact
+ *  runs, and each caller keeps its tile-only branch */
+export const collisionOn = (ctx: SimContext) => is3D(ctx.rules) && ctx.nav !== null && ctx.nav.full;
 
 /** the largest enemy body radius this tick (the grid query's reach), cached per tick */
 let RMAX_TICK = -1, RMAX_CTX: SimContext | null = null, RMAX = 0;
@@ -95,40 +106,75 @@ const playerTakesPart = (ctx: SimContext) => ctx.player.faintT < 0 && !ctx.playe
 export type ContactFilter = (c: Contact) => boolean;
 const ANY: ContactFilter = () => true;
 
+/** which bodies a detection query looks at: the player, the enemies, or both */
+export const SIDE_PLAYER = 1, SIDE_ENEMIES = 2, SIDE_ALL = 3;
+
+/** the broad phase's walk (sim/broadphase.ts), one per query kind: a query never runs inside another */
+const NEAR = new NearCursor();
+
+/** the circle the broad phase walks for a move of half-length `half` about its midpoint (mx, mz): every enemy body it can
+ *  reach, with the margin for the moves made since the grid's rebuild (for the player: last tick's) */
+function nearMove(ctx: SimContext, self: number, mx: number, mz: number, half: number, r: number): void {
+  const pad = self === PLAYER ? GRID_PAD_PLAYER : GRID_PAD_ENEMY;
+  NEAR.begin(ctx.grid, mx, mz, r + half + maxEnemyRadius(ctx) + pad, ctx.enemies.hi);
+}
+
 /** Detection: the first body the mover's body (feet y, height h, radius r) meets moving from (x0, z0) to (x1, z1), among
- *  the contacts `accept` keeps (on a tie, the player, then the lower enemy index). `self` is the mover (PLAYER or its
- *  enemy index), never its own contact; `skip` is one more body to leave out (-2: none). Fills `out`; false when there
- *  is none. It reports contacts only: what one does is the caller's (the response table) */
-export function firstContact(ctx: SimContext, self: number, x0: number, z0: number, x1: number, z1: number, y: number, h: number, r: number, out: Contact, accept: ContactFilter = ANY, skip = -2): boolean {
+ *  the contacts `accept` keeps (on a tie, the player, then the lower enemy index) and the sides asked (SIDE_*). `self` is
+ *  the mover (PLAYER or its enemy index), never its own contact; `skip` is one more body to leave out (-2: none). Fills
+ *  `out`; false when there is none. It reports contacts only: what one does is the caller's (the response table). The
+ *  bodies come from the broad phase (sim/broadphase.ts); the answer never depends on the order it walks them in */
+export function firstContact(ctx: SimContext, self: number, x0: number, z0: number, x1: number, z1: number, y: number, h: number, r: number, out: Contact, accept: ContactFilter = ANY, skip = -2, sides = SIDE_ALL): boolean {
   const dx = x1 - x0, dz = z1 - z0;
   out.other = -2; out.t = 2;
-  const P = ctx.player;
-  if (self !== PLAYER && skip !== PLAYER && playerTakesPart(ctx)) {
+  const P = ctx.player, S = ctx.contactStats;
+  S.queries++;
+  if (sides & SIDE_PLAYER && self !== PLAYER && skip !== PLAYER && playerTakesPart(ctx)) {
     const ph = partnerHeight(P.species, ctx.rules);
     if (y < P.y + ph && P.y < y + h) {
       const t = sweep(x0, z0, dx, dz, P.x, P.z, r + partnerRadius(P.species, ctx.rules), TMP);
       if (t >= 0) { TMP.other = PLAYER; TMP.t = t; if (accept(TMP)) copy(out, TMP); }
     }
   }
-  const E = ctx.enemies, G = ctx.grid;
-  // the grid holds the enemies where its build found them this tick (for the player: last tick's): a margin for the
-  // moves made since
-  const pad = self === PLAYER ? GRID_PAD_PLAYER : GRID_PAD_ENEMY;
+  if (!(sides & SIDE_ENEMIES)) return out.other !== -2;
+  const E = ctx.enemies;
   const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, half = dhypot(dx, dz) / 2;
-  const q = G.query(mx, mz, r + half + maxEnemyRadius(ctx) + pad);
-  for (let k = 0; k < q; k++) {
-    const j = G.result[k];
-    // the grid gives whole cells: first a cheap reject of a body the move cannot reach
+  nearMove(ctx, self, mx, mz, half, r);
+  for (let j = NEAR.next(); j >= 0; j = NEAR.next()) {
+    S.candidates++;
+    if (self === PLAYER) S.playerCandidates++;
+    // the broad phase gives whole cells: first a cheap reject of a body the move cannot reach
     const R = r + E.radius[j], fx = E.x[j] - mx, fz = E.z[j] - mz, reach = R + half;
     if (fx * fx + fz * fz > reach * reach) continue;
     if (j === self || j === skip || !enemyTakesPart(ctx, j)) continue;
     if (!(y < E.y[j] + E.tall[j] && E.y[j] < y + h)) continue;
+    S.sweeps++;
     const t = sweep(x0, z0, dx, dz, E.x[j], E.z[j], R, TMP);
     if (t < 0 || t > out.t || (t === out.t && (out.other === PLAYER || j > out.other))) continue;
     TMP.other = j; TMP.t = t;
     if (accept(TMP)) copy(out, TMP);
   }
   return out.other !== -2;
+}
+
+/** Detection, the existence half: does the enemy mover `self`'s move meet any of its own side (another enemy) at a share
+ *  of the move below `tMax`? The same narrow phase as `firstContact`, stopping at the first one found. `skip` as there */
+export function meetsTeammate(ctx: SimContext, self: number, x0: number, z0: number, x1: number, z1: number, y: number, h: number, r: number, tMax: number, skip = -2): boolean {
+  const E = ctx.enemies, S = ctx.contactStats, dx = x1 - x0, dz = z1 - z0;
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, half = dhypot(dx, dz) / 2;
+  S.queries++;
+  nearMove(ctx, self, mx, mz, half, r);
+  for (let j = NEAR.next(); j >= 0; j = NEAR.next()) {
+    S.candidates++; S.scanCandidates++;
+    const R = r + E.radius[j], fx = E.x[j] - mx, fz = E.z[j] - mz, reach = R + half;
+    if (fx * fx + fz * fz > reach * reach) continue;
+    if (j === self || j === skip || !enemyTakesPart(ctx, j)) continue;
+    if (!(y < E.y[j] + E.tall[j] && E.y[j] < y + h)) continue;
+    S.sweeps++;
+    const t = sweep(x0, z0, dx, dz, E.x[j], E.z[j], R, TMP);
+    if (t >= 0 && t < tMax) return true;
+  }
+  return false;
 }
 
 // ------------------------------------------------------------------------------------------------ properties
@@ -189,9 +235,30 @@ function excepted(c: Contact): boolean {
 /** the detection filter: the contacts no exception lets through */
 const BLOCKS: ContactFilter = (c) => !excepted(c);
 
+/** Do the exceptions let every contact with the mover's own side through, whatever the contact? (A teammate contact's
+ *  own facts, overlapping and flying against walking, only ever add matches: an exception that matches without them
+ *  matches with them.) The queue exception does once a Pokémon has been held up by its side long enough */
+function teamPasses(ctx: SimContext, context: ContactContext, blockT: number): boolean {
+  const f = FACTS;
+  f.teammates = true; f.overlapping = false; f.flyingVsGround = false; f.context = context; f.blockedByTeam = blockT; f.blockedByFoe = 0;
+  return exceptionFor(ctx.rules.collision, f) !== null;
+}
+
+/** the shortcut found a teammate the move meets: what `excepted` counts and notes for it (the queue clock) */
+function teamMet(ctx: SimContext) {
+  const S = ctx.contactStats;
+  S.contacts++; S.softs++;
+  D_TEAM = true;
+}
+
 /** One move's contacts, resolved (`settle`): the first contact no exception lets through (FIRST), the move clipped at it,
  *  and, when the response slides, the slide along its side clipped at the first contact on that leg that blocks
- *  (SECOND; no second slide). END holds the end */
+ *  (SECOND; no second slide). END holds the end.
+ *
+ *  Task PC-P (the crowd's cost, docs/COLLISION.md "Cost"): when the exceptions let every teammate through (an enemy held
+ *  up by its own side: the queue exception), only the player can block the move, so the detection asks the player alone,
+ *  and whether the move meets any teammate before the player (the queue clock) stops at the first one. The same answer
+ *  as asking every body (the reference pin, tests/contactref.test.ts), without a pass over a packed crowd per mover */
 const FIRST: Contact = { other: -2, t: 1, nx: 0, nz: 0, overlapping: false };
 const SECOND: Contact = { other: -2, t: 1, nx: 0, nz: 0, overlapping: false };
 const END: [number, number] = [0, 0];
@@ -200,8 +267,14 @@ const END: [number, number] = [0, 0];
  *  end) */
 function settle(ctx: SimContext, mover: number, x0: number, z0: number, x1: number, z1: number, y: number, h: number, r: number, context: ContactContext, blockT: number, moveKey: string | undefined): CollisionResponse | null {
   END[0] = x1; END[1] = z1; SECOND.other = -2;
+  ctx.contactStats.moves++;
   D_CTX = ctx; D_MOVER = mover; D_CONTEXT = context; D_BLOCKT = blockT; D_TEAM = false;
-  if (!firstContact(ctx, mover, x0, z0, x1, z1, y, h, r, FIRST, BLOCKS)) return null;
+  const team = mover !== PLAYER && !NEAR_REFERENCE.on && teamPasses(ctx, context, blockT);
+  if (team) ctx.contactStats.shortcuts++;
+  const found = firstContact(ctx, mover, x0, z0, x1, z1, y, h, r, FIRST, BLOCKS, -2, team ? SIDE_PLAYER : SIDE_ALL);
+  // the teammates the full query would have looked at: those met before the first contact (or anywhere, with none)
+  if (team && meetsTeammate(ctx, mover, x0, z0, x1, z1, y, h, r, found ? FIRST.t : 2)) teamMet(ctx);
+  if (!found) return null;
   const resp = responseFor(ctx.rules.collision, context, moveKey);
   const skin = ctx.rules.collision.skin;
   // to the contact, less the skin
@@ -215,7 +288,9 @@ function settle(ctx: SimContext, mover: number, x0: number, z0: number, x1: numb
   const into = rx * FIRST.nx + rz * FIRST.nz;
   const sx = qx + rx - (into < 0 ? into * FIRST.nx : 0), sz = qz + rz - (into < 0 ? into * FIRST.nz : 0);
   if (sx === qx && sz === qz) return resp;
-  if (!firstContact(ctx, mover, qx, qz, sx, sz, y, h, r, SECOND, BLOCKS, FIRST.other)) { END[0] = sx; END[1] = sz; return resp; }
+  const second = firstContact(ctx, mover, qx, qz, sx, sz, y, h, r, SECOND, BLOCKS, FIRST.other, team ? SIDE_PLAYER : SIDE_ALL);
+  if (team && !D_TEAM && meetsTeammate(ctx, mover, qx, qz, sx, sz, y, h, r, second ? SECOND.t : 2, FIRST.other)) teamMet(ctx);
+  if (!second) { END[0] = sx; END[1] = sz; return resp; }
   ctx.contactStats.blocks++;
   const ex = sx - qx, ez = sz - qz, el = dhypot(ex, ez);
   const t2 = el > 0 ? Math.max(0, SECOND.t - skin / el) : 0;
@@ -226,6 +301,12 @@ function settle(ctx: SimContext, mover: number, x0: number, z0: number, x1: numb
 /** The player's contacts this tick (sim/player.ts, after its body step from (px, py, pz)). `scripted`: the body ran the
  *  dash integrator. Moves the body back to the contact through the world's mover when it met one */
 export function collidePlayer(ctx: SimContext, px: number, py: number, pz: number, scripted: boolean, foot: number, height: number, stepUp: number) {
+  if (!ContactClock.now) { playerContacts(ctx, px, py, pz, scripted, foot, height, stepUp); return; }
+  const t0 = ContactClock.now();
+  playerContacts(ctx, px, py, pz, scripted, foot, height, stepUp);
+  ContactClock.ms += ContactClock.now() - t0;
+}
+function playerContacts(ctx: SimContext, px: number, py: number, pz: number, scripted: boolean, foot: number, height: number, stepUp: number) {
   if (!collisionOn(ctx) || !playerTakesPart(ctx)) return;
   const P = ctx.player, C = ctx.rules.collision;
   if (P.x === px && P.z === pz) return;
@@ -275,6 +356,12 @@ const E_VEL = { vx: 0, vz: 0, kx: 0, kz: 0 };
 /** An enemy's contacts this tick (sim/enemies.ts, before its move from (ox, oz) to (nx, nz) is resolved against the
  *  world). Writes the end to move to into `out`; the enemy's velocity, knockback and charge are updated */
 export function collideEnemy(ctx: SimContext, i: number, ox: number, oz: number, nx: number, nz: number, dt: number, out: [number, number]): void {
+  if (!ContactClock.now) { enemyContacts(ctx, i, ox, oz, nx, nz, dt, out); return; }
+  const t0 = ContactClock.now();
+  enemyContacts(ctx, i, ox, oz, nx, nz, dt, out);
+  ContactClock.ms += ContactClock.now() - t0;
+}
+function enemyContacts(ctx: SimContext, i: number, ox: number, oz: number, nx: number, nz: number, dt: number, out: [number, number]): void {
   out[0] = nx; out[1] = nz;
   const E = ctx.enemies, C = ctx.rules.collision, sp = ctx.speciesIndex[E.species[i]];
   const charging = sp.behaviour === 'charger' && E.state[i] === 2;

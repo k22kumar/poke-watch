@@ -61,7 +61,7 @@ export const COUNTERS = [
   'jumps', 'dashes', 'guards', 'parries', 'hits', 'kills', 'hurt', 'castPrimary', 'castQ', 'castE',
   'hitDummy', 'hitPatrol', 'hitStrafe', 'pitchUp', 'pitchDown', 'breakthroughs', 'respawns', 'tags', 'tagActions',
   'holds', 'throws', 'underDeck', 'deckEdge', 'swimTicks', 'hazardEnter', 'hazardExit', 'floods', 'cells', 'tileBurn', 'coats', 'holdTicks', 'raiders',
-  'eyeCasts',
+  'eyeCasts', 'contacts',
 ] as const;
 export type Counter = typeof COUNTERS[number];
 
@@ -337,10 +337,11 @@ for (const id of ['range-mewtwo']) {
 
 // I1c (docs/OVERHAUL_3D.md "Actors (I1c)"): the range and Hold tracks on the 3D stack, both flags on (rules/defaults.ts
 // is3D): enemies walk their navmesh with drop links and Rapier heights, shots and bodies stop on Rapier, placement is on
-// the navmesh. Recorded once by I1c (ids ending -3d); the single-flag twins above must stay as recorded.
+// the navmesh. Recorded once by I1c (ids ending -3d); the single-flag twins above must stay as recorded. PC-P: Pokémon
+// collision is on by default on the 3D stack, so these two run it; each must meet at least one contact.
 for (const id of ['range-charmander', 'gorge-hold']) {
   const s = SCENARIOS.find((x) => x.id === id)!;
-  SCENARIOS.push({ ...s, id: `${id}-3d`, covers: `${s.covers}; on the 3D stack (physics and navmesh)`, physics: 'rapier', nav: 'navmesh' });
+  SCENARIOS.push({ ...s, id: `${id}-3d`, covers: `${s.covers}; on the 3D stack (physics and navmesh), Pokémon collision on`, physics: 'rapier', nav: 'navmesh', needs: { ...s.needs, contacts: 1 } });
 }
 
 /** walk to the nearest Light throwable until within `reach` m, press the kit's hold move on it and keep the button
@@ -403,6 +404,7 @@ function count(ctx: SimContext, inp: InputFrame, cov: Coverage, held: Float64Arr
       case 'tide': if (e.phase === 'flood') cov.floods++; break;
       case 'cell': cov.cells++; break;
       case 'hazard': if (e.who === 'player' && e.phase === 'enter') cov.hazardEnter++; else if (e.who === 'player' && e.phase === 'exit') cov.hazardExit++; break;
+      case 'contact': cov.contacts++; break; // a Pokémon met another and the response table answered (sim/contacts.ts; PC-P)
     }
   }
   if (inp.aim && inp.aim.dy > 0.95) cov.pitchUp++;

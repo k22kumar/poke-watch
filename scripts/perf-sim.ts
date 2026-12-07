@@ -21,13 +21,14 @@
 // `--repeat N` replays every run N times and keeps, for each tick, the fastest of the N timings. The runs are
 // deterministic, so tick i does the same work each time: the minimum strips scheduler and GC noise, which on a
 // shared machine can triple the raw p99. Both the raw (first pass) and the min-of-N percentiles are printed;
-// the gates (blueprint section 12: p95 <= 2 ms, p99 <= 3 ms) read the min-of-N numbers when N > 1.
+// the gates (blueprint section 12: p95 <= 2 ms, p99 <= 3 ms) read the min-of-N numbers when N > 1. On the 3D stack the
+// bar is judged up to REALISTIC_CROWD Pokémon; a larger crowd there is a benchmark (D49, task PC-P: see the end).
 import { createRun, step } from '../src/sim/run';
 import { botInput } from '../src/sim/bot';
 import { withAim } from './lib/aimbot';
 
 import { assertRunning } from './lib/ended';
-import { crowd } from './lib/crowd';
+import { crowd, keepBotAlive } from './lib/crowd';
 import { initPhysicsNode } from '../src/physics/node';
 import { PhysicsWorld } from '../src/physics/world';
 import { initNavNode } from '../src/nav/node';
@@ -36,6 +37,7 @@ import { NavGraph } from '../src/nav/graph';
 import { actorStats } from '../src/sim/enemy3d';
 import type { SimContext } from '../src/sim/types';
 import { PhysicsMover } from '../src/sim/physseam';
+import { REALISTIC_CROWD } from './lib/gateprofiles';
 const engine = process.argv.includes('--physics') ? process.argv[process.argv.indexOf('--physics') + 1] : 'tiles';
 if (engine !== 'tiles' && engine !== 'rapier') throw new Error(`--physics tiles|rapier, not ${engine}`);
 if (engine === 'rapier') { await initPhysicsNode(); PhysicsWorld.clock = () => performance.now(); }
@@ -67,9 +69,8 @@ const repeat = Math.max(1, Number(process.argv[process.argv.indexOf('--repeat') 
 const aimed = process.argv.includes('--aim');
 // `--viewsight` turns rules.aim.viewSight on (CL: spatial shots launch from and are checked from the anatomical eye)
 const viewSight = process.argv.includes('--viewsight');
-// PC: `--collide mass|shove|real`: Pokémon collision on with that preset (the 3D stack only: pass both flags)
-const collide = process.argv.includes('--collide') ? process.argv[process.argv.indexOf('--collide') + 1] : null;
-if (collide !== null && collide !== 'mass' && collide !== 'shove' && collide !== 'real') throw new Error(`--collide mass|shove|real, not ${collide}`);
+// PC-P: Pokémon collision is on by default on the 3D stack (both flags); PC's `--collide` went with its flag
+if (process.argv.includes('--collide')) throw new Error('--collide was removed (task PC-P): Pokémon collision is on by default with --physics rapier --nav navmesh');
 // PERF_RULES='<json>' (I1c): rule overrides merged into every run, for measuring a variant (e.g. no drop links:
 // '{"nav":{"drops":{"max":0}}}')
 const PERF_RULES = process.env.PERF_RULES ? JSON.parse(process.env.PERF_RULES) as Record<string, unknown> : {};
@@ -83,14 +84,14 @@ let coated = 0, coatSamples = 0;
 for (const [species, seed] of [['totodile', 1], ['cyndaquil', 2], ['bulbasaur', 3]] as [string, number][]) {
   let mins: Float64Array | null = null, mask: Uint8Array | null = null;
   for (let r = 0; r < (process.argv.includes('--repeat') ? repeat : 1); r++) {
-    const ctx = createRun({ seed, species, mods: [crowd(target)], ruleOverrides: deepMerge({ physics: { engine }, nav: { engine: navEngine }, ...(viewSight ? { aim: { viewSight: true } } : {}), ...(collide ? { collision: { actors: true, preset: collide } } : {}) }, PERF_RULES) as never });
+    const ctx = createRun({ seed, species, mods: [crowd(target)], ruleOverrides: deepMerge({ physics: { engine }, nav: { engine: navEngine }, ...(viewSight ? { aim: { viewSight: true } } : {}) }, PERF_RULES) as never });
     if (r === 0 && ctx.nav) navBuilds.push(`${species} seed ${seed} ${ctx.nav.buildMs.map((v) => v.toFixed(0)).join('+')} ms`);
     if (r === 0 && ctx.nav?.full) actorRuns.push(ctx);
     const times: number[] = [], inBand: number[] = [];
-    // keep the bot alive so the crowd can build
+    // keep the bot alive so the crowd can build (F200: a shove into a liquid never ends the run)
     while (ctx.time < 240) {
       assertRunning(ctx, 'perf-sim');
-      ctx.player.hp = ctx.player.maxHp;
+      keepBotAlive(ctx);
       const inp = aimed ? withAim(ctx, botInput(ctx)) : botInput(ctx);
       const pw = ctx.physics?.physics, pm0 = pw ? pw.stats.ms : 0, nm0 = ctx.nav ? ctx.nav.ms : 0, am0 = ctx.nav ? ctx.nav.actorMs : 0;
       tickResolver = 0;
@@ -147,7 +148,11 @@ if (actorRuns.length) {
   for (const c of actorRuns) { const S = actorStats(c.nav!); console.log(`  ${c.player.species.id}: drops ${c.nav!.nav ? c.nav!.nav.graphs.map((G) => G.drops.length).join('/') : '-'} links (gen ${c.nav!.nav ? c.nav!.nav.graphs.map((G) => G.dropMs.toFixed(1)).join('+') : '-'} ms; checks ${c.nav!.dropChecks}, refused ${c.nav!.dropRefused}); taken ${S.drops}, landed ${S.landed}, off the mesh ${S.offMesh}, rejoined ${S.rejoined}, put back ${S.putBacks}, link timeouts ${S.timeouts}; rays ${S.rays}, sweeps ${S.sweeps}`); }
 }
 console.log(`coated enemies on average: ${(coated / Math.max(1, coatSamples)).toFixed(0)}`);
-// gates (blueprint section 12): p95 <= 2 ms, p99 <= 3 ms at about 500 enemies. `--gate` makes a miss fail the run.
+// gates (blueprint section 12): p95 <= 2 ms, p99 <= 3 ms. `--gate` makes a miss fail the run. On the tile stack the bar is
+// judged at any crowd (about 500 enemies). On the 3D stack (both flags) the owner's D49 (2026-12-07, task PC-P) holds the
+// bar "under realistic gameplay conditions", a crowd of up to REALISTIC_CROWD Pokémon, and keeps the 500-Pokémon run "as
+// a scalability benchmark": above REALISTIC_CROWD the line is printed as the benchmark's and never fails the run.
 const q = pct(gateOn), p95ok = q(0.95) <= 2, p99ok = q(0.99) <= 3;
-console.log(`gate (${repeat > 1 ? 'min of ' + repeat : 'raw'}) p95 <= 2 ms: ${p95ok ? 'PASS' : 'FAIL'}   p99 <= 3 ms: ${p99ok ? 'PASS' : 'FAIL'}`);
-if (process.argv.includes('--gate') && !(p95ok && p99ok)) process.exitCode = 1;
+const bench = engine === 'rapier' && navEngine === 'navmesh' && target > REALISTIC_CROWD;
+console.log(`${bench ? 'benchmark' : 'gate'} (${repeat > 1 ? 'min of ' + repeat : 'raw'}) p95 <= 2 ms: ${p95ok ? 'PASS' : 'FAIL'}   p99 <= 3 ms: ${p99ok ? 'PASS' : 'FAIL'}${bench ? `   (D49: on the 3D stack the bar holds up to ${REALISTIC_CROWD} Pokémon; this crowd is a benchmark, not judged)` : ''}`);
+if (process.argv.includes('--gate') && !bench && !(p95ok && p99ok)) process.exitCode = 1;

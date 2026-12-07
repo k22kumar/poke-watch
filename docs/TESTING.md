@@ -40,7 +40,9 @@ not guard it as well.
 ## Machine load
 
 - The gate runner leaves four cores free by default (`--jobs` overrides) and runs its parallel phase under `nice -n 10`,
-  so the owner's apps come first. The perf gate runs alone at normal priority, so its timings stay valid.
+  so the owner's apps come first. The perf gates run alone, one at a time, at normal priority, so their timings stay
+  valid: `perf-sim-3d-50` holds the budget at the realistic crowd (50 Pokémon, D49), and `perf-sim-3d` (500) is a
+  benchmark the runner reports and never judges.
 - Browser gates run one at a time (they share the GPU and broke each other's first load: F140).
 - Several sessions can run gates at once. Nothing shares CPU between them; the lower priority is what keeps the computer
   usable. Do not run a heavy profile (`movement`, `nav`, `world`, `full`) when the brief does not name it.
