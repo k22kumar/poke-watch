@@ -67,3 +67,11 @@ geometry; a hop that turns out to be a frame-pacing problem (F184), not the rig.
 Take the next free F- and D-numbers across `main` and the branches in flight (docs/PROCESS.md).
 
 Set the row to its end state on the branch.
+
+## Record (2026-12-06)
+
+Done on `fix/ce-camera-enclosed`. The measure, the causes, the fixes, the numbers before and after, the frames looked
+at and the choices decided without asking (D10) are in docs/RENDER3D.md "Enclosed places (task CE)". Pinned by
+`tests/rig3d-enclosed.test.ts`. Left: ROADMAP F263 (the hops left, mostly Extra Large bodies flicking and dashing; the
+brief's "can wait" question), F264 (the probe's cost), F265 (fading with the view turning). F133 and F188 are fixed.
+

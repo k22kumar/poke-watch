@@ -252,6 +252,9 @@ the aim and the HUD read it unchanged.
   (`RIG3D.outStep`, `outSteps`; F130, fixed 2026-11-28). Coming all the way in, the lens ends at the eye: it never
   shows more than the sight origin. *(Task CT, 2026-12-02: the shoulder and the arm are chosen together, the shoulder's
   hand needs only what the eye reaches, and the arm's clear point is searched along all of it: "Tight places" below.)*
+  *(Task CE, 2026-12-06: the shoulder and the arm move together as one point; a point is good when its near plane is
+  clear and the eye sees it; the lens hops only where its point is not good, to the nearest good point; it looks ahead
+  along the view's turn and the body's move: "Enclosed places" below.)*
 - **The clip test** is what the clearance protects: the slice of the view between the lens and its near plane, five
   rays from the lens to the near plane's centre and corners (a 16:9 frame with margin). The near plane is
   `FRAMING.lensClear` (0.30 m), down to half the eye's height for a low eye, never under 0.10 m (`RIG3D.nearFrac`,
@@ -333,6 +336,151 @@ crossing its line; a giant's 2.38 m shoulder entering the 2.00 m flight), up to 
 eyes over water (ROADMAP F188, F189). Where there is truly no room behind, the camera keeps CL's fallback: it comes in
 toward the eye and the body fades (the owner, 2026-12-02: "Keep the current fallback behavior so I can evaluate the
 remaining genuine camera obstruction cases").
+
+### Enclosed places (task CE)
+
+The owner walked the shape test ground on 2026-12-04 (walk 2): "When moving through enclosed spaces, the camera
+occasionally appears to jerk or move abruptly. I cannot identify the exact conditions that trigger this behaviour.
+Investigate these camera movements. The camera should remain smooth and stable when navigating confined spaces."
+(docs/tasks/CE.md.)
+
+**The measure.** `npx tsx scripts/camtight.ts --enclosed [case,…] [--species …] [--trace] [--json file] [--set k=v,…]`
+rides the game's rig on ten enclosed places (`scripts/lib/tightcases.ts enclosedCases`: the test ground's tunnel,
+under the root arch, under the root bridge, the crest, the overhang and the stair between walls; the range's terrace
+stairs up and down, and rock-1 from the side and along its edge). Each is walked five ways (`CE_VARIANTS`): along the
+walk; with the view swept left and right (±1.2 rad over 2.5 s) and up and down; with fast flicks (2 rad in 8 frames);
+with dashes; with jumps. The view is turned between frames as the page turns it (`Rig3D.look`). Six bodies
+(`CE_SPECIES`): Tynamo, Charmander, Croconaw, Tauros, Hariyama, and Wailord as a giant. 300 runs. Per frame it records
+the lens's move against the same rig with nothing in the way, in the view's own frame (`rel`): the body's own move, the
+view's turn and the stair smoothing are not counted, so what is left is what the world made the camera do. A move over
+`JERK` (0.5 m in one frame, CT's threshold) is abrupt. It also records the frames with a solid that stops the lens
+between the origin and the lens (props excepted), the fade, and the rig's own account of each frame (`Rig3D.moves`,
+`RIG_MOVE`: glide, hop, out, ahead, held, look, stepCut, originDown).
+
+**Causes**, found headless, confirmed or ruled out by the trace:
+
+1. **The shoulder hopped where a wall's face began beside the body** (F188's cause, CE's commonest walking jerk). The
+   shoulder's hand had to stay within the eye's reach along the shoulder. Where a wall's end crossed the shoulder's
+   line (the tunnel's mouth, the foot and the top of stairs between walls, a rock's corner), the reach dropped at once
+   and the shoulder hopped in by up to its width: Croconaw 0.69 m at the tunnel's mouth (SH3's recorded move), Hariyama
+   1.28 m on the test ground's stair, 1.43 m up the range's flight.
+2. **A shoulder on its way in "took the jump"** (task CT's rule): whenever its arm was shorter than the wanted
+   shoulder's, the shoulder snapped to the wanted place, up to its width, together with the arm's change. Turning the
+   view sets it off almost every time.
+3. **The lens glided along behind a solid.** Coming in, the lens tested only its own point's clearance. Where a corner
+   cut the arm between the hand and the lens (turning into a wall, dashing past a rock), the lens's own point stayed
+   clear on the far side, so it glided in at 15 m/s with the solid between it and the eye: 329 frames over the 300
+   runs, 216 of them dashing. It snapped when its point finally met the solid.
+4. **The wanted lens itself could be hidden from the eye.** The hand was in reach and the arm was free from it, but
+   the straight line from the eye to the lens cut a wall's end (the foot of the range's flight, Hariyama: 27 frames).
+   The stair smoothing could also move the eye and the lens down together until a wall's top hid the lens.
+5. **Turning and moving cut the arm faster than the glide follows.** The free arm is not continuous in the view's
+   yaw or the body's position: a corner crossing a 4–5 m arm takes metres off it in one frame. At 15 m/s the lens
+   follows 0.25 m a frame; the rest was a hop. Going down stairs a level arm passes over the terrace and then meets the
+   top step. A giant's wanted lens can flip from the full shoulder with a short arm to no shoulder with the full arm
+   (3.2 m apart); the old search went straight across, through the wall that cut the arm (4.3 m in a frame).
+6. **Ruled out:** frame pacing (every move above is in the rig's own composed lens, frame by frame, in Node); the
+   origin's pull-down under a ceiling (no abrupt frame carries `originDown` alone); the tunnel's pull-in at its mouth
+   as a separate cause (it is cause 1).
+
+**Fixes** (`src/render/rig3d.ts`, `src/render/rigworld.ts`; every number in `RIG3D`):
+
+- **One point** (`LensShare`, causes 1 and 2): the shoulder share and the arm share move together, as one point of
+  lens. Coming in, the point travels straight toward its target at most `RIG3D.in` (15 m/s, unchanged). It hops only
+  where that point is not good, to the nearest good point. A point is good when its near plane is clear (as before) and
+  the eye sees it (`RigProbe.sees`, new: no solid but props between the origin and the lens). So the hand may pass a
+  wall's end while the eye still sees the lens (F188's proposal: judge the lens, not its hand). Going out is unchanged:
+  each share eases out after `hold` over `out`, and F130's walk on out past a corner stays.
+- **Never behind a solid** (causes 3 and 4): hidden points are not good, so the lens hops in front of a solid that
+  cuts its arm instead of gliding behind it. The wanted lens is cut back to the last point the eye sees (`seeSteps`
+  halvings). The stair offset is cut where it would hide the lens.
+- **The nearest good point** (cause 5): a hop searches both on the way to the wanted lens and straight in toward the
+  eye (CL's fallback direction), and takes the nearer good point. The inward one counts only where it leaves the lens no
+  nearer the body than the wanted lens, or than `fadeFrom` if that is nearer, so it never adds a first-person moment.
+  A lens whose own resting point went bad (the view turned or the body moved) searches both ways; a lens that eased
+  out into a corner walks on out (F130).
+- **The look ahead** (cause 5): the rig measures the view's turn rate and the feet's speed (smoothed over
+  `aheadSmooth` 0.05 s; the up-and-down speed in the air too, `aheadAir` 1). It finds the lens wanted where they will
+  have taken the arm in `ahead` (0.08 s), with the turn capped at `aheadTurn` (0.3 rad). It comes in toward the lesser
+  of the two at its capped speed, so a corner is met by a lens already on its way in. The predicted eye must stand where
+  a lens could: in the eye's reach along the move, clear, and seen (else it is cut back by halving, else not used). A
+  look-ahead step that would leave the lens blocked holds it in place. The target is never nearer the body than the
+  wanted lens or `fadeFrom`.
+
+**Measured** (this machine, 2026-12-06; the base commit 47b437a against the fix). The per-case report, every run's
+line before and after, is `docs/camaudit/2026-12-06-ce-before.txt` and `docs/camaudit/2026-12-06-ce-after.txt`. The
+before file is the base rig's: it was made on this branch before any change to the rig's behaviour, with only the
+diagnostic flags of that time added (they name the old rig's moves: sideHop, sideSnap, backHop, backOut, sideGlide,
+backGlide). To make it again: extract 47b437a with `git archive`, copy this branch's `scripts/lib/tightcases.ts` and
+`scripts/camtight.ts` into it, replace their `RIG_MOVE` import with an empty stub, link `node_modules`, and run
+`npx tsx scripts/camtight.ts --enclosed`.
+
+| `camtight --enclosed` (300 runs) | Before | After |
+|---|---|---|
+| Runs with a move over 0.5 m against the unblocked camera | 126 | 67 |
+| Frames with such a move | 304 | 140 |
+| The largest move in one frame | 3.93 m (Wailord up the range's flight) | 3.30 m (Wailord dashing on the crest) |
+| Frames with the lens behind a solid (props excepted; with props, the same) | 329 | 0 |
+| Frames with the body faded over half | 857 | 876 |
+
+| By way of walking: runs with a move over 0.5 m; frames; the largest; frames behind a solid; frames faded over half | Before | After |
+|---|---|---|
+| walk | 15; 23; 3.93 m; 0; 0 | 3; 3; 1.55 m; 0; 0 |
+| turn | 24; 44; 2.86 m; 26; 52 | 9; 9; 2.25 m; 0; 165 |
+| flick | 28; 94; 2.35 m; 73; 54 | 23; 71; 3.00 m; 0; 78 |
+| dash | 37; 94; 2.38 m; 216; 662 | 23; 41; 3.30 m; 0; 515 |
+| jump | 22; 49; 3.13 m; 14; 89 | 9; 16; 2.92 m; 0; 118 |
+
+| Other measures | Before | After |
+|---|---|---|
+| CT's cases with rock-1's sweep (`camtight --sweep`, 148 runs): runs with a move over 0.5 m; the largest; faded, behind, under | 44; 1.75 m; 0, 0, 0 | 8; 1.37 m; 0, 0, 0 |
+| Rock-1 from 8 headings × 3 jump times, Charmander, Tynamo, Tauros (72 runs; F188) | 27 runs over 0.5 m; 1.19 m | 0; 0.33 m |
+| SH3's walks (`scripts/shapecam.ts`): the largest move; frames over 0.5 m | 0.69 m (Croconaw, the tunnel's mouth); 1 | 0.27 m; 0 |
+| The wall exercise (`scripts/camlab.ts`, F133), Hariyama: the largest shift; hops (tiles / Rapier) | 2.38 m; 3 / 2.38 m; 3 | 1.09 m; 1 / 0.70 m; 0 |
+| The wall exercise, Wailord (tiles / Rapier) | 3.19 m; 4 / 3.19 m; 4 | 1.32 m; 1 / 1.30 m; 1 |
+| All sixteen replay tracks (`scripts/rigstats.ts --gate`): hops; fading while moving; the lens within its clearance | 122; 1.8 %; 0 | 63; 2.7 %; 0 |
+| Fading while moving, per replay track that changed by over 0.5 points: gorge-hold (Tauros, the adapter's River Gorge on tile physics); gorge-hold-navmesh; grotto-totodile (the adapter's Shoal Grotto) | 1.5 %; 0.0 %; 25.9 % | 7.9 %; 3.0 %; 27.4 % |
+| Fading while moving on the 3D stack's own Hold track, gorge-hold-3d | 1.3 % | 1.5 % |
+| The probe's cost in Node on Rapier and on both flags (replay tracks, µs a frame; rays a frame) | 12–53; 15–48 | 28–92; 33–86 |
+
+`tests/rig3d-enclosed.test.ts` pins it: twelve runs that each broke an invariant before (a move over 0.5 m against the
+unblocked camera, or a frame behind a solid) hold them now, the walking ones with the body never faded over half, and a
+synthetic probe shows a lens its eye cannot see hopping in front of the wall instead of gliding behind it. Every test
+of it fails on the base commit. CT's tests (`tests/rig3d-tight.test.ts`) and the rig's (`tests/rig3d.test.ts`, the
+15 m/s glide and F130's walk among them) pass unchanged.
+
+**Frames looked at** (`node tools/range3d.mjs <build>/index.html <out> pose`, headless, WebGPU, both builds): the
+tunnel's mouth (Croconaw), inside the tunnel facing its side wall (Croconaw), the test ground's stair (Hariyama), the
+range's flight up (Hariyama) and down (Tauros), and round rock-1 (Croconaw), at the tick of each case's worst move
+before. A pose composes the lens from rest, and at rest the two rigs choose the same lens, so the frames match: the
+fix is in the motion between frames, which the measure above shows. No frame shows the inside of a solid.
+
+**Decided without asking** (D10; the first two reversible in code, the last two by a number in `RIG3D`; each covered by
+the tests above and measured here):
+
+- The lens as one point instead of two shares. Alternatives: keep the two shares and only add the visibility test
+  (measured: cause 1 stays); a lens that slides along the geometry (the owner's "sliding along obstructing geometry",
+  to explore later, CT row: not this task). Acceptance: the pinned walking and turning runs move under 0.5 m a frame;
+  met.
+- Visibility from the eye as part of "good" (`RigProbe.sees`; absent in a synthetic probe, so the rig tests that model
+  no line of sight keep their meaning). Acceptance: 0 frames behind a solid over 300 runs; met.
+- The look ahead at 0.08 s, turn cap 0.3 rad, in the air too. Compared over the 300 runs on the final code (runs with a
+  jerk; frames; the largest; faded): off 86; 198; 3.79 m; 815. 0.08 s and 0.3 rad 67; 140; 3.30 m; 876 (chosen).
+  0.12 s and 0.3 rad 68; 141; 3.29 m; 908. 0.15 s and 0.4 rad 59; 132; 4.13 m; 935. 0.3 s and 0.8 rad 59; 117;
+  3.30 m; 1463. 0.12 s without the air term 68; 145; 3.79 m (Wailord falling off the bridge); 888. The longer it looks,
+  the earlier the lens comes in, so the body fades more.
+- `RIG3D.in` kept at 15 m/s. Compared (look ahead 0.12 s): 22 m/s gives 56 runs with a jerk, 133 frames, 976 faded;
+  at 30 m/s every glide frame is itself a 0.5 m move (124 runs, 502 frames). How fast a forced move may be is the owner's question (the brief's "can
+  wait").
+
+**What is left.** 67 runs still move the lens more than 0.5 m in a frame. Most are the Extra Large bodies (Hariyama,
+Wailord, Tauros at the edge) with 4–5 m arms, and fast flicks and dashes. A flick at 15 rad/s sweeps a 2 m arm sideways
+at 30 m/s, faster than the lens may move. Where the arm is cut faster than the lens may follow and the eye would not
+see it there, the lens takes the nearest good point at once: a smaller hop than before, but a hop (ROADMAP F263).
+Fading rose with the view turning (52 to 165 frames), where lenses that used to hide behind a wall now stand in front
+of it. Two replay tracks on the frozen test ground (D8) are over CL-Q9's per-map line of 5.5 % fading while moving:
+gorge-hold on tile physics now (1.5 % to 7.9 %), and grotto-totodile further than before (25.9 % to 27.4 %); the 3D
+stack's gorge-hold-3d stays at 1.5 % (F265), and the probe costs about twice what it did (F264).
 
 ## Camera lab (task CR)
 
