@@ -60,7 +60,7 @@ export const RIG3D = {
    *  coming in (at `in` m/s) where the arm will be cut there, so a turn into a wall or a run past a corner brings it in
    *  smoothly instead of by a hop. 0 turns the look ahead off. The turn and the move are each measured over the last
    *  frames, smoothed with the time constant `aheadSmooth` (s) */
-  ahead: 0.12, aheadSmooth: 0.05,
+  ahead: 0.08, aheadSmooth: 0.05,
   /** the most the look ahead turns the arm (rad): a flick's whole turn, looked ahead at once, would aim the arm into
    *  whatever stands far round and bring the lens in for a turn that ends before it (task CE) */
   aheadTurn: 0.3,

@@ -96,7 +96,7 @@ G1b (render side) and "G2" reads G2a (headless) or G2b, by the scopes in the tab
 | SH2 | Shape system: the test ground, one level (walk 1) | ready to play (2026-12-03); walked once: refine (SH2-R); walked again after SH2-R (2026-12-03): the ring fixed | D32. `feat/sh2-shape-ground`. Brief: docs/tasks/SH2.md. Behind the shape switch `rules.world.shapes` (off; `?mesh=shapeground&shapes=1`). The contract: `MODEL_VERSION` 4 (hulls, closed meshes, turned boxes, each collider's object, the objects); the goldens `range` and `range-slice` moved once at the bump, `shapeground` recorded. Shape objects through `build`, `emit` (the step band and the clearance over parts), physics (turned cuboids, hulls, closed meshes; F202), navigation (the inside rule, F166), the lens (F165) and the renderer (the part builder, today's plain look); the test ground's west half (the boulder, the turned cover boulder, the overhang, two terraces with a slope and a worn stair, two ledges, the 3.6 m drop into a hollow) with its targets. PC reviewed first: no fault. Fixed on the way: Rapier's turned boxes turned against the model (the spike's quaternion), the enemies' ground-ray reuse over parts. Every replay as recorded. Record: docs/SHAPES.md 3.9 and 9.4. Tests `tests/shapeworld.test.ts`, `tests/shapeground.test.ts`; reports `scripts/shapebench.ts`, `scripts/shapejudges.ts`, `scripts/shapefit.ts`; the watch gate `stuckwatch-shapes`. F210–F214. **Walk 1 (the owner, 2026-12-03):** "I think plays ok"; "sometimes during overhand if i go under it the ring thing on the ground some reason goes on to the ceiling of the over hang"; the camera there "just the ring thing"; moving over the shapes "Only the ring". Verdict: a small fix task first (SH2-R), then walk again; the shape switch stays off ("Keep it off for now") until the owner signs off the shape yard. |
 | SH2-R | Shape system: the ring stays on its ground under overhangs (after walk 1) | done (2026-12-03); the owner walked the test ground again the same day: "I think looks good to me thanks fixed" | `/design` 2026-12-03, from the owner's walk 1 of SH2. Brief: docs/tasks/SH2-R.md. `fix/sh2-r-ring-ground`. Cause confirmed: a mesh world has no deck table, so the marks read the ground from the sky down (under the overhang the ring lay on the slab's top, 2.40 m up; in the 3D range's camera room on the roof, 4.30 m up). Now every mark under a body reads the ground down from that body's feet on every map: the own marker, its pip, coat and guard ring, an enemy's tag, and the blob shadows of the player, the enemies and the bodies (`src/render/signalfill.ts`, `src/render/renderer.ts`). The tile World reads the reference only where it has decks: the tile maps pack what they packed before. Render only: every replay and map fingerprint as recorded. Tests `tests/signalground.test.ts`; record docs/RENDER3D.md "Where a ground mark lies"; frames docs/looksheet/2026-12-03-sh2r/ (the pose tool's new `--ref`). F230. |
 | SH3 | Shape system: over and under (walk 2) | done (2026-12-04; walked: "Yes, the rest is fine", with three bugs to fix before SH4: CE, JL, SF) | D32. `feat/sh3-over-under`. Brief: docs/tasks/SH3.md (the owner's answer of 2026-12-03 there: F204's fix, "Keep the fix"). Behind the shape switch (`?mesh=shapeground&shapes=1`). The test ground's east half: the root arch (3.70 m clear, its crest at 4.30 m from the arch terrace), the tunnel (1.4 m wide, 1.45 m clear: Tiny to Medium), the root bridge 2.0 m over the lower path between two terraces, a dummy on it and one under it. Formed spaces stacked by interval in the IR with the minimum solid measured point by point; `layerOf` keeps feet under the bridge off it (F204, F234); a target's reference height; an authored map's requirements stamp beside its golden (the owner's answer 2026-12-04: "Keep the spot record"). Every replay as recorded; the range's fingerprints hold; the test ground's golden moved once (its new half). Record: docs/SHAPES.md 3.10 and 9.5. Follow-ups F234–F239. |
-| CE | The camera in enclosed spaces: no jerks | queued, foundation; render lane; before SH4 (owner, 2026-12-04) | `/design` 2026-12-04, from the owner's walk 2. Brief: docs/tasks/CE.md. The lens jumps abruptly at times in enclosed spaces (the tunnel, under the arch and the bridge); measure every abrupt move on scripted walks, find each cause, make the camera smooth and stable. Takes F133, F188. |
+| CE | The camera in enclosed spaces: no jerks | done | `fix/ce-camera-enclosed` (2026-12-06). Record: docs/RENDER3D.md "Enclosed places (task CE)": five rig causes (the shoulder hopped where a wall's face began beside the body; a shoulder on its way in took the jump; the lens glided along behind a solid that cut its arm; the wanted lens and the stair offset could be hidden from the eye; turning and moving cut the arm faster than the glide follows), fixed in `src/render/rig3d.ts` and `rigworld.ts` (the lens as one point, good when clear and seen from the eye, the nearest good point, a look ahead of 0.08 s), pinned by `tests/rig3d-enclosed.test.ts`; 300 runs (ten enclosed places, five ways of moving, six bodies): runs with a move over 0.5 m in a frame against the unblocked camera 126 → 67, frames behind a solid 329 → 0. F133 and F188 fixed. Left: F263–F265. Needs play: the owner walks the test ground again. Was: queued, foundation; render lane; before SH4 (owner, 2026-12-04). `/design` 2026-12-04, from the owner's walk 2. Brief: docs/tasks/CE.md. The lens jumps abruptly at times in enclosed spaces (the tunnel, under the arch and the bridge); measure every abrupt move on scripted walks, find each cause, make the camera smooth and stable. Takes F133, F188. |
 | JL | Jumps and landings match what is seen | queued, foundation; sim lane; before SH4 (owner, 2026-12-04) | `/design` 2026-12-04, from the owner's walk 2; D45. Brief: docs/tasks/JL.md. A jump near a tall wall lands on top though the feet never visibly cleared it (D30's ledge catch, `rise` 0.6 m). Measure, then correct by the owner's principles: no lift onto a top the trajectory cannot reasonably clear, a small catch tolerance set by play and frame checks, the same rule on every surface, every size. No climbing or mantling. |
 | SF | Joins between shapes flicker when the camera turns | queued, foundation; render lane; before SH4 (owner, 2026-12-04) | `/design` 2026-12-04, from the owner's walk 2. Brief: docs/tasks/SF.md. Where the root bridge meets the terraces, the surfaces flicker and change colour while the camera moves: the deck's top and the terraces' tops are coplanar and overlap (drawn twice at one depth, in two roles). A general fix for overlapping and coplanar parts, since every composed formation meets it. |
 | SH4 | Shape system: objects that change (walk 3) | queued, foundation; after SH3, CE, JL and SF (owner, 2026-12-04: "Fix first") | D32 item 2. Brief: docs/tasks/SH4.md (refined by SH0, 2026-12-03). A few test objects moved, turned, reshaped and removed at run time, with collision, navigation, sight and the drawing in step, deterministic. Ends ready to play: walk 3. After it, part 8's regions (water as a reusable volume, D31 item 6), screens (tall grass hides, D31 item 4, an experiment) and the map checker's fit, cover and access reports get their briefs from `/design`. |
@@ -1111,7 +1111,10 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   the lab's alike). Past it every primary shot lands (320 of 320, four cameras, both launch modes,
   `tests/riglab-aim.test.ts`), but for a band of 0.1 to 0.3 m where the target is beside the muzzle and a fired shot
   misses.
-- **F133. Beside a wall a big body's camera jumps by metres in one tick** [CR step 6; owner, with pull-in]: the rig
+- **F133. Beside a wall a big body's camera jumps by metres in one tick** — **fixed** (CE, 2026-12-06): the lens moves
+  as one point and takes the nearest good point (docs/RENDER3D.md "Enclosed places"). In the wall exercise Hariyama's
+  largest shift is 1.09 m with 1 hop on tiles and 0.70 m with none on Rapier (2.38 m and 3 before, both), Wailord's
+  1.32 m and 1.30 m with 1 hop each (3.19 m and 4). As first written: [CR step 6; owner, with pull-in]: the rig
   hops the lens where its own point is blocked. In the lab's 14.5 s wall exercise (`npx tsx scripts/camlab.ts`) the
   game's rig and camera B move Hariyama's lens 7.2 m in one tick (5 jumps over 1 m) and Wailord's 6.7 m (3); bodies up
   to Charmander's size never over 0.41 m. The closer cameras jump less far (4.7 and 3.1 m), about as often. Same on
@@ -1165,6 +1168,27 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   `VISIBILITY.camera.samples` reach ±1.5 radius; a sprite much wider or narrower than its body radius could show its
   marks a sliver early or late at a cover's edge (measured on Snorlax only: shown from 1.4 % of the body drawn, hidden
   when none draws).
+
+### Found in CE (2026-12-06)
+
+- **F263. The camera still hops in enclosed places for the biggest bodies and the fastest moves** [the camera's owner;
+  the owner's answer to CE's question]: after CE, 67 of `camtight --enclosed`'s 300 runs move the lens over 0.5 m in a
+  frame against the unblocked camera (126 before), mostly Extra Large bodies (Wailord 19 runs, Hariyama 16, Tauros 13;
+  Tynamo 3) and fast flicks (23 runs) and dashes (23 runs); the largest 3.30 m (Wailord dashing on the crest). Where
+  a turn or a move cuts the arm faster than the lens may move (`RIG3D.in`, 15 m/s) and the eye would not see the lens
+  there, it takes the nearest good point at once. Options: a faster but still continuous move where a corner forces it
+  (22 m/s measured: 56 runs, more fading), a short fade of the player's own Pokémon, or a lens that slides along the
+  geometry (the owner's later strategies, CT row). The brief's "can wait" question; docs/RENDER3D.md "Enclosed places".
+- **F264. The camera's probe costs about twice what it did** [render; with any frame-budget task]: on the replay tracks
+  in Node on Rapier and on both flags, 28–92 µs a frame (12–53 before CE), 33–86 rays (15–48): the line-of-sight ray for
+  every point tried and the look ahead's second shoulder search. About 2 % of the frame's 4.0 ms p95 budget at worst;
+  not measured in the browser. A cheaper look ahead would skip its search when neither the turn nor the move changed
+  much since the last frame.
+- **F265. Fading while the view turns rose in enclosed places** [the camera's owner; needs play]: with the view swept,
+  frames with the player's own Pokémon faded over half went from 52 to 165 of `camtight --enclosed`'s turning runs
+  (876 against 857 over all 300 runs); on the replay tracks fading while moving went from 1.8 % to 2.7 % (CL-Q9's line
+  is 5.5 %). Lenses that used to stand behind a wall now stand in front of it, nearer the body, and after a pull-in the
+  lens holds 0.25 s and eases out over 0.45 s as before (CL-Q9's starting values). The owner's walk judges it.
 
 ### Found in EA2e (2026-12-04)
 
@@ -1798,7 +1822,10 @@ step 0.1 says.
 
 ### Found in CT (2026-12-02)
 
-- **F188. The camera's shoulder still hops at a rock's corner** [the camera's owner; with the owner's collision
+- **F188. The camera's shoulder still hops at a rock's corner** — **fixed** (CE, 2026-12-06): the lens is judged by
+  what the eye sees, as proposed below, and moves as one point (docs/RENDER3D.md "Enclosed places"). Rock-1's 72
+  approaches: no run moves the lens over 0.5 m in a frame (27 runs before CE), 0.33 m at most (1.19 m). As first
+  written: [the camera's owner; with the owner's collision
   strategies, CT row]: after CT the shoulder's hand needs only what the eye reaches, so a graze no longer moves the
   lens; but where a corner crosses the shoulder's line (the eye cannot reach the hand), the shoulder comes in by a hop,
   up to its width: on rock-1's 72 approaches (Charmander, Tynamo, Tauros) 33 runs move the lens over 0.5 m in a frame,

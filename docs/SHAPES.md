@@ -901,7 +901,8 @@ for Tiny to Medium (25 %: 2 of 8 headings), and under the bridge 25 % for Medium
 the camera pulls in on most turns there, as G0b's 2.6 m tunnel did. Walking in and out (Tynamo, Charmander, Croconaw, Tauros, Hariyama; the rig at the page's frame): the lens
 never behind or inside a solid (0 frames), the player's own Pokémon never faded over half (0 frames), the lens never
 under 0.5 m from the eye (least 1.21 m, Tynamo in the tunnel); one frame of a lens move over 0.5 m (0.69 m, Croconaw at
-the tunnel's mouth: the pull-in in one step). Frames looked at (`node tools/range3d.mjs <build>/index.html <out> pose
+the tunnel's mouth: the pull-in in one step; *task CE, 2026-12-06: the shoulder hopping where the tunnel wall's face
+began beside the body, now 0.27 m at most, docs/RENDER3D.md "Enclosed places"*). Frames looked at (`node tools/range3d.mjs <build>/index.html <out> pose
 --map shapeground ...`, headless, WebGPU): the arch from the south-west, under it with Tauros, its crest with
 Charmander, the tunnel's mouth and inside it, the bridge from the south (both dummies, one on it and one under it), under
 it, its top with Tauros, and an overview with Feraligatr. Every feature drew in today's plain look, with no console
