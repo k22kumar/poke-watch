@@ -191,8 +191,17 @@ always at the feet, standing too) was tried: it floats a standing Tauros' back l
 - *The reach is the clip's in its direction row*, not each frame's: per frame, Tauros' jump frames differ by up to
   0.24 m, which bobbed the card in the air. Alternative: the outline's (the most of every clip and row: lifts a frame
   that reaches less above the feet). Test: `tests/airfeet.test.ts` (belowAnchor).
-- *Enemies use the same rule*, asking the support only when they fall, hover or still ease ("consistent visual
-  alignment for all players"). Alternative: the player only (the variant the owner saw).
+- *Enemies use the same rule* ("consistent visual alignment for all players"), asking the support only when they fall
+  or rise, hover, or still ease (`enemyLift`). Criterion: a hovering enemy's lowest drawn row is at its hover height; a
+  falling one's at its feet once they are its reach over the ground; a walker on the ground keeps today's card and asks
+  no support; a reused slot carries no lift over. Alternative: the player only (the variant the owner saw). Test:
+  `tests/airfeet.test.ts` "enemyLift". Visible beyond jumps: flying wild Pokémon whose art reaches below its anchor sit
+  higher by that reach.
+- *The lift counts the card's vertical stretch and lean* (`drawnRise`, the card shader's factor), so the lowest row is on
+  the feet at every camera angle (the owner: "camera angles"). Without it the row sat the reach × (stretch × lean − 1)
+  below the feet: a few centimetres at the chase camera's usual pitch, up to about 0.35 m for Feraligatr looking steeply
+  down (the review's measure). Test: `tests/airfeet.test.ts` "drawnRise" (0° to 85°, with and without the lean, through
+  render/framing.ts cardPoint, within 1e-9 m).
 - *The tile game keeps its cards* (D8: frozen; the renderer's flag is set only with the 3D rig).
 - *A no-collision move into the world is bisected along itself* (12 halvings, the next tick goes on from there).
   Alternatives: Rapier's own answer (the same as the move when it reports nothing), a cast to the contact (a second

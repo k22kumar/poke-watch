@@ -34,7 +34,7 @@ import type { ThreeCamera, ThreeFrame, ThreeSheet } from './threehost';
 import { chaseFrameFor, chaseSubject } from './chaseinput';
 import { Rig3D } from './rig3d';
 import { lawFor } from '../rules/framing';
-import { AirLifts, airLift, belowAnchor } from './airfeet';
+import { AirLifts, airLift, belowAnchor, drawnRise, enemyLift } from './airfeet';
 import { Visibility, type CameraGate, type InfoGate } from './gate';
 import { VISIBILITY, type BodyPolicy } from '../rules/visibility';
 import { SignalList, damageText, faintShare, fillSignals, hitFeedbackShown, latchShare, markShown, reactionShown, type SignalTransient } from './signalfill';
@@ -1018,6 +1018,7 @@ export class Renderer {
       const o = set.batch.push();
       set.batch.data.set([x, y, z, scale, f.w, f.h, f.ax, f.ay, f.x / set.tw, f.y / set.th, (f.x + f.w) / set.tw, (f.y + f.h) / set.th, flash, dissolve, dx, bias, tint[0], tint[1], tint[2], dy], o);
     };
+    const leanFrom = this.lean().from;
     for (let i = 0; i < E.hi; i++) {
       if (!E.alive[i] || this.debugHide.actors) continue;
       const x = E.px[i] + (E.x[i] - E.px[i]) * alpha, z = E.pz[i] + (E.z[i] - E.pz[i]) * alpha, y = E.py[i] + (E.y[i] - E.py[i]) * alpha;
@@ -1052,11 +1053,10 @@ export class Renderer {
       const inGrass = E.hover[i] === 0 && ctx.world.inTallGrass(x, z);
       // task JL: the same card rule as the player's (render/airfeet.ts); a walker on the ground (no fall speed, no hover,
       // no lift left to ease) asks no support
-      let lift = 0;
-      if (this.airFeet && (E.vy[i] !== 0 || E.hover[i] > 0 || this.airLifts.last(i) > 0)) {
+      const lift = !this.airFeet ? 0 : enemyLift(this.airLifts, i, E.vy[i], E.hover[i], E.spawnT[i] < 0.05, y, () => ctx.world.supportAt(x, y, z), () => {
         const clip = set.art.clips[state], dir = dirIndex(E.facing[i] - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
-        lift = this.airLifts.step(i, E.spawnT[i] < 0.05, y, ctx.world.supportAt(x, y, z), belowAnchor(set.art.silhouette, state, row, E.size[i] * (sp.scale ?? 1) * set.size.scale), dt);
-      } else if (this.airFeet) this.airLifts.step(i, true, y, y, 0, dt);
+        return belowAnchor(set.art.silhouette, state, row, E.size[i] * (sp.scale ?? 1) * set.size.scale) * drawnRise(x - this.eye[0], y - this.eye[1], z - this.eye[2], leanFrom);
+      }, dt);
       push(sp.id, x, y, z, E.size[i] * (sp.scale ?? 1), E.facing[i], state, t, flash, seen < 1 ? spawnFade : spawnFade * 0.9, tint, inGrass ? -0.12 : 0, lift);
     }
     // fainting enemies: faint clip, then dissolve
@@ -1114,7 +1114,8 @@ export class Renderer {
     // reach below its anchor, at most the feet's height over the support under them
     if (this.airFeet && ps) {
       const clip = ps.art.clips[state], dir = dirIndex(P.facing - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
-      this.airLift = airLift(this.airLift, this.airFeetY, py, ctx.world.supportAt(px, py, pz), belowAnchor(ps.art.silhouette, state, row, ps.size.scale), dt);
+      const rise = drawnRise(px - this.eye[0], sy - this.eye[1], pz - this.eye[2], this.lean().from);
+      this.airLift = airLift(this.airLift, this.airFeetY, py, ctx.world.supportAt(px, py, pz), belowAnchor(ps.art.silhouette, state, row, ps.size.scale) * rise, dt);
       this.airFeetY = py;
     } else { this.airLift = 0; this.airFeetY = NaN; }
     // the keep-out around the crosshair (CHASE_CONFIG.reticle): the framing keeps the sprite out of it; where it cannot

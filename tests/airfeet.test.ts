@@ -4,7 +4,8 @@
 // Probes of the rule over a jump's own frames; the rate is FRAMING.airFeet's, not pinned here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AirLifts, airLift, belowAnchor } from '../src/render/airfeet';
+import { AirLifts, airLift, belowAnchor, drawnRise, enemyLift } from '../src/render/airfeet';
+import { cardPoint, LEAN_FROM } from '../src/render/framing';
 import { FRAMING } from '../src/rules/framing';
 import { TEXELS_PER_METRE, type Silhouette } from '../src/assets/art';
 import { defaultRules } from '../src/rules/defaults';
@@ -68,4 +69,27 @@ test('AirLifts: a slot keeps its own lift; a slot born again starts over', () =>
   assert.ok(L.step(3, false, 2, 1.95, 0.3, DT) < 0.3, 'eases from its own last lift');
   assert.equal(L.step(3, true, 0, 0, 0.3, DT), 0, 'born again: starts from its own height');
   assert.equal(L.last(70), 0, 'a slot never drawn has no lift');
+});
+
+test('drawnRise: with the lift at the reach times it, the lowest drawn row is on the feet at every camera elevation (the card shader\'s CPU twin, render/framing.ts cardPoint)', () => {
+  const a = [3, 1.75, -2], reach = 0.59;
+  for (const deg of [0, 5, 11, 25, 40, 55, 70, 85]) for (const dist of [1.5, 4, 9]) for (const lean of [true, false]) {
+    const el = (deg * Math.PI) / 180, eye = [a[0] - dist * Math.cos(el) * 0.6, a[1] + dist * Math.sin(el), a[2] - dist * Math.cos(el) * 0.8];
+    const lift = reach * drawnRise(a[0] - eye[0], a[1] - eye[1], a[2] - eye[2], lean ? LEAN_FROM : 0);
+    const low = cardPoint({ eye, yaw: 0.3, viewPitch: el }, a, 0, -reach, lift, lean);
+    assert.ok(Math.abs(low[1] - a[1]) < 1e-9, `${deg}° from ${dist} m, lean ${lean}: the lowest row ${(low[1] - a[1]).toFixed(4)} m from the feet`);
+  }
+  assert.ok(drawnRise(0, -3, 0.1, LEAN_FROM) < drawnRise(0, -3, 0.1, 0), 'looking steeply down, the lean shortens the drawn rows');
+});
+
+test('enemyLift: a hovering or falling enemy gets the lift, a walker on the ground none (its support not even asked), a reused slot starts over', () => {
+  const L = new AirLifts(), dt = DT;
+  let asked = 0;
+  const support = (g: number) => () => { asked++; return g; };
+  assert.equal(enemyLift(L, 0, 0, 1.2, true, 1.2, support(0), () => 0.3, dt), 0.3, 'hovering 1.2 m over the ground: the lowest row at its hover height');
+  assert.equal(enemyLift(L, 1, -4, 0, true, 0.1, support(0), () => 0.3, dt), 0.1, 'falling, 0.1 m over the ground: lifted by its height over it');
+  asked = 0;
+  assert.equal(enemyLift(L, 2, 0, 0, false, 0, support(0), () => 0.3, dt), 0, 'a walker on the ground: today\'s anchoring');
+  assert.equal(asked, 0, 'a walker on the ground asks no support');
+  assert.equal(enemyLift(L, 0, 0, 0, true, 0, support(0), () => 0.3, dt), 0, 'slot 0 reused by a walker: no lift carried over');
 });

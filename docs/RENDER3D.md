@@ -556,12 +556,14 @@ wall looked lower than the body was.
 
 **The rule (the owner's pick, 2026-12-07, D45: "Use the air-feet variant"; render/airfeet.ts).** Every card on the 3D
 view, the player's and the enemies', rises by its drawn clip's reach below its anchor (the most of any frame of the
-clip in its direction row, so an animation never moves the card), at most its feet's height over the support under
-them (`supportAt`: the mesh world's physics support; a liquid's surface counts, so a swimmer is not lifted), never
+clip in its direction row, so an animation never moves the card) times the card's vertical drawn factor (`drawnRise`:
+the billboard stretch and the lean, as the card shader draws the rows; so the lowest row is on the feet at every camera
+angle), at most its feet's height over the support under them (`supportAt`: the mesh world's physics support; a liquid's surface counts, so a swimmer is not lifted), never
 below 0. The lift moves as fast as the feet do plus `FRAMING.airFeet.rate` (8 m/s), so it follows a take-off, reaches
 0 on the tick the feet touch down on flat ground, and eases only where the support under the feet jumps (an axis
 crossing onto a top). One rule with no airborne state: on the ground it is today's anchoring. A walker on the ground
-(no fall speed, no hover, no lift left to ease) asks no support. Presentation only: the body, its ring and shadow, the
+(no fall speed, no hover, no lift left to ease) asks no support (`enemyLift`). A hovering wild Pokémon's lowest drawn row
+is at its hover height: flyers whose art reaches below its anchor sit higher by that reach than before JL. Presentation only: the body, its ring and shadow, the
 shots and the camera rig stay where they are; the crosshair keep-out counts the lift. The tile game keeps its cards
 (D8). `?airfeet=0` draws today's anchoring for comparison.
 
