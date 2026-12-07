@@ -81,21 +81,23 @@ What CL settled (2026-11-25; answers CL-Q2 to CL-Q13 and their measurements are 
   a full pass: p95 0.70 ms on tiles, 1.09 ms on Rapier (`scripts/eyecost.ts`, every query counted); the proposed rate
   for I2b is in-view enemies only, staggered over 4 frames (a quarter pass p95 0.18 ms on tiles, 0.28 ms on Rapier).
 - **Pull-in and fade.** I2b's. The generator leaves no room beyond the `camera-clearance` spaces and the transit rule;
-  I2b reports the fade rate on G2's map (CL-Q9). *(Built by I2b, 2026-11-27: `src/render/rig3d.ts`, under
-  `?render=three` until X1a. The lens comes in along the arm toward the eye at most 15 m/s, hopping only where it would
+  I2b reports the fade rate on G2's map (CL-Q9). *(Built by I2b, 2026-11-27: `src/render/rig3d.ts`, the game's camera
+  since X1a.) The lens comes in along the arm toward the eye at most 15 m/s, hopping only where it would
   clip its near plane, and goes back out after a hold; props never stop it, they dissolve; the body fades by today's
   thresholds; an enemy the eye does not see fades out over 0.1 s (owner, D16). Numbers: docs/RENDER3D.md "The 3D rig";
-  the fade-rate report on the 3D range moves to X1a, F100.)*
-- **Shots** (behind `rules.aim.viewSight`, off until X1a): spatial shots and beams launch from the eye and are checked
+  the fade-rate report on the 3D range is X1a's, F100: docs/RENDER3D.md "The 3D rig".)*
+- **Shots** (`rules.aim.viewSight`, on in the shipped game since X1a, F51): spatial shots and beams launch from the eye and are checked
   by their own sweep from it to the crosshair's point; a blocked shot fires and is shown blocked (CL-Q10, CL-Q11,
   CL-Q13).
 
-The sections below describe the fixed views (the old renderer), which this direction does not change.
+The sections below describe the fixed views (the old renderer). They retired at the cutover (X1a, D4): Settings no longer
+offers them, a saved one moves to the third-person camera, and `?cam=` picks one only in the frozen tile game (`?tiles=1`)
+until X1b deletes them.
 
 ## The fixed views
 
-These are the fixed views (Classic, Overhead, Wide), kept selectable in Settings → Camera. The default camera is the
-third-person rig: `docs/THIRD_PERSON.md`.
+These are the fixed views (Classic, Overhead, Wide), selectable in Settings → Camera until the cutover (X1a, D4). The
+camera is the third-person rig: `docs/THIRD_PERSON.md`.
 
 Three presets were compared in the same seeded scenes (`tools/camscenes.json`, captured with `tools/cap.mjs`): a stage-1 swarm at 3:50, a jump next to a tree line, the Sudowoodo fight, and a forest-edge run. All presets keep the fixed north-up yaw, 16 px per metre and integer upscaling, so pixels stay stable.
 

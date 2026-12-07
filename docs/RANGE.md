@@ -10,7 +10,7 @@ The match foundation the hero shooter's replay baseline is built on (`docs/hero-
 | `range-swap` (`RANGE_SWAP`) | the range plus the opt-in `swap` Mod | `hero.loadout` 3 |
 | `hold` (`HOLD`) | solo, `holdMod` (opens a Hold on the first tick of a habitat map) | — |
 
-The survivor modes (Classic, Survival, Glass Cannon, Boss Rush) were deleted at pivot step 9; `MODES` is `[RANGE, HOLD]`; the title screen offers `TITLE_MODES`, only `RANGE`, since 2026-11-21 (Hold is reached with `?go=1&mode=hold&map=<habitat recipe>` until T2). `RANGE` also serves tests and gates as "the foundation" on any map; the range *arena* is a separate choice (`rules.worldgen.arena: 'range'`), which the title flow makes for the range modes (`src/main.ts startRun`) unless the URL names a map (`?loc=`, `?world=`).
+The survivor modes (Classic, Survival, Glass Cannon, Boss Rush) were deleted at pivot step 9; `MODES` is `[RANGE]` since the cutover (X1a, D9: Hold needs a habitat map, which the 3D game does not ship; it returns with G2b, and `?mode=hold` opens the range; tests import `HOLD` directly until X1b); the title screen offers `TITLE_MODES`, only `RANGE`. `RANGE` also serves tests and gates as "the foundation" on any map. The shipped page plays the range on the 3D range (below). In the frozen tile game (`?tiles=1`, until X1b) the range *arena* is a separate choice (`rules.worldgen.arena: 'range'`), which the title flow makes for the range modes (`src/main.ts startRun`) unless the URL names a map (`?loc=`, `?world=`).
 
 ## The range arena (`src/world/arenas.ts buildRange`)
 
@@ -21,9 +21,9 @@ Map id `range`, the meadow's palette. An open firing field north of the spawn wh
 ## The 3D range (`src/rules/maps/range.ts`, task G1a)
 
 The range the cutover ships (D9), as authored space IR (docs/WORLDGEN3D.md Q22): map id `range`, 128 × 128 m, played
-with `rules.world.source = 'mesh'` on the 3D stack (both flags). The page opens it with `?mesh=range` (G1b: physics, the
-navmesh and the three.js scene come on with it; docs/RENDER3D.md "The 3D range (G1b)"). Its
-replay baseline is X1a's. The familiar areas keep today's places (owner, G1a answer 1): the spawn at (0, 10), the firing
+with `rules.world.source = 'mesh'` on the 3D stack (both flags). Since X1a it is the game: the page with no query plays it
+on the shipped rules (`src/rules/shipped.ts`: Rapier, the navmesh, the generated range, shots from the eye; docs/RENDER3D.md
+"The 3D range (G1b)"). Its replay baseline is X1a's (below). The familiar areas keep today's places (owner, G1a answer 1): the spawn at (0, 10), the firing
 field and the targets north of it, the terrace (2.00 m) and its stairs to the west, the jump block (1.45 m) to the east,
 four cover rocks (1.45 m: answer 3), the pond south-east (now three tiers), the tall grass west of the spawn, the three
 throwables beside the spawn. The new stations stand round them, each a named station marker (37 in all):
@@ -45,7 +45,7 @@ the spawn takes 0.5–15.0 s for a Medium body (docs/tasks/G1a.md). `range-slice
 
 ## Targets (`src/rules/targets.ts`, `src/sim/targets.ts`)
 
-A target set is data: per target a species, a kind, an anchor (`spawn`, or a habitat ModeGraph place: `contest`, `stageA`, `stageB`) and an offset, plus a patrol's loop. `RunOptions.targets` puts one down when the run starts.
+A target set is data: per target a species, a kind, an anchor (`spawn`, a habitat ModeGraph place: `contest`, `stageA`, `stageB`, or `marker`, a generated map's named marker: X1a, WORLDGEN3D Q22.4) and an offset, plus a patrol's loop. `RunOptions.targets` puts one down when the run starts; a set that names a marker the map lacks throws then.
 
 | Kind | Moves | Damage |
 |---|---|---|
@@ -59,7 +59,7 @@ A target set is data: per target a species, a kind, an anchor (`spawn`, or a hab
 - **Placement:** `src/sim/placement.ts allowedAt` (habitat restrictions and wide-field reach), else the nearest walkable tile, then `spawnEnemy`'s footprint fit.
 - **Pinned:** the far-behind relocation (`rules.enemy.despawnDistance`) never moves a target.
 - **Respawn:** a fixed tick count, `round(rules.targets.respawn / dt)` (3 s), at its anchor; no RNG.
-- `RANGE_TARGETS`: Geodude and Snorlax dummies, a Rattata patrol, a Gastly strafer. `HABITAT_TARGETS`: a dummy and a patrol on the contest, a strafer on team B's staging.
+- `RANGE_TARGETS`: Geodude and Snorlax dummies, a Rattata patrol, a Gastly strafer. `MESH_TARGETS.range` (`RANGE_MESH_TARGETS`, X1a): the same four on the 3D range's markers `target-1` to `target-4`, which stand at `RANGE_TARGETS`' spawn offsets, the patrol's loop relative to its marker (`tests/meshtargets.test.ts`: the same places, and the same play as the offset set). `HABITAT_TARGETS`: a dummy and a patrol on the contest, a strafer on team B's staging.
 
 ## Range rules
 
@@ -80,4 +80,4 @@ The control point as its own module: the point (the habitat contest floor, else 
 
 ## The replay baseline
 
-`tests/fixtures/scenarios.ts`: twelve scripted input tracks (no bot) on the range, Mt. Moon, Shoal Grotto, Cinder Crater and Shrine Gorge (two of them, `range-charmander-rapier` and `gorge-hold-rapier`, the same tracks on the physics flag: docs/OVERHAUL_3D.md "Physics (I1a)"), hashed every 10 s against `tests/fixtures/replays.json` (`npx tsx scripts/checksum.ts [scenario|all] [--update]`). Each scenario names the coverage it must reach (`needs`: holds, throws, parries, Breakthroughs, ticks under a deck, Tag Actions…; `never`: Wailord's ticks under a 2.9 m deck), counted from events and state every tick; `tests/replays.test.ts` asserts them before the hashes. The harness aims as the browser does: the crosshair ray and the ground aim point under it.
+`tests/fixtures/scenarios.ts`: twenty-one scripted input tracks (no bot) on the range, Mt. Moon, Shoal Grotto, Cinder Crater and Shrine Gorge (some of them the same tracks on the 3D flags: `-rapier`, `-navmesh`, `-viewsight`, `-3d`; docs/OVERHAUL_3D.md), hashed every 10 s against `tests/fixtures/replays.json` (`npx tsx scripts/checksum.ts [scenario|all] [--update]`). The shipped game's baseline (X1a, WORLDGEN3D Q22.7) is the five `-mesh` tracks: Charmander, Caterpie, Tauros, Mewtwo and the swap squad on the generated 3D range, on the shipped rules and `MESH_TARGETS.range`. Each is a chain of the range's named stations and markers (no tile map, no navmesh query), so a station's name survives G1d's layout, when they are re-recorded (D31 item 7). They keep their tile twins' needs, apart from the grass's burning (inert until I4, D15), and add `contacts`; the three whose kit fires spatial shots add `eyeCasts`, and the swap squad, Totodile in Tauros' place, swims in the pond (`swimTicks`). Each scenario names the coverage it must reach (`needs`: holds, throws, parries, Breakthroughs, ticks under a deck, Tag Actions…; `never`: Wailord's ticks under a 2.9 m deck), counted from events and state every tick; `tests/replays.test.ts` asserts them before the hashes. The harness aims as the browser does: the crosshair ray and the ground aim point under it.

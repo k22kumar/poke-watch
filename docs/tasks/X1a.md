@@ -235,3 +235,79 @@ At writing time the next free numbers are F272 and D51 (D50 is this brief's). Ch
 branches in flight when the task writes rows (docs/PROCESS.md "F-numbers and D-numbers").
 
 Set the row to its end state on the branch.
+
+
+## Record (2026-12-07)
+
+Branch `feat/x1a-cutover`, from main `be64132`. Commits in the brief's order: F137 (`e7f91dc`), the shipped rules
+(`70cedbd`), the page (`0a393c6`), targets on markers (`5081470`), the mesh scenarios (`24ee7ea`), the gates
+(`5a2847c`), F153 (`2bb5034`), F100 (`d7a730a`), Node against Chromium (`053c5ec`), then the docs and records.
+
+### Deviations from the brief
+
+1. **F137 moved one scenario, not three.** `range-mewtwo-viewsight` moved (its end hash) and was re-recorded.
+   `range-charmander-3d` and `gorge-hold-3d` run without `rules.aim.viewSight`, so the aim bot keeps its fixed 4.5 m lens
+   there and they print as recorded.
+2. **`eyeCasts` is on three of the five mesh tracks.** Caterpie's and Tauros' kits are melee and launch nothing from the
+   eye; the Charmander, Mewtwo and swap tracks carry it.
+3. **`swimTicks` needed a swimmer.** None of the four heroes swims (no Water type, no Surf), so `range-swap-mesh` takes
+   Totodile in its twin's Tauros slot (F273).
+4. **The mesh range's stuck gate uses the shared known list** (`tests/fixtures/stuckwatch-known.json`), not a new empty
+   file: `tests/gates.test.ts` holds every stuckwatch gate to that file. It lists no site on the range, so for
+   `mesh:range` it is empty, and adding one still needs the owner.
+5. **`gpu-release` runs in the parallel phase's browser group**, one browser gate at a time, not alone after it:
+   `tests/gates.test.ts` holds every browser gate there. It measures GPU time from the backend's timestamps.
+
+### Decided without asking (D10)
+
+1. **The shipped rules' home:** `src/rules/shipped.ts` (`SHIPPED_RULES`, `shippedRules()`, `pageSetup`). `pageSetup`
+   takes the authored maps as a small catalogue (`has`, `needsShapes`, `ids`), so `src/rules` imports nothing from
+   `src/world/gen`. Covered by `tests/shipped.test.ts`.
+2. **The 3D page's run gets no worldgen overrides** (none applies to a mesh world), so the page's run, the `-mesh`
+   scenarios and the gates build the same run. The tile page keeps its code path unchanged.
+3. **Boot:** the tile `Renderer` is made first; Rapier, recast and the three side file then load with `Promise.all`, the
+   loading bar at a fifth per engine. WebGL 2 is tested with a throwaway canvas. A failure throws a `BootFailure`, which
+   the page shows as a plain box with a sentence per cause; any other error keeps the old stack box.
+4. **The graphics setting's plumbing:** `settings.graphics` (`auto` | `compat`); the page sets `backend` on a copy of its
+   URL parameters for the three view, so the page/side contract (`src/render/threehost.ts`) does not change. Covered by
+   `tests/settings.test.ts`.
+5. **The title's backdrop:** the Pokémon at the spawn marker (its height from the world), never stepped, the camera
+   turning 0.08 rad/s round it (about 80 s a turn). Freed when a match starts, made again on quit. Alternatives: a walk
+   along a path (it needs stepping or writes x and z only, as before), a landmark away from the spawn. Covered by
+   `tests/runreuse.test.ts` (a run after a backdrop and an earlier match hashes as the fresh one); its look is a needs-play
+   line.
+6. **Hold:** `MODES` is `[RANGE]` on every page, the tile game's too; `?mode=<not a mode>` opens the range with a
+   console warning.
+7. **The marker anchor's shape:** `from: 'marker'` with a `marker` name field (the anchor kinds stay strings).
+   `RANGE_MESH_TARGETS` has the id `range-mesh`. Covered by `tests/meshtargets.test.ts` (the places, and 600 ticks with the
+   same hash as the offset set).
+8. **F137's outline:** the size class's assumed outline (`classOutline`, as `scripts/rigstats.ts` does in Node), the
+   Pokémon's law row; the shoulder stays 1.25 m. Decoding every sprite's atlas in `npm test` was the alternative.
+9. **The mesh tracks:** chains of stations and named markers; the terrace stairs' foot and top are offsets from the
+   terrace station (the model names no point on a link). The swap track brings Totodile in by holding Tag and pressing
+   its reserve's fire button with no fire held (`tagIn`). Timings were set by running each track and reading its path
+   and coverage.
+10. **perf-sim `mesh:<map>`** merges `SHIPPED_RULES` with the map; it needs `--physics rapier --nav navmesh`.
+11. **stuckwatch `mesh:<map>`** turns the shape switch on only for a map with shape objects, so the range plays the
+    shipped setting and the shape test ground plays as before.
+12. **The site gate's server:** a Node HTTP server serving the staged copy under `/poke-watch/`, 404 outside it; any
+    request it cannot serve fails the gate.
+13. **F153's rule:** a page effect with no height of its own takes the surface at or below the player's feet on a mesh
+    world, and the highest surface where the ground there stands above the feet. The probe that chose it: with the feet as
+    reference a raised block or the terrace read 0.60 m (the ray starts inside the solid), so the highest surface takes
+    over there. Covered by `tests/ground.test.ts`.
+14. **rigstats on a mesh world** builds its probe's prop index from the model, as the page's rig does.
+15. **Node against Chromium:** `scripts/worldhash.ts` bundles the scenario module with Rapier and recast loaded as the
+    page loads them and the Node test setups stubbed; the default scenario is `range-charmander-mesh`. It is run by hand,
+    as before (no workflow runs it).
+
+### Numbers
+
+- Replays: 21 scenarios; the 16 old ones as recorded apart from `range-mewtwo-viewsight` (end `8fb800ac`).
+- `perf-sim-mesh-50`: min of 3, p95 0.197 ms, p99 0.258 ms. `perf-sim-mesh` (500, reported): p95 1.686, p99 1.899 ms.
+- `stuckwatch-mesh`, seeds 1–5 (the baseline): 0 TRAPPED; 15 player episodes, all Feraligatr pinned in a crowd of about
+  100 with every heading free (F270); 0 enemy episodes over 9,389 enemy-seconds.
+- `gpu-release`: WebGL 2 GPU p95 1.90 ms at 1920 × 1080 with 54 Pokémon on the range (50 spawned, the 4 targets);
+  WebGPU 2.03 ms, reported.
+- F100: fade while moving 4.4 %, stationary 0.1 % (F272).
+- Node v24.21.0 against HeadlessChrome/158.0.8127.18: `range-charmander-mesh` equal at every checkpoint and the end.

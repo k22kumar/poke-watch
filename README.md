@@ -21,9 +21,9 @@ The survivor game this grew out of (waves, XP gems, cards, bosses, stages) is on
 
 **Play in your browser: https://k22kumar.github.io/poke-watch/**
 
-Or run it yourself: `npm ci && npm run build`, then open `dist/index.html` in Chrome, Edge, Firefox or Safari (WebGL2 required, keyboard / mouse, gamepad or touch; no server needed). For live editing use `npm run dev`.
+Or run it yourself: `npm ci && npm run build`, then serve the `dist/` folder (it fetches its Pokémon art, music, physics, navigation and 3D renderer files; for example `python3 -m http.server -d dist 8000`, then open http://localhost:8000/) in Chrome (WebGL 2 required, keyboard / mouse, gamepad or touch). For live editing use `npm run dev`. The game is the 3D training range on the 3D stack (task X1a); `?tiles=1` opens the old tile game, a developer's test ground until it is deleted (X1b). Settings → Display → Graphics picks Automatic (WebGPU where the browser has it) or Compatibility mode (WebGL 2), applied at the next page load; `?backend=webgl` forces WebGL 2 over the saved choice.
 
-Title → **Training range** → hero pick (the prototype list, featured lines first: `PROTOTYPE` and `FEATURED` in `src/rules/heroes.ts`) → the match. The range has no fail state and no end: targets stand, patrol and strafe, respawn on fixed tick counts, and a fainted hero comes back at the spawn after 3 s (`docs/RANGE.md`). **Hold** is off the title screen until the 3v3 (T2) and reached by URL: `?go=1&mode=hold&map=river-gorge` (any habitat recipe) opens a point on a habitat map; stand on it for 30 s while the raid party comes from team B's staging (`src/sim/modes/hold.ts`, `docs/HABITATS.md`).
+Title → **Training range** → hero pick (the prototype list, featured lines first: `PROTOTYPE` and `FEATURED` in `src/rules/heroes.ts`) → the match. The range has no fail state and no end: targets stand, patrol and strafe, respawn on fixed tick counts, and a fainted hero comes back at the spawn after 3 s (`docs/RANGE.md`). **Hold** left the game at the 3D cutover (X1a) and returns with River Gorge (G2b); `?mode=hold` opens the range. Its tile form (`src/sim/modes/hold.ts`, `docs/HABITATS.md`) stays for the tests until X1b.
 
 | Action | Keys |
 |---|---|
@@ -105,7 +105,7 @@ npm run typecheck
 npm run fixtures && npm run import:fixture              # offline importer run on the test mirror
 ```
 
-**Replay baseline.** `tests/fixtures/scenarios.ts` holds twelve 60 s scripted scenarios (the range with Charmander, Caterpie, Tauros and Mewtwo; Onix and Wailord under Mt. Moon's decks; Totodile in Shoal Grotto; Charmander in Cinder Crater; a Shrine Gorge Hold; the swap range; the range Charmander and the Hold again with `rules.physics.engine = 'rapier'`, ids ending `-rapier`). Each is hashed every 10 s and at the end (`replayHash`, `src/sim/checksum.ts`) against `tests/fixtures/replays.json`, and must reach the coverage it names; `tests/replays.test.ts` asserts both in `npm test`. `scripts/checksum.ts` runs them by name and prints MOVED for a hash that changed; `--update` rewrites the fixture, and a commit that moves a hash says why.
+**Replay baseline.** `tests/fixtures/scenarios.ts` holds twenty-one 60 s scripted scenarios (the range with Charmander, Caterpie, Tauros and Mewtwo; Onix and Wailord under Mt. Moon's decks; Totodile in Shoal Grotto; Charmander in Cinder Crater; a Shrine Gorge Hold; the swap range; the range Charmander and the Hold again with `rules.physics.engine = 'rapier'`, ids ending `-rapier`; the Hold on the navmesh, `-navmesh`; Mewtwo with shots from the eye, `-viewsight`; the range Charmander and the Hold on the 3D stack, `-3d`; and the shipped game's baseline, five tracks on the generated 3D range on the shipped rules, `-mesh`, task X1a). Each is hashed every 10 s and at the end (`replayHash`, `src/sim/checksum.ts`) against `tests/fixtures/replays.json`, and must reach the coverage it names; `tests/replays.test.ts` asserts both in `npm test`. `scripts/checksum.ts` runs them by name and prints MOVED for a hash that changed; `--update` rewrites the fixture, and a commit that moves a hash says why.
 
 ## Architecture
 

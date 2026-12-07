@@ -37,7 +37,8 @@ on the frame it arrives (`ChaseRig.look`), before the frame's view sample; it ne
   of 2 (`shapeStick`, `src/input/stick.ts`, constants `STICK`); full deflection turns `LOOK.stickYaw` 2.6 rad/s of yaw
   and `LOOK.stickPitch` 1.5 rad/s of pitch. Before, each axis had its own 0.18 dead zone with no rescale: the slowest
   turn the stick could make was 0.18 of full speed (27°/s of yaw), and a push just off an axis turned along the axis.
-  The movement stick keeps its per-axis dead zone (fixed views read the raw right stick for stick aim, unchanged).
+  The movement stick keeps its per-axis dead zone (fixed views read the raw right stick for stick aim, unchanged; the
+  fixed views retired at X1a and stay only in the frozen tile game, `?tiles=1`, until X1b).
 - Touch look (the right-hand touch area) is passed through as it was.
 
 Tests: `tests/lookinput.test.ts`; the host order (look → sample → ticks) is `tests/viewsample.test.ts`.

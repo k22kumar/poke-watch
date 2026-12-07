@@ -8,9 +8,18 @@ tint for local light and the prop dissolve ("The 3D rig" and "Actors and effects
 colours are I2c's (D16); the render-side mesh builders and the 3D range are G1b's; `storybook` is SB's and the running
 time-of-day cycle TD's.
 
-**Behind a flag until X1a.** `?render=three` turns it on. With the flag off the page is the game as before: the three
-side file is never fetched, and the page renderer draws exactly what it drew (tests and `scripts/checksum.ts all` are
-unchanged; the renderer's draw path did not change).
+**The game's renderer since X1a.** The page with no query draws with it (the shipped game, `src/rules/shipped.ts`
+pageSetup): the side file loads at boot beside Rapier and recast, under the loading bar, and a browser without WebGL 2, or
+a side file that does not load, gets a plain message on the page, never the tile game. In the frozen tile game
+(`?tiles=1`, until X1b) `?render=three` turns it on as before; without it the three side file is never fetched and the
+page renderer draws exactly what it drew.
+
+**The graphics setting (X1a; owner, 2026-12-07, D50).** "Add Automatic (default) and Compatibility mode (WebGL 2) under
+Settings → Display. Remember the choice and apply it on page reload. Keep ?backend=webgl as a recovery option that
+overrides the saved preference if the player can't reach Settings." Settings → Display → Graphics: Automatic is the
+backend pick below (WebGPU where the browser has it, else WebGL 2), Compatibility mode the WebGL 2 backend; the choice
+is saved with the settings and read once at page load (`src/ui/settings.ts` graphicsBackend), and the row says so. A
+`?backend=` value the renderer knows (`auto`, `webgl`, `webgpu`) wins over the saved choice (`tests/settings.test.ts`).
 
 ## How it loads
 
@@ -285,7 +294,10 @@ pulled in 40.5 % (43.2 %), hops 132 (163).
 All sixteen replay tracks: the lens rests within its clearance on 0 of 57,616 ticks (the first law, before F130's
 fix: 2 on each River Gorge and Cinder Crater track, 35 on Shoal Grotto). `--gate` exits 1 on any.
 
-CL-Q9's line is 5.5 % fading while moving; its report on the 3D range waits for G1b and moves to X1a (F100). On the
+CL-Q9's line is 5.5 % fading while moving; its report on the 3D range is X1a's (F100): `npx tsx scripts/rigstats.ts
+-mesh`, the range's five replay tracks on the shipped rules, fade while moving 4.4 %, stationary 0.1 % (pulled in 20.7 %,
+0 clip, 5 hops over 18,005 frames); by track, moving: Charmander 3.7 %, Caterpie 10.8 %, Tauros 0.0 %, Mewtwo 0.0 %, the
+swap squad 7.9 %. On the
 adapter's River Gorge the lowest eye fades over half the time it moves (ROADMAP F121). The probe costs 12–53 µs a frame
 in Node on Rapier (15–66 rays; 2–8 µs on tiles; 15–31 µs before CT, which tries more shoulders on frames
 with the arm pulled in).
@@ -579,9 +591,10 @@ above is that anchor wherever the feet are its reach above the support, and toda
 
 ## The 3D range (G1b)
 
-`?mesh=range` plays the generated 3D training range (`rules.world.source = 'mesh'`, `rules.world.map = 'range'`) and
-turns on everything it needs with it: physics on Rapier, navigation on the navmesh and this scene (decided without
-asking: one parameter to play it). Off until X1a. With every flag off the page draws what it drew: the flag-off,
+The page with no query plays the generated 3D training range (`rules.world.source = 'mesh'`, `rules.world.map = 'range'`)
+since X1a, with everything it needs: physics on Rapier, navigation on the navmesh and this scene. `?mesh=<map>` plays
+another authored map (the shape test ground with `?shapes=1`); in the tile game (`?tiles=1`) `?mesh=range` turns the 3D
+stack on as it did before the cutover (G1b, decided without asking: one parameter to play it). With every flag off the page draws what it drew: the flag-off,
 tile `render=three` and tile physics-and-navigation frames are byte-identical to `main`'s (checked 2026-12-01).
 
 **What the page reads off the mesh world.** The page renderer and the HUD read the run's world as a tile `World`
@@ -1335,7 +1348,11 @@ frames, the concept's colours measured first.
 
 ## Dev parameters
 
-With `?render=three`: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend), `profile=lowpoly`, `tod=<hour>`,
+`tiles=1` (X1a, until X1b): the frozen tile game, where `render=three`, `physics=rapier`, `nav=navmesh` and `mesh=<map>`
+turn the 3D pieces on as before the cutover and the tile-only parameters (`loc`, `map`, `world`, `stage`, `stageTime`,
+`tp`, `cam`) work; on the 3D page they print a warning and change nothing.
+On the 3D page (and with `?render=three`): `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend; it overrides the
+saved graphics choice), `profile=lowpoly`, `tod=<hour>`,
 `shadow=0`, `perf=1` (the overlay and GPU timestamps), `lamps=0` (no lamp channel). `camlab`: the camera lab
 ("Camera lab" above). The dev experiment layer (Q18.4a):
 `ink=<w>`, `inkshare=<every role's share>`, `edge=<l>`, `bloom=<s>`, `bloomres=<fraction>`, `facet=<t>`, `vgrad=<v>`,
