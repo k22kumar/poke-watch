@@ -586,7 +586,7 @@ the WorldModel, never hashed, one interface for authored and generated maps, wit
 | `tuft` | `dress`'s `flowers` | three chunky blades and an 8-triangle blossom, never taller than the instance's height |
 | `backdrop-tree` | the backdrop | a trunk and a faceted crown, 8–12 m, no shadows |
 | `tall-grass` | concealment volumes | crossed blades inside the volume's box, to its top (Q15.4 `screen`) |
-| `part-solid` | a shape object's part (SH2; none on the range, `?mesh=shapeground&shapes=1`) | the part's own faces, the collider's geometry: an axis or turned box, a convex hull or an exact mesh, tops in the top role, the rest in the side role, an overhead part's underside shown; the kit's strokes on steep faces (today's plain look; docs/SHAPES.md 3.9) |
+| `part-solid` | a shape object's part (SH2; none on the range, `?mesh=shapeground&shapes=1`) | the part's own faces, the collider's geometry: an axis or turned box, a convex hull or an exact mesh, tops in the top role, the rest in the side role, an overhead part's underside shown; the kit's strokes on steep faces (today's plain look; docs/SHAPES.md 3.9); where two parts overlap or touch, only the faces outside every other part are drawn, and a face shared facing the same way is drawn once, the larger part's (SF, `PART_JOINS`; docs/SHAPES.md 3.11) |
 | `station-plate` | inactive stations | a hexagonal slab 1.1 m across, 0.05 m thick, a hatched rim and the ability's icon in 0.03 m raised strokes (src/render/world3d/glyphs.ts) |
 
 The rocks' faceted blocks are temporary development geometry (owner, 2026-12-02): the next task redesigns them as

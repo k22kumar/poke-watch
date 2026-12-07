@@ -16,9 +16,17 @@
 //             the card's pixels for tools/actorsheet.ts. Filter `holdout` captures the hold-out poses instead;
 //             --presets a,b picks the presets (`none`: no parameter, the default `shade` since EA2a-P; a build from
 //             before EA2a-P draws its unlit card there, the sheet's control)
+//   turn      a strip of frames while the camera turns at one spot (task SF: joins between shape parts must keep one
+//             colour while the camera moves): the pose of `pose` (--at, --look, --pitch, --ref, --species, --name), then
+//             --steps frames (default 24) turning the view by --span degrees in all (default 3), the sim frozen
+//             (advance(0)), so only the camera changes. Writes <name>-NN.png and a contact sheet <name>-sheet.png of the
+//             --clip box (x,y,w,h in pixels; default the whole frame), and prints, per consecutive pair, the pixels in the
+//             box whose colour moved more than --thr (default 48, the sum over R, G and B): run it on two builds at one
+//             pose and compare (the turn itself moves edges by the same amount in both; a join drawn twice at one depth
+//             adds speckle that the turn re-rolls every frame)
 //   --map <id>: another map by name (`artbench`, EA2b's art bench; `shapeground`, SH2's shape test ground); any map but
 //             the range opens with the shape switch, shapes=1. --pitch <rad> pitches the pose's view (EA2b)
-// usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape|concept|pose|ground|actorlight> [--backend webgpu|webgl] [--query 'k=v&…'] [--map id] [--headed] [filter]
+// usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape|concept|pose|turn|ground|actorlight> [--backend webgpu|webgl] [--query 'k=v&…'] [--map id] [--headed] [filter]
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
@@ -36,6 +44,8 @@ const posePitch = Number(opt('--pitch', '0')), poseAt = opt('--at', ''), poseLoo
 // `--ref <m>` (SH2-R): the pose stands on the surface under this height (default 40: the top one); under an overhang or a
 // roof, a height under it (0.5) stands the Pokémon on the floor beneath
 const poseRef = Number(opt('--ref', '40'));
+// `turn` (SF): the strip's frames, the turn in degrees, the box measured and the colour threshold
+const turnSteps = Number(opt('--steps', '24')), turnSpan = Number(opt('--span', '3')), turnClip = opt('--clip', ''), turnThr = Number(opt('--thr', '48'));
 const [file, out, what = 'probe', filter] = argv;
 mkdirSync(out, { recursive: true });
 
@@ -195,6 +205,56 @@ else if (what === 'pose') {
   const fade = await p.evaluate(() => { const b = window.pokewatch.renderer.subjectBox?.(); return b ? { dissolve: b.dissolve, depth: b.depth } : null; });
   console.log(`${poseName}: subject ${JSON.stringify(fade)}`);
   rows.push({ id: poseName, fade, logs });
+  await p.close();
+}
+else if (what === 'turn') {
+  const { p, logs } = await open(poseSpecies, '');
+  await pose(p, { at: poseAt.split(',').map(Number), look: poseLook.split(',').map(Number), pitch: posePitch, ref: poseRef });
+  await p.waitForTimeout(450);
+  const step = (turnSpan * Math.PI) / 180 / Math.max(1, turnSteps - 1), shots = [];
+  // half the span to the left first, so the strip is centred on the pose
+  await p.evaluate((d) => window.pokewatch.renderer.look(d, 0), (turnSpan * Math.PI) / 360);
+  for (let k = 0; k < turnSteps; k++) {
+    if (k) await p.evaluate((d) => window.pokewatch.renderer.look(-d, 0), step);
+    await p.evaluate('window.pokewatch.advance(0, { frames: 1 })');
+    await p.waitForTimeout(60);
+    const buf = await p.screenshot({ path: `${out}/${poseName}-${String(k).padStart(2, '0')}.png` });
+    shots.push(buf.toString('base64'));
+  }
+  const clip = turnClip ? turnClip.split(',').map(Number) : null;
+  const m = await p.evaluate(async ({ shots, clip, thr }) => {
+    const dec = async (b64) => {
+      const bin = atob(b64), u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      const bm = await createImageBitmap(new Blob([u], { type: 'image/png' })), c = new OffscreenCanvas(bm.width, bm.height), g = c.getContext('2d');
+      g.drawImage(bm, 0, 0);
+      return { img: g.getImageData(0, 0, bm.width, bm.height), bm };
+    };
+    const F = [];
+    for (const s of shots) F.push(await dec(s));
+    const W = F[0].img.width, H = F[0].img.height, [x0, y0, w, h] = clip ?? [0, 0, W, H], changed = [];
+    for (let k = 1; k < F.length; k++) {
+      const a = F[k - 1].img.data, b = F[k].img.data;
+      let n = 0;
+      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+        const i = 4 * (y * W + x);
+        if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > thr) n++;
+      }
+      changed.push(n);
+    }
+    // the contact sheet: eight frames of the box, evenly through the strip, in two rows
+    const pick = Array.from({ length: Math.min(8, F.length) }, (_, i) => Math.round((i * (F.length - 1)) / Math.max(1, Math.min(8, F.length) - 1)));
+    const cols = Math.ceil(pick.length / 2), S = new OffscreenCanvas(cols * w, 2 * h), g = S.getContext('2d');
+    pick.forEach((k, i) => g.drawImage(F[k].bm, x0, y0, w, h, (i % cols) * w, Math.floor(i / cols) * h, w, h));
+    const blob = await S.convertToBlob({ type: 'image/png' }), ab = new Uint8Array(await blob.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < ab.length; i += 0x8000) bin += String.fromCharCode(...ab.subarray(i, i + 0x8000));
+    return { changed, area: w * h, sheet: btoa(bin) };
+  }, { shots, clip, thr: turnThr });
+  writeFileSync(`${out}/${poseName}-sheet.png`, Buffer.from(m.sheet, 'base64'));
+  const mean = m.changed.reduce((s, v) => s + v, 0) / m.changed.length, max = Math.max(...m.changed);
+  console.log(`${poseName}: changed px per frame mean ${mean.toFixed(0)} max ${max} of ${m.area} (${((100 * mean) / m.area).toFixed(2)} %)${logs.length ? '  console: ' + logs.slice(0, 3).join(' | ') : ''}`);
+  rows.push({ id: poseName, changed: m.changed, area: m.area, mean, max, logs });
   await p.close();
 }
 else if (what === 'concept') {
