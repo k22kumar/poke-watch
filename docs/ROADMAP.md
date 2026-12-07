@@ -1259,6 +1259,16 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   `eyeCasts` is on the three tracks that fire spatial shots. When G1d re-records the range, a swimmer of its own (or the
   same loadout) keeps that coverage.
 
+- **F274. Dev tools that open the page still assume the tile game** [engineering; each tool's next user, or X1b]: since
+  X1a the page with no query is the 3D range, and on it the tile-only parameters (`loc`, `map`, `world`, `stage`,
+  `stageTime`, `tp`, `cam`) print a warning and change nothing. Tools whose scenes or measurements were tile-range ones
+  now open the 3D range instead: `tools/cap.mjs` with the scene files that name tile maps (`?loc=`, `?stage=`, `?cam=`),
+  `tools/s2perf.mjs` and `tools/s2matrix.mjs` (S2's numbers were on the tile range under `?render=three`),
+  `tools/three-actors.mjs`, `tools/perf.mjs`, `tools/film.mjs`, `tools/audiocheck.mjs` and the sheet tools that pass
+  `render=three` (`tools/looksheet.ts`, `tools/signalsheet.ts`). The gates are not among them: `range-three` and
+  `three-signal` add `tiles=1` (X1a). A tool whose scene is a tile scene adds `tiles=1` until X1b deletes the scene, or
+  moves to the 3D range.
+
 ### Found in PC-P (2026-12-07)
 
 - **F270. A crowd that cannot reach the player piles into itself** [open, gameplay; T1, the owner]: with collision on,
