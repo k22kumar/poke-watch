@@ -134,8 +134,8 @@ Put steps the owner must do under `## For you to do` (CLAUDE.md).
 
 ## Asking the owner
 
-Ask the owner only for decisions (D18): design, feel, look, scope, anything costly to undo (the stop list), and the
-push.
+Ask the owner only for decisions (D18): design, feel, look, scope and anything costly to undo (the stop list). Do not ask
+about the push ("Merge and push").
 - Ask in game terms: what a player sees or feels, with one concrete in-game example. Use no file names, code names, flag
   names, F-numbers or decision codes in the question. Put any of those after the question, under "For the record".
 - Explain any unavoidable term in one short sentence.
@@ -189,9 +189,11 @@ FIX and OWNER may come together. `/next-task` runs at most 3 review rounds.
   4. Run `npx tsx scripts/gates.ts --profile base` on `main` (its build is private).
   5. Release the lock: `node .claude/hooks/lock.mjs release --who "<task id> merge"`.
 - Docs commits on `main` (briefs, DESIGN entries, check-ins) take the same lock.
-- **Push.** Pushing `main` is the owner's go, always. Never push without asking. Ask "Push now?" at the end of the
-  report. The permission prompt for `git push` is the enforced go. After a push, watch the deploy (`gh run watch`).
-  Never force-push.
+- **Push.** Pushing `main` is the owner's step, always. Never push `main`, and do not ask "Push now?": the owner
+  pushes when they choose (owner, 2026-12-06: "I would like any future task to not have to ask me about pushing just
+  merge if its done all good and I will push myself main when I feel like it"). End the report with how many commits
+  `main` is ahead of `origin/main`. The permission prompt for `git push` stays as the guard. When the owner says they
+  pushed, watch the deploy (`gh run watch`). Never force-push.
 
 ## Rebase
 

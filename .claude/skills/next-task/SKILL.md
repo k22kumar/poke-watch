@@ -1,6 +1,6 @@
 ---
 name: next-task
-description: The task loop. Picks the next task from docs/ROADMAP.md, checks its brief is current, asks the owner's blocking questions in one batch, builds it in its own worktree, gets it reviewed by the task-reviewer subagent, merges it into main on ACCEPT, and asks before pushing. Typed by the owner as /next-task [task id | A | B | dry-run].
+description: The task loop. Picks the next task from docs/ROADMAP.md, checks its brief is current, asks the owner's blocking questions in one batch, builds it in its own worktree, gets it reviewed by the task-reviewer subagent, merges it into main on ACCEPT, and leaves the push to the owner. Typed by the owner as /next-task [task id | A | B | dry-run].
 disable-model-invocation: true
 argument-hint: "[task id | A | B | dry-run]"
 ---
@@ -121,14 +121,13 @@ Commit nothing, write nothing, create no branch or worktree.
 6. Remove the worktree only if its `git status --porcelain` is empty: `git worktree remove ../poke-watch-<id>` (never
    `--force`). Delete the branch with `git branch -d <branch>`.
 
-## Step 6: report and push
+## Step 6: report
 
-1. Never push without asking. Report to the owner in the format of `docs/PROCESS.md` "Reports", decisions first.
+1. Never push. The owner pushes `main` themselves, when they choose (owner, 2026-12-06). Do not ask "Push now?".
+   Report to the owner in the format of `docs/PROCESS.md` "Reports", decisions first.
 2. Say how many commits `main` is ahead of `origin/main` (`git rev-list --count origin/main..main`).
-3. Ask "Push now?" with AskUserQuestion (options: push now; not yet).
-4. On yes, run `git push origin main`. The permission prompt appears: that is the enforced go. Then watch the deploy
-   with `gh run watch` and report its result.
-5. Offer the owner's check-in if step 0 found changed files outside `docs/tasks/`.
+3. If the owner later says they pushed, watch the deploy with `gh run watch` and report its result.
+4. Offer the owner's check-in if step 0 found changed files outside `docs/tasks/`.
 
 ## Step 7: next
 
