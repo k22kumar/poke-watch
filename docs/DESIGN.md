@@ -67,8 +67,8 @@ which build; a row notes it where the 3D form differs.
 ## The owner's play notes (2026-12-02)
 
 The owner played the tile range and the 3D range (`?mesh=range`) on 2026-12-02. Each note is a short quote; the full
-words are in the brief named. The owner's verdict on "the 3D range against the tile range" and the look picks (F156,
-F171) are still open.
+words are in the brief named. The owner's verdict on "the 3D range against the tile range" is given: "yep confirmed 3d is better" (2026-12-06,
+D46). The look picks (F156, F171) stay open; the cutover ships today's look as stand-ins (D46).
 
 | Note | The owner's words (2026-12-02), in short | Went to |
 |---|---|---|
