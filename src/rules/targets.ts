@@ -8,12 +8,15 @@
 // Respawn is a fixed tick count (rules.targets.respawn), no RNG.
 
 type TargetKind = 'dummy' | 'patrol' | 'strafe';
-/** where on the map: the player's spawn, or a habitat ModeGraph place (the contest, team A's or B's staging) */
-export type AnchorFrom = 'spawn' | 'contest' | 'stageA' | 'stageB';
+/** where on the map: the player's spawn, a habitat ModeGraph place (the contest, team A's or B's staging), or a named
+ *  marker of a generated map (`marker`: WORLDGEN3D Q22.4, targets anchor to markers; task X1a) */
+export type AnchorFrom = 'spawn' | 'contest' | 'stageA' | 'stageB' | 'marker';
 interface TargetDef {
   species: string;
   kind: TargetKind;
   from: AnchorFrom;
+  /** from 'marker': the marker's name (a map without it throws when the run starts) */
+  marker?: string;
   /** metres from the anchor */
   dx: number; dz: number;
   /** the height (m) it is put down from: the surface at or under it (task SH3: a dummy under the bridge); absent: the
@@ -50,8 +53,21 @@ export const SHAPEGROUND_TARGETS: TargetSet = {
   ],
 };
 
-/** the target set of an authored 3D map other than the range (rules.world.map), when it has its own */
-export const MESH_TARGETS: Readonly<Record<string, TargetSet>> = { shapeground: SHAPEGROUND_TARGETS };
+/** the 3D range's set (task X1a; WORLDGEN3D Q22.4): RANGE_TARGETS on the range's named target markers (src/rules/maps/
+ *  range.ts, `target-1` to `target-4`, which stand at RANGE_TARGETS' spawn offsets: tests/meshtargets.test.ts), the patrol's
+ *  loop relative to its marker. The places survive a new layout (G1d) that moves the markers with their stations */
+export const RANGE_MESH_TARGETS: TargetSet = {
+  id: 'range-mesh',
+  targets: [
+    { species: 'geodude', kind: 'dummy', from: 'marker', marker: 'target-1', dx: 0, dz: 0 },
+    { species: 'snorlax', kind: 'dummy', from: 'marker', marker: 'target-2', dx: 0, dz: 0 },
+    { species: 'rattata', kind: 'patrol', from: 'marker', marker: 'target-3', dx: 0, dz: 0, path: [[0, 0], [0, -6], [8, -6], [8, 0]] },
+    { species: 'gastly', kind: 'strafe', from: 'marker', marker: 'target-4', dx: 0, dz: 0 },
+  ],
+};
+
+/** the target set of an authored 3D map (rules.world.map), when it has its own */
+export const MESH_TARGETS: Readonly<Record<string, TargetSet>> = { range: RANGE_MESH_TARGETS, shapeground: SHAPEGROUND_TARGETS };
 
 /** a habitat map's set: on the contest and on team B's staging (the Hold's two ends) */
 export const HABITAT_TARGETS: TargetSet = {
