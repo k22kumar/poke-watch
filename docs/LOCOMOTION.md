@@ -179,6 +179,13 @@ centre is the capsule's lift above them only for Rapier's calls):
      millimetres into it, F58), it is lifted at its start only as far as it must be to fit. No replay moved for this.
      What is left: a landing whose axis crosses the edge in the tick the arc is at its highest stands the feet on the
      top up to 2 cm above them (the landing above; `tests/jumplanding.test.ts` allows 3 cm).
+   - **A move reported clear is checked when airborne (JL).** Rapier reports no collision for some moves of a capsule
+     that starts within its offset of an edge (rolling off one, sliding down a face), so "exact unless cut" took them
+     into the world: 4.7 cm into a face in a fall beside it, 2.5 cm into a top's edge after a ledge catch (the body then
+     walked on inside the top), and 7 of `scripts/jlsweep.ts`'s 25,920 jumps ended on tops past the catch's rise. Where
+     an airborne move reported clear does not fit at its exact end but its start does, it goes as far along itself as
+     fits (bisected); the next tick goes on from there. With it the sweep's overlapping ticks fell from 11,407 to 25
+     (8,452 before JL at the same rise); the 25 left are older than JL (ROADMAP F269). No replay moved for it.
    - **The ledge catch (EG; the owner, 2026-12-02, ROADMAP D30; its tolerance D45, task JL).** A third exception, from
      the body's ledge rule ("Capabilities": `traversalOf(species).ledge`, the default `rules.locomotion.ledge`). With
      `catch` `'intent'`, a body whose round bottom catches the edge lands on it, perched, when all hold: the player's
@@ -217,8 +224,8 @@ centre is the capsule's lift above them only for Rapier's calls):
        1e-3 (missed a Tiny ball's contact on a face, which reads 0.011 in f32); comparing the contact's height with the
        round bottom's centre (needs the cast's witness height, centimetres noisy at an edge). Test: the wall drops of
        `tests/rockedges.test.ts` (2475 cases, 0 carried off; red before the fix).
-     - *The defaults* `rise` 0.6 m and `intent` 0.5 (the rise replaced by D45: 0.1 m since JL, measured, for the owner to confirm from
-       JL's frames). The rise equals the step (`rules.player.stepHeight`), so a catch
+     - *The defaults* `rise` 0.6 m and `intent` 0.5 (the rise replaced by D45: 0.1 m since JL, the owner's pick from JL's frames,
+       2026-12-07, as the initial tolerance). The rise equals the step (`rules.player.stepHeight`), so a catch
        never climbs higher above the feet than a walking body may step; the intent lets the wish be within 60° of the
        edge, so a 45° approach to a straight edge catches and a wish along the edge does not. Both are rule data
        (`rules.locomotion.ledge`), probed by the rule-switch test (a rise of 0.05 reaches fewer tops; a wish along the
@@ -279,7 +286,7 @@ the replay hash (ROADMAP F62). A restored snapshot reuses the capsule colliders 
   3 m walk at 0.5, 3 and 9 m/s: 0 difference; the first cut drifted 0.7 mm), a flat-floor jump flies the tile arc and
   lands on the tile's tick at y === 0, and `jumptiming --physics rapier` taps jump at ticks 12 54 96 as on tiles.
 
-**Checks.** `tests/rockedges.test.ts` (EG, 7 cases: drops beside a wall, the 3D range rock's stand and edge walk, the ledge catch, its let-go, its rule switches and its range repro). `tests/jumplanding.test.ts` (JL, 4 cases: no airborne move ends above its arc; no jump ends on a top past the rise above its arc, and a rise of the step does; the shape test ground's surfaces with the validation set; the jump stations stay reachable). The harnesses: `scripts/jlmeasure.ts` (box faces, every class, by height and run-up; `--trace` one jump), `scripts/jlground.ts` (the shape test ground's faces), `scripts/jltrace.ts` (one jump there, tick by tick). `tests/stepping.test.ts` (11 cases): the capsules; every class climbs 0.3, 0.5, 0.55 and 0.6 m at 0.5–9 m/s
+**Checks.** `tests/rockedges.test.ts` (EG, 7 cases: drops beside a wall, the 3D range rock's stand and edge walk, the ledge catch, its let-go, its rule switches and its range repro). `tests/jumplanding.test.ts` (JL, 5 cases: no airborne move ends above its arc; no jump ends on a top past the rise above its arc, and a rise of the step does; the shape test ground's surfaces with the validation set; the jump stations stay reachable; sizes × run speeds × jump speeds × approach angles, with no overlap after a catch). The harnesses: `scripts/jlsweep.ts` (the owner's verification sweep, 25,920 jumps; `--case` one jump), `scripts/jlmeasure.ts` (box faces, every class, by height and run-up; `--trace` one jump), `scripts/jlground.ts` (the shape test ground's faces), `scripts/jltrace.ts` (one jump there, tick by tick). `tests/stepping.test.ts` (11 cases): the capsules; every class climbs 0.3, 0.5, 0.55 and 0.6 m at 0.5–9 m/s
 head-on and at 45° and refuses 0.62, 0.65 and 0.8 m; crease stalls (risk R13) 0 ticks on the climbs and on the range's
 stair flight; the 2.4 m underpass; **the drops (F66):** every class at 0.5–9 m/s from two starts off 0.3, 0.3582,
 0.359, 0.4, 0.5, 0.6 and 0.8 m, grounded per tick from the edge as on tiles (420 walks, 0 differences), coyote time on

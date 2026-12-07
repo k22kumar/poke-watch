@@ -284,8 +284,18 @@ export class CharacterKit {
     // (its own answer is the f32 sum); a move it reports collisions on is its answer
     const n = k.numComputedCollisions();
     let nx: number, fy: number, nz: number, ground = k.computedGrounded();
-    if (n === 0) { nx = io.x + io.dx; fy = io.y + this.v.y; nz = io.z + io.dz; }
-    else { const m = k.computedMovement(); nx = io.x + m.x; fy = io.y + m.y; nz = io.z + m.z; }
+    if (n === 0) {
+      nx = io.x + io.dx; fy = io.y + this.v.y; nz = io.z + io.dz;
+      // JL: an airborne capsule that starts within its offset of an edge (rolling off one, sliding down a face) can be
+      // moved into it with no collision reported (measured: 2.5 cm into a top's edge after a ledge catch, 4.7 cm into a
+      // face in a fall beside it). Where the exact end does not fit but the start does, the move goes as far along
+      // itself as fits (bisected); the next tick goes on from there
+      if (!io.supported && !this.fits(col, nx, fy + L, nz) && this.fits(col, io.x, io.y + L, io.z)) {
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 12; i++) { const t = (lo + hi) / 2; if (this.fits(col, io.x + io.dx * t, io.y + this.v.y * t + L, io.z + io.dz * t)) lo = t; else hi = t; }
+        nx = io.x + io.dx * lo; fy = io.y + this.v.y * lo; nz = io.z + io.dz * lo;
+      }
+    } else { const m = k.computedMovement(); nx = io.x + m.x; fy = io.y + m.y; nz = io.z + m.z; }
     // An airborne move never ends above its own trajectory (D45, task JL): Rapier's slide turns planar motion into lift
     // where a round bottom meets an edge (it lets a rising body climb any contact, and a falling one any within the climb
     // angle), so a jump at a wall rose up to 0.3 × the radius faster than its arc, over the edge. The move keeps the

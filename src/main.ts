@@ -21,7 +21,7 @@ import { controlRoster, type ReadinessCheck } from './sim/playability';
 import { defaultRules } from './rules/defaults';
 import { bodyOf, runSizeRules } from './rules/sizing';
 import { anatomyOf } from './rules/anatomy';
-import { cameraDistance } from './rules/framing';
+import { cameraDistance, FRAMING } from './rules/framing';
 import { startObjective } from './sim/objectives';
 import { createRun, disposeRun, startStage, step } from './sim/run';
 import { memberCombat, setBalance, whyOf } from './sim/balance';
@@ -687,8 +687,9 @@ async function boot() {
     // tile renderer keeps its ChaseRig
     // what the 3D view hides (task VR, D26): natural hiding by default, ?vis=eye for the anti-peek gate
     renderer.visibility = bodyPolicyFrom(params);
-    // task JL: the player's card in the air (FRAMING.airFeet), a look variant for the owner: ?airfeet=1 on, ?airfeet=0 off
-    if (params.has('airfeet')) renderer.airFeet = params.get('airfeet') === '1';
+    // task JL (render/airfeet.ts): the cards rise in the air (FRAMING.airFeet.on, the owner's pick 2026-12-07); ?airfeet=0
+    // draws today's anchoring for comparison, ?airfeet=1 forces it on. The tile game keeps its cards as they were (D8)
+    renderer.airFeet = params.has('airfeet') ? params.get('airfeet') === '1' : FRAMING.airFeet.on;
     renderer.useRig3D((c) => world(c).model);
     if (camlab) {
       lab = new CamLab({

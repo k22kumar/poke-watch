@@ -173,3 +173,51 @@ test('D45: the jump stations stay reachable: the boulder top from its step and t
     assert.ok(groundJumps(sp, ledge, 0.25).some((j) => j.higher), `${sp}: some run-up ends on the 0.80 m ledge`);
   }
 });
+
+// The owner, 2026-12-07: "Verify that the tolerance behaves consistently across Pokémon of different sizes, jump
+// heights, movement speeds, and approach angles. Ensure that successful ledge catches do not cause noticeable snapping,
+// clipping, or unnatural vertical displacement." scripts/jlsweep.ts is the full sweep (25,920 jumps); this is a subset
+test('D45 across sizes, run speeds, jump heights and approach angles: no top past the rise above its own arc; no catch leaves the body in the world', () => {
+  const C = rules.physics.controller, bad: string[] = [];
+  let catches = 0;
+  for (const c of rules.size.classes) for (const speed of [2, 6, 9]) for (const jv of [8, R.jumpVelocity, 13]) {
+    const PR = { ...R, jumpVelocity: jv };
+    /** a run-up jump from `d` m short of the face, `ang` rad off straight at it */
+    const run = (W: World, top: number, d: number, ang: number) => {
+      const t: LocoTick = { speed, stance: 1, footSpeed: 1, grip: 1, canJump: true, lift: false, airPress: 'none', stepUp: PR.stepHeight, foot: c.body, tall: undefined, height: c.height, wide: false, ledge: LEDGE };
+      const hx = Math.cos(ang), hz = Math.sin(ang);
+      const b: LocoBody = { x: -c.body - d, y: 0, z: -hz * (d + 2), vx: speed * hx, vy: 0, vz: speed * hz, kx: 0, kz: 0, grounded: true, ctl: { buffer: 0, coyote: 0, airSpent: false } };
+      const P = W.physics!.worldFor(W);
+      let high = 0, caught = false, clip = 0;
+      for (let s = 0; s < 150; s++) {
+        const c0 = P.characterStats?.catches ?? 0;
+        const it = { mx: hx, mz: hz, jump: s < 12, jumpPressed: s === 0 }, out = { jumped: false };
+        if (selectIntegrator(false, b.grounded) === LOCO.supported) stepSupported(W, b, it, t, PR, DT, out);
+        else stepBallistic(W, b, it, t, PR, DT, out);
+        if ((P.characterStats?.catches ?? 0) > c0) caught = true;
+        if (!b.grounded && !caught) high = Math.max(high, b.y);
+        if (caught && !P.characterClear(b.x, b.y, b.z, c.body, c.height, 0.01, C)) clip++;
+        if (b.grounded && Math.abs(b.y - top) < 1e-3) return { top: true, high, caught, clip };
+        if (b.grounded && b.y < 1e-3 && s > 5) break;
+      }
+      return { top: false, high, caught, clip };
+    };
+    const flat = stepWorld(0);
+    let arc: number;
+    try { arc = run(flat, Infinity, 0, 0).high; } finally { flat.physics!.dispose(); }
+    for (const over of [LEDGE.rise + ARC_SLACK, LEDGE.rise / 2]) {
+      const W = stepWorld(arc + over);
+      try {
+        for (const a of [0, 45, 55]) for (let d = 0; d <= 2.6 + 1e-9; d += 0.2) {
+          const j = run(W, arc + over, d, (a * Math.PI) / 180);
+          const at = `${c.id} ${speed} m/s, jump speed ${jv}, ${a}°, from ${d.toFixed(1)} m`;
+          if (j.top && over > LEDGE.rise) bad.push(`${at}: on a top ${over.toFixed(2)} m above its arc`);
+          if (j.caught) catches++;
+          if (j.clip) bad.push(`${at}: in the world by over 1 cm on ${j.clip} ticks after its catch`);
+        }
+      } finally { W.physics!.dispose(); }
+    }
+  }
+  assert.ok(catches > 0, `${catches} catches: the catch's path ran`);
+  assert.equal(bad.length, 0, `${bad.length} jumps:\n${bad.slice(0, 20).join('\n')}`);
+});

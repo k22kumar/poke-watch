@@ -108,8 +108,7 @@ Standing, the sprite's anchor (the middle of its ground footprint) is where its 
 Tauros from the side: the hooves on the ring), so the anchor is the right ground-contact point and the sim's feet
 match it. In the air, the three-quarter view's nearer feet hang below the anchor by the outline's `drop` (Pichu 0.21 m,
 Totodile 0.35 m, Croconaw 0.32 m, Tauros 0.57 m, Feraligatr 0.59 m before the billboard stretch), so a jump at a wall can
-look lower than the body is. A look variant is built for the owner's pick (docs/RENDER3D.md "The player in the air
-(task JL)": `FRAMING.airFeet`, `?airfeet=1`, off by default).
+look lower than the body is. A look variant was built for the owner's pick, then made the rule after it (below).
 
 ### The correction (scope 3)
 
@@ -145,3 +144,56 @@ terrace's south side (Pichu, Tauros: caught at 0.6 m and lifted 0.25 m; falls ba
   ground case of `tests/jumplanding.test.ts` (red on the old controller with the new rise: 25 landings past it).
 - *The catch compares the perched feet* (after the tick's down cast), not the controller's answer before it: the lift is
   then the rise at most (0.103 m was measured at 0.1 before). No replay moved for it.
+
+### The owner's answers (2026-12-07, after the frames)
+
+1. **The catch's tolerance:** "Use the 0.1 m ledge catch rather than the 0.6 m catch. The visual jump trajectory should
+   reliably communicate whether the Pokémon can reach a surface. Allow a small tolerance for near misses, but do not
+   visibly lift Pokémon onto surfaces they clearly failed to reach. Verify that the tolerance behaves consistently
+   across Pokémon of different sizes, jump heights, movement speeds, and approach angles. Ensure that successful ledge
+   catches do not cause noticeable snapping, clipping, or unnatural vertical displacement. Treat 0.1 m as the initial
+   tolerance rather than an inherently optimal value. Refine it only if gameplay testing demonstrates a need."
+2. **The picture in the air:** "Use the air-feet variant. Prioritize accurate alignment between the sprite, physical
+   body, jump trajectory, and landing surface. Ensure that takeoff and landing transitions do not introduce noticeable
+   snapping, floating, sinking, or artificial movement. Account for different Pokémon sizes, anatomies, locomotion
+   modes, and camera angles. Ensure consistent visual alignment for all players. Prefer a unified sprite anchoring
+   solution over state-specific offsets if it can achieve better spatial accuracy without unnecessary complexity."
+
+### After the answers (2026-12-07)
+
+**The tolerance, verified** (`scripts/jlsweep.ts`: every size class × run speed 2, 4, 6, 9 m/s × jump speed 8, 10.5,
+13 m/s (arcs 1.00, 1.75, 2.71 m; holding Jump longer does not change the arc) × approach 0°, 30°, 45°, 55° × 27
+run-ups × tops 0.13 m and 0.05 m above, and 0.05 m and 0.3 m below, the jump's own arc: 25,920 jumps). The sweep found a
+fourth mechanism: Rapier reports no collision for a move of a capsule that starts within its offset of an edge, so
+"exact unless cut" took moves into the world (4.7 cm into a face in a fall beside it, 2.5 cm into a top's edge after a
+catch, and 7 jumps that ended on tops past the tolerance). The controller now takes as much of such an airborne move as
+fits (docs/LOCOMOTION.md "Resolvers" rule 5). Result, `rise` 0.1 m: no jump ends on a top more than the rise above its
+own arc; 4,545 catches, each lifting the feet at most 0.10 m in all and, per tick, no more than the body's own travel
+that tick (0.034 m at 2 m/s, 0.081 m at 9 m/s); no capsule overlaps the world by more than 1 cm on any tick after a
+catch. Before JL the same sweep: 2,790 jumps past a 0.1 m rise (496 past 0.6 m) and 8,452 ticks overlapping by over
+1 cm. 25 overlapping ticks remain, all older than JL (F269). Pinned by `tests/jumplanding.test.ts` (a subset of the
+sweep). No replay moved for the guard.
+
+**The picture in the air, as the rule** (docs/RENDER3D.md "Pokémon in the air (task JL)", render/airfeet.ts): every card
+on the 3D view, players' and enemies' alike, one rule with no airborne state; the reach per clip and direction row; the
+support from the mesh world (a swimmer is not lifted); a lift that follows the feet and eases only where the support
+jumps. On by default with the 3D rig; `?airfeet=0` compares with today's anchoring. The unified anchor (the lowest row
+always at the feet, standing too) was tried: it floats a standing Tauros' back legs (look sheet). Frames: the look sheet's
+`final-*.jpg` (open ground, the boulder from its step, the wall) and `stand-*.jpg`. Pinned by `tests/airfeet.test.ts`.
+
+### Decided without asking, after the answers (D10)
+
+- *The lift's rate is 8 m/s* (was 4 m/s in the variant the owner saw), and it moves as fast as the feet do on top of it.
+  With the feet's own move, a landing on flat ground ends the lift on the touchdown tick at any rate; the rate decides
+  only how fast it eases where the support jumps (onto a top: about 0.33 m in 2.5 ticks). Alternatives: 4 m/s (eases
+  after the landing over 5 ticks), no easing (a snap of the whole reach at the edge). Test: `tests/airfeet.test.ts`; the
+  frames `final-step.jpg` (the card matches today's from the tick after the landing).
+- *The reach is the clip's in its direction row*, not each frame's: per frame, Tauros' jump frames differ by up to
+  0.24 m, which bobbed the card in the air. Alternative: the outline's (the most of every clip and row: lifts a frame
+  that reaches less above the feet). Test: `tests/airfeet.test.ts` (belowAnchor).
+- *Enemies use the same rule*, asking the support only when they fall, hover or still ease ("consistent visual
+  alignment for all players"). Alternative: the player only (the variant the owner saw).
+- *The tile game keeps its cards* (D8: frozen; the renderer's flag is set only with the 3D rig).
+- *A no-collision move into the world is bisected along itself* (12 halvings, the next tick goes on from there).
+  Alternatives: Rapier's own answer (the same as the move when it reports nothing), a cast to the contact (a second
+  query on every such tick). Test: the sweep case of `tests/jumplanding.test.ts`; the replays (none moved).

@@ -33,7 +33,8 @@ import { bearingOf, cameraPreset, CHASE_CONFIG, ChaseRig, chaseAim, lookPitchRan
 import type { ThreeCamera, ThreeFrame, ThreeSheet } from './threehost';
 import { chaseFrameFor, chaseSubject } from './chaseinput';
 import { Rig3D } from './rig3d';
-import { FRAMING, lawFor } from '../rules/framing';
+import { lawFor } from '../rules/framing';
+import { AirLifts, airLift, belowAnchor } from './airfeet';
 import { Visibility, type CameraGate, type InfoGate } from './gate';
 import { VISIBILITY, type BodyPolicy } from '../rules/visibility';
 import { SignalList, damageText, faintShare, fillSignals, hitFeedbackShown, latchShare, markShown, reactionShown, type SignalTransient } from './signalfill';
@@ -1049,7 +1050,14 @@ export class Renderer {
       if (sp.behaviour === 'charger' && E.state[i] === 1) { state = 'charge'; t = ctx.rules.enemy.chargeWindup - E.stateT[i]; flash = Math.max(flash, 0.4 + 0.4 * Math.sin(this.time * 30)); }
       else if (sp.behaviour === 'charger' && E.state[i] === 2) { state = 'attack'; t = 0.1; }
       const inGrass = E.hover[i] === 0 && ctx.world.inTallGrass(x, z);
-      push(sp.id, x, y, z, E.size[i] * (sp.scale ?? 1), E.facing[i], state, t, flash, seen < 1 ? spawnFade : spawnFade * 0.9, tint, inGrass ? -0.12 : 0);
+      // task JL: the same card rule as the player's (render/airfeet.ts); a walker on the ground (no fall speed, no hover,
+      // no lift left to ease) asks no support
+      let lift = 0;
+      if (this.airFeet && (E.vy[i] !== 0 || E.hover[i] > 0 || this.airLifts.last(i) > 0)) {
+        const clip = set.art.clips[state], dir = dirIndex(E.facing[i] - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
+        lift = this.airLifts.step(i, E.spawnT[i] < 0.05, y, ctx.world.supportAt(x, y, z), belowAnchor(set.art.silhouette, state, row, E.size[i] * (sp.scale ?? 1) * set.size.scale), dt);
+      } else if (this.airFeet) this.airLifts.step(i, true, y, y, 0, dt);
+      push(sp.id, x, y, z, E.size[i] * (sp.scale ?? 1), E.facing[i], state, t, flash, seen < 1 ? spawnFade : spawnFade * 0.9, tint, inGrass ? -0.12 : 0, lift);
     }
     // fainting enemies: faint clip, then dissolve
     for (let k = this.dying.length - 1; k >= 0 && !this.debugHide.actors; k--) {
@@ -1102,17 +1110,13 @@ export class Renderer {
     // where the body is
     const sy = this.chase ? py + this.rig.spriteStep : py;
     const ps = this.sheets.get(id);
-    // task JL (FRAMING.airFeet, `?airfeet=1`; off: today's look): in the air the card rises by the drawn frame's rows
-    // below its anchor, at most the feet's height over the ground under them, at most `rate` m/s
-    let want = 0;
+    // task JL (render/airfeet.ts; on with the 3D rig, `?airfeet=0` off): in the air the card rises by the drawn clip's
+    // reach below its anchor, at most the feet's height over the support under them
     if (this.airFeet && ps) {
       const clip = ps.art.clips[state], dir = dirIndex(P.facing - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
-      const fb = ps.art.silhouette?.frames[state]?.[row]?.[Math.min(frameAt(clip, t), clip.frames[row].length - 1)];
-      const ground = ctx.world.height(px, pz, py + 0.05);
-      if (fb) want = Math.min(Math.max(0, py - ground), (fb.b * ps.size.scale) / TEXELS_PER_METRE);
-    }
-    const step = FRAMING.airFeet.rate * Math.max(dt, 0);
-    this.airLift = want > this.airLift ? Math.min(want, this.airLift + step) : Math.max(want, this.airLift - step);
+      this.airLift = airLift(this.airLift, this.airFeetY, py, ctx.world.supportAt(px, py, pz), belowAnchor(ps.art.silhouette, state, row, ps.size.scale), dt);
+      this.airFeetY = py;
+    } else { this.airLift = 0; this.airFeetY = NaN; }
     // the keep-out around the crosshair (CHASE_CONFIG.reticle): the framing keeps the sprite out of it; where it cannot
     // (a wall on the shoulder, a slab over the pivot, a frame past the fixed combat allowance), the sprite dissolves by
     // how far the frame about to be drawn reaches in: at once going in, eased out over a quarter of a second
@@ -1168,9 +1172,12 @@ export class Renderer {
   private drawn: { anchor: [number, number, number]; card: CardBounds; state: AnimState; row: number; frame: number; fade: number } | null = null;
   /** the dissolve the keep-out asks of the player's own sprite (render/framing.ts fadeFor), eased out */
   private keepFade = 0;
-  /** task JL: the player's card lift in the air (FRAMING.airFeet), and whether the page turned it on (`?airfeet=1`) */
+  /** task JL (render/airfeet.ts): the player's card lift in the air and the feet it was drawn at; the enemies' lifts;
+   *  whether the cards rise in the air at all (the page turns it on with the 3D rig: FRAMING.airFeet.on, `?airfeet=`) */
   private airLift = 0;
-  airFeet = FRAMING.airFeet.on;
+  private airFeetY = NaN;
+  private readonly airLifts = new AirLifts();
+  airFeet = false;
   /** Third person: where the player's own sprite frame drawn last frame lies on screen, measured against the keep-out
    *  around the crosshair (render/framing.ts subjectBox, CHASE_CONFIG.reticle): bounds in degrees from the crosshair, the
    *  same as screen fractions (`screen`: 0..1 from the left / top), how far inside the keep-out it is (`depth`, deg; 0 or

@@ -52,13 +52,14 @@ export const FRAMING = {
   /** CL-Q4, CL-Q5: the view band, a presentation rule only, used by clampToBand alone (the live law puts the lens at
    *  the eye, lensHeight). `floor` is applied as min(floor, eye), so a lens is never lifted above its eye */
   band: { floor: 0.6, cap: 1.35 },
-  /** Task JL (D45), a look variant for the owner to pick: a sprite's anchor is the middle of its ground footprint and its
-   *  three-quarter view draws the nearer feet below it (render/framing.ts Outline.drop), which on the ground meets the
-   *  floor. In the air those rows hang below the body's feet, so a jump at a wall can look lower than the body is. `on`:
-   *  the player's card rises by the drawn frame's rows below its anchor, at most its feet's height over the ground under
-   *  them, moving at most `rate` m/s (so a landing on a top eases back, never snaps). Off by default (today's look); the
-   *  dev parameter `?airfeet=1` turns it on. Presentation only: the body, the ring and the shots stay where they are */
-  airFeet: { on: false, rate: 4 },
+  /** Task JL (D45; the owner's pick, 2026-12-07: "Use the air-feet variant"): a sprite's anchor is the middle of its
+   *  ground footprint and its three-quarter view draws the nearer feet below it, which on the ground meets the floor; in
+   *  the air those rows hung below the body. `on`: every card on the 3D view rises by its drawn clip's reach below the
+   *  anchor, at most its feet's height over the support under them (render/airfeet.ts), moving as fast as the feet do
+   *  plus `rate` m/s (so it eases only where the support under the feet jumps: over an edge, onto a top). The dev
+   *  parameter `?airfeet=0` draws today's anchoring. Presentation only: the body, the ring and the shots stay where they
+   *  are */
+  airFeet: { on: true, rate: 8 },
 };
 export type Framing = typeof FRAMING;
 
