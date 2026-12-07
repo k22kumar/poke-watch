@@ -51,8 +51,12 @@ export interface LedgeRule { catch: 'intent' | 'rollOff'; rise: number; intent: 
 interface LedgeRow extends RowBase, LedgeRule { kind: 'ledge' }
 export type TraversalTemplate = GlideRow | HoverRow | SwimRow | LedgeRow;
 /** the ledge rule of a body whose templates hold no ledge row (rules.locomotion.ledge): ride up while pushing onto the
- *  edge (the owner's initial behaviour, D30), up to the step, the wish within 60° of the edge (EG's D10 choice) */
-export const LEDGE_DEFAULT: LedgeRule = { catch: 'intent', rise: 0.6, intent: 0.5 };
+ *  edge (the owner's initial behaviour, D30), the wish within 60° of the edge (EG's D10 choice), onto a top no more than
+ *  `rise` above the feet. D45 (task JL) replaced EG's rise of 0.6 m (the step: a jump at a wall ended on tops its feet
+ *  passed up to 0.6 m below) with a small tolerance, 0.1 m (the owner's pick from JL's frames, 2026-12-07: "the initial tolerance rather than an
+ *  inherently optimal value"); the balance rule
+ *  `ledge rise = 0.6` gives back the old one */
+export const LEDGE_DEFAULT: LedgeRule = { catch: 'intent', rise: 0.1, intent: 0.5 };
 
 /** the shipped template rows (rules.locomotion.templates). A species names them by id; rule sets may retune numbers */
 export const TRAVERSAL_TEMPLATES: Record<string, TraversalTemplate> = {

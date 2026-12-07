@@ -545,6 +545,38 @@ I2a's native-resolution figure). The rise is the effects, the signal pass now bu
 crowd fills more of the frame). Bytes: `dist/index.html` 2,058,643 B (`main` 2,047,635), the side file 892,972 B (`main`
 884,074).
 
+### Pokémon in the air (task JL)
+
+A PMD sprite's anchor is the middle of its ground footprint, and its three-quarter view draws the nearer feet below the
+anchor (the outline's `drop`, render/framing.ts: Pichu 0.21 m, Totodile 0.35 m, Croconaw 0.32 m, Tauros 0.57 m,
+Feraligatr 0.59 m before the stretch; the most of any frame and row). Standing, those rows meet the ground in front of
+the anchor (JL's side frames: Tauros' hooves on the ring), so the anchor is the right ground-contact point: the sim's
+feet. In the air they hung below the body: in JL's frames Tauros' jump frame hung 0.33 m below its feet, so a jump at a
+wall looked lower than the body was.
+
+**The rule (the owner's pick, 2026-12-07, D45: "Use the air-feet variant"; render/airfeet.ts).** Every card on the 3D
+view, the player's and the enemies', rises by its drawn clip's reach below its anchor (the most of any frame of the
+clip in its direction row, so an animation never moves the card) times the card's vertical drawn factor (`drawnRise`:
+the billboard stretch and the lean, as the card shader draws the rows; so the lowest row is on the feet at every camera
+angle), at most its feet's height over the support under them (`supportAt`: the mesh world's physics support; a liquid's surface counts, so a swimmer is not lifted), never
+below 0. The lift moves as fast as the feet do plus `FRAMING.airFeet.rate` (8 m/s), so it follows a take-off, reaches
+0 on the tick the feet touch down on flat ground, and eases only where the support under the feet jumps (an axis
+crossing onto a top). One rule with no airborne state: on the ground it is today's anchoring. A walker on the ground
+(no fall speed, no hover, no lift left to ease) asks no support (`enemyLift`). A hovering wild Pokémon's lowest drawn row
+is at its hover height: flyers whose art reaches below its anchor sit higher by that reach than before JL. Presentation only: the body, its ring and shadow, the
+shots and the camera rig stay where they are; the crosshair keep-out counts the lift. The tile game keeps its cards
+(D8). `?airfeet=0` draws today's anchoring for comparison.
+
+Measured in JL's frames (Tauros, docs/looksheet/2026-12-06-jumps): a jump on open ground matches today's card on the
+landing tick; a landing onto the boulder from its step matches it from the tick after the landing; at the 2.0 m wall the
+hooves track the feet in the air.
+
+**The unified anchor, evaluated (the owner: "Prefer a unified sprite anchoring solution over state-specific offsets if
+it can achieve better spatial accuracy without unnecessary complexity").** A card always standing on its lowest drawn
+row (the reach applied on the ground too) raises every standing Pokémon by its reach: on JL's side frames Tauros' back
+legs float above the ground (`stand-tauros-unified.jpg` against `stand-tauros-final.jpg` in the look sheet). The rule
+above is that anchor wherever the feet are its reach above the support, and today's on the ground.
+
 ## The 3D range (G1b)
 
 `?mesh=range` plays the generated 3D training range (`rules.world.source = 'mesh'`, `rules.world.map = 'range'`) and
@@ -1321,6 +1353,7 @@ and `alshade`, `alambient`, `alcontact`, `alcast`, `alsoft`, `alcsize`, `alblob=
 the picked preset or of the default ("Pokémon in the world's light" above).
 The environment base (EA2b): `envart=0|1` (on by default on `?mesh=artbench`), `envao`, `envaodirect`, `envreach`, `envlit`,
 `envvar`, `envhue`, `envblend`, `envedge`, `envfog`, `envhour` ("Environment art (EA2b)" above). Round 2 (EA2b-R): `envround=1|2`, `envlight=today|concept`, `envfield`, `envpath`, `envwidth`, `envpathedge`, `envgrass`, `envcontact`, `envwallmoss`, `envdamp`, `envbank`, `envsunh`, `envsunturn`, `envsunk`, `envamb`, `envsun=rrggbb`, `envshade=rrggbb`, `envcard=neutral|world` ("Environment art (EA2b-R)" above). EA2c: `envplants=0` (no vegetation), `envcardk=<0..1>` (the cards' colour influence), `envcardsun=<gain>` ("Environment art (EA2c)" above). EA2e: `envwater=0` (today's water), and multiples of one term: `envwfoam`, `envwring`, `envwbed`, `envwstreak` (streaks and white water), `envwglint`, `envwsplash` (the puffs' size), `envwmist` (the mist's count) ("Environment art (EA2e)" above).
+Pokémon in the air (task JL): on by default; `airfeet=0` draws today's anchoring, `airfeet=1` forces the rule on ("Pokémon in the air (task JL)" above).
 `window.pokewatchThree` has `report()` (its `mesh` field: the map's source, the builders' triangles, the layers), `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.
 
 ## Measuring

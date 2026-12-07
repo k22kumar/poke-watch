@@ -34,6 +34,7 @@ import type { ThreeCamera, ThreeFrame, ThreeSheet } from './threehost';
 import { chaseFrameFor, chaseSubject } from './chaseinput';
 import { Rig3D } from './rig3d';
 import { lawFor } from '../rules/framing';
+import { AirLifts, airLift, belowAnchor, drawnRise, enemyLift } from './airfeet';
 import { Visibility, type CameraGate, type InfoGate } from './gate';
 import { VISIBILITY, type BodyPolicy } from '../rules/visibility';
 import { SignalList, damageText, faintShare, fillSignals, hitFeedbackShown, latchShare, markShown, reactionShown, type SignalTransient } from './signalfill';
@@ -993,7 +994,7 @@ export class Renderer {
     const right = this.right;
     // the frame the last push() drew (row, frame, scale, procedural offset): read back for the player's own sprite
     let lastRow = 0, lastFrame = 0, lastScale = 1, lastDx = 0, lastDy = 0;
-    const push = (id: string, x: number, y: number, z: number, scale: number, facing: number, state: AnimState, t: number, flash: number, dissolve: number, tint: number[], bias = 0) => {
+    const push = (id: string, x: number, y: number, z: number, scale: number, facing: number, state: AnimState, t: number, flash: number, dissolve: number, tint: number[], bias = 0, lift = 0) => {
       const set = this.sheetOf(id);
       if (!set) return;
       scale *= set.size.scale;
@@ -1012,10 +1013,12 @@ export class Renderer {
       else if (clip.overlay === 'flash') flash = Math.max(flash, 0.7);
       else if (clip.overlay === 'dissolve') dissolve = Math.max(dissolve, Math.min(1, t / 0.6));
       else if (clip.overlay === 'sink') { const k = Math.min(1, t / 0.5); dy = -k * k * (f.h / TEXELS_PER_METRE) * scale * this.stretch; if (t < 0.1) flash = Math.max(flash, 0.8); }
+      dy += lift;
       lastDx = dx; lastDy = dy;
       const o = set.batch.push();
       set.batch.data.set([x, y, z, scale, f.w, f.h, f.ax, f.ay, f.x / set.tw, f.y / set.th, (f.x + f.w) / set.tw, (f.y + f.h) / set.th, flash, dissolve, dx, bias, tint[0], tint[1], tint[2], dy], o);
     };
+    const leanFrom = this.lean().from;
     for (let i = 0; i < E.hi; i++) {
       if (!E.alive[i] || this.debugHide.actors) continue;
       const x = E.px[i] + (E.x[i] - E.px[i]) * alpha, z = E.pz[i] + (E.z[i] - E.pz[i]) * alpha, y = E.py[i] + (E.y[i] - E.py[i]) * alpha;
@@ -1048,7 +1051,13 @@ export class Renderer {
       if (sp.behaviour === 'charger' && E.state[i] === 1) { state = 'charge'; t = ctx.rules.enemy.chargeWindup - E.stateT[i]; flash = Math.max(flash, 0.4 + 0.4 * Math.sin(this.time * 30)); }
       else if (sp.behaviour === 'charger' && E.state[i] === 2) { state = 'attack'; t = 0.1; }
       const inGrass = E.hover[i] === 0 && ctx.world.inTallGrass(x, z);
-      push(sp.id, x, y, z, E.size[i] * (sp.scale ?? 1), E.facing[i], state, t, flash, seen < 1 ? spawnFade : spawnFade * 0.9, tint, inGrass ? -0.12 : 0);
+      // task JL: the same card rule as the player's (render/airfeet.ts); a walker on the ground (no fall speed, no hover,
+      // no lift left to ease) asks no support
+      const lift = !this.airFeet ? 0 : enemyLift(this.airLifts, i, E.vy[i], E.hover[i], E.spawnT[i] < 0.05, y, () => ctx.world.supportAt(x, y, z), () => {
+        const clip = set.art.clips[state], dir = dirIndex(E.facing[i] - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
+        return belowAnchor(set.art.silhouette, state, row, E.size[i] * (sp.scale ?? 1) * set.size.scale) * drawnRise(x - this.eye[0], y - this.eye[1], z - this.eye[2], leanFrom);
+      }, dt);
+      push(sp.id, x, y, z, E.size[i] * (sp.scale ?? 1), E.facing[i], state, t, flash, seen < 1 ? spawnFade : spawnFade * 0.9, tint, inGrass ? -0.12 : 0, lift);
     }
     // fainting enemies: faint clip, then dissolve
     for (let k = this.dying.length - 1; k >= 0 && !this.debugHide.actors; k--) {
@@ -1101,6 +1110,14 @@ export class Renderer {
     // where the body is
     const sy = this.chase ? py + this.rig.spriteStep : py;
     const ps = this.sheets.get(id);
+    // task JL (render/airfeet.ts; on with the 3D rig, `?airfeet=0` off): in the air the card rises by the drawn clip's
+    // reach below its anchor, at most the feet's height over the support under them
+    if (this.airFeet && ps) {
+      const clip = ps.art.clips[state], dir = dirIndex(P.facing - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
+      const rise = drawnRise(px - this.eye[0], sy - this.eye[1], pz - this.eye[2], this.lean().from);
+      this.airLift = airLift(this.airLift, this.airFeetY, py, ctx.world.supportAt(px, py, pz), belowAnchor(ps.art.silhouette, state, row, ps.size.scale) * rise, dt);
+      this.airFeetY = py;
+    } else { this.airLift = 0; this.airFeetY = NaN; }
     // the keep-out around the crosshair (CHASE_CONFIG.reticle): the framing keeps the sprite out of it; where it cannot
     // (a wall on the shoulder, a slab over the pivot, a frame past the fixed combat allowance), the sprite dissolves by
     // how far the frame about to be drawn reaches in: at once going in, eased out over a quarter of a second
@@ -1109,13 +1126,13 @@ export class Renderer {
     if (sil && ps) {
       const clip = ps.art.clips[state], dir = dirIndex(P.facing - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
       const fb = sil.frames[state]?.[row]?.[Math.min(frameAt(clip, t), clip.frames[row].length - 1)];
-      if (fb) { const ov = overlayReach(clip); keep = fadeFor(subjectBox({ eye: this.eye, yaw: this.yaw, viewPitch: this.pitch }, [px, sy, pz], cardOf(fb, ps.size.scale, ov.x, ov.y), CHASE_CONFIG.reticle).depth); }
+      if (fb) { const ov = overlayReach(clip); keep = fadeFor(subjectBox({ eye: this.eye, yaw: this.yaw, viewPitch: this.pitch }, [px, sy, pz], cardOf(fb, ps.size.scale, ov.x, ov.y + this.airLift), CHASE_CONFIG.reticle).depth); }
     }
     this.keepFade = Math.max(keep, this.keepFade - dt / 0.25);
     const close = Math.max(near, this.keepFade);
     this.drawn = null;
     if (!blink && !this.debugHide.actors && !this.debugHide.player) {
-      push(id, px, sy, pz, 1, P.facing, state, t, flash, close, [1, 1, 1], inGrass ? -0.12 : 0);
+      push(id, px, sy, pz, 1, P.facing, state, t, flash, close, [1, 1, 1], inGrass ? -0.12 : 0, this.airLift);
       if (ps && ps.batch.count && close <= 0) { this.silSheet = ps; this.silData.set(ps.batch.data.subarray((ps.batch.count - 1) * 20, ps.batch.count * 20)); }
       // the frame just drawn, for subjectBox(): its measured outline at the drawn scale, with its procedural offset
       const fb = ps?.art.silhouette?.frames[state]?.[lastRow]?.[lastFrame];
@@ -1156,6 +1173,12 @@ export class Renderer {
   private drawn: { anchor: [number, number, number]; card: CardBounds; state: AnimState; row: number; frame: number; fade: number } | null = null;
   /** the dissolve the keep-out asks of the player's own sprite (render/framing.ts fadeFor), eased out */
   private keepFade = 0;
+  /** task JL (render/airfeet.ts): the player's card lift in the air and the feet it was drawn at; the enemies' lifts;
+   *  whether the cards rise in the air at all (the page turns it on with the 3D rig: FRAMING.airFeet.on, `?airfeet=`) */
+  private airLift = 0;
+  private airFeetY = NaN;
+  private readonly airLifts = new AirLifts();
+  airFeet = false;
   /** Third person: where the player's own sprite frame drawn last frame lies on screen, measured against the keep-out
    *  around the crosshair (render/framing.ts subjectBox, CHASE_CONFIG.reticle): bounds in degrees from the crosshair, the
    *  same as screen fractions (`screen`: 0..1 from the left / top), how far inside the keep-out it is (`depth`, deg; 0 or
