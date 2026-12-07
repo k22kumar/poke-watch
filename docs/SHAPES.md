@@ -19,7 +19,7 @@ docs/NATURAL_ENVIRONMENTS.md parts 3, 4, 6, 8 and 9.
 1. In short
 2. The requirements
 3. The authoritative representation (3.8: the library as built, SH1; 3.9: the integration as built, SH2; 3.10: over
-   and under as built, SH3)
+   and under as built, SH3; 3.11: the joins between parts as drawn, SF)
 4. Collision fidelity: the fit measure
 5. Object identity and run-time change
 6. Stacked surfaces and spaces
@@ -551,6 +551,85 @@ test or gate.
    size-passage and route tests of `tests/shapestack.test.ts`, which pin the same navmesh facts the corridor reads (the
    narrow group's floor polygons through the tunnel and under the arch, none of Large or Extra Large in the tunnel or
    under the bridge); the judges themselves are a report.
+
+### 3.11 The joins between parts as drawn (SF)
+
+SF (2026-12-06) fixed the flicker of the owner's walk 2 (2026-12-04): "When I rotate the camera, the areas where the
+bridge connects to other surfaces appear to flicker or change colour." Brief: docs/tasks/SF.md. Tests:
+`tests/partjoins.test.ts`. Code: `src/render/world3d/joins.ts` (`partJoins`), read by `presentationParts`
+(src/render/world3d/present3d.ts) and drawn by `part-solid` (src/render/world3d/builders.ts). The rule's data:
+`PART_JOINS` (src/rules/styles/builders.ts).
+
+**The cause.** Two parts that overlap or touch were each drawn as their whole closed solid. Where a face of one lies on a
+face of the other, facing the same way, both are drawn at one depth, and the depth test picks either from frame to frame
+as the camera moves. On the test ground (SH2's and SH3's halves) four joins put two colours at one depth:
+
+| Join | The two parts | The shared top |
+|---|---|---|
+| the root bridge's west end | `bridge` (path) on `west-terrace` (ground), the deck running 0.5 m into it | 1.0 m² at 2.0 m |
+| the root bridge's east end | `bridge` (path) on `east-terrace` (ground) | 1.0 m² at 2.0 m |
+| the arch's crest | `arch` part 2 (rock) on `arch-terrace` (ground) | 0.8 m² at 4.30 m |
+| the worn stair's top step | `stair` part 3 (path) on `terraces` part 1 (ground) | 3.45 m² at 2.4 m |
+
+Further same-colour faces were drawn twice (cliff on cliff: the terraces' two levels, the slope walls against the east
+terrace): no colour change, the same fault. Faces inside another part (the deck's ends inside the terraces, the legs' tops
+under the crest) were drawn too, hidden. No cause outside the world's builders: the depth buffer and the shaders are not
+involved (the frames below change only where two parts meet).
+
+**The rule**, for every two parts P and Q whose solids are convex (every form but a closed exact mesh):
+1. The piece of a face of P that lies inside Q, or on Q's boundary, is not drawn (a closed solid: two parts pressed face
+   to face hide both faces).
+2. Where a face of P lies on a face of Q that faces the same way, exactly one is drawn: the **larger solid's**
+   (`PART_JOINS.winner = 'larger'`; ties go to the lower skin id). A smaller part reads as set into the larger one: the
+   bridge's path ends at its terrace's edge, the terrace's ground covers the 0.5 m the deck runs in, the crest's rock
+   ends at its terrace, the stair's top step shows the terrace's ground. `'smaller'` draws the smaller part's face
+   instead (the bridge's path runs 0.5 m onto the terrace). The brief left the choice open ("can wait"); the owner sees
+   it in the frames.
+3. The cuts leave vertices on the winner's edges (T-junctions, where the rasteriser can leave single-pixel cracks). Every
+   part's face with such a vertex inside an edge takes it and is drawn as a fan about its centre: 348 vertices on the
+   test ground.
+
+The cut is `subtractConvex` (half-spaces in turn; the pieces outside are kept, the rest is inside). `cutBetween`
+(solid.ts) cuts a solid by one plane between two envelopes, which is not this; it stays for the concept builders.
+Only the drawn form changes: colliders, navigation, every golden and every replay read the model, which the joins never
+touch (tested: the test ground's `gameplayHash` before and after building its parts). The range has no parts, so the
+joins never run there: its drawn parts are main's byte for byte (measured against main 5e3676a: 34,899 triangles, the
+same parts' hash). The pass costs about 6 ms once per map load on the test ground (32 parts change).
+
+**What it does not cover** (ROADMAP): a closed exact mesh is not convex, so no part is cut by one (F266; none on the test
+ground or the range); a kit piece and a part are not joined (F267: one 0.50 m² sliver on the test ground, the field
+floor's edge at the hollow against the terraces' base, both cliff, 5 cm tall at the ground).
+
+**The frames** (`node tools/range3d.mjs <index.html> <out> turn --map shapeground ...`, Chrome's new headless mode on the
+real GPU, 1280 × 720, Pichu, 24 frames over a 3° turn with the sim frozen, a box over each join; a pixel counts as
+changed when R + G + B moves by more than 48 between two frames). main 5e3676a against this task's build, same poses:
+
+| Join (pose) | Box | Changed per frame, main | This build |
+|---|---|---|---|
+| bridge, east end (at 18.6, 8; look 13, 8; pitch 0.3) | 0,520 940×200 | 25.69 % | 0.31 % |
+| bridge, west end (the same pose) | 380,150 440×90 | 4.17 % | 2.70 % (the dummy's pixel edges in the box, as in main) |
+| arch crest (at 19.6, −9.6; look 13, −10; pitch 0.35) | 400,165 360×80 | 12.72 % | 0.58 % |
+| stair's top step (at −16.8, 13.2; look −11, 12.8; pitch 0.35) | 470,165 540×70 | 25.67 % | 0.40 % |
+
+The contact sheets (eight frames of each box through the turn): docs/looksheet/2026-12-06-sf-joins/, `before-*.png`
+(main) and `after-*.png` (this build). Before, the path and the ground swap in patches from frame to frame; after, each
+join keeps one colour.
+
+**Decided without asking in SF (D10).** Each can be undone without moving a recorded decision, a contract other systems
+read, or a shipped baseline (the drawn form only; every hash as recorded; the range unchanged), and each has a test.
+1. **The larger solid wins a same-facing join** (rule 2). Alternatives: the smaller (the path runs onto the terrace);
+   by role (path over ground: needs a role order for every pair); by object order (arbitrary to the reader). Criterion:
+   one part draws each shared point, for either winner. Covered by "part joins: the winner is data ..." and the
+   invariants run for both winners. It is a look choice the brief deferred to the frames; the switch is
+   `PART_JOINS.winner`.
+2. **Every drawn part cuts, not only collide parts.** The brief says "inside another collide part"; a part the
+   small-part rule drops (drawn, no collider) hides what lies inside it all the same. Alternative: colliders only (a face
+   inside a dropped part stays drawn, hidden, and can double at a flush face). Covered by the invariants (every part).
+3. **Closing the T-junctions** (rule 3). Alternative: leave them (possible single-pixel cracks along each cut, showing the
+   floor under the part). Criterion: no vertex of a cut lies inside another part's edge. Covered by "part joins: on the
+   test ground ...", which fails with the step removed (checked).
+4. **`PART_JOINS.eps` 1e-5 m and `minArea` 1e-8 m².** The lattice is 5 cm and a cut's rounding is under 1e-12 m.
+   Alternative: 1e-6 m (the same results here). Covered by the invariants.
 
 ## 4. Collision fidelity: the fit measure
 

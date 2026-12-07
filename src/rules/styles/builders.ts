@@ -28,6 +28,20 @@ export const SHAPE_BUILDERS = ['part-solid'] as const;
 export type BlockBuilderId = (typeof MESH_BUILDERS)[number];
 export type BuilderId = BlockBuilderId | (typeof CONCEPT_BUILDERS)[number] | (typeof SHAPE_BUILDERS)[number];
 
+/** which part's face is drawn where two shape parts' faces lie on each other, facing the same way (task SF): the larger
+ *  solid's, or the smaller's */
+export type PartJoinWinner = 'larger' | 'smaller';
+/**
+ * The joins between shape parts (task SF, src/render/world3d/joins.ts; docs/SHAPES.md 3.11): a face piece inside another
+ * part, or on its boundary, is not drawn, and where two faces lie on each other facing the same way only the winner's is.
+ * `winner`: the larger solid's face (a smaller part reads as set into the larger: the root bridge's path ends at its
+ * terrace's edge, the terrace's ground shows over the 0.5 m the deck runs into it); 'smaller' draws the smaller part's
+ * over it instead. Recorded, not asked (the brief's "can wait"): the owner sees it in the frames. `eps` (m): how far a
+ * point may stand from a plane and still lie on it (the lattice is 5 cm, a cut's rounding is under 1e-12 m); `minArea`
+ * (m²): a cut piece smaller than this is not drawn.
+ */
+export const PART_JOINS: { winner: PartJoinWinner; eps: number; minArea: number } = { winner: 'larger', eps: 1e-5, minArea: 1e-8 };
+
 /** a kit piece's builder by its skin kind (archetype pieces go by ARCHETYPE_BUILDER) */
 export const KIT_BUILDER: Record<Exclude<SkinKind, 'archetype'>, BlockBuilderId | (typeof SHAPE_BUILDERS)[number]> = {
   floor: 'kit-box', wall: 'kit-box', roof: 'kit-box', block: 'kit-box', cheek: 'kit-box', ramp: 'kit-ramp', stairs: 'kit-stairs',

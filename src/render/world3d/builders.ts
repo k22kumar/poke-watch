@@ -25,6 +25,7 @@ import { CONCEPT_ARCHETYPE_BUILDER, CONCEPT_KIT_BUILDER } from '../../rules/styl
 import { conceptDressing, conceptSkin } from './concept';
 import { boxSolid, cut, envelopeCut, norm, shapeRng, type Box3, type Face, type V3 } from './solid';
 import type { TopField } from './topfield';
+import { solidTriangles } from './joins';
 
 /** what a part is drawn as: the world (casts shadows), dressing and cues (receive only), the backdrop (no shadows) */
 export type Layer = 'world' | 'dressing' | 'backdrop' | 'cue';
@@ -93,6 +94,9 @@ export interface BuildCtx {
   wear?: (x: number, z: number) => number;
   /** G1c: the binding's top treatments by role (Q23.3; ResolvedStyle.topTreatment); absent: none */
   topTreatment?: Partial<Record<string, TopTreatment>>;
+  /** SF: every shape part's drawn faces with the joins applied (joins.ts partJoins), by skin id; absent: a part draws its
+   *  whole solid */
+  joins?: ReadonlyMap<string, Face[]>;
 }
 
 export const UP: V3 = [0, 1, 0];
@@ -350,19 +354,13 @@ function pillar(G: GeoSink, s: Skin, C: BuildCtx) {
 
 /** a shape object's part (task SH2; docs/SHAPES.md 3.6): its own faces (the collider's geometry, `Skin.solid`), drawn flat
  *  in today's plain look, tops in the top role and the rest in the side role (an overhead part shows its underside), with
- *  the kit's strokes on steep faces. Any form draws the same way: an axis or turned box, a convex hull, an exact mesh */
+ *  the kit's strokes on steep faces. Any form draws the same way: an axis or turned box, a convex hull, an exact mesh.
+ *  SF: with the joins (`C.joins`), the pieces inside another part, or under another part's face that wins the join, are
+ *  not drawn (joins.ts) */
 function partSolid(G: GeoSink, s: Skin, C: BuildCtx) {
   const S = s.solid;
   if (!S) throw new Error(`builders: part ${s.id} has no solid`);
-  const variant: Variant = C.muted.has(s.space) ? 'muted' : 'base', faces: Face[] = [], P = S.pos;
-  for (let t = 0; t < S.tris.length; t += 3) {
-    const a = 3 * S.tris[t], b = 3 * S.tris[t + 1], c = 3 * S.tris[t + 2];
-    const A: V3 = [P[a], P[a + 1], P[a + 2]], B: V3 = [P[b], P[b + 1], P[b + 2]], D: V3 = [P[c], P[c + 1], P[c + 2]];
-    const u: V3 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v: V3 = [D[0] - A[0], D[1] - A[1], D[2] - A[2]];
-    const n: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    if (!(Math.hypot(n[0], n[1], n[2]) > 1e-12)) continue;
-    faces.push({ pts: [A, B, D], n: norm(n) });
-  }
+  const variant: Variant = C.muted.has(s.space) ? 'muted' : 'base', faces = C.joins?.get(s.id) ?? solidTriangles(S);
   emitSolid(G, faces, s.top, s.side, 'world', variant, s.under);
   strokes(G, faces, s.side, 'world', C.shape.strokeDensity, s.id);
 }

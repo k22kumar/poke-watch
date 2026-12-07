@@ -6,6 +6,7 @@ import { footprintBox, type WorldModel, type Vec3 } from '../../world/model';
 import type { Presentation, StationCue } from '../../world/presentation';
 import { GeoSink, buildDressing, buildPlate, buildSkin, buildTallGrass, type BuildCtx, type Part } from './builders';
 import type { TopField } from './topfield';
+import { partJoins } from './joins';
 import { STATION_CUES, stationLabel } from '../../rules/stationcues';
 import { wearAt } from '../../rules/styles/concept';
 
@@ -60,7 +61,9 @@ export const mutedSpaces = (P: Presentation): Set<string> => new Set(P.stations.
 export function presentationParts(model: WorldModel, P: Presentation, shape: ShapeBlock, field: TopField, G = new GeoSink(), topTreatment?: BuildCtx['topTreatment']): Part[] {
   const muted = mutedSpaces(P);
   // G1c: the wear field over the map's markers (wear marks stand near its sources and nowhere else)
-  const C: BuildCtx = { shape, field, muted, wear: (x, z) => wearAt(model.markers, x, z), ...(topTreatment ? { topTreatment } : {}) };
+  // SF: the joins between shape parts, once for the map (none on a map without parts)
+  const joins = P.skins.some((s) => s.kind === 'part') ? partJoins(P.skins).faces : undefined;
+  const C: BuildCtx = { shape, field, muted, wear: (x, z) => wearAt(model.markers, x, z), ...(topTreatment ? { topTreatment } : {}), ...(joins ? { joins } : {}) };
   for (const s of P.skins) buildSkin(G, s, C);
   for (const d of P.dressing.instances) buildDressing(G, d, C, false);
   for (const d of P.dressing.backdrop) buildDressing(G, d, C, true);
