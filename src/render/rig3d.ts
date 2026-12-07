@@ -66,6 +66,9 @@ export const RIG3D = {
   aheadTurn: 0.3,
   /** 1: the look ahead follows the body's move up and down in the air too (a jump, a fall); 0: on the ground only */
   aheadAir: 1,
+  /** the look ahead runs only for a turn of at least `aheadMinTurn` rad or a move of at least `aheadMinMove` m over
+   *  `ahead` s; a feet speed over `snapSpeed` m/s is a respawn or a snap, not a move, and is not looked ahead along */
+  aheadMinTurn: 0.02, aheadMinMove: 0.05, snapSpeed: 40,
   /** an arm whose lens the eye does not see is cut back to the last point it sees, found in this many halvings (task CE) */
   seeSteps: 6,
   /** the near plane (m): FRAMING.lensClear, down to `nearFrac` × the eye's height for a low eye but never under
@@ -293,7 +296,7 @@ export class Rig3D {
     if (dt > 0 && !this.fresh) {
       const q = 1 - Math.exp(-dt / Math.max(1e-6, RIG3D.aheadSmooth));
       let vx = (f.x - this.lastX) / dt, vz = (f.z - this.lastZ) / dt, vy = RIG3D.aheadAir || (f.grounded && grounded0) ? (f.y - this.lastY) / dt : 0;
-      if (Math.hypot(vx, vy, vz) > 40) vx = vy = vz = 0; // a respawn or a snap, not a move
+      if (Math.hypot(vx, vy, vz) > RIG3D.snapSpeed) vx = vy = vz = 0; // a respawn or a snap, not a move
       this.yawRate += (this.turned / dt - this.yawRate) * q; this.vx += (vx - this.vx) * q; this.vy += (vy - this.vy) * q; this.vz += (vz - this.vz) * q;
     } else if (this.fresh) this.yawRate = this.vx = this.vy = this.vz = 0;
     this.turned = 0; this.lastX = f.x; this.lastY = f.y; this.lastZ = f.z;
@@ -359,7 +362,7 @@ export class Rig3D {
     const T = RIG3D.ahead, dyaw = clamp(this.yawRate * T, -RIG3D.aheadTurn, RIG3D.aheadTurn);
     let mx = this.vx * T, my = this.vy * T, mz = this.vz * T;
     const mL = Math.hypot(mx, my, mz);
-    if (P && mL > 0.05) {
+    if (P && mL > RIG3D.aheadMinMove) {
       // the eye ahead stands where the eye reaches along the move (a dash up stairs would put it inside the steps, where
       // no arm is free, and bring the lens to the eye: CT's first cause in another form)
       // and it must be a place a lens could stand: clear, and seen from the eye (a liquid's bank can let the reach
@@ -367,11 +370,11 @@ export class Rig3D {
       const ux = mx / mL, uy = my / mL, uz = mz / mL;
       let r = P.reach ? P.reach(ox, oyw, oz, ux, uy, uz, mL) : P.free(ox, oyw, oz, ux, uy, uz, mL);
       const ok = (q: number) => { const x = ox + ux * q, y = oyw + uy * q, z = oz + uz * q; return !P.near(x, y, z) && (!P.sees || P.sees(ox, oyw, oz, x, y, z)); };
-      for (let i = 0; i < RIG3D.seeSteps && r > 0.05 && !ok(r); i++) r *= 0.5;
-      if (!(r > 0.05) || !ok(r)) r = 0;
+      for (let i = 0; i < RIG3D.seeSteps && r > RIG3D.aheadMinMove && !ok(r); i++) r *= 0.5;
+      if (!(r > RIG3D.aheadMinMove) || !ok(r)) r = 0;
       mx = ux * r; my = uy * r; mz = uz * r;
     } else mx = my = mz = 0;
-    if (P && T > 0 && !this.fresh && (Math.abs(dyaw) > 0.02 || Math.hypot(mx, my, mz) > 0.05)) {
+    if (P && T > 0 && !this.fresh && (Math.abs(dyaw) > RIG3D.aheadMinTurn || Math.hypot(mx, my, mz) > RIG3D.aheadMinMove)) {
       const yP = wrap(this.yaw + dyaw), rxP = -Math.cos(yP), rzP = Math.sin(yP), AP = this.armFor(e, e0, yP);
       const LP = Math.hypot(AP[0], AP[1], AP[2]), oxP = ox + mx, oyP = oyw + my, ozP = oz + mz;
       if (LP > 1e-6) {

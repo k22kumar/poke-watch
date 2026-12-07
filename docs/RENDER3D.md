@@ -439,7 +439,8 @@ backGlide). To make it again: extract 47b437a with `git archive`, copy this bran
 | The wall exercise (`scripts/camlab.ts`, F133), Hariyama: the largest shift; hops (tiles / Rapier) | 2.38 m; 3 / 2.38 m; 3 | 1.09 m; 1 / 0.70 m; 0 |
 | The wall exercise, Wailord (tiles / Rapier) | 3.19 m; 4 / 3.19 m; 4 | 1.32 m; 1 / 1.30 m; 1 |
 | All sixteen replay tracks (`scripts/rigstats.ts --gate`): hops; fading while moving; the lens within its clearance | 122; 1.8 %; 0 | 63; 2.7 %; 0 |
-| Fading while moving, per replay track that changed by over 0.5 points: gorge-hold (Tauros, the adapter's River Gorge on tile physics); gorge-hold-navmesh; gorge-hold-3d (the 3D stack) | 1.5 %; 0.0 %; 1.3 % | 7.9 %; 3.0 %; 1.5 % |
+| Fading while moving, per replay track that changed by over 0.5 points: gorge-hold (Tauros, the adapter's River Gorge on tile physics); gorge-hold-navmesh; grotto-totodile (the adapter's Shoal Grotto) | 1.5 %; 0.0 %; 25.9 % | 7.9 %; 3.0 %; 27.4 % |
+| Fading while moving on the 3D stack's own Hold track, gorge-hold-3d | 1.3 % | 1.5 % |
 | The probe's cost in Node on Rapier and on both flags (replay tracks, µs a frame; rays a frame) | 12–53; 15–48 | 28–92; 33–86 |
 
 `tests/rig3d-enclosed.test.ts` pins it: twelve runs that each broke an invariant before (a move over 0.5 m against the
@@ -477,8 +478,9 @@ Wailord, Tauros at the edge) with 4–5 m arms, and fast flicks and dashes. A fl
 at 30 m/s, faster than the lens may move. Where the arm is cut faster than the lens may follow and the eye would not
 see it there, the lens takes the nearest good point at once: a smaller hop than before, but a hop (ROADMAP F263).
 Fading rose with the view turning (52 to 165 frames), where lenses that used to hide behind a wall now stand in front
-of it; one replay track, gorge-hold on tile physics (the frozen test ground, D8), now fades 7.9 % of the time it moves,
-over CL-Q9's per-map line of 5.5 %, while the same track on the 3D stack stays at 1.5 % (F265), and the probe costs about twice what it did (F264).
+of it. Two replay tracks on the frozen test ground (D8) are over CL-Q9's per-map line of 5.5 % fading while moving:
+gorge-hold on tile physics now (1.5 % to 7.9 %), and grotto-totodile further than before (25.9 % to 27.4 %); the 3D
+stack's gorge-hold-3d stays at 1.5 % (F265), and the probe costs about twice what it did (F264).
 
 ## Camera lab (task CR)
 

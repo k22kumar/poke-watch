@@ -1188,8 +1188,9 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   frames with the player's own Pokémon faded over half went from 52 to 165 of `camtight --enclosed`'s turning runs
   (876 against 857 over all 300 runs); on all sixteen replay tracks together fading while moving went from 1.8 % to
   2.7 %. CL-Q9's line (5.5 % fading while moving) is per map: one track now crosses it, gorge-hold (Tauros on the
-  adapter's River Gorge, tile physics: the frozen test ground, D8), 1.5 % → 7.9 %; gorge-hold-navmesh 0.0 % → 3.0 %;
-  the 3D stack's gorge-hold-3d 1.3 % → 1.5 %. G2b repeats the report on the generated River Gorge (F100). Lenses that used to stand behind a wall now stand in front of it, nearer the body, and after a pull-in the
+  adapter's River Gorge, tile physics: the frozen test ground, D8), 1.5 % → 7.9 %; one was over it before CE and is
+  further over, grotto-totodile (the adapter's Shoal Grotto), 25.9 % → 27.4 %; gorge-hold-navmesh 0.0 % → 3.0 %; the 3D
+  stack's gorge-hold-3d 1.3 % → 1.5 %. G2b repeats the report on the generated River Gorge (F100). Lenses that used to stand behind a wall now stand in front of it, nearer the body, and after a pull-in the
   lens holds 0.25 s and eases out over 0.45 s as before (CL-Q9's starting values). The owner's walk judges it.
 
 ### Found in EA2e (2026-12-04)
