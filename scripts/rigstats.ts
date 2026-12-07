@@ -6,7 +6,7 @@
 // the eye (0 is the gate: tests/rig3d.test.ts holds it on two maps, ROADMAP F130; a lens that came all the way in is
 // at the sight origin and is not counted). --gate exits 1 on any clip.
 // CL-Q9's line is the adapter maps' 5.5 % (fading while moving on required routes); its report on the 3D range is X1a's
-// if G1b has not merged (F100). --species <id> swaps every track's partner (F96: `tynamo`, the lowest eye).
+// (F100): `npx tsx scripts/rigstats.ts -mesh`, the range's replay tracks on the shipped rules. --species <id> swaps every track's partner (F96: `tynamo`, the lowest eye).
 // --approach <habitat>:<seed> measures, instead of the replay tracks, the walk from the spawn to the Hold's point on
 // that habitat and seed, by its direct and its flanking route (scripts/lib/cambench.ts approachTrack: the real player
 // physics on the tile map, the view turning to the way ahead), for each of --species a,b,c (the camera review's
@@ -47,7 +47,8 @@ function ride() {
   let last: [number, number] | null = null;
   return {
     tick(ctx: SimContext, spc: Species, x: number, y: number, z: number, grounded: boolean, yaw: number, moving: boolean) {
-      if (ctx.world.map !== model) { model = ctx.world.map; W = new RigWorld(worldOf(ctx), new PropIndex(fromArenaMap(ctx.world.map))); ready = false; }
+      // a mesh world's probe reads its model, as the page's rig does (render/rigworld.ts rigWorldFor; X1a, F100)
+      if (ctx.world.map !== model) { model = ctx.world.map; const M = worldOf(ctx).tiles.mesh?.model; W = new RigWorld(worldOf(ctx), new PropIndex(M ?? fromArenaMap(ctx.world.map))); ready = false; }
       const an = anatomyOf(spc, ctx.rules);
       if (!ready) { rig.snapTo(x, y, z, yaw); ready = true; }
       rig.yaw = yaw;
