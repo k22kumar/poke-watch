@@ -1232,8 +1232,13 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   item 4), so a chasing crowd overlaps itself around the player. perf-sim's crowd, hazards on (docs/COLLISION.md
   "Cost"): within 4 m of the player 110 of 200 bodies (17 without collision) and 246 of 500 (70); overlapping pairs 2,723
   and 18,752 (650 and 8,044). It is C's behaviour on main, kept by PC-P (its brief: C's behaviours do not change), and its
-  cost is fixed. Whether a crowd may pile up like that is a question for co-op waves (T1), with the owner's PC question
-  "Do crowds jam, or feel stuck, in narrow places?".
+  cost is fixed. The live watch shows it too: `npx tsx scripts/stuckwatch.ts all 3 --physics rapier --nav navmesh
+  --known tests/fixtures/stuckwatch-known.json` (the `stuckwatch-3d` gate, crowd 120) on PC-P's head gives 91 player
+  episodes, 84 of them pinned (the bot held where it stands with 8 to 114 Pokémon within 2.5 m, median 86), and 112 enemy
+  episodes over 113,040 enemy-seconds; main `4c41318` without collision gave 14 (0 pinned) and 83 over 272,755. TRAPPED
+  stays 0 and the known-site gate passes: each pinned bot had free headings and a reachable room on the map; the bodies
+  around it held it. Whether a crowd may pile up like that is a question for co-op waves (T1), with the owner's PC
+  question "Do crowds jam, or feel stuck, in narrow places?".
 - **F271. The broad phase hands back whole 3 m cells** [open, performance; T1, specialised (D49)]: after PC-P a move
   that does not take the teammate shortcut (57 to 59 % of moves in perf-sim's crowd: a body not yet held up, a knocked
   body, a charge) and the shortcut's teammate scan walk every body in the grid cells around the move. From 200 to 500

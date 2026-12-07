@@ -60,6 +60,10 @@ test('collision rules: on by default on the 3D stack, with C\'s table; the excep
   assert.equal(exceptionFor(C, { ...facts, overlapping: true })?.then, 'soft', 'overlapping teammates part softly');
   assert.equal(exceptionFor(C, { ...facts, teammates: false, overlapping: true }), null, 'overlapping opponents are never pushed deeper');
   assert.equal(shoveSpeed(COLLISION_RESPONSES.move, 88, 3.5, 1, 10, 9), 0, 'ordinary movement blocks');
+  // no weight on either side (rules.collision.defaultMass 0 for a Pokémon with no canonical weight): nothing to share,
+  // no shove and no bounce (PC-P kept the result A's ratio test gave)
+  assert.equal(shoveSpeed(COLLISION_RESPONSES.dash, 0, 0, 1, 24, 9), 0, '0 kg against 0 kg: no shove');
+  assert.equal(afterSpeed(COLLISION_RESPONSES.dash, 0, 0, 24), 0, '0 kg against 0 kg: no bounce');
 });
 
 test('collision: walking into a Pokémon stops at its body on the 3D stack, passes through it off the 3D stack (physics alone)', () => {

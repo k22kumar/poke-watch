@@ -1,7 +1,8 @@
 // Where Pokémon collision's cost goes as the crowd grows (task PC-P Scope item 1; docs/COLLISION.md "Cost").
 //
 //   npx tsx scripts/contactcost.ts [sizes=50,100,200,300,500] [--repeat N] [--seconds S] [--save F.json] [--against F.json]
-//   (before task PC-P only: [--collide on|off|both], which sets PC's flag rules.collision.actors, preset C)
+//   (on a commit before task PC-P only: [--collide on|off|both], which sets PC's flag rules.collision.actors, preset C;
+//   since PC-P the flag is gone and the tool refuses --collide, so an old command never measures a different scene)
 //
 // perf-sim's scene (scripts/perf-sim.ts): the crowd of scripts/lib/crowd.ts chasing the bot, on the 3D stack (Rapier
 // and the navmesh), hazards on, the runs totodile seed 1, cyndaquil seed 2 and bulbasaur seed 3 to S seconds (240), the
@@ -21,6 +22,7 @@
 // "off" rows of an earlier run saved with --save and named by --against (PC-P: the base commit's cost without collision);
 // per body it is that over the size.
 import { createRun, disposeRun, step } from '../src/sim/run';
+import { defaultRules } from '../src/rules/defaults';
 import { botInput } from '../src/sim/bot';
 import { initPhysicsNode } from '../src/physics/node';
 import { PhysicsWorld } from '../src/physics/world';
@@ -45,6 +47,7 @@ const repeat = Math.max(1, Number(arg('--repeat')) || 1);
 const seconds = Number(arg('--seconds')) || 240;
 type Mode = 'off' | 'C' | 'default';
 const which = arg('--collide');
+if (which !== undefined && !('actors' in defaultRules.collision)) throw new Error('--collide works only on a commit before task PC-P: Pokémon collision is now on by default on the 3D stack and has no switch (compare with a base run saved by --save, through --against)');
 const modes: Mode[] = which === undefined ? ['default'] : which === 'both' ? ['off', 'C'] : which === 'on' ? ['C'] : ['off'];
 const OVERRIDE: Record<Mode, object> = { off: { collision: { actors: false } }, C: { collision: { actors: true, preset: 'real' } }, default: {} };
 const save = arg('--save'), against = arg('--against');
