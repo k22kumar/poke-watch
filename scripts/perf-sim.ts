@@ -18,6 +18,10 @@
 //
 // `--viewsight` turns rules.aim.viewSight on (task CL: spatial shots launch from and are checked from the anatomical eye;
 // with --aim, the aimbot's lens follows the camera law).
+// `mesh:<map>` (task X1a) plays an authored 3D map (src/rules/maps: `mesh:range`, the 3D training range) on the shipped
+// rules (src/rules/shipped.ts: Rapier, the navmesh, the generated map, shots from the eye) instead of the tile meadow;
+// it needs `--physics rapier --nav navmesh`. The gate `perf-sim-mesh-50` judges it at REALISTIC_CROWD; `perf-sim-mesh`
+// is its 500-Pokémon benchmark (D49).
 // `--repeat N` replays every run N times and keeps, for each tick, the fastest of the N timings. The runs are
 // deterministic, so tick i does the same work each time: the minimum strips scheduler and GC noise, which on a
 // shared machine can triple the raw p99. Both the raw (first pass) and the min-of-N percentiles are printed;
@@ -38,6 +42,8 @@ import { actorStats } from '../src/sim/enemy3d';
 import type { SimContext } from '../src/sim/types';
 import { PhysicsMover } from '../src/sim/physseam';
 import { REALISTIC_CROWD } from './lib/gateprofiles';
+import { SHIPPED_RULES } from '../src/rules/shipped';
+import { mapById } from '../src/rules/maps';
 const engine = process.argv.includes('--physics') ? process.argv[process.argv.indexOf('--physics') + 1] : 'tiles';
 if (engine !== 'tiles' && engine !== 'rapier') throw new Error(`--physics tiles|rapier, not ${engine}`);
 if (engine === 'rapier') { await initPhysicsNode(); PhysicsWorld.clock = () => performance.now(); }
@@ -79,12 +85,17 @@ function deepMerge(a: Record<string, unknown>, b: Record<string, unknown>): Reco
   for (const [k, v] of Object.entries(b)) out[k] = v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' ? deepMerge(out[k] as Record<string, unknown>, v as Record<string, unknown>) : v;
   return out;
 }
+// X1a: mesh:<map>, an authored 3D map on the shipped rules (the 3D stack only)
+const meshMap = process.argv.find((a) => a.startsWith('mesh:'))?.slice(5) ?? null;
+if (meshMap !== null && !mapById(meshMap)) throw new Error(`mesh:${meshMap}: no authored 3D map by that name`);
+if (meshMap !== null && (engine !== 'rapier' || navEngine !== 'navmesh')) throw new Error('mesh:<map> runs on the 3D stack: add --physics rapier --nav navmesh');
+const MESH_RULES: Record<string, unknown> = meshMap ? deepMerge(SHIPPED_RULES as unknown as Record<string, unknown>, { world: { map: meshMap } }) : {};
 const raw: number[] = [], best: number[] = [];
 let coated = 0, coatSamples = 0;
 for (const [species, seed] of [['totodile', 1], ['cyndaquil', 2], ['bulbasaur', 3]] as [string, number][]) {
   let mins: Float64Array | null = null, mask: Uint8Array | null = null;
   for (let r = 0; r < (process.argv.includes('--repeat') ? repeat : 1); r++) {
-    const ctx = createRun({ seed, species, mods: [crowd(target)], ruleOverrides: deepMerge({ physics: { engine }, nav: { engine: navEngine }, ...(viewSight ? { aim: { viewSight: true } } : {}) }, PERF_RULES) as never });
+    const ctx = createRun({ seed, species, mods: [crowd(target)], ruleOverrides: deepMerge(deepMerge(MESH_RULES, { physics: { engine }, nav: { engine: navEngine }, ...(viewSight ? { aim: { viewSight: true } } : {}) }), PERF_RULES) as never });
     if (r === 0 && ctx.nav) navBuilds.push(`${species} seed ${seed} ${ctx.nav.buildMs.map((v) => v.toFixed(0)).join('+')} ms`);
     if (r === 0 && ctx.nav?.full) actorRuns.push(ctx);
     const times: number[] = [], inBand: number[] = [];
@@ -115,7 +126,7 @@ for (const [species, seed] of [['totodile', 1], ['cyndaquil', 2], ['bulbasaur', 
 }
 const pct = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return (p: number) => s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 const line = (a: number[]) => { const q = pct(a); return `p50 ${q(0.5).toFixed(3)} ms  p95 ${q(0.95).toFixed(3)} ms  p99 ${q(0.99).toFixed(3)} ms  max ${q(1).toFixed(3)} ms`; };
-console.log(`ticks sampled at ~${target} enemies: ${raw.length}${aimed ? ' (spatial aim: crosshair ray on every input)' : ''}, physics ${engine}, nav ${navEngine}`);
+console.log(`ticks sampled at ~${target} enemies: ${raw.length}${aimed ? ' (spatial aim: crosshair ray on every input)' : ''}, physics ${engine}, nav ${navEngine}${meshMap ? `, mesh:${meshMap} on the shipped rules (viewSight ${MESH_RULES.aim ? 'on' : 'off'})` : ''}`);
 console.log(line(raw));
 const gateOn = repeat > 1 ? best : raw;
 if (repeat > 1) console.log(`min of ${repeat}: ${line(best)}`);

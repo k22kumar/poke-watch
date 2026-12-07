@@ -55,6 +55,18 @@ test('gates (D49, task PC-P): the 3D budget holds at the realistic crowd; the 50
   for (const p of ['movement', 'nav', 'world'] as const) for (const id of ['perf-sim-3d-50', 'perf-sim-3d']) assert.ok(PROFILES[p].includes(id), `${p} runs ${id}`);
 });
 
+test('gates (task X1a): the shipped 3D range\'s perf and stuck gates, the shipped page on the staged site, the GPU release gate', () => {
+  const real = GATES['perf-sim-mesh-50'], bench = GATES['perf-sim-mesh'], stuck = GATES['stuckwatch-mesh'];
+  assert.ok(real && !real.benchmark && real.run.includes('mesh:range') && real.run.includes(String(REALISTIC_CROWD)) && real.run.includes('--aim'), 'the mesh range is judged at the realistic crowd, with the crosshair ray');
+  assert.ok(bench.benchmark && bench.run.includes('mesh:range') && bench.run.includes('500'), 'its 500 run is a benchmark');
+  assert.ok(stuck.run.includes('mesh:range') && stuck.run.includes('120'), 'the watch on the mesh range, 120 s a run');
+  for (const p of ['movement', 'nav', 'world'] as const) for (const id of ['perf-sim-mesh-50', 'perf-sim-mesh', 'stuckwatch-mesh']) assert.ok(PROFILES[p].includes(id), `${p} runs ${id}`);
+  for (const id of ['site-3d', 'gpu-release', 'range-3d']) assert.ok(PROFILES.render.includes(id), `render runs ${id}`);
+  assert.ok(!GATES['range-3d'].run.includes('--query'), 'range-3d checks the shipped page, no query');
+  assert.ok(GATES['range-three'].run.join(' ').includes('tiles=1') && GATES['three-signal'].run.join(' ').includes('tiles=1'), 'the tile range\'s three.js gates open the tile game');
+  assert.ok(!GATES['gpu-release'].benchmark, 'the GPU release gate is judged');
+});
+
 const row = (id: string, status: GateResult['status'], exit: number | null): GateResult => ({ id, status, what: id, cmd: id, script: null, exit, wallSec: exit === null ? null : 1, note: '', log: exit === null ? null : `.gates/x/logs/${id}.log` });
 const head = { profile: 'base', commit: 'abc', dirty: false, base: 'abc', startedAt: '2026-11-27T00:00:00.000Z', wallSec: 1, jobs: 4 };
 

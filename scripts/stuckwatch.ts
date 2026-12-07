@@ -19,8 +19,9 @@
 //   the tile World until I1c
 //   --known <file> (I1c, owner 2026-11-27): the both-flags gate, no TRAPPED but at a listed site (map, seed, tile; any
 //   partner, any time; tests/fixtures/stuckwatch-known.json); a TRAPPED anywhere else fails (exit 1)
-//   mesh:<map> (task SH2): watches an authored 3D map (src/rules/maps: `mesh:shapeground`, the shape test ground) on the
-//   mesh world, with the shape switch on; it needs both flags (--physics rapier --nav navmesh). The escape probe reads
+//   mesh:<map> (task SH2): watches an authored 3D map (src/rules/maps: `mesh:shapeground`, the shape test ground;
+//   `mesh:range`, the shipped 3D range, X1a) on the mesh world; it needs both flags (--physics rapier --nav navmesh). The
+//   shape switch is on only for a map with shape objects (X1a: the range plays on the shipped setting, off). The escape probe reads
 //   support and liquids through the world seam there (no tile World), a liquid's surface from the physics world
 //   --save <file> writes this run's TRAPPED episodes (JSON); --compare <file> matches them against a saved run by
 //   identity and fails (exit 1) on any TRAPPED the saved run does not have. I1b's gate (owner, 2026-11-25): no flag-on
@@ -42,12 +43,20 @@ import type { SimContext } from '../src/sim/types';
 import { crowd } from './lib/crowd';
 import { initNavNode } from '../src/nav/node';
 import { worldOf, type BodyMove } from '../src/sim/worldquery';
+import { mapById } from '../src/rules/maps';
+import { needsShapes } from '../src/world/gen';
 
 /** a TRAPPED player episode, by identity (map, seed, species, window tick, tile) and where exactly */
 export interface TrapRec { map: string; seed: number; species: string; tick: number; tile: [number, number]; x: number; z: number; y: number }
 export interface StuckReport { map: string; seed: number; species: string; playerStuck: number; playerPinned: number; playerTrapped: number; enemyStuck: number; holding: number; samples: number; notes: string[]; hash: string; trapped: TrapRec[] }
 
 const NAV: [number, number] = [0, 0], OUT: [number, number] = [0, 0];
+/** a mesh map loads with the shape switch only when it has shape objects (the shipped range: off; X1a) */
+function meshNeedsShapes(id: string): boolean {
+  const m = mapById(id);
+  if (!m) throw new Error(`mesh:${id}: no authored 3D map by that name`);
+  return needsShapes(m);
+}
 
 // I3: `--nav navmesh` (anywhere on the command line) watches runs on rules.nav.engine 'navmesh' (src/nav): enemies steer by
 // the navmesh, and "has a route" is the navmesh's answer (navDir for a wide body, navDist for a narrow one)
@@ -148,7 +157,7 @@ export function escapeOf(ctx: SimContext): { free: number; room: number; trapped
 
 export function watch(map: string, seed: number, seconds: number, species = 'totodile', extra: object = {}): StuckReport {
   const nav = NAV_ENGINE === 'navmesh' ? { nav: { ...(extra as { nav?: object }).nav, engine: 'navmesh' } } : {};
-  const where = map.startsWith('mesh:') ? { world: { source: 'mesh', map: map.slice(5), shapes: true } } : { worldgen: { mode: 'generated', regionSeed: seed, locations: { meadow: map, dusk: map, badlands: map, frost: map } } };
+  const where = map.startsWith('mesh:') ? { world: { source: 'mesh', map: map.slice(5), shapes: meshNeedsShapes(map.slice(5)) } } : { worldgen: { mode: 'generated', regionSeed: seed, locations: { meadow: map, dusk: map, badlands: map, frost: map } } };
   const ctx: SimContext = createRun({ seed, species, mods: [crowd(120)], ruleOverrides: { ...where, ...extra, ...nav } as never });
   const W = ctx.world, P = ctx.player, E = ctx.enemies, R: StuckReport = { map, seed, species, playerStuck: 0, playerPinned: 0, playerTrapped: 0, enemyStuck: 0, holding: 0, samples: 0, notes: [], hash: '', trapped: [] };
   const WIN = 300; // ticks (5 s)
