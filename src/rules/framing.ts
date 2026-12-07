@@ -52,6 +52,13 @@ export const FRAMING = {
   /** CL-Q4, CL-Q5: the view band, a presentation rule only, used by clampToBand alone (the live law puts the lens at
    *  the eye, lensHeight). `floor` is applied as min(floor, eye), so a lens is never lifted above its eye */
   band: { floor: 0.6, cap: 1.35 },
+  /** Task JL (D45), a look variant for the owner to pick: a sprite's anchor is the middle of its ground footprint and its
+   *  three-quarter view draws the nearer feet below it (render/framing.ts Outline.drop), which on the ground meets the
+   *  floor. In the air those rows hang below the body's feet, so a jump at a wall can look lower than the body is. `on`:
+   *  the player's card rises by the drawn frame's rows below its anchor, at most its feet's height over the ground under
+   *  them, moving at most `rate` m/s (so a landing on a top eases back, never snaps). Off by default (today's look); the
+   *  dev parameter `?airfeet=1` turns it on. Presentation only: the body, the ring and the shots stay where they are */
+  airFeet: { on: false, rate: 4 },
 };
 export type Framing = typeof FRAMING;
 

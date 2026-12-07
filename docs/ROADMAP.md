@@ -1192,7 +1192,8 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   or unnatural backward displacement"]: when the ledge catch does not ride (the wish points away, or the rule is
   `rollOff`), LOCOMOTION rule 5 carries the falling body clear of the edge by the least shift that lets the fall go on:
   over a few ticks, the largest single tick 0.22 m (Extra Large, 6 m/s run-up). A cap per tick (a ledge rule number)
-  would smooth it; the owner plays first.
+  would smooth it; the owner plays first. *JL (2026-12-06): with the catch's `rise` at 0.1 m (D45), a near miss deeper
+  than that rolls off instead of being caught, so this roll-off happens more often now; the walk is the check.*
 - **F182. The landing glide can carry a body off a small top** [answered by BR, 2026-12-03: `acceleration` per Pokémon in the balance rules, docs/BALANCE_RULES.md; the value itself is the owner's to play]: with no input after landing, a body glides
   its speed ÷ `rules.player.groundAccel` (16/s): 0.26–0.28 m at run speed, as on flat ground. On a rock top 1.5 m deep
   a landing near the far side glides off it (Tauros on rock-1, its axis 0.4 m from the face at the jump, EG's probe). A feel value: BR makes
@@ -1219,6 +1220,13 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   `VISIBILITY.camera.samples` reach ±1.5 radius; a sprite much wider or narrower than its body radius could show its
   marks a sliver early or late at a cover's edge (measured on Snorlax only: shown from 1.4 % of the body drawn, hidden
   when none draws).
+
+### Found in JL (2026-12-06)
+
+- **F268. The range's jump block reads "apex 1.84 m"** [open, a text fix]: `src/rules/maps/range.ts` (the station's
+  rule) and `src/world/arenas.ts` quote the jump's height as v² / 2g, 1.84 m. At 60 ticks a second the held jump's feet
+  peak at 1.75 m, the same for every class (JL measured it). The generator's jump gate uses v² / 2g less the keep-away
+  (1.74 m, `src/world/gen/gates.ts`), which matches the arc; only the two texts are off.
 
 ### Found in SF (2026-12-06)
 

@@ -24,11 +24,16 @@
 //             box whose colour moved more than --thr (default 48, the sum over R, G and B): run it on two builds at one
 //             pose and compare (the turn itself moves edges by the same amount in both; a join drawn twice at one depth
 //             adds speckle that the turn re-rolls every frame)
+//   jump      (task JL) frame strips of a run-up jump at a face: --at x,z (the start) --look x,z (along the heading)
+//             --species id, --rises a,b (the ledge rise of each strip, rules.locomotion.ledge.rise), --every n, --ticks n,
+//             --view behind|side, --name file; each rise's frames as <name>-<rise>-t<tick>.png, the strip as
+//             <name>-<rise>.jpg (the feet, grounded and the controller's catches printed under each frame) and
+//             <name>.json (per tick: the feet, grounded, catches)
 //   --map <id>: another map by name (`artbench`, EA2b's art bench; `shapeground`, SH2's shape test ground); any map but
 //             the range opens with the shape switch, shapes=1. --pitch <rad> pitches the pose's view (EA2b)
-// usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape|concept|pose|turn|ground|actorlight> [--backend webgpu|webgl] [--query 'k=v&…'] [--map id] [--headed] [filter]
+// usage: node tools/range3d.mjs <build dir>/index.html <out dir> <probe|stations|shape|concept|pose|turn|ground|actorlight|jump> [--backend webgpu|webgl] [--query 'k=v&…'] [--map id] [--headed] [filter]
 import { chromium } from 'playwright';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[1] : d);
@@ -46,6 +51,10 @@ const posePitch = Number(opt('--pitch', '0')), poseAt = opt('--at', ''), poseLoo
 const poseRef = Number(opt('--ref', '40'));
 // `turn` (SF): the strip's frames, the turn in degrees, the box measured and the colour threshold
 const turnSteps = Number(opt('--steps', '24')), turnSpan = Number(opt('--span', '3')), turnClip = opt('--clip', ''), turnThr = Number(opt('--thr', '48'));
+// `jump` (task JL): the strips' rises, the ticks between frames, the ticks in all, the start's distance from the face and
+// the view (`behind`: the game camera as it follows; `side`: the rig turned a quarter to the heading's left)
+const jumpRises = opt('--rises', '0.6,0.1').split(',').map(Number), jumpEvery = Number(opt('--every', '3')), jumpTicks = Number(opt('--ticks', '45'));
+const jumpView = opt('--view', 'behind'), jumpFloor = Number(opt('--floor', 'NaN'));
 const [file, out, what = 'probe', filter] = argv;
 mkdirSync(out, { recursive: true });
 
@@ -256,6 +265,52 @@ else if (what === 'turn') {
   console.log(`${poseName}: changed px per frame mean ${mean.toFixed(0)} max ${max} of ${m.area} (${((100 * mean) / m.area).toFixed(2)} %)${logs.length ? '  console: ' + logs.slice(0, 3).join(' | ') : ''}`);
   rows.push({ id: poseName, changed: m.changed, area: m.area, mean, max, logs });
   await p.close();
+}
+else if (what === 'jump') {
+  const at = poseAt.split(',').map(Number), look = poseLook.split(',').map(Number);
+  const hl = Math.hypot(look[0] - at[0], look[1] - at[1]), hx = (look[0] - at[0]) / hl, hz = (look[1] - at[1]) / hl;
+  const log = {};
+  for (const rise of jumpRises) {
+    const { p, logs } = await open(poseSpecies, '');
+    await pose(p, { at, look, pitch: posePitch, ref: Number.isNaN(jumpFloor) ? poseRef : jumpFloor + 0.3 });
+    await p.evaluate(({ rise, side, hx, hz }) => {
+      const W = window.pokewatch, c = W.ctx;
+      c.rules.locomotion.ledge.rise = rise; // the default ledge rule, read by reference (traversalOf: no ledge row)
+      if (side) W.renderer.look(W.renderer.rig.yaw - (Math.atan2(hx, hz) - Math.PI / 2), 0);
+    }, { rise, side: jumpView === 'side', hx, hz });
+    await p.evaluate('window.pokewatch.advance(0.25, { frames: 15 })');
+    const ticks = [], shots = [];
+    for (let t = 0; t <= jumpTicks; t++) {
+      const st = await p.evaluate(({ t, hx, hz }) => {
+        const W = window.pokewatch, c = W.ctx, P = c.player;
+        W.advance(1 / 60, { frames: 1, input: { mx: hx, mz: hz, jump: t < 12, jumpPressed: t === 0 } });
+        const k = c.world.physics?.worldFor(c.world).characterStats;
+        return { t, y: P.y, x: P.x, z: P.z, grounded: P.grounded, catches: k?.catches ?? 0 };
+      }, { t, hx, hz });
+      ticks.push(st);
+      if (t % jumpEvery === 0) {
+        await p.waitForTimeout(30);
+        const path = `${out}/${poseName}-${rise}-t${String(t).padStart(2, '0')}.png`;
+        await p.screenshot({ path });
+        shots.push({ path, ...st });
+      }
+    }
+    log[rise] = ticks;
+    // the strip: the frames in a row of six per line, each with its tick, feet and state, as one page screenshot
+    const c0 = ticks[0].catches;
+    const cells = shots.map((s) => `<figure><img src="data:image/png;base64,${readFileSync(s.path).toString('base64')}"><figcaption>t${s.t} feet ${s.y.toFixed(2)} m ${s.grounded ? 'ground' : 'air'}${s.catches > c0 ? ' caught' : ''}</figcaption></figure>`).join('');
+    const html = `<html><body style="margin:0;background:#111;color:#eee;font:13px sans-serif"><h3 style="margin:6px">${poseName}: ${poseSpecies}, ledge rise ${rise} m, view ${jumpView}</h3><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:4px">${cells}</div><style>figure{margin:0}img{width:100%;display:block}figcaption{padding:2px 4px}</style></body></html>`;
+    const sp = await b.newPage({ viewport: { width: 1800, height: 400 }, deviceScaleFactor: 1 });
+    await sp.goto('about:blank');
+    await sp.setContent(html, { waitUntil: 'load' });
+    await sp.screenshot({ path: `${out}/${poseName}-${rise}.jpg`, type: 'jpeg', quality: 84, fullPage: true });
+    await sp.close();
+    const end = ticks[ticks.length - 1];
+    console.log(`${poseName} rise ${rise}: end feet ${end.y.toFixed(3)} ${end.grounded ? 'ground' : 'air'}, catches ${end.catches - c0}${logs.length ? '  console: ' + logs.slice(0, 3).join(' | ') : ''}`);
+    rows.push({ id: `${poseName}-${rise}`, logs });
+    await p.close();
+  }
+  writeFileSync(`${out}/${poseName}.json`, JSON.stringify(log, null, 1));
 }
 else if (what === 'concept') {
   // (the wait lets a station message from the pose before fade out)

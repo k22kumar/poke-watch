@@ -286,6 +286,31 @@ export class CharacterKit {
     let nx: number, fy: number, nz: number, ground = k.computedGrounded();
     if (n === 0) { nx = io.x + io.dx; fy = io.y + this.v.y; nz = io.z + io.dz; }
     else { const m = k.computedMovement(); nx = io.x + m.x; fy = io.y + m.y; nz = io.z + m.z; }
+    // An airborne move never ends above its own trajectory (D45, task JL): Rapier's slide turns planar motion into lift
+    // where a round bottom meets an edge (it lets a rising body climb any contact, and a falling one any within the climb
+    // angle), so a jump at a wall rose up to 0.3 × the radius faster than its arc, over the edge. The move keeps the
+    // trajectory's height (the start, plus the rise of a rising move) and as much of the controller's planar carry as fits
+    // there (halved until it fits). Where its start does not fit there it already overlaps what it met (a cast that grazed
+    // an edge on its way down can stop past contact, ROADMAP F58): it is lifted at its start only as far as it must be to
+    // fit, at most to the controller's own answer's height (where even that does not fit, the answer stands)
+    if (!io.supported && n > 0) {
+      const cap = io.y + Math.max(this.v.y, 0);
+      if (fy > cap + C.step.tolerance) {
+        let h = cap;
+        if (!this.fits(col, io.x, cap + L, io.z)) {
+          let lo = cap, hi = fy;
+          if (!this.fits(col, io.x, hi + L, io.z)) hi = NaN;
+          else for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (this.fits(col, io.x, mid + L, io.z)) hi = mid; else lo = mid; }
+          h = hi;
+        }
+        if (h === h) {
+          const px = nx - io.x, pz = nz - io.z;
+          let f = 1;
+          for (let i = 0; i < 8 && !this.fits(col, io.x + px * f, h + L, io.z + pz * f); i++) f = i < 7 ? f / 2 : 0;
+          nx = io.x + px * f; fy = h; nz = io.z + pz * f;
+        }
+      }
+    }
     // a rising move cut by a ceiling: a collision with a surface that faces down (within the climb angle of straight down)
     io.ceiling = false;
     if (this.v.y > 0) for (let i = 0; i < n; i++) { const c = k.computedCollision(i); if (c && c.normal1.y <= -this.cosClimb) { io.ceiling = true; break; } }
@@ -375,7 +400,7 @@ export class CharacterKit {
             // the ledge catch (D30): pushing onto the edge, the body lands on it, perched on its round bottom, and the
             // roll carries it up onto the top from the next tick while the wish holds (a body resting on an edge ahead
             // of its wish, F69); let go, the support rule drops it and it rolls off. Else it rolls off now
-            else if (this.rides(io, nx, nz, fy)) { fy -= d; ground = true; this.stats.catches++; }
+            else if (this.rides(io, nx, nz, fy - d)) { fy -= d; ground = true; this.stats.catches++; }
             else if (this.clearEdge(col, io.r, nx, fy + L, nz, yt + L)) { nx = this.p.x; fy = yt; nz = this.p.z; ground = f > -Infinity && yt <= f; }
             else { fy -= d; ground = true; }
           }
@@ -456,16 +481,24 @@ export class CharacterKit {
 
   /** Does a falling body ride the ledge's edge the last cast met (D30, src/rules/traversal.ts LedgeRule)? Its catch
    *  rides (catchRise > 0), the wish points at the edge (the least cosine catchIntent, from the axis at x, z to the
-   *  contact), the edge's top is no more than catchRise (and never more than the step) above the feet at fy, and the
-   *  controller's move this tick took the body toward it (pressed against something it cannot pass, it rolls off: a
-   *  ride never hangs on an edge) */
+   *  contact), the top it would stand on is no more than catchRise (and never more than the step) above the feet at fy,
+   *  and the controller's move this tick took the body toward it (pressed against something it cannot pass, it rolls
+   *  off: a ride never hangs on an edge).
+   *  The top it would stand on (D45, task JL: the clearance is measured from the feet to the surface the body ends on, the
+   *  same on every surface): the caught top (a box's exact top), or the support one footprint inward from the contact
+   *  where the surface goes on rising (a hull's rounded shoulder, a mesh: the contact's own height is below the top there,
+   *  and the roll would carry the body up the shoulder past the tolerance). The probe starts at the highest feet the catch
+   *  allows, so a surface higher than that inward reads as at least that high (a ray that starts inside a solid meets it
+   *  at once) and refuses the catch */
   private rides(io: CharacterMove, x: number, z: number, fy: number): boolean {
     const rise = Math.min(io.catchRise ?? 0, io.stepUp), wx = io.wx ?? 0, wz = io.wz ?? 0, M = this.met;
     const w = Math.sqrt(wx * wx + wz * wz), cx = M.x - x, cz = M.z - z, cl = Math.sqrt(cx * cx + cz * cz);
     if (!(rise > 0) || !(w > 0) || !(cl > 1e-6)) return false;
     if ((wx * cx + wz * cz) / (w * cl) < (io.catchIntent ?? 0)) return false;
     if (!(M.top - fy <= rise)) return false;
-    return (x - io.x) * cx + (z - io.z) * cz > 0;
+    if (!((x - io.x) * cx + (z - io.z) * cz > 0)) return false;
+    const from = fy + rise + this.rules.rest, ix = M.x + (cx / cl) * io.r, iz = M.z + (cz / cl) * io.r;
+    return this.under(ix, from, iz, from - fy + this.rules.snap) - fy <= rise;
   }
 
   /** Carry a capsule off the ledge edge the last cast met: the least horizontal shift away from the contact (toward and

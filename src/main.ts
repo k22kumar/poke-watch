@@ -687,6 +687,8 @@ async function boot() {
     // tile renderer keeps its ChaseRig
     // what the 3D view hides (task VR, D26): natural hiding by default, ?vis=eye for the anti-peek gate
     renderer.visibility = bodyPolicyFrom(params);
+    // task JL: the player's card in the air (FRAMING.airFeet), a look variant for the owner: ?airfeet=1 on, ?airfeet=0 off
+    if (params.has('airfeet')) renderer.airFeet = params.get('airfeet') === '1';
     renderer.useRig3D((c) => world(c).model);
     if (camlab) {
       lab = new CamLab({

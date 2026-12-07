@@ -545,6 +545,20 @@ I2a's native-resolution figure). The rise is the effects, the signal pass now bu
 crowd fills more of the frame). Bytes: `dist/index.html` 2,058,643 B (`main` 2,047,635), the side file 892,972 B (`main`
 884,074).
 
+### The player in the air (task JL)
+
+A PMD sprite's anchor is the middle of its ground footprint, and its three-quarter view draws the nearer feet below the
+anchor (the outline's `drop`, render/framing.ts: Pichu 0.21 m, Totodile 0.35 m, Croconaw 0.32 m, Tauros 0.57 m,
+Feraligatr 0.59 m before the stretch). Standing, those rows meet the ground in front of the anchor (JL's frame of Tauros
+from the side: the hooves on the ring), so the anchor is the right ground-contact point: the sim's feet. In the air they
+hang below the feet, so a jump at a wall can look lower than the body is: at the top of a held jump (feet 1.75 m)
+Tauros' drawn hooves are about 1.2 m up. A look variant for the owner (D45, docs/tasks/JL.md): `FRAMING.airFeet`
+(src/rules/framing.ts; off, today's look; the dev parameter `?airfeet=1`) raises the player's card by the drawn frame's
+rows below its anchor (its measured silhouette at the drawn scale), at most its feet's height over the ground under them,
+moving at most `rate` (4 m/s), so on a landing onto a top it eases back down instead of snapping. Presentation only:
+the body, its ring and shadow, the shots and the camera rig stay where they are. Frames: JL's strips
+(`tools/range3d.mjs … jump --query airfeet=1`).
+
 ## The 3D range (G1b)
 
 `?mesh=range` plays the generated 3D training range (`rules.world.source = 'mesh'`, `rules.world.map = 'range'`) and
@@ -1321,6 +1335,7 @@ and `alshade`, `alambient`, `alcontact`, `alcast`, `alsoft`, `alcsize`, `alblob=
 the picked preset or of the default ("Pokémon in the world's light" above).
 The environment base (EA2b): `envart=0|1` (on by default on `?mesh=artbench`), `envao`, `envaodirect`, `envreach`, `envlit`,
 `envvar`, `envhue`, `envblend`, `envedge`, `envfog`, `envhour` ("Environment art (EA2b)" above). Round 2 (EA2b-R): `envround=1|2`, `envlight=today|concept`, `envfield`, `envpath`, `envwidth`, `envpathedge`, `envgrass`, `envcontact`, `envwallmoss`, `envdamp`, `envbank`, `envsunh`, `envsunturn`, `envsunk`, `envamb`, `envsun=rrggbb`, `envshade=rrggbb`, `envcard=neutral|world` ("Environment art (EA2b-R)" above). EA2c: `envplants=0` (no vegetation), `envcardk=<0..1>` (the cards' colour influence), `envcardsun=<gain>` ("Environment art (EA2c)" above). EA2e: `envwater=0` (today's water), and multiples of one term: `envwfoam`, `envwring`, `envwbed`, `envwstreak` (streaks and white water), `envwglint`, `envwsplash` (the puffs' size), `envwmist` (the mist's count) ("Environment art (EA2e)" above).
+The player in the air (task JL): `airfeet=1` raises the player's card in the air so its lowest drawn row follows the feet ("Actors and effects (I2b)": "The player in the air (task JL)"); `airfeet=0` today's look.
 `window.pokewatchThree` has `report()` (its `mesh` field: the map's source, the builders' triangles, the layers), `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.
 
 ## Measuring

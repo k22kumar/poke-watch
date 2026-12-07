@@ -168,20 +168,48 @@ centre is the capsule's lift above them only for Rapier's calls):
      within 3° of horizontal: `SIDEWAYS` in `src/physics/controller.ts`). The cast is repeated keeping no offset. Before
      EG such a face was read as a ledge's edge, and the roll-off carried the body off by its footprint + 4 cm in one
      tick (0.44 m Small to 0.89 m Extra Large), most often on landing at the foot of a rock after a jump that fell short.
-   - **The ledge catch (EG; the owner, 2026-12-02, ROADMAP D30).** A third exception, from the body's ledge rule
-     ("Capabilities": `traversalOf(species).ledge`, the default `rules.locomotion.ledge`). With `catch` `'intent'`, a
-     body whose round bottom catches the edge lands on it, perched, when all hold: the player's wish points onto the
-     edge (the cosine between the wish and the direction from the axis to the contact at least `intent`), the edge's top
-     is no more than `rise` above the feet (and never more than the step), and the controller's move this tick took the
-     body toward the edge. From the next tick the roll (rule 3: a body resting on an edge ahead of its move) carries it
+   - **An airborne move never ends above its own arc (task JL; the owner, 2026-12-04, ROADMAP D45).** Rapier's slide
+     turns planar motion into lift where a round bottom meets an edge: it lets a rising body climb any contact (its
+     "climbing intent") and a falling one any contact within the climb angle. Before JL a run-up jump at a wall rose over
+     the edge faster than its arc (1.70 → 1.90 m where the free arc peaks at 1.75 m) and, with the catch off, ended on
+     tops up to 0.15 m (Tiny to Medium) and 0.25 m (Large, Extra Large) above its arc. Now, when the controller's answer
+     for an airborne move ends higher than the move's own height (the start, plus the rise of a rising move, within
+     `step.tolerance`), the move keeps that height and as much of the controller's planar carry as fits there (halved
+     until it fits). Where the start itself does not fit there (a cast that grazed an edge left the capsule a few
+     millimetres into it, F58), it is lifted at its start only as far as it must be to fit. No replay moved for this.
+     What is left: a landing whose axis crosses the edge in the tick the arc is at its highest stands the feet on the
+     top up to 2 cm above them (the landing above; `tests/jumplanding.test.ts` allows 3 cm).
+   - **The ledge catch (EG; the owner, 2026-12-02, ROADMAP D30; its tolerance D45, task JL).** A third exception, from
+     the body's ledge rule ("Capabilities": `traversalOf(species).ledge`, the default `rules.locomotion.ledge`). With
+     `catch` `'intent'`, a body whose round bottom catches the edge lands on it, perched, when all hold: the player's
+     wish points onto the edge (the cosine between the wish and the direction from the axis to the contact at least
+     `intent`), the top it would stand on is no more than `rise` above its perched feet (and never more than the step),
+     and the controller's move this tick took the body toward the edge. The top it would stand on (JL) is the caught
+     top (a box's exact top), or the support one footprint inward from the contact where the surface goes on rising (a
+     hull's rounded shoulder, a mesh): the contact's own height is below the top there, and before JL the roll then
+     carried the body up the shoulder past the rise (the shape test ground's boulder: up to 0.41 m above the feet's
+     highest point, Pichu included, whose round bottom reaches only 0.29 m). The probe starts at the highest feet the
+     catch allows, so a higher surface inward reads as at least that high and refuses the catch. From the next tick the roll (rule 3: a body resting on an edge ahead of its move) carries it
      onto the top at its own speed. Otherwise, and always with `'rollOff'` or a `rise` of 0, it rolls off as above. The
      catch follows the wish on the tick it happens; afterwards the body's momentum is its own: let go on the edge and its
      ground glide (as on flat ground) may still carry it the last few centimetres onto the top (EG measured up to 0.21 m
      from the edge), and pushing away rolls it off. A shove has no wish and never catches; the tile resolver has its own
-     airborne step and ignores the rule (D8). Measured on a 1.45 m face at 6 m/s (`tests/rockedges.test.ts`): with the
-     catch every class lands on the top from every run-up of 0 to 3.0 m and never moves back (0 m in every tick; the test allows 5 cm);
-     the catch band ends at 3.14 to 3.42 m (without it, the roll-off band ended at 2.20 to 2.76 m), widest for the
-     largest bodies, whose round bottom reaches the edge first. The controller counts catches (`characterStats.catches`).
+     airborne step and ignores the rule (D8). Measured on a 1.45 m face at 6 m/s (`tests/rockedges.test.ts`), EG with
+     its `rise` of 0.6 m: every class landed on the top from every run-up of 0 to 3.0 m and never moved back (0 m in
+     every tick; the test allows 5 cm); the catch band ended at 3.14 to 3.42 m (without it, the roll-off band ended at
+     2.20 to 2.76 m), widest for the largest bodies, whose round bottom reaches the edge first. JL, `rise` 0.1 m (the arc
+     clears this face by 0.30 m): every class lands from every run-up of 0 to 2.58 m (Extra Large) up to 2.92 m (Tiny),
+     catching at most 0.10 m; at 0.6 m on JL's controller, 3.00 to 3.14 m. The controller counts catches
+     (`characterStats.catches`).
+     **What the tolerance does (JL, D45).** The held jump's arc peaks at 1.75 m at 60 ticks a second for every class
+     (`(jumpVelocity² / 2·gravity)` is 1.84 m between ticks). With EG's 0.6 m a body ended on tops its feet passed up to
+     0.25 m (Tiny), 0.35 m (Small, Medium), 0.55 m (Large) and 0.65 m (Extra Large) below, the round bottom's reach
+     bounding the small ones: Large reached 2.3 m tops and Extra Large 2.4 m. With 0.1 m every class ends on a top at
+     most 0.1 m above its arc's highest feet, on every surface (`tests/jumplanding.test.ts`: box faces every class, the
+     shape test ground's hulls, slabs, terrace, walls, bridge deck and root leg with the validation set's heroes). The
+     0.6 m stays one balance rule away (`ledge rise = 0.6`). The 2.0 m terraces and bridge deck of the shape test ground
+     are no longer jumpable (they have slopes); the boulder's top from its 0.45 m step, a knife edge (0.45 + 1.75 =
+     2.20 m), stays reachable for every hero of the validation set (Extra Large by a catch; at a `rise` of 0 it is not).
      Balance rules (docs/BALANCE_RULES.md; task BR, ROADMAP F183) set `catch`, `rise` and `intent` per Pokémon (`ledge
      catch`, `ledge rise`, `ledge intent`) over the body's ledge rule; the ground glide is `acceleration` (F182).
    - **Decided without asking (EG, D10).** Each can be undone without moving a recorded decision; each is tested.
@@ -189,7 +217,8 @@ centre is the capsule's lift above them only for Rapier's calls):
        1e-3 (missed a Tiny ball's contact on a face, which reads 0.011 in f32); comparing the contact's height with the
        round bottom's centre (needs the cast's witness height, centimetres noisy at an edge). Test: the wall drops of
        `tests/rockedges.test.ts` (2475 cases, 0 carried off; red before the fix).
-     - *The defaults* `rise` 0.6 m and `intent` 0.5. The rise equals the step (`rules.player.stepHeight`), so a catch
+     - *The defaults* `rise` 0.6 m and `intent` 0.5 (the rise replaced by D45: 0.1 m since JL, measured, for the owner to confirm from
+       JL's frames). The rise equals the step (`rules.player.stepHeight`), so a catch
        never climbs higher above the feet than a walking body may step; the intent lets the wish be within 60° of the
        edge, so a 45° approach to a straight edge catches and a wish along the edge does not. Both are rule data
        (`rules.locomotion.ledge`), probed by the rule-switch test (a rise of 0.05 reaches fewer tops; a wish along the
@@ -250,7 +279,7 @@ the replay hash (ROADMAP F62). A restored snapshot reuses the capsule colliders 
   3 m walk at 0.5, 3 and 9 m/s: 0 difference; the first cut drifted 0.7 mm), a flat-floor jump flies the tile arc and
   lands on the tile's tick at y === 0, and `jumptiming --physics rapier` taps jump at ticks 12 54 96 as on tiles.
 
-**Checks.** `tests/rockedges.test.ts` (EG, 7 cases: drops beside a wall, the 3D range rock's stand and edge walk, the ledge catch, its let-go, its rule switches and its range repro). `tests/stepping.test.ts` (11 cases): the capsules; every class climbs 0.3, 0.5, 0.55 and 0.6 m at 0.5–9 m/s
+**Checks.** `tests/rockedges.test.ts` (EG, 7 cases: drops beside a wall, the 3D range rock's stand and edge walk, the ledge catch, its let-go, its rule switches and its range repro). `tests/jumplanding.test.ts` (JL, 4 cases: no airborne move ends above its arc; no jump ends on a top past the rise above its arc, and a rise of the step does; the shape test ground's surfaces with the validation set; the jump stations stay reachable). The harnesses: `scripts/jlmeasure.ts` (box faces, every class, by height and run-up; `--trace` one jump), `scripts/jlground.ts` (the shape test ground's faces), `scripts/jltrace.ts` (one jump there, tick by tick). `tests/stepping.test.ts` (11 cases): the capsules; every class climbs 0.3, 0.5, 0.55 and 0.6 m at 0.5–9 m/s
 head-on and at 45° and refuses 0.62, 0.65 and 0.8 m; crease stalls (risk R13) 0 ticks on the climbs and on the range's
 stair flight; the 2.4 m underpass; **the drops (F66):** every class at 0.5–9 m/s from two starts off 0.3, 0.3582,
 0.359, 0.4, 0.5, 0.6 and 0.8 m, grounded per tick from the edge as on tiles (420 walks, 0 differences), coyote time on
@@ -288,7 +317,7 @@ ability (`rules/abilities.ts`) stays a Ground-damage immunity.
 | `glide` | `glider` | ballistic lift row: Jump held in the air clamps the fall to `rules.player.glideFallSpeed` | player | `player.ts` → `LocoTick.lift` |
 | `hover` | `fixed-hover` (`height` 0.9, `step` 0.05, `levels` 10, `bob` 0.15, `bobRate` 3) | wild body at `height + ((slot × 37) mod levels) × step` above the terrain, bobbing; no footprint, no wall test | AI (`enemies.ts`, until R7) | `enemies.ts` spawn and bob |
 | `swim` | `surface-swimmer` | safe in open water: no exposure, `rules.hazards.water.safeSpeed` | both | `canSwim` → `hazards.safeIn` |
-| `ledge` | none shipped; every body without one reads `rules.locomotion.ledge` (`catch` `'intent'`, `rise` 0.6, `intent` 0.5) | what an airborne body does when its round bottom catches a ledge's edge: rides onto the top while the wish pushes onto it (`'intent'`), or rolls off (`'rollOff'`); "Resolvers" rule 5 (D30) | player | `player.ts` → `LocoTick.ledge` → the controller |
+| `ledge` | none shipped; every body without one reads `rules.locomotion.ledge` (`catch` `'intent'`, `rise` 0.1 since JL, D45 (EG's 0.6 before), `intent` 0.5) | what an airborne body does when its round bottom catches a ledge's edge: rides onto the top while the wish pushes onto it (`'intent'`), or rolls off (`'rollOff'`); "Resolvers" rule 5 (D30) | player | `player.ts` → `LocoTick.ledge` → the controller |
 | `fly` | reserved, R6d | sustained flight: volume × air | — | validator rejects |
 | `levitate` | reserved, R6e | constrained, timed levitation above the support: volume × air | — | validator rejects |
 | `dive` | reserved, R8 | underwater movement: volume × liquid | — | validator rejects |

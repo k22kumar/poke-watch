@@ -111,7 +111,7 @@ The "why" view shows the base value of each one for the Pokémon you play.
 | `guard window` | s | players | The deflect and parry window at the start of a Guard. |
 | `brace speed` | × | players | The share of running speed kept while holding Guard. |
 | `ledge catch` | on / off | players | On: a jump that just fails to clear a rock top rides up onto it while you push toward it. Off: it rolls back off (decision D30). |
-| `ledge rise` | m | players | The highest edge above the feet a ledge catch rides onto. Never above the step (0.6 m). |
+| `ledge rise` | m | players | The highest edge above the feet a ledge catch rides onto. Never above the step (0.6 m). The default is 0.1 m since task JL (decision D45: a jump ends on a top only when the feet visibly reach it, give or take this); `ledge rise = 0.6` gives back the old, more forgiving catch. |
 | `ledge intent` | 0 to 1 | players | How straight you must push at the edge for a ledge catch: 0 any push toward it, 1 straight at it. |
 | `health` | HP | every Pokémon | Maximum health. |
 | `attack` | × | players | The multiplier on physical moves. |
