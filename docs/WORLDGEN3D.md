@@ -60,6 +60,10 @@ One line per decision, and the task that owns it (docs/ROADMAP.md, the overhaul 
 | Q22 | The training range as authored space IR, one station per rule | G1a (the IR, the stations, classes A and C); G1b (the lints, `range.py`); X1a (the re-scripted scenarios); TD ((c), the cycle) |
 | Q23 | The `lowpoly` profile and the render plan: time of day per map, tops against sides, the signal language, glow, no authored textures, chunky proportions | I2a, I2b, G1b; decision 1 answered by D11, decision 2 amended by D12 |
 
+*(D48, 2026-12-06: G2a is split in two. G2a takes Q1's `plan`, `check` and `embed`, Q11, Q13's ladder and fallback, Q14's
+first recipe and classes A and C on it, and ends with the owner's walk; G2a-J takes Q12's classes B, D and E and Q13's
+repairs. River Gorge's river is water from G2a on, on today's liquid rule; Q9's tiers stay G2b's.)*
+
 ## Inherited decisions (not reopened here)
 
 | Source | Decision |
