@@ -160,6 +160,56 @@
     "75d4d510"
    ],
    "end": "861dc33e"
+  },
+  "range-charmander-mesh": {
+   "checkpoints": [
+    "44a30591",
+    "125008a4",
+    "cc588b8c",
+    "63156525",
+    "4d68f2d9"
+   ],
+   "end": "72239938"
+  },
+  "range-caterpie-mesh": {
+   "checkpoints": [
+    "c317513f",
+    "5ba8a8c0",
+    "9507901a",
+    "f89d20fc",
+    "93afdfa4"
+   ],
+   "end": "829cd0ec"
+  },
+  "range-tauros-mesh": {
+   "checkpoints": [
+    "6e4fba35",
+    "012d9197",
+    "6953fe1a",
+    "76844642",
+    "e26e864c"
+   ],
+   "end": "e9e1b8dc"
+  },
+  "range-mewtwo-mesh": {
+   "checkpoints": [
+    "3829dcf7",
+    "319d3bf4",
+    "7a59f50b",
+    "d95bb09a",
+    "1674a95e"
+   ],
+   "end": "af591a60"
+  },
+  "range-swap-mesh": {
+   "checkpoints": [
+    "e79d0f03",
+    "815fa9ff",
+    "835bbf7b",
+    "772cacc0",
+    "19eb7acb"
+   ],
+   "end": "2efdf121"
   }
  }
 }

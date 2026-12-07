@@ -18,7 +18,9 @@ import '../setup/nav';
 import { BTN, NO_INPUT, type AimRay, type InputFrame, type SimContext } from '../../src/sim/types';
 import { HOLD, RANGE, RANGE_SWAP } from '../../src/mods';
 import type { Mode } from '../../src/mods/types';
-import { HABITAT_TARGETS, RANGE_TARGETS, type TargetSet } from '../../src/rules/targets';
+import { HABITAT_TARGETS, MESH_TARGETS, RANGE_TARGETS, type TargetSet } from '../../src/rules/targets';
+import { SHIPPED_RULES } from '../../src/rules/shipped';
+import type { MeshWorld } from '../../src/sim/meshworld';
 import { replayHash } from '../../src/sim/checksum';
 import { crosshairTarget, withAim } from '../../scripts/lib/aimbot';
 import { dcos, dsin } from '../../src/core/detmath';
@@ -342,6 +344,127 @@ for (const id of ['range-mewtwo']) {
 for (const id of ['range-charmander', 'gorge-hold']) {
   const s = SCENARIOS.find((x) => x.id === id)!;
   SCENARIOS.push({ ...s, id: `${id}-3d`, covers: `${s.covers}; on the 3D stack (physics and navmesh), Pokémon collision on`, physics: 'rapier', nav: 'navmesh', needs: { ...s.needs, contacts: 1 } });
+}
+
+// X1a (docs/tasks/X1a.md item 10; WORLDGEN3D Q22.7): the range's new baseline, on the shipped game (rules/shipped.ts:
+// the generated 3D range on the 3D stack, Pokémon collision, shots from the eye) with the range's marker target set
+// (MESH_TARGETS.range). Each track is a chain of the range's named places (stations and markers: src/rules/maps/range.ts),
+// so it never reads the tile map (W.map, W.half, W.hab) and asks the navmesh nothing; a station's name survives G1d's
+// layout, when these are re-recorded (D31 item 7). Each keeps its tile twin's needs, apart from the grass's burning on
+// range-charmander-mesh (`cells`, `tileBurn`: the 3D range's tall grass is inert until I4, D15), each meets a Pokémon
+// (`contacts`), and each whose kit fires spatial shots shoots from the eye (`eyeCasts`). The swap track swims in the pond (`swimTicks`; the pond's swimming
+// ships, D15): none of the four heroes swims, so its loadout takes Totodile where its twin has Tauros.
+const MESH = { mode: RANGE, worldgen: {}, targets: MESH_TARGETS.range, rules: SHIPPED_RULES as DeepPartial<Rules> };
+/** every track meets a Pokémon; the tracks whose kit fires spatial shots (Charmander, Mewtwo, the swap squad's
+ *  Charmander) also launch one from the eye. Caterpie's and Tauros' kits are melee and launch none */
+const MESH_NEEDS = { contacts: 1 };
+const EYE = { eyeCasts: 1 };
+SCENARIOS.push(
+  {
+    ...MESH, id: 'range-charmander-mesh', species: 'charmander', seconds: 60,
+    covers: 'the 3D range: movement, buffered and coyote jumps (the terrace stairs and its edge), dash, a timed guard against the strafer (a parry), ±89° pitch, primary / Q / E, every target kind, walking into a dummy',
+    needs: { jumps: 3, dashes: 1, guards: 1, parries: 1, pitchUp: 60, pitchDown: 60, castPrimary: 1, castQ: 1, castE: 1, hitDummy: 1, hitPatrol: 1, hitStrafe: 1, ...MESH_NEEDS, ...EYE },
+    input: (ctx, t) => {
+      const T = ctx.targets!, E = ctx.enemies, g = T.slot[3];
+      if (t < 4 * S) return mix(walk(ctx, 'north', ['firing-field']), fire(t)); // north through the Geodude dummy into the field, firing
+      if (t < 7 * S) return mix(go(Math.PI * 0.5), t % 40 === 0 ? { dash: true } : {}, fire(t)); // strafe east with dashes
+      if (t < 10 * S) return mix(go(-Math.PI * 0.5), jumpAt(t % 50, 0), fire(t)); // west, a jump press every 50 ticks (buffered when it lands)
+      if (t < 21 * S) return mix(walk(ctx, 'terrace', STAIRS), jumpAt(t, 20 * S + 30)); // up the terrace stairs, a jump on the top
+      if (t < 24 * S) return mix(go(Math.PI * 0.5), jumpAt(t, 22 * S + 50)); // east off its edge, a late (coyote) press
+      if (t < 31 * S) { // close on the strafer, then stand and Guard each shot as it arrives
+        const near = g >= 0 && (E.x[g] - ctx.player.x) ** 2 + (E.z[g] - ctx.player.z) ** 2 < 64;
+        return mix(g >= 0 && !near ? toward(ctx, E.x[g], E.z[g]) : {}, timedGuard(ctx, t));
+      }
+      if (t < 35 * S) return { ...fire(t), aim: pitchRay(ctx, 89) }; // straight up
+      if (t < 39 * S) return { ...fire(t), aim: pitchRay(ctx, -89) }; // straight down
+      if (t < 50 * S) { const p = T.slot[2]; return mix(p >= 0 ? toward(ctx, E.x[p], E.z[p]) : walk(ctx, 'patrol', ['target-3']), fire(t)); } // chase the patrol
+      return mix(go((t / S) * 0.6), fire(t)); // circle and fire
+    },
+  },
+  {
+    ...MESH, id: 'range-caterpie-mesh', species: 'caterpie', seconds: 60,
+    covers: 'the 3D range: Breakthrough ×2 (Metapod, Butterfree), the size and traversal change, the status-move Q, walking into a dummy',
+    needs: { breakthroughs: 2, castQ: 1, hits: 1, ...MESH_NEEDS },
+    input: (ctx, t) => mix(
+      t < 5 * S ? walk(ctx, 'north', ['target-1', 'firing-field']) : {},
+      hold(t, 5 * S, 30, BTN.touch), // Breakthrough to Metapod
+      hold(t, 20 * S, 30, BTN.touch), // to Butterfree
+      t > 26 * S && t < 40 * S ? walk(ctx, 'east', ['target-2', 'cover-rocks']) : {},
+      fire(t),
+    ),
+  },
+  {
+    ...MESH, id: 'range-tauros-mesh', species: 'tauros', seconds: 60,
+    covers: 'the 3D range: the physical channel, a charge into the field and through a dummy, a Wrap hold (Power 1) on the range\'s Light throwable and a throw at a dummy',
+    needs: { dashes: 1, castPrimary: 1, castE: 1, holds: 1, throws: 1, hits: 1, ...MESH_NEEDS },
+    input: (ctx, t) => (t >= 10 * S && t < 40 * S ? holdAndThrow(ctx, t, 1.2) : mix(t < 10 * S ? walk(ctx, 'north', ['target-1', 'firing-field']) : go((t / S) * 0.5), t < 10 * S && t % 60 === 0 ? { dash: true } : {}, fire(t))),
+  },
+  {
+    ...MESH, id: 'range-mewtwo-mesh', species: 'mewtwo', seconds: 60,
+    covers: 'the 3D range: the special channel, Def / SpD, timed guards against the strafer, a 2 m body, a Psychic hold on the Light throwable and a throw at a dummy',
+    needs: { guards: 1, parries: 1, castPrimary: 1, castE: 1, holds: 1, throws: 1, hits: 1, ...MESH_NEEDS, ...EYE },
+    input: (ctx, t) => {
+      if (t < 20 * S) { // hold fire (Mewtwo fells the strafer at once): close to 8 m and Guard each shot as it arrives
+        const g = ctx.targets!.slot[3], E = ctx.enemies, near = g >= 0 && (E.x[g] - ctx.player.x) ** 2 + (E.z[g] - ctx.player.z) ** 2 < 64;
+        return mix(g >= 0 && !near ? toward(ctx, E.x[g], E.z[g]) : {}, timedGuard(ctx, t));
+      }
+      if (t < 50 * S) return holdAndThrow(ctx, t, 3);
+      return mix(walk(ctx, 'dummy', ['target-1']), fire(t)); // into the Geodude dummy, firing
+    },
+  },
+  {
+    ...MESH, id: 'range-swap-mesh', species: 'charmander', loadout: ['caterpie', 'totodile'], seconds: 60,
+    covers: 'the 3D range: the opt-in swap system, a three-member loadout, Tag taps, a Tag Action, grey health; Totodile swimming in the pond (the tile model\'s liquid rule on the 3D range, D15)',
+    mode: RANGE_SWAP,
+    needs: { tags: 2, tagActions: 1, swimTicks: 60, ...MESH_NEEDS, ...EYE },
+    input: (ctx, t) => {
+      if (t < 24 * S) return mix(go(Math.PI + 0.4 * dsin(t / 120)), hold(t % (8 * S), 4 * S, 3, BTN.sig), fire(t));
+      // Totodile in (hold Tag, then the fire button of its reserve slot: no fire meanwhile, so the press is an edge),
+      // then to the pond's swim tier
+      if (ctx.player.m.species.id !== 'totodile') return tagIn(ctx, 'totodile');
+      return mix(walk(ctx, 'pond', ['throwables', 'pond-wade', 'pond-swim']), fire(t));
+    },
+  },
+);
+
+/** the stair flight up the range's terrace (the IR's `terrace-stairs` link, 2 m wide, rising north): its foot and its
+ *  top, from the terrace station (the model names no point on a link), then the station */
+const STAIRS: Place[] = [{ at: 'terrace', dx: -1, dz: 14 }, { at: 'terrace', dx: -1, dz: 8 }, 'terrace'];
+/** a station or a named marker of a generated map, optionally offset (m) */
+type Place = string | { at: string; dx: number; dz: number };
+/** where a place is (x, z): a station first, then a marker of that name (WORLDGEN3D Q22.4) */
+function placeOf(ctx: SimContext, p: Place): [number, number] {
+  const name = typeof p === 'string' ? p : p.at, M = (ctx.world as unknown as MeshWorld).model;
+  const m = M.markers.find((q) => q.kind === 'station' && q.name === name) ?? M.markers.find((q) => q.name === name);
+  if (!m) throw new Error(`scenario: no station or marker '${name}' on ${M.meta.id}`);
+  return typeof p === 'string' ? [m.position[0], m.position[2]] : [m.position[0] + p.dx, m.position[2] + p.dz];
+}
+/** walk a chain of places in turn (each reached within 0.6 m), then hold at the last; per run and key */
+const walks = new WeakMap<SimContext, Map<string, number>>();
+function walk(ctx: SimContext, key: string, chain: Place[]): Partial<InputFrame> {
+  let mine = walks.get(ctx);
+  if (!mine) { mine = new Map(); walks.set(ctx, mine); }
+  let i = mine.get(key) ?? 0;
+  const P = ctx.player;
+  for (;;) {
+    const [x, z] = placeOf(ctx, chain[i]);
+    if (i < chain.length - 1 && (x - P.x) ** 2 + (z - P.z) ** 2 < 0.36) { i++; continue; }
+    mine.set(key, i);
+    return toward(ctx, x, z);
+  }
+}
+/** bring a squad member onto the field: hold Tag, then press the fire button of its reserve slot (sim/swap.ts) */
+function tagIn(ctx: SimContext, species: string): Partial<InputFrame> {
+  const P = ctx.player;
+  if (P.m.species.id === species) return {};
+  const res = P.squad.map((_m, k) => k).filter((k) => k !== P.active); // sim/swap.ts reserves: in squad order
+  const slot = res.findIndex((k) => P.squad[k].species.id === species);
+  if (slot < 0) return {};
+  if (P.tagCd > 0) return {}; // a tag is cooling down: wait (sim/swap.ts canTag)
+  if (P.tagDownT < 0) return { btn: BTN.sig, press: BTN.sig };
+  if (P.tagPicked) return {}; // picked: let go (no tap swap after a pick)
+  const bit = slot === 0 ? BTN.basic : BTN.a;
+  return { btn: BTN.sig | bit, press: bit };
 }
 
 /** walk to the nearest Light throwable until within `reach` m, press the kit's hold move on it and keep the button
