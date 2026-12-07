@@ -21,7 +21,8 @@
 // `--repeat N` replays every run N times and keeps, for each tick, the fastest of the N timings. The runs are
 // deterministic, so tick i does the same work each time: the minimum strips scheduler and GC noise, which on a
 // shared machine can triple the raw p99. Both the raw (first pass) and the min-of-N percentiles are printed;
-// the gates (blueprint section 12: p95 <= 2 ms, p99 <= 3 ms) read the min-of-N numbers when N > 1.
+// the gates (blueprint section 12: p95 <= 2 ms, p99 <= 3 ms) read the min-of-N numbers when N > 1. On the 3D stack the
+// bar is judged up to REALISTIC_CROWD Pokémon; a larger crowd there is a benchmark (D49, task PC-P: see the end).
 import { createRun, step } from '../src/sim/run';
 import { botInput } from '../src/sim/bot';
 import { withAim } from './lib/aimbot';
@@ -36,6 +37,7 @@ import { NavGraph } from '../src/nav/graph';
 import { actorStats } from '../src/sim/enemy3d';
 import type { SimContext } from '../src/sim/types';
 import { PhysicsMover } from '../src/sim/physseam';
+import { REALISTIC_CROWD } from './lib/gateprofiles';
 const engine = process.argv.includes('--physics') ? process.argv[process.argv.indexOf('--physics') + 1] : 'tiles';
 if (engine !== 'tiles' && engine !== 'rapier') throw new Error(`--physics tiles|rapier, not ${engine}`);
 if (engine === 'rapier') { await initPhysicsNode(); PhysicsWorld.clock = () => performance.now(); }
@@ -146,7 +148,11 @@ if (actorRuns.length) {
   for (const c of actorRuns) { const S = actorStats(c.nav!); console.log(`  ${c.player.species.id}: drops ${c.nav!.nav ? c.nav!.nav.graphs.map((G) => G.drops.length).join('/') : '-'} links (gen ${c.nav!.nav ? c.nav!.nav.graphs.map((G) => G.dropMs.toFixed(1)).join('+') : '-'} ms; checks ${c.nav!.dropChecks}, refused ${c.nav!.dropRefused}); taken ${S.drops}, landed ${S.landed}, off the mesh ${S.offMesh}, rejoined ${S.rejoined}, put back ${S.putBacks}, link timeouts ${S.timeouts}; rays ${S.rays}, sweeps ${S.sweeps}`); }
 }
 console.log(`coated enemies on average: ${(coated / Math.max(1, coatSamples)).toFixed(0)}`);
-// gates (blueprint section 12): p95 <= 2 ms, p99 <= 3 ms at about 500 enemies. `--gate` makes a miss fail the run.
+// gates (blueprint section 12): p95 <= 2 ms, p99 <= 3 ms. `--gate` makes a miss fail the run. On the tile stack the bar is
+// judged at any crowd (about 500 enemies). On the 3D stack (both flags) the owner's D49 (2026-12-07, task PC-P) holds the
+// bar "under realistic gameplay conditions", a crowd of up to REALISTIC_CROWD Pokémon, and keeps the 500-Pokémon run "as
+// a scalability benchmark": above REALISTIC_CROWD the line is printed as the benchmark's and never fails the run.
 const q = pct(gateOn), p95ok = q(0.95) <= 2, p99ok = q(0.99) <= 3;
-console.log(`gate (${repeat > 1 ? 'min of ' + repeat : 'raw'}) p95 <= 2 ms: ${p95ok ? 'PASS' : 'FAIL'}   p99 <= 3 ms: ${p99ok ? 'PASS' : 'FAIL'}`);
-if (process.argv.includes('--gate') && !(p95ok && p99ok)) process.exitCode = 1;
+const bench = engine === 'rapier' && navEngine === 'navmesh' && target > REALISTIC_CROWD;
+console.log(`${bench ? 'benchmark' : 'gate'} (${repeat > 1 ? 'min of ' + repeat : 'raw'}) p95 <= 2 ms: ${p95ok ? 'PASS' : 'FAIL'}   p99 <= 3 ms: ${p99ok ? 'PASS' : 'FAIL'}${bench ? `   (D49: on the 3D stack the bar holds up to ${REALISTIC_CROWD} Pokémon; this crowd is a benchmark, not judged)` : ''}`);
+if (process.argv.includes('--gate') && !bench && !(p95ok && p99ok)) process.exitCode = 1;

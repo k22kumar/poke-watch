@@ -124,7 +124,8 @@ await schedule(jobs, cap, {
     const said = (v.note || `exit ${d.exit}`).replaceAll(root + path.sep, '');
     const note = d.signal ? `killed by ${d.signal}; ${said}` : said;
     results.set(g.id, { id: g.id, what: g.what, cmd: shellLine(j.argv), script: g.script ?? null, exit: d.exit, wallSec: Math.round(d.wallSec * 10) / 10, log: rel(j.log), status: v.ok ? 'pass' : 'fail', note });
-    console.log(`${clock()}  ${(v.ok ? 'pass' : 'FAIL').padEnd(13)} ${g.id} (${d.wallSec.toFixed(1)} s) ${note}`);
+    // a benchmark (D49) is reported, never judged on its numbers: its status is pass when it ran to the end
+    console.log(`${clock()}  ${(v.ok ? (g.benchmark ? 'reported' : 'pass') : 'FAIL').padEnd(13)} ${g.id} (${d.wallSec.toFixed(1)} s) ${note}`);
   },
 });
 
@@ -151,7 +152,7 @@ fs.writeFileSync(file, JSON.stringify(summary, null, 1) + '\n');
 // ---- the table
 const w = Math.max(...gates.map((g) => g.id.length));
 console.log(`\n${'gate'.padEnd(w)}  ${'status'.padEnd(13)} ${'wall s'.padStart(7)}  note`);
-for (const g of gates) console.log(`${g.id.padEnd(w)}  ${g.status.padEnd(13)} ${(g.wallSec === null ? '-' : g.wallSec.toFixed(1)).padStart(7)}  ${g.note}`);
+for (const g of gates) console.log(`${g.id.padEnd(w)}  ${(g.status === 'pass' && GATES[g.id]?.benchmark ? 'reported' : g.status).padEnd(13)} ${(g.wallSec === null ? '-' : g.wallSec.toFixed(1)).padStart(7)}  ${g.note}`);
 for (const r of refs) console.log(`reference ${r.id}${r.commit ? ` @ ${r.commit}` : ''}: ${r.status} (${r.note})`);
 for (const d of diagnostics) console.log(`diagnostic ${d.gate}: ${d.text}`);
 const c = summary.counts;
