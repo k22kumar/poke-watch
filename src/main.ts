@@ -44,8 +44,12 @@ import { CamLab, type LabStation } from './ui/camlab';
 import { HudLab } from './ui/hudlab';
 import { reticleSize, reticleSvg, type ReticleState } from './ui/reticle';
 import type { Rig3D } from './render/rig3d';
-import { CHASE_CONFIG, RETICLE_Y, cameraPreset } from './render/camera';
-import { loadSettings, SETTINGS_DEFAULT, signalsPulse } from './ui/settings';
+import { CAMERA_DEFAULT, CHASE_CONFIG, RETICLE_Y, cameraPreset } from './render/camera';
+import { graphicsBackend, loadSettings, SETTINGS_DEFAULT, signalsPulse } from './ui/settings';
+import { pageSetup, shippedRules } from './rules/shipped';
+import { deepMerge, type DeepPartial } from './core/util';
+import type { Rules } from './rules/defaults';
+import { worldOf } from './sim/worldquery';
 import { signalLookFrom } from './rules/signals';
 import { bodyPolicyFrom } from './rules/visibility';
 import { teamPalettes, toHex } from './rules/teamcolours';
@@ -59,26 +63,20 @@ import { cueNear } from './render/world3d/present3d';
 import type { ThreeWorld } from './render/threehost';
 
 const params = withLook(new URLSearchParams(location.search));
-/** ?mesh=<map>: plays an authored 3D map (rules.world.source 'mesh', rules.world.map; task G1b, ROADMAP F147): `range` is
- *  the 3D training range. The mesh world runs only on the whole 3D stack, so it turns on ?physics=rapier, ?nav=navmesh
- *  and ?render=three with it (decided without asking, G1b: one parameter to play it). Off until X1a */
-const meshParam = params.get('mesh');
-/** ?shapes=1: the shape switch (rules.world.shapes, task SH2; docs/SHAPES.md section 12): a map with shape objects other
- *  than axis boxes (the test ground, ?mesh=shapeground) loads only with it. Off until the owner approves after play. The
- *  G1c dev parameter `shapes=<language>` shares the name; `1` is no language, so the two never meet */
-const shapesOn = params.getAll('shapes').includes('1');
-let meshMap = meshParam !== null && mapById(meshParam) ? meshParam : null;
-if (meshParam !== null && !meshMap) console.warn(`?mesh=${meshParam}: no authored 3D map by that name; known maps: ${ALL_MAP_IDS().join(', ')}`);
-if (meshMap && !shapesOn && needsShapes(mapById(meshMap)!)) { console.warn(`?mesh=${meshMap} has shape objects: it loads only with the shape switch, ?shapes=1`); meshMap = null; }
-/** ?physics=rapier: runs answer the spatial aim, line of sight, spatial shots and beams on Rapier (rules.physics.engine, task I1a; enemy and planar shots stay on tiles; default the
- *  tile column model). Rapier is fetched and initialised once at boot, and only then; createRun stays synchronous */
-const physicsEngine = meshMap || params.get('physics') === 'rapier' ? 'rapier' : 'tiles';
-/** ?nav=navmesh: enemies steer by recast-navigation navmeshes (rules.nav.engine, task I3; default the tile flow fields).
- *  Independent of ?physics. recast-navigation is fetched and initialised once at boot, and only then */
-const navEngine = meshMap || params.get('nav') === 'navmesh' ? 'navmesh' : 'flow';
-/** ?render=three: the three.js scene draws the frame (task I2a, docs/RENDER3D.md; the flag stays off until X1a). Its
- *  side file is fetched once at boot, and only then; the page's renderer keeps the camera, projections and HUD hooks */
-const renderEngine = meshMap || params.get('render') === 'three' ? 'three' : 'tiles';
+/** The page (task X1a, the cutover; rules/shipped.ts pageSetup): with no query the game is the 3D training range on the
+ *  3D stack (Rapier, the navmesh, the generated range, the three.js scene, shots from the eye). `?mesh=<map>` plays
+ *  another authored 3D map (the shape test ground needs the shape switch, `?shapes=1`; task SH2). `?tiles=1` (dev only,
+ *  until X1b) is the frozen tile game, where the old flags (`?mesh=`, `?physics=rapier`, `?nav=navmesh`,
+ *  `?render=three`) turn the 3D pieces on as before; the tile browser gates use it. Rapier, recast and the three.js side
+ *  file are fetched once at boot (createRun stays synchronous) */
+const page = pageSetup(params, { has: (id) => !!mapById(id), needsShapes: (id) => needsShapes(mapById(id)!), ids: ALL_MAP_IDS });
+for (const w of page.warnings) console.warn(w);
+/** ?tiles=1: the frozen tile game (D8), until X1b deletes it */
+const tilesPage = page.tiles;
+const meshMap = page.mesh;
+const physicsEngine = page.physics;
+const navEngine = page.nav;
+const renderEngine = page.render;
 // Pokémon collision is on by default on the 3D stack (tasks PC, PC-R, PC-P): an old link's `&collide=...` is ignored
 let three: ThreeView | null = null;
 /** the scene's map for a run (bootThree): the station message reads its plates (G1b) */
@@ -148,7 +146,7 @@ function ui_applySettings() {
   applySignalStyle();
   input.setBindings(settings.keys, settings.pad); // R6c: the player's saved bindings (input/bindings.ts)
   if (ctx) ctx.rules.combat.mode = settings.combat;
-  if (renderer) { renderer.quality = settings.quality; renderer.cam = cameraPreset(settings.camera); renderer.shakeScale = settings.shake; renderer.fovOffset = settings.fov; input.chase = renderer.chase; if (!renderer.chase) input.releaseLock(); resize(); }
+  if (renderer) { renderer.quality = settings.quality; renderer.cam = cameraPreset(tilesPage ? settings.camera : CAMERA_DEFAULT); renderer.shakeScale = settings.shake; renderer.fovOffset = settings.fov; input.chase = renderer.chase; if (!renderer.chase) input.releaseLock(); resize(); }
   try { localStorage.setItem('poke-watch.settings', JSON.stringify(settings)); } catch { /* storage unavailable */ }
 }
 const ui = new UI({
@@ -156,7 +154,7 @@ const ui = new UI({
   start: (mode, species, seed) => { startRun(mode, species, seed); captureForPlay(); },
   resume: (via) => resumeFromMenu(via),
   restart: () => { if (current) { startRun(current.mode, current.species, (current.seed + 1) >>> 0); captureForPlay(); } },
-  quit: () => { cancelEnd(); artWait = null; ui.matchLoading(false); dropRun(ctx); ctx = null; (window as any).pokewatch.ctx = null; paused = false; audio.setPaused(false); audio.titleMusic(); input.releaseLock(); ui.title(); },
+  quit: () => { cancelEnd(); artWait = null; ui.matchLoading(false); dropRun(ctx); ctx = null; (window as any).pokewatch.ctx = null; paused = false; audio.setPaused(false); audio.titleMusic(); input.releaseLock(); ui.title(); if (!tilesPage) makeBackdrop(); },
   portrait: (id) => renderer?.portrait(id),
   fetchPortrait: (id) => artLoader.fetchPortrait(id),
   // ahead of Start: the picked hero's line and what the mode shows (a guess at matchArt, which reads the run; Start still
@@ -180,6 +178,7 @@ const ui = new UI({
   },
   applySettings: () => ui_applySettings(),
   signals3d: renderEngine === 'three',
+  tileWorld: tilesPage,
 
   tuning: () => ({
     rules: ctx?.rules ?? {},
@@ -220,7 +219,7 @@ balanceFile.onChange = (p) => {
 // developer roster (docs/PLAYABILITY.md): the sim grades every species; the browser adds that the game has its sprite
 // art (the manifest lists it: the art itself loads when a match needs it)
 const ART_CHECK: ReadinessCheck = { id: 'art', severity: 'block', test: (sp) => (artLoader.has(sp.id) ? null : 'no sprite art') };
-function playRoster() { return controlRoster(defaultRules, [ART_CHECK]); }
+function playRoster() { return controlRoster(tilesPage ? defaultRules : shippedRules(), [ART_CHECK]); }
 /** restart the current run (same mode and seed) as another selectable species */
 function become(id: string): boolean {
   const r = playRoster().find((x) => x.id === id);
@@ -342,7 +341,8 @@ function startRun(mode: Mode, species: string, seed: number) {
   cancelEnd();
   audio.setPaused(false); // restarting from the pause menu must not keep the muffled pause mix
   current = { mode, species, seed };
-  // the URL beats the saved settings: ?loc= names the map, and ?world=authored asks for handcrafted regions, so the
+  if (!tilesPage) { startRun3D(mode, species, seed); return; }
+  // the frozen tile game (?tiles=1): the URL beats the saved settings: ?loc= names the map, and ?world=authored asks for handcrafted regions, so the
   // saved Map (Settings → World → Map) applies only when the URL says neither
   // ?map= is the same as ?loc= (a habitat recipe or a Pokémon location, `id` or `id/variant`)
   const loc = params.get('loc') ?? params.get('map') ?? (!params.has('world') && settings.map ? settings.map.replace(':', '/') : null);
@@ -354,7 +354,7 @@ function startRun(mode: Mode, species: string, seed: number) {
   const wg = range && !named ? { ...worldgenOverrides(world, loc), arena: 'range' } : worldgenOverrides(world, loc);
   dropRun(ctx); ctx = null;
   try {
-    ctx = createRun({ seed, species, mode, ruleOverrides: { combat: { mode: (params.get('combat') as typeof settings.combat) ?? settings.combat }, worldgen: wg, physics: { engine: physicsEngine }, nav: { engine: navEngine }, ...(meshMap ? { world: { source: 'mesh', map: meshMap, shapes: shapesOn } } : {}) } as never, targets: range ? (named ? HABITAT_TARGETS : (meshMap && MESH_TARGETS[meshMap]) || RANGE_TARGETS) : undefined, balance: balanceFile.parsed.set });
+    ctx = createRun({ seed, species, mode, ruleOverrides: { combat: { mode: (params.get('combat') as typeof settings.combat) ?? settings.combat }, worldgen: wg, ...page.overrides } as never, targets: range ? (named ? HABITAT_TARGETS : (meshMap && MESH_TARGETS[meshMap]) || RANGE_TARGETS) : undefined, balance: balanceFile.parsed.set });
     // a rule the file could not read is named on screen when the match starts, not only in the console
     if (balanceFile.parsed.problems.length) ui.banner('Balance rules: a problem', balanceSummary(balanceFile.parsed), 5);
   } catch (e) {
@@ -365,6 +365,30 @@ function startRun(mode: Mode, species: string, seed: number) {
   const H = ctx.world.hab;
   mapSum = H ? mapChecksum(ctx.world.map) : 0;
   if (H) console.info(`${loadInfo(H).note} checksum ${mapSum.toString(16)}`);
+  matchStarted(ctx, mode, species);
+}
+
+/** the shipped game's match (task X1a): the page's rules (rules/shipped.ts) on the 3D stack. The tile-only choices (the
+ *  saved map, Settings → World, ?loc=, ?world=) do not reach it; the range plays its 3D target set */
+function startRun3D(mode: Mode, species: string, seed: number) {
+  dropRun(ctx); ctx = null;
+  // the title's backdrop run goes when a match starts (one backdrop run at a time; makeBackdrop)
+  dropRun(attract); attract = null;
+  const range = mode.id === 'range' || mode.id === 'range-swap';
+  const overrides = deepMerge<DeepPartial<Rules>>({}, page.overrides, { combat: { mode: (params.get('combat') as typeof settings.combat) ?? settings.combat } });
+  try {
+    ctx = createRun({ seed, species, mode, ruleOverrides: overrides, targets: range ? MESH_TARGETS[meshMap!] ?? RANGE_TARGETS : undefined, balance: balanceFile.parsed.set });
+    if (balanceFile.parsed.problems.length) ui.banner('Balance rules: a problem', balanceSummary(balanceFile.parsed), 5);
+  } catch (e) {
+    failMap(e);
+    return;
+  }
+  mapSum = 0;
+  matchStarted(ctx, mode, species);
+}
+
+/** a match's run was made: the view, the HUD, its art, the music */
+function matchStarted(ctx: SimContext, mode: Mode, species: string) {
   renderer.setStage(ctx);
   renderer.yaw = Math.PI; // fixed views look north (-z); the third-person rig starts there too and is then turned by the player
   renderer.resetView(ctx);
@@ -376,6 +400,25 @@ function startRun(mode: Mode, species: string, seed: number) {
   audio.cry(species, { volume: 0.6 });
   (window as any).pokewatch.ctx = ctx;
 }
+
+/** The title's backdrop on the 3D page (task X1a, brief item 4: at a landmark marker): one run on the shipped map, the
+ *  Pokémon standing at the map's landmark marker (the range's `landmark-target-field`, in the firing field; the spawn
+ *  marker on a map without one), its height from the world, while the camera turns slowly round it. It is never stepped.
+ *  A new one replaces (and frees) the old; a match frees it (startRun3D) */
+function makeBackdrop() {
+  dropRun(attract);
+  const c = createRun({ seed: 7, species: DEFAULT_SPECIES, ruleOverrides: page.overrides as never });
+  attract = c;
+  const mark = worldOf(c).tiles.mesh?.model.markers.find((m) => m.kind === 'landmark');
+  if (mark) {
+    const P = c.player, [x, , z] = mark.position;
+    P.x = P.px = x; P.z = P.pz = z; P.y = P.py = c.world.height(x, z);
+  }
+  renderer.setStage(c);
+  renderer.resetView(c);
+}
+/** the backdrop's turn (rad/s): one turn round the Pokémon in about 80 s */
+const BACKDROP_TURN = 0.08;
 
 /** one input frame with the aim point: the ground under the cursor, or 8 m along the right stick. In third person the
  *  aim is the crosshair ray of `view`, the frame's one view sample (render/hostframe.ts): every tick of a frame moves and
@@ -536,7 +579,11 @@ function frame(now: number) {
     renderer.aim.on = false;
     updateLockHint(null);
     // attract mode: slowly orbit an empty meadow behind the title
-    if (attract) {
+    if (attract && !tilesPage) {
+      // the 3D page: the camera turns slowly round the Pokémon at the map's landmark marker (the spawn marker on a map without one; makeBackdrop)
+      renderer.look(BACKDROP_TURN * real, 0);
+      draw(attract, 1, real, real);
+    } else if (attract) {
       // drift the view slowly along the route behind the title
       const a = attract.player, t = performance.now() / 1000;
       a.px = a.x; a.pz = a.z;
@@ -655,27 +702,53 @@ function advance(seconds: number, opts: { bot?: boolean; input?: Partial<InputFr
 
 
 
+/** The page cannot start (task X1a): say so plainly on the page. The 3D game never falls back to the tile game (D8) */
+class BootFailure extends Error {}
+function showBootFailure(message: string) {
+  ui.loading(1);
+  document.body.insertAdjacentHTML('beforeend', `<div role="alert" style="position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);max-width:560px;padding:24px 28px;border-radius:12px;background:rgba(20,28,44,.95);color:#fff;font:15px/1.5 system-ui,sans-serif;z-index:60"><h2 style="margin:0 0 8px;font-size:20px">Poke-Watch cannot start</h2><p style="margin:0">${message}</p></div>`);
+}
+/** the browser offers WebGL 2 (the three.js scene's fallback backend, and the budgets' baseline) */
+function hasWebGL2(): boolean {
+  try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
+}
+
 async function boot() {
   ui.loading(0);
-  if (physicsEngine === 'rapier') {
-    const { ms, url } = await bootRapier();
-    console.info(`[boot] Rapier ${url} ready in ${ms.toFixed(1)} ms`);
-    (window as any).pokewatchPhysics = { engine: physicsEngine, initMs: ms, url };
-  }
-  if (navEngine === 'navmesh') {
-    const { ms, url } = await bootRecast();
-    console.info(`[boot] recast-navigation ${url} ready in ${ms.toFixed(1)} ms`);
-    (window as any).pokewatchNav = { engine: navEngine, initMs: ms, url };
-  }
+  if (renderEngine === 'three' && !hasWebGL2()) throw new BootFailure('This browser does not offer WebGL 2, which the game needs to draw its 3D world. Try an up-to-date Chrome, and check that hardware acceleration is on in the browser\'s settings.');
   renderer = new Renderer(canvas);
   renderer.quality = settings.quality;
-  renderer.cam = cameraPreset(params.get('cam') ?? settings.camera);
+  // the fixed views retired at the cutover (D4): ?cam= picks one only in the tile game (?tiles=1)
+  renderer.cam = cameraPreset(tilesPage ? params.get('cam') ?? settings.camera : CAMERA_DEFAULT);
   renderer.shakeScale = settings.shake;
   renderer.fovOffset = settings.fov;
   input.chase = renderer.chase;
   applySignalStyle();
+  // the engines load side by side under the loading bar, before the first run (task X1a): Rapier, recast and the three.js
+  // side file. The graphics choice picks the scene's backend (Settings → Display; ?backend= overrides it: D50)
+  const jobs: Promise<void>[] = [];
+  let loaded = 0;
+  const one = () => { ui.loading((0.2 * ++loaded) / jobs.length); };
+  const what = (name: string) => (e: unknown) => { console.error(e); throw new BootFailure(`The game's ${name} did not load. Check the connection and reload the page.`); };
+  if (physicsEngine === 'rapier') jobs.push(bootRapier().then(({ ms, url }) => {
+    console.info(`[boot] Rapier ${url} ready in ${ms.toFixed(1)} ms`);
+    (window as any).pokewatchPhysics = { engine: physicsEngine, initMs: ms, url };
+    one();
+  }, what('physics engine (Rapier)')));
+  if (navEngine === 'navmesh') jobs.push(bootRecast().then(({ ms, url }) => {
+    console.info(`[boot] recast-navigation ${url} ready in ${ms.toFixed(1)} ms`);
+    (window as any).pokewatchNav = { engine: navEngine, initMs: ms, url };
+    one();
+  }, what('navigation (recast)')));
+  let booted: Awaited<ReturnType<typeof bootThree>> | null = null;
   if (renderEngine === 'three') {
-    const { view, ms, url, world } = await bootThree(canvas, params, (id) => renderer.sheetInfo(id));
+    const threeParams = new URLSearchParams(params);
+    threeParams.set('backend', graphicsBackend(settings.graphics, params.get('backend')));
+    jobs.push(bootThree(canvas, threeParams, (id) => renderer.sheetInfo(id)).then((b) => { booted = b; one(); }, what('3D renderer (three.js)')));
+  }
+  await Promise.all(jobs);
+  if (booted) {
+    const { view, ms, url, world } = booted as Awaited<ReturnType<typeof bootThree>>;
     three = view;
     threeWorld = world;
     renderer.present = false;
@@ -760,27 +833,32 @@ async function boot() {
   // the title's backdrop run draws the default Pokémon
   await artLoader.ensure([DEFAULT_SPECIES]);
   console.info(`[boot] Pokémon loaded at ${Math.round(performance.now())} ms`);
-  // paint the first region now; the others are painted in the background (see below)
-  { const pre = createRun({ seed: 7, species: DEFAULT_SPECIES }); renderer.prepareStage(pre); ui.loading(0.97); }
-  console.info(`[boot] stages ready at ${Math.round(performance.now())} ms`);
-  attract = createRun({ seed: 7, species: DEFAULT_SPECIES });
-  renderer.setStage(attract);
+  if (tilesPage) {
+    // the tile game: paint the first region now; the others are painted in the background (see below)
+    { const pre = createRun({ seed: 7, species: DEFAULT_SPECIES }); renderer.prepareStage(pre); ui.loading(0.97); }
+    console.info(`[boot] stages ready at ${Math.round(performance.now())} ms`);
+    attract = createRun({ seed: 7, species: DEFAULT_SPECIES });
+    renderer.setStage(attract);
+  } else if (!params.has('go')) makeBackdrop(); // the 3D page paints no tile stage: its title has one backdrop run
   ui.loading(1);
   requestAnimationFrame(frame);
-  // URL shortcuts for testing: ?go=1&species=charmander&mode=range&seed=3&autoplay=1&speed=4; ?go=1&mode=hold&map=river-gorge
+  // URL shortcuts for testing: ?go=1&species=charmander&mode=range&seed=3&autoplay=1&speed=4
   if (params.has('go')) {
-    const mode = MODES.find((m) => m.id === params.get('mode')) ?? MODES[0];
+    const want = params.get('mode');
+    const mode = MODES.find((m) => m.id === want) ?? MODES[0];
+    // Hold left the game at the cutover until G2b (D9): ?mode=hold opens the range
+    if (want && mode.id !== want) console.warn(`?mode=${want} is not in the game; opening ${mode.name}`);
     startRun(mode, params.get('species') ?? DEFAULT_SPECIES, Number(params.get('seed') ?? 1));
-    if (mode.id === 'hold' && ctx && !(ctx as SimContext).world.hab) console.warn('mode=hold opens a Hold only on a habitat map: add &map=river-gorge (or another habitat recipe)');
-    if (params.has('stage') && ctx) { startStage(ctx, Number(params.get('stage'))); renderer.setStage(ctx); audio.setBiome(ctx.world.biome); }
-    if (params.has('stageTime') && ctx) { const t = Number(params.get('stageTime')); (ctx as SimContext).stageTime = t; (ctx as SimContext).time = t; }
-    if (params.has('tp') && ctx) { const [tx, ty] = params.get('tp')!.split(',').map(Number); const c = ctx as SimContext; const h = c.world.half; c.player.x = c.player.px = tx - h + 0.5; c.player.z = c.player.pz = ty - h + 0.5; c.player.y = c.player.py = c.world.height(c.player.x, c.player.z); renderer.setStage(c); }
+    if (tilesPage && params.has('stage') && ctx) { startStage(ctx, Number(params.get('stage'))); renderer.setStage(ctx); audio.setBiome(ctx.world.biome); }
+    if (tilesPage && params.has('stageTime') && ctx) { const t = Number(params.get('stageTime')); (ctx as SimContext).stageTime = t; (ctx as SimContext).time = t; }
+    if (tilesPage && params.has('tp') && ctx) { const [tx, ty] = params.get('tp')!.split(',').map(Number); const c = ctx as SimContext; const h = c.world.half; c.player.x = c.player.px = tx - h + 0.5; c.player.z = c.player.pz = ty - h + 0.5; c.player.y = c.player.py = c.world.height(c.player.x, c.player.z); renderer.setStage(c); }
     // ready means the match can start: its art has arrived
     if (artWait) await artWait;
   } else { ui.title(); audio.titleMusic(); }
   (window as any).pokewatch.ready = true;
   document.title = 'Poke-Watch';
-  // paint the remaining regions one at a time while the player is on the menus
+  // the tile game: paint the remaining regions one at a time while the player is on the menus (the 3D page paints none)
+  if (!tilesPage) return;
   let next = 1;
   const paintNext = () => {
     if (next >= STAGES.length) return;
@@ -794,6 +872,7 @@ async function boot() {
 }
 
 boot().catch((e) => {
+  if (e instanceof BootFailure) { showBootFailure(e.message); return; }
   console.error(e);
   document.body.insertAdjacentHTML('beforeend', `<pre style="position:fixed;inset:20px;color:#fff;background:#300;padding:20px;white-space:pre-wrap;z-index:9">Poke-Watch failed to start:\n${String(e?.stack ?? e)}</pre>`);
 });

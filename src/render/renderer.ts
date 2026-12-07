@@ -33,6 +33,7 @@ import { bearingOf, cameraPreset, CHASE_CONFIG, ChaseRig, chaseAim, lookPitchRan
 import type { ThreeCamera, ThreeFrame, ThreeSheet } from './threehost';
 import { chaseFrameFor, chaseSubject } from './chaseinput';
 import { Rig3D } from './rig3d';
+import { effectGround } from './ground';
 import { lawFor } from '../rules/framing';
 import { AirLifts, airLift, belowAnchor, drawnRise, enemyLift } from './airfeet';
 import { Visibility, type CameraGate, type InfoGate } from './gate';
@@ -480,6 +481,9 @@ export class Renderer {
     return [this.width / 2 + Math.sin(ang) * 1e4, this.height / 2 - Math.cos(ang) * 1e4];
   }
 
+  /** the ground under a page effect with no height of its own (render/ground.ts effectGround; ROADMAP F153, task X1a) */
+  ground(ctx: SimContext, x: number, z: number): number { return effectGround(ctx, x, z); }
+
   /** turn the third-person camera: dyaw > 0 turns right, dpitch > 0 looks further down (radians) */
   look(dyaw: number, dpitch: number) {
     // the rig owns look input (render/camera.ts ChaseRig.look); the fixed views ignore it
@@ -558,7 +562,7 @@ export class Renderer {
           const pts = e.pts;
           for (let k = 0; k + 3 < pts.length; k += 2) {
             const ax = pts[k], az = pts[k + 1], bx = pts[k + 2], bz = pts[k + 3];
-            const ay = ctx.world.height(ax, az) + 0.9, by = ctx.world.height(bx, bz) + 0.9;
+            const ay = this.ground(ctx, ax, az) + 0.9, by = this.ground(ctx, bx, bz) + 0.9;
             // jagged: 3 sub-segments
             let px = ax, py = ay, pz = az;
             for (let s = 1; s <= 3; s++) {
@@ -582,9 +586,9 @@ export class Renderer {
           this.rings.push({ x: e.x, z: e.z, r: Math.max(1, e.r), c, life: e.deep ? 0.5 : 0.3, max: e.deep ? 0.5 : 0.3, kind: 1, grow: true });
           if (e.deep || e.kind === 'shatter') {
             const label = e.kind[0].toUpperCase() + e.kind.slice(1) + (e.n > 1 ? ' ×' + e.n : '');
-            if (this.nums.length < 60) this.nums.push({ x: e.x, y: ctx.world.height(e.x, e.z) + 2.2, z: e.z, text: label, color: '#' + c.map((v) => Math.round(Math.min(1, v) * 255).toString(16).padStart(2, '0')).join(''), life: 0.9, size: 1.15 });
+            if (this.nums.length < 60) this.nums.push({ x: e.x, y: this.ground(ctx, e.x, e.z) + 2.2, z: e.z, text: label, color: '#' + c.map((v) => Math.round(Math.min(1, v) * 255).toString(16).padStart(2, '0')).join(''), life: 0.9, size: 1.15 });
           }
-          if (e.kind === 'shatter' || e.kind === 'freeze') for (let k = 0; k < 8; k++) this.px.spawn('snow', e.x + rnd(-0.5, 0.5), ctx.world.height(e.x, e.z) + 0.6, e.z + rnd(-0.5, 0.5), rnd(-2, 2), rnd(1, 3), rnd(-2, 2), 0.5, 1);
+          if (e.kind === 'shatter' || e.kind === 'freeze') for (let k = 0; k < 8; k++) this.px.spawn('snow', e.x + rnd(-0.5, 0.5), this.ground(ctx, e.x, e.z) + 0.6, e.z + rnd(-0.5, 0.5), rnd(-2, 2), rnd(1, 3), rnd(-2, 2), 0.5, 1);
           break;
         }
         case 'block': this.rings.push({ x: e.x, z: e.z, r: 0.9, c: [0.85, 0.92, 1], life: 0.2, max: 0.2, kind: 1, grow: true }); break;
@@ -598,12 +602,12 @@ export class Renderer {
             this.sigT.push({ kind: 'telegraph', variant: 'line', x: (e.x1 + e.x2) / 2, z: (e.z1 + e.z2) / 2, r: e.width, len: L / 2, rot: Math.atan2(dz, dx), life: e.life, max: e.life });
             break;
           }
-          const y0 = ctx.world.height(e.x1, e.z1) + 0.15, y1 = ctx.world.height(e.x2, e.z2) + 0.15;
+          const y0 = this.ground(ctx, e.x1, e.z1) + 0.15, y1 = this.ground(ctx, e.x2, e.z2) + 0.15;
           this.rib.push({ ax: e.x1, ay: y0, az: e.z1, bx: e.x2, by: y1, bz: e.z2, w: e.width, c: [1, 0.15, 0.15], life: e.life, max: e.life * 3 });
           break;
         }
         case 'smite': {
-          const y = ctx.world.height(e.x, e.z);
+          const y = this.ground(ctx, e.x, e.z);
           this.rib.push({ ax: e.x, ay: y + 14, az: e.z, bx: e.x, by: y, bz: e.z, w: 0.9, c: ELC[e.element], life: 0.3, max: 0.3 });
           this.rings.push({ x: e.x, z: e.z, r: 2.4, c: ELC[e.element], life: 0.4, max: 0.4, kind: 1, grow: true });
           break;
@@ -642,8 +646,8 @@ export class Renderer {
           break;
         case 'push':
           // a push that moved it: a white burst; too heavy: a grey "clunk" ring and a word
-          if (!e.ok && this.nums.length < 50 && Math.random() < 0.5) this.nums.push({ x: e.x, y: ctx.world.height(e.x, e.z) + 2, z: e.z, text: 'too heavy', color: '#c8ccd8', life: 0.6, size: 0.8 });
-          if (e.combined && this.nums.length < 50) this.nums.push({ x: e.x, y: ctx.world.height(e.x, e.z) + 2.2, z: e.z, text: 'combined!', color: '#ffffff', life: 0.8, size: 0.9 });
+          if (!e.ok && this.nums.length < 50 && Math.random() < 0.5) this.nums.push({ x: e.x, y: this.ground(ctx, e.x, e.z) + 2, z: e.z, text: 'too heavy', color: '#c8ccd8', life: 0.6, size: 0.8 });
+          if (e.combined && this.nums.length < 50) this.nums.push({ x: e.x, y: this.ground(ctx, e.x, e.z) + 2.2, z: e.z, text: 'combined!', color: '#ffffff', life: 0.8, size: 0.9 });
           this.rings.push({ x: e.x, z: e.z, r: e.ok ? (e.combined ? 2.2 : 1.4) : 1.0, c: e.ok ? [1, 1, 1] : [0.45, 0.45, 0.5], life: 0.25, max: 0.25, kind: 1, grow: e.ok });
           break;
         case 'bodyHit':
@@ -651,12 +655,12 @@ export class Renderer {
           for (let k = 0; k < 3; k++) this.px.spawn('rockChunk', e.x, e.y, e.z, rnd(-2, 2), rnd(1, 3), rnd(-2, 2), 0.4, 1, 9, rnd(-6, 6));
           break;
         case 'break':
-          for (let k = 0; k < 10 + e.r * 10; k++) this.px.spawn(k % 3 ? 'rockChunk' : 'dust', e.x + rnd(-e.r, e.r), ctx.world.height(e.x, e.z) + rnd(0.2, 1.2), e.z + rnd(-e.r, e.r), rnd(-4, 4), rnd(2, 6), rnd(-4, 4), 0.7, 1, 14, rnd(-8, 8));
+          for (let k = 0; k < 10 + e.r * 10; k++) this.px.spawn(k % 3 ? 'rockChunk' : 'dust', e.x + rnd(-e.r, e.r), this.ground(ctx, e.x, e.z) + rnd(0.2, 1.2), e.z + rnd(-e.r, e.r), rnd(-4, 4), rnd(2, 6), rnd(-4, 4), 0.7, 1, 14, rnd(-8, 8));
           this.rings.push({ x: e.x, z: e.z, r: e.r * 2.2, c: [0.85, 0.75, 0.55], life: 0.35, max: 0.35, kind: 1, grow: true });
           break;
         case 'spark':
           this.rings.push({ x: e.x, z: e.z, r: 1.4, c: [1, 0.95, 0.3], life: e.life, max: e.life, kind: 2, grow: false });
-          for (let k = 0; k < 4; k++) this.px.spawn('spark', e.x + rnd(-0.5, 0.5), ctx.world.height(e.x, e.z) + rnd(0.5, 1.2), e.z + rnd(-0.5, 0.5), rnd(-1, 1), rnd(0.5, 1.5), rnd(-1, 1), 0.3, 1);
+          for (let k = 0; k < 4; k++) this.px.spawn('spark', e.x + rnd(-0.5, 0.5), this.ground(ctx, e.x, e.z) + rnd(0.5, 1.2), e.z + rnd(-0.5, 0.5), rnd(-1, 1), rnd(0.5, 1.5), rnd(-1, 1), 0.3, 1);
           break;
         case 'brace':
           this.rings.push({ x: P.x, z: P.z, r: 1.3, c: [0.55, 0.8, 1], life: 0.2, max: 0.2, kind: 1, grow: true });
@@ -672,7 +676,7 @@ export class Renderer {
           break;
         case 'ability':
           if (!this.present && !hitFeedbackShown(this.gate?.vis ?? null, e.enemy)) break;
-          if (this.nums.length < 60) this.nums.push({ x: e.x, y: ctx.world.height(e.x, e.z) + 2.4, z: e.z, text: e.name + '!', color: '#fff3a0', life: 1.1, size: 0.9, ...(this.present ? {} : { slot: e.enemy, share: this.gate?.vis[e.enemy] ?? 1 }) });
+          if (this.nums.length < 60) this.nums.push({ x: e.x, y: this.ground(ctx, e.x, e.z) + 2.4, z: e.z, text: e.name + '!', color: '#fff3a0', life: 1.1, size: 0.9, ...(this.present ? {} : { slot: e.enemy, share: this.gate?.vis[e.enemy] ?? 1 }) });
           break;
       }
     }
@@ -686,7 +690,7 @@ export class Renderer {
     if (e.o) { const sfx = ELEMENT_FX[e.element] ?? ELEMENT_FX.plain; this.px.spawn('impact', e.o.o[0], e.o.o[1], e.o.o[2], 0, 0, 0, 0.08, 1, 0, 0); for (let k = 0; k < 3; k++) this.px.spawn(sfx[1], e.o.o[0], e.o.o[1], e.o.o[2], rnd(-1, 1), rnd(-0.5, 1), rnd(-1, 1), 0.18, 1, 0, rnd(-6, 6)); }
     switch (e.archetype) {
       case 'strike': {
-        const ty = ctx.world.height(e.tx, e.tz) + 0.6;
+        const ty = this.ground(ctx, e.tx, e.tz) + 0.6;
         this.rings.push({ x: e.tx, z: e.tz, r: 1.7, c, life: 0.18, max: 0.18, kind: 1, grow: true });
         const a = Math.atan2(e.tx - e.x, e.tz - e.z);
         const sfx = ELEMENT_FX[e.element] ?? ELEMENT_FX.plain; this.px.spawn('impactBig', e.tx, ty, e.tz, 0, 0, 0, 0.12, 2); for (let k = -2; k <= 2; k++) { const b = a + k * 0.3; this.px.spawn(sfx[1], e.tx, ty, e.tz, Math.sin(b) * 6, rnd(0, 1), Math.cos(b) * 6, 0.22, 1, 0, rnd(-6, 6)); }
@@ -938,7 +942,7 @@ export class Renderer {
     // the signals (I2c): the registry's kinds from sim state, the gate and the transients
     for (let k = this.sigT.length - 1; k >= 0; k--) { const t = this.sigT[k]; t.life -= dt; if (t.life <= 0) this.sigT.splice(k, 1); }
     { const W = ctx.world;
-      fillSignals(ctx, { gate: this.gate?.vis ?? null, alpha, px, py, pz, height: (x, z, r) => W.height(x, z, r), transients: this.sigT, telegraphPattern: this.telegraphPattern, cx: this.camX, cz: this.camZ }, this.sig);
+      fillSignals(ctx, { gate: this.gate?.vis ?? null, alpha, px, py, pz, height: (x, z, r) => (r === undefined ? this.ground(ctx, x, z) : W.height(x, z, r)), transients: this.sigT, telegraphPattern: this.telegraphPattern, cx: this.camX, cz: this.camZ }, this.sig);
       if (this.signalCheck) this.fillCheck(); }
     this.px.update(simDt);
     this.px.beginFx();
@@ -1330,7 +1334,7 @@ export class Renderer {
       if (k === ZK.dashHit) continue;
       if (k === ZK.steam) {
         put(D, Z.x[i], Z.z[i], Z.radius[i], [0.92, 0.95, 1], Math.min(1, lifeF * 2) * 0.55, 4);
-        if (Math.random() < dt * 14 * Z.radius[i]) { const a = rnd(0, TAU), rr = Math.sqrt(Math.random()) * Z.radius[i]; this.px.spawn('snow', Z.x[i] + Math.cos(a) * rr, W.height(Z.x[i], Z.z[i]) + 0.3, Z.z[i] + Math.sin(a) * rr, rnd(-0.3, 0.3), rnd(0.6, 1.4), rnd(-0.3, 0.3), 1.1, 1.6); }
+        if (Math.random() < dt * 14 * Z.radius[i]) { const a = rnd(0, TAU), rr = Math.sqrt(Math.random()) * Z.radius[i]; this.px.spawn('snow', Z.x[i] + Math.cos(a) * rr, this.ground(ctx, Z.x[i], Z.z[i]) + 0.3, Z.z[i] + Math.sin(a) * rr, rnd(-0.3, 0.3), rnd(0.6, 1.4), rnd(-0.3, 0.3), 1.1, 1.6); }
         continue;
       }
       if (Z.pull[i] > 0) put(D, Z.x[i], Z.z[i], Z.radius[i], c, Math.min(1, lifeF * 3), 3, 0.2, this.time * 1.5);
@@ -1368,7 +1372,7 @@ export class Renderer {
       const lift = hasLoc && art === 'chargestone' ? 0.35 + Math.sin(this.time * 2.1 + b * 1.7) * 0.1 : 0;
       this.px.sprite(hasLoc ? locSprite : T.sprite, x, ctx.world.height(x, z, B.y[b]) + T.radius * 0.95 + lift, z, T.scale, rot, fading, hurt + (B.team[b] === 2 ? 0.12 + 0.12 * Math.sin(this.time * 18) : 0));
       if (lift && Math.random() < 0.04) this.px.spawn('spark', x + rnd(-0.4, 0.4), ctx.world.height(x, z, B.y[b]) + 0.15, z + rnd(-0.4, 0.4), 0, rnd(0.2, 0.6), 0, 0.3, 1);
-      if (sp > 4 && Math.random() < 0.35) this.px.spawn('dust', x, ctx.world.height(x, z) + 0.2, z, rnd(-0.5, 0.5), rnd(0.3, 0.8), rnd(-0.5, 0.5), 0.4, 1);
+      if (sp > 4 && Math.random() < 0.35) this.px.spawn('dust', x, ctx.world.height(x, z, B.y[b]) + 0.2, z, rnd(-0.5, 0.5), rnd(0.3, 0.8), rnd(-0.5, 0.5), 0.4, 1);
     }
     const Pr = ctx.projectiles;
     for (let i = 0; i < Pr.hi; i++) {

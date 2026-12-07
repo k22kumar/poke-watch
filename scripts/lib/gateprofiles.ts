@@ -113,6 +113,13 @@ export const GATES: Record<string, GateDef> = {
     run: [...TSX, 'scripts/stuckwatch.ts', 'mesh:shapeground', '3', ...BOTH, '--known', 'tests/fixtures/stuckwatch-known.json'],
     script: 'scripts/stuckwatch.ts', est: 240, note: ['^player stuck episodes \\d+ .*?TRAPPED \\d+', '^known-site gate: .*$'],
   },
+  'stuckwatch-mesh': {
+    // the known list has no site on the range: for mesh:range it is empty, and adding one needs the owner
+    id: 'stuckwatch-mesh', what: 'live deadlock watch on the shipped 3D range (mesh:range), both flags, seeds 1-3, both partners: no TRAPPED (no known site on the range)',
+    from: 'ROADMAP X1a (docs/tasks/X1a.md item 11)',
+    run: [...TSX, 'scripts/stuckwatch.ts', 'mesh:range', '3', '120', ...BOTH, '--known', 'tests/fixtures/stuckwatch-known.json'],
+    script: 'scripts/stuckwatch.ts', est: 240, note: ['^player stuck episodes \\d+ .*?TRAPPED \\d+', '^known-site gate: .*$'],
+  },
   'jumptiming-rapier': {
     id: 'jumptiming-rapier', what: 'jump input latency on the character controller', from: 'ROADMAP I1b (docs/OVERHAUL_3D.md "Movement (I1b)")',
     run: [...TSX, 'scripts/jumptiming.ts', '--physics', 'rapier'], script: 'scripts/jumptiming.ts', est: 30,
@@ -134,7 +141,8 @@ export const GATES: Record<string, GateDef> = {
   },
   'three-signal': {
     id: 'three-signal', what: 'signal colours survive grade, fog and bloom (Chrome\'s new headless mode on the real GPU, both backends)',
-    from: 'ROADMAP I2a', run: ['node', 'tools/three-signal.mjs', '{build}/index.html'], script: 'tools/three-signal.mjs',
+    // X1a: on the frozen tile game's range (?tiles=1) until X1b, as before the cutover
+    from: 'ROADMAP I2a; X1a', run: ['node', 'tools/three-signal.mjs', '{build}/index.html', '--query', 'tiles=1'], script: 'tools/three-signal.mjs',
     needs: ['build'], browser: 'node', est: 90, judge: 'okLines',
   },
   'vis-3d': {
@@ -143,16 +151,34 @@ export const GATES: Record<string, GateDef> = {
     needs: ['build'], browser: 'node', est: 90, judge: 'okLines',
   },
   'range-three': {
-    id: 'range-three', what: 'the merge check on the three.js renderer (title, hero, fire, Breakthrough)',
-    from: 'ROADMAP I2a; CLAUDE.md Browser checks',
-    run: ['{python}', '-I', 'tests/browser/range.py', '{build}/index.html', '{run}/range-three', '--query', 'render=three'],
+    id: 'range-three', what: 'the merge check on the three.js renderer over the frozen tile range (?tiles=1, until X1b)',
+    from: 'ROADMAP I2a; CLAUDE.md Browser checks; X1a',
+    run: ['{python}', '-I', 'tests/browser/range.py', '{build}/index.html', '{run}/range-three', '--query', 'tiles=1&render=three'],
     script: 'tests/browser/range.py', needs: ['build'], browser: 'python', est: 90, note: ['^(PASS|FAILED: .*)$'],
   },
   'range-3d': {
-    id: 'range-3d', what: 'the merge check on the 3D range: every flag on (physics, navigation, the mesh world, the three.js scene)',
-    from: 'ROADMAP G1b; docs/tasks/G1b.md scope 8',
-    run: ['{python}', '-I', 'tests/browser/range.py', '{build}/index.html', '{run}/range-3d', '--query', 'mesh=range&physics=rapier&nav=navmesh&render=three'],
+    id: 'range-3d', what: 'the merge check on the shipped page, no query (X1a): Rapier and recast loaded and used, the generated 3D range with colliders, the three.js scene drawing it',
+    from: 'ROADMAP G1b, X1a; docs/tasks/X1a.md item 12; CLAUDE.md Browser checks',
+    run: ['{python}', '-I', 'tests/browser/range.py', '{build}/index.html', '{run}/range-3d'],
     script: 'tests/browser/range.py', needs: ['build'], browser: 'python', est: 120, note: ['^(PASS|FAILED: .*)$'],
+  },
+  'site-3d': {
+    id: 'site-3d', what: 'the build staged as the deploy stages it, served over HTTP under a Pages-style subpath (/poke-watch/), and the shipped page\'s merge check there',
+    from: 'ROADMAP X1a; D50 (owner, 2026-12-07); docs/tasks/X1a.md item 12',
+    run: ['node', 'tools/sitecheck.mjs', '{build}', '{run}/site-3d', '--python', '{python}'],
+    script: 'tools/sitecheck.mjs', needs: ['build'], browser: 'python', est: 150, judge: 'okLines',
+  },
+  'boot-3d': {
+    id: 'boot-3d', what: 'the shipped page\'s boot failures: Rapier, recast or the three.js side file refused, or WebGL off, shows a plain message and starts nothing (headless, SwiftShader)',
+    from: 'ROADMAP X1a; docs/tasks/X1a.md item 2',
+    run: ['node', 'tools/bootcheck.mjs', '{build}'], script: 'tools/bootcheck.mjs',
+    needs: ['build'], browser: 'node', est: 60, judge: 'okLines',
+  },
+  'gpu-release': {
+    id: 'gpu-release', what: 'the GPU release gate: the shipped page at 1920 x 1080 with 50 Pokémon on the 3D range, WebGL 2 GPU p95 <= 4.0 ms (Chrome\'s new headless mode on the real GPU); WebGPU reported, never judged (F123)',
+    from: 'ROADMAP X1a; D50 (owner, 2026-12-07); docs/RENDER3D.md "Budgets"',
+    run: ['node', 'tools/gpugate.mjs', '{build}/index.html'], script: 'tools/gpugate.mjs',
+    needs: ['build'], browser: 'node', est: 60, judge: 'okLines', note: ['^reported .*$'],
   },
   'habplay-raid': {
     id: 'habplay-raid', what: 'spawn → objective → retreat on every habitat, raid party live',
@@ -173,6 +199,18 @@ export const GATES: Record<string, GateDef> = {
     run: [...TSX, 'scripts/perf-sim.ts', String(REALISTIC_CROWD), '--repeat', '3', '--gate', ...BOTH], script: 'scripts/perf-sim.ts',
     alone: true, est: 60, note: ['^min of \\d+: .*$', '^gate .*$'],
   },
+  'perf-sim-mesh-50': {
+    id: 'perf-sim-mesh-50', what: `sim cost per tick at ${REALISTIC_CROWD} Pokémon on the shipped 3D range (mesh:range, the shipped rules: shots from the eye) with the crosshair ray (p95 <= 2 ms, p99 <= 3 ms, min of 3)`,
+    from: 'ROADMAP X1a (docs/tasks/X1a.md item 11); D49',
+    run: [...TSX, 'scripts/perf-sim.ts', String(REALISTIC_CROWD), 'mesh:range', '--aim', '--repeat', '3', '--gate', ...BOTH], script: 'scripts/perf-sim.ts',
+    alone: true, est: 60, note: ['^min of \\d+: .*$', '^gate .*$'],
+  },
+  'perf-sim-mesh': {
+    id: 'perf-sim-mesh', what: 'sim cost per tick at 500 Pokémon on the shipped 3D range (mesh:range) with the crosshair ray: the scalability benchmark (D49), printed, never judged',
+    from: 'ROADMAP X1a (docs/tasks/X1a.md item 11); D49',
+    run: [...TSX, 'scripts/perf-sim.ts', '500', 'mesh:range', '--aim', '--repeat', '3', '--gate', ...BOTH], script: 'scripts/perf-sim.ts',
+    alone: true, est: 150, note: ['^min of \\d+: .*$', '^benchmark .*$'], benchmark: true,
+  },
   'perf-sim-3d': {
     id: 'perf-sim-3d', what: 'sim cost per tick at 500 enemies, both flags, collision on: the scalability benchmark (D49), printed, never judged',
     from: 'CLAUDE.md Commands (performance); ROADMAP I1b, I3, I1c, PC-P; D8, D49',
@@ -192,13 +230,13 @@ const BASE = ['typecheck', 'test', 'build', 'checksum'];
 export const PROFILES: Record<ProfileName, string[]> = {
   base: BASE,
   // I1b's gates, on both flags (D8)
-  movement: [...BASE, 'navwalk-3d', 'stuckwatch-3d', 'jumptiming-rapier', 'locomotion-rapier', 'perf-sim-3d-50', 'perf-sim-3d'],
+  movement: [...BASE, 'navwalk-3d', 'stuckwatch-3d', 'stuckwatch-mesh', 'jumptiming-rapier', 'locomotion-rapier', 'perf-sim-3d-50', 'perf-sim-3d', 'perf-sim-mesh-50', 'perf-sim-mesh'],
   // I3's and I1c's
-  nav: [...BASE, 'navwalk-3d', 'stuckwatch-3d', 'navhash', 'perf-sim-3d-50', 'perf-sim-3d'],
+  nav: [...BASE, 'navwalk-3d', 'stuckwatch-3d', 'stuckwatch-mesh', 'navhash', 'perf-sim-3d-50', 'perf-sim-3d', 'perf-sim-mesh-50', 'perf-sim-mesh'],
   // G1a's: the generator's own gate, and the walkers, the watch and the cost on what it generates
-  world: [...BASE, 'worldcheck', 'navwalk-3d', 'stuckwatch-3d', 'stuckwatch-shapes', 'navhash', 'perf-sim-3d-50', 'perf-sim-3d'],
-  // I2a's; G1b's 3D range and its lints
-  render: [...BASE, 'three-signal', 'vis-3d', 'range-three', 'range-3d'],
+  world: [...BASE, 'worldcheck', 'navwalk-3d', 'stuckwatch-3d', 'stuckwatch-shapes', 'stuckwatch-mesh', 'navhash', 'perf-sim-3d-50', 'perf-sim-3d', 'perf-sim-mesh-50', 'perf-sim-mesh'],
+  // I2a's; G1b's 3D range and its lints; X1a's shipped page on the staged site and the GPU release gate
+  render: [...BASE, 'three-signal', 'vis-3d', 'range-three', 'range-3d', 'site-3d', 'boot-3d', 'gpu-release'],
   // habitat hazards and objectives (tile), and G2b's Hold
   hazards: [...BASE, 'habplay-raid', 'hazplay', 'holdplay'],
   full: [],

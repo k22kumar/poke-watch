@@ -6,7 +6,9 @@ import { MASK, RayHit, SK } from '../../src/sim/spatial';
 import { worldOf } from '../../src/sim/worldquery';
 import { combatFlags, eyePoint } from '../../src/sim/aim';
 import { anatomyOf } from '../../src/rules/anatomy';
-import { FRAMING, cameraDistance, lensHeight } from '../../src/rules/framing';
+import { FRAMING, followDistance, lawFor, lensHeight } from '../../src/rules/framing';
+import { classOutline } from '../../src/render/framing';
+import { bodyOf } from '../../src/rules/sizing';
 import { dcos, dsin } from '../../src/core/detmath';
 import type { InputFrame, SimContext } from '../../src/sim/types';
 
@@ -17,19 +19,26 @@ import type { InputFrame, SimContext } from '../../src/sim/types';
  *  cover), else level along the partner's facing. Deterministic: it reads sim state only, with detmath and
  *  sqrt (no engine-dependent Math.sin / Math.hypot), so the `aim` hashes do not depend on the machine.
  *  CL-Q12: with rules.aim.viewSight on, the lens follows the camera law instead (src/rules/framing.ts): at the anatomical
- *  eye's height, cameraDistance(the anatomy table's height) behind, the same 1.25 m shoulder (a test value only; I2b sets
- *  the real one), and the target pick sees from the eye; a lens the world would cover is pulled in along the line from the
- *  eye toward it, FRAMING.lensClear short of the first terrain, wall or deck it meets (CL-Q13: a harness pull-in, not the
- *  rig's, which is I2b's). Off, it is byte for byte the lens above */
+ *  eye's height, at the game camera's follow distance behind (followDistance for the anatomy table's height, the size
+ *  class's assumed outline and the Pokémon's law row; task X1a, F137: it was the far bound, cameraDistance), the same
+ *  1.25 m shoulder (a test value only; I2b sets the real one), and the target pick sees from the eye; a lens the world
+ *  would cover is pulled in along the line from the eye toward it, FRAMING.lensClear short of the first terrain, wall or
+ *  deck it meets (CL-Q13: a harness pull-in, not the rig's, which is I2b's). Off, it is byte for byte the lens above */
 const SHOULDER = 1.25;
 const PULL = new RayHit();
+/** the game camera's follow distance for the partner (render/rig3d.ts lawOf, with the outline a Node run assumes:
+ *  render/framing.ts classOutline, as scripts/rigstats.ts does) */
+function followBack(ctx: SimContext, height: number): number {
+  const o = classOutline(bodyOf(ctx.player.species, ctx.rules.size).visualM);
+  return followDistance(height, o.left, o.right, lawFor(ctx.player.species.id));
+}
 export function withAim(ctx: SimContext, inp: InputFrame): InputFrame {
   const P = ctx.player;
   const [tx, ty, tz] = crosshairTarget(ctx);
   let fx = tx - P.x, fz = tz - P.z;
   const fl = Math.sqrt(fx * fx + fz * fz) || 1; fx /= fl; fz /= fl;
   let back = 4.5, up = 1.7;
-  if (ctx.rules.aim.viewSight) { const an = anatomyOf(P.species, ctx.rules); back = cameraDistance(an.height); up = lensHeight(an.eye.up); }
+  if (ctx.rules.aim.viewSight) { const an = anatomyOf(P.species, ctx.rules); back = followBack(ctx, an.height); up = lensHeight(an.eye.up); }
   let ex = P.x - fx * back + fz * SHOULDER, ey = P.y + up, ez = P.z - fz * back - fx * SHOULDER;
   if (ctx.rules.aim.viewSight) {
     const ax = P.x, ay = eyePoint(ctx, 0, 0).ay, az = P.z, lx = ex - ax, ly = ey - ay, lz = ez - az, ll = Math.sqrt(lx * lx + ly * ly + lz * lz);

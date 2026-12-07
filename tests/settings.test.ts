@@ -1,9 +1,9 @@
-// Saved settings (ui/settings.ts): the third-person camera is the default for new players, an old saved copy moves to
-// it once, and a camera the player picked afterwards is kept. Run with `npm test`.
+// Saved settings (ui/settings.ts): the third-person camera is the default for new players and, since the fixed views
+// retired at the cutover (X1a, D4), the only camera: a saved fixed view moves to it. Run with `npm test`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CAMERA_DEFAULT, cameraPreset } from '../src/render/camera';
-import { loadSettings, SETTINGS_DEFAULT, signalsPulse } from '../src/ui/settings';
+import { graphicsBackend, loadSettings, SETTINGS_DEFAULT, signalsPulse } from '../src/ui/settings';
 
 test('a new player (nothing saved, unreadable storage) gets the third-person camera', () => {
   for (const saved of [{}, null, undefined, 'garbage', 42]) {
@@ -27,8 +27,9 @@ test('a copy saved before the third-person camera existed moves to it once, keep
   assert.equal(loadSettings({ camera: 'wide', camV: 1 }).camera, 'chase', 'an older camV migrates too');
 });
 
-test('a camera the player picked after that is their choice and is kept; an unknown one falls back to the default', () => {
-  for (const camera of ['classic', 'wide', 'steep', 'chase']) assert.equal(loadSettings({ camera, camV: 2 }).camera, camera);
+test('a camera the player picked after that: third person is kept, a fixed view moves to it (X1a, D4); an unknown one falls back to the default', () => {
+  for (const camera of ['classic', 'wide', 'steep']) assert.equal(loadSettings({ camera, camV: 2 }).camera, 'chase', `${camera}: the fixed views retired at the cutover`);
+  assert.equal(loadSettings({ camera: 'chase', camV: 2 }).camera, 'chase');
   assert.equal(loadSettings({ camera: 'retired-preset', camV: 2 }).camera, 'chase');
   // and saving what was loaded, then loading it again, changes nothing (no migration loop)
   const once = loadSettings({ camera: 'classic', camV: 2, world: 'generated', worldV: 2 });
@@ -48,4 +49,21 @@ test('signals (I2c): a saved team colour preset that is not known falls back to 
   assert.equal(signalsPulse('auto', false), true);
   assert.equal(signalsPulse('on', true), true);
   assert.equal(signalsPulse('off', false), false);
+});
+
+test('the graphics setting (X1a, D50): Automatic by default, saved and loaded, ?backend= over the saved choice', () => {
+  assert.equal(SETTINGS_DEFAULT.graphics, 'auto');
+  for (const saved of [{}, null, { graphics: 'fancy' }, { graphics: 3 }]) assert.equal(loadSettings(saved).graphics, 'auto');
+  const s = loadSettings({ graphics: 'compat' });
+  assert.equal(s.graphics, 'compat');
+  assert.equal(loadSettings(JSON.parse(JSON.stringify(s))).graphics, 'compat', 'the save round-trips');
+  // the saved choice picks the backend at page load: Compatibility is the WebGL 2 backend
+  assert.equal(graphicsBackend('auto', null), 'auto');
+  assert.equal(graphicsBackend('compat', null), 'webgl');
+  // ?backend= is the recovery: a value the renderer knows wins over the saved choice, anything else is ignored
+  assert.equal(graphicsBackend('auto', 'webgl'), 'webgl');
+  assert.equal(graphicsBackend('compat', 'auto'), 'auto');
+  assert.equal(graphicsBackend('compat', 'webgpu'), 'webgpu');
+  assert.equal(graphicsBackend('compat', 'nonsense'), 'webgl');
+  assert.equal(graphicsBackend('auto', ''), 'auto');
 });

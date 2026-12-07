@@ -22,8 +22,14 @@ export interface TargetState {
   of: Int32Array;
 }
 
-function anchor(ctx: SimContext, from: AnchorFrom): [number, number] {
+function anchor(ctx: SimContext, from: AnchorFrom, marker?: string): [number, number] {
   const W = worldOf(ctx), H = W.tiles.hab;
+  if (from === 'marker') {
+    // a generated map's named marker (task X1a; WORLDGEN3D Q22.4): a set that names one the map lacks is a mistake
+    const m = W.tiles.mesh?.model.markers.find((q) => q.name === marker);
+    if (!m) throw new Error(`target set: no marker '${marker}' on this map (${W.tiles.mesh ? W.tiles.mesh.model.meta.id : 'a tile map has no named markers'})`);
+    return [m.position[0], m.position[2]];
+  }
   if (from === 'contest' && H) return [H.contest.x - W.tiles.half, H.contest.y - W.tiles.half];
   if (from === 'stageA' && H) return [H.stage.A[0] - W.tiles.half, H.stage.A[1] - W.tiles.half];
   if (from === 'stageB' && H) return [H.stage.B[0] - W.tiles.half, H.stage.B[1] - W.tiles.half];
@@ -36,7 +42,7 @@ export function startTargets(ctx: SimContext, set: TargetSet) {
   const T: TargetState = { set, slot: new Int32Array(n).fill(-1), gen: new Int32Array(n), back: new Int32Array(n).fill(-1), ax: new Float32Array(n), az: new Float32Array(n), wp: new Int32Array(n), of: new Int32Array(ctx.enemies.cap).fill(-1) };
   ctx.targets = T;
   for (let k = 0; k < n; k++) {
-    const d = set.targets[k], [x, z] = anchor(ctx, d.from);
+    const d = set.targets[k], [x, z] = anchor(ctx, d.from, d.marker);
     T.ax[k] = x; T.az[k] = z;
     spawnTarget(ctx, k);
   }
