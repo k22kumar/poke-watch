@@ -27,7 +27,7 @@ import { botInput } from '../src/sim/bot';
 import { withAim } from './lib/aimbot';
 
 import { assertRunning } from './lib/ended';
-import { crowd } from './lib/crowd';
+import { crowd, keepBotAlive } from './lib/crowd';
 import { initPhysicsNode } from '../src/physics/node';
 import { PhysicsWorld } from '../src/physics/world';
 import { initNavNode } from '../src/nav/node';
@@ -87,10 +87,10 @@ for (const [species, seed] of [['totodile', 1], ['cyndaquil', 2], ['bulbasaur', 
     if (r === 0 && ctx.nav) navBuilds.push(`${species} seed ${seed} ${ctx.nav.buildMs.map((v) => v.toFixed(0)).join('+')} ms`);
     if (r === 0 && ctx.nav?.full) actorRuns.push(ctx);
     const times: number[] = [], inBand: number[] = [];
-    // keep the bot alive so the crowd can build
+    // keep the bot alive so the crowd can build (F200: a shove into a liquid never ends the run)
     while (ctx.time < 240) {
       assertRunning(ctx, 'perf-sim');
-      ctx.player.hp = ctx.player.maxHp;
+      keepBotAlive(ctx);
       const inp = aimed ? withAim(ctx, botInput(ctx)) : botInput(ctx);
       const pw = ctx.physics?.physics, pm0 = pw ? pw.stats.ms : 0, nm0 = ctx.nav ? ctx.nav.ms : 0, am0 = ctx.nav ? ctx.nav.actorMs : 0;
       tickResolver = 0;

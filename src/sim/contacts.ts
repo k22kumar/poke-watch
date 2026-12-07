@@ -41,9 +41,16 @@ export interface Contact {
 }
 
 
-/** counts for the probe tests and tools: what the response did since the run started */
-export interface ContactStats { contacts: number; blocks: number; shoves: number; stops: number; passes: number; softs: number; bounces: number }
-export const newContactStats = (): ContactStats => ({ contacts: 0, blocks: 0, shoves: 0, stops: 0, passes: 0, softs: 0, bounces: 0 });
+/** counts for the probe tests and tools: what the response did since the run started. The detection's own work (task
+ *  PC-P, docs/COLLISION.md "Cost"): `moves` (moves that ran the detection), `queries` (`firstContact` calls: a move's
+ *  first leg, and a slide's second), `candidates` (bodies the broad phase handed back), `sweeps` (candidates within
+ *  reach, the same height band and taking part: the narrow phase's swept test). Never read by the sim */
+export interface ContactStats { contacts: number; blocks: number; shoves: number; stops: number; passes: number; softs: number; bounces: number; moves: number; queries: number; candidates: number; sweeps: number }
+export const newContactStats = (): ContactStats => ({ contacts: 0, blocks: 0, shoves: 0, stops: 0, passes: 0, softs: 0, bounces: 0, moves: 0, queries: 0, candidates: 0, sweeps: 0 });
+
+/** a profiling clock (scripts/contactcost.ts sets it): ms spent in the contacts of the player and the enemies, the
+ *  detection and the response together; performance timing only, never in the output */
+export const ContactClock: { now: (() => number) | null; ms: number } = { now: null, ms: 0 };
 
 /** on for this run: the flag and the 3D stack */
 export const collisionOn = (ctx: SimContext) => ctx.rules.collision.actors && is3D(ctx.rules) && ctx.nav !== null && ctx.nav.full;
@@ -116,6 +123,8 @@ export function firstContact(ctx: SimContext, self: number, x0: number, z0: numb
   const pad = self === PLAYER ? GRID_PAD_PLAYER : GRID_PAD_ENEMY;
   const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, half = dhypot(dx, dz) / 2;
   const q = G.query(mx, mz, r + half + maxEnemyRadius(ctx) + pad);
+  const S = ctx.contactStats;
+  S.queries++; S.candidates += q;
   for (let k = 0; k < q; k++) {
     const j = G.result[k];
     // the grid gives whole cells: first a cheap reject of a body the move cannot reach
@@ -123,6 +132,7 @@ export function firstContact(ctx: SimContext, self: number, x0: number, z0: numb
     if (fx * fx + fz * fz > reach * reach) continue;
     if (j === self || j === skip || !enemyTakesPart(ctx, j)) continue;
     if (!(y < E.y[j] + E.tall[j] && E.y[j] < y + h)) continue;
+    S.sweeps++;
     const t = sweep(x0, z0, dx, dz, E.x[j], E.z[j], R, TMP);
     if (t < 0 || t > out.t || (t === out.t && (out.other === PLAYER || j > out.other))) continue;
     TMP.other = j; TMP.t = t;
@@ -200,6 +210,7 @@ const END: [number, number] = [0, 0];
  *  end) */
 function settle(ctx: SimContext, mover: number, x0: number, z0: number, x1: number, z1: number, y: number, h: number, r: number, context: ContactContext, blockT: number, moveKey: string | undefined): CollisionResponse | null {
   END[0] = x1; END[1] = z1; SECOND.other = -2;
+  ctx.contactStats.moves++;
   D_CTX = ctx; D_MOVER = mover; D_CONTEXT = context; D_BLOCKT = blockT; D_TEAM = false;
   if (!firstContact(ctx, mover, x0, z0, x1, z1, y, h, r, FIRST, BLOCKS)) return null;
   const resp = responseFor(ctx.rules.collision, context, moveKey);
@@ -226,6 +237,12 @@ function settle(ctx: SimContext, mover: number, x0: number, z0: number, x1: numb
 /** The player's contacts this tick (sim/player.ts, after its body step from (px, py, pz)). `scripted`: the body ran the
  *  dash integrator. Moves the body back to the contact through the world's mover when it met one */
 export function collidePlayer(ctx: SimContext, px: number, py: number, pz: number, scripted: boolean, foot: number, height: number, stepUp: number) {
+  if (!ContactClock.now) { playerContacts(ctx, px, py, pz, scripted, foot, height, stepUp); return; }
+  const t0 = ContactClock.now();
+  playerContacts(ctx, px, py, pz, scripted, foot, height, stepUp);
+  ContactClock.ms += ContactClock.now() - t0;
+}
+function playerContacts(ctx: SimContext, px: number, py: number, pz: number, scripted: boolean, foot: number, height: number, stepUp: number) {
   if (!collisionOn(ctx) || !playerTakesPart(ctx)) return;
   const P = ctx.player, C = ctx.rules.collision;
   if (P.x === px && P.z === pz) return;
@@ -275,6 +292,12 @@ const E_VEL = { vx: 0, vz: 0, kx: 0, kz: 0 };
 /** An enemy's contacts this tick (sim/enemies.ts, before its move from (ox, oz) to (nx, nz) is resolved against the
  *  world). Writes the end to move to into `out`; the enemy's velocity, knockback and charge are updated */
 export function collideEnemy(ctx: SimContext, i: number, ox: number, oz: number, nx: number, nz: number, dt: number, out: [number, number]): void {
+  if (!ContactClock.now) { enemyContacts(ctx, i, ox, oz, nx, nz, dt, out); return; }
+  const t0 = ContactClock.now();
+  enemyContacts(ctx, i, ox, oz, nx, nz, dt, out);
+  ContactClock.ms += ContactClock.now() - t0;
+}
+function enemyContacts(ctx: SimContext, i: number, ox: number, oz: number, nx: number, nz: number, dt: number, out: [number, number]): void {
   out[0] = nx; out[1] = nz;
   const E = ctx.enemies, C = ctx.rules.collision, sp = ctx.speciesIndex[E.species[i]];
   const charging = sp.behaviour === 'charger' && E.state[i] === 2;

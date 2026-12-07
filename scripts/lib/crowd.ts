@@ -70,6 +70,15 @@ export function crowd(n: number, o: CrowdOptions = {}): Mod {
   };
 }
 
+/** Keep a crowd tool's bot in the fight (perf-sim, contactcost): its health refilled, and its liquid clock held at 0, so a
+ *  shove or a bounce into a lethal liquid drains it but never knocks it out (ROADMAP F200: with Pokémon collision a
+ *  charger's shove ended the run; a hazard knockout passes a health refill). Call it before each step. The tool's
+ *  business, not the sim's: the sim's hazard rules are unchanged */
+export function keepBotAlive(ctx: SimContext) {
+  ctx.player.hp = ctx.player.maxHp;
+  ctx.player.hzT = 0;
+}
+
 /** add the crowd to a run already created (a test that builds its scene first) */
 export function addCrowd(ctx: SimContext, n: number, o: CrowdOptions = {}) {
   const i = ctx.systems.findIndex((s) => s.name === 'targets');
