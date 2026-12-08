@@ -46,7 +46,10 @@ function paint(w: number, h: number, outline: string, fn: (s: Sprite) => void): 
   fn(s);
   const img = s.render();
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  c.getContext('2d')!.putImageData(img, 0, 0);
+  // a canvas kept in memory (willReadFrequently), not on the GPU: it is only written and read back, and a GPU canvas's
+  // read back waits for the GPU. Painted at its first use, a glyph cost 160 ms of the match's first frame on a cold
+  // shader cache (task SM-D); the pixels are the same
+  c.getContext('2d', { willReadFrequently: true })!.putImageData(img, 0, 0);
   return c.toDataURL();
 }
 const WHITE: Ramp = ['#ffffff', '#f0f0f8', '#c8ccd8', '#9aa0b4'];

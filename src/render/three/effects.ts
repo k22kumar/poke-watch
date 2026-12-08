@@ -41,6 +41,9 @@ export class Quads {
     this.alloc();
     this.mesh = new Mesh(this.geo, material);
     this.mesh.frustumCulled = false;
+    // empty until the first fill (three's default instance count is infinite: a frame drawn before any fill, such as the
+    // scene's preparation, would ask for an infinite draw; task SM-D)
+    this.geo.instanceCount = 0; this.mesh.visible = false;
   }
   private alloc() {
     this.attrs = this.names.map((name) => { const a = new InstancedBufferAttribute(new Float32Array(this.cap * 4), 4); a.setUsage(DynamicDrawUsage); this.geo.setAttribute(name, a); return a; });

@@ -44,6 +44,72 @@ is saved with the settings and read once at page load (`src/ui/settings.ts` grap
   canvas, pointer events off), from `cam3`. *(I2b: the rig is the 3D rig, `Renderer.useRig3D`, and the page fills its
   instance lists for the scene, `Renderer.frame3`; below.)*
 
+## Preparing the pipelines (task SM-D)
+
+A match on the 3D page starts only when its scene is ready (docs/tasks/SM-D.md; the owner, 2026-12-07, D50: "Separate
+fix, right after"; ROADMAP F186). Before SM-D the first frame of a match built the world and compiled its pipelines, and
+each mesh fed from an instance list compiled at its first draw (the list's mesh is hidden while the list is empty, so
+nothing compiled it earlier): one long frame at the start of every match and a stall at each effect's first use.
+
+- **Where.** `src/main.ts` `prepareScene`: when a match's run is made (`matchStarted`, the 3D page only; the frozen tile
+  game draws as before), the match's wait (`artWait`: no tick, no draw, the loading line up) covers the match's art and
+  then the scene's `prepare(ctx, frame)` (`src/render/three/view.ts`, the contract in `src/render/threehost.ts`). Tools
+  that wait for `pokewatch.loading` to be false wait for it too.
+- **What `prepare` does**, in order: builds the run's world if the scene does not hold it yet, and waits for its placed
+  props (they arrive after the world); makes the creature cards of every sheet whose art has arrived, the own silhouette
+  and the effects' quads for the page's atlas (`Renderer.threeFrame()`); makes every object visible and unculled and
+  compiles the scene passes with three's `PassNode.compileAsync` (each pass in its own target and MRT, so the pipelines
+  are the ones the frame draws with; asynchronous, with WebGL 2's parallel compile where the browser has it); draws one
+  frame with everything still in and every empty list at one instance, which compiles what the scene passes do not hold
+  (the shadow map's materials for every caster, also those outside the sun's shadow box, and the pipeline's own quads)
+  and makes every pipeline draw once (the GPU finishes a pipeline's state at its first real draw, which a zero-instance
+  draw skips); then restores and draws the frame as the scene stands, in the same task, so only that one is shown (the
+  same world the title showed).
+- **Still frames** (`src/main.ts` `drawStill`, `STILL_FRAMES` 3): after `prepare`, still under the loading line, the
+  page draws three frames of the match as a gameplay frame draws them (the scene, the HUD's content, the overlay's
+  marks and numbers), with no tick. The browser rasterises the page's own new content then (the HUD's content appears
+  at the match's first HUD update), not in the match's first frames: without them a cold shader cache gave a 330–350 ms
+  frame 0.4 s into the match on WebGPU, and a warm one a 33 ms frame at its start.
+- **The HUD's pixel icons** (`src/ui/pixicons.ts` `paint`) are painted on a canvas kept in memory
+  (`willReadFrequently`): a glyph is painted at its first use and read back as a PNG, and a GPU canvas's read back waits
+  for the GPU (160 ms of the match's first frame on a cold shader cache, the HUD's first `update`). The pixels are the
+  same.
+- **Every instance-list mesh starts empty** (`Quads`, `SignalQuads`: instance count 0, hidden until the first fill).
+  three's default instance count is infinite, and a frame drawn before the page fills a list (the preparation on the
+  `?go=1` path, with no title backdrop before it) would throw mid-pass (`tests/prepare3d.test.ts`).
+- **The report** (`pokewatchThree.report()`): `prepare` (the last preparation: `ms`, `compileMs`, `warmMs`, `pipelines`
+  made) and `pipelines` (the pipelines three holds now; a count that moves in play is a first use). `tests/browser/range.py`
+  (gate `range-3d`) checks that the match was prepared and that firing at the dummy made no new pipeline.
+- **What it does not cover:** art that arrives during a match (a species spawned later, `pokewatch.spawn`) makes its
+  sheet's card at its first draw. It does not happen on the range: its targets are the match's art.
+
+**Measured** with `tools/smoothstart.mjs` ("Measuring"), 2026-12-07, Apple M3 Max, Chrome's new headless mode on the real
+GPU, 1920 × 1080, Charmander, the hero playing itself, six runs per row; before = `main` 4878540, after = SM-D. "Warm" is a
+fresh browser profile on a machine whose test browser has run before; "cold" (`--cold`) also empties the macOS shader
+cache, a first visit. The window is the first 2 s from the first gameplay frame; play the 10 s after it.
+
+| | Window: worst frame | Window: frames over 25 ms | Play: frames over 25 ms | Pipelines made after the first frame | Start to first frame |
+|---|---|---|---|---|---|
+| before, warm, WebGPU | 483–500 ms | 1–2 | 0 | 8–9 | 497–522 ms |
+| before, warm, WebGL 2 | 567–583 ms | 1–2 | 0 | 8–9 | 579–593 ms |
+| before, cold, WebGPU | 483–500 ms | 5–6 | 3–5 (up to 133 ms) | 8–9 | 497–507 ms |
+| before, cold, WebGL 2 | 633–650 ms | 5–6 | 3–7 (up to 100 ms) | 7–9 | 657–667 ms |
+| after, warm, WebGPU | 16.8 ms | 0 | 0 | 0 | 611–614 ms |
+| after, warm, WebGL 2 | 16.8 ms | 0 | 0 | 0 | 678–696 ms |
+| after, cold, WebGPU | 133–150 ms | 1 | 0–1 (100–133 ms, 3 runs of 6) | 0 | 1,299–1,361 ms |
+| after, cold, WebGL 2 | 133 ms | 1 | 0–1 (133 ms, 2 runs of 6) | 0 | 1,456–1,496 ms |
+
+Before, the long frame followed the match's first frame, which rebuilt the world the title had drawn and compiled it
+(161–176 ms of main-thread work on WebGPU, 236–247 ms on WebGL 2, most of it the three render), and on a cold cache each effect's first draw compiled a
+pipeline in play. After, the preparation takes 206–221 ms (WebGPU) and 285–295 ms (WebGL 2) warm, 571–594 ms and
+871–905 ms cold, under the loading line. What is left on a cold cache is not the scene's: the frame at the first shot
+(0.42–0.45 s) and the rare one later have 0.7–1.6 ms of main-thread work and no pipeline made; a trace shows the browser's
+own raster of the page (`RasterDecoderImpl::DoEndRasterCHROMIUM` waiting on Dawn's `CreatePipelineAsyncEvent`) compiling
+for page content that first appears then (ROADMAP F276). The owner accepted it as an explicit exception to the
+brief's 25 ms line, with the occasional second frame and the longer first-visit loading line, to be picked up with the
+next HUD pass, and sooner if it shows on repeat visits or players report that it gets in the way of aiming or firing
+(2026-12-08).
+
 ## Files
 
 | | |
@@ -1404,6 +1470,14 @@ Pokémon in the air (task JL): on by default; `airfeet=0` draws today's anchorin
   x,z [--species id] [--query …]`: one frame from anywhere. `node tools/conceptsheet.mjs <sheet dir>`: its contact
   sheets. `npx tsx scripts/rangelint.ts --variant <id>`, `npx tsx scripts/toplint.ts --range --variant <id>`, `npx tsx
   scripts/rangebuild.ts --shapes concept`: the lints and the build on a variant.
+- `node tools/smoothstart.mjs <build>/index.html [--runs=6] [--backend=auto|webgl] [--cold]` (task SM-D): a match's start
+  as a player starts one, from the title through the hero pick and Start into 12 s of play, the hero playing itself;
+  frames over 25 ms in the first 2 s and after, Start to the first gameplay frame, the pipelines made after the first
+  frame. `--cold` makes each run a first visit (it moves the test browser's macOS Metal shader cache aside and puts it
+  back): without it the cache earlier runs warmed hides the compile stalls ("Preparing the pipelines"). That cache is
+  shared by every Playwright Chrome on the machine: never run `--cold` while another session runs a browser tool or
+  gate (it would make that run cold and throw away what it compiles).
+  `node tools/smooth.mjs` is the SM spike's steady-play timing (docs/spikes/SM-smoothness.md).
 - Build privately for any of them: `node scripts/build.mjs --out <dir>`.
 
 ## Look values
@@ -1708,3 +1782,29 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
     the mask from this build's frames (a lit card's mask in shade takes more of its darker pixels: Charmander 32,664
     against 19,858, its ratio 0.715 against 0.703). `--tag` keeps EA2a's results and sheets beside a later run's.
     Criterion: marks 2 and 3 measure as EA2a's did; every row equals EA2a's (the sheet's EA2a-P section).
+48. **(SM-D) `tools/smoothstart.mjs --cold` moves the test browser's macOS Metal cache aside and puts it back** (the
+    Chrome for Testing GPU helper's `com.apple.metal`, never the owner's Chrome). Alternatives: no cold mode (the
+    spike's WebGL 2 stall in play did not show in 12 plain runs, nor with the spike's own tool and build), or a nonce in
+    every shader (invasive, and the driver may strip it). Criterion: with it, before the fix, every run has 3–7 frames
+    over 25 ms in play, each after a new pipeline; restored at the end, on Ctrl+C and on exit.
+49. **(SM-D) `prepare` rebuilds the world at a match's start** rather than reusing the title backdrop's. Alternative:
+    key the scene's world on the WorldModel and keep it (about 100 ms less under the loading line); rejected because the
+    presentation is made from another run's rules, which could differ. Covered by the gates' frame checks (three-signal,
+    vis-3d, range-3d) and smoothstart's "Start to first frame".
+50. **(SM-D) `STILL_FRAMES` = 3** still frames under the loading line. Measured: the 33 ms frame at a warm WebGPU
+    match's start went from 5 of 6 runs to 0 of 9; the cold 330–350 ms frame at 0.4 s moved under the loading line.
+    Covered by smoothstart and `range-3d`.
+51. **(SM-D) The HUD's glyph canvas is `willReadFrequently`.** Alternative: paint every glyph before play (the cost
+    stays, under the loading line). Same pixels (a PNG of the same `putImageData`); the profile's 160 ms `toDataURL`
+    in the first frame went to nothing. Covered by the HUD's screenshots in the browser gates.
+52. **(SM-D) Every instance-list mesh starts empty** (`Quads`, `SignalQuads`: instance count 0, hidden). Alternative:
+    fill every list before `prepare` draws. Fixes a throw on the `?go=1` path. Test: `tests/prepare3d.test.ts`.
+53. **(SM-D) The hidden frame draws every empty list at one instance.** Alternative: compile only (the cold run then
+    kept a 133 ms frame at the first glow on both backends, with no pipeline made). Never shown: the shown frame follows
+    in the same task. Covered by `range-3d` (no pipeline made by firing) and smoothstart.
+54. **(SM-D) The harness's first gameplay frame is the first frame that draws the match**, not the first that steps
+    the sim: the stepped-frame definition put the start after the long frame in 3 of 12 runs, hiding it.
+55. **(SM-D) Compatibility is measured with `?backend=webgl`**, the same backend the saved setting picks (D50 keeps the
+    query as an override of it). Alternative: write the saved setting before load.
+56. **(SM-D) Only the 3D page prepares its scene**; the frozen tile game (`?tiles=1`, D8) draws as before. Covered by
+    `range-three` (the tile page under `render=three`), which passes unchanged.

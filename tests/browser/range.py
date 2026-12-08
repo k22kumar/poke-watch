@@ -77,7 +77,10 @@ with sync_playwright() as p:
     pg.locator('.select-actions button', has_text='Start').first.click()
     time.sleep(0.5)
     settle()
+    # task SM-D: the scene's pipelines when the match has drawn its first second (the preparation made them before it)
+    pipes = lambda: pg.evaluate("() => window.pokewatchThree ? window.pokewatchThree.report().pipelines : null")
     adv(1.0)
+    p0 = pipes()
     s0 = state()
     pg.screenshot(path=f'{out}/3-spawn.png')
     print('spawn', json.dumps({k: v for k, v in (s0 or {}).items() if k != 'enemies'}))
@@ -108,6 +111,12 @@ with sync_playwright() as p:
         sp = pg.evaluate("() => { const c = window.pokewatch.ctx; return { viewSight: c && c.rules.aim.viewSight, three: !!window.pokewatchThree, backend: window.pokewatchThree ? window.pokewatchThree.backend : null }; }")
         print('shipped', json.dumps(sp))
         check(sp['viewSight'] is True and sp['three'], 'shipped: shots from the eye, the three.js scene drawn')
+        # task SM-D (docs/RENDER3D.md "Preparing the pipelines"): the match started only after the scene had compiled its
+        # pipelines, and the first shots, hits and effects compiled none of their own
+        pr = pg.evaluate("() => { const r = window.pokewatchThree.report(); return { prepare: r.prepare, pipelines: r.pipelines }; }")
+        print('prepare', json.dumps(pr), 'pipelines at spawn', p0)
+        check(bool(pr['prepare']) and pr['prepare']['pipelines'] > 0, 'shipped: the scene was prepared before the match\'s first frame')
+        check(p0 is not None and pr['pipelines'] == p0, 'shipped: firing at the dummy made no new pipeline (no first-use compile)')
     if shipped or 'mesh=range' in query:
         # task G1b: the run plays the generated 3D range (rules.world.source 'mesh'), and the scene draws it through its
         # presentation record (the builders), front faces only

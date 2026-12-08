@@ -178,6 +178,8 @@ export const createThreeView: CreateThreeView = async (host) => {
   let worldMeshes: Mesh[] = [];
   /** EA2b: the placed props' cost (null when the map has none), and the build the async load belongs to */
   let envProps: PropStats | null = null, worldSerial = 0;
+  /** SM-D: the current world's placed props, which arrive after the world (buildProps is async); `prepare` waits for them */
+  let propsReady: Promise<void> = Promise.resolve();
   /** EA2c: the planting rules' placements of the current world (the report counts them by rule) */
   let plants: Placed[] = [];
   /** the builders' triangle counts for the last world build (G1b; the report) */
@@ -273,7 +275,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     waterStats = WL ? addWater(w.model, WL, worldMeshes, mats, envTex) : null;
     CU.light.set(...S.actor);
     // EA2b: the map's placed assets, fetched after the world draws (a map with none fetches nothing)
-    envProps = null;
+    envProps = null; propsReady = Promise.resolve();
     const mapId = ctx.rules.world.map, serial = ++worldSerial, places: PropPlacement[] = E ? (ENV_PROPS[mapId] ?? []).filter((q) => E.plants || !VEG_FAMILIES[q.family]) : [];
     // EA2c: the pieces drawn by a family (fitted to their proxy), then the planting rules (where two things meet)
     if (E && P && pieceArt) {
@@ -309,7 +311,7 @@ export const createThreeView: CreateThreeView = async (host) => {
         }
         return m;
       };
-      buildProps(places, built.field, material, (family) => VEG_FAMILIES[family]?.castShadow !== false).then((r) => {
+      propsReady = buildProps(places, built.field, material, (family) => VEG_FAMILIES[family]?.castShadow !== false).then((r) => {
         if (serial !== worldSerial) return;
         for (const m of r.meshes) { scene.add(m); worldMeshes.push(m); }
         envProps = r.stats;
@@ -412,15 +414,20 @@ export const createThreeView: CreateThreeView = async (host) => {
   const contact = AL.contact > 0 ? (() => { const c = contactMaterial(); c.uStrength.value = AL.contact; const q = contactQuads(c.material, 256); q.mesh.renderOrder = 1; scene.add(q.mesh); return q; })() : null;
   const contactBuf = { data: new Float32Array(64), count: 0 }, decalBuf = { data: new Float32Array(0), count: 0 };
   let fx: { q: Quads; version: number; canvas: HTMLCanvasElement } | null = null;
-  const fillEffects = (f: ThreeFrame, px: number, pz: number) => {
+  /** the pixel effects' quads for the frame's atlas (a new material when the atlas changes) */
+  const fxFor = (f: ThreeFrame): Quads => {
     if (!fx || fx.version !== f.fxVersion || fx.canvas !== f.fxAtlas) {
       if (fx) { scene.remove(fx.q.mesh); fx.q.geo.dispose(); }
       fx = { q: fxQuads(fxMaterial(EU, atlasTexture(f.fxAtlas)), 4096), version: f.fxVersion, canvas: f.fxAtlas };
       scene.add(fx.q.mesh);
     }
+    return fx.q;
+  };
+  const fillEffects = (f: ThreeFrame, px: number, pz: number) => {
+    const fxq = fxFor(f);
     decals.fill(blobsFiltered(AL, shadows, px, pz, f.decals, decalBuf));
     if (contact) contact.fill(contactList(AL, shadows, px, pz, f.sprites.values(), contactBuf));
-    decalsTop.fill(f.decalsTop); fx.q.fill(f.fx); glows.fill(f.glows); ribbons.fill(f.ribbons);
+    decalsTop.fill(f.decalsTop); fxq.fill(f.fx); glows.fill(f.glows); ribbons.fill(f.ribbons);
     sigQ.fill(f.signals);
   };
   /** the signals' look this frame: the team colours and the pulse (Settings), the look block, the clock, the lens yaw */
@@ -575,13 +582,69 @@ export const createThreeView: CreateThreeView = async (host) => {
     ...(envProps ? { envProps, envPlants: plants.reduce((a, q) => { a[q.rule] = (a[q.rule] ?? 0) + 1; return a; }, {} as Record<string, number>) } : {}),
     ...(waterStats ? { water: waterStats } : {}),
     boot: Object.fromEntries(Object.entries(T).map(([k, v]) => [k, Math.round(v)])),
+    // SM-D: the last match preparation, and the pipelines three holds now (a count that moves in play is a first use)
+    prepare: prepStats, pipelines: pipelineCount(),
   });
+
+  // ---- preparing a match (task SM-D, docs/RENDER3D.md "Preparing the pipelines") --------------------------------
+  /** the last preparation's cost: its time, and the pipelines it made (three's pipeline cache) */
+  let prepStats: { ms: number; compileMs: number; warmMs: number; pipelines: number } | null = null;
+  const pipelineCount = () => ((R as N)._pipelines?.caches?.size ?? 0) as number;
+  /** build the run's world and compile every pipeline its frames can draw, before its first frame. Without it the first
+   *  frame builds the world, and each mesh drawn from an instance list compiles at its first draw (it is hidden while
+   *  its list is empty): one stall at the start of a match and one at each effect's first use (ROADMAP F186) */
+  const prepareNow = async (ctx: SimContext, frame: ThreeFrame | null) => {
+    const t0 = performance.now(), n0 = pipelineCount();
+    if (ctx.world.map !== map) setWorld(ctx);
+    await propsReady;
+    // the creature cards of every sheet whose art has arrived (the match's art), the own silhouette, the effects' atlas
+    for (const id of arts.keys()) sheetOf(id);
+    const own = sheetOf(ctx.player.species.id);
+    if (own) xrayOf(own, ctx.player.species.id);
+    if (frame) fxFor(frame);
+    // every object visible and never culled while it compiles: a list's mesh is hidden while the list is empty, and the
+    // frustum would leave out what the lens does not see now. An empty list also draws one instance in the frame below
+    // (whatever its buffer holds; that frame is never shown): the GPU finishes a pipeline's state at its first real
+    // draw, which a zero-instance draw skips (measured with a cold shader cache: 133 ms at the first glow, SM-D)
+    const was: [{ visible: boolean; frustumCulled: boolean }, boolean, boolean][] = [];
+    const empty: { instanceCount: number }[] = [];
+    for (const root of [scene, signals]) root.traverse((o) => {
+      was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false;
+      const g = (o as Mesh).geometry as unknown as { isInstancedBufferGeometry?: boolean; instanceCount: number } | undefined;
+      if (g?.isInstancedBufferGeometry && g.instanceCount === 0) empty.push(g);
+    });
+    const t1 = performance.now();
+    let t2 = t1;
+    const draw = () => { (R as N)._nodes.nodeFrame.update(); pipeline!.pipe.render(); };
+    try {
+      for (const p of pipeline!.scenePasses) await p.compileAsync(R);
+      // one frame drawn with everything in: it compiles what the scene passes do not hold, the shadow map's materials
+      // (every caster, also those outside the sun's shadow box now) and the pipeline's own quads (post passes, output)
+      t2 = performance.now();
+      for (const g of empty) g.instanceCount = 1;
+      draw();
+    } finally {
+      for (const g of empty) g.instanceCount = 0;
+      for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
+    }
+    // then the frame as the scene stands (the last lens, the cards as last filled), in the same task, so only this one is
+    // shown: the same world the title showed
+    draw();
+    const t3 = performance.now();
+    prepStats = { ms: r2(t3 - t0), compileMs: r2(t2 - t1), warmMs: r2(t3 - t2), pipelines: pipelineCount() - n0 };
+  };
+  let preparing: Promise<void> = Promise.resolve();
 
   const view: ThreeView & { scene: Scene; renderer: typeof R; lighting: () => LightUniforms | null; setHour: (h: number) => void; probe: () => number[][] } = {
     backend: B.actual, scene, renderer: R, probe,
     lighting: () => applied,
     setHour: (h: number) => { if (style) { hour = h; apply(lightAt(mapTime ?? style.time, h)); } },
     addArt(id, art) { arts.set(id, art); },
+    prepare(ctx, frame) {
+      // one at a time: a match restarted while the last one prepares waits for it
+      preparing = preparing.then(() => prepareNow(ctx, frame)).catch((e) => console.warn('[three] prepare:', e instanceof Error ? e.message : e));
+      return preparing;
+    },
     resize(w, h) { w0 = Math.max(1, Math.floor(w)); h0 = Math.max(1, Math.floor(h)); R.setSize(w0, h0, true); camera.aspect = w0 / h0; camera.updateProjectionMatrix(); },
     render(ctx, alpha, cam, _dt, frame) {
       const now = performance.now();

@@ -318,8 +318,8 @@ function failMap(e: unknown) {
   ui.error(mapErrorMessage(e));
 }
 
-/** the current match's art while it loads (docs/ROADMAP.md "Item 3: A1 plan"): the sim does not step and the match is
- *  not drawn until it has arrived */
+/** the current match's art while it loads (docs/ROADMAP.md "Item 3: A1 plan"), and on the 3D page the scene's
+ *  preparation after it (prepareScene): the sim does not step and the match is not drawn until both are done */
 let artWait: Promise<void> | null = null;
 function loadMatchArt(c: SimContext, mode: Mode) {
   const ids = matchArt(c, mode);
@@ -334,6 +334,44 @@ function loadMatchArt(c: SimContext, mode: Mode) {
   });
   artWait = wait;
   ui.matchLoading(true);
+}
+
+/** the 3D page (task SM-D, ROADMAP F186): a match's first frame waits, under the loading line, until the scene has built
+ *  its world and compiled every pipeline its frames can draw, after the match's art (the cards need it). The tile game
+ *  (?tiles=1, frozen: D8) draws as before */
+function prepareScene(c: SimContext) {
+  const art = artWait ?? Promise.resolve();
+  const wait: Promise<void> = art.then(() => (ctx === c ? three!.prepare(c, renderer.threeFrame()) : undefined)).then(() => {
+    // still frames under the loading line: the match drawn as its first frame draws it (the scene, the HUD's content,
+    // the overlay's marks and numbers), with no tick, so the browser's own raster work for them is done before play
+    if (ctx !== c) return;
+    let n = STILL_FRAMES;
+    return new Promise<void>((res) => {
+      const still = () => {
+        if (ctx !== c || n-- <= 0) { res(); return; }
+        drawStill(c);
+        requestAnimationFrame(still);
+      };
+      requestAnimationFrame(still);
+    });
+  }).then(() => {
+    if (artWait !== wait) return;
+    artWait = null;
+    ui.matchLoading(false);
+    lastFrame = performance.now(); // the wait is not play time
+  });
+  artWait = wait;
+  ui.matchLoading(true);
+}
+
+/** SM-D: the still frames a match draws under the loading line before its first gameplay frame */
+const STILL_FRAMES = 3;
+/** one frame of `c` drawn as the frame loop draws it, without a tick (prepareScene) */
+function drawStill(c: SimContext) {
+  draw(c, 1, 0, 0);
+  ui.update(c, 0, fps);
+  ui.drawNumbers(renderer.numsShown(), (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale);
+  drawAwareness(c);
 }
 
 function startRun(mode: Mode, species: string, seed: number) {
@@ -395,6 +433,7 @@ function matchStarted(ctx: SimContext, mode: Mode, species: string) {
   acc = 0; hitstop = 0; paused = false;
   ui.startHud(ctx);
   loadMatchArt(ctx, mode);
+  if (three && !tilesPage) prepareScene(ctx);
   audio.resetMusicRun();
   audio.setBiome(ctx.world.biome);
   audio.cry(species, { volume: 0.6 });

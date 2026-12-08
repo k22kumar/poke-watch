@@ -224,6 +224,8 @@ export class SignalQuads {
     this.cap = cap; this.alloc();
     this.mesh = new Mesh(this.geo, material);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
+    // empty until the first fill (Quads, effects.ts)
+    this.geo.instanceCount = 0; this.mesh.visible = false;
   }
   private alloc() {
     this.attrs = SignalQuads.NAMES.map((name) => { const a = new InstancedBufferAttribute(new Float32Array(this.cap * 4), 4); this.geo.setAttribute(name, a); return a; });

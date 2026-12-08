@@ -108,6 +108,9 @@ export interface Pipeline {
   built: PostPassId[];
   normals: boolean;
   signals: boolean;
+  /** the scene passes (the scene, then the signal scene when there is one): what `ThreeView.prepare` compiles before a
+   *  match (task SM-D), each in its own target and its MRT, so the pipelines match the ones the frame draws with */
+  scenePasses: { compileAsync(renderer: WebGPURenderer): Promise<void> }[];
 }
 
 /** the own silhouette's tones (sRGB 0..1), written once a frame: the own team colour, the light and the dark keyline */
@@ -204,5 +207,5 @@ export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: S
   }
   const pipe = new RenderPipeline(renderer, final);
   pipe.outputColorTransform = false;
-  return { pipe, built, normals, signals: !!signals };
+  return { pipe, built, normals, signals: !!signals, scenePasses: sg ? [sp, sg] : [sp] };
 }
