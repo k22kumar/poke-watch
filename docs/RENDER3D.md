@@ -105,7 +105,10 @@ pipeline in play. After, the preparation takes 206–221 ms (WebGPU) and 285–2
 871–905 ms cold, under the loading line. What is left on a cold cache is not the scene's: the frame at the first shot
 (0.42–0.45 s) and the rare one later have 1–2 ms of main-thread work and no pipeline made; a trace shows the browser's
 own raster of the page (`RasterDecoderImpl::DoEndRasterCHROMIUM` waiting on Dawn's `CreatePipelineAsyncEvent`) compiling
-for page content that first appears then (ROADMAP F276).
+for page content that first appears then (ROADMAP F276). The owner accepted it as an explicit exception to the
+brief's 25 ms line, with the occasional second frame and the longer first-visit loading line, to be picked up with the
+next HUD pass, and sooner if it shows on repeat visits or players report that it gets in the way of aiming or firing
+(2026-12-08).
 
 ## Files
 
