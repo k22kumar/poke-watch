@@ -1020,6 +1020,8 @@ possible. Validation uses body eye heights. I4 decides whether to limit camera p
 - The hero's own body fades where it occludes the view. The camera pulls in and around walls in tight spaces.
 - **"What you see is what you can hit."** Shots need line of sight from the clamped view point, so a capped giant
   cannot fire over cover it cannot see over. Size is balanced by hitbox, not by view.
+  *Superseded for the player's aimed attacks by D51 (owner, 2026-12-07; ROADMAP "Owner decisions"): the viewer is the
+  camera. What the crosshair's line meets is what the attack hits (task AC).*
 - **Consequence for the generator.** The Q7 camera table, the camera reasoning behind 3.70 m and the 8.00 m
   short-side rule (Q7a) are recomputed from the new camera law through the single framing source in `src/rules`
   (Q7c). Validation sight samples use the clamped view height. The camera-peek note (f) is resolved by this.
@@ -1120,6 +1122,12 @@ grilling and recorded under "Open items"):
 - Q15b's band 0.60–1.35 m and its ladder 1.45 / 2.00 / 3.70 m are provisional, not derived constraints. The camera may
   keep a band as a presentation rule only, and only where it gives no information the sight origin lacks.
 - Q15(f), camera peek, is open again: (g) closed it with the band.
+
+*D51 (owner, 2026-12-07): for the player's aimed attacks the camera's view decides the hit, so they may hit past a
+corner that the camera sees round and the Pokémon's eye does not. For those attacks, Q15c's "Prevent camera peeking,
+attack-origin exploits" and "must not provide unintended information advantages" no longer apply. The owner was told
+that a Pokémon hidden behind a wall can then hit an enemy that cannot see it. The clauses still bind concealment,
+enemy detection and the hero bots (ROADMAP F275). The quote above is kept as given.*
 
 **CL grilling answers under Q15c (owner, 2026-11-25).**
 
@@ -1325,6 +1333,9 @@ grilling and recorded under "Open items"):
     melee, and `scripts/covercheck.ts` (class muzzle figures).
   - Where the attack is drawn from (mouth or body) is presentation, I2b's. F88 stays open: whether a table mouth ever
     becomes the gameplay origin is decided there.
+  - *Superseded for the player's aimed attacks by D51 (owner, 2026-12-07; task AC): they fly along the crosshair's
+    line from where it passes the eye's plane, and are drawn from the table's mouth, easing onto that line within
+    about 1 m. The eye launch stays for the hero bots (CL-Q12, Stage 7A).*
 - **CL-Q11, the check's target end and a blocked shot (question f): the check ends at T, and a blocked shot fires
   and is reported.** T is the aim point (the first thing the crosshair ray meets). Under the flag the check is the
   shot's own volume swept from the eye point to T (`aim.ts` step 4). A blocked shot fires and meets the blocker (cover
@@ -1334,6 +1345,9 @@ grilling and recorded under "Open items"):
     and the shot never disagree, on both engines.
   - Known edge case: the CL-Q7 gate samples with thin rays and the shot sweeps a volume, so near a cover edge an enemy
     can be drawn while the shot is blocked; the red crosshair covers it. Partial visibility stays F90.
+  - *Superseded for the player's aimed attacks by D51 (owner, 2026-12-07; task AC): cover that the crosshair's line
+    passes no longer blocks them, so the red crosshair no longer shows for it. The indicator and the shot still never
+    disagree.*
 - **CL-Q12, the bot, the fixed views and the replay crosshair (question g): the aimbot follows the law when
   flagged.** The bot and the fixed views send no crosshair ray and stay on the planar path, which the flag does not
   touch, in CL. When the bot moves onto the spatial path (Stage 7A) it takes the eye check and the eye launch; the
@@ -1358,6 +1372,9 @@ grilling and recorded under "Open items"):
     0–28 of 3,600 ticks on most tracks, 184 in Crater, 209 in range-swap and 1,360 (38 %) in Grotto, where the
     aimbot's lens, which has no wall clearance, puts the ray inside the cave rock; at the eye's plane the counts are
     the same except Gorge (6 → 2, on both engines).
+  - *D51 (owner, 2026-12-07; task AC): the player's aimed attacks fly along the crosshair's line, so the trace's skip
+    would decide whether such a shot passes a solid. AC closes that: a shot never hits anything beyond a solid that the
+    frame shows at the crosshair.*
   - The CL report gives the counts for the flagged aimbot (lens at eye height, CL-Q8's distance). If they stay high
     (Grotto), the aimbot gets a simple lens pull-in (a ray back from the eye, stopping short of the first hit), in the
     test harness only. *Measured:* without the pull-in the flagged aimbot's trace starts inside a solid on 2,175 of
