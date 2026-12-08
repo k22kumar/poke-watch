@@ -5,7 +5,6 @@
 // preparation, and play makes no new pipeline) is in tests/browser/range.py, gate range-3d.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { EffectUniforms, decalMaterial, decalQuads, glowMaterial, glowQuads, ribbonMaterial, ribbonQuads, fxQuads } from '../src/render/three/effects';
 import { contactMaterial, contactQuads } from '../src/render/three/actorlight';
@@ -30,15 +29,4 @@ test('prepare: every mesh fed from an instance list starts empty', () => {
   assert.equal(q.geo.instanceCount, 1); assert.equal(q.mesh.visible, true);
   q.fill({ data: new Float32Array(0), count: 0 });
   assert.equal(q.geo.instanceCount, 0); assert.equal(q.mesh.visible, false);
-});
-
-test('prepare: the 3D page waits for the scene before a match\'s first frame; the tile game does not', () => {
-  const main = readFileSync('src/main.ts', 'utf8');
-  // the match's wait (artWait: no tick, no draw) ends only after the scene's prepare, which runs after the match's art
-  assert.match(main, /if \(three && !tilesPage\) prepareScene\(ctx\);/, 'matchStarted prepares the scene on the 3D page');
-  assert.match(main, /art\.then\(\(\) => \(ctx === c \? three!\.prepare\(c, renderer\.threeFrame\(\)\) : undefined\)\)/, 'after the art');
-  assert.match(main, /if \(artWait\) \{ acc = 0; return; \}/, 'the frame loop neither steps nor draws while the match waits');
-  // then still frames drawn as a gameplay frame draws them (the scene, the HUD, the overlay), with no tick
-  assert.match(main, /drawStill\(c\);\s*requestAnimationFrame\(still\)/, 'still frames under the loading line');
-  assert.match(main, /function drawStill\(c: SimContext\) \{\s*draw\(c, 1, 0, 0\);\s*ui\.update\(c, 0, fps\);/, 'a still frame draws without a tick');
 });

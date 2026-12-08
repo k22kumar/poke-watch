@@ -11,7 +11,9 @@
 //     for the test browser's GPU process outside the profile, and every earlier run of any tool fills it, so a plain
 //     run is a warm visit. `--cold` makes every run a first visit (macOS only): before the runs it moves that cache aside,
 //     before each run it removes what the last run wrote, and at the end (or on Ctrl+C) it removes the runs' cache and
-//     puts the original back. Without it the compile stalls of a first visit do not show (task SM-D).
+//     puts the original back. Without it the compile stalls of a first visit do not show (task SM-D). That cache is
+//     shared by every Playwright Chrome on the machine: never run --cold while another session runs a browser tool or
+//     gate (its run would turn cold, and what it compiles is thrown away at the end).
 //   - `--browse` first shows an ordinary web page in the same browser for 2 s (text in several fonts and sizes, borders,
 //     rounded corners, shadows, gradients, opacity, a transform, an image, a 2D canvas with text read back), then opens
 //     the game. With `--cold` it models a browser that has shown web pages before (Chrome's own raster and compositor
@@ -45,13 +47,15 @@ let metal = null;
 if (cold) {
   if (process.platform !== 'darwin') { console.error('--cold: macOS only'); process.exit(2); }
   const dir = path.join(execFileSync('getconf', ['DARWIN_USER_CACHE_DIR']).toString().trim(), 'com.google.chrome.for.testing.helper');
-  metal = { live: path.join(dir, 'com.apple.metal'), aside: path.join(dir, 'com.apple.metal.smoothstart-aside') };
-  if (fs.existsSync(metal.aside)) {
-    console.error(`--cold: ${metal.aside} exists (an earlier run did not finish). Put it back first:\n  rm -rf "${metal.live}" && mv "${metal.aside}" "${metal.live}"`);
+  const m = { live: path.join(dir, 'com.apple.metal'), aside: path.join(dir, 'com.apple.metal.smoothstart-aside') };
+  if (fs.existsSync(m.aside)) {
+    console.error(`--cold: ${m.aside} exists (an earlier run did not finish). Put it back first:\n  rm -rf "${m.live}" && mv "${m.aside}" "${m.live}"`);
     process.exit(2);
   }
-  if (fs.existsSync(metal.live)) fs.renameSync(metal.live, metal.aside);
-  else console.warn(`--cold: no Metal cache at ${metal.live}; nothing to move aside`);
+  if (fs.existsSync(m.live)) fs.renameSync(m.live, m.aside);
+  else console.warn(`--cold: no Metal cache at ${m.live}; nothing to move aside`);
+  // armed only now: restore() acts on a cache this run moved aside, never on one an earlier run left
+  metal = m;
 }
 /** --cold: remove what the runs wrote, put the original back (once) */
 const restore = () => {
@@ -61,6 +65,8 @@ const restore = () => {
   metal = null;
 };
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { restore(); process.exit(130); });
+// an uncaught throw restores too (the guard above refuses the next start if it ever does not)
+process.on('exit', () => { try { restore(); } catch (e) { console.error(`--cold: restore failed: ${e}`); } });
 
 const browse = args.includes('--browse');
 /** --browse: an ordinary page (no WebGL, no WebGPU) */

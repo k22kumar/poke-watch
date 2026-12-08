@@ -90,10 +90,10 @@ cache, a first visit. The window is the first 2 s from the first gameplay frame;
 
 | | Window: worst frame | Window: frames over 25 ms | Play: frames over 25 ms | Pipelines made after the first frame | Start to first frame |
 |---|---|---|---|---|---|
-| before, warm, WebGPU | 483–500 ms | 1–2 | 0 | 6–7 | 497–522 ms |
-| before, warm, WebGL 2 | 567–583 ms | 1–2 | 0 | 6–7 | 579–593 ms |
-| before, cold, WebGPU | 483–500 ms | 5–6 | 3–5 (up to 133 ms) | 5–7 | 497–507 ms |
-| before, cold, WebGL 2 | 633–650 ms | 5–6 | 3–7 (up to 100 ms) | 5–7 | 657–667 ms |
+| before, warm, WebGPU | 483–500 ms | 1–2 | 0 | 8–9 | 497–522 ms |
+| before, warm, WebGL 2 | 567–583 ms | 1–2 | 0 | 8–9 | 579–593 ms |
+| before, cold, WebGPU | 483–500 ms | 5–6 | 3–5 (up to 133 ms) | 8–9 | 497–507 ms |
+| before, cold, WebGL 2 | 633–650 ms | 5–6 | 3–7 (up to 100 ms) | 7–9 | 657–667 ms |
 | after, warm, WebGPU | 16.8 ms | 0 | 0 | 0 | 611–614 ms |
 | after, warm, WebGL 2 | 16.8 ms | 0 | 0 | 0 | 678–696 ms |
 | after, cold, WebGPU | 133–150 ms | 1 | 0–1 (100–133 ms, 3 runs of 6) | 0 | 1,299–1,361 ms |
@@ -1471,7 +1471,9 @@ Pokémon in the air (task JL): on by default; `airfeet=0` draws today's anchorin
   as a player starts one, from the title through the hero pick and Start into 12 s of play, the hero playing itself;
   frames over 25 ms in the first 2 s and after, Start to the first gameplay frame, the pipelines made after the first
   frame. `--cold` makes each run a first visit (it moves the test browser's macOS Metal shader cache aside and puts it
-  back): without it the cache earlier runs warmed hides the compile stalls ("Preparing the pipelines").
+  back): without it the cache earlier runs warmed hides the compile stalls ("Preparing the pipelines"). That cache is
+  shared by every Playwright Chrome on the machine: never run `--cold` while another session runs a browser tool or
+  gate (it would make that run cold and throw away what it compiles).
   `node tools/smooth.mjs` is the SM spike's steady-play timing (docs/spikes/SM-smoothness.md).
 - Build privately for any of them: `node scripts/build.mjs --out <dir>`.
 
