@@ -912,6 +912,13 @@ export class Renderer {
     this.ageNums(dt);
   }
 
+  /** the instance lists handed to the three.js scene (frame3), made on first use: the scene's `prepare` reads the
+   *  effects' atlas from it before the first frame fills it (task SM-D) */
+  threeFrame(): ThreeFrame {
+    const L = (b: InstanceBatch) => ({ data: b.data, count: b.count });
+    return this.frame3 ?? (this.frame3 = { sprites: new Map(), xray: null, decals: L(this.decals), decalsTop: L(this.decalsTop), fx: L(this.px.fx), fxAtlas: this.px.fxAtlas.canvas, fxVersion: this.fxVersion, glows: L(this.glows), ribbons: L(this.ribbons), signals: { data: this.sig.data, count: this.sig.count }, signalStyle: this.signalStyle });
+  }
+
   /** ?render=three (task I2b): fill every instance list the tile path draws (sprites, decals, pixel effects, glows,
    *  ribbons) with nothing drawn here, and hand them to the three.js scene (frame3). The per-frame logic is the one the
    *  tile path runs, so the effects keep today's look and timing */
@@ -953,7 +960,7 @@ export class Renderer {
     this.fillGlows(ctx, alpha);
     this.fillRibbons(dt);
     const L = (b: InstanceBatch) => ({ data: b.data, count: b.count });
-    const f = this.frame3 ?? (this.frame3 = { sprites: new Map(), xray: null, decals: L(this.decals), decalsTop: L(this.decalsTop), fx: L(this.px.fx), fxAtlas: this.px.fxAtlas.canvas, fxVersion: this.fxVersion, glows: L(this.glows), ribbons: L(this.ribbons), signals: { data: this.sig.data, count: this.sig.count }, signalStyle: this.signalStyle });
+    const f = this.threeFrame();
     f.sprites.clear();
     for (const [id, s] of this.sheets) if (s.batch.count && !s.placeholder) f.sprites.set(id, L(s.batch));
     let silId = '';

@@ -91,6 +91,11 @@ Found on the way (not a cause of the steady feel):
   (F186).
 - **On the WebGL 2 backend, the three render stalled once per run: 81 ms (capped run) and 159 ms (uncapped run)**,
   each a long task, after the warm-up. This also looks like first-use shader compilation (F186).
+  *(SM-D, 2026-12-07: confirmed, and on both backends. It shows only on a cold shader cache: macOS keeps a compiled-
+  shader cache for the test browser's GPU process outside its profile, which every later run warmed, so on 2026-12-07
+  neither this build (38323e4) nor `main` stalled in play under this tool. With that cache moved aside
+  (`tools/smoothstart.mjs --cold`) every effect's first draw stalls 50–133 ms on both backends. SM-D fixed it: see the
+  note at the end.)*
 - Both pages make about 12 to 15 MB of garbage per second (tile 101 MB in 8 s, 3D 122 MB in 8 s). It caused no long
   task here.
 
@@ -199,3 +204,10 @@ SM-D and SM-E can run any time.
 - F14 (mouse-look gaps, parked): unchanged; it applies to both pages equally.
 - F172 (signal marks sized in metres fill the frame under a close camera): the same close lens.
 - docs/CAMERA.md, docs/WORLDGEN3D.md Q15c, CL-Q4, CL-Q8: unchanged; SM-A would put them in question.
+
+## SM-D done (2026-12-07)
+
+Task SM-D (docs/tasks/SM-D.md) fixed candidate 2's "Found on the way": a match on the 3D page starts only when its scene
+has built its world and compiled and drawn every pipeline its frames can draw (docs/RENDER3D.md "Preparing the
+pipelines"). Its harness is `tools/smoothstart.mjs` (from the title through the hero pick and Start into play), and
+`tools/smooth.mjs` is ported to `main`. The numbers are in docs/RENDER3D.md and the SM-D report; F186 is closed.

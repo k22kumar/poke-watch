@@ -96,6 +96,9 @@ export interface ThreeView {
   /** what actually runs: 'WebGPU' or 'WebGL 2 (WebGPURenderer fallback)' */
   readonly backend: string;
   addArt(id: string, art: CreatureArt): void;
+  /** build the run's world and compile every pipeline its frames can draw (task SM-D): the page waits for it before a
+   *  match's first frame, under the loading line. `frame`: the page's instance lists (the effects' atlas), when it has them */
+  prepare(ctx: SimContext, frame: ThreeFrame | null): Promise<void>;
   /** CSS pixels */
   resize(w: number, h: number): void;
   /** draw one frame of `ctx` from the page's lens, with the page's instance lists (null: the world and creatures only) */

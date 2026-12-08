@@ -21,7 +21,7 @@ not guard it as well.
 | Task review | The reviewer reuses a clean recorded profile result for the same commit and reruns `base` (docs/PROCESS.md "Gates") | An independent check without a second 20-minute run |
 | After a merge on `main` | `npx tsx scripts/gates.ts --profile base` | The merge commit is new |
 | CI on a push | `deploy.yml`: typecheck, `npm test`, build. `worldhash.yml`: the map hash rule. `nav-determinism.yml`: by hand | Nothing reaches the live site without the tests |
-| Only on request or for visual work | Capture tools (`tools/cap.mjs`, `tools/range3d.mjs`, `tools/looksheet.ts`, `tools/film.mjs`), timing tools (`tools/stutter.mjs`, `tools/s2perf.mjs`, `tools/perf.mjs`) | They answer a question; they do not guard a contract |
+| Only on request or for visual work | Capture tools (`tools/cap.mjs`, `tools/range3d.mjs`, `tools/looksheet.ts`, `tools/film.mjs`), timing tools (`tools/stutter.mjs`, `tools/s2perf.mjs`, `tools/perf.mjs`, `tools/smooth.mjs`, `tools/smoothstart.mjs`) | They answer a question; they do not guard a contract |
 
 ## Browsers
 
