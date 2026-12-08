@@ -1287,9 +1287,9 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   firing]: **An accepted exception to SM-D's 25 ms line (owner, 2026-12-08), asked in game terms after the review:
   "Let’s finish the match-start fix once the usual checks pass. I’m okay with the measured first-visit load time and the brief freeze on the first shot for now. Please record that as an explicit exception to the 25 ms target, including the occasional second freeze, and pick it up with the next HUD pass. If it starts happening on repeat visits or players report that it interferes with aiming or firing, bring it forward."** Was offered: accept and merge (recommended), merge and add a chase task before X1b, or hold the merge until
   it is gone. The exception covers the frame at the first shot, the occasional second one in play and the longer
-  loading line on a first visit (1.3–1.5 s from Start, against 0.5–0.7 s before). with the test browser's shader cache empty (`tools/smoothstart.mjs --cold`), every
+  loading line on a first visit (1.3–1.5 s from Start, against 0.5–0.7 s before). With the test browser's shader cache empty (`tools/smoothstart.mjs --cold`), every
   run has one 133–150 ms frame at the first shot (0.42–0.45 s into the match, the frame that first draws a glow, in 12
-  of 12 runs) on both backends, and 5 of 12 runs one 100–133 ms frame later in play. The page's main thread works 1–2 ms in those frames and the scene makes no pipeline;
+  of 12 runs) on both backends, and 5 of 12 runs one 100–133 ms frame later in play. The page's main thread works 0.7–1.6 ms in those frames and the scene makes no pipeline;
   a trace shows Chrome's raster of the page (`RasterDecoderImpl::DoEndRasterCHROMIUM`) waiting on Dawn compiling its
   own pipelines (`CreatePipelineAsyncEvent`) for page content that first appears then. Not identified: damage numbers
   drawn in the still frames and a near-invisible copy of the move tiles' recovering and unavailable states under the

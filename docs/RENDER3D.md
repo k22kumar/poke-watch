@@ -103,7 +103,7 @@ Before, the long frame followed the match's first frame, which rebuilt the world
 (161–176 ms of main-thread work on WebGPU, 236–247 ms on WebGL 2, most of it the three render), and on a cold cache each effect's first draw compiled a
 pipeline in play. After, the preparation takes 206–221 ms (WebGPU) and 285–295 ms (WebGL 2) warm, 571–594 ms and
 871–905 ms cold, under the loading line. What is left on a cold cache is not the scene's: the frame at the first shot
-(0.42–0.45 s) and the rare one later have 1–2 ms of main-thread work and no pipeline made; a trace shows the browser's
+(0.42–0.45 s) and the rare one later have 0.7–1.6 ms of main-thread work and no pipeline made; a trace shows the browser's
 own raster of the page (`RasterDecoderImpl::DoEndRasterCHROMIUM` waiting on Dawn's `CreatePipelineAsyncEvent`) compiling
 for page content that first appears then (ROADMAP F276). The owner accepted it as an explicit exception to the
 brief's 25 ms line, with the occasional second frame and the longer first-visit loading line, to be picked up with the
@@ -1782,3 +1782,29 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
     the mask from this build's frames (a lit card's mask in shade takes more of its darker pixels: Charmander 32,664
     against 19,858, its ratio 0.715 against 0.703). `--tag` keeps EA2a's results and sheets beside a later run's.
     Criterion: marks 2 and 3 measure as EA2a's did; every row equals EA2a's (the sheet's EA2a-P section).
+48. **(SM-D) `tools/smoothstart.mjs --cold` moves the test browser's macOS Metal cache aside and puts it back** (the
+    Chrome for Testing GPU helper's `com.apple.metal`, never the owner's Chrome). Alternatives: no cold mode (the
+    spike's WebGL 2 stall in play did not show in 12 plain runs, nor with the spike's own tool and build), or a nonce in
+    every shader (invasive, and the driver may strip it). Criterion: with it, before the fix, every run has 3–7 frames
+    over 25 ms in play, each after a new pipeline; restored at the end, on Ctrl+C and on exit.
+49. **(SM-D) `prepare` rebuilds the world at a match's start** rather than reusing the title backdrop's. Alternative:
+    key the scene's world on the WorldModel and keep it (about 100 ms less under the loading line); rejected because the
+    presentation is made from another run's rules, which could differ. Covered by the gates' frame checks (three-signal,
+    vis-3d, range-3d) and smoothstart's "Start to first frame".
+50. **(SM-D) `STILL_FRAMES` = 3** still frames under the loading line. Measured: the 33 ms frame at a warm WebGPU
+    match's start went from 5 of 6 runs to 0 of 9; the cold 330–350 ms frame at 0.4 s moved under the loading line.
+    Covered by smoothstart and `range-3d`.
+51. **(SM-D) The HUD's glyph canvas is `willReadFrequently`.** Alternative: paint every glyph before play (the cost
+    stays, under the loading line). Same pixels (a PNG of the same `putImageData`); the profile's 160 ms `toDataURL`
+    in the first frame went to nothing. Covered by the HUD's screenshots in the browser gates.
+52. **(SM-D) Every instance-list mesh starts empty** (`Quads`, `SignalQuads`: instance count 0, hidden). Alternative:
+    fill every list before `prepare` draws. Fixes a throw on the `?go=1` path. Test: `tests/prepare3d.test.ts`.
+53. **(SM-D) The hidden frame draws every empty list at one instance.** Alternative: compile only (the cold run then
+    kept a 133 ms frame at the first glow on both backends, with no pipeline made). Never shown: the shown frame follows
+    in the same task. Covered by `range-3d` (no pipeline made by firing) and smoothstart.
+54. **(SM-D) The harness's first gameplay frame is the first frame that draws the match**, not the first that steps
+    the sim: the stepped-frame definition put the start after the long frame in 3 of 12 runs, hiding it.
+55. **(SM-D) Compatibility is measured with `?backend=webgl`**, the same backend the saved setting picks (D50 keeps the
+    query as an override of it). Alternative: write the saved setting before load.
+56. **(SM-D) Only the 3D page prepares its scene**; the frozen tile game (`?tiles=1`, D8) draws as before. Covered by
+    `range-three` (the tile page under `render=three`), which passes unchanged.
