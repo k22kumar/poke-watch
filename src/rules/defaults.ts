@@ -256,6 +256,15 @@ export const defaultRules = {
      *  anatomical eye (src/rules/anatomy.ts, after its pull-backs) and its own sweep from there is the line-of-sight
      *  check; the crosshair trace starts at the eye's plane. False (the default until X1a) = the muzzle, as before */
     viewSight: false,
+    /** [C] D51 (owner, 2026-12-07; task AC): true = the player's aimed attacks (every cast that resolveSpatial resolves: the
+     *  bolt and orb shots, their spread fans, the spatial beams) fly along the crosshair's line, from where it passes the
+     *  eye's plane, so they meet what the crosshair meets (src/sim/aim.ts, "The crosshair's line"). It wins over
+     *  viewSight for the player's shots; the eye path stays for the hero bots (CL-Q12, Stage 7A). False (the default until
+     *  X1b; SHIPPED_RULES sets it) = viewSight's eye or the muzzle, as before */
+    crosshairLine: false,
+    /** [C] m: D51, under crosshairLine: when a solid stands on the crosshair's line between the lens and the eye's plane,
+     *  the shot starts this far short of it, on the line, so its first sweep meets it */
+    lineBack: 0.05,
     /** [C] m: CL-Q3's vertical pull-back puts the eye this far under a solid over the body (a low overhang, a deck) */
     eyeGap: 0.05,
   },

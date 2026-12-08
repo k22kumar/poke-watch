@@ -88,7 +88,14 @@ What CL settled (2026-11-25; answers CL-Q2 to CL-Q13 and their measurements are 
   the fade-rate report on the 3D range is X1a's, F100: docs/RENDER3D.md "The 3D rig".)*
 - **Shots** (`rules.aim.viewSight`, on in the shipped game since X1a, F51): spatial shots and beams launch from the eye and are checked
   by their own sweep from it to the crosshair's point; a blocked shot fires and is shown blocked (CL-Q10, CL-Q11,
-  CL-Q13).
+  CL-Q13). *Superseded for the player's aimed attacks by D51 (owner, 2026-12-07: "if I can see the target i should be
+  able to shoot from player perspective"), built by task AC (`rules.aim.crosshairLine`, on in the shipped game):
+  they fly along the crosshair's line from where it passes the eye's plane, so they land where the camera sees, past a
+  corner on the camera's side included. A solid the frame shows on the line before the eye's plane stops them (a prop
+  the camera dissolves there does not), and so does a solid the line is inside at the eye's plane. The crosshair turns
+  red only for what still stops the shot before what it rests on: another body that the shot's volume meets. They are
+  drawn from the mouth, easing onto the line (docs/RENDER3D.md "The drawn shot"). The eye rule stays for the hero bots
+  (CL-Q12, ROADMAP F275).*
 
 The sections below describe the fixed views (the old renderer). They retired at the cutover (X1a, D4): Settings no longer
 offers them, a saved one moves to the third-person camera, and `?cam=` picks one only in the frozen tile game (`?tiles=1`)
