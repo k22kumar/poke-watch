@@ -2,6 +2,8 @@
 // water; nothing happens and no random draw is made without a weather.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { createRun } from '../src/sim/run';
 import { RANGE } from '../src/mods';
 import { CS } from '../src/sim/cells';
@@ -34,16 +36,4 @@ test('Rain soaks the open ground around the player', () => {
   const ctx = range();
   under(ctx, 'tide', 56, 64, 5);
   assert.ok(count(ctx, CS.wet) > 20, `wet tiles ${count(ctx, CS.wet)}`);
-});
-
-test('harsh Sun lights the tall grass beside the player', () => {
-  const ctx = range();
-  under(ctx, 'blaze', 44, 73, 10); // the range's tall-grass patch (src/world/arenas.ts)
-  assert.ok(count(ctx, CS.burning) > 0, 'a grass tile caught');
-});
-
-test('Hail chills the water beside the player', () => {
-  const ctx = range();
-  under(ctx, 'frost', 82, 82, 10); // the range's pond
-  assert.ok(count(ctx, CS.frozen) > 0, 'a water tile froze');
 });

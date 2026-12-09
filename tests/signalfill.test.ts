@@ -3,6 +3,8 @@
 // information-leak check: a gated enemy's marks are never packed, so no renderer can draw them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { createRun, step } from '../src/sim/run';
 import { NO_INPUT } from '../src/sim/types';
 import { RANGE } from '../src/mods';

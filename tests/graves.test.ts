@@ -4,28 +4,25 @@
 // unwatched, and the family and its placement rule work in a different habitat.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { defaultRules } from '../src/rules/defaults';
 import { PROP_MATERIALS } from '../src/rules/surfaces';
-import { createRun, step } from '../src/sim/run';
-import { NO_INPUT } from '../src/sim/types';
 import { Rng, streamSeed } from '../src/core/rng';
 import { attemptHabitat, generateHabitat, findHabitat, HABITATS, HAB_VERSION, layoutOf, profilesFor } from '../src/world/habitat';
 import { HabCtx, HK } from '../src/world/habitat/ctx';
 import { write } from '../src/world/habitat/dress';
-import { bracketsMuzzles, commitGraves, placeMark, planPlot, PLOT_ZONE, type PlotRule } from '../src/world/habitat/graves';
+import { bracketsMuzzles, commitGraves, planPlot, PLOT_ZONE, type PlotRule } from '../src/world/habitat/graves';
 import { LANDFORMS } from '../src/world/habitat/landforms';
 import { CONTROL_POINT } from '../src/world/habitat/mode';
-import { LANE, laneField, muzzles, sightAbs, stateMap, validateHabitat, WATCH } from '../src/world/habitat/validate';
+import { LANE, laneField, muzzles, stateMap, validateHabitat} from '../src/world/habitat/validate';
 import { findMapSource, mapChecksum, regionMap } from '../src/world/maps';
 import { loadInfo, worldgenFromQuery } from '../src/world/replay';
-import { GRAVE_TOP, PROP_RULES, graveClassOf, T, type ArenaMap } from '../src/world/tiles';
-import { playHabitat } from '../scripts/habplay';
+import { GRAVE_TOP, type ArenaMap } from '../src/world/tiles';
 
-import { RANGE } from '../src/mods';
 const ID = 'forest-cemetery', P = profilesFor();
 const gen = (seed: number, variant = '') => generateHabitat({ recipe: ID, seed, variant });
 const SEEDS = [3, 5, 7, 11];
-const tileOf = (m: ArenaMap, x: number, y: number) => y * m.w + x;
 
 test('the recipe is data: cited canon anchors, labelled adaptations, a variant, aliases, the marker family declared', () => {
   const R = HABITATS[ID];
@@ -63,67 +60,6 @@ test('two or more accepted replays: first-attempt acceptance, every gate, the re
   assert.notEqual(b.gen!.loc!.art, a.gen!.loc!.art);
   // the fallback seeds pass on their first attempt in both
   for (const s of HABITATS[ID].fallbackSeeds) for (const v of ['', 'hollow']) assert.equal(gen(s, v).gen!.hab!.attempts, 1, `fallback ${s} ${v}`);
-});
-
-test('both approaches of both sides pass the movement and the sightline checks, in every state, on every sampled seed', () => {
-  for (const seed of SEEDS) {
-    const H = gen(seed).gen!.hab!;
-    assert.equal(H.approaches.length, 4);
-    assert.deepEqual(H.approaches.map((a) => a.id).sort(), ['A.direct', 'A.flank', 'B.direct', 'B.flank']);
-    for (const st of HABITATS[ID].states) assert.ok(H.gates.some((g) => g.id === `reach:${st}` && g.ok) && H.gates.some((g) => g.id === `independent:${st}` && g.ok), `seed ${seed}: ${st}`);
-    // movement: every essential body walks each approach as built (the validator's `planned`), and the sightline gates hold at both muzzle extremes
-    assert.ok(H.gates.find((g) => g.id === 'planned')!.ok);
-    assert.ok(H.metrics['lane:small'] <= LANE && H.metrics['lane:tall'] <= LANE, `lanes ${H.metrics['lane:small']} / ${H.metrics['lane:tall']} within ${LANE}`);
-    for (const k of Object.keys(H.metrics).filter((x) => x.startsWith('watch:'))) assert.ok(H.metrics[k] < WATCH, `${k} ${H.metrics[k]}`);
-    assert.equal(H.metrics.perches, 0, 'no perch watches both of a side\'s approaches');
-  }
-  // in the real sim: the trainer walks each approach from spawn to the point and holds it; the Raid party reaches the point
-  for (const seed of [3, 7]) {
-    for (const r of playHabitat(ID, seed, {})) assert.ok(r.reach !== null && r.held && r.back !== null && r.stalls === 0, `seed ${seed} ${r.route}: ${r.note} (stalls ${r.stalls})`);
-    for (const r of playHabitat(ID, seed, { raid: true })) assert.ok(r.reach !== null && r.raidAt !== null && r.back !== null, `seed ${seed} ${r.route} raid: ${r.note}`);
-  }
-});
-
-test('marker height against both muzzle extremes: kerb under every muzzle, headstone stops the small and not the tall, stele stops both', () => {
-  const [lo, hi] = muzzles(P);
-  assert.equal(lo, 0.5, 'the smallest wild Pokémon\'s muzzle'); assert.ok(hi > 1.3 && hi < 1.6, `the tallest partner\'s muzzle ${hi}`);
-  assert.ok(bracketsMuzzles(lo, hi).ok, bracketsMuzzles(lo, hi).why);
-  assert.ok(GRAVE_TOP.kerb <= defaultRules.player.stepHeight, 'a kerb is walkable (it is not a blocker)');
-  assert.ok(GRAVE_TOP.stone > defaultRules.player.stepHeight && GRAVE_TOP.stele > hi);
-  assert.equal(graveClassOf(GRAVE_TOP.kerb), 'kerb'); assert.equal(graveClassOf(GRAVE_TOP.stone), 'stone'); assert.equal(graveClassOf(GRAVE_TOP.stele), 'stele');
-  // a flat fixture with one marker of each class in a row, a ray at each muzzle across each one
-  const g = new HabCtx(HABITATS[ID], CONTROL_POINT, 64, 1);
-  for (let k = 0; k < 64 * 64; k++) g.kind[k] = HK.floor;
-  const plot = planPlot(g, new Rng(1), { ...rule([[10, 30], [10, 30.1]]), rows: 0, cols: 0 });
-  const at = { kerb: 20, stone: 30, stele: 40 } as const;
-  for (const [cls, x] of Object.entries(at)) assert.ok(placeMark(g, plot, x + 0.5, 30.5, cls as keyof typeof at), `${cls} placed`);
-  write(g); commitGraves(g);
-  const m = g.m, open = (a: number, b: number, y: number) => sightAbs(m, a + 0.5, 30.5, y, b + 0.5, 30.5, y);
-  const want = { kerb: [true, true], stone: [false, true], stele: [false, false] } as const;
-  for (const [cls, x] of Object.entries(at)) {
-    assert.ok(Math.abs(m.platform[tileOf(m, x, 30)] - GRAVE_TOP[cls as keyof typeof at]) < 1e-6, `${cls} collision height`);
-    assert.deepEqual([open(x - 4, x + 4, lo), open(x - 4, x + 4, hi)], want[cls as keyof typeof want], `${cls}: small ray, tall ray`);
-  }
-  // and the sim agrees on a built map: a ray at the tall muzzle clears a headstone that stops the small one
-  let found = 0;
-  for (const seed of [3, 5, 7]) {
-    const ctx = createRun({ mode: RANGE, seed: 1, species: 'totodile', ruleOverrides: { worldgen: { mode: 'generated', regionSeed: seed, locations: { meadow: ID } } } as never });
-    const W = ctx.world, M = W.map;
-    for (const p of M.props) {
-      if (p.kind !== 'grave' || graveClassOf(p.top!) !== 'stone' || p.w !== 1) continue;
-      for (const [dx, dz] of [[1, 0], [0, 1]]) {
-        const tiles = [-4, -3, -2, -1, 1, 2, 3, 4].map((o) => (p.y + dz * o) * M.w + p.x + dx * o);
-        if (tiles.some((k) => M.wall[k] || M.platform[k] || M.elev[k] !== M.elev[p.y * M.w + p.x])) continue;
-        const x0 = p.x - W.half + 0.5 - dx * 4, z0 = p.y - W.half + 0.5 - dz * 4, x1 = p.x - W.half + 0.5 + dx * 4, z1 = p.y - W.half + 0.5 + dz * 4, e = M.elev[p.y * M.w + p.x];
-        assert.equal(W.sight(x0, e + lo, z0, x1, e + lo, z1), false, 'the small muzzle is stopped by a headstone');
-        assert.equal(W.sight(x0, e + hi, z0, x1, e + hi, z1), true, 'the tall muzzle fires over it');
-        found++; break;
-      }
-      if (found) break;
-    }
-    if (found) break;
-  }
-  assert.ok(found, 'a clear headstone with free ground either side exists on a sampled seed');
 });
 
 /** a plot rule with the recipe's numbers (a contour is given in tiles) */
@@ -206,26 +142,6 @@ test('every environment state: markers are terrain-grade (the stripped state kee
   for (const mk of a.g.graves) for (let i = mk.x; i < mk.x + mk.w; i++) assert.equal(s.platform[mk.y * a.g.S + i], a.g.m.platform[mk.y * a.g.S + i], 'a marker survives the stripped state');
   // the stripped state really removed props (trees), so the check above is not vacuous
   assert.ok(s.wall.some((v, k) => v === 0 && a.g.m.wall[k] === 1), 'stripping opens destructible props');
-});
-
-test('the prop kind: per-instance height and lean, a kerb walks, a headstone and a stele block; lean is in the checksum', () => {
-  assert.equal(PROP_RULES.grave.platform, GRAVE_TOP.stone);
-  const ctx = createRun({ mode: RANGE, seed: 1, species: 'totodile', ruleOverrides: { worldgen: { mode: 'generated', regionSeed: 5, locations: { meadow: ID } } } as never });
-  const W = ctx.world, M = W.map, seen = { kerb: 0, stone: 0, stele: 0 };
-  for (const p of M.props) {
-    if (p.kind !== 'grave') continue;
-    const cls = graveClassOf(p.top!), k = p.y * M.w + p.x;
-    assert.ok(Math.abs(M.platform[k] - p.top!) < 1e-6);
-    // walking onto the tile from the footing beside it (World.blocks: the step limit): only a kerb is walkable
-    assert.equal(W.blocks(p.x - W.half + 0.5, p.y - W.half + 0.5, M.elev[k], defaultRules.player.stepHeight), cls !== 'kerb', `${cls} at ${p.x},${p.y}: walkable only when a kerb`);
-    seen[cls]++;
-  }
-  assert.ok(seen.kerb && seen.stone && seen.stele, JSON.stringify(seen));
-  for (let i = 0; i < 30; i++) step(ctx, NO_INPUT);
-  assert.ok(ctx.world.propField!.mat.some((mat, i) => M.props[i].kind === 'grave' && mat && mat.integrity === 0), 'the sim reads a marker as unbreakable');
-  const m = gen(5), c0 = mapChecksum(m);
-  const leaning = m.props.find((p) => p.kind === 'grave' && !p.lean)!; leaning.lean = 1;
-  assert.notEqual(mapChecksum(m), c0, 'lean is part of the layout');
 });
 
 test('seeds vary plot grouping, wall openings and path curvature, within the gates', () => {

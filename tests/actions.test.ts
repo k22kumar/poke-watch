@@ -2,6 +2,8 @@
 // it winds up for rules.actions.throw.windup with its path drawn, then rolls a heavy body at the player as TEAM.enemy.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { createRun, step } from '../src/sim/run';
 import { NO_INPUT } from '../src/sim/types';
 import { RANGE } from '../src/mods';

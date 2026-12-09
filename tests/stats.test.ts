@@ -3,6 +3,8 @@
 // damage is divided by the guard of its channel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { defaultRules } from '../src/rules/defaults';
 import { channelOf, guardOf, heroHealth, statMult, topSpeed } from '../src/rules/stats';
 import { SPECIES_BY_ID } from '../src/rules/species';

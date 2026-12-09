@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { defaultRules } from '../src/rules/defaults';
 import { BIOMES } from '../src/rules/stages';
 import { World } from '../src/sim/world';

@@ -1,20 +1,20 @@
 // CL, rules.aim.viewSight (docs/WORLDGEN3D.md Q15c, CL-Q3, CL-Q10 to CL-Q13): a spatial shot launches from the partner's
 // anatomical eye (src/rules/anatomy.ts) and its own sweep from there is the line-of-sight check, the HUD's `blocked`
-// included. Flag off, the muzzle as before. Every scene runs on both engines: the tile column model and Rapier
-// (rules.physics.engine 'rapier', built from the tile adapter's model of the same private world).
+// included. Flag off, the muzzle as before. Since D51 the player's aimed attacks fly along the crosshair's line (AC, on
+// by default since X1b-1); the eye rule stays for the hero bots (F275), so these scenes turn the crosshair's line off.
+// X1b-1: every scene is a test map on the 3D stack (tests/fixtures/testmaps.ts: the same boxes round the partner at
+// the origin); the tile column model's half went with the tile game (D8).
 //
-// Cover is raised terrain (one tile row at elev = the rung), solid for shots and sight on both engines. The crosshair
-// ray comes from a lens high behind the partner, so the camera sees the target over every rung and the check alone
-// decides: "a camera that sees is not enough; the eye has to".
+// Cover is a strip of the given height, 1.5 to 2.5 m ahead, solid for shots and sight. The crosshair ray comes from a
+// lens high behind the partner, so the camera sees the target over every rung and the check alone decides: "a camera
+// that sees is not enough; the eye has to".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/nav';
 import './setup/physics';
-import { defaultRules } from '../src/rules/defaults';
-import { BIOMES } from '../src/rules/stages';
 import { SPECIES, SPECIES_BY_ID } from '../src/rules/species';
 import { anatomyOf } from '../src/rules/anatomy';
 import { bodyOf, partnerFootprint, partnerHeight } from '../src/rules/sizing';
-import { World } from '../src/sim/world';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { spawnEnemy } from '../src/sim/enemies';
 import { compileMove } from '../src/sim/moves';
@@ -23,36 +23,24 @@ import { eyePoint, eyeSeesPoint, frameEye, resolveSpatial } from '../src/sim/aim
 import { worldOf } from '../src/sim/worldquery';
 import { BTN, NO_INPUT, freshAimState, type InputFrame, type SimContext, type SimEvent } from '../src/sim/types';
 import { runScenario, SCENARIOS } from './fixtures/scenarios';
+import { testMap, type Box } from './fixtures/testmaps';
 
 type V3 = [number, number, number];
-type Engine = 'tiles' | 'rapier';
-const ENGINES: Engine[] = ['tiles', 'rapier'];
+type Engine = 'rapier';
+/** X1b-1: Rapier on the 3D stack only (the tile engine retired with the tile game, D8) */
+const ENGINES: Engine[] = ['rapier'];
 const RUNGS = [1.45, 2.0, 3.7];
-
-/** a private flat grass plain at height 0 (tests/aim3d.test.ts flatWorld), edited by `build` before any query */
-function flatWorld(build: (W: World) => void): World {
-  const W = new World(defaultRules, BIOMES.meadow, 5);
-  const n = W.w * W.h, M = W.map;
-  const map = { ...M, terrain: new Uint8Array(n), elev: new Float32Array(n), stairs: new Uint8Array(n), wall: new Uint8Array(n), platform: new Float32Array(n), over: new Float32Array(n), wlevel: undefined };
-  Object.assign(W, { map, over: map.over, voids: new Uint8Array(n), los: true });
-  build(W);
-  return W;
-}
-const K = (W: World, i: number, j: number) => j * W.w + i;
-const C = (W: World, i: number) => i - W.half + 0.5;
 
 const medium = SPECIES.filter((s) => !s.wave && bodyOf(s).sizeClass === 'medium' && !bodyOf(s).authored && !s.flying).map((s) => s.id).sort()[0];
 
 interface Scene { ctx: SimContext; P: V3 }
-/** a run on a private flat world on `engine`, the partner at the centre of tile (50, 50) facing +z, its only move an
- *  Ember (a bolt) */
-function scene(engine: Engine, species: string, viewSight: boolean, build: (W: World) => void = () => {}): Scene {
-  const ctx = createRun({ seed: 1, species, ruleOverrides: { aim: { viewSight }, ...(engine === 'rapier' ? { physics: { engine: 'rapier' } } : {}) } as never });
-  const W = flatWorld(build);
-  ctx.world = W;
+/** a run on a test map of `boxes` (tests/fixtures/testmaps.ts), the partner at the origin facing +z, its only move an
+ *  Ember (a bolt); the eye rule (viewSight) as asked, the crosshair's line off */
+function scene(_engine: Engine, species: string, viewSight: boolean, boxes: Box[] = []): Scene {
+  const ctx = createRun({ seed: 1, species, ruleOverrides: { world: { map: testMap(boxes) }, aim: { viewSight, crosshairLine: false } } as never });
   ctx.enemies.clear(); ctx.bodies.clear(); ctx.projectiles.clear(); ctx.zones.clear();
   const p = ctx.player;
-  p.x = p.px = C(W, 50); p.z = p.pz = C(W, 50); p.y = p.py = 0; p.facing = 0;
+  p.x = p.px = 0; p.z = p.pz = 0; p.y = p.py = 0; p.facing = 0;
   p.moves.length = 0;
   p.moves.push({ key: 'ember', level: 1, cd: 0, spec: compileMove(ctx.rules, 'ember') });
   ctx.grid.rebuild(ctx.enemies.hi, ctx.enemies.x, ctx.enemies.z, ctx.enemies.alive);
@@ -74,10 +62,10 @@ function ray(lens: V3, at: V3): InputFrame['aim'] {
 }
 const input = (aim: InputFrame['aim'], btn = 0): InputFrame => ({ ...NO_INPUT, btn, aim, aimDev: 'mouse' });
 
-/** one rung scene: cover of height `c` on tile row 52 (1.5 to 2.5 m ahead), an enemy 10 m ahead whose front is aimed at
+/** one rung scene: cover of height `c` 1.5 to 2.5 m ahead (13 m wide), an enemy 10 m ahead whose front is aimed at
  *  `aimY` m up, from a lens 12 m up and 4.5 m behind (it sees the enemy over every rung) */
 function rungScene(engine: Engine, species: string, viewSight: boolean, c: number, aimY?: number) {
-  const s = scene(engine, species, viewSight, (W) => { for (let i = 44; i <= 56; i++) W.map.elev[K(W, i, 52)] = c; });
+  const s = scene(engine, species, viewSight, [{ x0: -6.5, z0: 1.5, x1: 6.5, z1: 2.5, top: c }]);
   const { ctx, P } = s, eye = anatomyOf(ctx.player.species, ctx.rules).eye.up, y = aimY ?? eye;
   const e = put(ctx, P[0], P[2] + 10, y), front: V3 = [P[0], y, P[2] + 10 - ctx.enemies.radius[e] + 0.02];
   const aim = ray([P[0] + 1.25, 12, P[2] - 4.5], front);
@@ -91,7 +79,7 @@ function underCover(P: V3, o: V3, t: V3, c: number): boolean {
 
 // ---------------------------------------------------------------------------------------------- every body × every rung
 
-test('CL-Q3: each body against each cover rung from its own eye, flag on and off, on both engines', () => {
+test('CL-Q3: each body against each cover rung from its own eye, flag on and off, on the 3D stack', () => {
   // Charmander (Small, eye 0.81), Mewtwo (Large, 1.55), Feraligatr (Extra Large hero, 1.95), Onix (a giant, 2.36 m)
   const expectOn: Record<string, boolean[]> = {
     charmander: [true, true, true], mewtwo: [false, true, true], feraligatr: [false, true, true], onix: [false, false, true],
@@ -164,8 +152,9 @@ test('CL-Q11: the HUD\'s blocked is the shot\'s own sweep from the eye: a blocke
 
 test('CL-Q3 vertical pull-back: a Tiny under an overhang lower than its eye has its eye under the slab, and cannot see or shoot through it', () => {
   for (const engine of ENGINES) {
-    // a deck whose underside is 0.25 m up (over 0.85, the slab 0.6 m) over a 5 × 5 tile patch around Tynamo (eye 0.33 m)
-    const { ctx, P } = scene(engine, 'tynamo', true, (W) => { for (let i = 48; i <= 52; i++) for (let j = 48; j <= 52; j++) W.over![K(W, i, j)] = 0.85; });
+    // a slab whose underside is 0.25 m up over a 5 × 5 m patch around Tynamo (eye 0.33 m); its top 1.45 m (the tile
+    // deck's was 0.85 m, which the kit refuses: within the Small class's heights)
+    const { ctx, P } = scene(engine, 'tynamo', true, [{ x0: -2.5, z0: -2.5, x1: 2.5, z1: 2.5, bottom: 0.25, top: 1.45 }]);
     const eye = anatomyOf(ctx.player.species, ctx.rules).eye.up;
     assert.ok(eye > 0.25, `Tynamo's eye ${eye} is above the underside`);
     const E = eyePoint(ctx, 0, 1);
@@ -185,8 +174,9 @@ test('CL-Q3 vertical pull-back: a Tiny under an overhang lower than its eye has 
 
 test('CL-Q3 wall pull-back and the ray heading: a wall between the axis and the eye puts the eye on the axis; a turn-and-shoot uses the crosshair\'s heading, not the facing', () => {
   for (const engine of ENGINES) {
-    // Tauros (quadruped, footprint 0.66 m): its eye 0.59 m ahead reaches past a wall face 0.5 m ahead
-    const { ctx, P } = scene(engine, 'tauros', true, (W) => { W.map.wall[K(W, 50, 51)] = 1; });
+    // Tauros (quadruped, footprint 0.66 m): its eye 0.59 m ahead reaches past a wall face 0.5 m ahead (a 1 m wall 3.70 m
+    // high, 0.5 to 1.5 m ahead)
+    const { ctx, P } = scene(engine, 'tauros', true, [{ x0: -0.5, z0: 0.5, x1: 0.5, z1: 1.5, top: 3.7 }]);
     const an = anatomyOf(ctx.player.species, ctx.rules), foot = partnerFootprint(ctx.player.species, ctx.rules);
     assert.ok(an.eye.fwd > 0.5 && an.eye.fwd <= foot, `Tauros' eye ${an.eye.fwd} m ahead, within its footprint ${foot}`);
     const into = eyePoint(ctx, 0, 1);
@@ -224,9 +214,10 @@ test('CL-Q7: the information gate\'s eye is the shot\'s launch point, at the neu
 
 test('CL-Q13: a crosshair trace that starts inside a merged box on Rapier puts the aim point beyond the rock; the shot from the eye is blocked by the rock, and the HUD says so', () => {
   for (const engine of ENGINES) {
-    // a 3 m block 0.5 to 3.5 m to the partner's right and 1.5 m behind to 2.5 m ahead; the lens above it, the ray passing
-    // the eye's plane inside the block, then on to the ground 10 m ahead beyond it
-    const { ctx, P } = scene(engine, 'charmander', true, (W) => { for (let i = 51; i <= 53; i++) for (let j = 49; j <= 52; j++) W.map.elev[K(W, i, j)] = 3; });
+    // a block 3.70 m high (the tile scene's was 3 m: the kit's rung), 0.5 to 3.5 m to the partner's right and 1.5 m behind
+    // to 2.5 m ahead; the lens above it, the ray passing the eye's plane inside the block, then on to the ground 10 m ahead
+    // beyond it
+    const { ctx, P } = scene(engine, 'charmander', true, [{ x0: 0.5, z0: -1.5, x1: 3.5, z1: 2.5, top: 3.7 }]);
     const lens: V3 = [P[0] + 2, 4, P[2] - 4], G: V3 = [P[0] + 4, 0, P[2] + 10];
     const inside: V3 = [lens[0] + (G[0] - lens[0]) * (4 / 14), lens[1] + (G[1] - lens[1]) * (4 / 14), P[2]];
     assert.notEqual(worldOf(ctx).solidAt(inside[0], inside[1], inside[2]), 0, `${engine}: the ray passes the eye's plane inside the rock`);
@@ -247,10 +238,13 @@ test('CL-Q13: a crosshair trace that starts inside a merged box on Rapier puts t
 
 // ------------------------------------------------------------------------------------------------------ the replay twin
 
-test('range-mewtwo-viewsight takes the eye path (its twin never does) and its hashes differ from the twin\'s', () => {
-  const flagged = SCENARIOS.find((s) => s.id === 'range-mewtwo-viewsight')!, twin = SCENARIOS.find((s) => s.id === 'range-mewtwo')!;
+test('range-mewtwo-eye takes the eye path (its twin never does) and its hashes differ from the twin\'s', () => {
+  // X1b-1: the eye rule's replay on the 3D range (the crosshair's line off) against its shipped twin, in place of the tile
+  // range-mewtwo-viewsight and its muzzle twin
+  const flagged = SCENARIOS.find((s) => s.id === 'range-mewtwo-eye')!, twin = SCENARIOS.find((s) => s.id === 'range-mewtwo')!;
   const a = runScenario(flagged), b = runScenario(twin);
   assert.ok(a.coverage!.eyeCasts > 0, `flagged: ${a.coverage!.eyeCasts} casts from the eye`);
-  assert.equal(b.coverage!.eyeCasts, 0, 'the twin launches from the muzzle');
+  assert.equal(b.coverage!.eyeCasts, 0, 'the twin fires along the crosshair\'s line, never from the eye');
+  assert.ok(b.coverage!.lineCasts > 0, `the twin: ${b.coverage!.lineCasts} casts along the crosshair's line`);
   assert.notEqual(a.end, b.end, 'the eye path changed the run');
 });

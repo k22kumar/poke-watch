@@ -3,6 +3,8 @@
 // Plus the size change it brings: a body that grew in a corridor or under a deck gets out, never further in.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { createRun, step } from '../src/sim/run';
 import { BTN, NO_INPUT, type InputFrame, type SimContext } from '../src/sim/types';
 import { canBreakthrough, startEvolution } from '../src/sim/evolution';
@@ -10,7 +12,8 @@ import { damagePlayer } from '../src/sim/combat';
 import { spawnEnemy } from '../src/sim/enemies';
 import { partnerFootprint, partnerHeight } from '../src/rules/sizing';
 import { RANGE } from '../src/mods';
-import type { World } from '../src/sim/world';
+import type { MeshWorld } from '../src/sim/meshworld';
+import { worldOf } from '../src/sim/worldquery';
 
 const steps = (ctx: SimContext, n: number, inp: Partial<InputFrame> = {}) => { const evs: string[] = []; for (let i = 0; i < n; i++) for (const e of step(ctx, { ...NO_INPUT, ...inp })) evs.push(e.t); return evs; };
 
@@ -36,7 +39,8 @@ test('a Breakthrough roots, protects and clears status for breakSeconds, then sw
   assert.equal(P.species.id, 'charmeleon');
   assert.equal(P.hp, P.maxHp, 'full health');
   assert.equal(P.breakT, 0);
-  steps(ctx, 30, { mx: 1 });
+  // X1b-1: away from the rattata, which walked up to the body meanwhile (a solid body on the 3D stack, PC-P)
+  steps(ctx, 30, { mx: -1 });
   assert.ok(Math.hypot(P.x - x0, P.z - z0) > 0.5, 'free to move again');
 });
 
@@ -58,64 +62,53 @@ test('the range Mode: holding Touch for holdTime is a free Breakthrough; a tap i
   assert.equal(c.player.breakT, 0);
 });
 
-/** a flat open n × n square: its lower-left tile */
-function openSquare(W: World, n: number): [number, number] {
-  for (let j = 2; j < W.w - n - 2; j++) for (let i = 2; i < W.w - n - 2; i++) {
-    const h0 = W.height(i - W.half + 0.5, j - W.half + 0.5);
-    let ok = true;
-    for (let b = 0; b < n && ok; b++) for (let a = 0; a < n && ok; a++) { const x = i + a - W.half + 0.5, z = j + b - W.half + 0.5; ok = W.walkable(x, z) && Math.abs(W.height(x, z) - h0) < 0.01; }
-    if (ok) return [i, j];
-  }
-  throw new Error('no open square');
+/** a station of the 3D range (src/rules/maps/range.ts): its point (x, z) */
+function station(ctx: SimContext, name: string): [number, number] {
+  const m = (ctx.world as unknown as MeshWorld).model.markers.find((q) => q.kind === 'station' && q.name === name);
+  if (!m) throw new Error(`no station ${name}`);
+  return [m.position[0], m.position[2]];
+}
+/** put the partner on the floor at (x, z), still: the floor nearest `ref` (GROUND, the top surface, is a roof's top over
+ *  a roofed room) */
+function put(ctx: SimContext, x: number, z: number, ref = 0.1) {
+  const P = ctx.player;
+  P.x = P.px = x; P.z = P.pz = z; P.y = P.py = worldOf(ctx).surfaceAt(x, ref, z); P.vx = P.vz = P.vy = 0;
 }
 
-test('growing in a corridor: Croconaw becomes Feraligatr inside a two-tile corridor and walks out along it', () => {
+test('growing in a doorway: Croconaw becomes Feraligatr in the range\'s 2.00 m doorway and walks out along it', () => {
+  // X1b-1: the opening of the 3D range's pen for every body (gap-any: 2.00 m, the pen's wall its length) in place of the
+  // tile meadow's two-tile corridor (2 m wide): Feraligatr's footprint (1.76 m across) still fits it, tightly
   const ctx = createRun({ mode: RANGE, seed: 1, species: 'croconaw' });
-  const W = ctx.world, P = ctx.player, [I, J] = openSquare(W, 12);
-  // a corridor two tiles wide (columns I+5, I+6) running the square's length, walled either side
-  const walls: number[] = [];
-  for (let j = J; j < J + 12; j++) for (const i of [I + 4, I + 7]) walls.push(j * W.w + i);
-  const saved = walls.map((k) => [k, W.map.wall[k], W.map.platform[k]] as const);
-  try {
-    for (const k of walls) W.setBlock(k, 1, W.map.platform[k]);
-    P.x = P.px = I + 5.6 - W.half; P.z = P.pz = J + 2.5 - W.half; P.y = P.py = W.height(P.x, P.z);
-    steps(ctx, 5);
-    const r0 = partnerFootprint(P.species, ctx.rules);
-    assert.ok(startEvolution(ctx));
-    steps(ctx, Math.round(ctx.rules.evolution.breakSeconds / ctx.dt) + 2);
-    assert.equal(P.species.id, 'feraligatr');
-    const r1 = partnerFootprint(P.species, ctx.rules), tall = partnerHeight(P.species, ctx.rules);
-    assert.ok(r1 > r0, `the footprint grew (${r0} → ${r1} m)`);
-    // walk along the corridor: the body must end clear of its walls and get further along, never wedge deeper
-    const z0 = P.z;
-    for (let t = 0; t < 240; t++) { step(ctx, { ...NO_INPUT, mz: 1 }); }
-    assert.ok(P.z > z0 + 4, `walked along the corridor (${(P.z - z0).toFixed(2)} m)`);
-    assert.ok(W.fits(P.x, P.z, P.y, r1 - 2e-3, 0.6 + 1e-3, tall), 'clear of the corridor walls');
-  } finally { for (const [k, w, p] of saved.reverse()) W.setBlock(k, w, p); }
+  const P = ctx.player, W = worldOf(ctx), [sx] = station(ctx, 'gap-any');
+  put(ctx, sx, -54.5); // in the opening of the pen's south wall (src/rules/maps/range.ts pen-any-door)
+  steps(ctx, 5);
+  const r0 = partnerFootprint(P.species, ctx.rules);
+  assert.ok(startEvolution(ctx));
+  steps(ctx, Math.round(ctx.rules.evolution.breakSeconds / ctx.dt) + 2);
+  assert.equal(P.species.id, 'feraligatr');
+  const r1 = partnerFootprint(P.species, ctx.rules), tall = partnerHeight(P.species, ctx.rules);
+  assert.ok(r1 > r0, `the footprint grew (${r0} → ${r1} m)`);
+  // walk out along it to the field: the body must end clear of the jambs and get further along, never wedge deeper
+  const z0 = P.z;
+  for (let t = 0; t < 240; t++) step(ctx, { ...NO_INPUT, mz: 1 });
+  assert.ok(P.z > z0 + 4, `walked out along the doorway (${(P.z - z0).toFixed(2)} m)`);
+  assert.ok(W.fitsAt(P.x, P.y, P.z, r1 - 2e-3, 0.6 + 1e-3, tall), 'clear of the jambs');
 });
 
-test('growing under a deck: a Breakthrough under Mt. Moon\'s deck leaves the head below the slab and the body on the ground', () => {
-  const id = 'mt-moon';
-  const ctx = createRun({ mode: RANGE, seed: 1, species: 'croconaw', ruleOverrides: { worldgen: { mode: 'generated', regionSeed: 5, locations: { meadow: id, dusk: id, badlands: id, frost: id } } } as never });
+test('growing under a ceiling: a Breakthrough in the range\'s 3.70 m room leaves the head below the ceiling and the body on the ground', () => {
+  // X1b-1: the 3D range's high room (a 3.70 m ceiling that admits every body) in place of a ground tile under Mt. Moon's
+  // deck with room for an Extra Large body
+  const ctx = createRun({ mode: RANGE, seed: 1, species: 'croconaw' });
   for (let e = 0; e < ctx.enemies.hi; e++) if (ctx.enemies.alive[e]) ctx.enemies.kill(e);
-  const W = ctx.world, P = ctx.player, m = W.map;
-  assert.ok(m.over, 'Mt. Moon has decks');
-  // a ground tile under a deck, open around it
-  let k = -1;
-  for (let j = 3; j < m.h - 3 && k < 0; j++) for (let i = 3; i < m.w - 3 && k < 0; i++) {
-    const q = j * m.w + i;
-    if (!(m.over![q] > 0)) continue;
-    const x = i - W.half + 0.5, z = j - W.half + 0.5, g = W.height(x, z, 0);
-    if (W.walkable(x, z) && W.fits(x, z, g, 0.9, 0.6, 2.4) && W.ceilingAt(x, z, g) - g > 2.4) k = q;
-  }
-  assert.ok(k >= 0, 'a ground tile under a deck with room for an Extra Large body');
-  P.x = P.px = (k % m.w) - W.half + 0.5; P.z = P.pz = Math.floor(k / m.w) - W.half + 0.5; P.y = P.py = W.height(P.x, P.z, 0);
-  const ground = P.y, ceiling = W.ceilingAt(P.x, P.z, ground);
+  const P = ctx.player, W = worldOf(ctx), [x, z] = station(ctx, 'high-ceiling');
+  put(ctx, x, z);
+  const ground = P.y, ceiling = W.headroomOver(x, ground, z, 0.9);
+  assert.ok(ceiling - ground > 2.4 && ceiling < ground + 4, `a ceiling with room for an Extra Large body (${(ceiling - ground).toFixed(2)} m)`);
   steps(ctx, 3);
   assert.ok(startEvolution(ctx));
   steps(ctx, Math.round(ctx.rules.evolution.breakSeconds / ctx.dt) + 30);
   assert.equal(P.species.id, 'feraligatr');
   const tall = partnerHeight(P.species, ctx.rules);
-  assert.ok(Math.abs(P.y - ground) < 0.05, `still on the ground under the deck (y ${P.y.toFixed(2)}, ground ${ground.toFixed(2)})`);
-  assert.ok(P.y + tall <= ceiling + 1e-3, `head ${(P.y + tall).toFixed(2)} m below the slab at ${ceiling.toFixed(2)} m`);
+  assert.ok(Math.abs(P.y - ground) < 0.05, `still on the ground under the ceiling (y ${P.y.toFixed(2)}, ground ${ground.toFixed(2)})`);
+  assert.ok(P.y + tall <= ceiling + 1e-3, `head ${(P.y + tall).toFixed(2)} m below the ceiling at ${ceiling.toFixed(2)} m`);
 });

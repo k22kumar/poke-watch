@@ -2,18 +2,21 @@
 // reaches the sim as InputFrame.aim; the sim traces it (src/sim/aim.ts), launches bolt and orb shots from a size-aware
 // muzzle toward the point it meets, and flies them in 3D on src/sim/spatial.ts sweeps (src/sim/effects.ts).
 //
-// Each scene runs the real sim (step(): moves, projectiles, enemies) on a private flat world copied from the authored
-// meadow (as tests/spatial.test.ts does), with nothing spawning and the targets standing still. The crosshair ray is built
+// Each scene runs the real sim (step(): moves, projectiles, enemies) on a test map of the 3D stack (X1b-1:
+// tests/fixtures/testmaps.ts, an open field and the scene's boxes round the partner at the origin), with nothing
+// spawning and the targets standing still. The scenes pin the muzzle path (rules.aim.viewSight and crosshairLine off):
+// its subject here; since X1b-1 the defaults launch the player's shots along the crosshair's line (D51) and the eye rule
+// is the hero bots' (tests/viewsight.test.ts, tests/crosshairline.test.ts). The crosshair ray is built
 // the way the chase camera composes one: a lens behind the Pokémon, raised, and on a shoulder. Where a test says
 // "legacy", it runs the same inputs with rules.aim.spatial off: the planar path every older build used, kept for the bot,
 // the fixed views and the checksum sets.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { defaultRules, type Rules } from '../src/rules/defaults';
-import { BIOMES } from '../src/rules/stages';
 import { SPECIES } from '../src/rules/species';
 import { bodyOf, partnerFootprint, partnerHeight, partnerRadius } from '../src/rules/sizing';
-import { World, DECK_SLAB } from '../src/sim/world';
 import { createRun, step } from '../src/sim/run';
 import { spawnEnemy } from '../src/sim/enemies';
 import { spawnBody } from '../src/sim/bodies';
@@ -24,10 +27,11 @@ import { PK } from '../src/sim/pools';
 import { SK } from '../src/sim/spatial';
 import { HEAD, launchHeading, resolveSpatial } from '../src/sim/aim';
 import { BTN, NO_INPUT, freshAimState, type InputFrame, type SimContext, type SimEvent } from '../src/sim/types';
-import { ChaseRig, chaseAim, lookPitchRange, type AimView } from '../src/render/camera';
-import { chaseFrameFor } from '../src/render/chaseinput';
+import { chaseAim, type AimView } from '../src/render/camera';
 import { aimRayOf } from '../src/render/hostframe';
-import type { DeepPartial } from '../src/core/util';
+import { deepMerge, type DeepPartial } from '../src/core/util';
+import { worldOf, type WorldQuery } from '../src/sim/worldquery';
+import { testMap, type Box } from './fixtures/testmaps';
 
 type V3 = [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -36,17 +40,6 @@ const norm = (a: V3): V3 => { const L = len(a); return [a[0] / L, a[1] / L, a[2]
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const D2R = Math.PI / 180;
 
-/** an authored world whose map is a private flat grass plain at height 0 (decks and walls ready to edit) */
-function flatWorld(los: boolean): World {
-  const W = new World(defaultRules, BIOMES.meadow, 5);
-  const n = W.w * W.h, M = W.map;
-  const map = { ...M, terrain: new Uint8Array(n), elev: new Float32Array(n), stairs: new Uint8Array(n), wall: new Uint8Array(n), platform: new Float32Array(n), over: new Float32Array(n), wlevel: undefined };
-  Object.assign(W, { map, over: map.over, voids: new Uint8Array(n), los });
-  return W;
-}
-const K = (W: World, i: number, j: number) => j * W.w + i;
-const C = (W: World, i: number) => i - W.half + 0.5;
-
 function speciesOf(cls: string): string {
   // the pre-wave roster (no `wave`): the geometry here is tuned to its bodies (a 1.2 m aim height clears a Medium top)
   const sp = SPECIES.filter((s) => !s.wave && bodyOf(s, defaultRules.size).sizeClass === cls && !bodyOf(s, defaultRules.size).authored && !s.flying).map((s) => s.id).sort();
@@ -54,15 +47,18 @@ function speciesOf(cls: string): string {
   return sp[0];
 }
 
-interface Scene { ctx: SimContext; W: World; P: V3 }
-/** a run on a private flat world, the partner at the centre of tile (50, 50) facing +z, its only move an Ember (a bolt) */
-function scene(opts: { species?: string; los?: boolean; rules?: DeepPartial<Rules>; move?: string } = {}): Scene {
-  const ctx = createRun({ seed: 1, species: opts.species ?? 'cyndaquil', ruleOverrides: opts.rules });
-  const W = flatWorld(opts.los ?? true);
-  ctx.world = W;
+interface Scene { ctx: SimContext; W: WorldQuery; P: V3 }
+/** the muzzle path: the eye rule and the crosshair's line off (the rules these scenes were written for) */
+const MUZZLE: DeepPartial<Rules> = { aim: { viewSight: false, crosshairLine: false } };
+/** a run on a test map of `boxes` (the spawn kept off them), the partner at the origin facing +z, its only move an Ember
+ *  (a bolt) */
+function scene(opts: { species?: string; rules?: DeepPartial<Rules>; move?: string; boxes?: Box[]; spawn?: [number, number] } = {}): Scene {
+  const map = testMap(opts.boxes ?? [], 40, opts.spawn);
+  const ctx = createRun({ seed: 1, species: opts.species ?? 'cyndaquil', ruleOverrides: deepMerge<DeepPartial<Rules>>({ world: { map } }, MUZZLE, opts.rules ?? {}) as never });
+  const W = worldOf(ctx);
   ctx.enemies.clear(); ctx.bodies.clear(); ctx.projectiles.clear(); ctx.zones.clear();
   const p = ctx.player;
-  p.x = p.px = C(W, 50); p.z = p.pz = C(W, 50); p.y = p.py = 0; p.facing = 0;
+  p.x = p.px = 0; p.z = p.pz = 0; p.y = p.py = 0; p.facing = 0;
   const key = opts.move ?? 'ember';
   p.moves.length = 0;
   p.moves.push({ key, level: 1, cd: 0, spec: compileMove(ctx.rules, key) });
@@ -141,10 +137,11 @@ test('hidden magnetism and lead (claim 3): 6.3 deg off the crosshair is a miss o
 });
 
 test('shooter-dependent flight height (claim 4, shot-height): a shot keeps its own line while the shooter jumps', () => {
-  for (const los of [false, true]) {
+  // X1b-1: on the 3D stack (the tile World's two sight rules, authored and location, have no 3D form: one run)
+  for (const los of [true]) {
     const series: number[][] = [];
     for (const jump of [false, true]) {
-      const { ctx, P } = scene({ los });
+      const { ctx, P } = scene();
       const at: V3 = [P[0], 0.9, P[2] + 30];
       const log = fire(ctx, () => lens(P, at), 40, (k) => ({ jump: jump && k >= 6 && k < 9 }));
       series.push(log.ys.map((ys) => ys[0]).filter((y) => y !== undefined));
@@ -182,12 +179,9 @@ test('close-range reticle (parallax): a target 2.5 m ahead on the right-shoulder
 test('near and far, above and below, stationary: every crosshair target is hit from the muzzle', () => {
   const cases: [string, number, number, number][] = [['near 3 m', 3, 0, 0], ['far 20 m', 20, 0, 0], ['above 3 m', 12, 0, 3], ['below (shooter on a 4 m rise)', 12, -4, 0]];
   for (const [label, d, py, hover] of cases) {
-    const { ctx, W, P } = scene();
-    if (py < 0) {
-      // the shooter stands on a 4 m plateau of 3 x 3 tiles; the target is on the plain below
-      for (let i = 49; i <= 51; i++) for (let j = 49; j <= 51; j++) W.map.elev[K(W, i, j)] = 4;
-      ctx.player.y = ctx.player.py = 4; P[1] = 4;
-    }
+    // the shooter stands on a 4 m plateau, 3 × 3 m; the target is on the plain below
+    const { ctx, P } = scene(py < 0 ? { boxes: [{ x0: -1.5, z0: -1.5, x1: 1.5, z1: 1.5, top: 4, walk: true }], spawn: [0, -10] } : {});
+    if (py < 0) { ctx.player.y = ctx.player.py = 4; P[1] = 4; }
     const e = put(ctx, P[0], 0, P[2] + d, 'medium', hover);
     // from the plateau the lens rides higher, as the rig's boom does, or the rim hides the target from it
     const log = fire(ctx, () => lens(P, centre(ctx, e), 1.25, 4.5, py < 0 ? 3.5 : 1.7));
@@ -264,9 +258,8 @@ test('both shoulders, three body sizes, and in the air: the origin is the body\'
 });
 
 test('obstruction at the muzzle: the lens sees past a wall the shot cannot pass; the reticle says blocked and the shot stops on the wall', () => {
-  const { ctx, W, P } = scene();
-  // a wall tile 1 m ahead of the partner, from 0.5 m left of it to its right edge 0.5 m right of it
-  W.map.wall[K(W, 50, 51)] = 1;
+  // a wall 1 m ahead of the partner (its near face 0.5 m ahead), from 0.5 m left of it to 0.5 m right of it, 3.70 m high
+  const { ctx, P } = scene({ boxes: [{ x0: -0.5, z0: 0.5, x1: 0.5, z1: 1.5, top: 3.7 }] });
   const e = put(ctx, P[0] + 1.9, 0, P[2] + 10);
   const l = lens(P, centre(ctx, e), 1.25);
   const log = fire(ctx, () => l, 40);
@@ -274,11 +267,12 @@ test('obstruction at the muzzle: the lens sees past a wall the shot cannot pass;
   const c = casts(log)[0], end = ends(log)[0];
   assert.equal(c.o!.kind, SK.enemy, 'the camera sees the enemy');
   assert.ok(c.o!.blocked, 'and the cast knows the muzzle cannot');
-  assert.ok(end && end.why === 'world' && end.kind === SK.wall, 'the shot ended on the wall');
-  assert.ok(Math.abs(end.z - (C(W, 51) - 0.5)) < 1e-3, `on its near face (z ${end.z.toFixed(4)})`);
+  // X1b-1: a standing block is terrain on the 3D stack (the tile wall's kind was SK.wall)
+  assert.ok(end && end.why === 'world' && end.kind === SK.terrain, 'the shot ended on the wall');
+  assert.ok(Math.abs(end.z - 0.5) < 1e-3, `on its near face (z ${end.z.toFixed(4)})`);
   // the per-tick aim state the HUD reads says the same, with the obstruction point
-  assert.ok(ctx.aim.on && ctx.aim.blocked && ctx.aim.blockKind === SK.wall);
-  assert.ok(Math.abs(ctx.aim.bz - (C(W, 51) - 0.5)) < 1e-3);
+  assert.ok(ctx.aim.on && ctx.aim.blocked && ctx.aim.blockKind === SK.terrain);
+  assert.ok(Math.abs(ctx.aim.bz - 0.5) < 1e-3);
 });
 
 test('a rock between muzzle and target takes the shot first (contact order), and pierce goes on to the target', () => {
@@ -292,30 +286,29 @@ test('a rock between muzzle and target takes the shot first (contact order), and
 });
 
 test('decks: the underside stops a shot from below, the underpass lets one through, the top stops one from above', () => {
-  // a deck over tiles (46..54, 53..60): top 3 m, underside 2.4 m; its near edge is 2.5 m ahead of the partner
-  const deck = (W: World) => { for (let i = 46; i <= 54; i++) for (let j = 53; j <= 60; j++) W.over![K(W, i, j)] = 3; };
+  // a deck 9 m wide from 2.5 to 10.5 m ahead: X1b-1, underside 2.00 m and top 3.70 m (the kit's rungs; the tile deck's
+  // were 2.4 m and 3 m)
+  const deck: Box[] = [{ x0: -4.5, z0: 2.5, x1: 4.5, z1: 10.5, bottom: 2, top: 3.7, walk: true }], UNDER = 2, TOP = 3.7;
   {
-    const { ctx, W, P } = scene();
-    deck(W);
+    const { ctx, P } = scene({ boxes: deck });
     // the crosshair passes under the edge and rises into the underside 7 m out
     const log = fire(ctx, () => lens(P, [P[0], 2.5, P[2] + 8], 0, 4.5, 1.2), 40);
     const end = ends(log)[0];
-    assert.ok(end && end.kind === SK.deck && Math.abs(end.y - (3 - DECK_SLAB)) < 1e-3, `from below: stops at the underside (${end?.y})`);
+    assert.ok(end && end.kind === SK.deck && Math.abs(end.y - UNDER) < 1e-3, `from below: stops at the underside (${end?.y})`);
   }
   {
-    const { ctx, W, P } = scene();
-    deck(W);
+    const { ctx, P } = scene({ boxes: deck });
     const e = put(ctx, P[0], 0, P[2] + 9);
     const log = fire(ctx, () => lens(P, centre(ctx, e), 0, 3, 1.2), 60);
-    assert.ok(hitsOn(log, e) >= 1, 'through the underpass (the shot stays under 2.4 m)');
+    assert.ok(hitsOn(log, e) >= 1, `through the underpass (the shot stays under ${UNDER} m)`);
   }
   {
-    const { ctx, W, P } = scene();
-    deck(W);
+    const { ctx, P } = scene({ boxes: deck });
     // the partner stands on the deck top 2.5 m from its far edge; an enemy stands on the ground under the deck, another
-    // 9.5 m past the edge (the lens rides high enough to see over it, and the muzzle's line clears it too)
-    ctx.player.z = ctx.player.pz = C(W, 58); ctx.player.y = ctx.player.py = 3; P[2] = ctx.player.z; P[1] = 3;
-    const under = put(ctx, P[0], 0, P[2] + 1.5), beyond = put(ctx, P[0], 0, P[2] + 12);
+    // 17.5 m past the edge (the lens rides high enough to see over it, and the muzzle's line clears it too: X1b-1, the
+    // tile scene's 9.5 m with its deck 0.7 m lower)
+    ctx.player.z = ctx.player.pz = 8; ctx.player.y = ctx.player.py = TOP; P[2] = ctx.player.z; P[1] = TOP;
+    const under = put(ctx, P[0], 0, P[2] + 1.5), beyond = put(ctx, P[0], 0, P[2] + 20);
     const a = fire(ctx, () => lens(P, centre(ctx, under), 0, 4.5, 2)), endA = ends(a)[0];
     assert.equal(hitsOn(a, under), 0, 'the deck top is between');
     assert.ok(endA && endA.kind === SK.deck, 'the shot ends on the deck');
@@ -386,24 +379,6 @@ test('determinism: the same aim rays replay to the same state, tick for tick', (
     hashes.push(hs);
   }
   assert.deepEqual(hashes[0], hashes[1]);
-});
-
-test('the host adapter: the crosshair ray of a real ChaseRig sample, quantised; a shot on it hits what the rig looks at', () => {
-  const { ctx, P } = scene();
-  // the rig settled behind the partner as the renderer drives it (its own probes and size-class framing)
-  const rig = new ChaseRig();
-  rig.snapTo(P[0], P[1], P[2], 0);
-  for (let f = 0; f < 120; f++) rig.update(chaseFrameFor(ctx, { dt: 1 / 60, x: P[0], y: P[1], z: P[2], lookPitch: 0 }), { pitchRange: lookPitchRange(), fovOffset: 0 });
-  const v = rig.sample(1280, 720), ray = aimRayOf(v);
-  for (const [k, want] of [['ox', v.eye[0]], ['oy', v.eye[1]], ['oz', v.eye[2]], ['dx', v.dir[0]], ['dy', v.dir[1]], ['dz', v.dir[2]]] as [keyof typeof ray, number][]) {
-    assert.equal(ray[k], Math.fround(want), `${k} is the sample's, through Math.fround`);
-  }
-  // an enemy on that ray, 8 m from the lens (the neutral crosshair meets level ground ~11 m out from the close lens)
-  const t = 8, at: V3 = [v.eye[0] + v.dir[0] * t, v.eye[1] + v.dir[1] * t, v.eye[2] + v.dir[2] * t];
-  const e = put(ctx, at[0], Math.max(0, at[1] - 0.6), at[2]);
-  let hit = 0;
-  for (let k = 0; k < 60; k++) for (const ev of step(ctx, { ...NO_INPUT, btn: k === 0 ? BTN.basic : 0, aim: ray, aimDev: 'mouse', aimX: at[0], aimZ: at[2] })) if (ev.t === 'hit' && ev.enemy === e) hit++;
-  assert.ok(hit >= 1);
 });
 
 // ------------------------------------------------------------------------------------------------ R2: pole-safe aim maths

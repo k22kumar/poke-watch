@@ -4,6 +4,8 @@
 // Invariants and capability probes only: no test here pins a feel value.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import fs from 'node:fs';
 import { activeRules, applyParam, attrsOf, BALANCE_PARAMS, curveAt, EMPTY_RULES, fingerprint, matchRules, type BalanceAttrs, type ParamId, type RuleSet } from '../src/rules/balance';
 import { parseRules, problemText } from '../src/rules/balancefile';

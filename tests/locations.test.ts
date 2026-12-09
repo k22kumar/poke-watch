@@ -3,15 +3,13 @@
 // and bot play on every location.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { readdirSync, readFileSync } from 'node:fs';
 import { defaultRules } from '../src/rules/defaults';
 import { BIOMES } from '../src/rules/stages';
-import { HEAD_EPS, World } from '../src/sim/world';
-import { partnerHeight } from '../src/rules/sizing';
-import { createRun, step } from '../src/sim/run';
+import { World } from '../src/sim/world';
 import { botInput } from '../src/sim/bot';
-import { shootHostile } from '../src/sim/enemies';
-import { PK } from '../src/sim/pools';
 import { generateLocation, LOC_VERSION } from '../src/world/locgen';
 import { enemyCore, playerReach } from '../src/world/locgen/nav';
 import { navOpen } from '../src/world/tilenav';
@@ -156,31 +154,6 @@ test('drop navigation: enemies above a ledge path down onto the player; flow rea
   assert.ok(dropped > 0, 'enemies use drops');
 });
 
-test('line of sight: walls and cliff lips stop enemy shots on location maps; authored maps keep hugging shots', () => {
-  const run = createRun({ seed: 4, species: 'squirtle', ruleOverrides: { worldgen: { mode: 'generated', locations: { meadow: 'viridian-forest' } } } as never });
-  const W = run.world, m = W.map, S = m.w;
-  // find a tree tile with open ground on both sides along x
-  let found = false;
-  for (let k = S * 20; k < S * (S - 20) && !found; k++) {
-    const x = k % S;
-    if (x < 10 || x > S - 10 || !m.wall[k]) continue;
-    if (!navOpen(m, k - 3) || !navOpen(m, k + 3) || Math.abs(m.elev[k - 3] - m.elev[k + 3]) > 0.01) continue;
-    if (m.wall[k - 3] || m.wall[k + 3]) continue;
-    const ax = x - 3 - W.half + 0.5, bx = x + 3 - W.half + 0.5, z = ((k / S) | 0) - W.half + 0.5;
-    assert.equal(W.sight(ax, m.elev[k] + 0.9, z, bx, m.elev[k] + 0.6, z), false, 'a wall blocks sight');
-    run.player.x = bx; run.player.z = z; run.player.y = W.height(bx, z);
-    const hostile = () => { let n = 0; for (let i = 0; i < run.projectiles.hi; i++) if (run.projectiles.alive[i] && run.projectiles.kind[i] === PK.hostile) n++; return n; };
-    const before = hostile(), hp = run.player.hp;
-    shootHostile(run, ax, z, 1, 0, 11, 10, 'blaze');
-    assert.equal(hostile(), before + 1);
-    for (let t = 0; t < 30; t++) step(run, { mx: 0, mz: 0, ax: 0, az: 1, jump: false, dash: false } as never);
-    assert.equal(hostile(), before, 'the shot died on the tree');
-    assert.ok(run.player.hp >= hp - 0.01, 'and never reached the player');
-    found = true;
-  }
-  assert.ok(found, 'a tree between two open tiles exists');
-});
-
 // ---------------------------------------------------------------------------------------------------------------
 // Overhead decks (locgen/decks.ts; ArenaMap.over): shelves, underpasses and hollows — a second walkable layer
 // ---------------------------------------------------------------------------------------------------------------
@@ -224,34 +197,6 @@ function deckTile(W: World): { x: number; z: number; deck: number; ground: numbe
   }
   throw new Error('no deck');
 }
-
-test('decks in the sim: height and collision follow the walker’s level; a jump from beneath never reaches the deck, and the head stops at the slab', () => {
-  const run = createRun({ seed: 3, species: 'totodile', ruleOverrides: { worldgen: { mode: 'generated', locations: { meadow: 'chargestone-cave' } } } as never });
-  const W = run.world, D = deckTile(W);
-  assert.ok(W.over);
-  assert.equal(W.height(D.x, D.z), D.ground, 'no reference: the ground');
-  assert.equal(W.height(D.x, D.z, D.ground), D.ground, 'from below: the ground');
-  assert.equal(W.height(D.x, D.z, D.deck), D.deck, 'on the deck: the deck');
-  assert.equal(W.blocks(D.x, D.z, D.deck, 0.6), false, 'the deck is never a wall to someone on it');
-  assert.equal(W.blocks(D.x, D.z, D.ground, 0.6), false, 'and the space beneath is open');
-  assert.ok(W.ceilingAt(D.x, D.z, D.ground) < D.deck && W.ceilingAt(D.x, D.z, D.deck) === Infinity, 'a ceiling only for those beneath');
-  // stand beneath and jump repeatedly: the player never ends up on top
-  const P = run.player;
-  P.x = P.px = D.x; P.z = P.pz = D.z; P.y = P.py = D.ground; P.vy = 0;
-  let top = -Infinity;
-  // (the last jump at tick 120: a jump stopped by the slab lands sooner, so every jump has landed by the end)
-  for (let t = 0; t < 180; t++) { step(run, { mx: 0, mz: 0, ax: 0, az: 1, jump: t % 20 === 0 && t <= 120, dash: false } as never); top = Math.max(top, P.y); }
-  assert.ok(top < D.deck - 0.9, `jump apex ${top.toFixed(2)} stays under the deck at ${D.deck}`);
-  // headroom (R1): the head (feet + the class height) stops at the slab's underside; a free jump would put it 0.4 m in
-  const head = top + partnerHeight(P.species, run.rules), under = W.ceilingAt(D.x, D.z, D.ground);
-  assert.ok(head <= under + HEAD_EPS, `head ${head.toFixed(3)} at most the underside ${under.toFixed(3)}`);
-  assert.ok(D.ground + partnerHeight(P.species, run.rules) + 1.84 > under, 'the jump would reach the slab without the clamp');
-  assert.ok(Math.abs(P.y - D.ground) < 0.05, 'lands back on the ground');
-  // stand on top: the player stays on the deck
-  P.y = P.py = D.deck; P.vy = 0;
-  for (let t = 0; t < 60; t++) step(run, { mx: 0, mz: 0, ax: 0, az: 1, jump: false, dash: false } as never);
-  assert.ok(Math.abs(P.y - D.deck) < 0.05, `stays on the deck (y ${P.y.toFixed(2)})`);
-});
 
 test('decks in the sim: the slab stops lines of fire through it; the flow field runs on both layers', () => {
   const rules = { ...defaultRules, worldgen: { ...defaultRules.worldgen, mode: 'generated' as const, locations: { meadow: 'mt-moon' } } };

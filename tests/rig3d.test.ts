@@ -4,6 +4,7 @@
 // 60 % of it. Everything else in the first eight tests is as I2b wrote it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/nav';
 import './setup/physics';
 import { FRAMING, cameraClearance, cameraDistance, followDistance, lawFor, type LawShape } from '../src/rules/framing';
 import { anatomyOf } from '../src/rules/anatomy';
@@ -16,7 +17,7 @@ import { Rig3D, RIG3D, gapFade, rigLaw, type RigProbe, type Rig3DFrame } from '.
 import { PropIndex, RigWorld } from '../src/render/rigworld';
 import { createRun, disposeRun } from '../src/sim/run';
 import { worldOf } from '../src/sim/worldquery';
-import { fromArenaMap } from '../src/world/adapter';
+import type { MeshWorld } from '../src/sim/meshworld';
 import { QF, RayHit, SK_WORLD } from '../src/world/sight';
 
 const D2R = Math.PI / 180;
@@ -319,13 +320,16 @@ test('held in or easing back out, the lens never rests within the clearance of a
   assert.ok(!corner.near(r2.eye[0], r2.eye[1], r2.eye[2]), `the lens stayed at ${r2.eye[2]}`);
 });
 
-for (const engine of ['tiles', 'rapier'] as const) {
-  test(`on ${engine}: across the range and the meadow, small to giant, at the neutral pitch and at level aim, no composed lens rests within its clearance (F130)`, () => {
-    for (const arena of ['range', 'meadow']) {
-      const ctx = createRun({ seed: 1, species: 'charmander', ruleOverrides: { ...(arena === 'range' ? { worldgen: { arena: 'range' } } : {}), ...(engine === 'rapier' ? { physics: { engine: 'rapier' } } : {}) } } as never);
+// X1b-1: on the 3D maps' own models (the 3D range and the shape test ground) on the 3D stack, in place of the tile range
+// and the tile meadow through the tile adapter, on both engines
+{
+  test('on the 3D stack: across the range and the shape test ground, small to giant, at the neutral pitch and at level aim, no composed lens rests within its clearance (F130)', () => {
+    for (const arena of ['range', 'shapeground']) {
+      const ctx = createRun({ seed: 1, species: 'charmander', ruleOverrides: (arena === 'range' ? {} : { world: { map: arena, shapes: true } }) as never });
       try {
-        assert.equal(ctx.world.map.id, arena);
-        const W = new RigWorld(worldOf(ctx), new PropIndex(fromArenaMap(ctx.world.map)));
+        const model = (ctx.world as unknown as MeshWorld).model;
+        assert.equal(model.meta.id, arena);
+        const W = new RigWorld(worldOf(ctx), new PropIndex(model));
         for (const id of ['tynamo', 'charmander', 'dugtrio', 'hariyama', 'wailord']) for (const lookDeg of [0, -FRAMING.neutralPitch]) {
           const sp = SPECIES_BY_ID[id], an = anatomyOf(sp, ctx.rules), r = new Rig3D(), P = ctx.player, bad: number[] = [];
           const outline = classOutline(bodyOf(sp, ctx.rules.size).visualM);
@@ -350,12 +354,13 @@ for (const engine of ['tiles', 'rapier'] as const) {
   });
 }
 
-for (const engine of ['tiles', 'rapier'] as const) {
-  test(`rig world on ${engine}: props never stop the lens, cliffs do; a composed lens keeps its clearance`, () => {
-    const ctx = createRun({ seed: 1, species: 'charmander', ruleOverrides: engine === 'rapier' ? { physics: { engine: 'rapier' } } : {} } as never);
+{
+  test('rig world on the 3D range: props never stop the lens, cliffs do; a composed lens keeps its clearance', () => {
+    // X1b-1: the 3D range's own model (the tile meadow through the tile adapter before)
+    const ctx = createRun({ seed: 1, species: 'charmander' });
     try {
-      const model = fromArenaMap(ctx.world.map), props = new PropIndex(model), W = new RigWorld(worldOf(ctx), props);
-      assert.ok(props.size > 100, `props ${props.size}`);
+      const model = (ctx.world as unknown as MeshWorld).model, props = new PropIndex(model), W = new RigWorld(worldOf(ctx), props);
+      assert.ok(props.size > 0, `props ${props.size}`); // the range's rocks and its breakable tree (the tile meadow had 100 and more)
       // through a trunk box: from 3 m outside it, at half its height, toward its centre
       // (the trunk nearest the start, 0.25 m under its top: clear of the ground it stands in)
       const boxes = model.colliders.filter((c) => c.role === 'trunk' && c.shape === 'box' && c.half[1] > 0.6);

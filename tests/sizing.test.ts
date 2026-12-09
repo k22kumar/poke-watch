@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import {
   NEUTRAL_CORE_EXTENT_M,
   SIZE_CUTOFFS_M,

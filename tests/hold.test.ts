@@ -2,6 +2,8 @@
 // lapse. Kept from the deleted Phase 7 suite (tests/phase7.test.ts, the survivor roles and the beat director).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { createRun, step } from '../src/sim/run';
 import { damageEnemy, type DamageSpec } from '../src/sim/combat';
 import { startObjective } from '../src/sim/objectives';

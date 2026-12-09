@@ -7,7 +7,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
-import { SHIPPED_RULES } from '../src/rules/shipped';
 import { MESH_TARGETS, RANGE_TARGETS } from '../src/rules/targets';
 import { RANGE } from '../src/mods';
 import { createRun, disposeRun, step } from '../src/sim/run';
@@ -16,8 +15,8 @@ import { replayHash } from '../src/sim/checksum';
 import type { SimContext } from '../src/sim/types';
 
 const TICKS = 600;
-const match = () => createRun({ seed: 3, species: 'charmander', mode: RANGE, targets: MESH_TARGETS.range ?? RANGE_TARGETS, ruleOverrides: SHIPPED_RULES as never });
-const backdrop = () => createRun({ seed: 7, species: 'charmander', ruleOverrides: SHIPPED_RULES as never });
+const match = () => createRun({ seed: 3, species: 'charmander', mode: RANGE, targets: MESH_TARGETS.range ?? RANGE_TARGETS });
+const backdrop = () => createRun({ seed: 7, species: 'charmander' });
 function play(ctx: SimContext): string[] {
   const out: string[] = [];
   for (let t = 1; t <= TICKS; t++) { step(ctx, botInput(ctx)); if (t % 120 === 0) out.push((replayHash(ctx) >>> 0).toString(16)); }

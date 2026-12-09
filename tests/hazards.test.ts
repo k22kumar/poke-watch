@@ -1,35 +1,83 @@
-// Liquid exposure and exposed falls (docs/HAZARDS.md). The live cases are scripts/hazplay.ts: real sim, ordinary move
-// input, spots found on the final collision of fixed map seeds (Shrine Gorge 3 and 7, Cinder Crater 7, Mt. Moon 1,
-// Chargestone Cave 1, Viridian Forest 1). This file asserts each passes and that none has gone missing, plus the rules
-// that need no map.
+// Liquid exposure and exposed falls (docs/HAZARDS.md), on the 3D range: the pond keeps the tile model's liquid rule
+// until I4 (D15), and a walk off an edge lands on the floor below. The live cases of scripts/hazplay.ts ran on the tile
+// habitat maps; with the hazplay gate they are I4's named skips (tests/x1bskips.test.ts, X1b-1). Plus the rules that need
+// no map.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cases, mkRun } from '../scripts/hazplay';
+import './setup/physics';
+import './setup/nav';
 import { dominant, LIQUID, safeIn } from '../src/sim/hazards';
 import { createRun, step } from '../src/sim/run';
 import { NO_INPUT } from '../src/sim/types';
-import { T } from '../src/world/tiles';
+import { RANGE } from '../src/mods';
+import { GROUND, worldOf } from '../src/sim/worldquery';
+import type { SimContext } from '../src/sim/types';
 
-const all = cases();
-const byId = (id: string) => all.filter((c) => c.id === id);
+/** a run on the 3D range with no respawn (a knockout ends it: these tests measure the hazard's knockout) */
+const range = (species: string) => {
+  const ctx = createRun({ mode: RANGE, seed: 1, species, ruleOverrides: { hero: { respawn: 0 } } as never });
+  for (let i = 0; i < 10; i++) step(ctx, NO_INPUT);
+  return ctx;
+};
+/** put the partner on the floor at (x, z), still */
+function put(ctx: SimContext, x: number, z: number) {
+  const P = ctx.player;
+  P.x = P.px = x; P.z = P.pz = z; P.y = P.py = worldOf(ctx).surfaceAt(x, GROUND, z); P.vx = P.vz = P.vy = 0;
+}
+type Hz = { t: number; phase: string; lethal?: number };
+/** walk east (mx 1) for `walk` ticks, then -1 for `back` ticks, then stand, `n` ticks in all; the player's hazard events */
+function wade(ctx: SimContext, n: number, walk: number, back = 0): { hz: Hz[]; faint: number } {
+  const hz: Hz[] = [];
+  let faint = -1;
+  for (let t = 0; t < n && ctx.state === 'play'; t++) {
+    const mx = t < walk ? 1 : t < walk + back ? -1 : 0;
+    for (const e of step(ctx, { ...NO_INPUT, mx })) {
+      if (e.t === 'hazard' && e.who === 'player') hz.push({ t, phase: e.phase, lethal: (e as { lethal?: number }).lethal });
+      if (e.t === 'faint' && faint < 0) faint = t;
+    }
+  }
+  return { hz, faint };
+}
 
-test('every live hazard case passes (water, lava, chasms, ledges, creatures)', () => {
-  for (const c of all) assert.ok(c.ok, `${c.id} ${c.map} seed ${c.seed} tile ${c.tile}: ${c.detail}`);
+test('the 3D range\'s pond (D15): a non-swimmer who walks in is exposed and knocked out at the water\'s lethal time', () => {
+  const ctx = range('rattata'), L = ctx.rules.hazards.water.lethal;
+  put(ctx, 16, 26); // the pond's west bank, walking east into it
+  const { hz, faint } = wade(ctx, 60 * 8, 90);
+  const enter = hz.find((h) => h.phase === 'enter');
+  assert.ok(enter, 'the water is entered');
+  assert.equal(enter.lethal, L);
+  assert.ok(faint > 0, 'knocked out in the water');
+  assert.ok(Math.abs((faint - enter.t) / 60 - L) < 0.05, `out ${((faint - enter.t) / 60).toFixed(2)} s after entry (lethal ${L} s)`);
 });
 
-test('the live cases cover what the hazard rules promise', () => {
-  const want = [
-    'water.safe.totodile', 'water.safe.charmander', 'water.safe.squirtle', 'water.escape.rattata', 'water.ko.rattata',
-    'water.maxhp', 'water.healing', 'water.cadence.60hz', 'water.cadence.20hz', 'water.cadence.10hz', 'water.rate',
-    'water.cells-exit-reenter', 'water.jump', 'water.tag-compatible', 'water.recover', 'water.bridge', 'water.ice', 'water.thaw',
-    'lava.escape', 'lava.ko', 'lava.immune', 'lava.fire-default',
-    'void.walk.ground-lip', 'void.walk.bridge-deck-side', 'void.diagonal', 'void.knocked', 'void.recover', 'void.creature',
-    'ledge.solid', 'ledge.liquid', 'water.creature', 'water.creature-ko',
-  ];
-  for (const id of want) assert.ok(byId(id).length > 0, `${id} ran`);
-  // both gorge seeds, and a real bridge-side fall (Viridian Forest's gully)
-  assert.deepEqual(byId('water.ko.rattata').map((c) => c.seed), [3, 7]);
-  assert.ok(byId('void.walk.bridge-deck-side').some((c) => c.map === 'viridian-forest' && c.tile !== '-'));
+test('the 3D range\'s pond: a swimmer is safe; a non-swimmer who wades back out ends the exposure and keeps the damage', () => {
+  const swim = range('totodile'), hp = swim.player.hp;
+  put(swim, 16, 26);
+  const s = wade(swim, 60 * 6, 90);
+  assert.ok(s.hz.some((h) => h.phase === 'safe') && !s.hz.some((h) => h.phase === 'enter'), 'Totodile swims');
+  assert.equal(swim.player.hzSafe, 1);
+  assert.equal(swim.player.hp, hp, 'and loses nothing');
+  const out = range('rattata'), hp0 = out.player.hp;
+  put(out, 16, 26);
+  const w = wade(out, 60 * 6, 45, 90);
+  assert.ok(w.hz.some((h) => h.phase === 'enter') && w.hz.some((h) => h.phase === 'exit'), `in and out (${w.hz.map((h) => h.phase).join(', ')})`);
+  assert.equal(w.faint, -1);
+  assert.equal(out.player.hzKind, 0, 'dry ground ends it');
+  assert.ok(out.player.hp < hp0, 'the damage taken stays');
+});
+
+test('the 3D range: a walk off the terrace\'s edge is a fall onto the ground below, not a hazard', () => {
+  const ctx = range('rattata'), W = worldOf(ctx), P = ctx.player, hp = P.hp;
+  // the terrace station is 2 m up; walk east off it (the edge the range's replay tracks drop from)
+  const T = (ctx.world as unknown as { model: { markers: { kind: string; name: string; position: number[] }[] } }).model.markers.find((m) => m.kind === 'station' && m.name === 'terrace')!;
+  put(ctx, T.position[0], T.position[2]);
+  const top = P.y;
+  assert.ok(top > 1.5, `on the terrace (${top.toFixed(2)} m)`);
+  let low = top, hz = 0;
+  for (let t = 0; t < 60 * 4; t++) { for (const e of step(ctx, { ...NO_INPUT, mx: 1 })) if (e.t === 'hazard') hz++; low = Math.min(low, P.y); }
+  assert.ok(P.grounded && Math.abs(P.y - W.surfaceAt(P.x, GROUND, P.z)) < 0.05 && P.y < top - 1.5, `landed on the floor below (${P.y.toFixed(2)} m)`);
+  assert.equal(hz, 0, 'no hazard');
+  assert.equal(P.hp, hp, 'a landing costs nothing');
 });
 
 test('water safety: the Water type in either slot of a dual type, or Surf in the move set; lava: the explicit flag only', () => {
@@ -50,21 +98,4 @@ test('overlapping liquids: the shorter lethal time decides, whichever came first
   assert.equal(dominant(ctx, LIQUID.lava, LIQUID.water), LIQUID.lava);
   assert.equal(dominant(ctx, 0, LIQUID.water), LIQUID.water);
   assert.equal(dominant(ctx, LIQUID.water, LIQUID.water), LIQUID.water);
-});
-
-test('hazards off: water is a wall again and chasms are rock (the rules before this layer)', () => {
-  const on = mkRun('river-gorge', 3, 'rattata'), off = mkRun('river-gorge', 3, 'rattata', { hazards: { enabled: false } });
-  const k = [...Array(on.world.w * on.world.h).keys()].find((q) => on.world.map.terrain[q] === T.water && !on.world.cells.iceAt(q) && !(on.world.map.over && on.world.map.over[q] > 0))!;
-  const x = (k % on.world.w) - on.world.half + 0.5, z = ((k / on.world.w) | 0) - on.world.half + 0.5;
-  assert.ok(!on.world.collides(x, z, 0, 0.6) && off.world.collides(x, z, 0, 0.6));
-  assert.ok(on.world.blocks(x, z, 0, 0.6) && off.world.blocks(x, z, 0, 0.6), 'steering still treats water as a place to avoid');
-  const m = mkRun('mt-moon', 1, 'rattata'), mo = mkRun('mt-moon', 1, 'rattata', { hazards: { enabled: false } });
-  const v = [...Array(m.world.w * m.world.h).keys()].find((q) => m.world.isVoid(q))!;
-  assert.ok(v !== undefined && !mo.world.isVoid(v) && mo.world.map.wall[v] === 1);
-  const vx = (v % m.world.w) - m.world.half + 0.5, vz = ((v / m.world.w) | 0) - m.world.half + 0.5;
-  assert.equal(m.world.support(vx, vz, 10), -Infinity);
-  assert.ok(mo.world.support(vx, vz, 10) > -Infinity && mo.world.wallAt(vx, vz) && !m.world.wallAt(vx, vz));
-  // nothing of the exposure state moves with the layer off
-  for (let i = 0; i < 120; i++) step(off, NO_INPUT);
-  assert.equal(off.player.hzKind, 0);
 });

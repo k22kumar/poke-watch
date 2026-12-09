@@ -5,15 +5,17 @@
 // Plus the input side (input/input.ts: edges between samples, pause and focus loss) and per-device aim assistance.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { defaultRules, type Rules } from '../src/rules/defaults';
-import { BIOMES } from '../src/rules/stages';
+import { GROUND, worldOf } from '../src/sim/worldquery';
 import { createRun, step } from '../src/sim/run';
 import { spawnEnemy } from '../src/sim/enemies';
 import { learnMove } from '../src/sim/progression';
 import { compileMove, slotSpec } from '../src/sim/moves';
 import { stateHash } from '../src/sim/checksum';
 import { PK } from '../src/sim/pools';
-import { World } from '../src/sim/world';
+import { testMap } from './fixtures/testmaps';
 import { datan2 } from '../src/core/detmath';
 import { BTN, NO_INPUT, type InputFrame, type SimContext, type SimEvent } from '../src/sim/types';
 import type { DeepPartial } from '../src/core/util';
@@ -22,10 +24,11 @@ import { RANGE } from '../src/mods';
 const WIN = Math.round(defaultRules.combat.fireBuffer[0] * 60); // the default window in ticks (9)
 
 function calm(species: string, rules: DeepPartial<Rules> = {}): { ctx: SimContext; aim: Partial<InputFrame> } {
-  const ctx = createRun({ mode: RANGE, seed: 3, species, ruleOverrides: { ...rules } as never });
+  // X1b-1: a small flat test map of the 3D stack (tests/fixtures/testmaps.ts); these scenes need open ground only
+  const ctx = createRun({ mode: RANGE, seed: 3, species, ruleOverrides: { world: { map: testMap([], 16) }, ...rules } as never });
   for (let i = 0; i < 30; i++) step(ctx, NO_INPUT);
   const P = ctx.player;
-  const [ex, ez] = ctx.world.nearestWalkable(P.x + 5, P.z);
+  const [ex, ez] = worldOf(ctx).nearestWalkableAt(P.x + 5, GROUND, P.z);
   const e = spawnEnemy(ctx, 'rattata', ex, ez);
   ctx.enemies.hp[e] = ctx.enemies.maxHp[e] = 1e9; ctx.enemies.speed[e] = 0;
   for (let i = 0; i < 20; i++) step(ctx, NO_INPUT);
@@ -296,24 +299,20 @@ test('damage per second: mashing equals holding, a slow tap rate is never booste
 
 // ------------------------------------------------------------------ device assistance (planar path)
 
-/** a private flat plain (tile walls editable), the partner at tile (50, 50), one move, one still enemy `dist` m away at
- *  `off` degrees right of a due-+z aim */
+/** a flat test map (X1b-1: tests/fixtures/testmaps.ts, in place of a private flat tile plain), the partner at the origin,
+ *  one move, one still enemy `dist` m away at `off` degrees right of a due-+z aim; with `wall` a 1 m wall 3.70 m high on
+ *  the 1 m cell halfway to it, 3 m ahead (the tile scene's wall tile) */
 function assistScene(move: string, dev: InputFrame['aimDev'] | undefined, off: number, wall = false, dist = 6, rules: DeepPartial<Rules> = {}) {
-  const ctx = createRun({ mode: RANGE, seed: 1, species: 'cyndaquil', ruleOverrides: { ...rules } as never });
-  const W = new World(defaultRules, BIOMES.meadow, 5);
-  const n = W.w * W.h, M = W.map;
-  const map = { ...M, terrain: new Uint8Array(n), elev: new Float32Array(n), stairs: new Uint8Array(n), wall: new Uint8Array(n), platform: new Float32Array(n), over: new Float32Array(n), wlevel: undefined };
-  Object.assign(W, { map, over: map.over, voids: new Uint8Array(n), los: true });
-  ctx.world = W;
+  const a = (off * Math.PI) / 180, ex = Math.sin(a) * dist, ez = Math.cos(a) * dist, wx = Math.floor(ex / 2);
+  const map = testMap(wall ? [{ x0: wx, x1: wx + 1, z0: 3, z1: 4, top: 3.7 }] : [], 16, [0, -10]);
+  const ctx = createRun({ mode: RANGE, seed: 1, species: 'cyndaquil', ruleOverrides: { ...rules, world: { map } } as never });
   ctx.enemies.clear(); ctx.projectiles.clear(); ctx.zones.clear();
-  const P = ctx.player, c = (i: number) => i - W.half + 0.5;
-  P.x = P.px = c(50); P.z = P.pz = c(50); P.y = P.py = 0; P.facing = 0;
+  const P = ctx.player;
+  P.x = P.px = 0; P.z = P.pz = 0; P.y = P.py = 0; P.facing = 0;
   P.moves.length = 0; P.moves.push({ key: move, level: 1, cd: 0, spec: compileMove(ctx.rules, move) });
-  const a = (off * Math.PI) / 180, ex = P.x + Math.sin(a) * dist, ez = P.z + Math.cos(a) * dist;
   const e = spawnEnemy(ctx, 'rattata', ex, ez);
   const E = ctx.enemies;
   E.x[e] = E.px[e] = ex; E.z[e] = E.pz[e] = ez; E.y[e] = E.py[e] = 0; E.spawnT[e] = 1; E.hp[e] = E.maxHp[e] = 1e6; E.speed[e] = 0; E.dmg[e] = 0;
-  if (wall) W.map.wall[(Math.floor(P.z + W.half) + 3) * W.w + Math.floor((P.x + ex) / 2 + W.half)] = 1;
   ctx.grid.rebuild(E.hi, E.x, E.z, E.alive);
   const inp: InputFrame = { ...NO_INPUT, btn: BTN.basic, press: BTN.basic, aimX: P.x, aimZ: P.z + 10, ...(dev ? { aimDev: dev } : {}) };
   let cast: Extract<SimEvent, { t: 'cast' }> | undefined, heading = NaN;

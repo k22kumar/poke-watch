@@ -4,14 +4,16 @@
 // handed the shore another run had computed for the same tile index, from another position and partner. The sim itself
 // was never affected (replaying recorded frames in any order reproduces every run); bot-driven runs, harnesses and
 // browser autoplay restarts were. The cache is now per World. The first test drives a scripted input track (no bot), so
-// it holds whatever the bot's steering becomes.
+// it holds whatever the bot's steering becomes. X1b-1: on the 3D range, in its pond (the shore is the navmesh's: I1c).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { createRun, step } from '../src/sim/run';
 import { playerLiquid, shoreFor } from '../src/sim/hazards';
 import { stateHash } from '../src/sim/checksum';
-import { partnerRadius } from '../src/rules/sizing';
-import { T } from '../src/world/tiles';
+import type { MeshWorld } from '../src/sim/meshworld';
+import { GROUND, worldOf } from '../src/sim/worldquery';
 import { NO_INPUT, type SimContext } from '../src/sim/types';
 import { RANGE } from '../src/mods';
 import { runEnded } from '../scripts/lib/ended';
@@ -49,19 +51,15 @@ test('a scripted run is the same fresh and after another run on the same map lay
   assert.equal(first, -1, `the second run diverges from the fresh one at tick ${first}`);
 });
 
-/** a water tile of this run's map that the trainer can stand in (open water, no deck, no ice) */
+/** a point of the range's pond the trainer can stand in: the swim tier's station (src/rules/maps/range.ts) */
 function waterTile(ctx: SimContext): [number, number] {
-  const W = ctx.world, M = W.map;
-  for (let k = 0; k < W.w * W.h; k++) {
-    if (M.terrain[k] !== T.water || (W.over && W.over[k] > 0) || W.cells.iceAt(k)) continue;
-    const x = (k % W.w) - W.half + 0.5, z = Math.floor(k / W.w) - W.half + 0.5;
-    if (W.shore(x, z, 0.3, W.height(x, z)) && W.shore(x + 0.3, z + 0.3, 0.6, W.height(x, z))) return [x, z];
-  }
-  throw new Error('no water tile');
+  const m = (ctx.world as unknown as MeshWorld).model.markers.find((q) => q.kind === 'station' && q.name === 'pond-swim');
+  if (!m) throw new Error('no pond');
+  return [m.position[0], m.position[2]];
 }
 function wade(ctx: SimContext, x: number, z: number) {
   const P = ctx.player;
-  P.x = P.px = x; P.z = P.pz = z; P.y = P.py = ctx.world.height(x, z); P.grounded = true;
+  P.x = P.px = x; P.z = P.pz = z; P.y = P.py = worldOf(ctx).surfaceAt(x, GROUND, z); P.grounded = true;
   assert.ok(playerLiquid(ctx), 'the trainer stands in the liquid');
 }
 
@@ -75,8 +73,12 @@ test('shoreFor: each world answers from its own map, position and partner, whate
   wade(b, x - 0.3, z - 0.3); // the near corner, a small one
   const sa = shoreFor(a);
   const sb = shoreFor(b);
-  const own = b.world.shore(b.player.x, b.player.z, partnerRadius(b.player.species, b.rules), b.player.y);
+  // world B's own answer: a fresh twin of B (its own empty cache) at the same place
+  const twin = createRun({ seed: 4, species: 'gastly' });
+  wade(twin, x - 0.3, z - 0.3);
+  const own = shoreFor(twin);
   assert.ok(sa && sb && own);
+  assert.notDeepEqual(sa, own, 'the two worlds\' answers differ here, so a leak would show');
   assert.deepEqual(sb, own, `world B's shore is its own (${own}), not world A's (${sa})`);
   // within one world the per-tile answer is kept, as before: a second ask on the same tile returns the first answer
   b.player.x += 0.2;

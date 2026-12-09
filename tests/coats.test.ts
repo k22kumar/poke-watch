@@ -1,6 +1,8 @@
 // Creature coats and reactions (blueprint section 8, Phase 5).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { createRun, step } from '../src/sim/run';
 import { spawnEnemy } from '../src/sim/enemies';
 import { damageEnemy } from '../src/sim/combat';

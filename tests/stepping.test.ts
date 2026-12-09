@@ -6,6 +6,7 @@
 // controller returning no movement at a concave crease) are counted on every climb and on the range's stair flight.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/nav';
 import './setup/physics';
 import { defaultRules, type Rules } from '../src/rules/defaults';
 import { deepMerge } from '../src/core/util';
@@ -18,7 +19,6 @@ import { STOPS } from '../src/physics/world';
 import { QF, RayHit, SK_WORLD } from '../src/world/sight';
 import { LOCO, MEDIUM, mediumAt, selectIntegrator, stepBallistic, stepSupported, type LocoBody, type LocoTick } from '../src/sim/locomotion';
 import { T, WATER_Y } from '../src/world/tiles';
-import { gorge, inAndOut } from '../scripts/hazplay';
 
 const rules = deepMerge(defaultRules, { physics: { engine: 'rapier' } } as never) as Rules;
 const R = rules.player, DT = 1 / 60, C = rules.physics.controller;
@@ -223,9 +223,9 @@ test('headroom: an Extra Large body of exactly 2.4 m walks under a 2.4 m gap (S1
 // Liquids keep today's behaviour on the controller (owner, 2026-11-25; docs/LOCOMOTION.md "Resolvers"): the adapter puts
 // no bed under a liquid (F25), so the controller stands a body on its surface, as the tile model supports it there, and
 // contact, exposure and the shipped swim kind read the same body. A plain body walks into a deep pool on both
-// resolvers; then scripts/hazplay.ts's wade-in on Shrine Gorge seed 3 runs on the flag: a Water type swims safely at the
-// surface, a Normal type is exposed, takes the water's damage and walks back out
-test('liquids: a body walks into deep water and rests at its surface in contact; the swim kind swims safely, an exposed body wades out (flag on)', () => {
+// resolvers. (X1b-1: the wade-in on Shrine Gorge seed 3 that followed went with the tile maps; the swimmer and the
+// exposed body in the 3D range's pond are tests/hazards.test.ts's)
+test('liquids: a body walks into deep water and rests at its surface in contact', () => {
   const tiles = deepMerge(defaultRules, { physics: { engine: 'tiles' } } as never) as Rules;
   const pool = (W: World, map: { terrain: Uint8Array }) => {
     for (let k = 0; k < W.w * W.h; k++) { const x = (k % W.w) - W.half, z = ((k / W.w) | 0) - W.half; if (x >= 0 && x < 8 && z >= -4 && z < 4) map.terrain[k] = T.water; }
@@ -248,14 +248,6 @@ test('liquids: a body walks into deep water and rests at its surface in contact;
   // the 0.25 m bank is walked down on both (the controller's round bottom rides its edge down, the tile body drops at once)
   assert.equal(gs[1], gs[0], 'supported on every tick on both resolvers');
   assert.ok(!gs[1].includes('.'), 'never airborne: the bank is walked down');
-  const [map, seed] = gorge(3), on = { physics: { engine: 'rapier' } };
-  const swim = inAndOut(map, seed, 'totodile', 3, 3, { extra: on });
-  assert.ok(swim.ctx.physics && swim.ctx.world.mover, 'the run is on the controller');
-  assert.ok(Math.abs(swim.y0 - swim.sh.level) < 1e-6, `Totodile swims at the surface ${swim.sh.level}: ${swim.y0}`);
-  assert.ok(swim.swimming === 1 && swim.exposed === 0 && swim.w.damage === 0 && swim.w.enterEvents === 0 && swim.out && swim.state === 'play', `Totodile swims safely and walks out (swimming ${swim.swimming}, exposed ${swim.exposed}, damage ${swim.w.damage}, out ${swim.out})`);
-  const wade = inAndOut(map, seed, 'rattata', 2, 1.2, { extra: on });
-  assert.ok(wade.exposed === 1 && wade.w.damage > 0 && wade.out && wade.state === 'play' && wade.hp > 0, `Rattata is exposed, takes damage and wades out (exposed ${wade.exposed}, damage ${wade.w.damage}, out ${wade.out})`);
-  disposeRun(swim.ctx); disposeRun(wade.ctx);
 });
 
 // The controller's capsules are in collision groups 0 (physics/controller.ts): membership 0, so no query's filter ever

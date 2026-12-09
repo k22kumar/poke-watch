@@ -3,16 +3,14 @@
 // fallback → clear failure on controlled fixtures, `?mapseed=` parsing, and the claims of the snow and ash variants.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { createRun } from '../src/sim/run';
+import './setup/physics';
+import './setup/nav';
 import { generateHabitat, HabitatError, HABITATS, HAB_VERSION, MAX_ATTEMPTS } from '../src/world/habitat';
-import { VOLCANIC_RIDGE } from '../src/world/habitat/recipes';
 import { mapChecksum } from '../src/world/maps';
 import { loadInfo, mapErrorMessage, parseMapSeed, worldgenFromQuery } from '../src/world/replay';
 import { BIOMES } from '../src/rules/stages';
-import { T } from '../src/world/tiles';
-import { registerPoisoned, registerRecipe, scriptedAttempt, unregister } from '../scripts/lib/habfixtures';
-import { geometrySum, variantAgainstBase, variantPropRuleIssues } from '../scripts/habaudit';
+import { scriptedAttempt} from '../scripts/lib/habfixtures';
+import { geometrySum} from '../scripts/habaudit';
 
 const IDS = Object.keys(HABITATS);
 const biomes = Object.keys(BIOMES);
@@ -46,16 +44,6 @@ test('a retry is reproducible: requested and accepted seed are both reported, an
   assert.equal(wg.mode, 'generated'); assert.equal((wg as { regionSeed: number }).regionSeed, 3); assert.equal((wg as { locations: Record<string, string> }).locations.meadow, 'volcanic-ridge');
   // a second generation (a second load, what another client builds) is the same map to the bit
   assert.equal(mapChecksum(generateHabitat({ recipe: 'volcanic-ridge', seed: 3 })), mapChecksum(m));
-});
-
-test('fresh processes agree: Cinder Crater seed 3 (a retry) loads to the same checksum, geometry, navigation and match state', () => {
-  const run = (...extra: string[]) => {
-    const out = execFileSync(process.execPath, ['--import', 'tsx', 'scripts/habaudit.ts', '--child', `?loc=volcanic-ridge&mapseed=3&hv=${HAB_VERSION}`, ...extra], { encoding: 'utf8', maxBuffer: 1 << 24 });
-    return JSON.parse(out.split('\n').find((l) => l.startsWith('@@'))!.slice(2));
-  };
-  const a = run(), b = run('--warm', 'river-gorge/snow,volcanic-ridge');
-  for (const k of ['checksum', 'geometry', 'paint', 'nav', 'sim', 'loaded', 'attempts', 'rejections', 'shape', 'label']) assert.equal(a[k], b[k], `${k} differs between a fresh process and one that built and played other maps first`);
-  assert.equal(a.kind, 'retry');
 });
 
 test('retries exhausted → the known valid fallback, through the real validator; both links reproduce it', () => {
@@ -96,24 +84,6 @@ test('nothing usable: a HabitatError listing every candidate, and the dialog the
   assert.match(mapErrorMessage(new Error('boom')), /^boom\. Pick another/);
 });
 
-test('end to end on the real pipeline: a poisoned seed fails its attempts and the fallback loads through createRun; with no fallback the run does not start', () => {
-  const R = registerPoisoned('fixture-crater', VOLCANIC_RIDGE, [1]);
-  try {
-    const ctx = createRun({ seed: 2, species: 'cyndaquil', ruleOverrides: { worldgen: { mode: 'generated', regionSeed: 9, locations: { meadow: 'fixture-crater' } } } as never });
-    const H = ctx.world.hab!;
-    assert.equal(H.fallback?.used, 1); assert.equal(H.seed, 9); assert.equal(H.attemptSeed, 1); assert.equal(H.rejections.length, MAX_ATTEMPTS);
-    assert.ok(H.rejections.every((r) => r.failed.length > 0), 'each poisoned attempt failed a real gate: ' + H.rejections.map((r) => r.failed.join('+')).join(' | '));
-    assert.ok(H.gates.every((g) => g.ok) && H.gates.length >= 6, 'the validator ran on the fallback before the run existed');
-    assert.equal(ctx.state, 'play'); assert.ok(ctx.world.walkable(ctx.world.spawn[0], ctx.world.spawn[1]));
-    assert.equal(loadInfo(H).label, 'map seed 9 → 1 (9 rejected)');
-    // the poisoned recipe's good seed is untouched by the wrapper
-    assert.equal(mapChecksum(generateHabitat({ recipe: R, seed: 1 })), mapChecksum(generateHabitat({ recipe: 'volcanic-ridge', seed: 1 })));
-    // no usable fallback: createRun throws before any match starts, with the error main.ts shows
-    HABITATS['fixture-crater'] = { ...R, fallbackSeeds: [] };
-    assert.throws(() => createRun({ seed: 2, species: 'cyndaquil', ruleOverrides: { worldgen: { mode: 'generated', regionSeed: 11, locations: { meadow: 'fixture-crater' } } } as never }), (e: unknown) => e instanceof HabitatError && /No match was started/.test(mapErrorMessage(e)));
-  } finally { unregister('fixture-crater'); }
-});
-
 test('?mapseed= is a whole number: empty and malformed values do not become seed 0 or NaN; large ones wrap and say so', () => {
   const said: string[] = [], w = (m: string) => said.push(m);
   assert.equal(parseMapSeed(null, w), -1); assert.equal(said.length, 0, 'absent is silent');
@@ -124,27 +94,4 @@ test('?mapseed= is a whole number: empty and malformed values do not become seed
   said.length = 0; worldgenFromQuery({ world: 'locations', loc: 'river-gorge', mapseed: '3', hv: String(HAB_VERSION + 1), biomes }, w);
   assert.match(said[0], /generator v\d+; this build is v\d+/);
   said.length = 0; worldgenFromQuery({ world: 'locations', loc: 'river-gorge', mapseed: '3', hv: String(HAB_VERSION), biomes }, w); assert.equal(said.length, 0);
-});
-
-test('surface variants keep what they claim: same collision, navigation, footing in every stage biome and accepted seed; props swap like for like', () => {
-  for (const id of IDS) {
-    assert.deepEqual(variantPropRuleIssues(id), [], `${id}: replacement props collide like the ones they replace`);
-    const v = Object.keys(HABITATS[id].variants)[0];
-    // seed 3 is the Cinder Crater retry: the variant takes the same re-rolled seed as the recipe
-    const r = variantAgainstBase(id, v, 3, true);
-    assert.deepEqual(r.issues, [], `${id}:${v} seed 3`);
-  }
-  assert.notEqual(variantAgainstBase('river-gorge', 'snow', 1, false).variant.paint, variantAgainstBase('river-gorge', 'snow', 1, false).base.paint, 'snow still repaints the trees');
-});
-
-test('the variant check catches the definitions it replaced: ash swapping dirt and sand (footing in Rimefrost), snow understory of rocks (0.75 m, not 0.70 m)', () => {
-  registerRecipe('legacy-ash', VOLCANIC_RIDGE, { variants: { ash: { name: 'old ash', surfaces: { floor: T.sand, route: T.dirt }, art: 'badlands', particles: 'embers' } } });
-  registerRecipe('legacy-snow', HABITATS['river-gorge'], { variants: { snow: { name: 'old snow', art: 'frost', particles: 'snow', trees: ['icepine', 'icepine', 'tree'], under: ['rock'] } } });
-  try {
-    const a = variantAgainstBase('legacy-ash', 'ash', 3, true);
-    assert.ok(a.issues.some((x) => /^footing in frost/.test(x)), `ash: ${a.issues.join('; ')}`);
-    assert.ok(a.issues.every((x) => !/collision|navigation/.test(x)), 'the ash swap never changed collision or navigation: only footing did');
-    assert.ok(variantAgainstBase('legacy-snow', 'snow', 3, false).issues.includes('collision geometry'));
-    assert.ok(variantPropRuleIssues('legacy-snow').some((x) => /under rock/.test(x)));
-  } finally { unregister('legacy-ash'); unregister('legacy-snow'); }
 });

@@ -1,6 +1,8 @@
 // Tile-world and navigation tests (headless).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { defaultRules } from '../src/rules/defaults';
 import { BIOMES } from '../src/rules/stages';
 import { World } from '../src/sim/world';
@@ -50,45 +52,6 @@ test('arenas are handcrafted: identical on every load, with designed landmarks',
     if (!R.wall && !R.platform) continue;
     for (let j = p.y; j < p.y + p.h; j++) for (let i = p.x; i < p.x + p.w; i++) { assert.ok(i < a.w && j < a.h, `${p.kind} spills off the map at ${i},${j}`); const k = j * a.w + i; assert.ok(!seen.has(k), `overlap at ${i},${j}`); seen.add(k); }
   }
-});
-
-test('the player climbs the bluff stairs and cannot walk up a cliff face', () => {
-  const ctx = createRun({ seed: 1, species: 'charmander' });
-  const W = ctx.world, M = W.map;
-  const k = M.stairs.indexOf(1);
-  const si = k % M.w, sj = Math.floor(k / M.w);
-  let bottom = sj; while (M.stairs[(bottom + 1) * M.w + si]) bottom++;
-  const P = ctx.player;
-  // start two tiles south of the flight, walk north
-  P.x = P.px = si - W.half + 0.5; P.z = P.pz = bottom + 2 - W.half + 0.5; P.y = P.py = W.height(P.x, P.z);
-  for (let t = 0; t < 120; t++) step(ctx, { mx: 0, mz: -1, jump: false, dash: false });
-  assert.ok(P.y > 1.9, `reached the bluff top (y=${P.y.toFixed(2)})`);
-  // a column west of the flight ends in a sheer 2 m face: walking north there is blocked
-  const ctx2 = createRun({ seed: 1, species: 'charmander' });
-  const P2 = ctx2.player;
-  const col = si - 4;
-  let edge = M.h - 1; while (edge > 0 && M.elev[edge * M.w + col] < 2) edge--;
-  P2.x = P2.px = col - W.half + 0.5; P2.z = P2.pz = edge + 3 - W.half + 0.5; P2.y = P2.py = W.height(P2.x, P2.z);
-  assert.equal(P2.y, 0, 'starts on the ground below the cliff');
-  for (let t = 0; t < 120; t++) step(ctx2, { mx: 0, mz: -1, jump: false, dash: false });
-  assert.ok(P2.y < 0.1, `stayed at the cliff foot (y=${P2.y.toFixed(2)})`);
-});
-
-test('ground enemies never finish a tick inside a wall, and are in water only when knocked in (the exposure rule has them)', () => {
-  const ctx = createRun({ seed: 11, species: 'bulbasaur', mods: [crowd(60)], ruleOverrides: { hero: { health: 5000 } } });
-  let checked = 0;
-  while (ctx.time < 90 && !ended(ctx)) {
-    step(ctx, botInput(ctx));
-    if (ctx.tick % 30) continue;
-    const E = ctx.enemies, W = ctx.world;
-    for (let i = 0; i < E.hi; i++) {
-      if (!E.alive[i] || E.hover[i] > 0) continue;
-      checked++;
-      assert.ok(!W.wallAt(E.x[i], E.z[i]), `enemy ${i} inside a wall at ${E.x[i].toFixed(1)},${E.z[i].toFixed(1)} t=${ctx.time.toFixed(1)}`);
-      if (W.liquidAt(E.x[i], E.z[i], E.y[i], ctx.rules.hazards.contact)) assert.ok(E.hzKind[i] !== 0 || ctx.speciesIndex[E.species[i]].elements.includes('tide'), `enemy ${i} in water outside the exposure rule`);
-    }
-  }
-  assert.ok(checked > 1000, `checked ${checked} enemy positions`);
 });
 
 test('flow field routes around obstacles and is deterministic', () => {

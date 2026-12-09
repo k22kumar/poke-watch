@@ -66,26 +66,19 @@ test('collision rules: on by default on the 3D stack, with C\'s table; the excep
   assert.equal(afterSpeed(COLLISION_RESPONSES.dash, 0, 0, 24), 0, '0 kg against 0 kg: no bounce');
 });
 
-test('collision: walking into a Pokémon stops at its body on the 3D stack, passes through it off the 3D stack (physics alone)', () => {
-  for (const on of [false, true]) {
-    // off the 3D stack: the tile range on the physics flag alone, no navmesh (a mesh world needs both flags); collision
-    // runs only on the 3D stack until X1b (task PC-P)
-    const ctx = on ? meshRun('tauros', null) : createRun({ mode: RANGE, seed: 1, species: 'tauros', ruleOverrides: { physics: { engine: 'rapier' } } as never });
-    try {
-      settle(ctx);
-      const P = ctx.player, i = stand(ctx, 'snorlax', P.x, P.z - 4);
-      let least = Infinity;
-      for (let t = 0; t < 120; t++) { step(ctx, { ...NO_INPUT, mz: -1 }); least = Math.min(least, gap(ctx, i)); }
-      if (on) {
-        assert.ok(least > -0.01, `never inside the other body: least gap ${least.toFixed(4)} m`);
-        assert.ok(least < 0.05, `walked up to it: least gap ${least.toFixed(4)} m`);
-        assert.ok(ctx.contactStats.blocks > 0, 'the movement response blocked');
-      } else {
-        assert.ok(least < -0.3, `off the 3D stack: passes into the other body (gap ${least.toFixed(2)} m)`);
-        assert.equal(ctx.contactStats.contacts, 0, 'off the 3D stack: no contact');
-      }
-    } finally { disposeRun(ctx); }
-  }
+test('collision: walking into a Pokémon stops at its body on the 3D stack', () => {
+  // X1b-1: the half that walked through it off the 3D stack (the tile range on the physics flag alone) went with the
+  // tile game's runs; the tile-only side of collision is X1b-3's to delete
+  const ctx = meshRun('tauros', null);
+  try {
+    settle(ctx);
+    const P = ctx.player, i = stand(ctx, 'snorlax', P.x, P.z - 4);
+    let least = Infinity;
+    for (let t = 0; t < 120; t++) { step(ctx, { ...NO_INPUT, mz: -1 }); least = Math.min(least, gap(ctx, i)); }
+    assert.ok(least > -0.01, `never inside the other body: least gap ${least.toFixed(4)} m`);
+    assert.ok(least < 0.05, `walked up to it: least gap ${least.toFixed(4)} m`);
+    assert.ok(ctx.contactStats.blocks > 0, 'the movement response blocked');
+  } finally { disposeRun(ctx); }
 });
 
 test('collision (PC-P): walking into a Pokémon off its centre slides along its side and goes past it, never inside it', () => {

@@ -11,6 +11,8 @@
 // triangle count per map equal to main's before WM2 (welding merges vertices, never triangles).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { defaultRules, type Rules } from '../src/rules/defaults';
 import { BIOMES } from '../src/rules/stages';
 import { World } from '../src/sim/world';

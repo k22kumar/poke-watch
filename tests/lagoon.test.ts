@@ -5,36 +5,21 @@
 // and the map changes route geometry and exposure against Shrine Gorge. Static (final collision) except the play-through.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun } from '../src/sim/run';
-import { attemptHabitat, generateHabitat, HABITATS, HAB_VERSION, profilesFor } from '../src/world/habitat';
+import './setup/physics';
+import './setup/nav';
+import { attemptHabitat, generateHabitat, HABITATS, profilesFor } from '../src/world/habitat';
 import { CONTROL_POINT } from '../src/world/habitat/mode';
 import { HK } from '../src/world/habitat/ctx';
 import { validateHabitat, type Layout } from '../src/world/habitat/validate';
-import { findMapSource, mapChecksum } from '../src/world/maps';
-import { worldgenFromQuery } from '../src/world/replay';
-import { BIOMES } from '../src/rules/stages';
+import { mapChecksum } from '../src/world/maps';
 import { T, type ArenaMap } from '../src/world/tiles';
 import { measure } from '../scripts/hablagoon';
-import { playHabitat } from '../scripts/habplay';
 
 const ID = 'tropical-lagoon', R = HABITATS[ID];
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 const gen = (seed: number, variant = '') => generateHabitat({ recipe: ID, seed, variant });
 /** the accepted attempt again, for the generator's own state (approach tiles, kinds, heights): same seed, same layout */
 const attempt = (m: ArenaMap) => { const H = m.gen!.hab!; return attemptHabitat(R, CONTROL_POINT, H.attemptSeed, m.w, H.variant, profilesFor()).g; };
-
-test('the lagoon launches through the regular map flow: ?loc=, loose names, the regions seam', () => {
-  for (const q of ['tropical-lagoon', 'Cascade Lagoon', 'lagoon', 'tropical']) assert.equal(findMapSource(q), ID, q);
-  assert.equal(findMapSource('tropical-lagoon/dusk'), `${ID}:dusk`);
-  const wg = worldgenFromQuery({ world: 'locations', loc: 'lagoon', mapseed: '4', biomes: Object.keys(BIOMES) }, () => {});
-  const ctx = createRun({ seed: 3, species: 'cyndaquil', ruleOverrides: { worldgen: wg } as never });
-  const H = ctx.world.hab!;
-  assert.equal(H.recipe, ID);
-  assert.equal(H.seed, 4);
-  assert.equal(H.fallback, undefined);
-  assert.equal(ctx.world.map.id, `${ID}@4h${HAB_VERSION}`);
-  assert.ok(ctx.world.map.wlevel, 'it has fluid levels (the stream, the lagoon)');
-});
 
 test('recipe data: the three references, canon / reinterpretation / original, a variant that is paint only', () => {
   assert.deepEqual(R.refs.map((r) => r.title.replace('Bulbapedia — ', '')), ['Lush Jungle', 'Brooklet Hill', 'Loop Lagoon']);
@@ -229,14 +214,4 @@ test('it changes route geometry and combat exposure relative to Shrine Gorge (me
   assert.ok(bankW > 2 * mean('river-gorge', (r) => r.water, 'direct'), 'the bank is far more on the water than the gorge\'s route');
   // no long open shore sightline locks both approaches (the gate, and the strongest lock measured)
   for (const s of SEEDS) assert.ok(gen(s).gen!.hab!.metrics.shoreLock < 0.5, `seed ${s}: strongest shore lock ${gen(s).gen!.hab!.metrics.shoreLock}`);
-});
-
-test('play-through in the real sim: both approaches reach the point, hold it and walk back dry; the Raid party arrives by team B\'s routes', () => {
-  for (const s of [1, 2]) {
-    for (const r of playHabitat(ID, s, { route: 'both' })) {
-      assert.ok(r.reach !== null && r.held && r.back !== null, `seed ${s} ${r.route}: reach ${r.reach} held ${r.held} back ${r.back}`);
-      assert.equal(r.hazardHits, 0, `seed ${s} ${r.route}: no environment hit on required travel`);
-    }
-    for (const r of playHabitat(ID, s, { route: 'both', raid: true })) assert.ok(r.raidAt !== null, `seed ${s} ${r.route}: the Raid party reached the point (${r.raidAt})`);
-  }
 });
