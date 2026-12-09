@@ -35,8 +35,9 @@ export const defaultRules = {
     gridCell: 3, // [C] spatial grid cell (m)
     // The 3D overhaul's world flag (docs/OVERHAUL_3D.md "Migration rules", task G1a): 'mesh' runs the match on a
     // generated WorldModel (src/world/gen; sim/meshworld.ts) instead of the tile World. Valid only on the 3D stack (both
-    // the physics and the navigation flags on, is3D). Default off until X1a
-    source: 'tiles' as 'tiles' | 'mesh',
+    // the physics and the navigation flags on, is3D). On by default since X1b-1 (the shipped game, D52); X1b-3 deletes
+    // the flag and its tile path
+    source: 'mesh' as 'tiles' | 'mesh',
     /** with source 'mesh': the authored map the run plays (src/rules/maps: 'range' is the 3D training range) */
     map: 'range',
     /** the shape switch (task SH2, D32 item 7; docs/SHAPES.md section 12; `?shapes=1`): off, a run refuses to load a map
@@ -47,9 +48,10 @@ export const defaultRules = {
   // The 3D overhaul's physics flag (docs/OVERHAUL_3D.md "Migration rules", task I1a): 'rapier' answers the world half of
   // the spatial aim, line of sight, the spatial player shots (traj 1) and beams with src/physics (Rapier, built from the
   // tile adapter's WorldModel; sim/physseam.ts); 'tiles' keeps the tile column model. Enemy shots and the planar player
-  // shots (ROADMAP F65) stay on the tile World either way until I1c. Default off until X1a.
+  // shots (ROADMAP F65) stay on the tile World either way until I1c. On by default since X1b-1 (D52); X1b-3 deletes the
+  // flag and its tile path.
   physics: {
-    engine: 'tiles' as 'tiles' | 'rapier',
+    engine: 'rapier' as 'tiles' | 'rapier',
     // I1b: the partner's body on the flag moves through Rapier's character controller (src/physics/controller.ts; docs/
     // LOCOMOTION.md "Resolvers"). Its capsule is the body's footprint (rules.size `body`) and height, shrunk by `offset`,
     // with `headMargin` off its top (S1 O5; sim/world.ts HEAD_EPS). Rapier's autostep is off: rises up to
@@ -96,14 +98,14 @@ export const defaultRules = {
   // The 3D overhaul's navigation flag (docs/OVERHAUL_3D.md "Navigation (I3)"): 'navmesh' answers navDir, navReached and
   // navDist from src/nav (Recast/Detour, one tiled navmesh per width group, built from the tile adapter's WorldModel;
   // sim/navseam.ts); 'flow' keeps the tile World's flow and wide fields. Independent of physics.engine. Enemies still
-  // move on the tile World (I1c); only their steering changes. Default off until X1a.
+  // move on the tile World (I1c); only their steering changes. On by default since X1b-1 (D52); X1b-3 deletes the flag.
   // Every Recast number is an integer cell count, written here and never computed (docs/spikes/S1-physics.md §8, O9:
   // floor(0.6 / 0.05) is 11 in float). The vertical counts follow the physical sizes they stand for (the sim's 0.6 m
   // step and the bodies' heights are the authority; tests/nav.test.ts derives them again); the I3 review moved the cell
   // height from O9's 0.05 m to 0.02 m (ROADMAP F79) and every vertical count with it. Recast stores a compact span's
   // clearance in 8 bits, so no vertical count may pass 255 cells (5.1 m at 0.02; 0.01 m would put Extra Large at 278).
   nav: {
-    engine: 'flow' as 'flow' | 'navmesh',
+    engine: 'navmesh' as 'flow' | 'navmesh',
     /** [B] cell size (m, S1 §8) and cell height (m: 0.02, the I3 review, ROADMAP F79; O9 had 0.05) */
     cs: 0.1, ch: 0.02,
     /** [B] cells: 30 × 0.02 = 0.6 m, rules.player.stepHeight: the agent's step (Detour's climb) */
@@ -254,14 +256,15 @@ export const defaultRules = {
     } as Record<'mouse' | 'stick' | 'touch', { shotDeg: number; meleeDeg: number; lead: boolean; los: boolean }>,
      /** [C] CL (docs/WORLDGEN3D.md Q15c, CL-Q10 to CL-Q13): true = a spatial shot or beam launches from the partner's
      *  anatomical eye (src/rules/anatomy.ts, after its pull-backs) and its own sweep from there is the line-of-sight
-     *  check; the crosshair trace starts at the eye's plane. False (the default until X1a) = the muzzle, as before */
-    viewSight: false,
+     *  check; the crosshair trace starts at the eye's plane. On in the shipped game since X1a (F51), the default since X1b-1.
+     *  False = the muzzle, as before */
+    viewSight: true,
     /** [C] D51 (owner, 2026-12-07; task AC): true = the player's aimed attacks (every cast that resolveSpatial resolves: the
      *  bolt and orb shots, their spread fans, the spatial beams) fly along the crosshair's line, from where it passes the
      *  eye's plane, so they meet what the crosshair meets (src/sim/aim.ts, "The crosshair's line"). It wins over
-     *  viewSight for the player's shots; the eye path stays for the hero bots (CL-Q12, Stage 7A). False (the default until
-     *  X1b; SHIPPED_RULES sets it) = viewSight's eye or the muzzle, as before */
-    crosshairLine: false,
+     *  viewSight for the player's shots; the eye path stays for the hero bots (CL-Q12, Stage 7A). On in the shipped game
+     *  since AC, the default since X1b-1. False = viewSight's eye or the muzzle, as before */
+    crosshairLine: true,
     /** [C] m: D51, under crosshairLine: when a solid stands on the crosshair's line between the lens and the eye's plane,
      *  the shot starts this far short of it, on the line, so its first sweep meets it */
     lineBack: 0.05,
