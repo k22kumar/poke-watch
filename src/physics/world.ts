@@ -42,6 +42,7 @@ import { isAdapterModel } from '../world/adapter';
 import { exactMesh, meshHeight, type ExactMesh } from './exactmesh';
 import { dcos, dsin } from '../core/detmath';
 import type { Collider } from '../world/model';
+import { LENS_PASSES } from '../rules/lenspasses';
 
 /** a box's twelve triangles over corner q (bit 0 x, bit 1 y, bit 2 z), wound outward (src/world/shapes/parts.ts BOX_TRIS) */
 const BOX_TRIS = Uint32Array.from([0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3, 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6]);
@@ -141,9 +142,14 @@ interface Meta {
   lo: Float64Array; hi: Float64Array;
   /** liquids: the surface level and the liquid id */
   level: Float64Array; liquid: Uint8Array;
+  /** 1 = a collider whose material role the 3D rig's lens passes (a prop: rules/lenspasses.ts), which the scene dissolves
+   *  between the lens and the Pokémon (render/rigworld.ts); the model's colliders only (task AC) */
+  lens: Uint8Array;
 }
 
 const UNIT_ROT = { x: 0, y: 0, z: 0, w: 1 };
+/** the material roles the 3D rig's lens passes (Meta.lens) */
+const LENS_PASS = new Set(LENS_PASSES);
 
 export class PhysicsWorld {
   /** the Rapier world (src/physics only) */
@@ -251,6 +257,7 @@ export class PhysicsWorld {
     const meta: Meta = {
       kind: Uint8Array.from(kinds), sensor: Uint8Array.from(sensors), lo: Float64Array.from(lo), hi: Float64Array.from(hi),
       level: Float64Array.from(level), liquid: Uint8Array.from(liquid),
+      lens: Uint8Array.from(kinds, (_, i) => (i < model.colliders.length && LENS_PASS.has(model.colliders[i].role) ? 1 : 0)),
     };
     const out = new PhysicsWorld(R, W, meta, byHandle, model.meta.source);
     if (generated) {
@@ -556,6 +563,8 @@ export class PhysicsWorld {
 
   /** the kind of collider `id` (SK bit) */
   kindOf(id: number): number { return id >= 0 && id < this.colliders ? this.meta.kind[id] : 0; }
+  /** is collider `id` a prop the 3D rig's lens passes (and the scene dissolves between the lens and the Pokémon)? */
+  lensPasses(id: number): boolean { return id >= 0 && id < this.colliders && this.meta.lens[id] === 1; }
 
   /** The Rapier world's state as bytes (S1 O8, R12): restore() makes an identical world. */
   snapshot(): Uint8Array {
@@ -567,7 +576,7 @@ export class PhysicsWorld {
     const R = rapier();
     const W = R.World.restoreSnapshot(bytes);
     const M = from.meta;
-    const meta: Meta = { kind: M.kind.slice(), sensor: M.sensor.slice(), lo: M.lo.slice(), hi: M.hi.slice(), level: M.level.slice(), liquid: M.liquid.slice() };
+    const meta: Meta = { kind: M.kind.slice(), sensor: M.sensor.slice(), lo: M.lo.slice(), hi: M.hi.slice(), level: M.level.slice(), liquid: M.liquid.slice(), lens: M.lens.slice() };
     const out = new PhysicsWorld(R, W, meta, new Map(from.byHandle), from.source);
     out.exact = from.exact; out.tops = from.tops; out.partsOver = from.partsOver;
     // the capsule colliders are in the snapshot: the restored controller reuses them by handle

@@ -43,6 +43,7 @@ import { FEEDBACK_TONES, SIGNAL_KINDS, SIGNAL_LOOK, SIGNALS, type Pattern, type 
 import { teamPalettes } from '../rules/teamcolours';
 import { rigWorldFor, type RigWorld } from './rigworld';
 import { anatomyOf } from '../rules/anatomy';
+import { ShotDraw, lineHeading, mouthPoint } from './shotdraw';
 import type { WorldModel } from '../world/model';
 import { cardOf, classOutline, fadeFor, outlineOf, subjectBox, type CardBounds, type Outline, type SubjectBox } from './framing';
 import { SPRITE_SAMPLE_GLSL } from './spritesample';
@@ -187,6 +188,9 @@ export class Renderer {
   private parts = new Particles();
   private dying: Dying[] = [];
   private rib: Ribbon[] = [];
+  /** D51 (task AC): the player's line attacks drawn from the mouth onto the sim's path (render/shotdraw.ts) */
+  private readonly shotDraw = new ShotDraw();
+  private readonly drawAt: [number, number, number] = [0, 0, 0];
   private rings: Ring[] = [];
   nums: Num[] = [];
   // camera: fixed DS-style three-quarter view; yaw stays at PI (looking north, -z)
@@ -542,6 +546,7 @@ export class Renderer {
         }
         case 'windup': this.playerAttack(e.archetype, e.dur); break;
         case 'cast': {
+          this.shotDraw.cast(ctx, e);
           this.castFx(ctx, e); if (this.pAnim.until < this.time || this.pAnim.state === 'hurt') this.playerAttack(e.archetype, 0);
           // Phase 3: device aim assistance bent this cast (stick / touch): a brief ring under the enemy it bent to
           const a = e.assist, E = ctx.enemies;
@@ -552,8 +557,20 @@ export class Renderer {
           // Phase 2C: a spatial beam is drawn exactly where the sim traced it (muzzle to where its core stopped); a planar
           // one at the partner's chest
           const y1 = e.y1 ?? P.y + 0.8, y2 = e.y2 ?? y1;
-          this.rib.push({ ax: e.x1, ay: y1, az: e.z1, bx: e.x2, by: y2, bz: e.z2, w: e.width * 1.2, c: ELC[e.element], life: e.life + 0.1, max: e.life + 0.1 });
-          const bfx = ELEMENT_FX[e.element] ?? ELEMENT_FX.plain; for (let k = 0; k < 12; k++) { const t = Math.random(); this.px.spawn(bfx[1 + (k % 2)], e.x1 + (e.x2 - e.x1) * t, y1 + (y2 - y1) * t, e.z1 + (e.z2 - e.z1) * t, rnd(-1, 1), rnd(0, 2), rnd(-1, 1), rnd(0.3, 0.5), 1, 0, rnd(-6, 6)); }
+          const bfx = ELEMENT_FX[e.element] ?? ELEMENT_FX.plain;
+          if (e.y1 !== undefined && ctx.rules.aim.crosshairLine) {
+            // D51 (task AC): the beam runs along the crosshair's line; it is drawn from the mouth, easing onto that line
+            // (render/shotdraw.ts), a ribbon per piece
+            const pts = this.shotDraw.beam(ctx, e);
+            for (let k = 0; k + 1 < pts.length; k++) {
+              const a = pts[k], b = pts[k + 1];
+              this.rib.push({ ax: a[0], ay: a[1], az: a[2], bx: b[0], by: b[1], bz: b[2], w: e.width * 1.2, c: ELC[e.element], life: e.life + 0.1, max: e.life + 0.1 });
+              for (let q = 0; q < Math.max(1, Math.round(12 / (pts.length - 1))); q++) { const t = Math.random(); this.px.spawn(bfx[1 + (q % 2)], a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, rnd(-1, 1), rnd(0, 2), rnd(-1, 1), rnd(0.3, 0.5), 1, 0, rnd(-6, 6)); }
+            }
+          } else {
+            this.rib.push({ ax: e.x1, ay: y1, az: e.z1, bx: e.x2, by: y2, bz: e.z2, w: e.width * 1.2, c: ELC[e.element], life: e.life + 0.1, max: e.life + 0.1 });
+            for (let k = 0; k < 12; k++) { const t = Math.random(); this.px.spawn(bfx[1 + (k % 2)], e.x1 + (e.x2 - e.x1) * t, y1 + (y2 - y1) * t, e.z1 + (e.z2 - e.z1) * t, rnd(-1, 1), rnd(0, 2), rnd(-1, 1), rnd(0.3, 0.5), 1, 0, rnd(-6, 6)); }
+          }
           // it met cover: a puff where the core stopped
           if (e.why === 'world') { this.px.spawn('impact', e.x2, y2, e.z2, 0, 0, 0, 0.12, 1, 0, 0); for (let k = 0; k < 4; k++) this.px.spawn(bfx[1], e.x2, y2, e.z2, rnd(-2, 2), rnd(0, 2), rnd(-2, 2), 0.25, 1, 10, rnd(-6, 6)); }
           break;
@@ -686,8 +703,13 @@ export class Renderer {
     const c = ELC[e.element];
     const P = ctx.player;
     const y = P.y + 0.7;
-    // Phase 2B: a spatial cast leaves from its real muzzle: a small flash there
-    if (e.o) { const sfx = ELEMENT_FX[e.element] ?? ELEMENT_FX.plain; this.px.spawn('impact', e.o.o[0], e.o.o[1], e.o.o[2], 0, 0, 0, 0.08, 1, 0, 0); for (let k = 0; k < 3; k++) this.px.spawn(sfx[1], e.o.o[0], e.o.o[1], e.o.o[2], rnd(-1, 1), rnd(-0.5, 1), rnd(-1, 1), 0.18, 1, 0, rnd(-6, 6)); }
+    // Phase 2B: a spatial cast leaves from its real muzzle: a small flash there. D51 (task AC): a cast along the crosshair's
+    // line is drawn from the mouth (render/shotdraw.ts), so its flash is there
+    if (e.o) {
+      const sfx = ELEMENT_FX[e.element] ?? ELEMENT_FX.plain;
+      const o = e.o.line ? mouthPoint(ctx, ...lineHeading(e.o.o, e.o.t, ctx.player.facing)) : e.o.o;
+      this.px.spawn('impact', o[0], o[1], o[2], 0, 0, 0, 0.08, 1, 0, 0); for (let k = 0; k < 3; k++) this.px.spawn(sfx[1], o[0], o[1], o[2], rnd(-1, 1), rnd(-0.5, 1), rnd(-1, 1), 0.18, 1, 0, rnd(-6, 6));
+    }
     switch (e.archetype) {
       case 'strike': {
         const ty = this.ground(ctx, e.tx, e.tz) + 0.6;
@@ -718,6 +740,7 @@ export class Renderer {
   render(ctx: SimContext, alpha: number, dt: number, simDt: number) {
     const gl = this.gl;
     this.time += dt;
+    this.shotDraw.frame(ctx);
     this.useSizeRules(ctx.rules.size);
     const P = ctx.player;
     const C = ctx.rules.camera;
@@ -1395,8 +1418,9 @@ export class Renderer {
       const dirRot = Math.atan2(-sy, sx);
       const spinKinds = fx[0] === 'leaf' || fx[0] === 'star' || fx[0] === 'shard' || fx[0] === 'metal';
       const rot = spinKinds ? this.time * 14 + i : fx[0] === 'fireball' || fx[0] === 'wind' ? dirRot + Math.PI : 0;
-      this.px.sprite(fx[0], Pr.x[i], Pr.y[i], Pr.z[i], big ? 2 : 1, rot, 1, hostile ? 0.25 + 0.25 * Math.sin(this.time * 20) : 0);
-      if (Math.random() < 0.25) this.px.spawn(fx[2], Pr.x[i], Pr.y[i], Pr.z[i], rnd(-0.5, 0.5), rnd(-0.2, 0.5), rnd(-0.5, 0.5), 0.25, 1, 0, rnd(-4, 4));
+      const at = this.shotDraw.at(ctx, i, this.drawAt);
+      this.px.sprite(fx[0], at[0], at[1], at[2], big ? 2 : 1, rot, 1, hostile ? 0.25 + 0.25 * Math.sin(this.time * 20) : 0);
+      if (Math.random() < 0.25) this.px.spawn(fx[2], at[0], at[1], at[2], rnd(-0.5, 0.5), rnd(-0.2, 0.5), rnd(-0.5, 0.5), 0.25, 1, 0, rnd(-4, 4));
     }
   }
 
@@ -1412,7 +1436,8 @@ export class Renderer {
       const size = hostile ? 0.75 : Math.max(0.35, Pr.radius[i] * 1.3) * (Pr.kind[i] === PK.lob ? 1.6 : 1);
       const col = hostile ? [Math.min(1, c[0] * 0.6 + 0.6), c[1] * 0.4, c[2] * 0.6 + 0.2] : c;
       // soft halo behind the pixel sprite (kept faint so the sprite stays crisp)
-      G.data.set([Pr.x[i], Pr.y[i], Pr.z[i], size * 1.8, col[0], col[1], col[2], hostile ? 0.45 : 0.22], o);
+      const at = this.shotDraw.at(ctx, i, this.drawAt);
+      G.data.set([at[0], at[1], at[2], size * 1.8, col[0], col[1], col[2], hostile ? 0.45 : 0.22], o);
     }
     const Pa = this.parts;
     for (let i = 0; i < Pa.n; i++) {

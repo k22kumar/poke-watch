@@ -20,11 +20,29 @@
 // Every trace here and in the shots and beams uses one cover policy (combatFlags): foliage is open unless
 // rules.aim.foliageCover, and wall props end at their measured tops (R1b; sim/spatial.ts header).
 //
-// CL, behind rules.aim.viewSight (docs/WORLDGEN3D.md Q15c, CL-Q3, CL-Q10, CL-Q11, CL-Q13; off until X1a): the shot
+// CL, behind rules.aim.viewSight (docs/WORLDGEN3D.md Q15c, CL-Q3, CL-Q10, CL-Q11, CL-Q13; superseded for the player's
+// shots by D51, below; kept for the hero bots at Stage 7A, CL-Q12): the shot
 // launches from the partner's anatomical eye (src/rules/anatomy.ts; eyePoint below) instead of the muzzle, and the
 // camera trace starts where the ray passes the eye's plane. Step 4's sweep from the eye, which never skips the world,
 // is then the line-of-sight check and the HUD's `blocked`: "what you see is what you can hit". eyeSees is the
 // information gate's query (CL-Q7), for the renderer; nothing in the tick calls it.
+//
+// The crosshair's line, behind rules.aim.crosshairLine (D51, owner 2026-12-07: "if I can see the target i should be able
+// to shoot from player perspective"; task AC; SHIPPED_RULES sets it, and it wins over viewSight): the player's aimed
+// attacks land where the camera sees. The shot starts on the crosshair's line where it passes the eye's plane S (the
+// camera trace's start under viewSight) and flies along the line, so the launch direction is the ray's and it meets the
+// world where the crosshair does (rules.aim.worldRadius and beamWorldRadius are 0). The frame shows what the line meets
+// from the lens on, so two rules close the trace's skip (CL-Q13, I1a D6, ROADMAP F59) for shots (decided by AC, D10):
+//   - between the lens (the ray's origin) and S, a world solid on the line stops the shot unless it is a prop the camera
+//     dissolves there (physics' lensPasses, the rig's own rule: render/rigworld.ts). The crosshair then rests on that
+//     solid: it is T, and the shot starts just short of it (rules.aim.lineBack) and meets it. On the tile World (frozen,
+//     D8) no prop is passed;
+//   - from S on, the shot's own sweep never skips, so a solid that contains S (a prop the camera dissolved included) stops
+//     the shot at S, and the HUD shows it blocked.
+// What stops it after that is what the crosshair rests on (T) or, before T, another body the shot's volume meets:
+// `blocked`, the HUD's red crosshair, from the same sweep as the shot. Step 2's muzzle and step 3's convergence play no
+// part. The hero bots keep the eye path (CL-Q12, ROADMAP F275). Where the attack is drawn from is presentation
+// (render/shotdraw.ts: from the anatomy table's mouth onto the line).
 //
 // Nothing here bends the aim toward an enemy (no magnetism) or leads a moving one: the shot goes where the crosshair is.
 // The bot and the fixed views send no ray and stay on moves.ts's planar path (magnetism, lead), as every checksum set
@@ -109,6 +127,28 @@ export function launchHeading(ctx: SimContext, ux: number, uz: number): void {
 /** CL-Q3: the world kinds that stop the eye's vertical pull-back (a solid over the body) */
 const OVER = SK.wall | SK.deck | SK.terrain;
 const UPHIT = new RayHit();
+/** the crosshair's line between the lens and the eye's plane (D51): the first world solid there the camera does not dissolve */
+const LENSHIT = new RayHit();
+/** how many dissolved props the lens-side check passes before it takes the next one as solid */
+const LENS_PROPS = 8;
+/** the shot's world kinds (MASK.shot's world part, the map edge left out: the lens never stands past it) */
+const LINE_WORLD = SK_WORLD & ~SK.bounds;
+
+/** D51: the first world solid on the crosshair ray (unit dx, dy, dz) between its origin and `len`, passing the props the
+ *  3D rig's lens passes (and the scene dissolves) on Rapier. Writes LENSHIT; false when the way is clear */
+function lensSideSolid(ctx: SimContext, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, len: number, cf: number): boolean {
+  const W = worldOf(ctx), phys = ctx.physics?.physics ?? null;
+  let t0 = 0, flags = cf;
+  for (let k = 0; k <= LENS_PROPS; k++) {
+    if (!W.raycast(ox + dx * t0, oy + dy * t0, oz + dz * t0, dx, dy, dz, len - t0, LINE_WORLD, LENSHIT, 0, 0, flags)) return false;
+    LENSHIT.t += t0;
+    if (!phys || k === LENS_PROPS || !phys.lensPasses(LENSHIT.id)) return true;
+    // a prop the camera dissolves: go on from just inside it, skipping what contains that point
+    t0 = LENSHIT.t + 1e-3; flags = cf | QF.skipInitialWorld;
+    if (t0 >= len) return false;
+  }
+  return true;
+}
 /** how far above the feet the vertical pull-back's ray starts (m): off the floor the feet rest on */
 const UP_LIFT = 0.01;
 
@@ -195,6 +235,7 @@ export function resolveSpatial(ctx: SimContext, s: MoveSpec, out: AimState): boo
   let cx = P.x, cy = P.y + up, cz = P.z;
   let mx = cx + hx * fwd, my = cy, mz = cz + hz * fwd;
   const cf = combatFlags(ctx);
+  if (R.crosshairLine) return resolveLine(ctx, s, out, dx, dy, dz, hx, hz, cf);
   if (R.viewSight) {
     // CL-Q10, CL-Q13: the eye is the launch point and the trace starts at its plane
     const e = eyePoint(ctx, hx, hz);
@@ -241,9 +282,64 @@ export function resolveSpatial(ctx: SimContext, s: MoveSpec, out: AimState): boo
   }
 
   out.on = true;
-  out.ox = mx; out.oy = my; out.oz = mz; out.eye = R.viewSight;
+  out.ox = mx; out.oy = my; out.oz = mz; out.eye = R.viewSight; out.line = false;
   out.tx = tx; out.ty = ty; out.tz = tz; out.hitKind = kind; out.hitId = id;
   out.ux = ux; out.uy = uy; out.uz = uz;
+  out.blocked = blocked; out.blockKind = bk; out.bx = bx; out.by = by; out.bz = bz;
+  out.reach = reach; out.dist = dist;
+  return true;
+}
+
+/** D51, rules.aim.crosshairLine (the header's "The crosshair's line"): resolveSpatial for an attack that flies along the
+ *  crosshair's line (unit dx, dy, dz); (hx, hz) is the eye's heading (aimHeading) */
+function resolveLine(ctx: SimContext, s: MoveSpec, out: AimState, dx: number, dy: number, dz: number, hx: number, hz: number, cf: number): boolean {
+  const ray = ctx.input.aim!, R = ctx.rules.aim;
+  // S: where the line passes the eye's plane (the plane through the eye, square to the line)
+  const e = eyePoint(ctx, hx, hz);
+  let t0 = (e.x - ray.ox) * dx + (e.y - ray.oy) * dy + (e.z - ray.oz) * dz;
+  if (!(t0 > 0)) t0 = 0;
+  let sx = ray.ox + dx * t0, sy = ray.oy + dy * t0, sz = ray.oz + dz * t0;
+  let tx: number, ty: number, tz: number, kind = 0, id = -1;
+  if (t0 > 0 && lensSideSolid(ctx, ray.ox, ray.oy, ray.oz, dx, dy, dz, t0, cf)) {
+    // a solid the frame shows on the line before the eye's plane: the crosshair is on it, and the shot meets it
+    tx = LENSHIT.x; ty = LENSHIT.y; tz = LENSHIT.z; kind = LENSHIT.kind; id = LENSHIT.id;
+    const back = LENSHIT.t < R.lineBack ? LENSHIT.t : R.lineBack;
+    sx = tx - dx * back; sy = ty - dy * back; sz = tz - dz * back;
+  } else {
+    // 1. the camera trace from S (as under viewSight, with the skip: it moves only T; the shot's sweep below has none)
+    CAMQ.flags = QF.skipInitialWorld | cf;
+    sweep(ctx, sx, sy, sz, dx, dy, dz, R.sightRange, CAMQ, CAM);
+    tx = sx + dx * R.sightRange; ty = sy + dy * R.sightRange; tz = sz + dz * R.sightRange;
+    for (let k = 0; k < CAM.n; k++) {
+      const kk = CAM.kind[k];
+      if (!(kk & SK_WORLD) && held(ctx, kk, CAM.id[k])) continue;
+      tx = CAM.x[k]; ty = CAM.y[k]; tz = CAM.z[k]; kind = kk; id = CAM.id[k];
+      break;
+    }
+  }
+  const ux = tx - sx, uy = ty - sy, uz = tz - sz, dist = Math.sqrt(ux * ux + uy * uy + uz * uz);
+
+  // the shot's own sweep along the line, from S to T, with the move's pierce and no skip: what stops it before T
+  const beam = s.archetype === 'beam', reach = beam ? beamLength(ctx, s) : shotReach(ctx, s);
+  MUZQ.actorR = s.radius; MUZQ.actorH = s.radius; MUZQ.worldR = beam ? R.beamWorldRadius : R.worldRadius; MUZQ.flags = cf;
+  sweep(ctx, sx, sy, sz, dx, dy, dz, dist, MUZQ, MUZ);
+  let blocked = false, bk = 0, bx = 0, by = 0, bz = 0, pierce = s.pierce < 0 ? Infinity : s.pierce;
+  for (let k = 0; k < MUZ.n; k++) {
+    const kk = MUZ.kind[k], ki = MUZ.id[k];
+    if (kk & SK_WORLD) {
+      if (MUZ.t[k] < dist - 1e-3 && !(kk === kind && ki === id && MUZ.t[k] > dist - 0.05)) { blocked = true; bk = kk; bx = MUZ.x[k]; by = MUZ.y[k]; bz = MUZ.z[k]; }
+      break;
+    }
+    if (held(ctx, kk, ki)) continue;
+    if (kk === kind && ki === id) break;
+    if (!(pierce > 0)) { blocked = true; bk = kk; bx = MUZ.x[k]; by = MUZ.y[k]; bz = MUZ.z[k]; break; }
+    pierce--;
+  }
+
+  out.on = true;
+  out.ox = sx; out.oy = sy; out.oz = sz; out.eye = false; out.line = true;
+  out.tx = tx; out.ty = ty; out.tz = tz; out.hitKind = kind; out.hitId = id;
+  out.ux = dx; out.uy = dy; out.uz = dz;
   out.blocked = blocked; out.blockKind = bk; out.bx = bx; out.by = by; out.bz = bz;
   out.reach = reach; out.dist = dist;
   return true;

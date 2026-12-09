@@ -10,13 +10,14 @@
 import { deepMerge, type DeepPartial } from '../core/util';
 import { defaultRules, type Rules } from './defaults';
 
-/** the shipped game's rule overrides over the defaults: Rapier, the navmesh, the generated 3D range, and shots launched
- *  and checked from the eye (CL; F51). The shape switch stays off (D32) */
+/** the shipped game's rule overrides over the defaults: Rapier, the navmesh, the generated 3D range, and the player's
+ *  aimed attacks along the crosshair's line (D51, task AC; the eye rule, CL and F51, stays on for what the line does not
+ *  decide: the replay aimbot's lens and pick). The shape switch stays off (D32) */
 export const SHIPPED_RULES = {
   physics: { engine: 'rapier' },
   nav: { engine: 'navmesh' },
   world: { source: 'mesh', map: 'range' },
-  aim: { viewSight: true },
+  aim: { viewSight: true, crosshairLine: true },
 } as const satisfies DeepPartial<Rules>;
 
 /** the defaults with SHIPPED_RULES over them: the shipped game's whole rule set (the roster's grading reads it) */

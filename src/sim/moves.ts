@@ -17,7 +17,7 @@ import { currentCastSlot, forceOnShots, setCastSlot } from './capabilities';
 import { forceOnPropsIn } from './props';
 import { shotWeight } from '../rules/capabilities';
 import { agentOf, applyAgent } from './cells';
-import { BTN, freshAimState, type MoveSlot, type MoveSpec, type SimContext } from './types';
+import { BTN, freshAimState, type MoveSlot, type MoveSpec, type SimContext, type SimEvent } from './types';
 import { HEAD, assistSees, beamLength, combatFlags, launchHeading, resolveSpatial, shotReach, spatialFor } from './aim';
 import { Contacts, MASK, QF, RayHit, SK, SK_WORLD, spatialQuery, sweep } from './spatial';
 import { AG } from '../rules/reactions';
@@ -827,8 +827,19 @@ function beam3D(ctx: SimContext, s: MoveSpec): boolean {
   p.facing = datan2(hx, hz);
   ctx.events.push({ t: 'beam', x1: mx, z1: mz, x2: ex, z2: ez, y1: my, y2: ey, width: s.radius, element: s.element, life: s.duration, why, kind: endKind, hits });
   ctx.events.push({ t: 'cast', archetype: s.archetype, element: s.element, x: p.x, z: p.z, tx: ex, tz: ez, key: s.key,
-    o: { o: [mx, my, mz], t: [A3.tx, A3.ty, A3.tz], kind: A3.hitKind, blocked: A3.blocked } });
+    o: castOrigin(false) });
   return true;
+}
+
+/** the cast event's spatial record (`o`) for the aim being cast (A3): its launch point, aim point, what the crosshair is
+ *  on, blocked, and which rule launched it (`eye`: CL-Q10, written for shots only, as before AC; `line`: D51, the
+ *  crosshair's line, shots and beams). The renderer draws the attack from it (render/shotdraw.ts); the replay coverage
+ *  counts the rule */
+function castOrigin(eye = true): NonNullable<Extract<SimEvent, { t: 'cast' }>['o']> {
+  const o: NonNullable<Extract<SimEvent, { t: 'cast' }>['o']> = { o: [A3.ox, A3.oy, A3.oz], t: [A3.tx, A3.ty, A3.tz], kind: A3.hitKind, blocked: A3.blocked };
+  if (eye && A3.eye) o.eye = true;
+  if (A3.line) o.line = true;
+  return o;
 }
 
 function straight(ctx: SimContext, s: MoveSpec, slot: number, spread: number): boolean {
@@ -849,7 +860,7 @@ function straight(ctx: SimContext, s: MoveSpec, slot: number, spread: number): b
     }
     p.facing = datan2(AIM.ux, AIM.uz);
     ctx.events.push({ t: 'cast', archetype: s.archetype, element: s.element, x: p.x, z: p.z, tx: A3.tx, tz: A3.tz, key: s.key,
-      o: A3.eye ? { o: [A3.ox, A3.oy, A3.oz], t: [A3.tx, A3.ty, A3.tz], kind: A3.hitKind, blocked: A3.blocked, eye: true } : { o: [A3.ox, A3.oy, A3.oz], t: [A3.tx, A3.ty, A3.tz], kind: A3.hitKind, blocked: A3.blocked } });
+      o: castOrigin() });
     return true;
   }
   let base: number;

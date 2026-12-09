@@ -193,7 +193,12 @@ composition, not from its code.
   §13, §14). This is the standard camera-ray targeting with physical attack origins: the camera picks the point, the body
   is where the attack starts, and an obstruction the camera does not see is reported, not hidden. Under
   `rules.aim.viewSight` (CL, off until X1a) the attack starts at the anatomical eye instead (`src/rules/anatomy.ts`,
-  `sim/aim.ts eyePoint`), the trace from the eye's plane, so what the eye sees is what the shot can reach. Every other move still
+  `sim/aim.ts eyePoint`), the trace from the eye's plane, so what the eye sees is what the shot can reach. Under
+  `rules.aim.crosshairLine` (D51, task AC; on in the shipped game, and it wins over `viewSight` for the player) the
+  attack's origin is the crosshair's line itself: the shot starts where the line passes the eye's plane and flies along
+  it, so what the camera sees under the crosshair is what the shot hits (`sim/aim.ts`, "The crosshair's line"). The
+  body's mouth (the anatomy table's `mouth`) is then only where the attack is drawn from (docs/RENDER3D.md "The drawn
+  shot"); which origin is the gameplay one for other attacks stays ROADMAP F88. Every other move still
   reads `aimX/aimZ`: the crosshair ray against the terrain, 4–26 m from the Pokémon, nudged by the shoulder offset so they
   converge on the crosshair (`chaseAim`: the sideways part is eased in over the first 16 m, so with the wider shoulder
   the planar ring sits further inside the crosshair's ground point at close range than it did). R2 keeps the aim maths

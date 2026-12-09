@@ -63,7 +63,7 @@ export const COUNTERS = [
   'jumps', 'dashes', 'guards', 'parries', 'hits', 'kills', 'hurt', 'castPrimary', 'castQ', 'castE',
   'hitDummy', 'hitPatrol', 'hitStrafe', 'pitchUp', 'pitchDown', 'breakthroughs', 'respawns', 'tags', 'tagActions',
   'holds', 'throws', 'underDeck', 'deckEdge', 'swimTicks', 'hazardEnter', 'hazardExit', 'floods', 'cells', 'tileBurn', 'coats', 'holdTicks', 'raiders',
-  'eyeCasts', 'contacts',
+  'eyeCasts', 'contacts', 'lineCasts',
 ] as const;
 export type Counter = typeof COUNTERS[number];
 
@@ -352,18 +352,20 @@ for (const id of ['range-charmander', 'gorge-hold']) {
 // so it never reads the tile map (W.map, W.half, W.hab) and asks the navmesh nothing; a station's name survives G1d's
 // layout, when these are re-recorded (D31 item 7). Each keeps its tile twin's needs, apart from the grass's burning on
 // range-charmander-mesh (`cells`, `tileBurn`: the 3D range's tall grass is inert until I4, D15), each meets a Pokémon
-// (`contacts`), and each whose kit fires spatial shots shoots from the eye (`eyeCasts`). The swap track swims in the pond (`swimTicks`; the pond's swimming
+// (`contacts`), and each whose kit fires spatial shots shoots along the crosshair's line (`lineCasts`: D51, task AC; X1a
+// required `eyeCasts` here, which counted the eye launch that D51 replaced for the player). The swap track swims in the pond (`swimTicks`; the pond's swimming
 // ships, D15): none of the four heroes swims, so its loadout takes Totodile where its twin has Tauros.
 const MESH = { mode: RANGE, worldgen: {}, targets: MESH_TARGETS.range, rules: SHIPPED_RULES as DeepPartial<Rules> };
 /** every track meets a Pokémon; the tracks whose kit fires spatial shots (Charmander, Mewtwo, the swap squad's
- *  Charmander) also launch one from the eye. Caterpie's and Tauros' kits are melee and launch none */
+ *  Charmander) also fire one along the crosshair's line (D51; AC replaced X1a's `eyeCasts` here). Caterpie's and
+ *  Tauros' kits are melee and fire none */
 const MESH_NEEDS = { contacts: 1 };
-const EYE = { eyeCasts: 1 };
+const LINE = { lineCasts: 1 };
 SCENARIOS.push(
   {
     ...MESH, id: 'range-charmander-mesh', species: 'charmander', seconds: 60,
     covers: 'the 3D range: movement, buffered and coyote jumps (the terrace stairs and its edge), dash, a timed guard against the strafer (a parry), ±89° pitch, primary / Q / E, every target kind, walking into a dummy',
-    needs: { jumps: 3, dashes: 1, guards: 1, parries: 1, pitchUp: 60, pitchDown: 60, castPrimary: 1, castQ: 1, castE: 1, hitDummy: 1, hitPatrol: 1, hitStrafe: 1, ...MESH_NEEDS, ...EYE },
+    needs: { jumps: 3, dashes: 1, guards: 1, parries: 1, pitchUp: 60, pitchDown: 60, castPrimary: 1, castQ: 1, castE: 1, hitDummy: 1, hitPatrol: 1, hitStrafe: 1, ...MESH_NEEDS, ...LINE },
     input: (ctx, t) => {
       const T = ctx.targets!, E = ctx.enemies, g = T.slot[3];
       if (t < 4 * S) return mix(walk(ctx, 'north', ['firing-field']), fire(t)); // north through the Geodude dummy into the field, firing
@@ -402,13 +404,13 @@ SCENARIOS.push(
   {
     ...MESH, id: 'range-mewtwo-mesh', species: 'mewtwo', seconds: 60,
     covers: 'the 3D range: the special channel, Def / SpD, timed guards against the strafer, a 2 m body, a Psychic hold on the Light throwable and a throw at a dummy',
-    needs: { guards: 1, parries: 1, castPrimary: 1, castE: 1, holds: 1, throws: 1, hits: 1, ...MESH_NEEDS, ...EYE },
+    needs: { guards: 1, parries: 1, castPrimary: 1, castE: 1, holds: 1, throws: 1, hits: 1, ...MESH_NEEDS, ...LINE },
     input: (ctx, t) => {
       if (t < 20 * S) { // hold fire (Mewtwo fells the strafer at once): close to 8 m and Guard each shot as it arrives
         const g = ctx.targets!.slot[3], E = ctx.enemies, near = g >= 0 && (E.x[g] - ctx.player.x) ** 2 + (E.z[g] - ctx.player.z) ** 2 < 64;
         return mix(g >= 0 && !near ? toward(ctx, E.x[g], E.z[g]) : {}, timedGuard(ctx, t));
       }
-      if (t < 50 * S) return holdAndThrow(ctx, t, 3);
+      if (t < 50 * S) return holdAndThrow(ctx, t, 3, true);
       return mix(walk(ctx, 'dummy', ['target-1']), fire(t)); // into the Geodude dummy, firing
     },
   },
@@ -416,7 +418,7 @@ SCENARIOS.push(
     ...MESH, id: 'range-swap-mesh', species: 'charmander', loadout: ['caterpie', 'totodile'], seconds: 60,
     covers: 'the 3D range: the opt-in swap system, a three-member loadout, Tag taps, a Tag Action, grey health; Totodile swimming in the pond (the tile model\'s liquid rule on the 3D range, D15)',
     mode: RANGE_SWAP,
-    needs: { tags: 2, tagActions: 1, swimTicks: 60, ...MESH_NEEDS, ...EYE },
+    needs: { tags: 2, tagActions: 1, swimTicks: 60, ...MESH_NEEDS, ...LINE },
     input: (ctx, t) => {
       if (t < 24 * S) return mix(go(Math.PI + 0.4 * dsin(t / 120)), hold(t % (8 * S), 4 * S, 3, BTN.sig), fire(t));
       // Totodile in (hold Tag, then the fire button of its reserve slot: no fire meanwhile, so the press is an edge),
@@ -469,12 +471,14 @@ function tagIn(ctx: SimContext, species: string): Partial<InputFrame> {
 
 /** walk to the nearest Light throwable until within `reach` m, press the kit's hold move on it and keep the button
  *  down 1.5 s, the aim swinging from the body to the Geodude dummy after 0.5 s, then release (the throw); again 1 s
- *  later. State is the tick the press began, kept per run */
+ *  later. State is the tick the press began, kept per run. `moveSlot` (AC, range-mewtwo-mesh only): take the first hold
+ *  move on a move slot (1 or 2). Without it the first hold move in the kit is taken, and a kit whose primary is one
+ *  (Mewtwo's Confusion) presses nothing, as the tile tracks recorded it */
 const holdAt = new WeakMap<SimContext, { at: number }>();
-function holdAndThrow(ctx: SimContext, t: number, reach: number): Partial<InputFrame> {
+function holdAndThrow(ctx: SimContext, t: number, reach: number, moveSlot = false): Partial<InputFrame> {
   const B = ctx.bodies, P = ctx.player, T = ctx.targets!, E = ctx.enemies;
   const g = T.slot[0], b = nearestBody(ctx, BODY_KINDS.indexOf('cobble'));
-  const slot = P.moves.findIndex((m) => HOLD_MOVES.has(m.key));
+  const slot = P.moves.findIndex((m, i) => (!moveSlot || i > 0) && HOLD_MOVES.has(m.key));
   if (b < 0 || slot < 1) return {};
   const bit = slot === 1 ? BTN.a : BTN.b, st = holdAt.get(ctx) ?? { at: -1 };
   holdAt.set(ctx, st);
@@ -519,7 +523,7 @@ function count(ctx: SimContext, inp: InputFrame, cov: Coverage, held: Float64Arr
       case 'hit': { cov.hits++; const k = kindOf(e.enemy); if (k === 'dummy') cov.hitDummy++; else if (k === 'patrol') cov.hitPatrol++; else if (k === 'strafe') cov.hitStrafe++; break; }
       case 'kill': cov.kills++; break;
       case 'playerHurt': cov.hurt++; break;
-      case 'cast': { const s = keys.indexOf(e.key); if (s === 0) cov.castPrimary++; else if (s === 1) cov.castQ++; else if (s === 2) cov.castE++; if (e.o?.eye) cov.eyeCasts++; break; }
+      case 'cast': { const s = keys.indexOf(e.key); if (s === 0) cov.castPrimary++; else if (s === 1) cov.castQ++; else if (s === 2) cov.castE++; if (e.o?.eye) cov.eyeCasts++; if (e.o?.line) cov.lineCasts++; break; }
       case 'evolveEnd': cov.breakthroughs++; break;
       case 'respawn': cov.respawns++; break;
       case 'tag': cov.tags++; break;
