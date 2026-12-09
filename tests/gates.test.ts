@@ -47,12 +47,14 @@ test('gates: under D8 every navwalk, stuckwatch and perf-sim gate runs both flag
 });
 
 test('gates (D49, task PC-P): the 3D budget holds at the realistic crowd; the 500 run is a benchmark beside it', () => {
-  const real = GATES['perf-sim-3d-50'], bench = GATES['perf-sim-3d'];
+  // X1b-1: on the shipped 3D range (perf-sim-mesh-50, perf-sim-mesh); the tile meadow's pair (perf-sim-3d-50,
+  // perf-sim-3d) left with the tile game
+  const real = GATES['perf-sim-mesh-50'], bench = GATES['perf-sim-mesh'];
   assert.ok(real && !real.benchmark, 'the realistic gate is judged');
   assert.ok(real.run.includes(String(REALISTIC_CROWD)), `the realistic gate runs ${REALISTIC_CROWD} Pokémon`);
   assert.equal(bench.benchmark, true, 'the 500 run is a benchmark');
   assert.ok(bench.run.includes('500'), 'the benchmark runs 500 Pokémon');
-  for (const p of ['movement', 'nav', 'world'] as const) for (const id of ['perf-sim-3d-50', 'perf-sim-3d']) assert.ok(PROFILES[p].includes(id), `${p} runs ${id}`);
+  for (const p of ['movement', 'nav', 'world'] as const) for (const id of ['perf-sim-mesh-50', 'perf-sim-mesh']) assert.ok(PROFILES[p].includes(id), `${p} runs ${id}`);
 });
 
 test('gates (task X1a): the shipped 3D range\'s perf and stuck gates, the shipped page on the staged site, the GPU release gate', () => {
@@ -63,7 +65,9 @@ test('gates (task X1a): the shipped 3D range\'s perf and stuck gates, the shippe
   for (const p of ['movement', 'nav', 'world'] as const) for (const id of ['perf-sim-mesh-50', 'perf-sim-mesh', 'stuckwatch-mesh']) assert.ok(PROFILES[p].includes(id), `${p} runs ${id}`);
   for (const id of ['site-3d', 'boot-3d', 'gpu-release', 'range-3d']) assert.ok(PROFILES.render.includes(id), `render runs ${id}`);
   assert.ok(!GATES['range-3d'].run.includes('--query'), 'range-3d checks the shipped page, no query');
-  assert.ok(GATES['range-three'].run.join(' ').includes('tiles=1') && GATES['three-signal'].run.join(' ').includes('tiles=1'), 'the tile range\'s three.js gates open the tile game');
+  // X1b-1: the page has no tile game; no gate opens it (range-three left, three-signal checks the shipped page)
+  for (const g of Object.values(GATES)) assert.ok(!g.run.join(' ').includes('tiles=1'), `${g.id} opens no tile game`);
+  assert.ok(!GATES['three-signal'].run.includes('--query'), 'three-signal checks the shipped page, no query');
   assert.ok(!GATES['gpu-release'].benchmark, 'the GPU release gate is judged');
 });
 
@@ -104,9 +108,13 @@ test('gates: the judges read what the gates print', () => {
   assert.equal(JUDGES.checksum(0, line('one', '(not recorded)'), g).ok, false);
   assert.equal(JUDGES.checksum(0, '', g).ok, false, 'no scenario ran');
   const hp = (ok: number, total: number) => `\n${ok}/${total} spawn → objective → retreat runs completed (raid party live, trainer invulnerable: pass = raiders reached the point)\n`;
-  assert.equal(JUDGES.habplay(0, hp(12, 12), GATES['habplay-raid']).ok, true);
-  assert.equal(JUDGES.habplay(0, hp(11, 12), GATES['habplay-raid']).ok, false);
-  assert.equal(JUDGES.habplay(0, hp(0, 0), GATES['habplay-raid']).ok, false, '`all --raid` runs no case and exits 0');
+  // X1b-1: the habplay-raid and navwalk-3d gates left with the tile game (habplay is G2b's skip); their judges stay in the
+  // runner, read here through stand-in records
+  const habplay = { ...GATES.checksum, id: 'habplay-raid', judge: 'habplay' as const, note: undefined };
+  const navwalk = { ...GATES['stuckwatch-mesh'], id: 'navwalk', note: ['^known-failure gate: .*$'] };
+  assert.equal(JUDGES.habplay(0, hp(12, 12), habplay).ok, true);
+  assert.equal(JUDGES.habplay(0, hp(11, 12), habplay).ok, false);
+  assert.equal(JUDGES.habplay(0, hp(0, 0), habplay).ok, false, '`all --raid` runs no case and exits 0');
   const nt = (fail: number) => `ℹ tests 10\nℹ suites 0\nℹ pass ${10 - fail}\nℹ fail ${fail}\nℹ cancelled 0\nℹ skipped 0\nℹ todo 1\n`;
   assert.equal(JUDGES.nodeTest(0, nt(0), GATES.test).ok, true);
   assert.equal(JUDGES.nodeTest(0, nt(0), GATES.test).note, '10 tests, 10 pass, 0 fail, 1 todo');
@@ -114,8 +122,8 @@ test('gates: the judges read what the gates print', () => {
   assert.equal(JUDGES.nodeTest(0, 'no counts', GATES.test).ok, false);
   assert.equal(JUDGES.okLines(0, 'ok   a\nok   b\n', GATES['three-signal']).note, '2 of 2 ok');
   assert.equal(JUDGES.okLines(1, 'ok   a\nFAIL b\n', GATES['three-signal']).ok, false);
-  assert.equal(JUDGES.exit(0, 'x\nknown-failure gate: 2 known, 0 new or different: PASS\n', GATES['navwalk-3d']).note, 'known-failure gate: 2 known, 0 new or different: PASS');
-  assert.equal(JUDGES.exit(1, '', GATES['navwalk-3d']).ok, false);
+  assert.equal(JUDGES.exit(0, 'x\nknown-failure gate: 2 known, 0 new or different: PASS\n', navwalk).note, 'known-failure gate: 2 known, 0 new or different: PASS');
+  assert.equal(JUDGES.exit(1, '', navwalk).ok, false);
 });
 
 test('gates: the checksum judge needs one row per scenario recorded in replays.json, so a scenario that stops printing fails (AU)', () => {
