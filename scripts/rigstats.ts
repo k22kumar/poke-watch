@@ -6,7 +6,7 @@
 // the eye (0 is the gate: tests/rig3d.test.ts holds it on two maps, ROADMAP F130; a lens that came all the way in is
 // at the sight origin and is not counted). --gate exits 1 on any clip.
 // CL-Q9's line is the adapter maps' 5.5 % (fading while moving on required routes); its report on the 3D range is X1a's
-// (F100): `npx tsx scripts/rigstats.ts -mesh`, the range's replay tracks on the shipped rules. --species <id> swaps every track's partner (F96: `tynamo`, the lowest eye).
+// (F100): `npx tsx scripts/rigstats.ts`, the range's replay tracks on the shipped rules (every scenario since X1b-1). --species <id> swaps every track's partner (F96: `tynamo`, the lowest eye).
 // --approach <habitat>:<seed> measures, instead of the replay tracks, the walk from the spawn to the Hold's point on
 // that habitat and seed, by its direct and its flanking route (scripts/lib/cambench.ts approachTrack: the real player
 // physics on the tile map, the view turning to the way ahead), for each of --species a,b,c (the camera review's
