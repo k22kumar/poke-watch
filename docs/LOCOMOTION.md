@@ -298,9 +298,10 @@ mode; **the roll (F69):** over every controller move of the step matrices no tic
 travel along the wish or at all, and on every climb each tick from the first roll to standing on the top is grounded,
 goes its whole travel and never sinks; a four-step flight takes the ticks of flat ground, every class, both resolvers;
 **exact unless cut (F70):** a free walk, fall and take-off return the desired 64-bit translation, and a flat-floor jump
-flies the tile arc bit for bit and lands at y === 0 on the tile tick. The tile tests run on the flag with a preload:
-`npx tsx --import ./tests/setup/physics-on.ts --test tests/locomotion.test.ts tests/jumpcontrol.test.ts` (27 of 27; the
-test inputs give each tick its height, ROADMAP F72). The cases about tile geometry, not feel:
+flies the tile arc bit for bit and lands at y === 0 on the tile tick. The tile tests ran on the flag with a preload
+(`tests/setup/physics-on.ts`, 27 of 27; the test inputs give each tick its height, ROADMAP F72); X1b-1 removed the preload
+and its gate: the defaults are the 3D stack, so `npm test` runs these files' runs on it. The cases about tile geometry,
+not feel:
 - `locomotion: the medium is derived from the world` reads the tile model's liquids on a map edited after the physics
   world was built (`mediumAt` asks `liquidContact`, which stays on the tile World on both resolvers): it passes, but
   says nothing about the controller (the stepping test's liquids case does).

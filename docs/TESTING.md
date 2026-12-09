@@ -35,9 +35,9 @@ not guard it as well.
   the recorded S2 and D14 ones). Their JSON output says `headed`.
 - `tests/headless.test.ts` enforces both rules in `npm test`.
 - Tools without GPU needs (`cap.mjs`, `range.py`) use SwiftShader software rendering in the headless shell. Keep them so:
-  their output is the same on every machine. `range.py` with no query checks the shipped page (the 3D range, X1a);
-  `--query tiles=1` opens the frozen tile game until X1b. The GPU release gate (`tools/gpugate.mjs`, X1a) needs the real
-  GPU and launches Chrome's new headless mode.
+  their output is the same on every machine. `range.py` checks the shipped page (the 3D range, X1a; the page has no
+  tile game since X1b-1). The GPU release gate (`tools/gpugate.mjs`, X1a) needs the real GPU and launches Chrome's new
+  headless mode.
 - A SwiftShader check paces capture mode: one `pokewatch.advance` call per frame, then the next animation frame
   (`range.py`'s `adv` and `fire_at`, F282). One call of many frames returns before SwiftShader has drawn them, and the
   next screenshot waits for the whole backlog. The first second of a match took 14 s idle and 34–37 s beside a loaded
@@ -48,9 +48,8 @@ not guard it as well.
 
 - The gate runner leaves four cores free by default (`--jobs` overrides) and runs its parallel phase under `nice -n 10`,
   so the owner's apps come first. The perf gates run alone, one at a time, at normal priority, so their timings stay
-  valid: `perf-sim-3d-50` holds the budget at the realistic crowd (50 Pokémon, D49), and `perf-sim-3d` (500) is a
-  benchmark the runner reports and never judges; `perf-sim-mesh-50` and `perf-sim-mesh` are the same pair on the shipped
-  3D range (X1a).
+  valid: `perf-sim-mesh-50` holds the budget at the realistic crowd on the shipped 3D range (50 Pokémon, D49), and
+  `perf-sim-mesh` (500) is a benchmark the runner reports and never judges (X1a; X1b-1 retired the tile meadow's pair).
 - Browser gates run one at a time (they share the GPU and broke each other's first load: F140).
 - Several sessions can run gates at once. Nothing shares CPU between them; the lower priority is what keeps the computer
   usable. Do not run a heavy profile (`movement`, `nav`, `world`, `full`) when the brief does not name it.

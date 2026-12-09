@@ -82,7 +82,7 @@ npm run build
 - **Liquids can be entered.** Water types (and a Pokémon that knows Surf) swim safely. Any other Pokémon loses 20 % of its max HP per second in water and is knocked out after 5 s; lava drains 33⅓ % per second and knocks out after 3 s. Reaching dry ground ends the exposure. An exposed Pokémon wades slowly and cannot jump.
 - **Edges are real.** On the Pokémon-location maps a chasm beside a bridge or ledge is open air: walk, dash or get knocked over the lip and you fall.
 - **Creatures** stop at a lip by themselves but can be knocked over it. In a liquid they head for the shore, on the same clock.
-- `rules.hazards.enabled: false` restores the earlier rules (liquids and chasms as walls). `npx tsx scripts/hazplay.ts` replays every case through the sim.
+- `rules.hazards.enabled: false` restores the earlier rules (liquids and chasms as walls). `scripts/hazplay.ts` replayed every case on the tile maps; since X1b-1 its cases are named skips for I4 (`tests/x1bskips.test.ts`), and `tests/hazards.test.ts` checks the 3D range's pond and falls.
 
 ## Build
 
@@ -105,7 +105,7 @@ npm run typecheck
 npm run fixtures && npm run import:fixture              # offline importer run on the test mirror
 ```
 
-**Replay baseline.** `tests/fixtures/scenarios.ts` holds twenty-one 60 s scripted scenarios (the range with Charmander, Caterpie, Tauros and Mewtwo; Onix and Wailord under Mt. Moon's decks; Totodile in Shoal Grotto; Charmander in Cinder Crater; a Shrine Gorge Hold; the swap range; the range Charmander and the Hold again with `rules.physics.engine = 'rapier'`, ids ending `-rapier`; the Hold on the navmesh, `-navmesh`; Mewtwo with shots from the eye, `-viewsight`; the range Charmander and the Hold on the 3D stack, `-3d`; and the shipped game's baseline, five tracks on the generated 3D range on the shipped rules, `-mesh`, task X1a). Each is hashed every 10 s and at the end (`replayHash`, `src/sim/checksum.ts`) against `tests/fixtures/replays.json`, and must reach the coverage it names; `tests/replays.test.ts` asserts both in `npm test`. `scripts/checksum.ts` runs them by name and prints MOVED for a hash that changed; `--update` rewrites the fixture, and a commit that moves a hash says why.
+**Replay baseline.** `tests/fixtures/scenarios.ts` holds six 60 s scripted scenarios on the generated 3D range on the shipped game: Charmander, Caterpie, Tauros, Mewtwo and the swap squad (task X1a; recorded with ids ending `-mesh`, which X1b-1 dropped), and `range-mewtwo-eye`, Mewtwo with the crosshair's line off (the eye rule the hero bots keep; X1b-1). The tile scenarios went at X1b-1: deleted, or named skips for G2a, G2b and I4 (`tests/x1bskips.test.ts`). Each is hashed every 10 s and at the end (`replayHash`, `src/sim/checksum.ts`) against `tests/fixtures/replays.json`, and must reach the coverage it names; `tests/replays.test.ts` asserts both in `npm test`. `scripts/checksum.ts` runs them by name and prints MOVED for a hash that changed; `--update` rewrites the fixture, and a commit that moves a hash says why.
 
 ## Architecture
 
