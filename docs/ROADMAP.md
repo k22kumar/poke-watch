@@ -1318,8 +1318,8 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   2 s window or in 3 s of play. On a quiet machine (load average 2), interleaved, the SM-D merge took 611–630 ms and
   main 610–630 ms (6 runs each), SM-D's recorded 611–614 ms (docs/RENDER3D.md); a first set of runs on main read
   647–649 ms while the load average was still about 40 from the loaded runs before it. This branch changes no game
-  code. **Fix:** `adv` and `fire_at`
-  advance one frame per call and wait for the next animation frame, as a browser paces frames. Each frame steps
+  code. **Fix:** `adv` and `fire_at` advance one frame per call and wait for the next animation frame, as a browser
+  paces frames. Each frame steps
   `s / n`, so the ticks and draws are the same as one call of `n = round(s × 60)` frames: the check's printed state
   (positions, health, `breakT`, Rapier's query count, the navmesh's answers) is identical to the old script's, idle.
   Beside 28 loops the old `sitecheck` failed 2 of 2 (`Page.screenshot: Timeout 30000ms exceeded` at `range.py:85`)
@@ -1333,7 +1333,7 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   `60y`, against 0.75 s paced); (3) only `range.py` changes, the capture tools go to F283, and the runner keeps its
   start order (site-3d first), since the paced check passes at the heaviest load measured (wall time 197–266 s beside 28
   loops). Gates: `full`, 3 runs on the fix commit d12ab00 (site-3d passed 3 of 3, started each time right after the
-  build); `holdplay` may be "not built yet" (G2b writes it), as in every full-profile brief since GR. The record as it
+  build); `holdplay` may be "not built yet" (G2b writes it), as AC's and X1a's briefs allow. The record as it
   stood when the row was open: on AC's head
   rebased onto SM-D's merge (af93b03), `site-3d` failed in 3 of 4 full runs (2026-12-08 18:15, 18:47, 20:19; passed
   19:52): `Page.screenshot` timed out after 30 s at `tests/browser/range.py:85`, the first shot after Start and
