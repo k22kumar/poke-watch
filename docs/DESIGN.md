@@ -156,9 +156,11 @@ None live. PC (Pokémon collision) left this table at its promotion (PC-P, 2026-
 - **The overworld (Maplebrook), the original creatures, the classic generator**: deleted at C1, 2026-11-23 (tag
   `maplebrook-final`).
 - **The tile world, its WebGL2 stage and the column collision**: superseded by the 3D overhaul, 2026-11-22 (D1); frozen
-  2026-11-25 (D8); deleted at X1b.
-- **The habitat and location generators**: superseded by the 3D generator (D5, D7, D8); deleted at X1b. The habitat
-  version bump of queue row 6 was dropped (D7).
+  2026-11-25 (D8); deleted at X1b, in three tasks X1b-1 to X1b-3 (D52, 2026-12-09). No copy is kept (the owner,
+  2026-12-09: "No copy"); it stays only in the project history.
+- **The habitat and location generators**: superseded by the 3D generator (D5, D7, D8); deleted at X1b (X1b-3, D52).
+  `docs/archive/tile-maps.md` keeps a paragraph per old map for later 3D maps. The habitat version bump of queue row 6
+  was dropped (D7).
 - **The fixed north-up views**: retired at X1a (D4, 2026-11-22; done 2026-12-07); third person is the only view.
 - **The tile chase camera**: superseded for the 3D game by the 3D rig (I2b), retired at X1a with the tile stack.
 - **A Hold map as the cutover** (G0 answer B, 2026-11-24): superseded by the training range, 2026-11-25 (D9).
