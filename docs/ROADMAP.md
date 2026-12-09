@@ -1309,12 +1309,16 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   (6.0 s). Measured with a probe of range.py's steps (main 53019ad, the SM-D merge 1ae5f27, before SM-D 4878540) beside
   N busy loops at nice 10, the runner's priority: the screenshot took 14.0 s idle, 20.5 s (N 12), 22.1 s (16), 26.4 s
   (20) and 34.0 and 36.7 s (28, over the 30 s limit); before SM-D, 6.0 s idle and 15.7 s at N 28. The page never hung:
-  with a 180 s limit every screenshot came. A later second costs the same on all three builds, so SM-D leaves no
-  lasting cost. The staged server played no part (the probe failed the same way from `file://`). site-3d failed and
-  range-3d passed because site-3d always starts first, right after the build, at the runner's peak load (the queue
-  starts gates by their `est`, 150 against 120). **Players:** on the real GPU, `tools/smoothstart.mjs` (warm) beside 28
-  busy loops started the match in 647–682 ms on WebGPU (682 ms with the browser at nice 10 too) and 733–764 ms on
-  WebGL 2, with no frame over 25 ms in the 2 s window or in play (idle: 647–649 ms). **Fix:** `adv` and `fire_at`
+  with a 180 s limit every screenshot came. A later second costs the same on main and before SM-D (3.42–3.71 s
+  against 3.23–3.71 s), so SM-D leaves no lasting cost. The staged server played no part (the probe failed the same
+  way from `file://`). site-3d failed and range-3d passed because site-3d always starts first, right after the build,
+  at the runner's peak load (the queue starts gates by their `est`, 150 against 120). **Players:** on the real GPU,
+  `tools/smoothstart.mjs` (warm, 1920 × 1080, main's build) beside 28 busy loops started the match in 612–630 ms on
+  WebGPU and 717–734 ms on WebGL 2 (3 runs each, 2026-12-09, load average about 61), with no frame over 25 ms in the
+  2 s window or in 3 s of play. On a quiet machine (load average 2), interleaved, the SM-D merge took 611–630 ms and
+  main 610–630 ms (6 runs each), SM-D's recorded 611–614 ms (docs/RENDER3D.md); a first set of runs on main read
+  647–649 ms while the load average was still about 40 from the loaded runs before it. This branch changes no game
+  code. **Fix:** `adv` and `fire_at`
   advance one frame per call and wait for the next animation frame, as a browser paces frames. Each frame steps
   `s / n`, so the ticks and draws are the same as one call of `n = round(s × 60)` frames: the check's printed state
   (positions, health, `breakT`, Rapier's query count, the navmesh's answers) is identical to the old script's, idle.
@@ -1328,7 +1332,9 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   screenshot: two animation frames after the 60-frame call still left a 10.0 s screenshot beside 28 loops (the probe's
   `60y`, against 0.75 s paced); (3) only `range.py` changes, the capture tools go to F283, and the runner keeps its
   start order (site-3d first), since the paced check passes at the heaviest load measured (wall time 197–266 s beside 28
-  loops). The record as it stood when the row was open: on AC's head
+  loops). Gates: `full`, 3 runs on the fix commit d12ab00 (site-3d passed 3 of 3, started each time right after the
+  build); `holdplay` may be "not built yet" (G2b writes it), as in every full-profile brief since GR. The record as it
+  stood when the row was open: on AC's head
   rebased onto SM-D's merge (af93b03), `site-3d` failed in 3 of 4 full runs (2026-12-08 18:15, 18:47, 20:19; passed
   19:52): `Page.screenshot` timed out after 30 s at `tests/browser/range.py:85`, the first shot after Start and
   `adv(1.0)`, with no attack fired yet; the page's `state()` call just before it returned. It is the first browser gate
@@ -1340,14 +1346,14 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   main without AC, then read what the page waits on (SM-D's `prepareScene` / `prepareNow` with a cold shader cache).
   Also stale, for whoever touches them: `scripts/lib/gateprofiles.ts` perf-sim-mesh-50's description and the
   `scripts/perf-sim.ts` header still say the shipped rules shoot "from the eye" (D51: along the crosshair's line).
-- **F283. Two SwiftShader capture tools still take a screenshot right after a burst of frames** [open; found by F282;
-  tools, not gates]: `tools/cap.mjs` (a step's `advance`, then its `shot`) and `tools/film.mjs` (its `pre` steps' `advance`,
-  then a screenshot per frame) step capture mode with one `pokewatch.advance(s, {frames})` call and then call
-  `page.screenshot`. After a long step on the 3D page, that screenshot waits for SwiftShader to draw the whole backlog,
-  as `range.py`'s did (F282: the first second of a match 14 s idle, 34–37 s beside a loaded machine, against
-  Playwright's 30 s). No failure seen yet. Readbacks inside the page (`toDataURL`: cap's `strip` and `raw`, sizecap's
-  overlay) wait without Playwright's limit. The fix is F282's: one frame per call, then the next animation frame
-  (docs/TESTING.md "Browsers"), each frame stepping `s / n`.
+- **F283. Three SwiftShader capture tools still take a screenshot right after a burst of frames** [open; found by
+  F282; tools, not gates]: `tools/cap.mjs` and `tools/sizecap.mjs` (a step's `advance`, then its `shot`) and
+  `tools/film.mjs` (its `pre` steps' `advance`, then a screenshot per frame) step capture mode with one
+  `pokewatch.advance(s, {frames})` call and then call `page.screenshot`. After a long step on the 3D page, that
+  screenshot waits for SwiftShader to draw the whole backlog, as `range.py`'s did (F282: the first second of a match
+  14 s idle, 34–37 s beside a loaded machine, against Playwright's 30 s). No failure seen yet. A readback inside the
+  page (`toDataURL`: cap's `strip` and `raw`) waits without Playwright's limit. The fix is F282's: one frame per call,
+  then the next animation frame (docs/TESTING.md "Browsers"), each frame stepping `s / n`.
 
 ### Found with D51 (2026-12-07)
 
