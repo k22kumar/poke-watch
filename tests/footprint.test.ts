@@ -5,7 +5,8 @@ import './setup/nav';
 import { defaultRules } from '../src/rules/defaults';
 import { BIOMES } from '../src/rules/stages';
 import { World } from '../src/sim/world';
-import { createRun, step } from '../src/sim/run';
+import { createRun, disposeRun, step } from '../src/sim/run';
+import { testMap } from './fixtures/testmaps';
 import type { MeshWorld } from '../src/sim/meshworld';
 import { worldOf } from '../src/sim/worldquery';
 import type { SimContext } from '../src/sim/types';
@@ -136,10 +137,14 @@ test('location maps: the wide gate holds and every arena and boss hall is wide-r
 });
 
 test('stuckwatch tells a trapped partner from a bot that missed a narrow way out (escapeOf)', () => {
-  // X1b-1: on the 3D range. Its pens stand for the tile pockets: a 6 m room whose only way out is a 1.20 m opening (the
-  // one-tile exit: no trap for a Small partner, still one for an Extra Large one, which does not fit it; a point flood
-  // called both free) and one whose opening is 2.00 m (the two-tile exit: both out). The range has no sealed pocket and
-  // no one-tile box, so those two cases of the tile test have no 3D fixture
+  // X1b-1: on the 3D stack. The range's pens stand for the tile pockets with a way out: a 6 m room whose only way out is
+  // a 1.20 m opening (the one-tile exit: no trap for a Small partner, still one for an Extra Large one, which does not
+  // fit it; a point flood called both free) and one whose opening is 2.00 m (the two-tile exit: both out). The sealed
+  // pocket and the one-cell box are test maps (tests/fixtures/testmaps.ts): 1 m walls 3.70 m high round the origin, as
+  // the tile test's walled tiles: a 5 m pocket, and a 1.10 m cell (the kit refuses a 1.00 m gap, within 0.1 m of the
+  // Medium footprint; 1.10 m lies between the Medium and the Large footprints, as the tile cell did)
+  const wall = (x0: number, x1: number, z0: number, z1: number) => ({ x0, x1, z0, z1, top: 3.7 });
+  const ring = (h: number) => [wall(-h - 1, h + 1, -h - 1, -h), wall(-h - 1, h + 1, h, h + 1), wall(-h - 1, -h, -h, h), wall(h, h + 1, -h, h)];
   for (const species of ['totodile', 'feraligatr']) {
     const ctx = createRun({ mode: RANGE, seed: 1, species });
     put(ctx, ...station(ctx, 'firing-field'));
@@ -153,6 +158,19 @@ test('stuckwatch tells a trapped partner from a bot that missed a narrow way out
     put(ctx, ...station(ctx, 'gap-any'));
     r = escapeOf(ctx);
     assert.equal(r.trapped, false, `${species}: a 2.00 m exit (${r.free} free, ${r.room} tiles)`);
+    disposeRun(ctx);
+    // a sealed 5 × 5 m pocket, room to move but nowhere to go
+    const pocket = createRun({ mode: RANGE, seed: 1, species, ruleOverrides: { world: { map: testMap(ring(2.5), 12, [0, -8]) } } as never });
+    put(pocket, 0, 0); r = escapeOf(pocket);
+    assert.ok(r.free > 0 && r.room < TRAP_ROOM, `${species}: sealed pocket (${r.free} free, ${r.room} tiles)`);
+    assert.equal(r.trapped, true, `${species}: a sealed pocket is a trap`);
+    disposeRun(pocket);
+    // walled in on all eight sides: no heading moves it, and its cell is a pocket of one
+    const boxed = createRun({ mode: RANGE, seed: 1, species, ruleOverrides: { world: { map: testMap(ring(0.55), 12, [0, -8]) } } as never });
+    put(boxed, 0, 0); r = escapeOf(boxed);
+    assert.equal(r.trapped, true, `${species}: boxed in (${r.free} free, ${r.room} tiles)`);
+    if (species === 'feraligatr') assert.equal(r.free, 0, 'an Extra Large footprint has no room to move in one cell');
+    disposeRun(boxed);
   }
 });
 
