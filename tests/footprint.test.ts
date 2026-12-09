@@ -174,6 +174,23 @@ test('stuckwatch tells a trapped partner from a bot that missed a narrow way out
   }
 });
 
+// stuckwatch's escape check counts the jump (the real apex) and swimming as ways out (2026-11-20). X1b-1: a pit of a test
+// map (tests/fixtures/testmaps.ts), 3 m square and 1.45 m deep, ringed by its walls: the only way out is the jump back
+// up, inside the 1.84 m apex; with a jump too weak to reach the rim it is a trap (the tile lagoon's rock, 1.4 m below
+// its bank, before)
+test('escapeOf: a jump back up the bank is a way out, and too weak a jump leaves it a trap', () => {
+  const map = testMap([{ x0: -1.5, x1: 1.5, z0: -1.5, z1: 1.5, top: -1.45 }], 12, [0, -8]);
+  for (const [jv, trapped] of [[undefined, false], [3, true]] as const) {
+    const ctx = createRun({ mode: RANGE, seed: 1, species: 'totodile', ruleOverrides: { world: { map }, ...(jv ? { player: { jumpVelocity: jv } } : {}) } as never });
+    const P = ctx.player;
+    P.x = P.px = 0; P.z = P.pz = 0; P.y = P.py = worldOf(ctx).surfaceAt(0, -1, 0);
+    assert.ok(Math.abs(P.y + 1.45) < 1e-3, `on the pit's floor (${P.y})`);
+    const r = escapeOf(ctx);
+    assert.equal(r.trapped, trapped, `jump velocity ${jv ?? 'default'}: ${r.free} free, ${r.room} tiles`);
+    disposeRun(ctx);
+  }
+});
+
 // Swimming: in deep water a Water type swims to the bank; a non-swimmer there has no safe move (hazards.safeIn). X1b-1:
 // the 3D range's pond (its swim tier), in place of a River Gorge tile with water all round it
 test('escapeOf: a swimmer in deep water is not trapped; a non-swimmer there is', () => {
