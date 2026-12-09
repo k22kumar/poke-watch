@@ -2,8 +2,11 @@
 // force, breaking by type, impacts, Guard against thrown boulders, and bodies as cover.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { breakBody, damageBody, pushBody, spawnBody, TEAM } from '../src/sim/bodies';
 import { shootHostile, spawnEnemy } from '../src/sim/enemies';
+import { GROUND, worldOf } from '../src/sim/worldquery';
 import { createRun, step } from '../src/sim/run';
 import { SPECIES_BY_ID } from '../src/rules/species';
 import { BTN, type InputFrame, type SimContext } from '../src/sim/types';
@@ -20,7 +23,7 @@ const steps = (ctx: SimContext, n: number, inp: Partial<InputFrame> = {}) => { f
 const speed = (ctx: SimContext, b: number) => Math.hypot(ctx.bodies.vx[b], ctx.bodies.vz[b]);
 /** an open spot: the player's tile moved d metres east (walkable) */
 function open(ctx: SimContext, dx: number, dz = 0): [number, number] {
-  return ctx.world.nearestWalkable(ctx.player.x + dx, ctx.player.z + dz);
+  return worldOf(ctx).nearestWalkableAt(ctx.player.x + dx, GROUND, ctx.player.z + dz);
 }
 
 test('Power below Weight only slows a body; Power at Weight moves it', () => {

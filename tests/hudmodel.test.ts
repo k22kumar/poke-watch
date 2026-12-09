@@ -5,6 +5,8 @@
 // forced readings change what is shown and never the game.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { createRun, disposeRun } from '../src/sim/run';
 import { RANGE } from '../src/mods';
 import { LOW_HEALTH, NO_FORCE, consoleModel, type ConsoleKeys } from '../src/ui/hudmodel';

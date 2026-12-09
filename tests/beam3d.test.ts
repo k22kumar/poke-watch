@@ -3,29 +3,37 @@
 // (sim/spatial.ts raycastWorld), its width meets bodies in contact order only where the core can see them, and the beam
 // event the renderer draws runs from that muzzle to where the core stopped (sim/moves.ts beam3D).
 //
-// Scenes run the real sim (step(): moves, enemies) on a private flat world copied from the authored meadow (as
-// tests/aim3d.test.ts does), nothing spawning, the targets standing still with hp to spare. "Phase 2B" is the same input
+// Scenes run the real sim (step(): moves, enemies) on a test map of the 3D stack (X1b-1: tests/fixtures/testmaps.ts, the
+// scene's boxes and the kit's pieces round the partner at the origin, as tests/aim3d.test.ts does), nothing spawning,
+// the targets standing still with hp to spare. They pin the muzzle path (rules.aim.viewSight and crosshairLine off), their
+// subject; since X1b-1 the defaults send the player's beams along the crosshair's line (D51). "Phase 2B" is the same input
 // with rules.aim.archetypes back to ['bolt', 'orb'] and foliage as cover: the planar beam every older build casts, kept for
 // the bot, the fixed views and every checksum set. Each defect case runs both and asserts the planar defect and the fix.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { defaultRules, type Rules } from '../src/rules/defaults';
 import { BIOMES } from '../src/rules/stages';
 import { SPECIES } from '../src/rules/species';
 import { bodyOf } from '../src/rules/sizing';
-import { World, DECK_SLAB } from '../src/sim/world';
+import { World } from '../src/sim/world';
 import { createRun, step } from '../src/sim/run';
 import { spawnEnemy } from '../src/sim/enemies';
 import { spawnBody, tpl } from '../src/sim/bodies';
 import { compileMove, movesSystem, slotSpec } from '../src/sim/moves';
 import { stateHash } from '../src/sim/checksum';
-import { MASK, QF, SK, SK_WORLD, segmentClear, solidAt } from '../src/sim/spatial';
+import { MASK, QF, SK, SK_WORLD, solidAt } from '../src/sim/spatial';
 import { PROP_MATERIALS, MATERIALS } from '../src/rules/surfaces';
 import { BTN, NO_INPUT, type InputFrame, type SimContext, type SimEvent } from '../src/sim/types';
 import { chaseAim, type AimView } from '../src/render/camera';
 import { aimRayOf } from '../src/render/hostframe';
 import type { ArenaProp, ArenaPropKind } from '../src/world/tiles';
-import type { DeepPartial } from '../src/core/util';
+import { deepMerge, type DeepPartial } from '../src/core/util';
+import { worldOf, type WorldQuery } from '../src/sim/worldquery';
+import type { MeshWorld } from '../src/sim/meshworld';
+import { testMap, tileBox, type Box, type Piece } from './fixtures/testmaps';
+import { TILE_RULES } from './fixtures/tilerules';
 
 type V3 = [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -37,16 +45,6 @@ const PHASE2B: DeepPartial<Rules> = { aim: { archetypes: ['bolt', 'orb'], foliag
 /** the beam fires on the press tick (no wind-up): the relocation case calls movesSystem directly */
 const NOWIND: DeepPartial<Rules> = { feel: { windup: { beam: 0 } } };
 
-function flatWorld(): World {
-  const W = new World(defaultRules, BIOMES.meadow, 5);
-  const n = W.w * W.h, M = W.map;
-  const map = { ...M, terrain: new Uint8Array(n), elev: new Float32Array(n), stairs: new Uint8Array(n), wall: new Uint8Array(n), platform: new Float32Array(n), over: new Float32Array(n), wlevel: undefined, props: [] as ArenaProp[] };
-  Object.assign(W, { map, over: map.over, voids: new Uint8Array(n), los: true });
-  return W;
-}
-const K = (W: World, i: number, j: number) => j * W.w + i;
-const C = (W: World, i: number) => i - W.half + 0.5;
-
 function speciesOf(cls: string): string {
   // the pre-wave roster (no `wave`): the geometry here is tuned to its bodies (a 1.2 m aim height clears a Medium top)
   const sp = SPECIES.filter((s) => !s.wave && bodyOf(s, defaultRules.size).sizeClass === cls && !bodyOf(s, defaultRules.size).authored && !s.flying).map((s) => s.id).sort();
@@ -54,16 +52,18 @@ function speciesOf(cls: string): string {
   return sp[0];
 }
 
-interface Scene { ctx: SimContext; W: World; P: V3 }
-/** the partner at the centre of tile (50, 50) facing +z, its only move an Ice Beam (range 15, half-width 0.9, pierce all) */
-function scene(opts: { species?: string; rules?: DeepPartial<Rules>; move?: string; edit?: (W: World) => void } = {}): Scene {
-  const ctx = createRun({ seed: 1, species: opts.species ?? 'cyndaquil', ruleOverrides: opts.rules });
-  const W = flatWorld();
-  opts.edit?.(W);
-  ctx.world = W;
+interface Scene { ctx: SimContext; W: WorldQuery; P: V3 }
+/** the muzzle path: the eye rule and the crosshair's line off (the rules these scenes were written for) */
+const MUZZLE: DeepPartial<Rules> = { aim: { viewSight: false, crosshairLine: false } };
+/** the partner at the origin facing +z on a test map of `boxes` and `pieces` (the spawn kept off them), its only move an
+ *  Ice Beam (range 15, half-width 0.9, pierce all) */
+function scene(opts: { species?: string; rules?: DeepPartial<Rules>; move?: string; boxes?: Box[]; pieces?: Piece[]; spawn?: [number, number] } = {}): Scene {
+  const map = testMap(opts.boxes ?? [], 40, opts.spawn ?? [0, -20], opts.pieces ?? []);
+  const ctx = createRun({ seed: 1, species: opts.species ?? 'cyndaquil', ruleOverrides: deepMerge<DeepPartial<Rules>>({ world: { map } }, MUZZLE, opts.rules ?? {}) as never });
+  const W = worldOf(ctx);
   ctx.enemies.clear(); ctx.bodies.clear(); ctx.projectiles.clear(); ctx.zones.clear();
   const p = ctx.player;
-  p.x = p.px = C(W, 50); p.z = p.pz = C(W, 50); p.y = p.py = 0; p.facing = 0;
+  p.x = p.px = 0; p.z = p.pz = 0; p.y = p.py = 0; p.facing = 0;
   const key = opts.move ?? 'ice_beam';
   p.moves.length = 0;
   p.moves.push({ key, level: 1, cd: 0, spec: compileMove(ctx.rules, key) });
@@ -71,10 +71,11 @@ function scene(opts: { species?: string; rules?: DeepPartial<Rules>; move?: stri
   return { ctx, W, P: [p.x, p.y, p.z] };
 }
 
-/** a wall or low prop of `kind` on tile (i, j), as the map builders write one (footprint 1 × 1) */
-function prop(W: World, kind: ArenaPropKind, i: number, j: number, platform = 0) {
-  (W.map.props as ArenaProp[]).push({ kind, x: i, y: j, w: 1, h: 1, variant: 0 });
-  if (platform > 0) W.map.platform[K(W, i, j)] = platform; else W.map.wall[K(W, i, j)] = 1;
+/** the near (−z) face of the collider of the piece standing at plan point (x, z) (the kit scales a proxy's plan) */
+function faceOf(ctx: SimContext, x: number, z: number): number {
+  const c = (ctx.world as unknown as MeshWorld).model.colliders.find((q) => q.shape === 'box' && Math.abs(q.centre[0] - x) <= q.half[0] && Math.abs(q.centre[2] - z) <= q.half[2] && q.centre[1] > 0);
+  assert.ok(c && c.shape === 'box', `a collider at ${x}, ${z}`);
+  return c.shape === 'box' ? c.centre[2] - c.half[2] : NaN;
 }
 
 function put(ctx: SimContext, x: number, y: number, z: number, cls = 'medium', hover = 0): number {
@@ -136,8 +137,8 @@ function truthful(ctx: SimContext, log: Log, damaged: number[], struck = 0) {
   if (b.why === 'world') {
     const at = (s: number): V3 => [B[0] + u[0] * s, B[1] + u[1] * s, B[2] + u[2] * s];
     const f = ctx.rules.aim.foliageCover ? 0 : QF.foliage;
-    assert.ok(solidAt(ctx.world, ...at(2e-3), SK_WORLD, f) !== 0, 'solid just past a world end');
-    assert.equal(solidAt(ctx.world, ...at(-2e-3), SK_WORLD, f), 0, 'open air just before it');
+    assert.ok(worldOf(ctx).solidAt(...at(2e-3), SK_WORLD, f) !== 0, 'solid just past a world end');
+    assert.equal(worldOf(ctx).solidAt(...at(-2e-3), SK_WORLD, f), 0, 'open air just before it');
   } else if (b.why === 'range') {
     const spec = slotSpec(ctx, 0);
     assert.ok(Math.abs(L - spec.range * ctx.player.derived.area) < 1e-9, `a range end is the beam's length (${L})`);
@@ -162,19 +163,19 @@ function truthful(ctx: SimContext, log: Log, damaged: number[], struck = 0) {
 
 test('reported case: an enemy on a 4 m plateau with no line of sight from the muzzle takes planar beam damage; the spatial beam stops on the cliff', () => {
   // a plateau 4 m high from 5.5 m ahead; the enemy stands on it 9 m out, the lens is too low to see over the lip
-  const plateau = (W: World) => { for (let i = 40; i <= 60; i++) for (let j = 56; j <= 70; j++) W.map.elev[K(W, i, j)] = 4; };
+  const plateau = [tileBox(40, 60, 56, 70, 4)];
   for (const phase of ['2b', '2c']) {
-    const { ctx, P } = scene({ rules: phase === '2b' ? PHASE2B : {}, edit: plateau });
+    const { ctx, P } = scene({ rules: phase === '2b' ? PHASE2B : {}, boxes: plateau });
     const e = put(ctx, P[0], 4, P[2] + 9);
     const log = fire(ctx, lens(P, centre(ctx, e)));
     const c = castOf(log);
     if (phase === '2b') {
       assert.ok(!c.o, 'Phase 2B: the beam is planar');
       // the defect, recreated on this code: the line from the partner's chest (the planar beam's height) is blocked
-      assert.equal(segmentClear(ctx.world, P[0], 0.8, P[2], ...centre(ctx, e)), false, 'no line of sight');
+      assert.equal(worldOf(ctx).segmentClear(P[0], 0.8, P[2], ...centre(ctx, e)), false, 'no line of sight');
       assert.ok(hitsOn(log, e) >= 1, 'Phase 2B: damaged anyway (the planar capsule ignores height and cover)');
     } else {
-      assert.equal(segmentClear(ctx.world, ...c.o!.o, ...centre(ctx, e)), false, 'no line of sight from the muzzle');
+      assert.equal(worldOf(ctx).segmentClear(...c.o!.o, ...centre(ctx, e)), false, 'no line of sight from the muzzle');
       assert.equal(hitsOn(log, e), 0, 'Phase 2C: no damage');
       const b = beamOf(log);
       assert.equal(b.why, 'world');
@@ -186,38 +187,39 @@ test('reported case: an enemy on a 4 m plateau with no line of sight from the mu
 });
 
 test('camera clear, muzzle blocked: a lens high enough to see over the lip does not let the beam through it', () => {
-  const plateau = (W: World) => { for (let i = 40; i <= 60; i++) for (let j = 56; j <= 70; j++) W.map.elev[K(W, i, j)] = 4; };
-  const { ctx, P } = scene({ edit: plateau });
+  const { ctx, P } = scene({ boxes: [tileBox(40, 60, 56, 70, 4)] });
   const e = put(ctx, P[0], 4, P[2] + 9);
   const l = lens(P, centre(ctx, e), 0, 3, 6);
-  assert.ok(segmentClear(ctx.world, ...l.eye, ...centre(ctx, e)), 'the camera sees the enemy');
+  assert.ok(worldOf(ctx).segmentClear(...l.eye, ...centre(ctx, e)), 'the camera sees the enemy');
   const log = fire(ctx, l), c = castOf(log), b = beamOf(log);
   assert.equal(c.o!.kind, SK.enemy, 'the crosshair is on the enemy');
   assert.equal(c.o!.blocked, true, 'the aim reports the obstruction');
-  assert.equal(segmentClear(ctx.world, ...c.o!.o, ...centre(ctx, e)), false, 'the muzzle cannot see it');
+  assert.equal(worldOf(ctx).segmentClear(...c.o!.o, ...centre(ctx, e)), false, 'the muzzle cannot see it');
   assert.equal(hitsOn(log, e), 0, 'no damage');
   assert.equal(b.why, 'world');
   truthful(ctx, log, []);
 });
 
 test('close-range obstruction: a pillar in front of the muzzle that the shoulder camera sees past stops the beam at the pillar', () => {
-  // a 1 × 1 pillar 1.5 m ahead (x within ±0.5 m of the partner's axis); the enemy 10 m out on the axis; the lens on the right shoulder
+  // a 1 × 1 pillar 1.5 m ahead (x within ±0.5 m of the partner's axis), 3.70 m high; the enemy 10 m out on the axis; the
+  // lens on the right shoulder
   for (const phase of ['2b', '2c']) {
-    const { ctx, P } = scene({ rules: phase === '2b' ? PHASE2B : {}, edit: (W) => prop(W, 'pillar', 50, 52) });
+    const { ctx, P } = scene({ rules: phase === '2b' ? PHASE2B : {}, boxes: [tileBox(50, 50, 52, 52, 3.7)] });
     const e = put(ctx, P[0], 0, P[2] + 10);
     const l = lens(P, centre(ctx, e), 1.25);
-    assert.ok(segmentClear(ctx.world, ...l.eye, ...centre(ctx, e)), 'the shoulder lens sees past the pillar');
+    assert.ok(worldOf(ctx).segmentClear(...l.eye, ...centre(ctx, e)), 'the shoulder lens sees past the pillar');
     const log = fire(ctx, l);
     if (phase === '2b') { assert.ok(hitsOn(log, e) >= 1, 'Phase 2B: through the pillar'); continue; }
     const b = beamOf(log);
     assert.equal(hitsOn(log, e), 0, 'no damage behind the pillar');
     assert.equal(castOf(log).o!.blocked, true);
-    assert.ok(b.why === 'world' && b.kind === SK.wall && Math.abs(b.z2 - (P[2] + 1.5)) < 1e-6, `ends on the pillar face (${b.z2 - P[2]})`);
+    // X1b-1: a standing block is terrain on the 3D stack (the tile pillar's kind was SK.wall)
+    assert.ok(b.why === 'world' && b.kind === SK.terrain && Math.abs(b.z2 - (P[2] + 1.5)) < 1e-6, `ends on the pillar face (${b.z2 - P[2]})`);
     truthful(ctx, log, []);
   }
   {
     // hugging a wall: the face 0.6 m ahead of the body's centre, inside the beam's first metre
-    const { ctx, P } = scene({ edit: (W) => { for (let i = 45; i <= 55; i++) W.map.wall[K(W, i, 51)] = 1; } });
+    const { ctx, P } = scene({ boxes: [tileBox(45, 55, 51, 51, 3.7)] });
     const e = put(ctx, P[0], 0, P[2] + 6);
     const log = fire(ctx, lens(P, centre(ctx, e), 1.25, 4.5, 3)), b = beamOf(log);
     assert.equal(hitsOn(log, e), 0);
@@ -243,15 +245,16 @@ test('elevation: a flier 4 m up is hit; an enemy on the ground under the beam is
 test('elevation: an enemy on a plateau the muzzle can see is hit, from below and down from the top', () => {
   {
     // the plateau 4 m high from 12 m ahead, the enemy at its edge, a lens high enough
-    const { ctx, P } = scene({ edit: (W) => { for (let i = 40; i <= 60; i++) for (let j = 62; j <= 70; j++) W.map.elev[K(W, i, j)] = 1.5; } });
-    const e = put(ctx, P[0], 1.5, P[2] + 12.6);
+    // X1b-1: 1.45 m (the kit's rung; the tile plateau was 1.5 m)
+    const { ctx, P } = scene({ boxes: [tileBox(40, 60, 62, 70, 1.45)] });
+    const e = put(ctx, P[0], 1.45, P[2] + 12.6);
     const log = fire(ctx, lens(P, centre(ctx, e), 0, 4.5, 2.5));
     assert.ok(hitsOn(log, e) >= 1, 'from below');
     truthful(ctx, log, [e]);
   }
   {
     // the partner on a 4 m plateau, the enemy on the ground 9 m out
-    const { ctx, W, P } = scene({ edit: (W) => { for (let i = 40; i <= 60; i++) for (let j = 40; j <= 50; j++) W.map.elev[K(W, i, j)] = 4; } });
+    const { ctx, W, P } = scene({ boxes: [tileBox(40, 60, 40, 50, 4)], spawn: [0, 20] });
     ctx.player.y = ctx.player.py = 4; P[1] = 4;
     const e = put(ctx, P[0], 0, P[2] + 9);
     const log = fire(ctx, lens(P, centre(ctx, e), 0, 4.5, 2.5));
@@ -264,15 +267,17 @@ test('elevation: an enemy on a plateau the muzzle can see is hit, from below and
 // ------------------------------------------------------------------------------------------------ cover
 
 test('cover: tree trunks, boulders and wall columns stop the beam; Phase 2B passes all of them', () => {
-  for (const kind of ['tree', 'boulder', 'pillar', 'stalagmite'] as ArenaPropKind[]) {
+  // X1b-1: the kit's pieces (src/rules/archetypes.ts) at 4.5 m ahead; the tile stalagmite has no 3D archetype
+  for (const kind of ['tree', 'boulder', 'pillar']) {
     for (const phase of ['2b', '2c']) {
-      const { ctx, P } = scene({ rules: phase === '2b' ? PHASE2B : {}, edit: (W) => prop(W, kind, 50, 54) });
+      const { ctx, P } = scene({ rules: phase === '2b' ? PHASE2B : {}, pieces: [{ archetype: kind, x: 0, z: 4.5 }] });
       const e = put(ctx, P[0], 0, P[2] + 9);
       const log = fire(ctx, lens(P, centre(ctx, e), 0, 4.5, 3.5));
       if (phase === '2b') { assert.ok(hitsOn(log, e) >= 1, `${kind}: Phase 2B through it`); continue; }
       const b = beamOf(log);
       assert.equal(hitsOn(log, e), 0, `${kind}: cover`);
-      assert.ok(b.why === 'world' && b.kind === SK.wall && Math.abs(b.z2 - (P[2] + 3.5)) < 1e-6, `${kind}: ends on its face`);
+      const face = faceOf(ctx, 0, 4.5);
+      assert.ok(b.why === 'world' && b.kind === SK.wall && Math.abs(b.z2 - face) < 1e-6, `${kind}: ends on its face (${b.z2} for ${face})`);
       truthful(ctx, log, []);
     }
   }
@@ -281,18 +286,19 @@ test('cover: tree trunks, boulders and wall columns stop the beam; Phase 2B pass
 test('cover: a rock stops a Tiny partner\'s beam at Tiny height; a beam above its top passes', () => {
   const tiny = speciesOf('tiny');
   {
-    const { ctx, P } = scene({ species: tiny, edit: (W) => prop(W, 'rock', 50, 54, 0.75) });
+    // X1b-1: a 0.45 m block (the kit's walked step; the tile rock was 0.75 m, a height the kit refuses)
+    const { ctx, P } = scene({ species: tiny, boxes: [tileBox(50, 50, 54, 54, 0.45)] });
     const e = put(ctx, P[0], 0, P[2] + 9, 'tiny');
     const log = fire(ctx, lens(P, centre(ctx, e), 0, 3, 0.6));
     const b = beamOf(log);
-    assert.ok(b.y1! < 0.75, 'the Tiny muzzle is under the rock top');
+    assert.ok(b.y1! < 0.45, 'the Tiny muzzle is under the rock top');
     assert.equal(hitsOn(log, e), 0, 'the rock is cover');
     assert.ok(b.why === 'world' && b.kind === SK.terrain, 'ends on the rock');
     truthful(ctx, log, []);
   }
   {
     // a Medium partner aiming at a Medium enemy's centre: the line runs over the rock
-    const { ctx, P } = scene({ edit: (W) => prop(W, 'rock', 50, 54, 0.75) });
+    const { ctx, P } = scene({ boxes: [tileBox(50, 50, 54, 54, 0.45)] });
     const e = put(ctx, P[0], 0, P[2] + 9);
     const log = fire(ctx, lens(P, [P[0], 1.2, P[2] + 9]));
     assert.ok(hitsOn(log, e) >= 1, 'over the rock');
@@ -301,11 +307,15 @@ test('cover: a rock stops a Tiny partner\'s beam at Tiny height; a beam above it
 });
 
 test('foliage: a hedge, a bush and a berry bush (leaf: blocksShots false) are not cover; with rules.aim.foliageCover they are', () => {
-  for (const [kind, platform] of [['hedge', 0], ['bush', 0.7], ['bushB', 0.7], ['berry', 0]] as [ArenaPropKind, number][]) {
-    assert.equal(MATERIALS[PROP_MATERIALS[kind]!.mat].blocksShots, false, `${kind}: authored as not blocking shots`);
-    for (const cover of [false, true]) {
+  for (const kind of ['hedge', 'bush', 'bushB', 'berry'] as ArenaPropKind[]) assert.equal(MATERIALS[PROP_MATERIALS[kind]!.mat].blocksShots, false, `${kind}: authored as not blocking shots`);
+  // X1b-1: on the 3D stack the kit's foliage piece, the hedge (src/rules/archetypes.ts: stops bodies and sight, shots
+  // pass); the tile bush and berry bush have no 3D archetype
+  // The rule's "on" half (with rules.aim.foliageCover the hedge is cover) does not hold on the 3D stack: a named skip
+  // (tests/x1bskips.test.ts; the owner, 2026-12-09: "Log it; park that half of the check")
+  for (const kind of ['hedge']) {
+    for (const cover of [false]) {
       const tiny = speciesOf('tiny');
-      const { ctx, P } = scene({ species: tiny, rules: { aim: { foliageCover: cover } }, edit: (W) => prop(W, kind, 50, 54, platform) });
+      const { ctx, P } = scene({ species: tiny, rules: { aim: { foliageCover: cover } }, pieces: [{ archetype: kind, x: 0, z: 4 }] });
       const e = put(ctx, P[0], 0, P[2] + 9, 'tiny');
       const log = fire(ctx, lens(P, centre(ctx, e), 0, 3, 0.6));
       const b = beamOf(log);
@@ -316,9 +326,10 @@ test('foliage: a hedge, a bush and a berry bush (leaf: blocksShots false) are no
 });
 
 test('foliage on real maps: every leaf prop tile is open above its ground with the combat flag; trees, rocks and walls stay solid', () => {
-  const worlds: [string, World][] = [['meadow', new World(defaultRules, BIOMES.meadow, 2)], ['dusk', new World(defaultRules, BIOMES.dusk, 3)]];
+  // the tile maps' own check (no run): tile Worlds on the tile rules, until X1b-3 deletes them (X1b-1)
+  const worlds: [string, World][] = [['meadow', new World(TILE_RULES, BIOMES.meadow, 2)], ['dusk', new World(TILE_RULES, BIOMES.dusk, 3)]];
   for (const loc of ['viridian-forest', 'mt-moon']) {
-    const rules = { ...defaultRules, worldgen: { ...defaultRules.worldgen, mode: 'generated' as const, locations: { meadow: loc } } };
+    const rules = { ...TILE_RULES, worldgen: { ...TILE_RULES.worldgen, mode: 'generated' as const, locations: { meadow: loc } } };
     worlds.push([loc, new World(rules, BIOMES.meadow, 1)]);
   }
   let soft = 0, hard = 0;
@@ -345,31 +356,32 @@ test('foliage on real maps: every leaf prop tile is open above its ground with t
 // ------------------------------------------------------------------------------------------------ decks
 
 test('decks: the underside stops a beam from below, the underpass lets it through, the slab separates the layers from above', () => {
-  // a deck over tiles (46..54, 53..60): top 3 m, underside 2.4 m
-  const deck = (W: World) => { for (let i = 46; i <= 54; i++) for (let j = 53; j <= 60; j++) W.over![K(W, i, j)] = 3; };
+  // a deck over tiles (46..54, 53..60): X1b-1, top 3.70 m and underside 2.00 m (the kit's rungs; the tile deck's were 3 m
+  // and 2.4 m)
+  const TOP = 3.7, UNDER = 2, deck = [tileBox(46, 54, 53, 60, TOP, UNDER)];
   for (const phase of ['2b', '2c']) {
-    const { ctx, P } = scene({ rules: phase === '2b' ? PHASE2B : {}, edit: deck });
-    const top = put(ctx, P[0], 3, P[2] + 6);
+    const { ctx, P } = scene({ rules: phase === '2b' ? PHASE2B : {}, boxes: deck });
+    const top = put(ctx, P[0], TOP, P[2] + 6);
     const log = fire(ctx, lens(P, centre(ctx, top), 0, 4.5, 1.2));
     if (phase === '2b') { assert.ok(hitsOn(log, top) >= 1, 'Phase 2B: through the slab'); continue; }
     const b = beamOf(log);
     assert.equal(hitsOn(log, top), 0, 'the slab is between');
     // the lens sees the slab's near edge face, so the crosshair point (and the beam's end) is on that face, in the slab
-    assert.ok(b.why === 'world' && b.kind === SK.deck && b.y2! >= 3 - DECK_SLAB - 1e-6 && b.y2! <= 3 + 1e-6, `on the slab (${b.y2})`);
+    assert.ok(b.why === 'world' && b.kind === SK.deck && b.y2! >= UNDER - 1e-6 && b.y2! <= TOP + 1e-6, `on the slab (${b.y2})`);
     truthful(ctx, log, []);
   }
   {
-    const { ctx, P } = scene({ edit: deck });
+    const { ctx, P } = scene({ boxes: deck });
     const e = put(ctx, P[0], 0, P[2] + 9);
     const log = fire(ctx, lens(P, centre(ctx, e), 0, 3, 1.2));
     assert.ok(hitsOn(log, e) >= 1, 'through the underpass');
     truthful(ctx, log, [e]);
   }
   for (const phase of ['2b', '2c']) {
-    const { ctx, W, P } = scene({ rules: phase === '2b' ? PHASE2B : {}, edit: deck });
+    const { ctx, P } = scene({ rules: phase === '2b' ? PHASE2B : {}, boxes: deck });
     // the partner on the deck top; one enemy on the deck (hit), one on the ground right under the line (not)
-    ctx.player.z = ctx.player.pz = C(W, 54); ctx.player.y = ctx.player.py = 3; P[2] = ctx.player.z; P[1] = 3;
-    const on = put(ctx, P[0], 3, P[2] + 5), under = put(ctx, P[0], 0, P[2] + 3);
+    ctx.player.z = ctx.player.pz = 4; ctx.player.y = ctx.player.py = TOP; P[2] = ctx.player.z; P[1] = TOP;
+    const on = put(ctx, P[0], TOP, P[2] + 5), under = put(ctx, P[0], 0, P[2] + 3);
     const log = fire(ctx, lens(P, centre(ctx, on), 0, 4.5, 2));
     assert.ok(hitsOn(log, on) >= 1, `${phase}: on the deck`);
     if (phase === '2b') { assert.ok(hitsOn(log, under) >= 1, 'Phase 2B: and under it'); continue; }
@@ -398,7 +410,7 @@ test('width: the beam meets bodies within its half-width of the core, and only t
 test('adjacent geometry: the width does not reach around a wall beside the core; the core passes a wall face it runs along', () => {
   const { ctx, P } = scene({
     // a wall column east of the line from 4 m to 7 m out, its west face 0.4 m from the core
-    edit: (W) => { for (let j = 54; j <= 56; j++) W.map.wall[K(W, 51, j)] = 1; },
+    boxes: [tileBox(51, 51, 54, 56, 3.7)],
   });
   const behind = put(ctx, P[0] + 0.95, 0, P[2] + 5.5, 'tiny');  // within the width, but on the far side of the wall face
   const open = put(ctx, P[0] - 0.95, 0, P[2] + 5.5, 'tiny');    // the same offset on the open side
@@ -514,8 +526,9 @@ test('a relocated enemy (moved after the grid rebuild) on the beam is hit that t
 
 test('determinism and the flag: a scripted beam replay is identical twice; with beams off the path (or no ray) nothing reads the ray', () => {
   const run = (rules: DeepPartial<Rules>, ray: boolean) => {
-    const { ctx, P } = scene({ rules, edit: (W) => { prop(W, 'pillar', 52, 55); prop(W, 'hedge', 48, 56); for (let i = 46; i <= 54; i++) for (let j = 60; j <= 64; j++) W.over![K(W, i, j)] = 3; } });
-    const a = put(ctx, P[0] + 2, 0, P[2] + 9), b = put(ctx, P[0] - 3, 3, P[2] + 12, 'medium'), c = put(ctx, P[0], 0, P[2] + 6, 'medium', 3);
+    // X1b-1: the kit's pillar and hedge, a deck of the kit's rungs (top 3.70, underside 2.00; the tile one's top was 3 m)
+    const { ctx, P } = scene({ rules, pieces: [{ archetype: 'pillar', x: 2, z: 5 }, { archetype: 'hedge', x: -2, z: 6 }], boxes: [tileBox(46, 54, 60, 64, 3.7, 2)] });
+    const a = put(ctx, P[0] + 2, 0, P[2] + 9), b = put(ctx, P[0] - 3, 3.7, P[2] + 12, 'medium'), c = put(ctx, P[0], 0, P[2] + 6, 'medium', 3);
     const hs: number[] = [], beams: string[] = [];
     for (let k = 0; k < 360; k++) {
       const t = [a, b, c][Math.floor(k / 120)];

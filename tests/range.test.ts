@@ -4,6 +4,8 @@
 // opt-in system, and the Hold mode on a habitat map.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { createRun, step } from '../src/sim/run';
 import { BTN, NO_INPUT, type InputFrame, type SimContext } from '../src/sim/types';
 import { HOLD, RANGE, RANGE_SWAP } from '../src/mods';
@@ -102,14 +104,8 @@ test('loadout: the range is solo (no swap system); the swap mode brings three Po
   assert.equal(ctx.player.species.id, 'squirtle');
 });
 
-test('the Hold mode opens the point on a habitat map at the start; on the range it does nothing', () => {
-  const id = 'river-gorge';
-  const ctx = createRun({ mode: HOLD, seed: 1, species: 'bulbasaur', ruleOverrides: { worldgen: { mode: 'generated', regionSeed: 1, locations: { meadow: id, dusk: id, badlands: id, frost: id } } } as never });
-  steps(ctx, 2);
-  const O = ctx.objective, H = ctx.world.hab!;
-  assert.ok(O && O.kind === 'hold', 'a Hold');
-  assert.ok(Math.hypot(O!.x - (H.contest.x - ctx.world.half), O!.z - (H.contest.y - ctx.world.half)) < 0.01, 'on the contest floor');
-  const flat = createRun({ mode: HOLD, seed: 1, species: 'bulbasaur', ruleOverrides: { worldgen: { arena: 'range' } } as never });
+test('the Hold mode on the range does nothing at the start (a habitat map opened the point: G2b, tests/x1bskips.test.ts)', () => {
+  const flat = createRun({ mode: HOLD, seed: 1, species: 'bulbasaur' });
   steps(flat, 2);
   assert.equal(flat.objective, null);
 });

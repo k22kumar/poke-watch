@@ -3,10 +3,13 @@
 import { partnerRadius } from '../src/rules/sizing';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { datan2, dcos, dexp, dhypot, dlog, dpow, dsin } from '../src/core/detmath';
 import { spawnEnemy, shootHostile } from '../src/sim/enemies';
 import { PK } from '../src/sim/pools';
 import { learnMove } from '../src/sim/progression';
+import { GROUND, worldOf } from '../src/sim/worldquery';
 import { createRun, step } from '../src/sim/run';
 import { BTN, type InputFrame, type SimContext } from '../src/sim/types';
 
@@ -24,7 +27,7 @@ function steps(ctx: SimContext, n: number, inp: Partial<InputFrame> = {}) {
 /** a walkable spot `d` metres from the player in direction (ux, uz) */
 function spot(ctx: SimContext, ux: number, uz: number, d: number): [number, number] {
   const P = ctx.player;
-  return ctx.world.nearestWalkable(P.x + ux * d, P.z + uz * d);
+  return worldOf(ctx).nearestWalkableAt(P.x + ux * d, GROUND, P.z + uz * d);
 }
 
 test('detmath matches native maths closely', () => {
@@ -253,10 +256,13 @@ test('a Light Pokémon parries a Light attacker but only braces against a Medium
     steps(ctx, 15);
     let got = '', tap = -99;
     for (let t = 0; t < 240 && !got; t++) {
-      // tap Guard as the foe closes to contact range (press 6 ticks, then wait 30 before the next tap) so the deflect
-      // window is open when it touches, whatever the two bodies' sizes; hold it 30 of 36 ticks to brace
-      const reach = ctx.enemies.radius[e] + partnerRadius(P.species, ctx.rules) + 0.8;
-      if (t - tap >= 36 && Math.hypot(ctx.enemies.x[e] - P.x, ctx.enemies.z[e] - P.z) < reach) tap = t;
+      // tap Guard as the foe closes to its touch (press 6 ticks, then wait 30 before the next tap) so the deflect window
+      // is open when it touches, whatever the two bodies' sizes; hold it 30 of 36 ticks to brace. X1b-1: on the 3D stack
+      // the foe stops at contact (Pokémon collision: a touch counts within rules.collision.touchPad of it) and touches
+      // again each time it closes after its knockback, so the tap waits for its contact cooldown and its last 0.2 m to
+      // the touch (the tile game's foe walked into the body, and a tap 0.8 m out met its first touch)
+      const reach = ctx.enemies.radius[e] + partnerRadius(P.species, ctx.rules) + ctx.rules.collision.touchPad + 0.2;
+      if (t - tap >= 36 && Math.hypot(ctx.enemies.x[e] - P.x, ctx.enemies.z[e] - P.z) < reach && ctx.enemies.contactCd[e] <= 0) tap = t;
       const since = t - tap;
       const btn = since < 6 || (expect === 'brace' && t % 36 < 30) ? BTN.guard : 0;
       P.reflex = 2;

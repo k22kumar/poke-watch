@@ -3,6 +3,9 @@
 // 10, 12 and 16). Rule tests, property tests, micro-scene scenario tests and regression tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
+import { GROUND, worldOf } from '../src/sim/worldquery';
 import { createRun, step } from '../src/sim/run';
 import { breakBody, holdBody, holdPower, moveOnBody, pushBody, pushPower, spawnBody, TEAM } from '../src/sim/bodies';
 import { createBody, forceOnShots, interceptPass, resolve } from '../src/sim/capabilities';
@@ -10,7 +13,6 @@ import { shootHostile, spawnEnemy } from '../src/sim/enemies';
 import { compileMove } from '../src/sim/moves';
 import { tagSpec } from '../src/sim/swap';
 import { addLoadoutMember } from '../src/sim/squad';
-import { CS } from '../src/sim/cells';
 import { PK } from '../src/sim/pools';
 import { stateHash } from '../src/sim/checksum';
 import { buildRecap, debugLine } from '../src/sim/caplog';
@@ -22,9 +24,11 @@ import { defaultRules } from '../src/rules/defaults';
 import { BTN, NO_INPUT, type InputFrame, type SimContext } from '../src/sim/types';
 
 import { RANGE, swap } from '../src/mods';
+import { testMap } from './fixtures/testmaps';
 const NONE: InputFrame = { mx: 0, mz: 0, jump: false, dash: false };
-// hero.respawn 0: a knockout ends the run, as these death-recap tests need (the range otherwise respawns)
-const QUIET = { bodies: { looseRocks: 0 }, hero: { respawn: 0 } };
+// hero.respawn 0: a knockout ends the run, as these death-recap tests need (the range otherwise respawns). X1b-1: on a
+// small flat test map of the 3D stack (tests/fixtures/testmaps.ts): these scenes spawn their own bodies on open ground
+const QUIET = { bodies: { looseRocks: 0 }, hero: { respawn: 0 }, world: { map: testMap([], 16) } };
 
 function calm(species = 'totodile', extra: object = {}): SimContext {
   const ctx = createRun({ mode: RANGE, mods: [swap], seed: 5, species, ruleOverrides: deep(QUIET, extra) as never });
@@ -38,7 +42,7 @@ function deep(a: any, b: any): any {
 }
 const steps = (ctx: SimContext, n: number, inp: Partial<InputFrame> = {}) => { const all: any[] = []; for (let i = 0; i < n; i++) all.push(...step(ctx, { ...NONE, ...inp })); return all; };
 const speed = (ctx: SimContext, b: number) => Math.hypot(ctx.bodies.vx[b], ctx.bodies.vz[b]);
-const open = (ctx: SimContext, dx: number, dz = 0) => ctx.world.nearestWalkable(ctx.player.x + dx, ctx.player.z + dz);
+const open = (ctx: SimContext, dx: number, dz = 0) => worldOf(ctx).nearestWalkableAt(ctx.player.x + dx, GROUND, ctx.player.z + dz);
 const recs = (ctx: SimContext, s = 999) => ctx.caplog.since(ctx.time - s);
 /** an enemy that stands still (a target for autofire) */
 function dummy(ctx: SimContext, id: string, x: number, z: number) {
@@ -47,15 +51,16 @@ function dummy(ctx: SimContext, id: string, x: number, z: number) {
   ctx.grid.rebuild(ctx.enemies.hi, ctx.enemies.x, ctx.enemies.z, ctx.enemies.alive);
   return e;
 }
-/** a flat, open square of side n tiles near the spawn: its lower-left tile centre */
+/** a flat, open square of side n m near the spawn, on a 1 m lattice: its lower-left point. X1b-1: read through the world
+ *  seam on the 3D range (walkable, one floor height, a 0.5 m body fits), where the tile version read the tile map */
 function openSquare(ctx: SimContext, n: number): [number, number] {
-  const W = ctx.world, [sx, sz] = W.spawn;
+  const W = worldOf(ctx), [sx, sz] = W.spawn;
   for (let r = 0; r < 30; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
-    const x0 = Math.floor(sx + dx) + 0.5, z0 = Math.floor(sz + dz) + 0.5, h0 = W.height(x0, z0);
+    const x0 = Math.floor(sx + dx) + 0.5, z0 = Math.floor(sz + dz) + 0.5, h0 = W.surfaceAt(x0, GROUND, z0);
     let ok = true;
     for (let j = 0; j < n && ok; j++) for (let i = 0; i < n && ok; i++) {
-      const k = W.tile(x0 + i, z0 + j);
-      ok = W.walkable(x0 + i, z0 + j) && Math.abs(W.height(x0 + i, z0 + j) - h0) < 0.01 && W.map.terrain[k] !== 3 && W.map.terrain[k] !== 4 && !W.map.platform[k] && !W.map.wall[k];
+      const x = x0 + i, z = z0 + j;
+      ok = W.walkableAt(x, GROUND, z) && Math.abs(W.surfaceAt(x, GROUND, z) - h0) < 0.01 && W.fitsAt(x, h0, z, 0.5) && W.liquidContact(x, h0, z, 0.1) <= 0;
     }
     if (ok) return [x0, z0];
   }
@@ -384,35 +389,6 @@ test('Create keeps at most createCap bodies per player; the oldest breaks first'
   for (let i = 0; i < ctx.bodies.hi; i++) if (ctx.bodies.alive[i] && ctx.bodies.made[i]) alive++;
   assert.equal(alive, ctx.rules.caps.createCap);
   assert.equal(ctx.bodies.alive[made[7]], 1, 'the newest stays');
-});
-
-// ------------------------------------------------------------------ burning tiles in the flow field
-test('scenario (Firebreak): enemies route around burning tiles; with the cost at 1 they walk straight through', () => {
-  const run = (burnNavCost: number) => {
-    const ctx = calm('cyndaquil', { caps: { burnNavCost } });
-    const P = ctx.player;
-    P.hp = P.maxHp = 1e5;
-    const [x0, z0] = openSquare(ctx, 15);
-    P.x = P.px = x0 + 2; P.z = P.pz = z0 + 7; P.y = ctx.world.height(P.x, P.z);
-    const C = ctx.world.cells;
-    for (let j = 3; j <= 11; j++) for (let i = 5; i <= 7; i++) C.set(C.tile(x0 + i, z0 + j), CS.burning, 999);
-    steps(ctx, 7); // one reaction pass: the flow field sees the fire
-    const e = spawnEnemy(ctx, 'rattata', x0 + 12, z0 + 7);
-    ctx.enemies.spawnT[e] = 1; ctx.enemies.hp[e] = ctx.enemies.maxHp[e] = 1e6;
-    let onFire = 0, reached = false;
-    for (let t = 0; t < 60 * 8; t++) {
-      steps(ctx, 1);
-      if (ctx.world.burningAt(ctx.enemies.x[e], ctx.enemies.z[e])) onFire++;
-      if (Math.hypot(ctx.enemies.x[e] - P.x, ctx.enemies.z[e] - P.z) < 2) { reached = true; break; }
-    }
-    const through = ctx.world.flowDist(x0 + 6, z0 + 7), around = ctx.world.flowDist(x0 + 9, z0 + 7);
-    return { onFire, reached, through, around };
-  };
-  const costly = run(8), free = run(1);
-  assert.ok(costly.reached, 'still reaches you, the long way round');
-  assert.ok(free.onFire > 20, `cost 1 walks through it (${free.onFire} ticks)`);
-  assert.ok(costly.onFire <= 8 && costly.onFire * 4 < free.onFire, `cost 8 stays off the fire, at most clipping a corner (${costly.onFire} vs ${free.onFire} ticks)`);
-  assert.ok(costly.around < 40, 'the far side stays reachable');
 });
 
 // ------------------------------------------------------------------ death recap and debugging

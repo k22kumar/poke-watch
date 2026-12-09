@@ -1,5 +1,6 @@
-// Navigation determinism (task I3; docs/OVERHAUL_3D.md "Navigation (I3)"): builds every width group's navmesh on a set of
-// adapter maps and hashes what the sim reads of them (polygons, adjacency, portals), the fields toward each map's goals
+// Navigation determinism (task I3; docs/OVERHAUL_3D.md "Navigation (I3)"): builds every width group's navmesh on the
+// authored 3D maps (X1b-1: the training range and the shape test ground, from their own WorldModels; the tile adapter's
+// maps before) and hashes what the sim reads of them (polygons, adjacency, portals), the fields toward each map's goals
 // and the straight paths from a lattice of start points. The same inputs must give the same hash on every platform:
 // the workflow .github/workflows/nav-determinism.yml runs this on Linux (Node 22 and 24) and checks it against
 // tests/fixtures/navhash.json, recorded on the owner's Mac (Apple M3 Max, Node 24.21), like S1's controller course.
@@ -10,16 +11,16 @@ import path from 'node:path';
 import { initNavNode } from '../src/nav/node';
 import { NavWorld } from '../src/nav/world';
 import { defaultRules, type Rules } from '../src/rules/defaults';
-import { BIOMES } from '../src/rules/stages';
-import { World } from '../src/sim/world';
-import { fromArenaMap } from '../src/world/adapter';
+import { deepMerge } from '../src/core/util';
+import { mapById } from '../src/rules/maps';
+import { authoredModel } from '../src/world/gen';
 
-/** the maps hashed: the range, River Gorge (the Hold), a deck-heavy and a sloped location */
-export const NAVHASH_MAPS: [string, number][] = [['range', 1], ['river-gorge', 1], ['river-gorge', 3], ['tropical-lagoon', 3], ['viridian-forest', 1], ['mt-moon', 4]];
+/** the maps hashed (X1b-1): the training range and the shape test ground (its shapes on). The seed is not read (an
+ *  authored map has one layout); it stays in the fixture's key */
+export const NAVHASH_MAPS: [string, number][] = [['range', 1], ['shapeground', 1]];
 
-function rulesFor(id: string, seed: number): Rules {
-  if (id === 'range') return { ...defaultRules, worldgen: { ...defaultRules.worldgen, arena: 'range' } } as Rules;
-  return { ...defaultRules, worldgen: { ...defaultRules.worldgen, mode: 'generated' as const, regionSeed: seed, locations: { meadow: id } } } as Rules;
+function rulesFor(id: string): Rules {
+  return deepMerge(defaultRules, { world: { source: 'mesh', map: id, shapes: id === 'shapeground' } } as never) as Rules;
 }
 
 /** FNV-1a over the float64 bits of every number */
@@ -32,23 +33,26 @@ class Hash {
 }
 
 /** the navigation hash of one map, with its polygon counts */
-export function navHash(id: string, seed: number): { hash: string; polys: number[]; paths: number } {
-  const rules = rulesFor(id, seed), W = new World(rules, BIOMES.meadow, seed);
-  const N = NavWorld.build(fromArenaMap(W.map), rules);
+export function navHash(id: string, _seed: number): { hash: string; polys: number[]; paths: number } {
+  const rules = rulesFor(id), map = mapById(id);
+  if (!map) throw new Error(`navhash: no authored map ${id}`);
+  const M = authoredModel(map, rules).model, N = NavWorld.build(M, rules);
   try {
     const H = new Hash(), P = new Float64Array(3);
     let paths = 0;
-    const [sx, sz] = W.spawn, goals: [number, number][] = [[sx, sz]];
-    if (W.hab) goals.push([W.hab.contest.x - W.half, W.hab.contest.y - W.half]);
+    // the goals: the spawn marker and the landmark marker (each at its own floor), as the player's field is asked
+    const goals: [number, number, number][] = M.markers.filter((m) => m.kind === 'spawn' || m.kind === 'landmark').map((m) => [m.position[0], m.position[1], m.position[2]]);
+    const [x0, , z0] = M.bounds.min, [x1, , z1] = M.bounds.max;
     for (let g = 0; g < N.graphs.length; g++) {
       const G = N.graphs[g];
       H.all(G.vx); H.all(G.vy); H.all(G.vz); H.all(G.area); H.all(G.aTo); H.all(G.pl); H.all(G.pr);
-      goals.forEach(([gx, gz], k) => {
-        const F = N.field(g, `goal${k}`, gx, W.height(gx, gz), gz, 4);
+      goals.forEach(([gx, gy, gz], k) => {
+        const F = N.field(g, `goal${k}`, gx, gy, gz, 4);
         if (!F) { H.num(-1); return; }
         H.all(F.cost); H.all(F.next);
-        for (let z = -W.half + 4; z < W.half; z += 8) for (let x = -W.half + 4; x < W.half; x += 8) {
-          const p = N.locate(g, x, W.height(x, z), z, 2, P);
+        // a lattice of start points every 8 m over the plan; each located on any layer of the group's navmesh
+        for (let z = z0 + 4; z < z1; z += 8) for (let x = x0 + 4; x < x1; x += 8) {
+          const p = N.locate(g, x, undefined, z, 2, P);
           const pts = G.straight(F, p, P[0], P[2]);
           if (pts.length) paths++;
           H.num(p); for (const [a, b] of pts) { H.num(a); H.num(b); }

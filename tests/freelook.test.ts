@@ -3,22 +3,31 @@
 // only with look input. Slopes, a wall behind, a jump, a step and boom collision may move the lens (and the ray moves
 // with it, parallel), but never turn the axis.
 //
-// The rig is the real ChaseRig driven with the renderer's probes and size-class framing (render/chaseinput.ts). The shots
-// are real step() ticks on a private flat world (as tests/aim3d.test.ts), aimed by turning the rig with look input until
+// The rig is the game's 3D rig (render/rig3d.ts Rig3D; X1b-1: the tile ChaseRig before), fed as the renderer feeds it,
+// in the scenes that drive the sim; the pure rig tests still drive the ChaseRig (X1b-2's to delete). The shots
+// are real step() ticks on a test map (as tests/aim3d.test.ts), aimed by turning the rig with look input until
 // its crosshair is on the target, then sending its sample's ray.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { defaultRules } from '../src/rules/defaults';
-import { BIOMES } from '../src/rules/stages';
 import { SPECIES } from '../src/rules/species';
 import { bodyOf } from '../src/rules/sizing';
-import { World } from '../src/sim/world';
+import { Rig3D } from '../src/render/rig3d';
+import { rigWorldFor, type RigWorld } from '../src/render/rigworld';
+import { classOutline } from '../src/render/framing';
+import { anatomyOf } from '../src/rules/anatomy';
+import { lawFor } from '../src/rules/framing';
+import type { MeshWorld } from '../src/sim/meshworld';
+import { worldOf } from '../src/sim/worldquery';
+import { testMap, tileBox, type Box } from './fixtures/testmaps';
 import { createRun, step } from '../src/sim/run';
 import { spawnEnemy } from '../src/sim/enemies';
 import { compileMove } from '../src/sim/moves';
 import { BTN, NO_INPUT, type InputFrame, type SimContext, type SimEvent } from '../src/sim/types';
 import { CHASE_CONFIG, ChaseRig, boomElevation, chaseAim, lookPitchRange, offFrameCue, type ChaseFrame, type ViewSample } from '../src/render/camera';
-import { chaseFrameFor } from '../src/render/chaseinput';
+import { chaseSubject } from '../src/render/chaseinput';
 import { LOOK, aimRayOf, lookDelta } from '../src/render/hostframe';
 import { mat4 } from '../src/render/gl';
 import { LEAN_FROM, LEAN_GLSL } from '../src/render/tilestage';
@@ -41,32 +50,23 @@ const SIZES = ['pichu', 'cyndaquil', 'charmander', 'feraligatr'];
 const bodyFrame = (id: string): Partial<ChaseFrame> => { const b = bodyOf(SPECIES.find((s) => s.id === id)!, defaultRules.size); return { height: b.height, visual: b.visualM }; };
 
 // ------------------------------------------------------------------------------------------------ sim scene (aim3d)
-function flatWorld(): World {
-  const W = new World(defaultRules, BIOMES.meadow, 5);
-  const n = W.w * W.h, M = W.map;
-  const map = { ...M, terrain: new Uint8Array(n), elev: new Float32Array(n), stairs: new Uint8Array(n), wall: new Uint8Array(n), platform: new Float32Array(n), over: new Float32Array(n), wlevel: undefined };
-  Object.assign(W, { map, over: map.over, voids: new Uint8Array(n), los: true });
-  return W;
-}
-const K = (W: World, i: number, j: number) => j * W.w + i;
-const C = (W: World, i: number) => i - W.half + 0.5;
 function speciesOf(cls: string): string {
   return SPECIES.filter((s) => bodyOf(s, defaultRules.size).sizeClass === cls && !bodyOf(s, defaultRules.size).authored && !s.flying).map((s) => s.id).sort()[0];
 }
-function scene(species = 'cyndaquil') {
-  const ctx = createRun({ seed: 1, species });
-  const W = flatWorld();
-  ctx.world = W;
+/** a run on a test map of `boxes` (X1b-1: tests/fixtures/testmaps.ts, in place of a private flat tile plain), the
+ *  partner at the origin facing +z with an Ember; the muzzle path (the eye rule and the crosshair's line off: the rules
+ *  these scenes were written for; since X1b-1 the player's shots take the line by default, D51) */
+function scene(species = 'cyndaquil', boxes: Box[] = []) {
+  const ctx = createRun({ seed: 1, species, ruleOverrides: { aim: { viewSight: false, crosshairLine: false }, world: { map: testMap(boxes, 40, [0, -20]) } } as never });
+  const W = worldOf(ctx);
   ctx.enemies.clear(); ctx.bodies.clear(); ctx.projectiles.clear(); ctx.zones.clear();
   const p = ctx.player;
-  p.x = p.px = C(W, 50); p.z = p.pz = C(W, 50); p.y = p.py = 0; p.facing = 0;
+  p.x = p.px = 0; p.z = p.pz = 0; p.y = p.py = 0; p.facing = 0;
   p.moves.length = 0;
   p.moves.push({ key: 'ember', level: 1, cd: 0, spec: compileMove(ctx.rules, 'ember') });
   ctx.grid.rebuild(ctx.enemies.hi, ctx.enemies.x, ctx.enemies.z, ctx.enemies.alive);
   return { ctx, W };
 }
-/** a raised block of tiles i0..i1 x j0..j1 at height h */
-function raise(W: World, i0: number, i1: number, j0: number, j1: number, h: number) { for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) W.map.elev[K(W, i, j)] = h; }
 function put(ctx: SimContext, x: number, y: number, z: number, hover = 0): number {
   const E = ctx.enemies, e = spawnEnemy(ctx, speciesOf('medium'), x, z);
   E.x[e] = E.px[e] = x; E.z[e] = E.pz[e] = z; E.y[e] = E.py[e] = y + hover; E.hover[e] = hover;
@@ -78,14 +78,17 @@ const centre = (ctx: SimContext, e: number): V3 => [ctx.enemies.x[e], ctx.enemie
 
 /** main.ts + Renderer, headless at 60 fps (one tick per frame): look -> one sample -> the tick -> rig.update */
 class Host {
-  rig = new ChaseRig();
+  // X1b-1: the game's 3D rig (render/rig3d.ts), fed as Renderer.render feeds it, in place of the tile ChaseRig
+  rig = new Rig3D();
+  private probe: RigWorld | null = null;
   constructor(readonly ctx: SimContext, yaw = 0) {
     const P = ctx.player;
     this.rig.snapTo(P.x, P.y, P.z, yaw);
   }
   render(dt = 1 / 60) {
-    const P = this.ctx.player;
-    this.rig.update(chaseFrameFor(this.ctx, { dt, x: P.x, y: P.y, z: P.z, lookPitch: 0 }), { pitchRange: lookPitchRange(), fovOffset: 0 });
+    const c = this.ctx, P = c.player, an = anatomyOf(P.species, c.rules);
+    this.probe = rigWorldFor(c, (c.world as unknown as MeshWorld).model, this.probe);
+    this.rig.update({ dt, x: P.x, y: P.y, z: P.z, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: classOutline(chaseSubject(c).visual), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe: this.probe }, { pitchRange: lookPitchRange(), fovOffset: 0 });
   }
   /** one frame: optional look, then the tick with that frame's sample */
   frame(look: [number, number] | null, btn = 0, extra: Partial<InputFrame> = {}): { view: ViewSample; events: SimEvent[] } {
@@ -208,7 +211,7 @@ test('pitch never tilts ground movement: walking forward at the up limit, level 
     for (let i = 0; i < 90; i++) { h.frame(null, 0, { mx: 1 }); path.push(P.x, P.z, P.y); }
     paths.push(path);
     // straight along the camera yaw (0 = +z), whatever the pitch
-    assert.ok(Math.abs(P.x - C(ctx.world as World, 50)) < 1e-9 && P.z - C(ctx.world as World, 50) > 3, `pitch ${pitch}: moved (${P.x}, ${P.z})`);
+    assert.ok(Math.abs(P.x) < 1e-9 && P.z > 3, `pitch ${pitch}: moved (${P.x}, ${P.z})`);
   }
   assert.deepEqual(paths[0], paths[1]); assert.deepEqual(paths[2], paths[1]);
   // mouse and stick: a purely vertical gesture never turns the yaw, a purely horizontal one never the pitch
@@ -242,15 +245,15 @@ test('render rate: the same mouse and stick input reaches the same pitch and ray
 // ================================================================================================ 3D shots at the limits
 
 test('elevated targets: an enemy at the rim of a 6 m ledge and one hovering 7 m up are centred with look input and hit', () => {
-  const cases: [string, (ctx: SimContext, W: World) => number][] = [
+  const cases: [string, Box[], (ctx: SimContext) => number][] = [
     // a 6 m block whose near face is 3.5 m ahead (the partner faces +z); the enemy stands at its rim (deeper in, the lip
     // hides it from the muzzle though the lens sees it: the reticle's blocked case, tests/aim3d.test.ts)
-    ['ledge', (ctx, W) => { raise(W, 49, 51, 54, 56, 6); return put(ctx, ctx.player.x, 6, ctx.player.z + 3.8); }],
-    ['airborne', (ctx) => put(ctx, ctx.player.x - 1, 0, ctx.player.z + 5, 7)],
+    ['ledge', [tileBox(49, 51, 54, 56, 6)], (ctx) => put(ctx, ctx.player.x, 6, ctx.player.z + 3.8)],
+    ['airborne', [], (ctx) => put(ctx, ctx.player.x - 1, 0, ctx.player.z + 5, 7)],
   ];
-  for (const [label, make] of cases) {
-    const { ctx, W } = scene();
-    const e = make(ctx, W);
+  for (const [label, boxes, make] of cases) {
+    const { ctx } = scene('cyndaquil', boxes);
+    const e = make(ctx);
     const h = new Host(ctx, 0);
     for (let i = 0; i < 60; i++) h.render();
     const v = h.aimAt(centre(ctx, e)), miss = rayMiss(v, centre(ctx, e));
@@ -264,8 +267,8 @@ test('elevated targets: an enemy at the rim of a 6 m ledge and one hovering 7 m 
 
 test('steep downward aim: from a 4 m rise, an enemy on the ground below is centred and hit', () => {
   {
-    const { ctx, W } = scene();
-    raise(W, 40, 60, 40, 50, 4); // the partner stands 0.5 m back from the rim (its tile row j = 50 is the last)
+    // the partner stands 0.5 m back from the rim of a 4 m rise (its tile row j = 50 is the last)
+    const { ctx } = scene('cyndaquil', [tileBox(40, 60, 40, 50, 4)]);
     const P = ctx.player; P.y = P.py = 4;
     const e = put(ctx, P.x, 0, P.z + 4.5);
     const h = new Host(ctx, 0);
@@ -505,18 +508,20 @@ test('decks: walking under, through and out of a 2.4 m deck at the neutral pitch
 });
 
 test('R3: at the limits an enemy down a 3 m pit at the feet and one hovering 16 m overhead are centred with look input and hit', () => {
-  const cases: [string, (ctx: SimContext, W: World) => number, (p: number) => boolean][] = [
-    // a pit whose near edge is 0.5 m ahead of the feet (the partner faces +z); the enemy 1.5 m past the edge, 3 m down.
-    // A lens behind and low sees the pit's far wall, not its floor: it takes a look past the old 50° limit
-    ['pit', (ctx, W) => { for (let i = 45; i <= 55; i++) for (let j = 51; j <= 56; j++) W.map.elev[K(W, i, j)] = -3; return put(ctx, ctx.player.x - 0.4, -3, ctx.player.z + 2); }, (p) => p > 50],
+  const cases: [string, Box[], (ctx: SimContext) => number, (p: number) => boolean][] = [
+    // a pit whose near edge is 0.1 m ahead of the feet (the partner faces +z, at the edge); the enemy 1.9 m past the edge,
+    // 3 m down. A lens behind and low sees the pit's far wall, not its floor: it takes a look past the old 50° limit.
+    // X1b-1: the 3D rig's lens stands lower and further back than the tile ChaseRig's, so from 0.5 m back (the tile
+    // scene) the rim hides the floor at every look past 50°: the partner stands at the edge
+    ['pit', [{ x0: -5.5, x1: 5.5, z0: 0.1, z1: 6.5, top: -3 }], (ctx) => put(ctx, ctx.player.x - 0.4, -3, ctx.player.z + 2), (p) => p > 50],
     // 16 m up, 1.5 m ahead. (Not straight over the head: the crosshair's ground track always passes the Pokémon's
     // vertical axis at the shoulder offset, 0.24 × the boom, so a point nearer that axis than that cannot be centred)
-    ['overhead', (ctx) => put(ctx, ctx.player.x, 0, ctx.player.z + 1.5, 16), (p) => p < -70],
+    ['overhead', [], (ctx) => put(ctx, ctx.player.x, 0, ctx.player.z + 1.5, 16), (p) => p < -70],
   ];
-  for (const [label, make, steep] of cases) {
+  for (const [label, boxes, make, steep] of cases) {
     {
-      const { ctx, W } = scene();
-      const e = make(ctx, W);
+      const { ctx } = scene('cyndaquil', boxes);
+      const e = make(ctx);
       const h = new Host(ctx, 0);
       for (let i = 0; i < 60; i++) h.render();
       // the player looks toward it first (the steep solution, not a shallow one through the ground)

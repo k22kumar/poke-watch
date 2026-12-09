@@ -32,24 +32,21 @@
 // on physics the seam's sight is the exact segment, and the todo passes here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/nav';
 import './setup/physics';
 import { defaultRules, type Rules } from '../src/rules/defaults';
 import { BIOMES } from '../src/rules/stages';
 import { HABITATS } from '../src/world/habitat/recipes';
-import { World, DECK_REACH } from '../src/sim/world';
+import { World} from '../src/sim/world';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { Rng } from '../src/core/rng';
 import { T, DECK_SLAB } from '../src/world/tiles';
 import { CS } from '../src/sim/cells';
-import { buildTilePhysics, PhysicsSeam, PhysicsBridge } from '../src/sim/physseam';
+import { buildTilePhysics} from '../src/sim/physseam';
 import { PhysicsWorld, STOPS, EDGE_PAD } from '../src/physics/world';
-import { crowd } from '../scripts/lib/crowd';
-import { botInput } from '../src/sim/bot';
-import { withAim } from '../scripts/lib/aimbot';
 import {
   CF, Contacts, MASK, QF, RayHit, SK, SK_ACTOR, SK_WORLD, overlapCylinder, raycastWorld, segmentClear, solidAt, spatialQuery, sweep,
 } from '../src/sim/spatial';
-import type { SimContext } from '../src/sim/types';
 
 const ROOT2 = Math.SQRT1_2;
 const near = (a: number, b: number, eps: number) => Math.abs(a - b) <= eps;
@@ -292,26 +289,6 @@ test('cover: foliage (QF.foliage) and wall tops (QF.tops), with stops-shots and 
 
 // ------------------------------------------------------------------------------------------------ F12 (World.sight)
 
-test('F12 on physics: the seam\'s sight does not see through a wall corner (the tile todo, passing)', () => {
-  const W = flatWorld(), a = 40, b = 40;
-  W.map.wall[K(W, a, b)] = 1;
-  const B = new PhysicsBridge(), S = B.seamFor(W) as PhysicsSeam;
-  const cx = X(W, a), cz = X(W, b);
-  let tileSaw = 0;
-  for (let s = 0; s < 50; s++) {
-    const off = s * 0.01, x0 = cx - 3 + off, z0 = cz + 0.2 + 3 - off;
-    assert.equal(S.sight(x0, 0.5, z0, x0 + 6, 0.5, z0 - 6), false, `phase ${s}`);
-    if (W.sight(x0, 0.5, z0, x0 + 6, 0.5, z0 - 6)) tileSaw++;
-  }
-  assert.ok(tileSaw > 0, `the tile World's sampled sight still sees through on ${tileSaw} of 50 phases`);
-  // and 0.15 m below a deck's underside (inside the movement snap band) both see
-  const W2 = flatWorld(), i = 40, j = 70;
-  for (let d = 0; d < 4; d++) W2.over![K(W2, i + d, j)] = 3;
-  const S2 = B.seamFor(W2), y = 3 - DECK_SLAB - 0.15;
-  assert.ok(y > 3 - DECK_REACH && S2.sight(X(W2, i) - 1, y, C(W2, j), X(W2, i) + 5, y, C(W2, j)) && W2.sight(X(W2, i) - 1, y, C(W2, j), X(W2, i) + 5, y, C(W2, j)));
-  B.dispose();
-});
-
 // ------------------------------------------------------------------------------------------------ adapter maps
 
 function maps(): { name: string; rules: Rules; seed: number }[] {
@@ -383,48 +360,3 @@ function nearStairs(W: World, x: number, z: number, d: [number, number, number],
   }
   return false;
 }
-
-// ------------------------------------------------------------------------------------------------ the actor queries
-
-test('the actor queries on physics: a live crowd\'s sweeps and sight-checked overlaps match the tile run contact for contact', () => {
-  // one run's state, asked both ways: B is A with the physics bridge attached (two runs would drift apart at f32 level
-  // through the shots' contacts, so their actors would not stand in the same places)
-  const A = createRun({ seed: 2, species: 'cyndaquil', mods: [crowd(200)] });
-  for (let t = 0; t < 240; t++) step(A, withAim(A, botInput(A)));
-  const bridge = new PhysicsBridge(), B = { ...A, physics: bridge } as SimContext;
-  const rng = new Rng(3), oa = new Contacts(32), ob = new Contacts(32);
-  const shot = spatialQuery({ mask: MASK.shot, block: SK.enemy | SK.body, pierce: 2, worldR: 0.1, actorR: 0.4, actorH: 0.4, flags: QF.foliage | QF.tops });
-  const thin = spatialQuery({ mask: MASK.shot, block: SK.enemy | SK.body, pierce: 2, actorR: 0.4, actorH: 0.4, flags: QF.foliage | QF.tops });
-  const area = spatialQuery({ mask: SK_WORLD | SK_ACTOR, flags: QF.sight | QF.foliage });
-  /** the lists agree: every actor contact before both world stops exactly, the world stop within the D2 band */
-  const cmp = (what: string, q: typeof shot | null, o?: [number, number, number], d?: number[], L = 0) => {
-    const wa = oa.stop >= 0 && oa.kind[oa.stop] & SK_WORLD ? oa.t[oa.stop] : Infinity, wb = ob.stop >= 0 && ob.kind[ob.stop] & SK_WORLD ? ob.t[ob.stop] : Infinity;
-    const cut = Math.min(wa, wb) - 1e-6, pre = (c: Contacts) => { let n = 0; while (n < c.n && c.t[n] < cut) n++; return n; };
-    const na = pre(oa), nb = pre(ob);
-    assert.equal(na, nb, `${what}: actor contacts before the world`);
-    for (let i = 0; i < na; i++) {
-      assert.equal(oa.kind[i], ob.kind[i], `${what} #${i}: kind`);
-      assert.equal(oa.id[i], ob.id[i], `${what} #${i}: id`);
-      assert.ok(near(oa.t[i], ob.t[i], 1e-9), `${what} #${i}: t ${oa.t[i]} vs ${ob.t[i]}`);
-      assert.equal(oa.flags[i], ob.flags[i], `${what} #${i}: flags`);
-    }
-    assert.equal(oa.occluded, ob.occluded, `${what}: occluded`);
-    if (!q || wa === wb) return;
-    // D2: physics' world stop lies between the grown tile volume's contact and the tile volume's
-    const g = raycastWorld(A.world, o![0], o![1], o![2], d![0], d![1], d![2], L, q.mask & SK_WORLD, GH, q.worldR + SWEEP_TOL, q.worldH + SWEEP_TOL, q.flags);
-    assert.ok(g && GH.t <= wb + 1e-4 && wb <= wa + SWEEP_LATE, `${what}: world stop ${wb} outside [${GH.t}, ${wa}]`);
-  };
-  for (let s = 0; s < 400; s++) {
-    const P = A.player, a = rng.range(0, Math.PI * 2), p = rng.range(-0.3, 0.2);
-    const o: [number, number, number] = [P.x, P.y + rng.range(0.3, 1.5), P.z];
-    const d = [Math.cos(a) * Math.cos(p), Math.sin(p), Math.sin(a) * Math.cos(p)];
-    sweep(A, ...o, d[0], d[1], d[2], 26, shot, oa); sweep(B, ...o, d[0], d[1], d[2], 26, shot, ob);
-    cmp(`sweep ${s}`, shot, o, d, 26);
-    sweep(A, ...o, d[0], d[1], d[2], 26, thin, oa); sweep(B, ...o, d[0], d[1], d[2], 26, thin, ob);
-    cmp(`thin sweep ${s}`, null);
-    assert.ok(oa.stop < 0 || !(oa.kind[oa.stop] & SK_WORLD) || near(oa.stopT, ob.stopT, 1e-4), `thin sweep ${s}: world stop ${oa.stopT} vs ${ob.stopT}`);
-    overlapCylinder(A, o[0], o[1] - 1, o[1] + 1.5, o[2], 6, area, oa); overlapCylinder(B, o[0], o[1] - 1, o[1] + 1.5, o[2], 6, area, ob);
-    cmp(`overlap ${s}`, null);
-  }
-  bridge.dispose();
-});

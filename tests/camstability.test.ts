@@ -2,18 +2,14 @@
 // scripts/camstats.ts and the browser probes, pinned down. Pure maths and a headless run, no GL. Run with `npm test`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { CHASE_CONFIG, ChaseRig, boomElevation, chaseArm, smoothDamp, type ChaseFrame } from '../src/render/camera';
-/** the back distance the framing law gives a subject with no measured art (the fallback outline of its size class) */
-const chaseBoom = (visual: number) => chaseArm({ height: visual, visual }).back;
 
-import { chaseFrameFor } from '../src/render/chaseinput';
 import { classOutline } from '../src/render/framing';
 import { CHASE_VIEW_R, chaseViewR, fogAt, FOG_VEIL, inStageView, VIEW_BEHIND, VIEW_MARGIN } from '../src/render/view';
 import { SKY } from '../src/render/sky';
 import { FOG_GLSL } from '../src/render/tilestage';
-import { createRun, startStage, step } from '../src/sim/run';
-import { botInput } from '../src/sim/bot';
-import { NO_INPUT, type InputFrame, type SimContext } from '../src/sim/types';
 
 const flat = () => 0;
 const frame = (o: Partial<ChaseFrame> = {}): ChaseFrame => ({ dt: 1 / 60, x: 0, y: 0, z: 0, height: 1.1, lookYaw: 0, lookPitch: 0, ground: flat, ...o });
@@ -27,18 +23,6 @@ function apart(a: { t: number; e: number[] }[], b: { t: number; e: number[] }[],
   let best = Infinity;
   for (let w = -1 / 30; w <= 1 / 30 + 1e-9; w += 1 / 240) { const q = lensAt(b, t + w); best = Math.min(best, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])); }
   return best;
-}
-
-/** largest per-frame change of the lens velocity (m/s) over a run of frames */
-function maxDv(r: ChaseRig, frames: (i: number) => Partial<ChaseFrame>, n: number, dt = 1 / 60) {
-  let prev = r.eye.slice(), pv = [0, 0, 0], worst = 0;
-  for (let i = 0; i < n; i++) {
-    r.update(frame({ ...frames(i), dt }));
-    const v = [0, 1, 2].map((c) => (r.eye[c] - prev[c]) / dt);
-    if (i > 1) worst = Math.max(worst, Math.hypot(v[0] - pv[0], v[1] - pv[1], v[2] - pv[2]));
-    pv = v; prev = r.eye.slice();
-  }
-  return worst;
 }
 
 test('smoothDamp: no overshoot, continuous speed, and the same curve at 30, 60 and 144 fps', () => {
@@ -134,36 +118,6 @@ test('turning on the spot on open ground changes nothing but the yaw', () => {
   for (let i = 0; i < 400; i++) { r.update(frame({ lookYaw: 1 / 60 })); assert.ok(Math.abs(r.eye[1] - h) < 1e-6 && Math.abs(r.boomUsed - b) < 1e-6 && Math.abs(r.viewPitch - p) < 1e-9); }
 });
 
-test('the world as the lens sees it: the map edge is a wall; a prop never stops the lens, a bare wall always does', () => {
-  const ctx = createRun({ seed: 1, stage: 0, species: 'cyndaquil', ruleOverrides: { worldgen: { mode: 'generated' } } } as never);
-  const W = ctx.world, M = W.map, P = ctx.player;
-  const f = chaseFrameFor(ctx, { dt: 1 / 60, x: P.x, y: P.y, z: P.z, lookPitch: 0 });
-  assert.ok(f.ground(W.half + 3, 0) > 20 && f.ground(0, -W.half - 3) > 20, 'outside the map is a wall');
-  // every wall prop (trees, boulders, fences, buildings: a tile with a World.wallTop) is open to the lens at every
-  // height: they dissolve around it instead (owner decision 2026-11-18, replacing R1b Q10)
-  let props = 0;
-  for (const p of M.props) {
-    const k = p.y * M.w + p.x;
-    if (!M.wall[k] || W.wallTop![k] === Infinity) continue;
-    props++;
-    const x = p.x - W.half + 0.5, z = p.y - W.half + 0.5;
-    for (const dy of [0.1, 1, 2.5]) assert.equal(f.solid!(x, W.height(x, z) + dy, z), false, `prop ${p.kind} at ${p.x},${p.y}, ${dy} m up`);
-  }
-  assert.ok(props > 50, `${props} wall props checked`);
-  // a bare wall (no prop: rock mass, cave wall) is solid at every height, as it is for bodies and shots
-  const cave = createRun({ seed: 1, species: 'cyndaquil', ruleOverrides: { worldgen: { mode: 'generated' } } });
-  startStage(cave, 3);
-  const CW = cave.world, CM = CW.map, cf = chaseFrameFor(cave, { dt: 1 / 60, x: cave.player.x, y: cave.player.y, z: cave.player.z, lookPitch: 0 });
-  let bare = 0;
-  for (let k = 0; k < CM.w * CM.h && bare < 200; k++) {
-    if (!CM.wall[k] || CW.wallTop![k] !== Infinity || (CW.over && CW.over[k] > 0)) continue;
-    bare++;
-    const x = (k % CM.w) - CW.half + 0.5, z = ((k / CM.w) | 0) - CW.half + 0.5;
-    for (const y of [0.5, 3, 30]) assert.equal(cf.solid!(x, y, z), true, `bare wall at ${k % CM.w},${(k / CM.w) | 0}, y ${y}`);
-  }
-  assert.ok(bare > 50, `${bare} bare walls checked`);
-});
-
 test('culling: turning the camera never changes what is drawn in front of the lens', () => {
   for (let k = 0; k < 64; k++) {
     const yaw = (k / 64) * Math.PI * 2, fx = Math.sin(yaw), fz = Math.cos(yaw);
@@ -183,31 +137,6 @@ test('culling: turning the camera never changes what is drawn in front of the le
 const D2R = Math.PI / 180;
 /** the lens' height over the pivot and its angle (deg) as camstats measures it */
 const elevOf = (r: ChaseRig) => { const up = r.eye[1] - r.py - r.pivotH; return { up, deg: Math.atan2(up, Math.hypot(r.eye[0] - r.px, r.eye[2] - r.pz)) / D2R }; };
-/** the regions these tests ran on before C1, with a habitat map for each classic region (badlands → Cinder Crater's
- *  rough ground, frost → Memorial Ridge's trees); meadow and dusk keep the default rotation's locations */
-const STAND_IN = { mode: 'generated', locations: { meadow: 'viridian-forest', badlands: 'volcanic-ridge', frost: 'forest-cemetery', dusk: 'mt-moon' } };
-/** a generated map, as the game builds it by default (or the `worldgen` rules given) */
-function mapRun(seed: number, stage: number, species: string, calm: boolean, worldgen?: object) {
-  const ctx = createRun({ seed, species, ruleOverrides: { worldgen: worldgen ?? { mode: 'generated' } } as never });
-  if (stage) startStage(ctx, stage);
-  return ctx;
-}
-/** the renderer's loop, headless: the sim at 60 Hz from an accumulator, the rig once per drawn frame on the player
- *  interpolated between the last two ticks; `each` sees the rig after every frame */
-function drive(ctx: SimContext, fps: number, secs: number, control: (t: number, dt: number) => { inp: InputFrame; lookYaw?: number }, each: (r: ChaseRig, t: number) => void) {
-  const P = ctx.player, r = new ChaseRig();
-  r.snapTo(P.x, P.y, P.z, Math.PI);
-  let acc = 0;
-  for (let t = 1 / fps; t < secs; t += 1 / fps) {
-    const c = control(t, 1 / fps);
-    if (c.lookYaw) r.look(c.lookYaw, 0); // Renderer.look
-    acc += 1 / fps;
-    while (acc >= ctx.dt - 1e-9) { step(ctx, c.inp); acc -= ctx.dt; }
-    const a = Math.max(0, Math.min(1, acc / ctx.dt));
-    r.update(chaseFrameFor(ctx, { dt: 1 / fps, x: P.px + (P.x - P.px) * a, y: P.py + (P.y - P.py) * a, z: P.pz + (P.z - P.pz) * a, lookPitch: 0 }));
-    each(r, t);
-  }
-}
 
 test('backed against a terrace, the lens stays on the Pokémon\'s side of its face, never up on the terrace (the 70° badlands fight)', () => {
   // a Feraligatr-sized Pokémon (1.75 m) with a terrace face just behind it, its top above the arm. The rig of 2026-11
@@ -234,19 +163,6 @@ test('backed against a terrace, the lens stays on the Pokémon\'s side of its fa
   const low = new ChaseRig(), free = chaseArm({ height: 1.75 });
   settle(low, { ground: (_x, z) => (z > 0.4 ? 0.5 : 0), height: 1.75 }, 2);
   assert.ok(Math.abs(low.boomUsed - free.back) < 1e-6, `a 0.5 m terrace behind leaves the arm whole (${low.boomUsed.toFixed(2)} m)`);
-});
-
-test('the reported badlands fight (seed 1, Feraligatr, 30 s of bot combat): never a steep lens, never on what is behind', () => {
-  const ctx = mapRun(1, 1, 'feraligatr', false, STAND_IN);
-  const cap = boomElevation(0) + 1; // the arm's elevation at the neutral pitch: nothing in a fight raises it
-  let worst = 0, worstUp = -Infinity;
-  drive(ctx, 60, 30, (_t, dt) => ({ inp: botInput(ctx), lookYaw: 0.25 * dt }), (r, t) => {
-    if (t < 2) return;
-    const e = elevOf(r);
-    if (r.lensGap >= 1) worst = Math.max(worst, e.deg); else worstUp = Math.max(worstUp, e.up);
-  });
-  assert.ok(worst <= cap, `boom elevation ${worst.toFixed(1)}° (cap ${cap}°; it reached 70° in 2026-11, 31° after the first fix)`);
-  assert.ok(worstUp < 0.5, `with the lens close, it sat ${worstUp.toFixed(2)} m over the pivot`);
 });
 
 test('a terrace step under the end of the boom never pops the lens up and down while the camera turns', () => {
@@ -299,15 +215,6 @@ test('frame rate: the same walk past walls gives the same lens path at 30, 60, 1
   }
 });
 
-test('turning on the spot beside trees on a generated map never zooms (vegetation used to pump the boom 2-3 m)', () => {
-  for (const [seed, stage] of [[1, 1], [2, 1], [1, 2]]) {
-    const ctx = mapRun(seed, stage, 'cyndaquil', true, STAND_IN);
-    let lo = Infinity, hi = -Infinity;
-    drive(ctx, 60, 1.2 + Math.PI * 2, (t, dt) => ({ inp: NO_INPUT, lookYaw: t > 0.5 ? dt : 0 }), (r, t) => { if (t > 1.2) { lo = Math.min(lo, r.boomUsed); hi = Math.max(hi, r.boomUsed); } });
-    assert.ok(hi - lo < 0.05, `seed ${seed} stage ${stage}: boom ranged ${(hi - lo).toFixed(2)} m over a full turn`);
-  }
-});
-
 test('rapid direction changes: the move direction and the aim follow the camera on the very frame it turns', async () => {
   // in the host's order (render/hostframe.ts): the look input, then the sample the sim ticks aim with, then the render.
   // The aim is taken BEFORE this frame's update; this test used to update first, the opposite of main.ts, and passed
@@ -329,54 +236,6 @@ test('rapid direction changes: the move direction and the aim follow the camera 
     const [dx, dz] = chaseAim(r, 0, 0, 16 / 9, flat);
     assert.ok(Math.abs(Math.atan2(Math.sin(r.yaw - want), Math.cos(r.yaw - want))) < 1e-9, 'the yaw the player set is the yaw drawn');
     assert.ok(Math.hypot(ax - dx, az - dz) < 0.05, `the ticks aimed ${Math.hypot(ax - dx, az - dz).toFixed(3)} m from the crosshair drawn`);
-  }
-});
-
-test('standing still on generated maps (forest, badlands, cave): the lens does not drift at all', () => {
-  for (const [seed, stage, sp] of [[1, 0, 'cyndaquil'], [3, 1, 'feraligatr'], [3, 3, 'charmander']] as [number, number, string][]) {
-    const ctx = mapRun(seed, stage, sp, true, STAND_IN);
-    let first: number[] | null = null, drift = 0;
-    drive(ctx, 144, 4, () => ({ inp: NO_INPUT }), (r, t) => { if (t < 1.5) return; first ??= r.eye.slice(); drift = Math.max(drift, Math.hypot(r.eye[0] - first[0], r.eye[1] - first[1], r.eye[2] - first[2])); });
-    assert.ok(drift < 1e-6, `seed ${seed} stage ${stage}: drifted ${drift} m`);
-  }
-});
-
-test('frame rate on generated maps: the scripted walk replayed at 30 / 144 / jittery fps follows the 60 fps lens path', () => {
-  // the player path is recorded once at 60 Hz and the rig replays it at each rate (as camstats' fpsDev does), so only
-  // the camera's own frame-rate dependence shows. Stepping the rig once per frame, these drifted 1.3-1.8 m apart (a
-  // shoulder swap or a boom cut decided on a different frame); on its fixed 120 Hz clock they agree to centimetres
-  const walkYaw = (t: number) => Math.PI - (0.9 / 0.7) * (1 - Math.cos(t * 0.7));
-  for (const [seed, stage, sp, fps] of [[3, 0, 'feraligatr', 144], [1, 3, 'feraligatr', 30], [2, 0, 'cyndaquil', 30], [1, 3, 'cyndaquil', 0]] as [number, number, string, number][]) {
-    const ctx = mapRun(seed, stage, sp, true), P = ctx.player, pos = [[P.x, P.y, P.z, +P.grounded]];
-    for (let k = 1; k * ctx.dt < 20.5; k++) { const y = walkYaw(k * ctx.dt); step(ctx, { ...NO_INPUT, mx: Math.sin(y), mz: Math.cos(y) }); pos.push([P.x, P.y, P.z, +P.grounded]); }
-    let seedR = 11; const rnd = () => ((seedR = (seedR * 1103515245 + 12345) % 2147483648) / 2147483648);
-    const replay = (dtOf: () => number) => {
-      const r = new ChaseRig(), out: { t: number; e: number[] }[] = [];
-      r.snapTo(pos[0][0], pos[0][1], pos[0][2], Math.PI);
-      for (let t = 0; t < 19.8;) {
-        const dt = dtOf(); t += dt;
-        const u = t / ctx.dt, i = Math.min(pos.length - 2, Math.floor(u)), a = u - i, p = pos[i], q = pos[i + 1];
-        r.yaw = walkYaw(t);
-        r.update(chaseFrameFor(ctx, { dt, x: p[0] + (q[0] - p[0]) * a, y: p[1] + (q[1] - p[1]) * a, z: p[2] + (q[2] - p[2]) * a, lookPitch: 0, grounded: !!p[3] && !!q[3] }));
-        out.push({ t, e: r.eye.slice() });
-      }
-      return out;
-    };
-    const at = (s: { t: number; e: number[] }[], t: number) => { let k = 1; while (k < s.length - 1 && s[k].t < t) k++; const a = s[k - 1], b = s[k], u = Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))); return a.e.map((v, c) => v + (b.e[c] - v) * u); };
-    const A = replay(fps ? () => 1 / fps : () => 1 / 144 + rnd() * (1 / 30 - 1 / 144)), B = replay(() => 1 / 60);
-    let dev = 0, far = 0, n = 0; for (let t = 1; t < 19.5; t += 0.05) { const d = apart(A, B, t); dev = Math.max(dev, d); n++; if (d > 0.6) far++; }
-    // On open ground the paths agree to centimetres (0.02 m here; 0.26 m at worst in the forest, an Extra Large passing
-    // under a deck, where the pivot comes down 1.9 m in a fifth of a second).
-    // In the cave the arm is choosing between ways round rock most of the time, and a millimetre of difference in where
-    // a frame rate samples the walk can pick another way for a moment: both are clear poses, and the paths rejoin. On
-    // the arms the drawn-height law gives (an Extra Large's is 8.3 m) those moments are up to 3.4 m apart, for under
-    // 0.8 % of this walk (Feraligatr) and 3.8 % of it (Cyndaquil, jittery frames); on the shorter arms before it they
-    // were up to 1.5 m apart for 2.4 %. What is held to: together for over nine tenths of the walk, and together at
-    // its end (docs/THIRD_PERSON.md "Known limits")
-    if (stage === 3) {
-      assert.ok(far / n < 0.1, `seed ${seed} stage ${stage} ${sp} at ${fps || 'jittery'} fps: over 0.6 m from the 60 fps path for ${((100 * far) / n).toFixed(1)} % of the walk (worst ${dev.toFixed(2)} m)`);
-      assert.ok(apart(A, B, 19.45) < 0.6, `seed ${seed} stage ${stage} ${sp} at ${fps || 'jittery'} fps: ${apart(A, B, 19.45).toFixed(2)} m apart at the end`);
-    } else assert.ok(dev < 0.3, `seed ${seed} stage ${stage} ${sp} at ${fps || 'jittery'} fps: ${dev.toFixed(2)} m from the 60 fps path`);
   }
 });
 

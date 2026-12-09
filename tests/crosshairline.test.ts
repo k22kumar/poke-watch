@@ -8,14 +8,13 @@
 // with no owning prop, role `cover`) is a prop the camera's lens passes and dissolves (rules/lenspasses.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/nav';
 import './setup/physics';
 import { defaultRules } from '../src/rules/defaults';
-import { SHIPPED_RULES } from '../src/rules/shipped';
-import { BIOMES } from '../src/rules/stages';
 import { SPECIES } from '../src/rules/species';
 import { anatomyOf } from '../src/rules/anatomy';
 import { bodyOf } from '../src/rules/sizing';
-import { World } from '../src/sim/world';
+import { testMap, tileBox, type Box } from './fixtures/testmaps';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { spawnEnemy } from '../src/sim/enemies';
 import { compileMove } from '../src/sim/moves';
@@ -30,31 +29,19 @@ import { SHOT_LOOK } from '../src/rules/shotlook';
 type V3 = [number, number, number];
 type CastEv = Extract<SimEvent, { t: 'cast' }>;
 /** the rule under test, and the eye rule it replaces for the player (the control) */
-const LINE = { viewSight: true, crosshairLine: true }, EYE = { viewSight: true };
+const LINE = { viewSight: true, crosshairLine: true }, EYE = { viewSight: true, crosshairLine: false };
 
-/** a private flat grass plain at height 0 on the run's own rules and physics bridge (so its queries are Rapier's), edited
- *  by `build` before any query */
-function flatWorld(ctx: SimContext, build: (W: World) => void): World {
-  const W = new World(ctx.rules, BIOMES.meadow, 5, ctx.physics);
-  const n = W.w * W.h, M = W.map;
-  const map = { ...M, terrain: new Uint8Array(n), elev: new Float32Array(n), stairs: new Uint8Array(n), wall: new Uint8Array(n), platform: new Float32Array(n), over: new Float32Array(n), wlevel: undefined };
-  Object.assign(W, { map, over: map.over, voids: new Uint8Array(n), los: true });
-  build(W);
-  return W;
-}
-const K = (W: World, i: number, j: number) => j * W.w + i;
-const C = (W: World, i: number) => i - W.half + 0.5;
 const medium = SPECIES.filter((s) => !s.wave && bodyOf(s).sizeClass === 'medium' && !bodyOf(s).authored && !s.flying).map((s) => s.id).sort()[0];
 
 interface Scene { ctx: SimContext; P: V3 }
-/** a run on Rapier on a private flat world, the partner at the centre of tile (50, 50) facing +z, its only move `move` */
-function scene(aim: object, build: (W: World) => void = () => {}, species = 'charmander', move = 'ember'): Scene {
-  const ctx = createRun({ seed: 1, species, ruleOverrides: { aim, physics: { engine: 'rapier' } } as never });
-  ctx.world = flatWorld(ctx, build);
-  assert.ok(ctx.world.physics, 'the scene runs on Rapier');
+/** a run on a test map of `boxes` on the 3D stack (X1b-1: tests/fixtures/testmaps.ts, in place of a private flat tile
+ *  world on Rapier), the partner at the origin facing +z, its only move `move` */
+function scene(aim: object, boxes: Box[] = [], species = 'charmander', move = 'ember'): Scene {
+  const ctx = createRun({ seed: 1, species, ruleOverrides: { aim, world: { map: testMap(boxes, 40, [0, -20]) } } as never });
+  assert.ok(ctx.physics, 'the scene runs on Rapier');
   ctx.enemies.clear(); ctx.bodies.clear(); ctx.projectiles.clear(); ctx.zones.clear();
-  const p = ctx.player, W = ctx.world;
-  p.x = p.px = C(W, 50); p.z = p.pz = C(W, 50); p.y = p.py = 0; p.facing = 0;
+  const p = ctx.player;
+  p.x = p.px = 0; p.z = p.pz = 0; p.y = p.py = 0; p.facing = 0;
   p.moves.length = 0;
   p.moves.push({ key: move, level: 1, cd: 0, spec: compileMove(ctx.rules, move) });
   ctx.grid.rebuild(ctx.enemies.hi, ctx.enemies.x, ctx.enemies.z, ctx.enemies.alive);
@@ -92,36 +79,39 @@ function fire(ctx: SimContext, aim: InputFrame['aim'], ticks = 90): Shot {
 
 // ---------------------------------------------------------------------------------------------------------- the scenes
 
-/** Charmander behind a wall's corner: the wall (3 m) runs 1.5 to 2.5 m ahead and ends 0.5 m to its right; a target 10 m
+/** Charmander behind a wall's corner: the wall (3.70 m; the tile scene's was 3 m) runs 1.5 to 2.5 m ahead and ends 0.5 m
+ *  to its right; a target 10 m
  *  ahead and 1.3 m to the right (Charmander's side offset, F132), the crosshair's line level at the eye's height from a
  *  lens 3 m behind on that side. The line passes 0.8 m clear of the corner; the line from the eye meets it */
 function corner(aim: object, move = 'ember') {
-  const s = scene(aim, (W) => { for (let i = 44; i <= 50; i++) W.map.elev[K(W, i, 52)] = 3; }, 'charmander', move);
+  const s = scene(aim, [tileBox(44, 50, 52, 52, 3.7)], 'charmander', move);
   const { ctx, P } = s, eye = anatomyOf(ctx.player.species, ctx.rules).eye.up;
   const e = put(ctx, P[0] + 1.3, P[2] + 10, eye);
   return { ...s, e, aim: ray([P[0] + 1.3, eye, P[2] - 3], [P[0] + 1.3, eye, P[2] + 10 - ctx.enemies.radius[e] + 0.02]) };
 }
 /** a target 3 m up over a 2 m wall (taller than Charmander's eye, 0.81 m) 1.5 to 2.5 m ahead; a lens 4 m up behind */
 function overWall(aim: object) {
-  const s = scene(aim, (W) => { for (let i = 44; i <= 56; i++) W.map.elev[K(W, i, 52)] = 2; });
+  const s = scene(aim, [tileBox(44, 56, 52, 52, 2)]);
   const { ctx, P } = s;
   const e = put(ctx, P[0] + 1.3, P[2] + 10, 3);
   return { ...s, e, aim: ray([P[0] + 1.3, 4, P[2] - 4], [P[0] + 1.3, 3, P[2] + 10 - ctx.enemies.radius[e] + 0.02]) };
 }
-/** a 3 m solid (raised terrain, or with `prop` a low prop the lens passes) on tile (51, 48), 1.5 to 2.5 m behind the
+/** a 3.70 m solid (rock, or with `prop` a cover block the lens passes: src/rules/lenspasses.ts; the tile scene's was 3 m
+ *  raised terrain or a low prop) on tile (51, 48), 1.5 to 2.5 m behind the
  *  partner and 0.5 to 1.5 m to its right; the crosshair's line, level 1 m up from a lens 4 m behind, passes through it
  *  to a target 10 m ahead. The eye's plane is past the solid */
 function lensSide(aim: object, prop: boolean) {
-  const s = scene(aim, (W) => { if (prop) W.map.platform[K(W, 51, 48)] = 3; else W.map.elev[K(W, 51, 48)] = 3; });
+  const s = scene(aim, [{ ...tileBox(51, 51, 48, 48, 3.7), role: prop ? 'cover' : 'rock' }]);
   const { ctx, P } = s;
   const e = put(ctx, P[0] + 1, P[2] + 10, 1);
   return { ...s, e, aim: ray([P[0] + 1, 1, P[2] - 4], [P[0] + 1, 1, P[2] + 10 - ctx.enemies.radius[e] + 0.02]) };
 }
-/** CL-Q13's rock (tests/viewsight.test.ts): a block 3 m tall, 0.5 to 3.5 m to the right and 1.5 m behind to 2.5 m
+/** CL-Q13's rock (tests/viewsight.test.ts): a block 3.70 m tall (3 m in the tile scene), 0.5 to 3.5 m to the right and
+ *  1.5 m behind to 2.5 m
  *  ahead; the crosshair's line from a lens above it passes the eye's plane inside it, then on to a target beyond it.
  *  With `prop` the block is a low prop the lens passes, so the line reaches the eye's plane inside it */
 function inside(aim: object, prop: boolean) {
-  const s = scene(aim, (W) => { for (let i = 51; i <= 53; i++) for (let j = 49; j <= 52; j++) if (prop) W.map.platform[K(W, i, j)] = 3; else W.map.elev[K(W, i, j)] = 3; });
+  const s = scene(aim, [{ ...tileBox(51, 53, 49, 52, 3.7), role: prop ? 'cover' : 'rock' }]);
   const { ctx, P } = s;
   const lens: V3 = [P[0] + 2, 4, P[2] - 4], G: V3 = [P[0] + 4, 0, P[2] + 10];
   const e = put(ctx, P[0] + 4.6, P[2] + 12, 0.5);
@@ -255,9 +245,8 @@ test('D51 the HUD and the shot never disagree: a body the shot\'s volume meets b
   assert.ok(blocked > 0 && clear > 0, `both outcomes (${blocked} blocked, ${clear} clear)`);
 });
 
-test('D51 is the shipped rule, and off by default (the tile game and the scenarios without the shipped rules keep theirs)', () => {
-  assert.equal(SHIPPED_RULES.aim.crosshairLine, true);
-  assert.equal(defaultRules.aim.crosshairLine, false);
+test('D51 is the shipped rule, the default since X1b-1 (D52: the defaults are the shipped game)', () => {
+  assert.equal(defaultRules.aim.crosshairLine, true);
   assert.equal(defaultRules.aim.worldRadius, 0, 'the shot meets the world where the crosshair\'s line does');
   assert.equal(defaultRules.aim.beamWorldRadius, 0);
 });
@@ -268,7 +257,7 @@ test('D51 the drawn shot: at the mouth on its first frame, eased onto the sim\'s
   for (const species of ['charmander', 'onix']) {
     const { ctx, aim } = corner(LINE, 'ember');
     if (species !== 'charmander') { disposeRun(ctx); }
-    const run = species === 'charmander' ? ctx : scene(LINE, () => {}, species).ctx;
+    const run = species === 'charmander' ? ctx : scene(LINE, [], species).ctx;
     const P = run.player, eyeUp = anatomyOf(P.species, run.rules).eye.up;
     const a = species === 'charmander' ? aim : ray([P.x + 3.5, eyeUp, P.z - 6], [P.x + 3.5, eyeUp, P.z + 20]);
     const draw = new ShotDraw(SHOT_LOOK.blend), Pr = run.projectiles, at: V3 = [0, 0, 0];

@@ -30,7 +30,8 @@ const toward = (ctx: SimContext, x: number, z: number): Partial<InputFrame> => {
 const jumpAt = (t: number, at: number): Partial<InputFrame> => (t === at ? { jump: true, jumpPressed: true } : t > at && t < at + 12 ? { jump: true, jumpPressed: false } : { jumpPressed: false });
 
 test('mesh range: the mesh world needs the 3D stack', () => {
-  assert.throws(() => createRun({ mode: RANGE, seed: 1, species: 'tauros', ruleOverrides: { world: { source: 'mesh', map: 'range-slice' } } as never }), /3D stack/);
+  // X1b-1: the 3D stack is the default; the flags stay until X1b-3, so a mesh world with them off still refuses
+  assert.throws(() => createRun({ mode: RANGE, seed: 1, species: 'tauros', ruleOverrides: { physics: { engine: 'tiles' }, nav: { engine: 'flow' }, world: { source: 'mesh', map: 'range-slice' } } as never }), /3D stack/);
   assert.throws(() => createRun({ mode: RANGE, seed: 1, species: 'tauros', ruleOverrides: { ...MESH, world: { source: 'mesh', map: 'nowhere' } } as never }), /no authored map/);
 });
 

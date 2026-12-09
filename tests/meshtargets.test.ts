@@ -6,7 +6,6 @@ import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
 import { MESH_TARGETS, RANGE_MESH_TARGETS, RANGE_TARGETS, type TargetSet } from '../src/rules/targets';
-import { SHIPPED_RULES } from '../src/rules/shipped';
 import { RANGE } from '../src/mods';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { replayHash } from '../src/sim/checksum';
@@ -14,7 +13,7 @@ import { botInput } from '../src/sim/bot';
 import { targetGoal } from '../src/sim/targets';
 import { worldOf } from '../src/sim/worldquery';
 
-const run = (targets: TargetSet, overrides: unknown = SHIPPED_RULES) => createRun({ seed: 1, species: 'charmander', mode: RANGE, targets, ruleOverrides: overrides as never });
+const run = (targets: TargetSet, overrides: unknown = {}) => createRun({ seed: 1, species: 'charmander', mode: RANGE, targets, ruleOverrides: overrides as never });
 
 test('the 3D range plays its marker set; its places are RANGE_TARGETS\' spawn offsets', () => {
   assert.equal(MESH_TARGETS.range, RANGE_MESH_TARGETS);
@@ -50,6 +49,4 @@ test('the marker set plays exactly as the spawn-offset set did on the 3D range',
 test('a target set that names a marker the map lacks throws when the run starts', () => {
   const missing: TargetSet = { id: 'missing', targets: [{ species: 'geodude', kind: 'dummy', from: 'marker', marker: 'no-such-marker', dx: 0, dz: 0 }] };
   assert.throws(() => run(missing), /no marker 'no-such-marker'/);
-  // the tile range has no named markers
-  assert.throws(() => run(RANGE_MESH_TARGETS, { worldgen: { arena: 'range' } }), /no marker 'target-1'/);
 });

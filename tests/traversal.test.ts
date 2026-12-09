@@ -3,6 +3,8 @@
 // preservation is gated by scripts/checksum.ts; these tests pin the data model and the readers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { deepMerge } from '../src/core/util';

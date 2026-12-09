@@ -5,12 +5,12 @@
 // launch modes (the muzzle; the eye under rules.aim.viewSight).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultRules } from '../src/rules/defaults';
-import { BIOMES } from '../src/rules/stages';
+import './setup/physics';
+import './setup/nav';
 import { anatomyOf } from '../src/rules/anatomy';
 import { bodyOf, partnerFootprint, partnerRadius } from '../src/rules/sizing';
 import { FRAMING, lawFor } from '../src/rules/framing';
-import { World } from '../src/sim/world';
+import { testMap } from './fixtures/testmaps';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { spawnEnemy } from '../src/sim/enemies';
 import { compileMove } from '../src/sim/moves';
@@ -23,15 +23,6 @@ import { Rig3D, type RigProbe } from '../src/render/rig3d';
 
 const D2R = Math.PI / 180;
 
-/** a private flat grass plain at height 0 (tests/aim3d.test.ts flatWorld) */
-function flatWorld(): World {
-  const W = new World(defaultRules, BIOMES.meadow, 5);
-  const n = W.w * W.h, M = W.map;
-  const map = { ...M, terrain: new Uint8Array(n), elev: new Float32Array(n), stairs: new Uint8Array(n), wall: new Uint8Array(n), platform: new Float32Array(n), over: new Float32Array(n), wlevel: undefined, props: [], decor: [], hazardMask: undefined, liquid: undefined, pads: undefined, lifts: undefined, deepWater: undefined };
-  Object.assign(W, { map, over: map.over, voids: new Uint8Array(n), los: true });
-  return W;
-}
-
 /** flat ground for the lens: it keeps its clearance over y = 0 (the game's probe does the same on the range's field) */
 const GROUND: RigProbe = {
   free(_ox, oy, _oz, _dx, dy, _dz, len) { return dy < -1e-9 ? Math.max(0, Math.min(len, (FRAMING.lensClear - oy) / dy)) : len; },
@@ -39,11 +30,11 @@ const GROUND: RigProbe = {
   near(_x, y) { return y < FRAMING.lensClear - 1e-9; },
 };
 
-/** a run on the plain, the partner at its centre facing +z with an Ember (a bolt) as its primary */
+/** a run on a flat test map (X1b-1: tests/fixtures/testmaps.ts, in place of a private flat tile plain), the partner near
+ *  its centre facing +z with an Ember (a bolt) as its primary; the muzzle or the eye (viewSight), the crosshair's line off
+ *  (the rules these scenes were written for: since X1b-1 the player's shots take the line by default, D51) */
 function scene(species: string, viewSight: boolean): SimContext {
-  const ctx = createRun({ seed: 1, species, ruleOverrides: { aim: { viewSight } } } as never);
-  const W = flatWorld();
-  ctx.world = W;
+  const ctx = createRun({ seed: 1, species, ruleOverrides: { aim: { viewSight, crosshairLine: false }, world: { map: testMap([], 16) } } } as never);
   ctx.enemies.clear(); ctx.bodies.clear(); ctx.projectiles.clear(); ctx.zones.clear();
   const p = ctx.player;
   p.x = p.px = 0.5; p.z = p.pz = 0.5; p.y = p.py = 0; p.facing = 0;

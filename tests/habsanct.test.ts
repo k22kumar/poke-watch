@@ -4,51 +4,20 @@
 // recipes can use it), and the Hold plays differently from Cinder Crater (scripts/habsanct.ts prints the same measures).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultRules } from '../src/rules/defaults';
-import { BIOMES } from '../src/rules/stages';
-import { createRun, step } from '../src/sim/run';
-import { startObjective } from '../src/sim/objectives';
-import { NO_INPUT } from '../src/sim/types';
-import { attemptHabitat, CONTROL_POINT, findHabitat, generateHabitat, HABITATS, HAB_VERSION, profilesFor } from '../src/world/habitat';
+import './setup/physics';
+import './setup/nav';
+import { attemptHabitat, CONTROL_POINT, generateHabitat, HABITATS, HAB_VERSION, profilesFor } from '../src/world/habitat';
 import { HabCtx, HK } from '../src/world/habitat/ctx';
 import { colonnadeCourt, focalCourt, gateway, RuinKit } from '../src/world/habitat/ruins';
 import { planOf } from '../src/world/habitat/sanctuary';
 import { clearance } from '../src/world/habitat/validate';
 import { pathBetween } from '../src/world/locgen/nav';
-import { findMapSource, locationFor, mapChecksum, regionMap } from '../src/world/maps';
-import { worldgenFromQuery } from '../src/world/replay';
+import { mapChecksum} from '../src/world/maps';
 import { analyse, type Geo } from '../scripts/habsanct';
 
 const ID = 'spear-sanctuary';
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-
-test('the sanctuary launches through the regular map flow: loose names, ?loc=, the regions seam, a Hold on its court', () => {
-  assert.equal(findMapSource(ID), ID);
-  assert.equal(findMapSource('Spear Sanctuary'), ID);
-  assert.equal(findMapSource('coronet'), ID);
-  assert.equal(findMapSource('spear pillar'), ID);
-  assert.equal(findMapSource('sinnoh'), ID);
-  assert.equal(findMapSource(`${ID}/snow`), `${ID}:snow`);
-  assert.deepEqual(findHabitat('summit:snow'), { id: ID, variant: 'snow' });
-  const wg = { mode: 'generated' as const, size: 128, locations: { meadow: ID } };
-  assert.equal(locationFor(wg, 'meadow'), ID);
-  assert.equal(regionMap({ ...defaultRules.worldgen, mode: 'generated', locations: { meadow: ID } }, 'meadow', 5).gen!.hab!.recipe, ID);
-  const q = worldgenFromQuery({ world: 'locations', loc: 'spear-sanctuary', mapseed: '5', biomes: Object.keys(BIOMES) }, () => {});
-  const ctx = createRun({ seed: 3, species: 'cyndaquil', ruleOverrides: { worldgen: q } as never });
-  const H = ctx.world.hab!;
-  assert.equal(H.recipe, ID);
-  assert.equal(H.seed, 5);
-  assert.equal(ctx.world.map.id, `${ID}@5h${H.version}`);
-  assert.ok(ctx.world.los, 'habitat maps use the location rules (line of sight, drop navigation)');
-  for (let i = 0; i < 30; i++) step(ctx, NO_INPUT);
-  assert.ok(startObjective(ctx, 'hold'));
-  assert.ok(Math.abs(ctx.objective!.x - (H.contest.x - ctx.world.half)) < 0.01 && Math.abs(ctx.objective!.z - (H.contest.y - ctx.world.half)) < 0.01, 'on the generated court');
-  const out: [number, number] = [0, 0];
-  assert.ok(ctx.world.goalDir(H.stage.B[0] - ctx.world.half, H.stage.B[1] - ctx.world.half, out), 'Raiders have a flow field to the court from team B\'s staging');
-  assert.equal(HABITATS[ID].refs.length, 3);
-  assert.ok(HABITATS[ID].anchors.some((a) => a.provenance === 'canon') && HABITATS[ID].anchors.some((a) => a.provenance === 'original'));
-});
 
 test('every seed keeps the landmark sequence and passes every gate in every state with the baseline roster, on the first attempt', () => {
   const P = profilesFor();

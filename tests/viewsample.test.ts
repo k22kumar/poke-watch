@@ -1,14 +1,23 @@
 // Third-person view-state contract (docs/THIRD_PERSON.md "View-state contract", docs/THIRD_PERSON_IMPLEMENTATION.md
-// Phase 1): the host's real frame order (render/hostframe.ts runFrame, the function main.ts calls) driven headless with a
-// real ChaseRig, the renderer's own probes and size-class framing (render/chaseinput.ts), against a real run. No GL, no
-// DOM.
+// Phase 1): the host's real frame order (render/hostframe.ts runFrame, the function main.ts calls) driven headless with
+// the game's 3D rig (render/rig3d.ts Rig3D, fed as Renderer.render feeds it: the anatomy, the outline, the framing law and
+// the world probe of render/rigworld.ts), against a real run on the 3D stack. No GL, no DOM. (X1b-1: the tile ChaseRig on
+// tile maps before; the tile chase rig is X1b-2's to delete.)
 //
 // What is pinned: the look input of a frame reaches the aim of that frame's ticks (yaw and pitch together); every tick
 // of a frame aims with the same immutable sample; what is drawn at the end of the frame is that sample advanced by the
 // rig's own clock, once; the sim depends only on the recorded InputFrames.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { CHASE_CONFIG, ChaseRig, chaseAim, chaseArm, lookPitchRange, type ViewSample } from '../src/render/camera';
+import { Rig3D } from '../src/render/rig3d';
+import { rigWorldFor, type RigWorld } from '../src/render/rigworld';
+import { classOutline } from '../src/render/framing';
+import { anatomyOf } from '../src/rules/anatomy';
+import { lawFor } from '../src/rules/framing';
+import type { MeshWorld } from '../src/sim/meshworld';
 /** the back distance the framing law gives a subject with no measured art (the fallback outline of its size class) */
 const chaseBoom = (visual: number) => chaseArm({ height: visual, visual }).back;
 
@@ -23,12 +32,9 @@ import { BTN, NO_INPUT, type InputFrame, type SimContext } from '../src/sim/type
 const D2R = Math.PI / 180;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
-/** the regions the replay test ran on before C1, with a habitat map for each classic region (badlands → Cinder Crater's
- *  rough ground, frost → Memorial Ridge's trees); meadow and dusk keep the default rotation's locations */
-const STAND_IN = { mode: 'generated', locations: { meadow: 'viridian-forest', badlands: 'volcanic-ridge', frost: 'forest-cemetery', dusk: 'mt-moon' } };
-/** `worldgen`: the map rules to run on instead of the default generated rotation */
-function mapRun(seed: number, stage: number, species: string, worldgen?: object) {
-  const ctx = createRun({ seed, species, ruleOverrides: { worldgen: worldgen ?? { mode: 'generated' } } as never });
+/** a run on the 3D range (X1b-1: the tile maps of the generated rotation before), stage `stage`, with no enemies */
+function mapRun(seed: number, stage: number, species: string) {
+  const ctx = createRun({ seed, species });
   if (stage) startStage(ctx, stage);
   for (let i = 0; i < ctx.enemies.hi; i++) ctx.enemies.alive[i] = 0;
   ctx.enemies.count = 0;
@@ -47,7 +53,8 @@ interface FrameOut {
 
 /** main.ts frame() and Renderer's chase path, headless: look -> one sample -> due ticks -> rig.update once */
 class Host {
-  rig = new ChaseRig();
+  rig = new Rig3D();
+  private probe: RigWorld | null = null;
   acc = 0;
   width = 1280; height = 720;
   paused = false;
@@ -88,10 +95,11 @@ class Host {
     this.render(real);
     return { view: fr.view, aims, drawn: chaseAim(this.rig, P.x, P.z, this.width / this.height, this.ground), steps: fr.steps };
   }
-  /** Renderer.render, chase branch: the player interpolated by acc / dt, the rig advanced by the frame time */
+  /** Renderer.render, the 3D rig's branch: the player interpolated by acc / dt, the rig advanced by the frame time */
   render(real: number) {
-    const c = this.ctx, P = c.player, a = clamp(this.acc / c.dt, 0, 1);
-    this.rig.update(chaseFrameFor(c, { dt: real, x: P.px + (P.x - P.px) * a, y: P.py + (P.y - P.py) * a, z: P.pz + (P.z - P.pz) * a, lookPitch: 0 }), { pitchRange: lookPitchRange(), fovOffset: 0 });
+    const c = this.ctx, P = c.player, a = clamp(this.acc / c.dt, 0, 1), an = anatomyOf(P.species, c.rules);
+    this.probe = rigWorldFor(c, (c.world as unknown as MeshWorld).model, this.probe);
+    this.rig.update({ dt: real, x: P.px + (P.x - P.px) * a, y: P.py + (P.y - P.py) * a, z: P.pz + (P.z - P.pz) * a, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: classOutline(chaseSubject(c).visual), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe: this.probe }, { pitchRange: lookPitchRange(), fovOffset: 0 });
   }
   settle(secs: number, fps = 60) { for (let t = 0; t < secs; t += 1 / fps) this.frame(1 / fps); }
 }
@@ -295,12 +303,12 @@ test('deterministic replay: the sim depends only on the recorded InputFrames, no
       h.frame(dt, [Math.sin(i / 17) * 0.08, Math.cos(i / 23) * 0.01], i % 40 < 6 ? BTN.basic : 0, i % 90 < 60 ? 'fwd' : 'right');
     }
   };
-  const a = new Host(mapRun(4, 1, 'totodile', STAND_IN)), b = new Host(mapRun(4, 1, 'totodile', STAND_IN));
+  const a = new Host(mapRun(4, 1, 'totodile')), b = new Host(mapRun(4, 1, 'totodile'));
   script(a); script(b);
   assert.deepEqual(a.log, b.log, 'the same look and frame times produce the same input record');
   assert.equal(stateHash(a.ctx), stateHash(b.ctx));
   // replayed without any camera
-  const r = mapRun(4, 1, 'totodile', STAND_IN);
+  const r = mapRun(4, 1, 'totodile');
   for (const inp of a.log) step(r, inp);
   assert.equal(stateHash(r), stateHash(a.ctx), 'replaying the record reproduces the run');
   assert.ok(a.log.some((x) => x.btn) && new Set(a.log.map((x) => x.aimX)).size > 50, 'the record exercises aim and fire');

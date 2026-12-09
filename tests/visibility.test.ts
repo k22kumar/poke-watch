@@ -5,10 +5,9 @@
 // row ahead of the partner, as tests/gate.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/nav';
 import './setup/physics';
-import { defaultRules } from '../src/rules/defaults';
-import { BIOMES } from '../src/rules/stages';
-import { World } from '../src/sim/world';
+import { testMap, tileBox } from './fixtures/testmaps';
 import { createRun, disposeRun } from '../src/sim/run';
 import { spawnEnemy } from '../src/sim/enemies';
 import { worldOf } from '../src/sim/worldquery';
@@ -18,33 +17,23 @@ import { NO_INPUT, type SimContext } from '../src/sim/types';
 import { CameraGate, InfoGate, Visibility } from '../src/render/gate';
 import { VISIBILITY, bodyPolicyFrom } from '../src/rules/visibility';
 
-function flatWorld(build: (W: World) => void): World {
-  const W = new World(defaultRules, BIOMES.meadow, 5);
-  const n = W.w * W.h, M = W.map;
-  const map = { ...M, terrain: new Uint8Array(n), elev: new Float32Array(n), stairs: new Uint8Array(n), wall: new Uint8Array(n), platform: new Float32Array(n), over: new Float32Array(n), wlevel: undefined };
-  Object.assign(W, { map, over: map.over, voids: new Uint8Array(n), los: true });
-  build(W);
-  return W;
-}
-const K = (W: World, i: number, j: number) => j * W.w + i;
-const C = (W: World, i: number) => i - W.half + 0.5;
+/** X1b-1: a test map's x or z for a tile scene's tile index, the partner at the origin (tile 50's centre before) */
+const C = (i: number) => i - 50;
 
-/** the partner at tile (50, 50) looking +z, the lens 3 m behind it at 1.5 m; a 3 m wall on row 53 under x tiles
+/** the partner at tile (50, 50) looking +z, the lens 3 m behind it at 1.5 m; a 3.70 m wall (3 m in the tile scene) on row 53 under x tiles
  *  44..51. Enemy `hid` (a Snorlax) behind the wall's middle, `open` (a Rattata) in the open, and `part` (a Snorlax)
  *  placed past the wall's end where the lens's line to its centre is blocked but a side of its card is clear */
-function scene(engine: 'tiles' | 'rapier') {
-  const ctx = createRun({ seed: 1, species: 'charmander', ruleOverrides: engine === 'rapier' ? { physics: { engine: 'rapier' } } : {} } as never) as SimContext;
-  const W = flatWorld((W) => { for (let i = 44; i <= 51; i++) W.map.elev[K(W, i, 53)] = 3; });
-  ctx.world = W;
+function scene(_engine: 'rapier') {
+  const ctx = createRun({ seed: 1, species: 'charmander', ruleOverrides: { world: { map: testMap([tileBox(44, 51, 53, 53, 3.7)], 40, [0, -20]) } } as never }) as SimContext;
   ctx.enemies.clear(); ctx.bodies.clear(); ctx.projectiles.clear(); ctx.zones.clear();
   const p = ctx.player;
-  p.x = p.px = C(W, 50); p.z = p.pz = C(W, 50); p.y = p.py = 0; p.facing = 0;
+  p.x = p.px = 0; p.z = p.pz = 0; p.y = p.py = 0; p.facing = 0;
   const lens = [p.x, 1.5, p.z - 3];
   ctx.input = { ...NO_INPUT, aim: { ox: lens[0], oy: lens[1], oz: lens[2], dx: 0, dy: -0.05, dz: 1 }, aimDev: 'mouse' } as never;
-  const E = ctx.enemies, z = C(W, 58);
-  const hid = spawnEnemy(ctx, 'snorlax', C(W, 47.5), z);
-  const open = spawnEnemy(ctx, 'rattata', C(W, 58), z);
-  const part = spawnEnemy(ctx, 'snorlax', C(W, 52), z);
+  const E = ctx.enemies, z = C(58);
+  const hid = spawnEnemy(ctx, 'snorlax', C(47.5), z);
+  const open = spawnEnemy(ctx, 'rattata', C(58), z);
+  const part = spawnEnemy(ctx, 'snorlax', C(52), z);
   for (const i of [hid, open, part]) { E.y[i] = E.py[i] = 0; E.spawnT[i] = 9; }
   const Q = worldOf(ctx), flags = QF.foliage | QF.tops;
   const clear = (i: number, a: number, u: number) => {
@@ -53,7 +42,7 @@ function scene(engine: 'tiles' | 'rapier') {
   };
   // slide `part` out from behind the wall's end until a side of its card clears while its centre and top stay hidden
   let found = false;
-  for (let x = C(W, 50); x <= C(W, 56) && !found; x += 0.05) {
+  for (let x = C(50); x <= C(56) && !found; x += 0.05) {
     E.x[part] = E.px[part] = x;
     found = !clear(part, 0, 0.5) && !clear(part, 0, 1) && VISIBILITY.camera.samples.some(([a, u]) => clear(part, a, u));
   }
@@ -70,7 +59,8 @@ test('the default body policy is natural hiding; ?vis= picks a policy and ignore
   assert.equal(bodyPolicyFrom(q('vis=xray')), 'camera');
 });
 
-for (const engine of ['tiles', 'rapier'] as const) {
+// X1b-1: on the 3D stack only (the tile engine retired with the tile game, D8)
+for (const engine of ['rapier'] as const) {
   test(`natural hiding on ${engine}: a partly hidden body is whole and its marks show; a fully hidden one's marks hide`, () => {
     const { ctx, hid, open, part, lens, found, clear } = scene(engine);
     try {
@@ -111,7 +101,7 @@ for (const engine of ['tiles', 'rapier'] as const) {
 }
 
 test('natural hiding: the fade of the marks eases over the camera fade, never popping', () => {
-  const { ctx, part, lens } = scene('tiles');
+  const { ctx, part, lens } = scene('rapier');
   try {
     const G = new CameraGate(), dt = 1 / 60;
     G.update(ctx, dt, () => true, lens);

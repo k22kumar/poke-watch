@@ -2,8 +2,11 @@
 // really runs as the player, and the production starter offer is untouched by the developer roster.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import ART from '../src/content/art.json';
-import { createRun, step } from '../src/sim/run';
+import { createRun, disposeRun, step } from '../src/sim/run';
+import { testMap } from './fixtures/testmaps';
 import { botInput } from '../src/sim/bot';
 import { spawnEnemy } from '../src/sim/enemies';
 import { controlReadiness, controlRoster, selectableSpecies, type ReadinessCheck } from '../src/sim/playability';
@@ -55,7 +58,9 @@ test('opening move: starters keep their curated move, evolved partners take thei
 });
 
 test('every selectable species starts a run with a move and damages an enemy under bot control', () => {
-  const calm = { };
+  // X1b-1: on a small flat test map of the 3D stack (tests/fixtures/testmaps.ts: a run starts in about 0.01 s there, on
+  // the 3D range in 0.35 s), each run freed after (a run on Rapier holds a physics world until disposeRun)
+  const calm = { world: { map: testMap([], 12) } };
   for (const r of selectableSpecies()) {
     const ctx = createRun({ mode: RANGE, seed: 3, species: r.id, ruleOverrides: calm as never });
     assert.ok(ctx.player.moves.length >= 1, `${r.id} has an opening move`);
@@ -65,6 +70,7 @@ test('every selectable species starts a run with a move and damages an enemy und
     for (let i = 0; i < 60 * 8 && ctx.state === 'play'; i++) step(ctx, botInput(ctx));
     assert.ok(ctx.stats.damageDealt > 0, `${r.id} dealt damage`);
     for (const v of [P.x, P.y, P.z]) assert.ok(Number.isFinite(v), `${r.id} position stays finite`);
+    disposeRun(ctx);
   }
 });
 

@@ -3,24 +3,18 @@
 # Run by hand at merge time, not in `npm run check` (setup once: tools/README.md "Python checks"):
 #   python3 -m venv .venv && .venv/bin/pip install -r tests/browser/requirements.txt
 #   npx playwright install chromium         (only if the Chromium build is not downloaded yet)
-#   .venv/bin/python -I tests/browser/range.py <path/to/index.html | http://host/path/> <outdir> [WxH] [--query k=v&...]
-# With no query it checks the shipped page (task X1a): the 3D range on the whole 3D stack, and it asserts that Rapier and
-# recast loaded at boot and the run uses them, that the run plays the generated range (`authored:range`, with colliders)
-# and that the three.js scene draws it through its builders. --query adds URL parameters to every page load; with
-# tiles=1 it is the frozen tile game (until X1b), where physics=rapier (task I1a), nav=navmesh (task I3) and mesh=range
-# (task G1b) turn on each check of their piece. An http(s) address is opened as it is (the staged site under a
-# Pages-style subpath: tools/sitecheck.mjs).
+#   .venv/bin/python -I tests/browser/range.py <path/to/index.html | http://host/path/> <outdir> [WxH]
+# It checks the shipped page (task X1a): the 3D range on the whole 3D stack, and it asserts that Rapier and recast loaded
+# at boot and the run uses them, that the run plays the generated range (`authored:range`, with colliders) and that the
+# three.js scene draws it through its builders. (X1b-1: the page has no tile game, so the `--query` that opened it with
+# `tiles=1` went.) An http(s) address is opened as it is (the staged site under a Pages-style subpath:
+# tools/sitecheck.mjs).
 # Exits 1 when a step fails, printing what it saw. Console errors and page errors are listed at the end and fail it too.
 import sys, time, json, os
 from playwright.sync_api import sync_playwright
 
 argv = sys.argv[1:]
-query = ''
-if '--query' in argv:
-    i = argv.index('--query'); query = '&' + argv[i + 1]; del argv[i:i + 2]
 html, out = argv[0], argv[1]
-# the shipped page is the 3D game; ?tiles=1 is the frozen tile game (X1a)
-shipped = 'tiles=1' not in query
 page_url = html if html.startswith('http://') or html.startswith('https://') else 'file://' + os.path.abspath(html)
 W, H = (int(x) for x in (argv[2] if len(argv) > 2 else '1280x720').split('x'))
 os.makedirs(out, exist_ok=True)
@@ -37,7 +31,7 @@ with sync_playwright() as p:
     logs = []
     pg.on('console', lambda m: logs.append(f'{m.type}: {m.text}') if m.type == 'error' and 'GPU stall' not in m.text else None)
     pg.on('pageerror', lambda e: logs.append(f'PAGEERROR: {e}'))
-    pg.goto(page_url + '?capture=1' + query)
+    pg.goto(page_url + '?capture=1')
     for _ in range(120):
         if pg.evaluate("() => !!(window.pokewatch && document.querySelector('.title-actions'))"): break
         time.sleep(0.5)
@@ -106,31 +100,27 @@ with sync_playwright() as p:
     pg.screenshot(path=f'{out}/5-dummy-hit.png')
     print('dummy before', json.dumps(dummy), 'after', json.dumps(d1))
     check(bool(d1) and d1['hp'] < d1['max'], 'fire: the dummy\'s health dropped')
-    if shipped or 'physics=rapier' in query:
-        ph = pg.evaluate("() => { const c = window.pokewatch.ctx, B = c && c.physics; return { engine: c && c.rules.physics.engine, boot: window.pokewatchPhysics || null, queries: B && B.physics ? B.physics.stats.queries : 0 }; }")
-        print('physics', json.dumps(ph))
-        check(ph['engine'] == 'rapier' and ph['boot'] is not None and ph['queries'] > 0, 'physics: the run asks Rapier (initialised at boot)')
-    if shipped or 'nav=navmesh' in query:
-        nv = pg.evaluate("() => { const c = window.pokewatch.ctx, B = c && c.nav; return { engine: c && c.rules.nav.engine, boot: window.pokewatchNav || null, builds: B ? B.builds : 0, polys: B && B.nav ? B.nav.graphs.map((g) => g.n) : [], answers: B ? B.answers : null }; }")
-        print('nav', json.dumps(nv))
-        check(nv['engine'] == 'navmesh' and nv['boot'] is not None and nv['builds'] == 1 and len(nv['polys']) == 3 and min(nv['polys']) > 0, 'nav: the run built its navmeshes on recast-navigation (initialised at boot)')
-    if shipped:
-        sp = pg.evaluate("() => { const c = window.pokewatch.ctx; return { viewSight: c && c.rules.aim.viewSight, three: !!window.pokewatchThree, backend: window.pokewatchThree ? window.pokewatchThree.backend : null }; }")
-        print('shipped', json.dumps(sp))
-        check(sp['viewSight'] is True and sp['three'], 'shipped: shots from the eye, the three.js scene drawn')
-        # task SM-D (docs/RENDER3D.md "Preparing the pipelines"): the match started only after the scene had compiled its
-        # pipelines, and the first shots, hits and effects compiled none of their own
-        pr = pg.evaluate("() => { const r = window.pokewatchThree.report(); return { prepare: r.prepare, pipelines: r.pipelines }; }")
-        print('prepare', json.dumps(pr), 'pipelines at spawn', p0)
-        check(bool(pr['prepare']) and pr['prepare']['pipelines'] > 0, 'shipped: the scene was prepared before the match\'s first frame')
-        check(p0 is not None and pr['pipelines'] == p0, 'shipped: firing at the dummy made no new pipeline (no first-use compile)')
-    if shipped or 'mesh=range' in query:
-        # task G1b: the run plays the generated 3D range (rules.world.source 'mesh'), and the scene draws it through its
-        # presentation record (the builders), front faces only
-        mw = pg.evaluate("() => { const c = window.pokewatch.ctx, W = c && c.world, t = window.pokewatchThree ? window.pokewatchThree.report() : null; return { source: c && c.rules.world.source, map: c && c.rules.world.map, model: W && W.model ? W.model.meta.source : null, colliders: W && W.model ? W.model.colliders.length : 0, scene: t && t.mesh ? { source: t.mesh.source, front: t.mesh.front, builders: Object.keys(t.mesh.builders || {}).length, triangles: t.world ? t.world.triangles : 0 } : null }; }")
-        print('mesh', json.dumps(mw))
-        check(mw['source'] == 'mesh' and mw['map'] == 'range' and mw['model'] == 'authored:range' and mw['colliders'] > 0, 'mesh: the run plays the generated 3D range')
-        check(bool(mw['scene']) and mw['scene']['source'] == 'authored:range' and mw['scene']['front'] and mw['scene']['builders'] >= 10 and mw['scene']['triangles'] > 0, 'mesh: the scene draws the range through its builders, front faces only')
+    ph = pg.evaluate("() => { const c = window.pokewatch.ctx, B = c && c.physics; return { engine: c && c.rules.physics.engine, boot: window.pokewatchPhysics || null, queries: B && B.physics ? B.physics.stats.queries : 0 }; }")
+    print('physics', json.dumps(ph))
+    check(ph['engine'] == 'rapier' and ph['boot'] is not None and ph['queries'] > 0, 'physics: the run asks Rapier (initialised at boot)')
+    nv = pg.evaluate("() => { const c = window.pokewatch.ctx, B = c && c.nav; return { engine: c && c.rules.nav.engine, boot: window.pokewatchNav || null, builds: B ? B.builds : 0, polys: B && B.nav ? B.nav.graphs.map((g) => g.n) : [], answers: B ? B.answers : null }; }")
+    print('nav', json.dumps(nv))
+    check(nv['engine'] == 'navmesh' and nv['boot'] is not None and nv['builds'] == 1 and len(nv['polys']) == 3 and min(nv['polys']) > 0, 'nav: the run built its navmeshes on recast-navigation (initialised at boot)')
+    sp = pg.evaluate("() => { const c = window.pokewatch.ctx; return { viewSight: c && c.rules.aim.viewSight, three: !!window.pokewatchThree, backend: window.pokewatchThree ? window.pokewatchThree.backend : null }; }")
+    print('shipped', json.dumps(sp))
+    check(sp['viewSight'] is True and sp['three'], 'shipped: shots from the eye, the three.js scene drawn')
+    # task SM-D (docs/RENDER3D.md "Preparing the pipelines"): the match started only after the scene had compiled its
+    # pipelines, and the first shots, hits and effects compiled none of their own
+    pr = pg.evaluate("() => { const r = window.pokewatchThree.report(); return { prepare: r.prepare, pipelines: r.pipelines }; }")
+    print('prepare', json.dumps(pr), 'pipelines at spawn', p0)
+    check(bool(pr['prepare']) and pr['prepare']['pipelines'] > 0, 'shipped: the scene was prepared before the match\'s first frame')
+    check(p0 is not None and pr['pipelines'] == p0, 'shipped: firing at the dummy made no new pipeline (no first-use compile)')
+    # task G1b: the run plays the generated 3D range (rules.world.source 'mesh'), and the scene draws it through its
+    # presentation record (the builders), front faces only
+    mw = pg.evaluate("() => { const c = window.pokewatch.ctx, W = c && c.world, t = window.pokewatchThree ? window.pokewatchThree.report() : null; return { source: c && c.rules.world.source, map: c && c.rules.world.map, model: W && W.model ? W.model.meta.source : null, colliders: W && W.model ? W.model.colliders.length : 0, scene: t && t.mesh ? { source: t.mesh.source, front: t.mesh.front, builders: Object.keys(t.mesh.builders || {}).length, triangles: t.world ? t.world.triangles : 0 } : null }; }")
+    print('mesh', json.dumps(mw))
+    check(mw['source'] == 'mesh' and mw['map'] == 'range' and mw['model'] == 'authored:range' and mw['colliders'] > 0, 'mesh: the run plays the generated 3D range')
+    check(bool(mw['scene']) and mw['scene']['source'] == 'authored:range' and mw['scene']['front'] and mw['scene']['builders'] >= 10 and mw['scene']['triangles'] > 0, 'mesh: the scene draws the range through its builders, front faces only')
 
     # quit to the title, then Caterpie: hold F (Touch) for a Breakthrough into Metapod
     pg.evaluate("() => window.pokewatch.ui.hooks.quit()")

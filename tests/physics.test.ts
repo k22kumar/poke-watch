@@ -4,29 +4,33 @@
 // as the original run does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/nav';
 import { wasmBytes } from './setup/physics';
 import { createRun, disposeRun, startStage, step } from '../src/sim/run';
 import { replayHash } from '../src/sim/checksum';
 import { NO_INPUT } from '../src/sim/types';
 import { SCENARIOS, runScenario } from './fixtures/scenarios';
 
-const ON = { physics: { engine: 'rapier' } } as const;
-const run = (worldgen: object) => createRun({ seed: 1, species: 'charmander', ruleOverrides: { ...ON, worldgen } as never });
-const gorge = { mode: 'generated', regionSeed: 1, locations: { meadow: 'river-gorge' } };
+// X1b-1: every run is on the 3D stack (the defaults); the two maps are the range and the shape test ground (the River
+// Gorge tile map was the batch's larger map before)
+const run = (world: object = {}) => createRun({ seed: 1, species: 'charmander', ruleOverrides: { world } as never });
+const ground = { map: 'shapeground', shapes: true };
 
 test('a run on physics builds its world at map entry and frees it on disposeRun (idempotent)', () => {
-  const ctx = run({ arena: 'range' });
+  const ctx = run();
   const B = ctx.physics!;
   assert.ok(B.physics && !B.physics.disposed && B.rebuilds === 1, 'enterMap built the world');
   const P = B.physics;
   disposeRun(ctx);
   assert.ok(P.disposed && B.physics === null);
   disposeRun(ctx);
-  assert.equal(createRun({ seed: 1, species: 'charmander' }).physics, null, 'the default engine (tiles) carries no bridge');
+  const d = createRun({ seed: 1, species: 'charmander' });
+  assert.ok(d.physics, 'the default engine (Rapier since X1b-1, D52) carries a bridge');
+  disposeRun(d);
 });
 
 test('a map change frees the previous map\'s physics world', () => {
-  const ctx = run({ arena: 'range' });
+  const ctx = run();
   const first = ctx.physics!.physics!;
   startStage(ctx, 1);
   assert.ok(first.disposed, 'the old world is freed');
@@ -35,11 +39,13 @@ test('a map change frees the previous map\'s physics world', () => {
 });
 
 test('wasm memory is flat over a batch of 50 runs (each disposed), and grows when runs are not disposed', () => {
-  // warm up: the allocator reaches its working size on the largest map of the batch
-  for (let i = 0; i < 2; i++) { const c = run(gorge); step(c, NO_INPUT); disposeRun(c); }
+  // warm up: the allocator reaches its working size on the batch's map. X1b-1: the batch runs on the shape test ground,
+  // whose allocator is at its working size after one run (20 pages); on the range it settles only after 50 to 75 disposed
+  // runs (23 → 27 pages, then flat over 300: measured 2026-12-09), which would cost this file 30 s more
+  for (let i = 0; i < 2; i++) { const c = run(ground); step(c, NO_INPUT); disposeRun(c); }
   const before = wasmBytes();
   for (let i = 0; i < 50; i++) {
-    const c = run(i % 2 ? gorge : { arena: 'range' });
+    const c = run(ground);
     for (let t = 0; t < 3; t++) step(c, NO_INPUT);
     disposeRun(c);
   }
@@ -47,13 +53,13 @@ test('wasm memory is flat over a batch of 50 runs (each disposed), and grows whe
   assert.equal(after, before, `wasm memory ${before} → ${after} bytes over 50 disposed runs`);
   // the control: the same runs left undisposed leak (S1: about 1.7 MB per River Gorge world), so the check above can fail
   const kept = [];
-  for (let i = 0; i < 4; i++) kept.push(run(gorge));
+  for (let i = 0; i < 4; i++) kept.push(run(ground));
   assert.ok(wasmBytes() > after, `undisposed runs grow wasm memory (${after} → ${wasmBytes()})`);
   for (const c of kept) disposeRun(c);
 });
 
 test('snapshot round trip: a restored world gives the next 600 ticks the same hashes as the original', () => {
-  const base = SCENARIOS.find((s) => s.id === 'range-charmander-rapier')!;
+  const base = SCENARIOS.find((s) => s.id === 'range-charmander')!;
   const s = { ...base, seconds: 20 };
   const plain: string[] = [], swapped: string[] = [];
   let snapBytes = 0, sameBytes = false;
@@ -82,10 +88,10 @@ test('snapshot round trip: a restored world gives the next 600 ticks the same ha
   assert.ok(lastQueries > restoredQueries, `the restored world was asked: ${restoredQueries} → ${lastQueries} queries`);
 });
 
-// The -rapier scenarios hash equal to their tile twins and physics state is not hashed (ROADMAP F62), so the replay gate
-// cannot see the flag stop reaching Rapier: this does. Each run must ask its physics world, built once (the 60 s tracks
-// asked 24,580 and 4,086 queries at I1a).
-for (const id of ['range-charmander-rapier', 'gorge-hold-rapier']) {
+// Physics state is not hashed (ROADMAP F62), so the replay gate cannot see a run stop reaching Rapier: this does. Each
+// run must ask its physics world, built once. X1b-1: the replay tracks on the 3D range (the swap track swims in the pond);
+// the tile tracks on the physics flag alone (range-charmander-rapier, gorge-hold-rapier) went with the tile scenarios.
+for (const id of ['range-charmander', 'range-swap']) {
   test(`${id}: the run asks one physics world (built once) for its queries`, () => {
     const s = SCENARIOS.find((x) => x.id === id)!;
     let first: unknown = null, last: unknown = null, queries = 0, rebuilds = 0;

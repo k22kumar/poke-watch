@@ -43,7 +43,6 @@ import { actorStats } from '../src/sim/enemy3d';
 import type { SimContext } from '../src/sim/types';
 import { PhysicsMover } from '../src/sim/physseam';
 import { REALISTIC_CROWD } from './lib/gateprofiles';
-import { SHIPPED_RULES } from '../src/rules/shipped';
 import { mapById } from '../src/rules/maps';
 const engine = process.argv.includes('--physics') ? process.argv[process.argv.indexOf('--physics') + 1] : 'tiles';
 if (engine !== 'tiles' && engine !== 'rapier') throw new Error(`--physics tiles|rapier, not ${engine}`);
@@ -86,11 +85,13 @@ function deepMerge(a: Record<string, unknown>, b: Record<string, unknown>): Reco
   for (const [k, v] of Object.entries(b)) out[k] = v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' ? deepMerge(out[k] as Record<string, unknown>, v as Record<string, unknown>) : v;
   return out;
 }
-// X1a: mesh:<map>, an authored 3D map on the shipped rules (the 3D stack only)
+// X1a: mesh:<map>, an authored 3D map on the shipped rules (the 3D stack only). Since X1b-1 the defaults are the
+// shipped rules; without mesh: a run plays the tile meadow with the tile game's aim rules (no eye, no crosshair line),
+// as before X1b-1, until X1b-3 deletes the tile World
 const meshMap = process.argv.find((a) => a.startsWith('mesh:'))?.slice(5) ?? null;
 if (meshMap !== null && !mapById(meshMap)) throw new Error(`mesh:${meshMap}: no authored 3D map by that name`);
 if (meshMap !== null && (engine !== 'rapier' || navEngine !== 'navmesh')) throw new Error('mesh:<map> runs on the 3D stack: add --physics rapier --nav navmesh');
-const MESH_RULES: Record<string, unknown> = meshMap ? deepMerge(SHIPPED_RULES as unknown as Record<string, unknown>, { world: { map: meshMap } }) : {};
+const MESH_RULES: Record<string, unknown> = meshMap ? { world: { map: meshMap } } : { world: { source: 'tiles' }, aim: { viewSight: false, crosshairLine: false } };
 const raw: number[] = [], best: number[] = [];
 let coated = 0, coatSamples = 0;
 for (const [species, seed] of [['totodile', 1], ['cyndaquil', 2], ['bulbasaur', 3]] as [string, number][]) {
@@ -127,7 +128,7 @@ for (const [species, seed] of [['totodile', 1], ['cyndaquil', 2], ['bulbasaur', 
 }
 const pct = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return (p: number) => s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 const line = (a: number[]) => { const q = pct(a); return `p50 ${q(0.5).toFixed(3)} ms  p95 ${q(0.95).toFixed(3)} ms  p99 ${q(0.99).toFixed(3)} ms  max ${q(1).toFixed(3)} ms`; };
-console.log(`ticks sampled at ~${target} enemies: ${raw.length}${aimed ? ' (spatial aim: crosshair ray on every input)' : ''}, physics ${engine}, nav ${navEngine}${meshMap ? `, mesh:${meshMap} on the shipped rules (viewSight ${MESH_RULES.aim ? 'on' : 'off'})` : ''}`);
+console.log(`ticks sampled at ~${target} enemies: ${raw.length}${aimed ? ' (spatial aim: crosshair ray on every input)' : ''}, physics ${engine}, nav ${navEngine}${meshMap ? `, mesh:${meshMap} on the shipped rules (viewSight on)` : ''}`);
 console.log(line(raw));
 const gateOn = repeat > 1 ? best : raw;
 if (repeat > 1) console.log(`min of ${repeat}: ${line(best)}`);

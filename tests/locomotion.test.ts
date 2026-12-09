@@ -3,12 +3,15 @@
 // Behaviour preservation itself is gated by scripts/checksum.ts (every line identical); these tests pin the seam.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { readFileSync } from 'node:fs';
 import { defaultRules } from '../src/rules/defaults';
 import { traversalOf } from '../src/rules/profiles';
 import { BIOMES } from '../src/rules/stages';
 import { World } from '../src/sim/world';
 import { T, WATER_Y } from '../src/world/tiles';
+import { worldOf } from '../src/sim/worldquery';
 import { createRun } from '../src/sim/run';
 import { playerSystem } from '../src/sim/player';
 import { footing } from '../src/sim/cells';
@@ -132,7 +135,7 @@ test('locomotion: one body, two callers: the player controller and a plain body 
   let compared = 0;
   for (let s = 0; s < 240; s++) {
     const inp = { mx: s < 120 ? 1 : -0.6, mz: s < 60 ? 0 : 0.8, jump: s % 50 < 12, dash: false };
-    if (playerLiquid(ctx) || W.waterAt(P.x, P.z) > P.y + 0.3) break; // the plain copy below has no liquid rules
+    if (playerLiquid(ctx) || worldOf(ctx).liquidContact(P.x, P.y, P.z, 0.3)) break; // the plain copy below has no liquid rules
     const b: LocoBody = { x: P.x, y: P.y, z: P.z, vx: P.vx, vy: P.vy, vz: P.vz, kx: P.kx, kz: P.kz, grounded: P.grounded, ctl: { ...P.ctl } };
     const foot = partnerFootprint(P.species, ctx.rules);
     const t = tick({

@@ -4,7 +4,7 @@
 // (tests/fixtures/worldhashes.json); --record writes the golden record, only when both engines agree. Run by hand (it needs
 // `npm i --no-save playwright` and its Chromium), like tests/browser/range.py.
 // Task X1a (docs/tasks/X1a.md item 15): it also runs one replay scenario on the shipped 3D range
-// (`range-charmander-mesh`, or --scenario <id>) in both engines and compares its 10 s checkpoints and its end hash: the
+// (`range-charmander`, or --scenario <id>; `range-charmander-mesh` until X1b-1 dropped the suffix) in both engines and compares its 10 s checkpoints and its end hash: the
 // whole sim on Rapier and recast, the browser loading their wasm as the page does (scripts/lib/scenario-entry.ts).
 // usage: npx tsx scripts/worldhash.ts [--check | --record] [--scenario <id>]
 import { build } from 'esbuild';
@@ -33,7 +33,7 @@ type Page = { setContent(h: string): Promise<void>; goto(u: string): Promise<unk
 const { chromium } = (await import(PLAYWRIGHT)) as { chromium: { launch(o?: { args?: string[] }): Promise<{ newPage(): Promise<Page>; close(): Promise<void> }> } };
 // X1a: one scenario, bundled with the wasm beside a page in a scratch folder (the Node test setups stubbed: the bundle
 // boots Rapier and recast as the page does)
-const scenarioId = process.argv.includes('--scenario') ? process.argv[process.argv.indexOf('--scenario') + 1] : 'range-charmander-mesh';
+const scenarioId = process.argv.includes('--scenario') ? process.argv[process.argv.indexOf('--scenario') + 1] : 'range-charmander';
 const scenario = SCENARIOS.find((x) => x.id === scenarioId);
 if (!scenario) throw new Error(`--scenario: no scenario ${scenarioId}`);
 const dir = mkdtempSync(path.join(os.tmpdir(), 'worldhash-'));

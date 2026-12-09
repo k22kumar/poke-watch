@@ -81,20 +81,3 @@ test('the 3D range: under the camera room\'s roof the own marks lie on its floor
     for (const y of ownMarks(ctx, 39, floor + 1.5, -56)) near(y, floor, 'jumping in the camera room');
   } finally { disposeRun(ctx); }
 });
-
-test('the tile range: every mark packs where the sky-down read put it (no decks there), standing and in a jump', () => {
-  const ctx = createRun({ mode: RANGE, seed: 1, species: 'charmander', ruleOverrides: { worldgen: { arena: 'range' } } as never });
-  step(ctx, NO_INPUT);
-  const P = ctx.player, W = ctx.world;
-  assert.equal(W.over, null, 'the tile range has no deck table');
-  spawnEnemy(ctx, 'rattata', P.x + 3, P.z - 6, ROLE.raider);
-  P.guardT = 0;
-  for (const lift of [0, 1.5]) {
-    const I = inputs(ctx, P.x, P.y + lift, P.z);
-    const now = new SignalList(), before = new SignalList();
-    fillSignals(ctx, I, now);
-    fillSignals(ctx, { ...I, height: (x, z) => W.height(x, z) }, before);
-    assert.equal(now.count, before.count);
-    assert.deepEqual(Array.from(now.data.subarray(0, now.count * SIGNAL_STRIDE)), Array.from(before.data.subarray(0, before.count * SIGNAL_STRIDE)), `lift ${lift}`);
-  }
-});

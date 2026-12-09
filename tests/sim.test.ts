@@ -1,6 +1,8 @@
 // Headless simulation tests: `npm test` (node:test via tsx). No browser needed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { Rng } from '../src/core/rng';
 import { Hasher } from '../src/core/util';
 import { defaultRules } from '../src/rules/defaults';

@@ -3,6 +3,8 @@
 // the per-vertex sky visibility (the ambient rig's open/enclosed blend) and the lamp channel (local light) at load.
 // Pure arrays, no three: render/world3d.
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import test from 'node:test';
 import { BIOMES } from '../src/rules/stages';
 import { resolve } from '../src/rules/styles/resolve';

@@ -1,6 +1,8 @@
 // Squad and Tag (blueprint section 6, Phase 6).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { createRun, step } from '../src/sim/run';
 import { addLoadoutMember as addMember, onHpLoss } from '../src/sim/squad';
 import { tagDefOf, tagSpec } from '../src/sim/swap';

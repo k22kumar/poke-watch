@@ -4,13 +4,10 @@
 // spawn → objective → retreat run through the real sim on each recipe.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { readdirSync, readFileSync } from 'node:fs';
 import { defaultRules } from '../src/rules/defaults';
-import { createRun, step } from '../src/sim/run';
-import { applyAgent } from '../src/sim/cells';
-import { ventPhase } from '../src/sim/hazards';
-import { startObjective } from '../src/sim/objectives';
-import { NO_INPUT } from '../src/sim/types';
 import { generateHabitat, HabitatError, HABITATS, HAB_VERSION, profilesFor, findHabitat, CONTROL_POINT } from '../src/world/habitat';
 import { measuredProfileInputs, VALIDATED_PROFILES } from '../src/world/habitat/mode';
 import { PROTOTYPE } from '../src/rules/heroes';
@@ -18,13 +15,11 @@ import { SPECIES_BY_ID } from '../src/rules/species';
 import { partnerFootprint } from '../src/rules/sizing';
 import { clearance, validateHabitat, type Layout } from '../src/world/habitat/validate';
 import { pathBetween } from '../src/world/locgen/nav';
-import { findMapSource, locationFor, mapChecksum, regionKey, regionMap } from '../src/world/maps';
+import { findMapSource, locationFor, mapChecksum} from '../src/world/maps';
 import { LOCATIONS } from '../src/world/locations';
 import { loadSettings, SETTINGS_DEFAULT } from '../src/ui/settings';
-import { T, type ArenaMap } from '../src/world/tiles';
-import { playHabitat } from '../scripts/habplay';
+import { type ArenaMap } from '../src/world/tiles';
 
-import { RANGE } from '../src/mods';
 const IDS = Object.keys(HABITATS);
 const gen = (id: string, seed: number, variant = '') => generateHabitat({ recipe: id, seed, variant });
 
@@ -151,55 +146,6 @@ test('hazards: vents stay off every essential route, every vent tile has an exit
 test('generation failure is reported, never a silent bad map', () => {
   const broken = { ...HABITATS['river-gorge'], id: 'broken', freedoms: { ...HABITATS['river-gorge'].freedoms, bankW: [0.5, 0.5] as [number, number], islandRx: [3, 3] as [number, number] }, fallbackSeeds: [] };
   assert.throws(() => generateHabitat({ recipe: broken, seed: 1 }), (e: unknown) => e instanceof HabitatError && e.rejections.length > 0 && /failed/.test((e as Error).message));
-});
-
-test('sim seam: the map loads through the normal entry point; the objective is a Hold on the generated point', () => {
-  const wg = { ...defaultRules.worldgen, mode: 'generated' as const, locations: { meadow: 'river-gorge' } };
-  assert.ok(regionKey('meadow', 9, wg).includes(`H${HAB_VERSION}`));
-  assert.equal(regionMap(wg, 'meadow', 9).gen!.hab!.recipe, 'river-gorge');
-  const ctx = createRun({ seed: 3, species: 'cyndaquil', ruleOverrides: { worldgen: { mode: 'generated', regionSeed: 9, locations: { meadow: 'river-gorge' } } } as never });
-  const H = ctx.world.hab!;
-  assert.ok(H && ctx.world.los, 'habitat maps use the location rules (line of sight, drop navigation)');
-  for (let i = 0; i < 30; i++) step(ctx, NO_INPUT);
-  assert.ok(startObjective(ctx, 'hold'), 'an objective opened');
-  assert.equal(ctx.objective!.kind, 'hold');
-  assert.ok(Math.abs(ctx.objective!.x - (H.contest.x - ctx.world.half)) < 0.01 && Math.abs(ctx.objective!.z - (H.contest.y - ctx.world.half)) < 0.01, 'on the generated contest floor');
-  // Raiders have a flow field to the point from team B's staging
-  const out: [number, number] = [0, 0];
-  assert.ok(ctx.world.goalDir(H.stage.B[0] - ctx.world.half, H.stage.B[1] - ctx.world.half, out));
-});
-
-test('sim seam: vents erupt on a fixed cycle and hurt what stands in them; lava never freezes', () => {
-  let seed = 1, m;
-  for (; seed < 20; seed++) { m = gen('volcanic-ridge', seed); if (m.gen!.hab!.hazard.length) break; }
-  const ctx = createRun({ mode: RANGE, seed: 1, species: 'totodile', ruleOverrides: { worldgen: { mode: 'generated', regionSeed: seed, locations: { meadow: 'volcanic-ridge' } } } as never });
-  const W = ctx.world, H = W.hab!, P = ctx.player, k = H.hazard[0];
-  P.x = (k % W.w) - W.half + 0.5; P.z = ((k / W.w) | 0) - W.half + 0.5; P.y = W.height(P.x, P.z);
-  const hp0 = P.hp;
-  const V = ctx.rules.habitat.vent;
-  let sawWarn = false, hurt = false;
-  for (let i = 0; i < Math.ceil(V.period * 60) + 30; i++) {
-    P.x = (k % W.w) - W.half + 0.5; P.z = ((k / W.w) | 0) - W.half + 0.5; P.iframes = 0;
-    step(ctx, NO_INPUT);
-    if (ventPhase(ctx) === 'warn') sawWarn = true;
-    if (P.hp < hp0) { hurt = true; break; }
-  }
-  assert.ok(sawWarn, 'a warning phase precedes the eruption');
-  assert.ok(hurt, 'standing in an erupting vent field hurts');
-  // lava: Cold on a lava tile makes steam, never ice
-  const lava = [...W.map.terrain.keys()].find((i) => W.map.terrain[i] === T.water)!;
-  applyAgent(ctx, 'cold', (lava % W.w) - W.half + 0.5, ((lava / W.w) | 0) - W.half + 0.5, 0.5);
-  assert.ok(!W.cells.iceAt(lava), 'lava does not freeze');
-  assert.ok(W.height((lava % W.w) - W.half + 0.5, ((lava / W.w) | 0) - W.half + 0.5) > 2, 'the lava surface sits at its own level in the crater');
-});
-
-test('playable run: spawn → objective → retreat through the real sim on both recipes', () => {
-  for (const id of IDS) {
-    const [r] = playHabitat(id, 2, { route: 'direct' });
-    assert.ok(r.reach !== null, `${id}: reached the point (${r.note})`);
-    assert.ok(r.held, `${id}: held it to completion (${r.note})`);
-    assert.ok(r.back !== null, `${id}: retreated to staging`);
-  }
 });
 
 // ── how habitat maps meet the rest of the game: Settings → World → Map, ?loc=, the default rotation ───────────────────

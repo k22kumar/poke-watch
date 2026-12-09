@@ -3,44 +3,34 @@
 // first frame. On both engines, on a private flat world with a 3 m wall row between the partner and one enemy.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/nav';
 import './setup/physics';
-import { defaultRules } from '../src/rules/defaults';
-import { BIOMES } from '../src/rules/stages';
-import { World } from '../src/sim/world';
+import { testMap, tileBox } from './fixtures/testmaps';
 import { createRun, disposeRun } from '../src/sim/run';
 import { spawnEnemy } from '../src/sim/enemies';
 import { NO_INPUT, type SimContext } from '../src/sim/types';
 import { GATE, InfoGate } from '../src/render/gate';
 
-function flatWorld(build: (W: World) => void): World {
-  const W = new World(defaultRules, BIOMES.meadow, 5);
-  const n = W.w * W.h, M = W.map;
-  const map = { ...M, terrain: new Uint8Array(n), elev: new Float32Array(n), stairs: new Uint8Array(n), wall: new Uint8Array(n), platform: new Float32Array(n), over: new Float32Array(n), wlevel: undefined };
-  Object.assign(W, { map, over: map.over, voids: new Uint8Array(n), los: true });
-  build(W);
-  return W;
-}
-const K = (W: World, i: number, j: number) => j * W.w + i;
-const C = (W: World, i: number) => i - W.half + 0.5;
+/** X1b-1: a test map's x or z for a tile scene's tile index, the partner at the origin (tile 50's centre before) */
+const C = (i: number) => i - 50;
 
-/** the partner at tile (50, 50) looking +z; a 3 m wall on row 53 under x tiles 46..49 (left of it); enemy `hid` 8 m
+/** the partner at tile (50, 50) looking +z; a 3.70 m wall (3 m in the tile scene) on row 53 under x tiles 46..49 (left of it); enemy `hid` 8 m
  *  ahead behind the wall's middle, enemy `open` 8 m ahead and 4 m to the right, in the open */
-function scene(engine: 'tiles' | 'rapier'): { ctx: SimContext; hid: number; open: number } {
-  const ctx = createRun({ seed: 1, species: 'charmander', ruleOverrides: engine === 'rapier' ? { physics: { engine: 'rapier' } } : {} } as never);
-  const W = flatWorld((W) => { for (let i = 44; i <= 51; i++) W.map.elev[K(W, i, 53)] = 3; });
-  ctx.world = W;
+function scene(_engine: 'rapier'): { ctx: SimContext; hid: number; open: number } {
+  const ctx = createRun({ seed: 1, species: 'charmander', ruleOverrides: { world: { map: testMap([tileBox(44, 51, 53, 53, 3.7)], 40, [0, -20]) } } as never });
   ctx.enemies.clear(); ctx.bodies.clear(); ctx.projectiles.clear(); ctx.zones.clear();
   const p = ctx.player;
-  p.x = p.px = C(W, 50); p.z = p.pz = C(W, 50); p.y = p.py = 0; p.facing = 0;
+  p.x = p.px = 0; p.z = p.pz = 0; p.y = p.py = 0; p.facing = 0;
   ctx.input = { ...NO_INPUT, aim: { ox: p.x, oy: 1, oz: p.z - 3, dx: 0, dy: -0.05, dz: 1 }, aimDev: 'mouse' } as never;
-  const hid = spawnEnemy(ctx, 'rattata', C(W, 48), C(W, 58));
-  const open = spawnEnemy(ctx, 'rattata', C(W, 55), C(W, 58));
+  const hid = spawnEnemy(ctx, 'rattata', C(48), C(58));
+  const open = spawnEnemy(ctx, 'rattata', C(55), C(58));
   for (const i of [hid, open]) { ctx.enemies.y[i] = ctx.enemies.py[i] = 0; ctx.enemies.spawnT[i] = 9; }
   ctx.grid.rebuild(ctx.enemies.hi, ctx.enemies.x, ctx.enemies.z, ctx.enemies.alive);
   return { ctx, hid, open };
 }
 
-for (const engine of ['tiles', 'rapier'] as const) {
+// X1b-1: on the 3D stack only (the tile engine retired with the tile game, D8)
+for (const engine of ['rapier'] as const) {
   test(`gate on ${engine}: a hidden enemy is not drawn, a seen one is; tests staggered, in view only`, () => {
     const { ctx, hid, open } = scene(engine);
     try {
@@ -66,7 +56,7 @@ for (const engine of ['tiles', 'rapier'] as const) {
 }
 
 test('gate: a hidden enemy fades out linearly over GATE.fade (owner D16: about 0.1 s)', () => {
-  const { ctx, hid, open } = scene('tiles');
+  const { ctx, hid, open } = scene('rapier');
   try {
     const G = new InfoGate(), dt = 1 / 60;
     G.update(ctx, dt, () => true);

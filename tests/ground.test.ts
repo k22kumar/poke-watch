@@ -5,12 +5,11 @@ import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
 import { effectGround } from '../src/render/ground';
-import { SHIPPED_RULES } from '../src/rules/shipped';
 import { RANGE } from '../src/mods';
 import { createRun, disposeRun } from '../src/sim/run';
 
 test('on the 3D range an effect in a covered room stands on its floor; a terrace, a block and the field keep their tops', () => {
-  const ctx = createRun({ seed: 1, species: 'charmander', mode: RANGE, ruleOverrides: SHIPPED_RULES as never });
+  const ctx = createRun({ seed: 1, species: 'charmander', mode: RANGE });
   try {
     const W = ctx.world, P = ctx.player;
     assert.equal(P.y, 0, 'the player stands on the field');

@@ -21,7 +21,7 @@ The survivor game this grew out of (waves, XP gems, cards, bosses, stages) is on
 
 **Play in your browser: https://k22kumar.github.io/poke-watch/**
 
-Or run it yourself: `npm ci && npm run build`, then serve the `dist/` folder (it fetches its Pokémon art, music, physics, navigation and 3D renderer files; for example `python3 -m http.server -d dist 8000`, then open http://localhost:8000/) in Chrome (WebGL 2 required, keyboard / mouse, gamepad or touch). For live editing use `npm run dev`. The game is the 3D training range on the 3D stack (task X1a); `?tiles=1` opens the old tile game, a developer's test ground until it is deleted (X1b). Settings → Display → Graphics picks Automatic (WebGPU where the browser has it) or Compatibility mode (WebGL 2), applied at the next page load; `?backend=webgl` forces WebGL 2 over the saved choice.
+Or run it yourself: `npm ci && npm run build`, then serve the `dist/` folder (it fetches its Pokémon art, music, physics, navigation and 3D renderer files; for example `python3 -m http.server -d dist 8000`, then open http://localhost:8000/) in Chrome (WebGL 2 required, keyboard / mouse, gamepad or touch). For live editing use `npm run dev`. The game is the 3D training range on the 3D stack (task X1a); since X1b-1 the page has no tile game: `?tiles=1` and the old flags print a warning and change nothing. Settings → Display → Graphics picks Automatic (WebGPU where the browser has it) or Compatibility mode (WebGL 2), applied at the next page load; `?backend=webgl` forces WebGL 2 over the saved choice.
 
 Title → **Training range** → hero pick (the prototype list, featured lines first: `PROTOTYPE` and `FEATURED` in `src/rules/heroes.ts`) → the match. The range has no fail state and no end: targets stand, patrol and strafe, respawn on fixed tick counts, and a fainted hero comes back at the spawn after 3 s (`docs/RANGE.md`). **Hold** left the game at the 3D cutover (X1a) and returns with River Gorge (G2b); `?mode=hold` opens the range. Its tile form (`src/sim/modes/hold.ts`, `docs/HABITATS.md`) stays for the tests until X1b.
 
@@ -82,7 +82,7 @@ npm run build
 - **Liquids can be entered.** Water types (and a Pokémon that knows Surf) swim safely. Any other Pokémon loses 20 % of its max HP per second in water and is knocked out after 5 s; lava drains 33⅓ % per second and knocks out after 3 s. Reaching dry ground ends the exposure. An exposed Pokémon wades slowly and cannot jump.
 - **Edges are real.** On the Pokémon-location maps a chasm beside a bridge or ledge is open air: walk, dash or get knocked over the lip and you fall.
 - **Creatures** stop at a lip by themselves but can be knocked over it. In a liquid they head for the shore, on the same clock.
-- `rules.hazards.enabled: false` restores the earlier rules (liquids and chasms as walls). `npx tsx scripts/hazplay.ts` replays every case through the sim.
+- `rules.hazards.enabled: false` restores the earlier rules (liquids and chasms as walls). `scripts/hazplay.ts` replayed every case on the tile maps; since X1b-1 its cases are named skips for I4 (`tests/x1bskips.test.ts`), and `tests/hazards.test.ts` checks the 3D range's pond and falls.
 
 ## Build
 
@@ -95,9 +95,9 @@ npm run dev          # rebuild-on-change server at http://localhost:5173
 npm run check        # typecheck, tests, and production build
 npm test             # every tests/*.test.ts suite (headless, deterministic); one suite: npx tsx --test tests/<name>.test.ts
 npx tsx scripts/checksum.ts [scenario|all] [--update]   # the replay baseline (below)
-npx tsx scripts/perf-sim.ts 500 --repeat 3 --gate       # sim cost per tick at ~500 enemies (the test crowd, scripts/lib/crowd.ts); fails if p95 > 2 ms or p99 > 3 ms; --aim drives the spatial aim; --physics rapier runs on Rapier and prints its share; on the 3D stack (--physics rapier --nav navmesh) the bar is judged up to 50 Pokémon and the 500 run is a benchmark (D49)
-npx tsx scripts/navwalk.ts all 5                        # real walkers of every size class reach every mandatory space (docs/SIZING.md)
-npx tsx scripts/stuckwatch.ts all 3                     # live movement-deadlock watch (bot + crowd)
+npx tsx scripts/perf-sim.ts 50 mesh:range --aim --repeat 3 --gate --physics rapier --nav navmesh   # sim cost per tick at 50 Pokémon on the 3D range (the test crowd, scripts/lib/crowd.ts); fails if p95 > 2 ms or p99 > 3 ms (D49); 500 is the benchmark, printed and never judged
+npx tsx scripts/worldcheck.ts                           # the authored maps: build, golden hash, gates, and a walker of every size class to every station (X1b-1: the tile maps' navwalk left)
+npx tsx scripts/stuckwatch.ts mesh:range 3 120 --physics rapier --nav navmesh --known tests/fixtures/stuckwatch-known.json   # live movement-deadlock watch (bot + crowd) on the 3D range
 npx tsx scripts/shotbench.ts --gate                     # player shots over a ~475-enemy crowd: planar vs 3D swept
 npx tsx scripts/camframe.ts                             # third-person composition against the crosshair's keep-out and the HUD
 npx tsx scripts/camstats.ts --bench tuning              # third-person motion on real maps by movement mode
@@ -105,7 +105,7 @@ npm run typecheck
 npm run fixtures && npm run import:fixture              # offline importer run on the test mirror
 ```
 
-**Replay baseline.** `tests/fixtures/scenarios.ts` holds twenty-one 60 s scripted scenarios (the range with Charmander, Caterpie, Tauros and Mewtwo; Onix and Wailord under Mt. Moon's decks; Totodile in Shoal Grotto; Charmander in Cinder Crater; a Shrine Gorge Hold; the swap range; the range Charmander and the Hold again with `rules.physics.engine = 'rapier'`, ids ending `-rapier`; the Hold on the navmesh, `-navmesh`; Mewtwo with shots from the eye, `-viewsight`; the range Charmander and the Hold on the 3D stack, `-3d`; and the shipped game's baseline, five tracks on the generated 3D range on the shipped rules, `-mesh`, task X1a). Each is hashed every 10 s and at the end (`replayHash`, `src/sim/checksum.ts`) against `tests/fixtures/replays.json`, and must reach the coverage it names; `tests/replays.test.ts` asserts both in `npm test`. `scripts/checksum.ts` runs them by name and prints MOVED for a hash that changed; `--update` rewrites the fixture, and a commit that moves a hash says why.
+**Replay baseline.** `tests/fixtures/scenarios.ts` holds six 60 s scripted scenarios on the generated 3D range on the shipped game: Charmander, Caterpie, Tauros, Mewtwo and the swap squad (task X1a; recorded with ids ending `-mesh`, which X1b-1 dropped), and `range-mewtwo-eye`, Mewtwo with the crosshair's line off (the eye rule the hero bots keep; X1b-1). The tile scenarios went at X1b-1: deleted, or named skips for G2a, G2b and I4 (`tests/x1bskips.test.ts`). Each is hashed every 10 s and at the end (`replayHash`, `src/sim/checksum.ts`) against `tests/fixtures/replays.json`, and must reach the coverage it names; `tests/replays.test.ts` asserts both in `npm test`. `scripts/checksum.ts` runs them by name and prints MOVED for a hash that changed; `--update` rewrites the fixture, and a commit that moves a hash says why.
 
 ## Architecture
 
@@ -218,7 +218,7 @@ builds a region from any of them: a zone graph with loops and tiers, terraces, r
 and hop shortcuts, then landmarks, cover rings, parapets and enemy entry anchors, validated for strong connectivity, no
 player-only perches, two ways onto every raised space and two-tile routes for wide bodies. On these maps terrain and
 walls are cover. Three locations ship: **Viridian Forest**, **Mt. Moon**, **Chargestone Cave**.
-`?loc=chargestone-cave`, `pokewatch.loc()`, `npx tsx scripts/locstats.ts all 30`, `npx tsx scripts/locsheet.ts mt-moon 8`;
+`?loc=chargestone-cave` (the tile game, gone from the page since X1b-1), `npx tsx scripts/locstats.ts all 30`, `npx tsx scripts/locsheet.ts mt-moon 8`;
 everything is in `docs/LOCATIONS.md`.
 
 ## Habitat recipes (procedural match maps)
@@ -231,7 +231,7 @@ sizes and in every environment state (frozen water, erupting vents, all destruct
 and a known-valid fallback. Recipes include **Shrine Gorge** (`river-gorge`), **Cinder Crater** (`volcanic-ridge`),
 **Shoal Grotto** (`tidal-cave`), **Memorial Ridge** (`forest-cemetery`), **Cascade Lagoon** (`tropical-lagoon`) and
 **Spear Sanctuary** (`spear-sanctuary`). `?loc=river-gorge&mapseed=3`, `?loc=volcanic-ridge/ash`, Settings → World → Map / Map seed,
-`pokewatch.hab()`, `npx tsx scripts/habstats.ts all 30`, `scripts/habsheet.ts`, `scripts/habplay.ts`; everything is in
+`npx tsx scripts/habstats.ts all 30`, `scripts/habsheet.ts`, `scripts/habplay.ts`; everything is in
 `docs/HABITATS.md`.
 
 ## Deploying (GitHub Pages)

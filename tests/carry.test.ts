@@ -3,6 +3,8 @@
 // Transport's egg is one user (tests/phase7.test.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { createRun, step } from '../src/sim/run';
 import { BTN, NO_INPUT } from '../src/sim/types';
 import { RANGE } from '../src/mods';

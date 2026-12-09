@@ -5,6 +5,8 @@
 // nothing in the states that exist before R6d.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
 import { defaultRules, type Rules } from '../src/rules/defaults';
 import { BIOMES } from '../src/rules/stages';
 import { validateTraversal, traversalOf } from '../src/rules/profiles';
