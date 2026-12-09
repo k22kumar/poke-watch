@@ -38,6 +38,11 @@ not guard it as well.
   their output is the same on every machine. `range.py` with no query checks the shipped page (the 3D range, X1a);
   `--query tiles=1` opens the frozen tile game until X1b. The GPU release gate (`tools/gpugate.mjs`, X1a) needs the real
   GPU and launches Chrome's new headless mode.
+- A SwiftShader check paces capture mode: one `pokewatch.advance` call per frame, then the next animation frame
+  (`range.py`'s `adv` and `fire_at`, F282). One call of many frames returns before SwiftShader has drawn them, and the
+  next screenshot waits for the whole backlog. The first second of a match took 14 s idle and 34–37 s beside a loaded
+  machine, past Playwright's 30 s screenshot limit. `tools/cap.mjs`, `tools/sizecap.mjs` and `tools/film.mjs` still
+  take a screenshot right after a burst (F283).
 
 ## Machine load
 

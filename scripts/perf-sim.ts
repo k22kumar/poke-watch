@@ -19,7 +19,8 @@
 // `--viewsight` turns rules.aim.viewSight on (task CL: spatial shots launch from and are checked from the anatomical eye;
 // with --aim, the aimbot's lens follows the camera law).
 // `mesh:<map>` (task X1a) plays an authored 3D map (src/rules/maps: `mesh:range`, the 3D training range) on the shipped
-// rules (src/rules/shipped.ts: Rapier, the navmesh, the generated map, shots from the eye) instead of the tile meadow;
+// rules (src/rules/shipped.ts: Rapier, the navmesh, the generated map, the player's shots along the crosshair's line,
+// D51) instead of the tile meadow;
 // it needs `--physics rapier --nav navmesh`. The gate `perf-sim-mesh-50` judges it at REALISTIC_CROWD; `perf-sim-mesh`
 // is its 500-Pokémon benchmark (D49).
 // `--repeat N` replays every run N times and keeps, for each tick, the fastest of the N timings. The runs are
