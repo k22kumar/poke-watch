@@ -1298,8 +1298,37 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   `range-mewtwo-mesh` by AC on the owner's answer (2026-12-08, "Fix the script": `moveSlot`). The tile tracks
   (`range-mewtwo`, its `-viewsight` twin) keep the helper as recorded, since D8 freezes their hashes; X1b deletes them.
 
-- **F282. The live-site check freezes at the match start under the gate runner's load** [open, before the next push
-  of `main` (owner, 2026-12-08: "Add aiming, track freeze"); SM-D's start step is the first suspect]: on AC's head
+- **F282. The live-site check freezes at the match start under the gate runner's load** [closed 2026-12-09 on
+  `fix/f282-start-freeze`: the check's fault, not the game's; the owner chose "Chase the start freeze" for the chat
+  (2026-12-08) and "Frame by frame" for the fix (2026-12-09)]. **Cause:** `range.py`'s `adv(1.0)` asked for 60 frames
+  in one `pokewatch.advance` call. The call returns as soon as the page has queued them (0.06 s), and SwiftShader, the
+  check's software GPU, draws them afterwards. The screenshot that follows waits until the whole backlog is drawn. The
+  first second of a match costs SwiftShader about 4 times a later second (14 s against 3.4–3.7 s for 60 frames, idle,
+  1280 × 720): lazy first-draw work in the GPU process. Since SM-D the page queues all of it at once; before SM-D the
+  synchronous compile of the first frames held the page, so the wait was split between `adv` (4.4 s) and the screenshot
+  (6.0 s). Measured with a probe of range.py's steps (main 53019ad, the SM-D merge 1ae5f27, before SM-D 4878540) beside
+  N busy loops at nice 10, the runner's priority: the screenshot took 14.0 s idle, 20.5 s (N 12), 22.1 s (16), 26.4 s
+  (20) and 34.0 and 36.7 s (28, over the 30 s limit); before SM-D, 6.0 s idle and 15.7 s at N 28. The page never hung:
+  with a 180 s limit every screenshot came. A later second costs the same on all three builds, so SM-D leaves no
+  lasting cost. The staged server played no part (the probe failed the same way from `file://`). site-3d failed and
+  range-3d passed because site-3d always starts first, right after the build, at the runner's peak load (the queue
+  starts gates by their `est`, 150 against 120). **Players:** on the real GPU, `tools/smoothstart.mjs` (warm) beside 28
+  busy loops started the match in 647–682 ms on WebGPU (682 ms with the browser at nice 10 too) and 733–764 ms on
+  WebGL 2, with no frame over 25 ms in the 2 s window or in play (idle: 647–649 ms). **Fix:** `adv` and `fire_at`
+  advance one frame per call and wait for the next animation frame, as a browser paces frames. Each frame steps
+  `s / n`, so the ticks and draws are the same as one call of `n = round(s × 60)` frames: the check's printed state
+  (positions, health, `breakT`, Rapier's query count, the navmesh's answers) is identical to the old script's, idle.
+  Beside 28 loops the old `sitecheck` failed 2 of 2 (`Page.screenshot: Timeout 30000ms exceeded` at `range.py:85`)
+  and the new one passed 5 of 5; the probe's paced form took its screenshot in 0.75 s. Idle, the check takes 60.8 s
+  against 54.9 s. Also fixed: the descriptions in `scripts/lib/gateprofiles.ts` (perf-sim-mesh-50) and the
+  `scripts/perf-sim.ts` header said the shipped rules shoot "from the eye" (D51: along the crosshair's line). docs/TESTING.md
+  "Browsers" holds the rule. Decided without asking (D10; each is undone by reverting `range.py`, and range-3d, site-3d
+  and range-three judge it): (1) each paced frame steps `s / n`, not 1/60, so every frame's step equals the old call's
+  (the printed state is identical); (2) a wait for the next animation frame after every frame, not a wait before each
+  screenshot: two animation frames after the 60-frame call still left a 10.0 s screenshot beside 28 loops (the probe's
+  `60y`, against 0.75 s paced); (3) only `range.py` changes, the capture tools go to F283, and the runner keeps its
+  start order (site-3d first), since the paced check passes at the heaviest load measured (wall time 197–266 s beside 28
+  loops). The record as it stood when the row was open: on AC's head
   rebased onto SM-D's merge (af93b03), `site-3d` failed in 3 of 4 full runs (2026-12-08 18:15, 18:47, 20:19; passed
   19:52): `Page.screenshot` timed out after 30 s at `tests/browser/range.py:85`, the first shot after Start and
   `adv(1.0)`, with no attack fired yet; the page's `state()` call just before it returned. It is the first browser gate
@@ -1311,6 +1340,14 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   main without AC, then read what the page waits on (SM-D's `prepareScene` / `prepareNow` with a cold shader cache).
   Also stale, for whoever touches them: `scripts/lib/gateprofiles.ts` perf-sim-mesh-50's description and the
   `scripts/perf-sim.ts` header still say the shipped rules shoot "from the eye" (D51: along the crosshair's line).
+- **F283. Two SwiftShader capture tools still take a screenshot right after a burst of frames** [open; found by F282;
+  tools, not gates]: `tools/cap.mjs` (a step's `advance`, then its `shot`) and `tools/film.mjs` (its `pre` steps' `advance`,
+  then a screenshot per frame) step capture mode with one `pokewatch.advance(s, {frames})` call and then call
+  `page.screenshot`. After a long step on the 3D page, that screenshot waits for SwiftShader to draw the whole backlog,
+  as `range.py`'s did (F282: the first second of a match 14 s idle, 34–37 s beside a loaded machine, against
+  Playwright's 30 s). No failure seen yet. Readbacks inside the page (`toDataURL`: cap's `strip` and `raw`, sizecap's
+  overlay) wait without Playwright's limit. The fix is F282's: one frame per call, then the next animation frame
+  (docs/TESTING.md "Browsers"), each frame stepping `s / n`.
 
 ### Found with D51 (2026-12-07)
 

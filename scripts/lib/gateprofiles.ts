@@ -200,7 +200,7 @@ export const GATES: Record<string, GateDef> = {
     alone: true, est: 60, note: ['^min of \\d+: .*$', '^gate .*$'],
   },
   'perf-sim-mesh-50': {
-    id: 'perf-sim-mesh-50', what: `sim cost per tick at ${REALISTIC_CROWD} Pokémon on the shipped 3D range (mesh:range, the shipped rules: shots from the eye) with the crosshair ray (p95 <= 2 ms, p99 <= 3 ms, min of 3)`,
+    id: 'perf-sim-mesh-50', what: `sim cost per tick at ${REALISTIC_CROWD} Pokémon on the shipped 3D range (mesh:range, the shipped rules: the player's shots along the crosshair's line, D51) with the crosshair ray (p95 <= 2 ms, p99 <= 3 ms, min of 3)`,
     from: 'ROADMAP X1a (docs/tasks/X1a.md item 11); D49',
     run: [...TSX, 'scripts/perf-sim.ts', String(REALISTIC_CROWD), 'mesh:range', '--aim', '--repeat', '3', '--gate', ...BOTH], script: 'scripts/perf-sim.ts',
     alone: true, est: 60, note: ['^min of \\d+: .*$', '^gate .*$'],

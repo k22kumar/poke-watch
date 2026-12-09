@@ -44,16 +44,23 @@ with sync_playwright() as p:
     # capture mode: nothing steps on its own; advance(s, {frames: s * 60}) runs one tick per drawn frame (CLAUDE.md)
     # the page fetches a match's Pokémon art before the match starts (docs/ROADMAP.md "Item 3: A1 plan")
     settle = lambda: pg.wait_for_function("() => window.pokewatch && !window.pokewatch.loading", timeout=60000)
-    adv = lambda s, inp=None: pg.evaluate("([s, inp]) => window.pokewatch.advance(s, { frames: Math.round(s * 60), input: inp || undefined })", [s, inp])
+    # F282: one frame per advance call, then the browser's next animation frame, as a browser paces frames. A burst of
+    # frames in one call returns before SwiftShader has drawn them, and the next screenshot waits for the whole backlog
+    # (34-37 s under load after SM-D's preparation, against the screenshot's 30 s). The same ticks and draws as one call
+    # of round(s * 60) frames: each frame steps s / n.
+    adv = lambda s, inp=None: pg.evaluate("""async ([s, inp]) => { const pw = window.pokewatch, n = Math.round(s * 60);
+      for (let k = 0; k < n; k++) { pw.advance(s / n, { frames: 1, input: inp || undefined }); await new Promise((r) => requestAnimationFrame(r)); } }""", [s, inp])
     # the crosshair on enemy i: a ray from 4.5 m behind the hero's chest through the enemy's centre, and the ground point
-    # under it, as the browser sends them (src/main.ts sampleInput); held for `s` seconds with `btn` down
+    # under it, as the browser sends them (src/main.ts sampleInput); held for `s` seconds with `btn` down; paced one
+    # frame per animation frame, as adv is (F282)
     def fire_at(i, s, btn):
-        pg.evaluate("""([i, s, btn]) => { const pw = window.pokewatch, n = Math.round(s * 60);
+        pg.evaluate("""async ([i, s, btn]) => { const pw = window.pokewatch, n = Math.round(s * 60);
           for (let k = 0; k < n; k++) { const c = pw.ctx, P = c.player, E = c.enemies;
             const tx = E.x[i], ty = E.y[i] + E.tall[i] / 2, tz = E.z[i], ox = P.x, oy = P.y + 1.2, oz = P.z;
             let dx = tx - ox, dy = ty - oy, dz = tz - oz; const L = Math.hypot(dx, dy, dz); dx /= L; dy /= L; dz /= L;
             const aim = { ox: Math.fround(ox - dx * 4.5), oy: Math.fround(oy - dy * 4.5), oz: Math.fround(oz - dz * 4.5), dx: Math.fround(dx), dy: Math.fround(dy), dz: Math.fround(dz) };
-            pw.advance(1 / 60, { frames: 1, input: { btn, aim, aimX: tx, aimZ: tz, aimDev: 'mouse' } }); } }""", [i, s, btn])
+            pw.advance(1 / 60, { frames: 1, input: { btn, aim, aimX: tx, aimZ: tz, aimDev: 'mouse' } });
+            await new Promise((r) => requestAnimationFrame(r)); } }""", [i, s, btn])
     state = lambda: pg.evaluate("""() => { const c = window.pokewatch.ctx; if (!c) return null; const E = c.enemies, d = [];
       for (let i = 0; i < E.hi; i++) if (E.alive[i]) d.push({ i, id: c.speciesIndex[E.species[i]].id, hp: +E.hp[i].toFixed(1), max: +E.maxHp[i].toFixed(1), x: +E.x[i].toFixed(1), z: +E.z[i].toFixed(1) });
       return { state: c.state, t: +c.time.toFixed(2), species: c.player.species.id, hp: Math.round(c.player.hp), x: +c.player.x.toFixed(1), z: +c.player.z.toFixed(1), breakT: +(c.player.breakT ?? 0).toFixed(2), map: c.world.map.id, enemies: d }; }""")
