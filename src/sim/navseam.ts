@@ -3,7 +3,9 @@
 // and the physics bridge. worldOf returns the NavSeam over the run's mesh world; every other member is forwarded.
 //
 // The navmeshes are built from the run's generated model (WorldQuery.mesh) at map entry, with drop links checked on
-// Rapier (I1c). The geometry is static (the run-time changes are I4's, D15).
+// Rapier (I1c). A shape object's run-time change (task SH4, sim/objects.ts) rebuilds the tiles it touches from a queue,
+// one width group's tile or graph a tick; the drop checks' answers are kept until a change reaches them
+// (invalidateDrops). The other run-time changes are I4's (D15).
 //
 // The seam's answers (agents by width group: wide ? (diag ? large : xl) : narrow; `tall` is not read, each group has one
 // agent height, rules.nav.groups):

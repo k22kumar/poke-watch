@@ -196,3 +196,22 @@ test('SH4: the camera\'s prop index re-indexes an object whose revision moved (t
   assert.equal(P.has(0, 0.5, 30), false, 'its old prop gone');
   assert.equal(P.has(3, 0.5, 30), true, 'its new one in');
 });
+
+test('SH4: with a crowd walking the yard while its objects change, every kept ground height equals a fresh ray', async () => {
+  const { crowd, keepBotAlive } = await import('../scripts/lib/crowd');
+  const { botInput } = await import('../src/sim/bot');
+  const { RAY_AUDIT } = await import('../src/sim/enemy3d');
+  const ctx = createRun({ seed: 2, species: 'cyndaquil', targets: SHAPEGROUND_TARGETS, mods: [crowd(30)], ruleOverrides: { world: { map: 'shapeground', shapes: true } } as never });
+  RAY_AUDIT.on = true; RAY_AUDIT.reused = 0; RAY_AUDIT.differ = 0; RAY_AUDIT.ex = [];
+  try {
+    const plan: [string, Parameters<typeof objectChange>[2]][] = [['yard-slab', { at: [7, 10.5] }], ['yard-box', { yaw: 1.2 }], ['yard-root', { remove: true }], ['yard-boulder', { at: [3.5, 10.5] }], ['yard-slab', { at: [7, 13] }], ['yard-root', { state: '' }]];
+    for (let t = 0; t < 40 * 60; t++) {
+      keepBotAlive(ctx);
+      if (t >= 600 && t % 120 === 0) { const [id, c] = plan[(t / 120) % plan.length]; objectChange(ctx, id, c); }
+      step(ctx, botInput(ctx));
+    }
+    assert.ok(ctx.objects!.stats.applied >= 10);
+    assert.ok(RAY_AUDIT.reused > 100, `heights kept: ${RAY_AUDIT.reused}`);
+    assert.equal(RAY_AUDIT.differ, 0, RAY_AUDIT.ex.join('; '));
+  } finally { RAY_AUDIT.on = false; disposeRun(ctx); }
+});

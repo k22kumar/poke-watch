@@ -4,7 +4,8 @@
 // holds this bridge and asks it for its heights, probes and rays; sim/spatial.ts's sweeps and overlaps call castWorld.
 //
 // The physics world is built from the run's generated model (WorldQuery.mesh: the model and each collider's world
-// kind). It is static: the breakables and the other run-time geometry changes are I4's (D15).
+// kind). Its only run-time change is a shape object's (task SH4, sim/objects.ts: PhysicsWorld.replaceColliders, with the
+// shape switch on); the breakables and the other run-time geometry changes are I4's (D15).
 //
 // Ownership: the bridge owns its PhysicsWorld; reset() and dispose() free it (sim/run.ts disposeRun; S1 O7).
 

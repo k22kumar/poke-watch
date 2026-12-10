@@ -138,7 +138,7 @@ export function objectTick(ctx: SimContext): void {
     const todo = S.pending.splice(0).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : a.n - b.n));
     let any = false;
     for (const c of todo) any = applyChange(ctx, S, S.byId.get(c.id)!, c.change) || any;
-    if (any) navObjects(ctx, S);
+    if (any) { navObjects(ctx, S); forgetGroundRays(ctx); }
     if (clock) S.ms.change += clock() - t0;
     // a tick that applied a change takes no navigation step: the queue starts on the next tick (one heavy job a tick)
     if (any) return;
@@ -149,12 +149,17 @@ export function objectTick(ctx: SimContext): void {
     for (let k = 0; k < ctx.rules.objects.navSteps && S.queue.length; k++) {
       // a step's code: group × (tiles + 1) + tile, or + tiles for the group's re-read (after its tiles: navStep)
       const q = S.queue.shift()!, g = Math.floor(q / (T + 1)), t = q % (T + 1);
-      if (t === T) N.rereadGroup(g); else N.rebuildGroupTile(t, g);
+      if (t === T) { N.rereadGroup(g); forgetGroundRays(ctx); } else N.rebuildGroupTile(t, g);
       S.stats.tiles++;
     }
     if (clock) S.ms.tiles += clock() - t0;
   }
 }
+
+/** the enemies' kept ground rays go (sim/enemy3d.ts, the owner's ray budget: a walker reuses its last support while it
+ *  stays on the same flat polygon over the same box): a change moves the boxes, and a graph read again numbers its
+ *  polygons anew, so every walker casts again ("any geometry change casts again", docs/OVERHAUL_3D.md) */
+function forgetGroundRays(ctx: SimContext): void { ctx.enemies.rayPoly.fill(-1); }
 
 /** the soup of every changed object, given to navigation (F203) */
 function navObjects(ctx: SimContext, S: ObjectState): void {
