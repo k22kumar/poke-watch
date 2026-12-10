@@ -68,6 +68,9 @@ docs/SHAPES.md sections 5 and 9; docs/OVERHAUL_3D.md "Navigation (I3)" (geometry
 
 `full`, with the new scenario recorded as a planned addition.
 
+*Amended at the review (2026-12-09), as for SH2 and SH3:* `holdplay` may be "not built yet" (G2b writes it). Nothing
+else may be skipped.
+
 ## Stop conditions
 
 As SH2. Also: a change that needs a whole-map rebuild, or that cannot stay deterministic within SH0's design.

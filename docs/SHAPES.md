@@ -719,6 +719,12 @@ the new scenario are recorded), and each has a test or gate.
 6. **The change yard's layout and keys** (section 11; the brief's "can wait"). Clear of the large and extra-large route
    to the east slopes and of CE's stair track (`tests/rig3d-enclosed.test.ts`). Covered by `worldcheck` and the CE
    tests.
+7. **The change's tunables in their own rules group** (`rules.objects`, `OBJECT_RULES` in src/rules/worldshapes.ts: the
+   queue's steps a tick, the push's reach, step and headings, the carry). Alternative: widen `ShapeRules`
+   (`rules.shapes`), which every test that builds a whole `ShapeRules` object would have to follow
+   (`tests/shapes.test.ts`, `tests/shapefit.test.ts`). Criterion: the typecheck and every existing test unchanged; the
+   values read from `ctx.rules.objects` only. Covered by the typecheck, `tests/shapechange.test.ts` and the gate
+   `shapechange`.
 
 ## 4. Collision fidelity: the fit measure
 
