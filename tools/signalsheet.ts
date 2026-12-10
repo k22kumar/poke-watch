@@ -26,11 +26,8 @@ export const VARIANTS = [0, 1].flatMap((k) => [0, 1].flatMap((u) => [0, 1].map((
   id: `k${k}u${u}p${p}`, q: `sigkey=${k ? 0.06 : 0.025}&sigunder=${u ? 0.55 : 0.2}&sigpat=${p ? 'chevron' : 'dash'}`,
 }))));
 const MAPS = [
-  { id: 'range', q: 'render=three&go=1&mode=range&species=charmander' },
-  { id: 'gorge', q: 'render=three&go=1&mode=range&species=charmander&map=river-gorge&mapseed=1' },
-  { id: 'chargestone', q: 'render=three&go=1&mode=range&species=charmander&map=chargestone-cave&mapseed=1' },
-  { id: 'dusklagoon', q: 'render=three&go=1&mode=range&species=charmander&map=cascade-lagoon/dusk&mapseed=1' },
-  { id: 'range3d', q: 'mesh=range&physics=rapier&nav=navmesh&render=three&go=1&mode=range&species=charmander' },
+  { id: 'range', q: 'go=1&mode=range&species=charmander' },
+  // (X1b-2: the tile maps' rows and the flags' row went; the page is the 3D range)
 ];
 const GROUNDS = JSON.parse(execFileSync('npx', ['tsx', 'scripts/signallint.ts', '--grounds'], { encoding: 'utf8' })) as Record<'lightest' | 'darkest' | 'saturated', { hex: string; binding: string; role: string }>;
 
@@ -72,7 +69,7 @@ async function inPlay(p: Page) {
 if (what === 'frames') {
   for (const v of VARIANTS) {
     for (const [g, G] of Object.entries(GROUNDS)) {
-      const p = await open(`render=three&sigkinds=1&sigbg=${G.hex}&go=1&mode=range&species=charmander&${v.q}`);
+      const p = await open(`sigkinds=1&sigbg=${G.hex}&go=1&mode=range&species=charmander&${v.q}`);
       await advance(p, 0.5); await shot(p, `${v.id}-ground-${g}`); await p.close();
     }
     for (const m of MAPS) { const p = await open(`${m.q}&${v.q}`); await inPlay(p); await shot(p, `${v.id}-${m.id}`); await p.close(); }
@@ -115,11 +112,11 @@ if (what === 'contact') {
 
 if (what === 'extras') {
   // the presets on one frame each (the shipped neutral look), the generated range
-  for (const t of ['standard', 'protanopia', 'deuteranopia', 'tritanopia']) { const p = await open(`${MAPS[4].q}&team=${t}`); await inPlay(p); await shot(p, `preset-${t}`); await p.close(); }
+  for (const t of ['standard', 'protanopia', 'deuteranopia', 'tritanopia']) { const p = await open(`${MAPS[0].q}&team=${t}`); await inPlay(p); await shot(p, `preset-${t}`); await p.close(); }
   contact(['standard', 'protanopia', 'deuteranopia', 'tritanopia'].map((t) => `preset-${t}`), `${out}/contact-presets.png`);
   // the occlusion rule on one Raider: behind the 1.45 m cover rock at (−5.5, −3.5), then beside it in view
   for (const [id, dx] of [['hidden', 0], ['seen', 3.5]] as const) {
-    const p = await open(MAPS[4].q);
+    const p = await open(MAPS[0].q);
     await pose(p, [-5.5, 4], [-5.5, -10]);
     await advance(p, 0.3);
     await p.evaluate((dx) => { const W = (window as any).pokewatch; W.spawn('rattata', dx, -10, 256); }, dx);
@@ -131,9 +128,9 @@ if (what === 'extras') {
   // the own silhouette (F125, F160): main against this branch at G1c's pond pose; a wall and a dissolving prop
   for (const [id, build] of [['main', mainBuild], ['i2c', file]] as const) {
     if (!build || !existsSync(build)) { console.log(`no build for ${id}`); continue; }
-    const p = await open(MAPS[4].q, build); await pose(p, [16, 16], [26, 26]); await advance(p, 0.3); await shot(p, `silhouette-pond-${id}`); await p.close();
+    const p = await open(MAPS[0].q, build); await pose(p, [16, 16], [26, 26]); await advance(p, 0.3); await shot(p, `silhouette-pond-${id}`); await p.close();
   }
-  for (const w of ['wall', 'prop']) { const p = await open(`${MAPS[4].q}&sigwall=${w}`); await pose(p, [2, 6], [0, -6]); await advance(p, 0.3); await shot(p, `silhouette-${w}`); await p.close(); }
+  for (const w of ['wall', 'prop']) { const p = await open(`${MAPS[0].q}&sigwall=${w}`); await pose(p, [2, 6], [0, -6]); await advance(p, 0.3); await shot(p, `silhouette-${w}`); await p.close(); }
 }
 
 if (what === 'marks') {

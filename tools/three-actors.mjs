@@ -1,4 +1,4 @@
-// I2b's look at actors, effects and the 3D rig under ?render=three (docs/RENDER3D.md "Actors and effects"): a few seeded
+// I2b's look at actors, effects and the 3D rig on the page (docs/RENDER3D.md "Actors and effects"): a few seeded
 // scenes on the training range, each a capture of the 3D canvas and the HUD over it, with the page's counts of what
 // the scene drew (window.pokewatchThree.report()). Chrome's new headless mode on the real GPU (no window;
 // --headed shows it), as tools/three-signal.mjs.
@@ -37,7 +37,7 @@ for (const s of SCENES) {
   const logs = [];
   p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.text()); });
   p.on('pageerror', (e) => logs.push(String(e)));
-  await p.goto(`file://${file}?capture=1&render=three&go=1&mode=range&species=${s.species}&backend=${backend}${extra ? '&' + extra : ''}`);
+  await p.goto(`file://${file}?capture=1&go=1&mode=range&species=${s.species}&backend=${backend}${extra ? '&' + extra : ''}`);
   await p.waitForFunction(() => window.pokewatch?.ready && !window.pokewatch.loading, null, { timeout: 90000 });
   for (const st of s.steps) {
     await p.evaluate(`window.pokewatch.${st}`);

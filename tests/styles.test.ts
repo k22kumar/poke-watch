@@ -12,7 +12,6 @@ import { NORMAL_MODES, PATTERN_IDS, PROFILE_IDS, STYLE_PROFILES } from '../src/r
 import { resolve } from '../src/rules/styles/resolve';
 import { RENDER_BUDGET } from '../src/rules/styles/budgets';
 import { SKY } from '../src/render/sky';
-import { ART_DIRECTION } from '../src/render/artdirection';
 
 const HEX = /^#[0-9a-f]{6}$/;
 
@@ -44,11 +43,11 @@ test('styles: a binding per art key, transcribed from today\'s tables', () => {
   for (const b of Object.values(BIOME_BINDINGS)) {
     for (const r of MATERIAL_ROLES) assert.match(b.roles[r], HEX, `${b.id}.${r}`);
     assert.match(b.liquids.water.colour, HEX); assert.match(b.liquids.lava.colour, HEX);
-    // the transcription: sky and fog are render/sky.ts's, the world tint ART_DIRECTION's where it has one
+    // the transcription: sky and fog are render/sky.ts's (X1b-2: the world tint's source, the tile stage's ART_DIRECTION,
+    // went with that stage; the binding is the world tint's only record now)
     const sk = SKY[b.id], hex = (c: number[]) => '#' + c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
     assert.equal(b.sky.hor, hex(sk.hor)); assert.equal(b.sky.zen, hex(sk.zen));
     assert.deepEqual([b.sky.fogNear, b.sky.fogFar, b.sky.fog], [sk.fogNear, sk.fogFar, sk.fog]);
-    if (ART_DIRECTION[b.id]) { assert.deepEqual(b.world, ART_DIRECTION[b.id].world); assert.deepEqual(b.actor, ART_DIRECTION[b.id].actor); }
   }
 });
 

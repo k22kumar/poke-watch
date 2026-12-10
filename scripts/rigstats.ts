@@ -8,7 +8,7 @@
 // CL-Q9's line is the adapter maps' 5.5 % (fading while moving on required routes); its report on the 3D range is X1a's
 // (F100): `npx tsx scripts/rigstats.ts`, the range's replay tracks on the shipped rules (every scenario since X1b-1). --species <id> swaps every track's partner (F96: `tynamo`, the lowest eye).
 // --approach <habitat>:<seed> measures, instead of the replay tracks, the walk from the spawn to the Hold's point on
-// that habitat and seed, by its direct and its flanking route (scripts/lib/cambench.ts approachTrack: the real player
+// that habitat and seed, by its direct and its flanking route (scripts/lib/approach.ts approachTrack: the real player
 // physics on the tile map, the view turning to the way ahead), for each of --species a,b,c (the camera review's
 // hold-out, docs/tasks/camera-review.md).
 // usage: npx tsx scripts/rigstats.ts [filter] [--species id[,id…]] [--approach habitat:seed] [--gate]
@@ -24,7 +24,7 @@ import { bodyOf } from '../src/rules/sizing';
 import { worldOf } from '../src/sim/worldquery';
 import { fromArenaMap } from '../src/world/adapter';
 import type { SimContext } from '../src/sim/types';
-import { approachTrack } from './lib/cambench';
+import { approachTrack } from './lib/approach';
 
 const argv = process.argv.slice(2);
 const flag = (k: string) => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[1] : null);

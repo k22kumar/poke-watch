@@ -17,7 +17,6 @@ import { clearance, validateHabitat, type Layout } from '../src/world/habitat/va
 import { pathBetween } from '../src/world/locgen/nav';
 import { findMapSource, locationFor, mapChecksum} from '../src/world/maps';
 import { LOCATIONS } from '../src/world/locations';
-import { loadSettings, SETTINGS_DEFAULT } from '../src/ui/settings';
 import { type ArenaMap } from '../src/world/tiles';
 
 const IDS = Object.keys(HABITATS);
@@ -169,22 +168,6 @@ test('every Settings → World → Map choice resolves from its saved form and i
   assert.equal(locationFor({ ...wg, mode: 'authored' as never, locations: { meadow: 'river-gorge' } }, 'meadow'), '', 'handcrafted regions ignore it');
 });
 
-test('settings: Map and Map seed survive a save and load; anything else in a saved copy falls back to the default rotation and the run seed', () => {
-  assert.equal(SETTINGS_DEFAULT.map, ''); assert.equal(SETTINGS_DEFAULT.mapSeed, -1); assert.equal(SETTINGS_DEFAULT.world, 'locations');
-  const saved = loadSettings({ camV: 2, worldV: 2, world: 'authored', map: 'river-gorge:snow', mapSeed: 7 });
-  assert.equal(saved.map, 'river-gorge:snow'); assert.equal(saved.mapSeed, 7); assert.equal(saved.world, 'authored', 'the World choice is kept beside it');
-  assert.deepEqual(loadSettings(JSON.parse(JSON.stringify(saved))), saved, 'save then load changes nothing');
-  for (const bad of [{ map: 5, mapSeed: 'x' }, { map: null, mapSeed: -4 }, { map: {}, mapSeed: 2.5 }, { map: [], mapSeed: NaN }, { mapSeed: Infinity }, { map: true }]) {
-    const s = loadSettings({ camV: 2, worldV: 2, ...bad });
-    assert.equal(s.map, '', JSON.stringify(bad)); assert.equal(s.mapSeed, -1, JSON.stringify(bad));
-  }
-  // a copy saved before habitats existed (and a new player) has neither: default rotation, seed from the run
-  for (const old of [{ camV: 2, worldV: 2, world: 'generated' }, {}, null, 'garbage']) {
-    const s = loadSettings(old); assert.equal(s.map, ''); assert.equal(s.mapSeed, -1);
-  }
-  assert.equal(loadSettings({ camV: 2, worldV: 2, world: 'generated' }).world, 'generated', 'a saved classic-regions choice is kept');
-  assert.equal(loadSettings({ world: 'generated' }).world, 'locations', 'a copy from before locations moves to the default once (unchanged)');
-});
 
 // The body profiles are frozen at the numbers every shipped map was accepted against (docs/hero-shooter-pivot.md §8
 // step 3): no roster or pool change can move a layout. A playable roster that outgrows them fails here instead of

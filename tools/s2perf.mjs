@@ -1,11 +1,11 @@
-// Frame cost of the three.js scene (?render=three) in Chromium on the real GPU: Chrome's new headless mode (no window)
+// Frame cost of the three.js scene in Chromium on the real GPU: Chrome's new headless mode (no window)
 // by default, --headed for a visible, display-paced window (the method of the recorded S2 / D14 numbers). Ported from spike/s2-three (S2
 // decision 6, F42) to the game page: the page boots the range (or a map) with the 3D scene, the tool spawns S2's crowd,
 // steps half a second so it is past its spawn dissolve, freezes the sim (?speed=0) unless `live`, turns the camera at
 // `orbit` deg/s, and prints one JSON line: the scene's report (frame, CPU render and GPU percentiles, draw calls,
 // triangles, the world build) after `seconds` of frames.
 // node tools/s2perf.mjs <build dir>/index.html '<query>' [seconds=8] [warm=3] [--shot out.png] [--uncapped] [--headed]
-// The query is appended to ?render=three&perf=1&go=1&mode=range&species=charmander&. Its own keys: actors=<n> (default
+// The query is appended to ?perf=1&go=1&mode=range&species=charmander&. Its own keys: actors=<n> (default
 // 240), orbit=<deg/s> (default 20), live=1 (the sim runs and the crowd walks onto the player). Everything else goes to
 // the page (backend, map, mapseed, shadow, ink, bloom, bench3, …: docs/RENDER3D.md "Dev parameters").
 import { chromium } from 'playwright';
@@ -33,7 +33,7 @@ const logs = [];
 p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(`${m.type()}: ${m.text()}`.slice(0, 300)); });
 p.on('pageerror', (e) => logs.push('pageerror: ' + String(e).slice(0, 300)));
 const t0 = Date.now();
-await p.goto(`file://${file}?render=three&perf=1&go=1&mode=range&species=charmander&${q}`);
+await p.goto(`file://${file}?perf=1&go=1&mode=range&species=charmander&${q}`);
 try {
   await p.waitForFunction(() => window.pokewatch?.ready && window.pokewatchThree, null, { timeout: 120000 });
   // the crowd on a golden-angle ring around the player, past its spawn dissolve

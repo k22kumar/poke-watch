@@ -1,6 +1,5 @@
 // Deterministic scene capture. usage: node cap.mjs <html> <scenes.json> <outdir> [filter]
-// scene: { name, query, w?, h?, steps: [ {advance, bot?, input?, frames?} | {shot} | {raw} | {eval} | {metrics} | {click} | {key} | {wait} ] }
-//   metrics -> one JSON line per scene in <outdir>/metrics.jsonl (pokewatch.metrics(): figure-ground contrast, overlay cover)
+// scene: { name, query, w?, h?, steps: [ {advance, bot?, input?, frames?} | {shot} | {raw} | {eval} | {click} | {key} | {wait} ] }
 //   shot -> <outdir>/<name>-<shot>.png (page screenshot);  raw -> internal-resolution canvas pixels
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -24,7 +23,6 @@ for (const sc of scenes) {
     if (st.wait) await p.waitForTimeout(st.wait);
     if (st.click) await p.click(st.click).catch(() => logs.push('clickfail ' + st.click));
     if (st.key) await p.keyboard.press(st.key);
-    if (st.metrics) { const m = await p.evaluate(() => window.pokewatch.metrics()); fs.appendFileSync(`${out}/metrics.jsonl`, JSON.stringify({ scene: sc.name, ...m }) + '\n'); }
     if (st.eval) logs.push('EVAL ' + String(JSON.stringify(await p.evaluate(st.eval))).slice(0, 1500));
     if (st.shot) await p.screenshot({ path: `${out}/${sc.name}-${st.shot}.png` });
     if (st.strip) {

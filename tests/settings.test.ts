@@ -2,14 +2,14 @@
 // retired at the cutover (X1a, D4), the only camera: a saved fixed view moves to it. Run with `npm test`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CAMERA_DEFAULT, cameraPreset } from '../src/render/camera';
+import { CAMERA_DEFAULT } from '../src/render/camera';
 import { graphicsBackend, loadSettings, SETTINGS_DEFAULT, signalsPulse } from '../src/ui/settings';
 
 test('a new player (nothing saved, unreadable storage) gets the third-person camera', () => {
   for (const saved of [{}, null, undefined, 'garbage', 42]) {
     const s = loadSettings(saved);
+    // (X1b-2: the presets went with the fixed views; 'chase' is the one camera's name)
     assert.equal(s.camera, 'chase');
-    assert.equal(cameraPreset(s.camera).mode, 'chase');
   }
   assert.equal(CAMERA_DEFAULT, 'chase');
   assert.equal(SETTINGS_DEFAULT.camera, 'chase');
@@ -34,6 +34,13 @@ test('a camera the player picked after that: third person is kept, a fixed view 
   // and saving what was loaded, then loading it again, changes nothing (no migration loop)
   const once = loadSettings({ camera: 'classic', camV: 2, world: 'generated', worldV: 2 });
   assert.deepEqual(loadSettings(JSON.parse(JSON.stringify(once))), once);
+});
+
+test('a copy saved with Settings → World keeps every other choice and loses the World fields (X1b-2)', () => {
+  const s = loadSettings({ camV: 2, worldV: 2, world: 'authored', map: 'river-gorge:snow', mapSeed: 7, volume: 0.3, sens: 1.6 });
+  for (const k of ['world', 'worldV', 'map', 'mapSeed']) assert.ok(!(k in s), `${k} is not kept`);
+  assert.equal(s.volume, 0.3); assert.equal(s.sens, 1.6);
+  for (const k of ['world', 'worldV', 'map', 'mapSeed']) assert.ok(!(k in SETTINGS_DEFAULT), `${k} is not a default`);
 });
 
 test('signals (I2c): a saved team colour preset that is not known falls back to the default; bad picks too', () => {

@@ -1,8 +1,8 @@
-// The console HUD layout's model (src/ui/hudmodel.ts; task HU, docs/tasks/hud-console.md): what the right console shows
-// of a run. Experimental: the layout is behind ?hud=console. These tests hold what the owner asked of it: every move
-// keeps its place and name in every state, ready / recovering / unavailable are distinct states, Reflex is one meter
-// that Dash and Guard share, the low-health cue has one line, Evolve is offered only when it can happen, and the lab's
-// forced readings change what is shown and never the game.
+// The console HUD's model (src/ui/hudmodel.ts; task HU, docs/tasks/hud-console.md): what the right console shows of a
+// run. It is the gameplay HUD (the owner, 2026-11-28; the old HUD went at X1b-2, F139). These tests hold what the owner
+// asked of it: every move keeps its place and name in every state, ready / recovering / unavailable are distinct
+// states, Reflex is one meter that Dash and Guard share, the low-health cue has one line, Evolve is offered only when it
+// can happen, and the lab's forced readings change what is shown and never the game.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/physics';
@@ -141,18 +141,15 @@ test('the HUD lab\'s keys are free: no default binding and no camera-lab key use
   // follow-through keys went when the owner made camera T the game's camera, 2026-11-28)
   const cam = new Set<string>([...Object.values(LAB_KEYS), ...LAB_SPECIES.map((_, i) => `Digit${i + 1}`)]);
   for (const k of Object.values(HUD_LAB_KEYS)) { assert.ok(!bound.has(k), `${k} is a game key`); assert.ok(!cam.has(k), `${k} is a camera-lab key`); }
-  assert.equal(new Set(Object.values(HUD_LAB_KEYS)).size, 3);
+  // (X1b-2: two keys; the layout key, Y, went with the old HUD)
+  assert.equal(new Set(Object.values(HUD_LAB_KEYS)).size, 2);
 });
 
-test('the reticle: today\'s shapes are unchanged; the console\'s blocked shot is a change of shape, not only of colour', () => {
-  const ticks = reticleSvg('classic', 'clear'), cross = reticleSvg('classic', 'blocked');
-  assert.ok(ticks.includes('M-10 0H-5M5 0H10M0-10V-5M0 5V10') && !ticks.includes('M-4-4L4 4'), 'four ticks');
-  assert.ok(cross.includes('M-4-4L4 4M4-4L-4 4'), 'blocked adds the cross');
-  assert.equal(reticleSvg('classic', 'far'), ticks, 'past the reach it is the clear shape (main.ts dims it)');
-  assert.equal(reticleSize('classic'), '28px');
-  const ring = reticleSvg('console', 'clear'), open = reticleSvg('console', 'blocked');
+test('the reticle: a blocked shot is a change of shape, not only of colour', () => {
+  // (X1b-2: the old HUD's ticks and its 28 px box went with it, F139; the console's ring is the crosshair)
+  const ring = reticleSvg('clear'), open = reticleSvg('blocked');
   assert.ok(ring.includes('<circle r="15"') && !ring.includes('rotate('), 'a whole ring');
   assert.ok(!open.includes('<circle r="15"') && (open.match(/rotate\(/g) ?? []).length === 8 && open.includes('M -13 13 L 13 -13'), 'blocked: four corners (drawn twice, edge and line) and a bar across');
-  assert.equal(reticleSvg('console', 'far'), ring);
-  assert.match(reticleSize('console'), /vh/, 'the console\'s scales with the view');
+  assert.equal(reticleSvg('far'), ring, 'past the reach it is the clear shape (main.ts dims it)');
+  assert.match(reticleSize(), /vh/, 'it scales with the view');
 });

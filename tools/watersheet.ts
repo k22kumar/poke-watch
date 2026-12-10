@@ -175,7 +175,7 @@ if (mode === 'perf') {
   const held = async (q: string, P: Pose) => {
     const b = await chromium.launch({ headless: true, channel: 'chromium', args: [...GPU_ARGS, '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
     const p = await b.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
-    await p.goto(`file://${path.resolve(file)}?render=three&perf=1&go=1&mode=range&species=${P.species}&speed=0&mesh=artbench&backend=webgl${q ? '&' + q : ''}`);
+    await p.goto(`file://${path.resolve(file)}?perf=1&go=1&mode=range&species=${P.species}&speed=0&mesh=artbench&backend=webgl${q ? '&' + q : ''}`);
     await p.waitForFunction(() => (window as any).pokewatch?.ready && (window as any).pokewatchThree, null, { timeout: 120000 });
     const CROWD = ['rattata', 'sandshrew', 'sentret', 'ekans', 'poliwag', 'gengar', 'geodude', 'zubat', 'cetoddle', 'centiskorch'];
     await p.evaluate((crowd) => { const G = Math.PI * (3 - Math.sqrt(5)); for (let k = 0; k < 240; k++) { const a = k * G, r = 6 + 24 * ((k * 0.618034) % 1); (window as any).pokewatch.spawn(crowd[k % crowd.length], Math.cos(a) * r, Math.sin(a) * r); } }, CROWD);
