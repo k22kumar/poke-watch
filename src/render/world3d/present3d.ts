@@ -3,7 +3,7 @@
 // page's station message reads too (one placement for the plate and the message). Pure arrays, no three.
 import type { ShapeBlock } from '../../rules/styles/profiles';
 import { footprintBox, type WorldModel, type Vec3 } from '../../world/model';
-import type { Presentation, StationCue } from '../../world/presentation';
+import type { Presentation, Skin, StationCue } from '../../world/presentation';
 import { GeoSink, buildDressing, buildPlate, buildSkin, buildTallGrass, type BuildCtx, type Part } from './builders';
 import type { TopField } from './topfield';
 import { partJoins } from './joins';
@@ -56,6 +56,15 @@ export function cueNear(places: CuePlace[], model: WorldModel, x: number, z: num
 
 /** the spaces whose surfaces are muted: an inactive station's own space */
 export const mutedSpaces = (P: Presentation): Set<string> => new Set(P.stations.filter((c) => c.state === 'inactive' && c.ownsSpace).map((c) => c.space));
+
+/** SH4: the builder parts of some skins alone (a shape object's own node: its parts, and the joins between them), with no
+ *  dressing, tall grass or plates */
+export function skinParts(model: WorldModel, skins: readonly Skin[], shape: ShapeBlock, field: TopField, topTreatment?: BuildCtx['topTreatment']): Part[] {
+  const G = new GeoSink(), joins = skins.some((s) => s.kind === 'part') ? partJoins([...skins]).faces : undefined;
+  const C: BuildCtx = { shape, field, muted: new Set(), wear: (x, z) => wearAt(model.markers, x, z), ...(topTreatment ? { topTreatment } : {}), ...(joins ? { joins } : {}) };
+  for (const s of skins) buildSkin(G, s, C);
+  return [...G.parts.values()];
+}
 
 /** every builder part of a presentation; `G` reports the builders' triangle counts */
 export function presentationParts(model: WorldModel, P: Presentation, shape: ShapeBlock, field: TopField, G = new GeoSink(), topTreatment?: BuildCtx['topTreatment']): Part[] {

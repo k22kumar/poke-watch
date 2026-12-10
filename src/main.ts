@@ -37,6 +37,9 @@ import type { InputFrame, SimContext, SimEvent } from './sim/types';
 import { UI } from './ui/ui';
 import { PerfHud } from './ui/perfhud';
 import { CamLab, type LabStation } from './ui/camlab';
+import { ObjectPanel } from './ui/objectpanel';
+import { objectChange } from './sim/objects';
+import { envelope } from './rules/envelope';
 import { HudLab } from './ui/hudlab';
 import { reticleSize, reticleSvg, type ReticleState } from './ui/reticle';
 import { CHASE_CONFIG, RETICLE_Y } from './render/camera';
@@ -738,6 +741,14 @@ async function boot() {
         restart: labRestart,
       });
     }
+    // SH4: the change yard's developer controls (src/ui/objectpanel.ts), on a run with the shape switch on (?shapes=1)
+    if (page.shapes) new ObjectPanel({
+      objects: () => ctx?.objects ?? null,
+      map: () => (ctx ? mapById(ctx.rules.world.map) ?? null : null),
+      lattice: () => envelope(ctx?.rules).lattice,
+      change: (id, c) => { if (ctx) objectChange(ctx, id, c); },
+      playing: () => !!ctx && !paused && !ui.menuOpen() && ctx.state === 'play',
+    });
     console.info(`[boot] three.js ${url} ready in ${ms.toFixed(1)} ms (${view.backend})`);
     (window as any).pokewatchThree = view;
   }
@@ -758,6 +769,9 @@ async function boot() {
     debug: (what = 'caps') => { debugCaps = what === 'caps' ? !debugCaps : false; return debugCaps; },
     caps: (seconds = 3) => (ctx ? ctx.caplog.since(ctx.time - seconds).map((r) => debugLine(r, ctx!.time)) : []),
     recap: () => (ctx ? buildRecap(ctx.caplog, ctx.time, ctx.rules.caps.recapSeconds) : []),
+    // SH4: pokewatch.object('yard-box', { yaw: 1.2 }) asks a change of a shape object (src/sim/objects.ts), as the
+    // change yard's keys do (the shape switch on: ?shapes=1)
+    object: (id: string, change: Parameters<typeof objectChange>[2]) => !!ctx && objectChange(ctx, id, change),
     cries, advance, evolve: () => (ctx ? startEvolution(ctx) : false), damage: (n: number) => { if (ctx) { ctx.player.iframes = 0; damagePlayer(ctx, n, ctx.player.x + 1, ctx.player.z); } }, spawn: (id: string, dx: number, dz: number, role = 0) => { if (!ctx) return -1; artLoader.request(id); return spawnEnemy(ctx, id, ctx.player.x + dx, ctx.player.z + dz, role); }, agent: (a: 'heat' | 'wet' | 'cold' | 'charge', dx: number, dz: number, r = 1) => { if (ctx) applyAgent(ctx, a, ctx.player.x + dx, ctx.player.z + dz, r); }, body: (kind: string, dx: number, dz: number, vx = 0, vz = 0, team = 0) => ctx ? spawnBody(ctx, kind, ctx.player.x + dx, ctx.player.z + dz, vx, vz, team) : -1, perf, perfHud, renderer, ui, audio, rules: null, ctx: null, createRun, step, MODES,
     objective: (kind: 'hold' = 'hold') => !!ctx && startObjective(ctx, kind),
     // balance rules (docs/BALANCE_RULES.md): the field Pokémon's matched rules and every value against its base

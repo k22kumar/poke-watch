@@ -73,6 +73,8 @@ export interface BuildOptions {
   parts?: (field: TopField) => Part[];
   /** EA2b: bake the material base's channels (docs/RENDER3D.md "Environment art (EA2b)"); absent, none are made */
   env?: { terms: EnvTerms; paths: readonly PathLine[] };
+  /** SH4: draw only `parts`, none of the model's own chunks (a shape object's own node, docs/SHAPES.md 5.3 step 6) */
+  partsOnly?: boolean;
 }
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : 0);
@@ -119,7 +121,7 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
   // of the faces it keeps, so it does not depend on how a surface was split into triangles or chunks
   const tb0 = now();
   // (a generated model carries its stumps' and logs' endgrain in its own chunks: a model role since MODEL_VERSION 3)
-  const base: StyledChunk[] = o.skins ? unskinned(model, o.skins) : model.surfaces;
+  const base: StyledChunk[] = o.partsOnly ? [] : o.skins ? unskinned(model, o.skins) : model.surfaces;
   const extra: StyledChunk[] = (o.parts?.(field) ?? []).filter((p) => p.idx.length).map((p) => ({
     cx: 0, cz: 0, material: 'terrain', role: p.role, layer: p.layer, variant: p.variant, positions: Float32Array.from(p.pos), indices: Uint32Array.from(p.idx), ...(p.cast ? { cast: true } : {}),
   }));
