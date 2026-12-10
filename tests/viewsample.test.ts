@@ -2,7 +2,7 @@
 // Phase 1): the host's real frame order (render/hostframe.ts runFrame, the function main.ts calls) driven headless with
 // the game's 3D rig (render/rig3d.ts Rig3D, fed as Renderer.render feeds it: the anatomy, the outline, the framing law and
 // the world probe of render/rigworld.ts), against a real run on the 3D stack. No GL, no DOM. (X1b-1: the tile ChaseRig on
-// tile maps before; the tile chase rig is X1b-2's to delete.)
+// tile maps before; X1b-2 deleted that rig and moved its last two uses here onto the 3D rig.)
 //
 // What is pinned: the look input of a frame reaches the aim of that frame's ticks (yaw and pitch together); every tick
 // of a frame aims with the same immutable sample; what is drawn at the end of the frame is that sample advanced by the
@@ -11,21 +11,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
-import { CHASE_CONFIG, ChaseRig, chaseAim, chaseArm, lookPitchRange, type ViewSample } from '../src/render/camera';
+import { CHASE_CONFIG, chaseAim, lookPitchRange, type ViewSample } from '../src/render/camera';
 import { Rig3D } from '../src/render/rig3d';
 import { rigWorldFor, type RigWorld } from '../src/render/rigworld';
 import { classOutline } from '../src/render/framing';
 import { anatomyOf } from '../src/rules/anatomy';
 import { lawFor } from '../src/rules/framing';
 import type { MeshWorld } from '../src/sim/meshworld';
-/** the back distance the framing law gives a subject with no measured art (the fallback outline of its size class) */
-const chaseBoom = (visual: number) => chaseArm({ height: visual, visual }).back;
-
-import { chaseFrameFor, chaseSubject } from '../src/render/chaseinput';
-import { spriteOutline } from '../scripts/lib/silhouette';
+import { chaseSubject } from '../src/render/chaseinput';
 import { bodyOf } from '../src/rules/sizing';
 import { lookDelta, runFrame } from '../src/render/hostframe';
-import { createRun, startStage, step } from '../src/sim/run';
+import { createRun, disposeRun, startStage, step } from '../src/sim/run';
+import { testMap } from './fixtures/testmaps';
 import { stateHash } from '../src/sim/checksum';
 import { BTN, NO_INPUT, type InputFrame, type SimContext } from '../src/sim/types';
 
@@ -265,33 +262,43 @@ test('camera collision and species sizes: walking and turning, the ticks aim whe
     // arm coming in at once for rock that has entered it (P1: the lens is never left where the sweep found something),
     // which no frame can exceed the arm by: snap episodes at most 1 % of the frames. A stale lens was metres off on
     // every frame
-    const arm = chaseArm({ height: 1, visual: bodyOf(h.ctx.player.species).visualM, outline: spriteOutline(sp)?.outline });
+    // (X1b-2: the arm is the 3D rig's own wanted arm, the one it composes on open ground; the tile rig's framing law,
+    // chaseArm, before)
+    const arm = { back: h.rig.backWant, shoulder: h.rig.shoulderWant };
     assert.ok(snaps <= eyeErr.length * 0.01 && max < Math.hypot(arm.back, arm.shoulder) + 0.2, `${tag}: ${snaps} lens snap episodes in ${eyeErr.length} frames, max ${max.toFixed(3)} m`);
-    if (seed === 3 && stage === 3) assert.ok(shortest < chaseBoom(bodyOf(h.ctx.player.species).visualM) - 0.5, `${tag}: the course cuts the boom (${shortest.toFixed(2)} m)`);
+    // (X1b-2: the check that the seed 3 course cut the boom went: since X1b-1 every course is on the open range, where
+    // no wall cuts the 3D rig's arm (4.80 m used of 4.80 wanted); the 3D rig's pull-in is tests/rig3d*.test.ts' subject,
+    // and the zero-time test below walks it into a wall)
+    void shortest;
   }
 });
 
-test('against walls, over steps and under pitch: a sample is exactly what the rig would draw with no time passed', () => {
-  // the walled scene of camstability's frame-rate test (a wall on the right, rises behind, a ramp, 0.25 m steps); every
-  // frame: look input, a sample, then a zero-time update (what the renderer would draw at that instant) must equal the
-  // sample, so look() composes the view exactly as update() does, whatever the boom collision, the step being taken up
-  // or the pitch
-  const flat0 = (x: number, z: number) => (x > 1.4 && z > -14 ? 3 : 0) + (z < -16 ? Math.min(2, (-16 - z) * 0.3) : 0) + (x < -2.5 && Math.floor(z) % 3 === 0 ? 2.2 : 0) + (Math.floor(-z / 3) % 2 ? 0.25 : 0);
-  const base = { height: 1.75, lookYaw: 0, lookPitch: 0, ground: flat0, grounded: true };
-  const r = new ChaseRig(); r.snapTo(0, 0, 0, Math.PI);
-  let worst = 0, stepped = 0, x = 0, z = 0;
+test('walking beside a wall and over steps under look input: a sample is exactly what the rig would draw with no time passed', () => {
+  // every frame: look input, a sample, then a zero-time render (what the renderer would draw at that instant) must equal
+  // the sample, so look() composes the view exactly as update() does, whatever the pull-in, the step being taken up or
+  // the pitch. X1b-2: the 3D rig on a test map of the G1a kit (tests/fixtures/testmaps.ts): a 3.70 m wall on the right
+  // of the walk north and two steps across it (the tile ChaseRig on a synthetic walled terrain before)
+  const map = testMap([
+    { x0: 1.2, x1: 3, z0: -36, z1: 4, top: 3.7 },
+    { x0: -6, x1: 1.2, z0: -14, z1: -10, top: 0.25 }, { x0: -6, x1: 1.2, z0: -10, z1: -8, top: 0.4 },
+  ], 40, [0, 0]);
+  const ctx = createRun({ seed: 1, species: 'feraligatr', ruleOverrides: { world: { map } } as never });
+  ctx.enemies.clear();
+  const h = new Host(ctx);
+  h.settle(1);
+  let worst = 0, moved = 0;
   for (let i = 1; i <= 600; i++) {
     const t = i / 60;
-    x = Math.sin(t * 0.8) * 0.4; z = -t * 2.2;
-    r.update({ ...base, dt: 1 / 60, x, y: flat0(x, z), z });
-    stepped = Math.max(stepped, Math.abs(r.stepOffset));
-    r.look(Math.cos(t * 0.9) * 0.02, Math.sin(t * 1.7) * 0.03);
-    const s = r.sample(1280, 720);
-    r.update({ ...base, dt: 0, x, y: flat0(x, z), z });
-    worst = Math.max(worst, Math.hypot(s.eye[0] - r.eye[0], s.eye[1] - r.eye[1], s.eye[2] - r.eye[2]), Math.abs(s.viewPitch - r.viewPitch), Math.abs(wrap(s.yaw - r.yaw)));
+    h.frame(1 / 60, null, 0, i % 120 < 90 ? 'fwd' : 'right');
+    h.rig.look(Math.cos(t * 0.9) * 0.02, Math.sin(t * 1.7) * 0.03);
+    const s = h.rig.sample(h.width, h.height);
+    h.render(0);
+    moved = Math.max(moved, Math.abs(h.rig.boomUsed - h.rig.backWant), Math.abs(h.rig.stepOffset));
+    worst = Math.max(worst, Math.hypot(s.eye[0] - h.rig.eye[0], s.eye[1] - h.rig.eye[1], s.eye[2] - h.rig.eye[2]), Math.abs(s.viewPitch - h.rig.viewPitch), Math.abs(wrap(s.yaw - h.rig.yaw)));
   }
-  assert.ok(stepped > 0.1, `the walk takes steps up and down (${stepped.toFixed(2)} m being taken up at most)`);
+  assert.ok(moved > 0.05, `the walk meets a pull-in or a step (${moved.toFixed(2)} m at most)`);
   assert.ok(worst < 1e-9, `sample vs zero-time draw: ${worst}`);
+  disposeRun(ctx);
 });
 
 test('deterministic replay: the sim depends only on the recorded InputFrames, not on the camera', () => {
@@ -314,15 +321,11 @@ test('deterministic replay: the sim depends only on the recorded InputFrames, no
   assert.ok(a.log.some((x) => x.btn) && new Set(a.log.map((x) => x.aimX)).size > 50, 'the record exercises aim and fire');
 });
 
-test('the renderer and the diagnostics frame a Pokémon by its size class, one function for both', () => {
-  // chaseFrameFor (render/chaseinput.ts) is what the renderer, scripts/camstats.ts and these tests feed the rig; it frames
-  // the active Pokémon from rules/sizing.ts bodyOf, never from the art (the old rig read the idle frame, and the
-  // diagnostics had to decode the atlas to match it)
+test('the renderer and the diagnostics frame a Pokémon with no measured art by its size class, one function for both', () => {
+  // chaseSubject (render/chaseinput.ts) is what the renderer and these tests read for the fallback outline; it frames the
+  // active Pokémon from rules/sizing.ts bodyOf, never from the art. (X1b-2: the tile rig's chaseFrameFor went)
   for (const id of ['cyndaquil', 'charmander', 'feraligatr', 'pichu']) {
     const ctx = createRun({ seed: 1, species: id }), b = bodyOf(ctx.player.species, ctx.rules.size);
-    const f = chaseFrameFor(ctx, { dt: 1 / 60, x: 0, y: 0, z: 0, lookPitch: 0 });
-    assert.equal(f.visual, b.visualM, `${id}: framed at its class's visible core`);
-    assert.equal(f.height, b.height, `${id}: pivot from its class's body height`);
     assert.deepEqual(chaseSubject(ctx), { visual: b.visualM, height: b.height });
   }
 });

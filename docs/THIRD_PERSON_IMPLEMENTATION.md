@@ -1,5 +1,8 @@
 # Third-person hero shooter: implementation plan (Phase 0)
 
+*Describes the tile game's page (its chase camera, `ChaseRig`, and the fixed views), deleted by X1b-2 (2026-12-09); the
+game's camera is docs/CAMERA.md "The game's camera". X1c rewrites or removes it.*
+
 This is the migration plan that turns the third-person camera (`docs/THIRD_PERSON.md`, render-only, Phase P0) into a
 third-person hero shooter: aiming in 3D, attacks that leave the Pokémon's body, vertical combat, dependable input,
 collision for bodies and shots, and shooter movement. It records what the code does today (checked against this checkout

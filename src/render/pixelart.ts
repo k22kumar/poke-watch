@@ -1,7 +1,7 @@
 // Pixel-art painters for the survivor arenas (props) and combat effects, built on the same
 // region-shaded / outlined painter as the creature art. Every size is in texels; the arena
 // renders everything at PIXEL_DENSITY texels per metre so all art shares one pixel size.
-import { Sprite, type Ramp } from '../overworld/paint';
+import { Sprite, type Ramp } from './paint';
 
 export const PIXEL_DENSITY = 16; // texels per world metre (one texel = one screen pixel at the camera focus)
 

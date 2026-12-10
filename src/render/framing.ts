@@ -14,13 +14,13 @@ const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 /** the billboard shaders' stretch cap, and the seen elevation (rad) up to which it keeps texels square: past it a card
- *  leans back instead (render/tilestage.ts LEAN_GLSL) */
+ *  leans back instead (the card shader, render/three/billboard.ts) */
 const STRETCH_MAX = 1.6;
 export const LEAN_FROM = Math.acos(1 / STRETCH_MAX);
 
 /** The vertical stretch the billboard shaders give a card whose anchor is (dx, dy, dz) from the lens: 1 / cos of the
- *  elevation it is seen at, with the horizontal distance floored at 0.5 m, inside [1, STRETCH_MAX]. The GLSL twin is
- *  `clamp(length(d) / max(length(d.xz), 0.5), 1.0, 1.6)` in CREATURE_VS and BB_VS */
+ *  elevation it is seen at, with the horizontal distance floored at 0.5 m, inside [1, STRETCH_MAX]. The shader twin is
+ *  the card shader's stretch (render/three/billboard.ts) */
 function billboardStretch(dx: number, dy: number, dz: number): number {
   return clamp(Math.hypot(dx, dy, dz) / Math.max(Math.hypot(dx, dz), 0.5), 1, STRETCH_MAX);
 }
@@ -45,7 +45,7 @@ export function seen(v: ViewLike, x: number, y: number, z: number): [number, num
 export interface CardBounds { l: number; r: number; t: number; b: number; dx?: number; dy?: number }
 
 /** The world position of a point of an upright billboard anchored at `a` (the feet): `lx` m to the right of the anchor
- *  along the camera's right, `ly` m above it before the stretch, plus the vertical offset `dy`. Mirrors CREATURE_VS:
+ *  along the camera's right, `ly` m above it before the stretch, plus the vertical offset `dy`. Mirrors the card shader:
  *  stretched by billboardStretch, leaning back about the camera's right axis by the excess over LEAN_FROM when `lean` */
 export function cardPoint(v: ViewLike, a: readonly number[], lx: number, ly: number, dy = 0, lean = true): [number, number, number] {
   const sy = Math.sin(v.yaw), cy = Math.cos(v.yaw);
@@ -129,14 +129,6 @@ export function cardOf(b: FrameBounds, scale: number, dx = 0, dy = 0): CardBound
   return { l: b.l * k, r: b.r * k, t: b.t * k, b: b.b * k, dx, dy };
 }
 
-/** back distance = `boom` × (drawn body height / `ref`) ^ `exp`, inside [`min`, `max`] (CHASE_CONFIG.frame). The drawn
- *  body height is the outline's `top + drop`: with the top pinned under the crosshair line, the arm's length decides
- *  where the body's lowest drawn point lands, and that has to stay over the HUD's move bar */
-interface FrameLaw { ref: number; boom: number; exp: number; min: number; max: number }
-export function backFor(top: number, F: FrameLaw): number {
-  return clamp(F.boom * Math.pow(Math.max(top, 0.05) / F.ref, F.exp), F.min, F.max);
-}
-
 /** CHASE_CONFIG.reticle: the keep-out, and the most the fixed combat allowance may move the corner: `reach` degrees
  *  sideways, `rise` degrees upward (0: the allowance only ever moves the Pokémon further left, never lower) */
 interface Reticle extends KeepOut { reach: number; rise: number }
@@ -162,49 +154,18 @@ export function reserveCorner(o: Outline, back: number, st: number, R: Reticle):
   return { right, top, need: best, capped: off.some((c) => c[0] > right + 1e-9 && c[1] > top + 1e-9) };
 }
 
-/** The pivot height over the feet that puts the pivot on a card's top as drawn: `top` × the stretch the shader gives the
- *  card from a lens `back` m behind the pivot at `elevDeg` over it and `shoulder` m to its side (the stretch depends on
- *  the lens' height, which depends on the pivot: solved in closed form). Past the stretch cap the card leans back
- *  instead (LEAN_FROM): its top is then lower and further from the lens, and the pivot is put where that top is seen
- *  from the lens (the same sight line), so the outline's top stays `reticle.below` under the crosshair line there too */
-export function pivotHeight(top: number, back: number, shoulder: number, elevDeg: number): { h: number; st: number } {
-  const e = elevDeg * D2R, rho = Math.hypot(back * Math.cos(e), shoulder), rf = Math.max(rho, 0.5), a = top / rf, c = back * Math.sin(e);
-  let st = STRETCH_MAX;
-  if (a < 0.999) {
-    // lens height y over the feet: y - c = a * hypot(rho, y)
-    const y = (c + a * Math.sqrt(Math.max(0, c * c + (1 - a * a) * rho * rho))) / (1 - a * a);
-    st = clamp(Math.hypot(rho, y) / rf, 1, STRETCH_MAX);
-  }
-  let h = top * st;
-  if (st >= STRETCH_MAX && e > 0) {
-    // leaning: the card's top is top × 1.6 along an axis tipped `ex` away from the lens; seen along the arm, a point that
-    // far forward stands as high as one tan(e) × that higher on the pivot's own vertical
-    const te = Math.tan(Math.min(e, 80 * D2R));
-    for (let i = 0; i < 4; i++) {
-      const ex = Math.max(0, Math.atan2(h + c, rho) - LEAN_FROM);
-      h = top * STRETCH_MAX * (Math.cos(ex) + Math.sin(ex) * te);
-    }
-  }
-  return { h, st };
-}
-
 /** the stretch the corner's allowance is costed with (the arm at the neutral pitch stretches a card by about this): a
  *  constant, so the corner is one fixed figure per sprite and never follows the pitch */
 const CORNER_STRETCH = 1.13;
 
-/** The ideal arm for an outline (CHASE_CONFIG.frame, .reticle, .shoulderMax): the back distance from the body's drawn
- *  height; the
- *  corner (reserveCorner); and the shoulder offset that puts the corner `side` degrees left of the crosshair, at most
- *  `shoulderMax` × the back distance (`sideCapped`: a body too long for it). One fixed figure per sprite: nothing in it
- *  depends on the pitch or on what the Pokémon is doing. The pivot height follows from it per pose (pivotHeight) */
+/** An arm: its back distance, the shoulder offset, the corner pinned to the keep-out (reserveCorner) and whether a body
+ *  is too long for the shoulder (`sideCapped`). (X1b-2: the tile rig's law, idealArm, backFor and pivotHeight, went with
+ *  that rig) */
 export interface IdealArm { back: number; shoulder: number; right: number; top: number; need: number; capped: boolean; sideCapped: boolean }
-export function idealArm(o: Outline, F: FrameLaw, R: Reticle, shoulderMax: number): IdealArm {
-  return shoulderFor(o, backFor(o.top + (o.drop ?? 0), F), R, shoulderMax);
-}
 
-/** The shoulder rule alone, for an arm of `back` m (idealArm with the back distance given): the corner (reserveCorner)
- *  and the shoulder offset that puts it `side` degrees left of the crosshair, at most `shoulderMax` × `back`. The 3D rig
- *  (render/rig3d.ts) takes its back distance from CL's law and its shoulder from here, today's rule (CL-Q7) */
+/** The shoulder rule for an arm of `back` m: the corner (reserveCorner) and the shoulder offset that puts it `side`
+ *  degrees left of the crosshair, at most `shoulderMax` × `back`. The 3D rig (render/rig3d.ts) takes its back distance
+ *  from CL's law and its shoulder from here, today's rule (CL-Q7) */
 export function shoulderFor(o: Outline, back: number, R: Reticle, shoulderMax: number): IdealArm {
   const c = reserveCorner(o, back, CORNER_STRETCH, R);
   const want = c.right + back * Math.cos(R.below * D2R) * Math.tan(R.side * D2R);

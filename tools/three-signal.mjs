@@ -38,7 +38,7 @@ const b = await chromium.launch({ headless: !argv.includes('--headed'), channel:
 let fails = 0;
 for (const backend of ['webgpu', 'webgl']) for (const [name, q] of VARIANTS) {
   const p = await b.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
-  await p.goto(`file://${file}?capture=1&render=three&signalcheck=1&go=1&mode=range&species=charmander&backend=${backend}${extra}${q}`);
+  await p.goto(`file://${file}?capture=1&signalcheck=1&go=1&mode=range&species=charmander&backend=${backend}${extra}${q}`);
   await p.waitForFunction(() => window.pokewatch?.ready && !window.pokewatch.loading, null, { timeout: 90000 });
   // hide everything but the 3D canvas (the HUD, the 2D overlay), so the shot holds only the scene
   await p.evaluate(() => { window.pokewatch.advance(0.5, { frames: 30 }); for (const el of document.querySelectorAll('body *')) el.style.visibility = el.id === 'scene3d' ? 'visible' : 'hidden'; });
@@ -68,7 +68,7 @@ for (const backend of ['webgpu', 'webgl']) for (const [name, q] of VARIANTS) {
   // the own silhouette behind a wall (every variant), and behind a dissolving prop (plain)
   for (const w of name === 'plain' ? ['wall', 'prop'] : ['wall']) {
     const s = await b.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
-    await s.goto(`file://${file}?capture=1&render=three&sigwall=${w}&go=1&mode=range&species=charmander&backend=${backend}${extra}${q}`);
+    await s.goto(`file://${file}?capture=1&sigwall=${w}&go=1&mode=range&species=charmander&backend=${backend}${extra}${q}`);
     await s.waitForFunction(() => window.pokewatch?.ready && !window.pokewatch.loading, null, { timeout: 90000 });
     await s.evaluate(() => { window.pokewatch.advance(0.5, { frames: 30 }); for (const el of document.querySelectorAll('body *')) el.style.visibility = el.id === 'scene3d' ? 'visible' : 'hidden'; });
     await s.waitForTimeout(100);

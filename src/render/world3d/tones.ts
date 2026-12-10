@@ -37,7 +37,7 @@ export function faceTone(S: ResolvedStyle, L: LightUniforms, role: StyleRole, n:
   return [0, 1, 2].map((c) => srgbToLinear(m.base[c]) * k * (r * L.sun[c] + amb[c] * m.shadowTint[c])) as V3;
 }
 
-/** CIE L* of a linear RGB colour (render/metrics.ts lab()) */
+/** CIE L* of a linear RGB colour (the Lab maths of render/metrics.ts lab(), deleted at X1b-2) */
 export function lstar(c: V3): number {
   const Y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   const t = Y > 216 / 24389 ? Math.cbrt(Y) : (841 / 108) * Y + 4 / 29;

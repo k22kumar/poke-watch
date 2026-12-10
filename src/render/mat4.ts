@@ -1,48 +1,5 @@
-// Minimal WebGL2 helpers + column-major mat4 math (no dependencies).
-
-export type GL = WebGL2RenderingContext;
-
-export function compile(gl: GL, vs: string, fs: string): WebGLProgram {
-  const mk = (type: number, src: string) => {
-    const s = gl.createShader(type)!;
-    gl.shaderSource(s, '#version 300 es\nprecision highp float;\n' + src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-      const log = gl.getShaderInfoLog(s);
-      const lines = src.split('\n').map((l, i) => `${i + 3}: ${l}`).join('\n');
-      throw new Error('shader compile failed: ' + log + '\n' + lines);
-    }
-    return s;
-  };
-  const p = gl.createProgram()!;
-  gl.attachShader(p, mk(gl.VERTEX_SHADER, vs));
-  gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs));
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link failed: ' + gl.getProgramInfoLog(p));
-  return p;
-}
-
-export class Program {
-  readonly p: WebGLProgram;
-  private u = new Map<string, WebGLUniformLocation | null>();
-  constructor(private gl: GL, vs: string, fs: string) {
-    this.p = compile(gl, vs, fs);
-  }
-  use() {
-    this.gl.useProgram(this.p);
-    return this;
-  }
-  loc(name: string) {
-    if (!this.u.has(name)) this.u.set(name, this.gl.getUniformLocation(this.p, name));
-    return this.u.get(name)!;
-  }
-  m4(n: string, m: Float32Array) { this.gl.uniformMatrix4fv(this.loc(n), false, m); return this; }
-  f(n: string, v: number) { this.gl.uniform1f(this.loc(n), v); return this; }
-  i(n: string, v: number) { this.gl.uniform1i(this.loc(n), v); return this; }
-  v2(n: string, a: number, b: number) { this.gl.uniform2f(this.loc(n), a, b); return this; }
-  v3(n: string, v: ArrayLike<number>) { this.gl.uniform3f(this.loc(n), v[0], v[1], v[2]); return this; }
-  v4(n: string, v: ArrayLike<number>) { this.gl.uniform4f(this.loc(n), v[0], v[1], v[2], v[3]); return this; }
-}
+// Small maths for the page's camera: view and projection matrices (column-major) and a hex colour as 0..1 RGB. Split
+// from render/gl.ts when the tile stage's WebGL helpers went (X1b-2).
 
 export function hexToRgb(hex: string): [number, number, number] {
   const h = hex.replace('#', '');

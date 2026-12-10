@@ -1,9 +1,9 @@
 // SM spike (docs/spikes/SM-smoothness.md): why the tile range felt smoother than the 3D range. Ported from
-// spike/sm-smoothness by task SM-D (2026-12-07); since X1a the page with no query is the 3D range (`?tiles=1` the tile
-// range), and tools/smoothstart.mjs times a match's start from the title. Times one page from
+// spike/sm-smoothness by task SM-D (2026-12-07); the page is the 3D range (the tile range left at X1b-1, its stage at
+// X1b-2), and tools/smoothstart.mjs times a match's start from the title. Times one page from
 // outside, the way tools/stutter.mjs does, and adds what stutter cannot see on the 3D page:
-//   - the three.js render's own CPU time (window.pokewatchThree.render), beside the tile renderer's (which on the 3D page
-//     is the camera rig plus the instance fill, fill3);
+//   - the three.js render's own CPU time (window.pokewatchThree.render), beside the page renderer's (the camera rig plus
+//     the instance fill, fill3: `pageRenderMs`);
 //   - the presentation clock: per frame the sim time actually drawn, (ticks done − 1 + alpha) × dt, so the drawn clock's
 //     advance can be compared with the frame interval (1.0 = drawn between ticks; a stepped draw gives 0 or 1 tick);
 //   - the player's drawn position (renderer.cam3.feet) and the share of moving frames whose previous-tick position
@@ -136,7 +136,7 @@ const out = {
   frameMs: { ...pct(iv), sd: +sd.toFixed(2) },
   over7: iv.filter((v) => v > 6.94).length, over8: iv.filter((v) => v > 8.33).length, over17: iv.filter((v) => v > 16.7).length, over25: iv.filter((v) => v > 25).length, hitches: iv.filter((v) => v > lim).length,
   jsMs: pct(rows.map((x) => x.js)),
-  tileRenderMs: pct(rows.map((x) => x.ren)),
+  pageRenderMs: pct(rows.map((x) => x.ren)),
   threeRenderMs: pct(rows.map((x) => x.three)),
   otherJsMs: pct(rows.map((x) => x.js - x.ren - x.three)),
   ticksPerFrame: hist,

@@ -11,9 +11,8 @@ time-of-day cycle TD's.
 **The game's renderer since X1a.** The page with no query draws with it (the shipped game, `src/rules/shipped.ts`
 pageSetup): the side file loads at boot beside Rapier and recast, under the loading bar, and a browser without WebGL 2, or
 a side file that does not load, gets a plain message on the page, never the tile game (gate `boot-3d`,
-`tools/bootcheck.mjs`). In the frozen tile game
-(`?tiles=1`, until X1b) `?render=three` turns it on as before; without it the three side file is never fetched and the
-page renderer draws exactly what it drew.
+`tools/bootcheck.mjs`). The tile game left the page at X1b-1, and its page renderer (the tile stage, the fixed views,
+the tile chase rig) at X1b-2 (D52).
 
 **The graphics setting (X1a; owner, 2026-12-07, D50).** "Add Automatic (default) and Compatibility mode (WebGL 2) under
 Settings → Display. Remember the choice and apply it on page reload. Keep ?backend=webgl as a recovery option that
@@ -35,14 +34,14 @@ is saved with the settings and read once at page load (`src/ui/settings.ts` grap
 - Bytes (I2a, minified): `dist/index.html` 2,035,549 B (2,033,372 B on `main` 267cffe: +2,177 B for the loader, the
   tile lamps and the renderer's switch); the side file 881,852 B, of which three is 824 KB.
 - **The page/side contract** is `src/render/threehost.ts` (types only). The page passes a `ThreeHost`: the canvas, the
-  URL parameters, `world(ctx)` (the map's WorldModel through the tile adapter, its art key and its lamp emitters, cached
-  per map) and `sheet(id)` (each creature sheet's size and walk cadence, as the page renderer sized it). The side file
+  URL parameters, `world(ctx)` (the map's generated WorldModel, its art key, its presentation record and its lamp
+  emitters, cached per map; the tile adapter's path went at X1b-2) and `sheet(id)` (each creature sheet's size and walk cadence, as the page renderer sized it). The side file
   never bundles a page singleton.
-- **The page renderer keeps the lens.** With the flag on, `Renderer.present` is false: its `render()` still runs the
-  camera rig (and the projections, aim, the HUD hooks, damage numbers) and writes the lens to `Renderer.cam3`, then
-  returns before any draw; no tile stage is built. The scene draws on its own canvas (`#scene3d`, above the page's
-  canvas, pointer events off), from `cam3`. *(I2b: the rig is the 3D rig, `Renderer.useRig3D`, and the page fills its
-  instance lists for the scene, `Renderer.frame3`; below.)*
+- **The page renderer keeps the lens.** Its `render()` runs the camera rig (and the projections, aim, the HUD hooks,
+  damage numbers) and writes the lens to `Renderer.cam3`; it draws nothing and holds no WebGL context (X1b-2: its tile
+  drawing and `Renderer.present` went). The scene draws on its own canvas (`#scene3d`, above the page's canvas, pointer
+  events off), from `cam3`. *(I2b: the rig is the 3D rig, which reads the scene's map through `Renderer.useModel`, and
+  the page fills its instance lists for the scene, `Renderer.frame3`; below.)*
 
 ## Preparing the pipelines (task SM-D)
 
@@ -119,7 +118,7 @@ next HUD pass, and sooner if it shows on repeat visits or players report that it
 | `src/rules/styles/bindings.ts` | one biome binding per art key: role → base colour, liquids, sky, fog, world and actor light, vignette, light class |
 | `src/rules/styles/timeofday.ts` | keyframes, the fixed hour, the key light's path, `lightingAt` (the one path), `?tod=` |
 | `src/rules/styles/resolve.ts` | `resolve(profile, artKey, { look, overlay, stagings })` → `ResolvedStyle`, with the clamp log |
-| `src/render/world3d/` | no three: the top field, the bakes (sky visibility, lamps), the mesh builder (normals), the lighting uniforms; `tilelamps.ts` (page side, X1b deletes it) |
+| `src/render/world3d/` | no three: the top field, the bakes (sky visibility, lamps), the mesh builder (normals), the lighting uniforms (`tilelamps.ts` went at X1b-2) |
 | `src/render/three/` | the side file: `entry`, `view` (the scene), `backend`, `worldmat` (the material family), `passes` (the pipeline), `billboard` (S2's port) |
 | `src/render/threehost.ts`, `threeload.ts` | the contract and the page's loader |
 | `tools/s2perf.mjs`, `tools/s2matrix.mjs` | measurement (ported from the spike), `tools/three-signal.mjs` (the signal check) |
@@ -302,9 +301,10 @@ These numbers bind the shipped profile; dev-only experiment layers are exempt (Q
 
 `src/render/rig3d.ts` (pure, Node-tested: `tests/rig3d.test.ts`, `tests/rig3d-aim.test.ts`) frames the scene with the
 game's camera (docs/CAMERA.md "The game's camera": CL's law, WORLDGEN3D CL-Q4, CL-Q5, CL-Q8, CL-Q9, with CL-Q4 and
-CL-Q8 amended by the owner on 2026-11-28 after the camera review). The page renderer swaps to it when the scene
-boots (`Renderer.useRig3D`); the tile renderer keeps `ChaseRig`. It writes the same `ViewSample`, so the crosshair ray,
-the aim and the HUD read it unchanged.
+CL-Q8 amended by the owner on 2026-11-28 after the camera review). It is the page renderer's rig from construction
+(`Renderer.rig`; since X1b-2, when the tile `ChaseRig` and the swap to the 3D rig at boot went), and `Renderer.useModel`
+gives it the scene's map when the scene boots. It writes the `ViewSample`, so the crosshair ray, the aim and the HUD read
+it.
 
 - **Origin:** the anatomy table's eye on the body's axis (`anatomyOf(...).eye.up`), pulled down under an overhang.
 - **Law:** `rigLaw(outline, height, law)`: one pure function for every body. Its numbers are `FRAMING.law` in
@@ -563,7 +563,7 @@ stack's gorge-hold-3d stays at 1.5 % (F265), and the probe costs about twice wha
 
 ## Camera lab (task CR)
 
-`?camlab` with `?render=three` adds `src/ui/camlab.ts`: a readout of the game's camera and keys that restart the same
+`?camlab` adds `src/ui/camlab.ts`: a readout of the game's camera and keys that restart the same
 exercise as another Pokémon or from another start point. It changes nothing about the camera, and without the parameter
 nothing of it runs. The cameras it once compared, their tuning keys and the follow-through are gone: the owner chose one
 (2026-11-28) and it is the game's camera ("The 3D rig" above; the record is docs/tasks/camera-review.md).
@@ -582,8 +582,9 @@ nothing of it runs. The cameras it once compared, their tuning keys and the foll
 ## Actors and effects (I2b)
 
 **One source of truth for the effects.** With the flag on, the page renderer still runs its whole per-frame effect
-logic (events to effects, the player's animation and fades, the decals, the particles) and fills the instance lists its
-tile path uploads, but draws nothing (`Renderer.fill3`); the scene draws them (`ThreeFrame`, `render/threehost.ts`).
+logic (events to effects, the player's animation and fades, the decals, the particles) and fills the instance lists the
+tile path uploaded until X1b-2, drawing nothing (`Renderer.fill3`); the scene draws them (`ThreeFrame`,
+`render/threehost.ts`).
 So every effect keeps today's look and timing (ROADMAP F106, closed):
 
 - **Creature cards** from the page's lists (enemies with their status tints, hurt and spawn fades, the fainting clip,
@@ -680,9 +681,8 @@ above is that anchor wherever the feet are its reach above the support, and toda
 
 The page with no query plays the generated 3D training range (`rules.world.source = 'mesh'`, `rules.world.map = 'range'`)
 since X1a, with everything it needs: physics on Rapier, navigation on the navmesh and this scene. `?mesh=<map>` plays
-another authored map (the shape test ground with `?shapes=1`); in the tile game (`?tiles=1`) `?mesh=range` turns the 3D
-stack on as it did before the cutover (G1b, decided without asking: one parameter to play it). With every flag off the page draws what it drew: the flag-off,
-tile `render=three` and tile physics-and-navigation frames are byte-identical to `main`'s (checked 2026-12-01).
+another authored map (the shape test ground with `?shapes=1`). (The tile game, where `?mesh=range` turned the 3D stack
+on, left the page at X1b-1 and X1b-2.)
 
 **What the page reads off the mesh world.** The page renderer and the HUD read the run's world as a tile `World`
 (`height`, `support`, `map`, `biome`, `half`, `hazards`, `cells`, `propField`, `hab`, `inTallGrass`). The mesh world
@@ -1435,10 +1435,9 @@ frames, the concept's colours measured first.
 
 ## Dev parameters
 
-`tiles=1` (X1a, until X1b): the frozen tile game, where `render=three`, `physics=rapier`, `nav=navmesh` and `mesh=<map>`
-turn the 3D pieces on as before the cutover and the tile-only parameters (`loc`, `map`, `world`, `stage`, `stageTime`,
-`tp`, `cam`) work; on the 3D page they print a warning and change nothing.
-On the 3D page (and with `?render=three`): `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend; it overrides the
+`tiles=1`, `render=three`, `physics=rapier`, `nav=navmesh` and the tile-only parameters (`loc`, `map`, `world`,
+`stage`, `stageTime`, `tp`, `cam`) print a warning and change nothing (X1b-1; the tile page went at X1b-2).
+On the page: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend; it overrides the
 saved graphics choice), `profile=lowpoly`, `tod=<hour>`,
 `shadow=0`, `perf=1` (the overlay and GPU timestamps), `lamps=0` (no lamp channel). `camlab`: the camera lab
 ("Camera lab" above). The dev experiment layer (Q18.4a):
@@ -1703,7 +1702,7 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
     asked for one typed registry), with the trait lists as closed `as const` arrays whose index is the shader's id, and
     a separate `ENV_CUES` list for the lint. Alternative: per-renderer tables, rejected by the owner's answer.
 24. **(I2c) The thresholds**: the keyline's 3:1 is the brief's provisional WCAG 2.x non-text mark, kept; the team gap is
-    ΔE 20, the repo's camouflage line (`render/metrics.ts`, `rangelint` `camoE`), chosen against the measured standard
+    ΔE 20, the repo's camouflage line (`rangelint` `camoE`; `render/metrics.ts` until X1b-2), chosen against the measured standard
     preset (33.5 in greyscale, its worst rendering) and the retuned deficiency presets (28.1 at worst). Alternatives:
     ΔE 10 (passes a red against an orange in greyscale, too close) or 30 (fails the protanopia preset's greyscale).
     Undone by a number in `SIGNAL_THRESHOLDS`; pinned by `tests/signals.test.ts`.

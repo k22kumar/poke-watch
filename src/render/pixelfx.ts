@@ -1,37 +1,10 @@
-// Pixel layer for the survivor arena: crisp element-specific combat sprites (projectiles,
-// particles, impacts, XP). Arena props are drawn by render/tilestage.ts.
+// Pixel layer: crisp element-specific combat sprites (projectiles, particles, impacts) in one atlas, queued as an
+// instance list the three.js scene draws (render/threeload.ts, render/three/effects.ts).
 // Everything is drawn at PIXEL_DENSITY texels per metre so it matches the creature sprites.
-import { compile, type GL } from './gl';
-import { InstanceBatch, QUAD_CENTER } from './batches';
+import { InstanceBatch } from './batches';
 import * as A from './pixelart';
 
 const D = A.PIXEL_DENSITY;
-
-const FX_VS = `
-layout(location=0) in vec2 aCorner;
-layout(location=1) in vec4 iA; // x y z size(m)
-layout(location=2) in vec4 iB; // u0 v0 u1 v1
-layout(location=3) in vec4 iC; // rot alpha flash 0
-uniform mat4 uVP; uniform vec3 uRight; uniform vec3 uUp;
-out vec2 vUV; out float vA; out float vF;
-void main(){
-  float c = cos(iC.x), s = sin(iC.x);
-  vec2 q = vec2(c * aCorner.x - s * aCorner.y, s * aCorner.x + c * aCorner.y) * 0.5 * iA.w;
-  vec3 w = iA.xyz + uRight * q.x + uUp * q.y;
-  vec2 t = aCorner * 0.5 + 0.5;
-  vUV = vec2(mix(iB.x, iB.z, t.x), mix(iB.w, iB.y, t.y));
-  vA = iC.y; vF = iC.z;
-  gl_Position = uVP * vec4(w, 1.0);
-}`;
-const FX_FS = `
-in vec2 vUV; in float vA; in float vF; uniform sampler2D uTex; out vec4 o;
-void main(){
-  vec4 c = texture(uTex, vUV);
-  if (c.a < 0.5) discard;
-  // stippled fade-out keeps edges crisp (no soft alpha)
-  if (vA < 0.99) { vec2 g = mod(floor(gl_FragCoord.xy), 2.0); float th = g.x == g.y ? 0.5 : 0.25; if (vA < th) discard; }
-  o = vec4(mix(c.rgb, vec3(1.0), vF), 1.0);
-}`;
 
 /** centre an image on a transparent square canvas of side n (bottom-aligned) */
 function square(img: ImageData, n: number): ImageData {
@@ -66,16 +39,12 @@ interface FxP { x: number; y: number; z: number; vx: number; vy: number; vz: num
 const AMBIENT_KINDS = new Set(['petal', 'ember', 'snow', 'wisp', 'drop', 'spark', 'dust']);
 
 export class PixelLayer {
-  fxProg: WebGLProgram;
   fx: InstanceBatch;
-  fxTex: WebGLTexture;
   fxAtlas = new Atlas(512);
   parts: FxP[] = [];
-  private uF = new Map<string, WebGLUniformLocation | null>();
 
-  constructor(private gl: GL) {
-    this.fxProg = compile(gl, FX_VS, FX_FS);
-    this.fx = new InstanceBatch(gl, QUAD_CENTER, 2, [4, 4, 4], 2048);
+  constructor() {
+    this.fx = new InstanceBatch([4, 4, 4], 2048);
     for (const k of A.FX_KINDS) this.fxAtlas.add(k, A.fxSprite(k));
     // bodies (boulders, rocks): the route's rock painter, padded square so the quad keeps its shape
     this.fxAtlas.add('bodyBoulder', square(A.rock(1.6, ['#e4d4b4', '#c0a882', '#94805e', '#6a5a42']), 32));
@@ -91,24 +60,6 @@ export class PixelLayer {
         this.fxAtlas.add(key + '.' + art, im);
       }
     }
-    this.fxTex = this.tex(this.fxAtlas.canvas);
-  }
-
-  private tex(c: HTMLCanvasElement) {
-    const gl = this.gl;
-    const t = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    return t;
-  }
-
-  private u(map: Map<string, WebGLUniformLocation | null>, prog: WebGLProgram, n: string) {
-    if (!map.has(n)) map.set(n, this.gl.getUniformLocation(prog, n));
-    return map.get(n)!;
   }
 
   // ------------------------------------------------------------ combat sprites
@@ -146,17 +97,6 @@ export class PixelLayer {
       if (dx * dx + dy * dy + dz * dz < 25) continue; // never fill the lens
       this.sprite(p.kind, p.x, p.y, p.z, AMBIENT_KINDS.has(p.kind) ? p.scale * ambient : p.scale, p.rot, Math.min(1, (p.life / p.max) * 2.2));
     }
-  }
-  drawFx(VP: Float32Array, right: number[], up: number[]) {
-    const gl = this.gl;
-    gl.useProgram(this.fxProg);
-    const u = (n: string) => this.u(this.uF, this.fxProg, n);
-    gl.uniformMatrix4fv(u('uVP'), false, VP);
-    gl.uniform3fv(u('uRight'), right); gl.uniform3fv(u('uUp'), up);
-    gl.uniform1i(u('uTex'), 0);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.fxTex);
-    this.fx.draw();
   }
 }
 

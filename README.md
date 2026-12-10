@@ -43,7 +43,7 @@ Title → **Training range** → hero pick (the prototype list, featured lines f
 | Mute | M |
 | Change any key or button | Settings → Controls → Bindings (saved in the browser) |
 
-Maps: the range arena by default; Settings → World picks Pokémon locations (Viridian Forest, Mt. Moon, Chargestone Cave) or the handcrafted arenas, and Settings → World → Map / Map seed a habitat recipe or a location for every region (`docs/LOCATIONS.md`, `docs/HABITATS.md`). The camera is third person by default; Classic, Overhead and Wide fixed presets remain (`docs/THIRD_PERSON.md`, `docs/CAMERA.md`). Settings → Controls → Combat picks Aimed (default), Assist (the primary aims at the nearest enemy) or Auto (every move fires on its own). Trees and cliffs block the way; bluffs have stairs, ledges can be hopped; water and lava can be entered but only Water types swim safely, and open edges can be fallen from (`docs/HAZARDS.md`).
+Maps: the page plays the generated 3D range; `?mesh=<map>` plays another authored 3D map (Settings → World and the tile maps went with the tile game, X1b-1 and X1b-2). The camera is the third-person 3D rig, the only camera (`docs/CAMERA.md` "The game's camera"; the fixed views retired at X1a and their code went at X1b-2). Settings → Controls → Combat picks Aimed (default), Assist (the primary aims at the nearest enemy) or Auto (every move fires on its own). Trees and cliffs block the way; bluffs have stairs, ledges can be hopped; water and lava can be entered but only Water types swim safely, and open edges can be fallen from (`docs/HAZARDS.md`).
 
 ### Changing the roster
 
@@ -59,7 +59,7 @@ npm run build
 
 ### URL parameters (testing)
 
-`index.html?go=1&species=charmander&mode=range&seed=42` starts a match immediately (`mode` is `range`, or `hold` with a habitat `map`). Also: `map=river-gorge` or `loc=river-gorge` (every region built from that habitat recipe or Pokémon location; `loc=meadow:mt-moon,dusk:viridian-forest` per region; `mapseed=3` holds the map seed), `world=authored` (the handcrafted arenas), `evolve=N` (a Breakthrough after N s), `autoplay=1` (the bot), `speed=4`, `tp=56,84` (teleport to a tile), `cam=classic|steep|wide`, `combat=aimed|assist|auto`, `physics=rapier` (the spatial aim, line of sight, spatial shots and beams on Rapier: docs/OVERHAUL_3D.md "Physics (I1a)"), `dev=1` (the hero pick lists every species, graded: `docs/PLAYABILITY.md`), `debug=caps`, `capture=1` (the sim only advances through `pokewatch.advance(seconds, {frames})`, for deterministic screenshots; see `tools/README.md`).
+`index.html?go=1&species=charmander&mode=range&seed=42` starts a match immediately (`mode` is `range`). Also: `mesh=<map>` (another authored 3D map), `evolve=N` (a Breakthrough after N s), `autoplay=1` (the bot), `speed=4`, `combat=aimed|assist|auto`, `dev=1` (the hero pick lists every species, graded: `docs/PLAYABILITY.md`), `debug=caps`, `capture=1` (the sim only advances through `pokewatch.advance(seconds, {frames})`, for deterministic screenshots; see `tools/README.md`). The tile game's parameters (`tiles`, `loc`, `map`, `world`, `stage`, `stageTime`, `tp`, `cam`, `physics`, `nav`, `render`) print a warning and change nothing (`src/rules/shipped.ts` pageSetup).
 
 ## Combat
 
@@ -99,8 +99,6 @@ npx tsx scripts/perf-sim.ts 50 mesh:range --aim --repeat 3 --gate --physics rapi
 npx tsx scripts/worldcheck.ts                           # the authored maps: build, golden hash, gates, and a walker of every size class to every station (X1b-1: the tile maps' navwalk left)
 npx tsx scripts/stuckwatch.ts mesh:range 3 120 --physics rapier --nav navmesh --known tests/fixtures/stuckwatch-known.json   # live movement-deadlock watch (bot + crowd) on the 3D range
 npx tsx scripts/shotbench.ts --gate                     # player shots over a ~475-enemy crowd: planar vs 3D swept
-npx tsx scripts/camframe.ts                             # third-person composition against the crosshair's keep-out and the HUD
-npx tsx scripts/camstats.ts --bench tuning              # third-person motion on real maps by movement mode
 npm run typecheck
 npm run fixtures && npm run import:fixture              # offline importer run on the test mirror
 ```
@@ -131,9 +129,9 @@ src/
              caplog.ts, carry.ts, actions.ts, cells.ts, coats.ts, hazards.ts, weather.ts, placement.ts, checksum.ts, bot.ts
   mods/      Mode and Mod: RANGE and HOLD (MODES; the title offers TITLE_MODES, the range), RANGE_SWAP; the mods
   assets/    creature asset layer: art.ts (CreatureArt, 8 states, fallback table), clips.ts, builtin.ts, pack.ts, cries.ts
-  render/    WebGL2: renderer.ts, camera.ts (the third-person rig), framing.ts, chaseinput.ts, tilestage.ts, tileart.ts, …
-  overworld/ the tile stage's painters (paint, terrain, sprites, font, render, buildings), left from the Maplebrook
-             overworld (tag maplebrook-final); deleted with the tile stage at X1b (docs/OVERHAUL_3D.md)
+  render/    the page's frame model (renderer.ts: the 3D rig, the HUD's projection, the scene's instance lists; no WebGL
+             of its own since X1b-2), rig3d.ts (the game's camera), camera.ts, framing.ts, threeload.ts, three/ (the
+             three.js scene), world3d/ (its world meshes), …
   ui/        DOM overlay: title, hero pick, HUD (health, primary / Q / E, an empty Ultimate slot), settings, bindings, pause, tuning
   audio/     mixer and the adaptive score (adaptive.ts); recorded cries; no synthesised sounds
   input/     keyboard / gamepad / touch action map and bindings
@@ -186,7 +184,7 @@ export const lifesteal: Mod = {
 
 **Add a mode.** Add a `Mode` to `MODES` in `src/mods/index.ts` with rule overrides and a list of mods (reached with `?go=1&mode=<id>`), and to `TITLE_MODES` to offer it on the title screen.
 
-**Reskin.** Biome palettes and prop art are in `src/render/tileart.ts`.
+**Reskin.** The 3D maps' palettes are the style bindings (`src/rules/styles/`, docs/RENDER3D.md); the tile game's palettes and prop art (`src/render/tileart.ts`) went at X1b-2.
 
 ## Docs
 
@@ -230,7 +228,7 @@ raid party leaves team B's staging). Every map is proved playable on its final c
 sizes and in every environment state (frozen water, erupting vents, all destructible cover gone), with bounded repairs
 and a known-valid fallback. Recipes include **Shrine Gorge** (`river-gorge`), **Cinder Crater** (`volcanic-ridge`),
 **Shoal Grotto** (`tidal-cave`), **Memorial Ridge** (`forest-cemetery`), **Cascade Lagoon** (`tropical-lagoon`) and
-**Spear Sanctuary** (`spear-sanctuary`). `?loc=river-gorge&mapseed=3`, `?loc=volcanic-ridge/ash`, Settings → World → Map / Map seed,
+**Spear Sanctuary** (`spear-sanctuary`). The tile maps left the page at X1b-1 and Settings → World at X1b-2; the headless tools ran them:
 `npx tsx scripts/habstats.ts all 30`, `scripts/habsheet.ts`, `scripts/habplay.ts`; everything is in
 `docs/HABITATS.md`.
 

@@ -11,7 +11,7 @@ const p = await b.newPage({ viewport: { width: 960, height: 540 } });
 const logs = [];
 p.on('console', (m) => { if (!/GPU stall|GL Driver|TUNNEL|Failed to load/.test(m.text())) logs.push(m.type() + ': ' + m.text()); });
 p.on('pageerror', (e) => logs.push('PAGEERROR ' + e.message));
-const q = phase === 'play' ? 'go=1&species=charmander&seed=5&autopick=1&autoplay=1&stageTime=272&level=10' : '';
+const q = phase === 'play' ? 'go=1&species=charmander&seed=5&autopick=1&autoplay=1&level=10' : '';
 await p.goto('file://' + file + '?' + q);
 await p.waitForFunction(() => window.pokewatch?.ready, null, { timeout: 90000 });
 if (phase !== 'cryfix') { await p.mouse.click(480, 270); await p.waitForTimeout(600); } // a real gesture unlocks the AudioContext

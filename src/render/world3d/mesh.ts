@@ -7,7 +7,6 @@ import { MATERIAL_ROLES as MODEL_ROLES, type MaterialRole } from '../../rules/ma
 import type { StyleRole } from '../../rules/styles/bindings';
 import type { NormalMode } from '../../rules/styles/profiles';
 import type { SurfaceChunk, WorldModel } from '../../world/model';
-import { isAdapterModel } from '../../world/adapter';
 import { LAMP_EPS, lampFalloff, skyVisibility, type LampEmitter } from './bake';
 import { TopField } from './topfield';
 import { contactAO, groundBlend, refine, type Pool } from './envbake';
@@ -107,40 +106,6 @@ export function unskinned(model: WorldModel, skins: Skin[]): SurfaceChunk[] {
   }).filter((c) => c.indices.length > 0);
 }
 
-/**
- * The render-side endgrain role (owner, 2026-11-27; docs/RENDER3D.md "Look values"): the up-facing faces of a `trunk`
- * chunk that lie on the top of a raised trunk box (a stump or a log: a box collider of role `trunk` standing above the
- * model's floor, where a tree's box stands on it) are drawn as `endgrain`; every other trunk face stays `trunk`. The
- * model and the adapter are not touched: a trunk chunk is split into two chunks over the same positions. Adapter maps
- * only (owner, 2026-11-28, G1a answer 5): since MODEL_VERSION 3 `endgrain` is a model role, and a generated model's
- * stumps and logs carry it in their own chunks, so its chunks are drawn as they are.
- */
-export function withEndgrain(model: WorldModel): StyledChunk[] {
-  if (!isAdapterModel(model)) return model.surfaces;
-  const floor = model.bounds.min[1], tops: [number, number, number, number, number][] = [];
-  for (const c of model.colliders) {
-    if (c.shape !== 'box' || c.role !== 'trunk' || !(c.centre[1] - c.half[1] > floor + 1e-6)) continue;
-    tops.push([c.centre[0] - c.half[0], c.centre[0] + c.half[0], c.centre[2] - c.half[2], c.centre[2] + c.half[2], c.centre[1] + c.half[1]]);
-  }
-  const out: StyledChunk[] = [];
-  for (const c of model.surfaces) {
-    if (c.material === 'liquid' || c.role !== 'trunk' || !tops.length) { out.push(c); continue; }
-    const P = c.positions, I = c.indices, keep: number[] = [], grain: number[] = [];
-    for (let t = 0; t < I.length; t += 3) {
-      const a = I[t] * 3, b = I[t + 1] * 3, d = I[t + 2] * 3;
-      const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2];
-      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz);
-      const x = (P[a] + P[b] + P[d]) / 3, y = (P[a + 1] + P[b + 1] + P[d + 1]) / 3, z = (P[a + 2] + P[b + 2] + P[d + 2]) / 3;
-      // facing up (either winding: the adapter's faces are not consistently wound, F104) and on a raised trunk top
-      const up = l > 0 && Math.abs(ny) / l > 0.5 && tops.some((q) => x > q[0] && x < q[1] && z > q[2] && z < q[3] && Math.abs(y - q[4]) < 1e-3);
-      (up ? grain : keep).push(I[t], I[t + 1], I[t + 2]);
-    }
-    if (!grain.length) { out.push(c); continue; }
-    out.push({ ...c, indices: Uint32Array.from(keep) }, { ...c, role: 'endgrain', from: 'trunk', indices: Uint32Array.from(grain) });
-  }
-  return out;
-}
-
 export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
   const t0 = now();
   const field = TopField.of(model);
@@ -153,7 +118,8 @@ export function buildWorld(model: WorldModel, o: BuildOptions): WorldBuild {
   // distinct position across every terrain chunk with their angle: a vertex normal is the corner-angle-weighted mean
   // of the faces it keeps, so it does not depend on how a surface was split into triangles or chunks
   const tb0 = now();
-  const base: StyledChunk[] = o.skins ? unskinned(model, o.skins) : withEndgrain(model);
+  // (a generated model carries its stumps' and logs' endgrain in its own chunks: a model role since MODEL_VERSION 3)
+  const base: StyledChunk[] = o.skins ? unskinned(model, o.skins) : model.surfaces;
   const extra: StyledChunk[] = (o.parts?.(field) ?? []).filter((p) => p.idx.length).map((p) => ({
     cx: 0, cz: 0, material: 'terrain', role: p.role, layer: p.layer, variant: p.variant, positions: Float32Array.from(p.pos), indices: Uint32Array.from(p.idx), ...(p.cast ? { cast: true } : {}),
   }));

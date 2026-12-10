@@ -31,7 +31,7 @@ import { bootRapier } from './physics/web';
 import { bootRecast } from './nav/web';
 import { bootThree } from './render/threeload';
 import type { ThreeView } from './render/threehost';
-import { artMetrics } from './render/metrics';
+
 import { mapErrorMessage } from './world/replay';
 import type { InputFrame, SimContext, SimEvent } from './sim/types';
 import { UI } from './ui/ui';
@@ -39,8 +39,7 @@ import { PerfHud } from './ui/perfhud';
 import { CamLab, type LabStation } from './ui/camlab';
 import { HudLab } from './ui/hudlab';
 import { reticleSize, reticleSvg, type ReticleState } from './ui/reticle';
-import type { Rig3D } from './render/rig3d';
-import { CAMERA_DEFAULT, CHASE_CONFIG, RETICLE_Y, cameraPreset } from './render/camera';
+import { CHASE_CONFIG, RETICLE_Y } from './render/camera';
 import { graphicsBackend, loadSettings, SETTINGS_DEFAULT, signalsPulse } from './ui/settings';
 import { pageSetup } from './rules/shipped';
 import { deepMerge, type DeepPartial } from './core/util';
@@ -104,7 +103,7 @@ let god = false;
 const perf = { sim: 0, render: 0 };
 // ?perf=1: the dev frame-time overlay (ui/perfhud.ts). Without the query it is never built and frame() skips it
 const perfHud = params.has('perf') ? new PerfHud() : null;
-// the camera lab (?camlab with ?render=three; docs/RENDER3D.md "Camera lab"): a readout of the game's camera and
+// the camera lab (?camlab; docs/RENDER3D.md "Camera lab"): a readout of the game's camera and
 // keys that restart the exercise as another Pokémon or from another start point. Absent without the parameter
 const camlab = params.has('camlab');
 let lab: CamLab | null = null;
@@ -136,7 +135,7 @@ function ui_applySettings() {
   applySignalStyle();
   input.setBindings(settings.keys, settings.pad); // R6c: the player's saved bindings (input/bindings.ts)
   if (ctx) ctx.rules.combat.mode = settings.combat;
-  if (renderer) { renderer.quality = settings.quality; renderer.cam = cameraPreset(CAMERA_DEFAULT); renderer.shakeScale = settings.shake; renderer.fovOffset = settings.fov; input.chase = renderer.chase; if (!renderer.chase) input.releaseLock(); resize(); }
+  if (renderer) { renderer.quality = settings.quality; renderer.fovOffset = settings.fov; resize(); }
   try { localStorage.setItem('poke-watch.settings', JSON.stringify(settings)); } catch { /* storage unavailable */ }
 }
 const ui = new UI({
@@ -168,7 +167,6 @@ const ui = new UI({
   },
   applySettings: () => ui_applySettings(),
   signals3d: true,
-  tileWorld: false,
 
   tuning: () => ({
     rules: ctx?.rules ?? {},
@@ -182,14 +180,9 @@ const ui = new UI({
   become: (id) => become(id),
 });
 
-// the gameplay HUD's layout (task HU, docs/tasks/hud-console.md). The 3D game starts in the right console (owner,
-// 2026-11-28: "keep the updated HUD for now and I change it later"; not accepted as final); the tile game keeps the HUD
-// as it was. ?hud=console or ?hud=classic chooses either. ?hudlab adds keys that flip the layout in a running fight and
-// force what the console shows (ui/hudlab.ts); without it nothing of the lab runs
-if ((params.get('hud') ?? 'console') === 'console') ui.setLayout('console');
+// the gameplay HUD is the right console (task HU, docs/tasks/hud-console.md; owner, 2026-11-28: "We will keep the new
+// HUD UI/UX"). ?hudlab adds keys that force what the console shows (ui/hudlab.ts); without it nothing of the lab runs
 const hudlab = params.has('hudlab') ? new HudLab({
-  layout: () => ui.layout,
-  setLayout: (l) => ui.setLayout(l),
   force: () => ui.force,
   setForce: (f) => { ui.force = f; },
   reflexMax: () => (ctx ? memberCombat(ctx, ctx.player.m).reflexCharges : 2),
@@ -246,9 +239,9 @@ input.onAction = (a) => {
 };
 window.addEventListener('pointerdown', () => audio.unlock());
 
-/** third person with the mouse: play needs the pointer lock to look and aim (a pad turns the camera with its stick; the
- *  fixed views never lock; where the lock cannot be had at all, right-drag still looks) */
-function wantsLock() { return !!renderer?.chase && !input.pad() && !input.lockUnavailable; }
+/** third person with the mouse: play needs the pointer lock to look and aim (a pad turns the camera with its stick;
+ *  where the lock cannot be had at all, right-drag still looks) */
+function wantsLock() { return !!renderer && !input.pad() && !input.lockUnavailable; }
 /** a Resume is waiting for the browser to grant the pointer lock */
 let resumePending = false;
 /** after a Start / Restart click: ask for the pointer lock inside that click (the host still treats the run as live
@@ -281,7 +274,7 @@ function resize() {
   three?.resize(window.innerWidth, window.innerHeight);
 }
 
-/** one drawn frame: the page's renderer (its camera and, on the tile renderer, the frame) and the three.js scene */
+/** one drawn frame: the page's frame model (its camera and the instance lists) and the three.js scene */
 function draw(c: SimContext, alpha: number, dt: number, simDt: number) {
   renderer.render(c, alpha, dt, simDt);
   three?.render(c, alpha, renderer.cam3, dt, renderer.frame3);
@@ -378,7 +371,7 @@ function startRun(mode: Mode, species: string, seed: number) {
 /** a match's run was made: the view, the HUD, its art, the music */
 function matchStarted(ctx: SimContext, mode: Mode, species: string) {
   renderer.setStage(ctx);
-  renderer.yaw = Math.PI; // fixed views look north (-z); the third-person rig starts there too and is then turned by the player
+  renderer.yaw = Math.PI; // a run starts looking north (-z); the player turns the camera from there
   renderer.resetView(ctx);
   acc = 0; hitstop = 0; paused = false;
   ui.startHud(ctx);
@@ -409,25 +402,21 @@ function makeBackdrop() {
 /** the backdrop's turn (rad/s): one turn round the Pokémon in about 80 s */
 const BACKDROP_TURN = 0.08;
 
-/** one input frame with the aim point: the ground under the cursor, or 8 m along the right stick. In third person the
- *  aim is the crosshair ray of `view`, the frame's one view sample (render/hostframe.ts): every tick of a frame moves and
- *  aims with the same yaw, pitch and lens position */
-function sampleInput(c: SimContext, view: ViewSample | null): InputFrame {
-  const inp = input.sample(view ? view.yaw : renderer.yaw);
-  const P = c.player;
-  let aim: [number, number] | null = null;
-  // third person: the camera is the aim (the reticle ray against the terrain, in the camera's yaw plane)
-  if (renderer.chase) aim = renderer.chaseAim(c, view);
-  else if (input.aimSource === 'mouse' && input.mouseSeen) aim = renderer.groundAt(input.mouseX, input.mouseY, P.y);
-  else if (input.aimSource === 'stick') aim = [P.x + input.stickAim[0] * 8, P.z + input.stickAim[1] * 8];
-  // the aiming device rides along (Phase 3, rules.aim.assist): the cursor aims directly (no magnetism), the stick or
-  // touch with visible, sight-checked assistance. Chase overrides it below from the camera's own device
-  if (aim && c.rules.combat.mode !== 'auto') { inp.aimX = aim[0]; inp.aimZ = aim[1]; inp.aimDev = input.aimSource === 'stick' ? 'stick' : 'mouse'; }
-  // third person: the crosshair ray itself (InputFrame.aim). The sim traces it for the direct shots
-  // (sim/aim.ts); every other move keeps reading aimX/aimZ
-  if (renderer.chase && view && c.rules.combat.mode !== 'auto') { inp.aim = aimRayOf(view); inp.aimDev = input.pad() || input.aimSource === 'stick' ? 'stick' : 'mouse'; }
-  renderer.aim.on = !!aim && c.rules.combat.mode !== 'auto' && c.state === 'play';
-  if (aim) { renderer.aim.x = aim[0]; renderer.aim.z = aim[1]; }
+/** one input frame with the aim: the crosshair ray of `view`, the frame's one view sample (render/hostframe.ts): every
+ *  tick of a frame moves and aims with the same yaw, pitch and lens position */
+function sampleInput(c: SimContext, view: ViewSample): InputFrame {
+  const inp = input.sample(view.yaw);
+  // the camera is the aim: the crosshair ray against the terrain, in the camera's yaw plane (the moves placed on the
+  // ground read aimX/aimZ)
+  const aim = renderer.chaseAim(c, view);
+  if (c.rules.combat.mode !== 'auto') {
+    inp.aimX = aim[0]; inp.aimZ = aim[1];
+    // the crosshair ray itself (InputFrame.aim): the sim traces it for the direct shots (sim/aim.ts). The aiming device
+    // rides along (Phase 3, rules.aim.assist): the mouse aims directly, the stick with visible, sight-checked assistance
+    inp.aim = aimRayOf(view); inp.aimDev = input.pad() || input.aimSource === 'stick' ? 'stick' : 'mouse';
+  }
+  renderer.aim.on = c.rules.combat.mode !== 'auto' && c.state === 'play';
+  renderer.aim.x = aim[0]; renderer.aim.z = aim[1];
   return inp;
 }
 
@@ -512,37 +501,36 @@ document.body.appendChild(lockHint);
 const xhair = document.createElement('div');
 xhair.setAttribute('aria-hidden', 'true');
 xhair.style.cssText = `position:fixed;left:50%;top:${RETICLE_Y * 100}%;width:28px;height:28px;margin:-14px 0 0 -14px;pointer-events:none;z-index:4;display:none`;
-xhair.innerHTML = reticleSvg('classic', 'clear');
+xhair.innerHTML = reticleSvg('clear');
 document.body.appendChild(xhair);
 function updateLockHint(c: SimContext | null) {
-  const show = !!c && renderer.chase && !paused && c.state === 'play' && !input.locked && input.context === 'play' && !input.pad();
+  const show = !!c && !paused && c.state === 'play' && !input.locked && input.context === 'play' && !input.pad();
   const want = show ? 'block' : 'none';
   if (lockHint.style.display !== want) lockHint.style.display = want;
-  const xh = !!c && renderer.chase && renderer.aim.on && !paused && c.state === 'play' && !ui.menuOpen() ? 'block' : 'none';
+  const xh = !!c && renderer.aim.on && !paused && c.state === 'play' && !ui.menuOpen() ? 'block' : 'none';
   if (xhair.style.display !== xh) xhair.style.display = xh;
   // the sim's spatial aim (ctx.aim): the crosshair turns red with a cross when cover stands between the Pokémon's muzzle
   // and what the crosshair is on (the shot will stop there), and dims when that point is past the shot's reach
   const st: ReticleState = !!c && c.aim.on ? (c.aim.blocked ? 'blocked' : c.aim.hitKind && c.aim.dist > c.aim.reach ? 'far' : 'clear') : 'clear';
-  // the shape is the layout's (ui/reticle.ts): today's ticks, or the console layout's ring that opens when blocked
-  const key = st + '|' + ui.layout;
-  if (xhair.dataset.state !== key) {
-    xhair.dataset.state = key;
-    xhair.innerHTML = reticleSvg(ui.layout, st);
+  // the shape (ui/reticle.ts): a ring that opens when blocked
+  if (xhair.dataset.state !== st) {
+    xhair.dataset.state = st;
+    xhair.innerHTML = reticleSvg(st);
     xhair.style.opacity = st === 'far' ? '0.55' : '1';
-    const size = reticleSize(ui.layout);
+    const size = reticleSize();
     xhair.style.width = xhair.style.height = size;
     xhair.style.margin = `calc(${size} / -2) 0 0 calc(${size} / -2)`;
   }
 }
 
 /** HUD markers that tell where things are when the low camera cannot see them: the objective arrow (also when it is
- *  behind the lens) and, in third person, chevrons on the screen edge for hostiles close by but out of frame */
+ *  behind the lens) and the cue for the player's own Pokémon when the view has left it */
 function drawAwareness(c: SimContext) {
   const W = renderer.canvas.width, H = renderer.canvas.height;
   ui.objective(c, (x, y, z) => renderer.projectEdge(x, y, z), W, H, renderer.pixelScale);
   // the 3D view draws no proximity threat ring (owner, 2026-12-02: nothing reveals an enemy because it is near); its self
   // cue takes the player's own team colour (I2c)
-  if (renderer.chase && !paused && c.state === 'play') ui.selfCue(renderer.selfCue, W, H, toHex(renderer.signalStyle.palettes.own.main));
+  if (!paused && c.state === 'play') ui.selfCue(renderer.selfCue, W, H, toHex(renderer.signalStyle.palettes.own.main));
 }
 
 let startPrev = false;
@@ -590,8 +578,8 @@ function frame(now: number) {
   // on a display faster than 60 Hz (most frames take no sample; Input.pollPad, docs/CONTROLS.md)
   if (simulate && input.context === 'play') input.pollPad();
   // look, then one view sample, then the due ticks (render/hostframe.ts); the render below advances the camera once
-  const fr = runFrame<ViewSample | null>({
-    look: () => { if (renderer.chase) lookInput(real, !paused && input.context === 'play' && c.state !== 'over'); },
+  const fr = runFrame<ViewSample>({
+    look: () => lookInput(real, !paused && input.context === 'play' && c.state !== 'over'),
     view: () => renderer.viewSample(),
     tick: (view) => {
       const inp = autoplay ? botInput(c) : sampleInput(c, view);
@@ -698,11 +686,9 @@ async function boot() {
   if (!hasWebGL2()) throw new BootFailure('This browser does not offer WebGL 2, which the game needs to draw its 3D world. Try an up-to-date Chrome, and check that hardware acceleration is on in the browser\'s settings.');
   renderer = new Renderer(canvas);
   renderer.quality = settings.quality;
-  // the fixed views retired at the cutover (D4)
-  renderer.cam = cameraPreset(CAMERA_DEFAULT);
-  renderer.shakeScale = settings.shake;
   renderer.fovOffset = settings.fov;
-  input.chase = renderer.chase;
+  // third person is the only camera (the fixed views retired at the cutover, D4): the mouse looks once captured
+  input.chase = true;
   applySignalStyle();
   // the engines load side by side under the loading bar, before the first run (task X1a): Rapier, recast and the three.js
   // side file. The graphics choice picks the scene's backend (Settings → Display; ?backend= overrides it: D50)
@@ -731,18 +717,16 @@ async function boot() {
     const { view, ms, url, world } = booted as Awaited<ReturnType<typeof bootThree>>;
     three = view;
     threeWorld = world;
-    renderer.present = false;
-    // the game's camera (task I2b, render/rig3d.ts; docs/CAMERA.md "The game's camera") frames the three.js scene; the
-    // tile renderer keeps its ChaseRig
+    // the game's camera (task I2b, render/rig3d.ts; docs/CAMERA.md "The game's camera") frames the three.js scene
     // what the 3D view hides (task VR, D26): natural hiding by default, ?vis=eye for the anti-peek gate
     renderer.visibility = bodyPolicyFrom(params);
     // task JL (render/airfeet.ts): the cards rise in the air (FRAMING.airFeet.on, the owner's pick 2026-12-07); ?airfeet=0
-    // draws today's anchoring for comparison, ?airfeet=1 forces it on. The tile game keeps its cards as they were (D8)
+    // draws today's anchoring for comparison, ?airfeet=1 forces it on
     renderer.airFeet = params.has('airfeet') ? params.get('airfeet') === '1' : FRAMING.airFeet.on;
-    renderer.useRig3D((c) => world(c).model);
+    renderer.useModel((c) => world(c).model);
     if (camlab) {
       lab = new CamLab({
-        rig: renderer.rig as Rig3D, physics: 'rapier', nav: 'navmesh',
+        rig: renderer.rig, physics: 'rapier', nav: 'navmesh',
         playing: () => !!ctx && !paused && !ui.menuOpen() && ctx.state === 'play',
         species: () => current?.species ?? null,
         body: () => {
@@ -786,8 +770,7 @@ async function boot() {
     // third-person camera tuning, live (docs/THIRD_PERSON.md): e.g. pokewatch.chase.frame.boom = 3.2 (the back distance
     // for a 1.45 m outline), pokewatch.chase.reticle.side = 9 (degrees the Pokémon keeps left of the crosshair),
     // pokewatch.chase.lean = false; pokewatch.renderer.subjectBox() is where its drawn frame lies on screen
-    chase: CHASE_CONFIG,
-    metrics: () => (ctx ? artMetrics(renderer, ctx) : null) };
+    chase: CHASE_CONFIG };
   // the art manifest and the hero sheet (docs/ROADMAP.md "Item 3: A1 plan"); species' art arrives as matches need it
   artLoader.onArt = (id, art) => { renderer.addArt(id, art); three?.addArt(id, art); };
   Object.defineProperty((window as any).pokewatch, 'loading', { get: () => !!artWait || artLoader.loading, enumerable: true });

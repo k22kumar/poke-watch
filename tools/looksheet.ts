@@ -33,7 +33,7 @@ const browser = b.version();
 console.log(`browser: Chromium ${browser} (Playwright), ${headed ? 'headed' : 'new headless'}, real GPU`);
 for (const m of LOOK_MAPS) for (const pose of m.poses) for (const v of variantsOf(m)) {
   const p = await b.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
-  await p.goto(`file://${path.resolve(file)}?capture=1&render=three&${m.query}${v.query ? '&' + v.query : ''}`);
+  await p.goto(`file://${path.resolve(file)}?capture=1&${m.query}${v.query ? '&' + v.query : ''}`);
   await p.waitForFunction(() => (window as any).pokewatch?.ready && !(window as any).pokewatch.loading, null, { timeout: 90000 });
   // the pose: stand there, cut the camera to it, face its yaw and pitch the view down (render/renderer.ts look)
   if (pose.at) await p.evaluate((o) => { const pw = (window as any).pokewatch, c = pw.ctx, P = c.player, r = pw.renderer; P.x = P.px = o.at[0]; P.z = P.pz = o.at[1]; P.y = P.py = c.world.height(P.x, P.z); r.snapCamera(c); r.look(o.yaw - r.rig.yaw, o.pitch); }, pose);

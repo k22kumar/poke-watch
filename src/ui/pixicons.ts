@@ -3,7 +3,7 @@
 // Original: pixel glyphs for survival-only concepts (EXP shards, attack shapes, cooldowns…)
 // painted with the same outlined, top-left-lit painter as the rest of the game's pixel art,
 // at the bag icons' density so they sit together.
-import { Sprite, type Ramp } from '../overworld/paint';
+import { Sprite, type Ramp } from '../render/paint';
 import type { Element } from '../rules/elements';
 import ICONS from '../content/icons.json';
 

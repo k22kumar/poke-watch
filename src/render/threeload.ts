@@ -1,12 +1,10 @@
-// Loads the three.js side file and starts the 3D scene (docs/RENDER3D.md "How it loads"): only with ?render=three,
-// the flag that stays off until X1a. The side file is a classic script (it also runs from file://, where module
-// scripts do not), content-hashed by scripts/build.mjs like dist/physics/ and dist/nav/; it puts its factory on the
-// window and the page calls it with a ThreeHost. Nothing here imports three.
+// Loads the three.js side file and starts the 3D scene (docs/RENDER3D.md "How it loads"), at boot beside Rapier and
+// recast (task X1a). The side file is a classic script (it also runs from file://, where module scripts do not),
+// content-hashed by scripts/build.mjs like dist/physics/ and dist/nav/; it puts its factory on the window and the page
+// calls it with a ThreeHost. The scene draws generated maps only: the tile maps' adapter path went at X1b-2. Nothing
+// here imports three.
 import type { SimContext } from '../sim/types';
-import { fromArenaMap } from '../world/adapter';
-import type { ArenaMap } from '../world/tiles';
 import { THREE_GLOBAL, type CreateThreeView, type ThreeHost, type ThreeSheet, type ThreeView, type ThreeWorld } from './threehost';
-import { tileLamps } from './world3d/tilelamps';
 import { MeshWorld } from '../sim/meshworld';
 import { mapById } from '../rules/maps';
 import { authoredModel } from '../world/gen';
@@ -64,19 +62,15 @@ export async function bootThree(under: HTMLCanvasElement, params: URLSearchParam
   // above the page's canvas (which keeps the input), under the 2D overlay and the UI
   canvas.style.cssText = 'position:absolute;left:0;top:0;display:block;pointer-events:none';
   under.insertAdjacentElement('afterend', canvas);
-  const cache = new WeakMap<ArenaMap, ThreeWorld>();
+  const cache = new WeakMap<object, ThreeWorld>();
   const host: ThreeHost = {
     canvas, params, sheet,
     world(ctx: SimContext) {
       const m = ctx.world.map;
       let w = cache.get(m);
-      if (!w && (ctx.world as unknown) instanceof MeshWorld) {
-        w = meshThreeWorld(ctx, ctx.world as unknown as MeshWorld, params);
-        cache.set(m, w);
-      }
       if (!w) {
-        const artKey = m.gen?.loc?.art ?? ctx.world.biome.id;
-        w = { model: fromArenaMap(m), artKey, lamps: tileLamps(m, artKey, (x, z) => ctx.world.height(x, z)) };
+        if (!((ctx.world as unknown) instanceof MeshWorld)) throw new Error('threeload: the scene draws generated maps only (the run\'s world is not a mesh world)');
+        w = meshThreeWorld(ctx, ctx.world as unknown as MeshWorld, params);
         cache.set(m, w);
       }
       return w;
