@@ -1455,12 +1455,13 @@ equal (the sheet's mark 1).
 
 **The cost**, uncapped, 1920 × 1080, WebGL 2, interleaved rounds on a loaded machine (the sheet's README):
 
-| | before VS | VS |
+| | before VS (the setup) | VS |
 |---|---|---|
-| the frame interval, orbit, median | 7.0 ms | 3.2 ms |
-| the vegetation against none, GPU p50, orbit | +1.35 ms | +0.52 ms |
-| the same, walk | +1.65 ms | +0.75 ms (F305) |
-| the frame's GPU maximum, worst run | 3.47 ms | 3.80 ms (walk) |
+| the frame interval, orbit, median | 7.0 ms (main) | 3.2 ms |
+| the vegetation against none, GPU p50, orbit | +1.35 ms (`vegmatrices=uniform`; main +1.46) | +0.52 ms |
+| the same, walk | +1.65 ms (`vegmatrices=uniform`) | +0.75 ms (F305) |
+| the frame's GPU p95, worst run | 3.31 ms (`vegmatrices=uniform`) | 2.98 ms (orbit) |
+| the frame's GPU maximum, worst run | 3.47 ms (`vegmatrices=uniform`) | 4.45 ms (a walk round of the cascades' file, load 5 to 9) |
 | the 3D range, GPU p50 | — | +0.03 ms against main (the same) |
 
 **The instruments**, kept: the class switches `nocast`, `norecv` (`low`, `tall`, `gt`, `world`, `cards`); the shadow
@@ -1470,7 +1471,7 @@ pass's renders, draw calls and triangles in the report; the GPU p99 and maximum 
 
 **The cascades** (D44), evaluated against the fixed baseline with three's `CSMShadowNode`, `shadowmode=csm`: two, three and
 four cascades cost +0.34 to +0.56, +0.44 to +0.46 and +0.65 to +0.81 ms of GPU p50; three and four take the frame's p95
-over 4.0 ms on the walk (4.11, 4.67). None flickers more than the box (instability within 0.4 points of it). What they
+over 4.0 ms on the walk (4.11, 4.67), and four on the orbit too (4.29). None flickers more than the box (instability within 0.4 points of it). What they
 change: the Pokémon's own shadow near the camera is crisper, far shadows a little softer (2 to 6 % of the pixels). The
 owner kept the box (2026-12-10: "Keep today's shadow"). The cascades stay a dev switch, two by default, for the first map
 larger than the box: the oval's reach follows the shadow's reach (`shadowReachOf`: the box's extent less 2 m about the
@@ -1896,8 +1897,9 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
 58. **(VS) At most 16,384 matrices of room** (1 MB a batch): a renderer whose uniform buffers hold more keeps the old
     path rather than allocate more. On today's backends the room is 1,025 matrices (64 KB of limit), about 5 MB over the
     bench's batches. Test: `tests/shadows.test.ts`.
-59. **(VS) The cascades' dev default is two**: three and four went over the frame's 4.0 ms p95 on the walk. Criterion:
-    the cascade cost files (`perf/csm-orbit.jsonl`, `perf/csm-walk.jsonl`).
+59. **(VS) The cascades' dev default is two**: three and four went over the frame's 4.0 ms p95 on the walk, four on the
+    orbit too. Criterion: the cascade cost files (`perf/csm-orbit.jsonl`, `perf/csm-walk.jsonl`). Test:
+    `tests/shadows.test.ts` ("the cascades' dev default is two").
 60. **(VS) `tools/vssheet.ts --ui-off`** hides the page's panels and keeps the 3D canvas. Alternative: mask the panels'
     regions by hand. The map's name banner is drawn inside the canvas and can still differ between runs (its top-right
     region, 1.6 % of the frame): read a pose's difference map before calling it a change. Criterion: before and after

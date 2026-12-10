@@ -74,3 +74,9 @@ test('shadows: a batch is given room for one matrix more than the uniform buffer
   assert.equal(attributeRoom(10, 64 * (MAX_ATTRIBUTE_ROOM - 1)), MAX_ATTRIBUTE_ROOM);
   assert.equal(attributeRoom(10, Number.NaN), 10);
 });
+
+test("shadows: the cascades' dev default is two (three and four went over the frame's 4.0 ms GPU p95, VS)", () => {
+  assert.equal(SUN_SHADOW.mode, 'box', 'the owner kept the box (2026-12-10)');
+  assert.equal(SUN_SHADOW.csm.cascades, 2);
+  assert.equal(sunShadowOf(P('shadowmode=csm')).csm.cascades, 2);
+});

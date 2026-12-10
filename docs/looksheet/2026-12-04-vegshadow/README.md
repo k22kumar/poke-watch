@@ -70,8 +70,8 @@ What it shows:
 ## Attribution corrected (2026-12-10): the cost was three's uniform path for the batches' matrices
 
 The section above read only the GPU timer queries. The uncapped frame interval in the same files tells another story:
-all the vegetation 7.10 ms a frame, the vegetation not casting 4.57 ms, no shadows 2.80 ms, no vegetation 1.71 ms
-(`attr-orbit.jsonl`, the medians of the frame counts over 8 s). The timer queries of this tile-based GPU miss most of
+all the vegetation 7.10 ms a frame, the vegetation not casting 4.59 ms, no shadows 2.80 ms, no vegetation 1.74 ms
+(`attr-orbit.jsonl`: 8 s over the median frame count of the six kept rounds). The timer queries of this tile-based GPU miss most of
 it, because the frame was bound by the CPU: in two single `tools/s2perf.mjs` orbit runs on the rebased build
 (2026-12-09, not kept as files), the scene's own `cpuRenderMs` p50 was 5.5 ms with the vegetation casting and 1.5 ms
 without.
@@ -122,7 +122,9 @@ gates), so only the differences inside a file are read. No margin claim is made:
 | walk: all, after the fix | — | 4.3 | 2.65 | 3.80 |
 | walk: all, before the fix | — | 8.5 | 3.26 | 3.47 |
 
-The frame's GPU p95 stays under 4.0 ms in every run (largest 3.80 ms, a walk's maximum). The vegetation's mark (+0.6 ms)
+The frame's GPU p95 stays under 4.0 ms in every run of the default (worst 2.98 ms, orbit; 2.66 ms in the cascades'
+walk file). Its GPU maximum, over every kept file, reached 4.45 ms (`csm-walk.jsonl` `box`, round 4, load 5 to 9);
+before the fix it was 3.47 ms in these files. Single frames under load; the tail needs the owner's quiet run (F305). The vegetation's mark (+0.6 ms)
 is met on the orbit at the median and missed on the walk (+0.75). What is left of the shadows' share (all against
 `shadow=0`: +0.60, which includes the world's own shadow) is mostly the shadow lookup and the caster pass that the
 earlier switches measured at 0.10 and 0.17 ms: the shadow-only proxies of the brief's step 4 could save at most that,

@@ -56,7 +56,7 @@ export function vegBatchingOf(q: URLSearchParams): VegBatching {
  *  map fitted to the view. `margin` (m) reaches back toward the sun for casters outside the view. The default is the box
  *  until the owner approves a visible change (D44). The owner kept the box (2026-12-10, after the cascades' sheet
  *  docs/looksheet/2026-12-04-vegshadow/cascades: "Keep today's shadow"); the cascades stay a dev switch for a map larger
- *  than the box, two by default: three and four went over the frame's 4.0 ms GPU p95 on the walk (VS). Dev parameters: `shadowmode=box|csm`, `cascades=<1..4>`,
+ *  than the box, two by default: three and four went over the frame's 4.0 ms GPU p95 on the walk, four on the orbit too (VS). Dev parameters: `shadowmode=box|csm`, `cascades=<1..4>`,
  *  `shadowsize=<texels>`, `shadowfar=<m>`, `csmsplit=<mode>`, `csmfade=0|1` */
 export type CsmSplit = 'practical' | 'uniform' | 'logarithmic';
 export interface SunShadow {
