@@ -1,7 +1,7 @@
 // The top/side tone lint (WORLDGEN3D Q23.3; docs/looksheet mark 1): for each look-sheet variant, each role the tile
 // maps write and each map's binding at its fixed hour, the worst-case ΔL* between a role's resolved top and its
-// brightest side (src/render/world3d/tones.ts). A variant passes when every gap is ≥ 12 (render/metrics.ts's
-// camouflage line).
+// brightest side (src/render/world3d/tones.ts). A variant passes when every gap is ≥ 12 (the
+// camouflage line, render/metrics.ts's until X1b-2).
 // npx tsx scripts/toplint.ts [--json]          the look sheet's variants
 // npx tsx scripts/toplint.ts --sweep [--json]  round 2's sweep: key share × fixed hour × facet mode (docs/looksheet)
 // npx tsx scripts/toplint.ts --holdouts [--json]  the shipped profile on the hold-out maps

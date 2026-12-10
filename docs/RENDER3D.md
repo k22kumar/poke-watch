@@ -301,10 +301,10 @@ These numbers bind the shipped profile; dev-only experiment layers are exempt (Q
 
 `src/render/rig3d.ts` (pure, Node-tested: `tests/rig3d.test.ts`, `tests/rig3d-aim.test.ts`) frames the scene with the
 game's camera (docs/CAMERA.md "The game's camera": CL's law, WORLDGEN3D CL-Q4, CL-Q5, CL-Q8, CL-Q9, with CL-Q4 and
-CL-Q8 amended by the owner on 2026-11-28 after the camera review). The page renderer swaps to it when the scene
-boots (`Renderer.useRig3D`; since X1b-2 it is the page's only rig, `Renderer.rig`, and the tile `ChaseRig` is gone). It
-writes the same `ViewSample`, so the crosshair ray,
-the aim and the HUD read it unchanged.
+CL-Q8 amended by the owner on 2026-11-28 after the camera review). It is the page renderer's rig from construction
+(`Renderer.rig`; since X1b-2, when the tile `ChaseRig` and the swap to the 3D rig at boot went), and `Renderer.useModel`
+gives it the scene's map when the scene boots. It writes the `ViewSample`, so the crosshair ray, the aim and the HUD read
+it.
 
 - **Origin:** the anatomy table's eye on the body's axis (`anatomyOf(...).eye.up`), pulled down under an overhang.
 - **Law:** `rigLaw(outline, height, law)`: one pure function for every body. Its numbers are `FRAMING.law` in

@@ -80,11 +80,15 @@ test('aim: with the lens on a shoulder the shot converges on the crosshair', () 
 });
 
 test('aim stops at a hill in front instead of going through it', () => {
-  const r = new Rig3D(); settle(r, {}, 3);
+  // a shoulder view whose crosshair meets flat ground past the hill (X1b-2: the tile rig's settled view before; the 3D
+  // rig's lens at the eye meets flat ground inside aim.min, where both aims clamp): looking north from 3.2 m behind the
+  // Pokémon at the origin, 0.9 m to its right and 1.8 m up, 8° down
+  const r = { eye: [0.9, 1.8, 3.2] as const, yaw: Math.PI, viewPitch: 8 * D2R, fov: CHASE_CONFIG.fov * D2R };
   const hill = (_x: number, z: number) => (z < -6 ? 8 : 0);
   const [, az] = chaseAim(r, 0, 0, 16 / 9, hill);
   const [, az0] = chaseAim(r, 0, 0, 16 / 9, flat);
-  assert.ok(Math.abs(az) <= Math.abs(az0));
+  assert.ok(Math.abs(az0) > 6, `the flat aim is past the hill (${az0.toFixed(2)})`);
+  assert.ok(Math.abs(az) < Math.abs(az0), `the hill stops it nearer (${az.toFixed(2)} vs ${az0.toFixed(2)})`);
 });
 
 test('awareness: bearings are relative to the camera (the objective arrow, Renderer.projectEdge)', () => {

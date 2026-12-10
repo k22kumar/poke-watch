@@ -9,7 +9,7 @@
 //   phantomCover  Q15.8: rays at each gameplay-tier piece hit its drawn mesh within its tolerance of its proxy
 //   concealment   Q15.8: what hides a body on screen blocks sight in the sim (per kind); dressing hides nothing
 //
-// Thresholds: mark 1's 12 (docs/looksheet), today's camouflage line (src/render/metrics.ts: ΔL* < 12 and ΔE < 20) and
+// Thresholds: mark 1's 12 (docs/looksheet), today's camouflage line (ΔL* < 12 and ΔE < 20; src/render/metrics.ts's until X1b-2 deleted it) and
 // the proxies' tolerances are recorded. The rest are provisional (G1b, decided without asking): CAMO_SHARE and the
 // concealment test's body points (LINT below).
 import { authoredModel } from '../../src/world/gen';
@@ -44,7 +44,7 @@ type V3 = [number, number, number];
 export const LINT = {
   /** mark 1 (docs/looksheet): a top's ΔL* over its sides */
   topSide: 12,
-  /** today's camouflage line (render/metrics.ts): a pixel is camouflaged at ΔL* < 12 and ΔE < 20 */
+  /** today's camouflage line (render/metrics.ts's until X1b-2): a pixel is camouflaged at ΔL* < 12 and ΔE < 20 */
   camoL: 12, camoE: 20,
   /** a sprite is camouflaged against a role when this share of its opaque pixels is (provisional, from measurement) */
   camoShare: 0.5,
