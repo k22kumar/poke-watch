@@ -4,9 +4,8 @@
 // - Menus own the keyboard while open (Tab moves focus normally, arrows/D-pad move spatially,
 //   Enter/Space/A confirm, Esc/Backspace/B go back); gameplay keys only apply during play.
 // - The HUD keeps HP, EXP, level, moves, status and boss information at the screen edges.
-import { capLabel, capTags, compileCaps } from '../rules/capabilities';
-import { HABITATS } from '../world/habitat/recipes';
-import { LOCATIONS } from '../world/locations';
+import { capTags, compileCaps } from '../rules/capabilities';
+
 import { BODY_KINDS, BODY_TEMPLATES } from '../rules/materials';
 import { weightClass } from '../rules/species';
 import { debugLine, debugTag } from '../sim/caplog';
@@ -21,19 +20,18 @@ import { MOVE_BY_KEY } from '../rules/moves';
 import { ABILITIES, abilityOf } from '../rules/abilities';
 import { MODES, TITLE_MODES } from '../mods';
 import type { Mode } from '../mods/types';
-import { compileMove, levelled, slotSpec } from '../sim/moves';
+import { compileMove, levelled } from '../sim/moves';
 import { pinchActive } from '../sim/combat';
-import { memberCombat } from '../sim/balance';
 import { FEATURED, PROTOTYPE, heroKit, lineage } from '../rules/heroes';
 import type { SimContext } from '../sim/types';
 import { COAT_NAMES } from '../rules/reactions';
 import { HudConsole } from './hudconsole';
 import { NO_FORCE, consoleModel, type ConsoleKeys, type HudForce } from './hudmodel';
 import { tagLineOf } from '../rules/tags';
-import { drawText, textWidth } from '../overworld/font';
+import { drawText, textWidth } from './font';
 import { registry } from '../assets/registry';
 import { signalSection, type SignalSettings } from './signalsettings';
-import { TYPE_OF, typeBadge, itemIcon, glyphImg, ICON_LICENSE } from './pixicons';
+import { TYPE_OF, typeBadge, itemIcon, ICON_LICENSE } from './pixicons';
 import { WEIGHT_NAMES } from '../rules/species';
 import { loadInfo } from '../world/replay';
 
@@ -59,7 +57,7 @@ function h(tag: string, attrs: Attrs = {}, ...kids: Kid[]): HTMLElement {
 }
 const btn = (label: Kid | Kid[], onclick: () => void, cls = 'btn', extra: Attrs = {}) => h('button', { type: 'button', class: cls, onclick, ...extra }, ...(Array.isArray(label) ? label : [label]));
 
-interface UISettings extends SignalSettings { volume: number; music: number; master: number; cries: number; muted: boolean; quality: number; numbers: boolean; camera: string; shake: number; combat: 'aimed' | 'assist' | 'auto'; sens: number; invertY: boolean; fov: number; world: 'authored' | 'locations'; map: string; mapSeed: number; keys: KeyBindings; pad: PadBindings; graphics: 'auto' | 'compat' }
+interface UISettings extends SignalSettings { volume: number; music: number; master: number; cries: number; muted: boolean; quality: number; numbers: boolean; camera: string; shake: number; combat: 'aimed' | 'assist' | 'auto'; sens: number; invertY: boolean; fov: number; keys: KeyBindings; pad: PadBindings; graphics: 'auto' | 'compat' }
 interface UIHooks {
   start(mode: Mode, species: string, seed: number): void;
   /** `via`: 'click' from the Resume button (a user gesture, so the mouse can be captured in it), 'key' from Esc / Backspace
@@ -87,11 +85,9 @@ interface UIHooks {
   sizeRules(): SizeRules;
   /** restart the current run (same mode and seed) as another species; false when there is no run or it is not selectable */
   become(id: string): boolean;
-  /** the 3D view draws the game (the shipped page since X1a; with ?tiles=1 only under ?render=three): Settings shows the
-   *  Signals section (task I2c) and the graphics choice (X1a, D50) */
+  /** the 3D view draws the game (the shipped page since X1a): Settings shows the Signals section (task I2c) and the
+   *  graphics choice (X1a, D50) */
   signals3d?: boolean;
-  /** the frozen tile game (?tiles=1, until X1b): Settings shows the World section, which chooses tile maps only (X1a) */
-  tileWorld?: boolean;
 }
 
 /** Settings → Display → Graphics (task X1a; owner, 2026-12-07, D50: "Add Automatic (default) and Compatibility mode
@@ -110,13 +106,6 @@ const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60
 const typeName = (e: Element) => { const t = TYPE_OF[e]; return t[0].toUpperCase() + t.slice(1); };
 /** the species' role in the roster (content/roster.json), for the developer roster */
 const roleOf = (sp: SpeciesDef) => (sp.playable ? 'Starter' : sp.boss ? 'Boss' : sp.behaviour ? 'Wild' : 'Evolution');
-const CLASS_NAME = { physical: 'Physical', special: 'Special', status: 'Status' } as const;
-const SHAPE_NAME: Record<string, string> = {
-  strike: 'close strike', dash: 'dash attack', spin: 'spin', bolt: 'fast projectile', orb: 'piercing orb', homing: 'homing shot', barrage: 'multi-shot',
-  lob: 'lobbed blast', boomerang: 'boomerang', drain: 'draining shot', beam: 'beam', cone: 'cone spray', nova: 'burst around you', vortex: 'trapping vortex',
-  chain: 'chain lightning', meteor: 'falling strike', smite: 'strike on the toughest foe', trap: 'trap', orbit: 'orbiting guard', trail: 'trail',
-  aura: 'aura', buff: 'self boost', weather: 'weather',
-};
 
 function copyCanvas(src: HTMLCanvasElement | undefined, cls = ''): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -130,30 +119,22 @@ function copyCanvas(src: HTMLCanvasElement | undefined, cls = ''): HTMLCanvasEle
 /** screens that take the keyboard, topmost first */
 const MENU_ORDER = ['screen-bindings', 'screen-settings', 'screen-help', 'screen-credits', 'screen-pause', 'screen-end', 'screen-select', 'screen-title'];
 
-/** the gameplay HUD's layouts (UI.layout) */
-export type HudLayout = 'classic' | 'console';
 
 export class UI {
   root: HTMLElement;
   private screens: Record<string, HTMLElement> = {};
   private backs: Record<string, () => void> = {};
   private hud!: Record<string, HTMLElement>;
-  /** The gameplay HUD's layout (task HU, docs/tasks/hud-console.md). 'classic' is the HUD as it has been; 'console'
-   *  is the switchable right console: health, Reflex and the kit as one block inset from the bottom-right corner
-   *  (ui/hudconsole.ts). Experimental: chosen by ?hud=console or the HUD lab's key, not by a setting */
-  layout: HudLayout = 'classic';
   /** display-only overrides of what the console shows (the HUD lab): never written to the sim */
   force: HudForce = NO_FORCE;
   private con = new HudConsole();
   private conKeys: ConsoleKeys | null = null; private conKeysOf = -1;
   private introT = 0;
-  private slots: HTMLElement[] = [];
   private mode: Mode = TITLE_MODES[0];
   private species = 'charmander';
   private bannerT = 0;
   private hpLagTimer = 0;
   private lastSpecies = '';
-  private lastMoves = '';
   private lastStatus = '';
   private padPrev: boolean[] = [];
   private padRepeat = 0;
@@ -307,10 +288,9 @@ export class UI {
     this.hud = {
       portrait: h('div', { class: 'hud-portrait' }), name: h('span', { class: 'nm' }), types: h('span', { class: 'types' }),
       hpFill: h('div', { class: 'fill' }), hpLag: h('div', { class: 'lag' }), hpText: h('div', { class: 'hptext' }), status: h('div', { class: 'status' }),
-      slots: h('div', { class: 'hud-bottom' }), vignette: h('div', { class: 'vignette' }),
+      vignette: h('div', { class: 'vignette' }),
       squad: h('div', { class: 'squad hidden', role: 'group', 'aria-label': 'Squad' }), tagcd: h('div', { class: 'tagcd' }),
       obj: h('div', { class: 'box objbox hidden', role: 'status', 'aria-live': 'polite' }), objTitle: h('div', { class: 'ot' }), objBar: h('div', { class: 'ob' }), objTime: h('small', {}),
-      hint: h('div', { class: 'hint' }),
     };
     const H = this.hud;
     H.obj.append(h('div', { class: 'orow' }, H.objTitle, H.objTime), h('div', { class: 'obar' }, H.objBar));
@@ -322,13 +302,16 @@ export class UI {
         h('div', { class: 'hp-line' },
           h('div', { class: 'hprow' }, h('span', { class: 'hptag' }, 'HP'), h('div', { class: 'hpbar' }, h('div', { class: 'track' }, H.hpLag, H.hpFill))),
           H.hpText))),
-      H.status, H.squad,
+      H.squad,
       H.obj,
-      H.slots,
-      H.hint,
       this.con.root,
     );
-    this.refreshHint();
+    // the gameplay HUD is the right console (task HU, docs/tasks/hud-console.md; the owner, 2026-11-28: "We will keep
+    // the new HUD UI/UX"): health, Reflex and the kit as one block inset from the bottom-right corner
+    // (ui/hudconsole.ts), the status chips in its health block. The corner card shows for a few seconds at the start of
+    // a run (intro). The old HUD's move strip and control hints went at X1b-2 (F139)
+    hud.classList.add('layout-console');
+    this.con.chips.append(H.status);
     this.add('hud', hud);
     const touchControls = h('div', { id: 'touch-controls', class: 'touch-controls' },
       h('button', { type: 'button', class: 'touch-btn basic', 'data-touch-action': 'basic', 'aria-label': 'Attack' }, 'Atk'),
@@ -543,17 +526,7 @@ export class UI {
   }
 
   // ------------------------------------------------------------ HUD
-  /** Switch the gameplay HUD's layout in place. The console hides the corner card (shown for a few seconds at the
-   *  start of a run instead), the move strip and the always-on control hints, and takes the status chips into its
-   *  health block; the objective, the squad, banners and everything drawn on the world stay as they are */
-  setLayout(l: HudLayout) {
-    this.layout = l;
-    const hud = this.screens.hud, H = this.hud;
-    hud.classList.toggle('layout-console', l === 'console');
-    if (l === 'console') this.con.chips.append(H.status); else hud.insertBefore(H.status, H.squad);
-    this.intro();
-  }
-  /** the console layout shows who you are (the corner card) for a moment, then gives the corner back */
+  /** the console shows who you are (the corner card) for a moment, then gives the corner back */
   private intro() {
     const hud = this.screens.hud;
     hud.classList.add('intro');
@@ -565,7 +538,7 @@ export class UI {
     this.hideAll();
     this.show('hud');
     this.intro();
-    this.lastSpecies = ''; this.lastMoves = ''; this.lastStatus = '';
+    this.lastSpecies = ''; this.lastStatus = '';
     this.stageBanner(ctx);
   }
 
@@ -575,7 +548,7 @@ export class UI {
     el.className = 'plaque-' + b.id;
     el.innerHTML = '';
     const hab = ctx.world.hab;
-    // the run's mode, and on habitat maps the map seed, so a layout can be replayed (Settings → World → Map seed, or ?mapseed=)
+    // the run's mode, and on habitat maps the map seed, so a layout can be replayed (?mapseed=)
     const mode = MODES.find((m) => m.id === ctx.rules.mode.id)?.name ?? '';
     el.append(h('span', { class: 'pname' }, ctx.world.map.gen?.loc ? ctx.world.map.name : b.name), h('small', {}, hab ? [mode, loadInfo(hab).label].filter(Boolean).join(' · ') : mode));
     requestAnimationFrame(() => el.classList.add('show'));
@@ -644,63 +617,8 @@ export class UI {
     // the squad: one card per Pokémon (field one marked), with HP, grey health and what Tag will do
     this.updateSquad(ctx);
 
-    // the kit (docs/hero-shooter-pivot.md Q27, Q46): primary, Ability 1, Ability 2, and the Ultimate slot, empty until
-    // it exists. Keys come from the bindings in use; the moves stay at rules.hero.moveLevel, so no level pips
-    const key = P.moves.map((m) => m.key).join() + '|' + ctx.rules.combat.mode + '|' + this.bindKey;
-    if (key !== this.lastMoves) {
-      this.lastMoves = key;
-      H.slots.innerHTML = '';
-      this.slots = [];
-      const auto = ctx.rules.combat.mode === 'auto';
-      const K = this.keyLabels();
-      const KEYS = auto ? ['AUTO', 'AUTO', 'AUTO'] : [`LMB · ${K.basic}`, `RMB · ${K.moveA}`, K.moveB];
-      const ROLE_NAME = ['Primary', 'Ability 1', 'Ability 2'];
-      for (let i = 0; i < 3; i++) {
-        const m = P.moves[i];
-        if (!m) { H.slots.append(h('div', { class: 'slot empty', title: `${ROLE_NAME[i]}: empty` }, h('span', {}, '—'), h('span', { class: 'key' }, KEYS[i]))); continue; }
-        const cd = h('div', { class: 'cd' });
-        const md = MOVE_BY_KEY[m.key];
-        const el = h('div', { class: 'slot', style: `--c:${ELEMENT_DEFS[m.spec.element].color}`, title: `${ROLE_NAME[i]} · ${m.spec.name}: ${typeName(m.spec.element)} · ${CLASS_NAME[md?.cls ?? 'special']} · ${SHAPE_NAME[m.spec.archetype] ?? m.spec.archetype}${capLabel(m.spec.caps) ? ' · ' + capLabel(m.spec.caps) : ''}` },
-          h('div', { class: 'band' }),
-          glyphImg(m.spec.archetype, 2, 'pix glyph ico'),
-          h('div', { class: 'nm' }, m.spec.name), cd, h('span', { class: 'key' + (auto ? ' auto' : '') }, KEYS[i]));
-        this.slots.push(cd);
-        H.slots.append(el);
-      }
-      H.slots.append(h('div', { class: 'slot empty ult', title: 'Ultimate: not in the game yet' }, h('span', {}, 'Ultimate'), h('span', { class: 'key' }, '—')));
-      // Reflex: two charges shared by Dash (Shift / B) and Guard (E / LB)
-      const reflex = h('div', { class: 'slot dashslot reflex', title: `Reflex charges: Dash (${K.dash} / B) and Guard (${K.guard} / LB) each spend one. Tap Guard as a hit arrives to deflect or parry it; hold to brace.` },
-        h('div', { class: 'band' }), glyphImg('dash', 2, 'pix glyph ico'),
-        h('div', { class: 'nm' }, 'Reflex'), h('div', { class: 'rpips' }), h('span', { class: 'key' }, `${K.guard} · ${K.dash}`));
-      const dcd = h('div', { class: 'cd' });
-      reflex.append(dcd);
-      this.slots.push(dcd);
-      H.slots.append(reflex);
-    }
-    for (let i = 0; i < Math.min(3, P.moves.length); i++) {
-      const m = P.moves[i];
-      const full = slotSpec(ctx, i).cd;
-      const f = m.windup ? 0 : Math.max(0, Math.min(1, m.cd / full));
-      if (this.slots[i]) this.slots[i].style.height = `${f * 100}%`;
-    }
-    const dcd = this.slots[Math.min(3, P.moves.length)];
-    if (dcd) {
-      const C = memberCombat(ctx, ctx.player.m); // the field Pokémon's own charges (balance rules)
-      const full = Math.floor(P.reflex + 1e-6);
-      dcd.style.height = `${full >= 1 ? 0 : (1 - (P.reflex % 1)) * 100}%`;
-      const rp = dcd.parentElement?.querySelector('.rpips');
-      if (rp) {
-        const sig = full + '|' + (P.guardT >= 0 ? 1 : 0);
-        if (rp.getAttribute('data-s') !== sig) {
-          rp.setAttribute('data-s', sig);
-          rp.innerHTML = '';
-          for (let k = 0; k < C.reflexCharges; k++) rp.append(h('i', { class: k < full ? 'on' : '' }));
-        }
-      }
-      dcd.parentElement?.classList.toggle('guarding', P.guardT >= 0);
-    }
-    // the console layout draws from its own model of the same sim state (ui/hudmodel.ts)
-    if (this.layout === 'console') {
+    // the console draws from its own model of the same sim state (ui/hudmodel.ts)
+    {
       // the key labels are resolved once per change of the bindings, not per frame
       if (!this.conKeys || this.conKeysOf !== this.bindKey) {
         const K = this.keyLabels();
@@ -852,14 +770,6 @@ export class UI {
         ...toggle('Invert look (Y)', () => S.invertY, (v) => { S.invertY = v; }),
         ...seg('Field of view', [['Narrow', -6], ['Normal', 0], ['Wide', 8]], () => S.fov, (v) => { S.fov = v; })),
       h('p', { class: 'note' }, 'Third person: the mouse (click the game to capture it) or the right stick turns the camera and aims; Esc pauses and releases the mouse. Aimed: left mouse / RT fires your basic attack along the aim (hold to repeat); Move A and Move B fire on RMB / R (LT / RB). Assist: the same buttons, but the basic attack picks the nearest enemy. Auto (classic): every move fires on its own.'),
-      // World chooses tile maps only, which stopped shipping at the cutover (X1a, D9): the tile game alone shows it
-      ...(this.hooks.tileWorld ? [
-        h('h3', {}, 'World'),
-        h('div', { class: 'settings' },
-          ...seg('Regions', [['Handcrafted', 'authored'], ['Pokémon locations', 'locations']], () => S.world, (v) => { S.world = v as UISettings['world']; })),
-        h('div', { class: 'settings' }, ...this.mapPicker(S)),
-        h('p', { class: 'note' }, 'Pokémon locations: the first region is built from Viridian Forest and the last from Mt. Moon, new for every seed (tiers, ramps, bridges, overlooks, landmarks); the others stay handcrafted. Same seed, same map. Takes effect on the next run.'),
-      ] : []),
       h('h3', {}, 'Display'),
       // the fixed views and their screen shake retired at the cutover (X1a, D4): third person is the only camera, and it
       // never shakes (its lens is where the crosshair ray starts, docs/THIRD_PERSON.md "Camera")
@@ -869,7 +779,7 @@ export class UI {
         ...toggle('Damage numbers', () => S.numbers, (v) => { S.numbers = v; })),
       ...(this.hooks.signals3d ? signalSection(S, h, seg, (l, f, c) => btn(l, f, c), () => this.hooks.applySettings(), rebuild) : []),
       h('div', { class: 'row-btns' },
-        btn('Reset to defaults', () => { this.hooks.resetSettings(); this.hooks.sound('back'); this.refreshHint(); rebuild(); }, 'btn small'),
+        btn('Reset to defaults', () => { this.hooks.resetSettings(); this.hooks.sound('back'); this.refreshKeys(); rebuild(); }, 'btn small'),
         btn('Done', () => { this.show('screen-settings', false); this.show(back); this.focusDefault(back); }, 'btn primary')),
     ));
     this.backs['screen-settings'] = () => { this.show('screen-settings', false); this.show(back); this.focusDefault(back); };
@@ -908,7 +818,7 @@ export class UI {
       h('p', { class: 'note bindnote', role: 'status', 'aria-live': 'polite' }, note),
       grid,
       h('div', { class: 'row-btns' },
-        btn('Reset bindings', () => { this.capture = null; S.keys = {}; S.pad = {}; this.hooks.applySettings(); this.refreshHint(); this.hooks.sound('back'); this.openBindings(back, 'Bindings reset to the defaults.'); }, 'btn small'),
+        btn('Reset bindings', () => { this.capture = null; S.keys = {}; S.pad = {}; this.hooks.applySettings(); this.refreshKeys(); this.hooks.sound('back'); this.openBindings(back, 'Bindings reset to the defaults.'); }, 'btn small'),
         btn('Done', () => this.closeBindings(), 'btn primary')),
     ));
     this.backs['screen-bindings'] = () => this.closeBindings();
@@ -933,7 +843,7 @@ export class UI {
     else ({ overrides: S.pad, from } = assignBinding(DEFAULT_PAD, S.pad, c.action, c.slot, code as number | null));
     this.capture = null;
     this.hooks.applySettings();
-    this.refreshHint();
+    this.refreshKeys();
     this.hooks.sound('pick');
     const name = code === null ? '' : c.dev === 'key' ? keyName(code as string) : padName(code as number);
     this.openBindings(this.bindingsBack, from ? `${name} moved from ${label(from)} to ${label(c.action)}.` : '');
@@ -945,40 +855,11 @@ export class UI {
     for (const [a, cs] of Object.entries(keys)) out[a] = cs.includes('ShiftLeft') && cs.includes('ShiftRight') ? 'Shift' : cs.length ? keyName(cs[0]) : '—';
     return out;
   }
-  /** changes when the bindings do, so the slot bar redraws its keys */
+  /** changes when the bindings do, so the console redraws its keys */
   private bindKey = 0;
 
-  /** the HUD's key hint, from the keyboard bindings in use */
-  refreshHint() {
-    this.bindKey++;
-    const keys = resolveBindings(DEFAULT_KEYS, this.hooks.settings.keys);
-    const one = (a: string) => {
-      const cs = keys[a];
-      if (cs.includes('ShiftLeft') && cs.includes('ShiftRight')) return 'Shift';
-      return cs.length ? keyName(cs[0]) : '—';
-    };
-    const kbd = (t: string) => h('kbd', {}, t);
-    const H = this.hud.hint;
-    H.replaceChildren(kbd(['up', 'left', 'down', 'right'].map(one).join('')), ' move  ', kbd('Mouse'), ' aim  ', kbd('LMB'), kbd('RMB'), kbd(one('moveB')), ' kit  ',
-      kbd(one('guard')), ' guard  ', kbd(one('dash')), ' dash  ', kbd(one('jump')), ' jump  ', kbd(one('touch')), ' hold: evolve  ', kbd(one('pause')), ' pause');
-  }
-
-  /** Settings → World → Map and Map seed: build every region from one Pokémon location or habitat recipe (and its
-   *  surface variants), and hold the map seed to replay a layout (docs/HABITATS.md) */
-  private mapPicker(S: UISettings): HTMLElement[] {
-    const choices: [string, string][] = [['Default rotation', '']];
-    for (const L of Object.values(LOCATIONS)) choices.push([L.name, L.id]);
-    for (const R of Object.values(HABITATS)) {
-      choices.push([`${R.name} (habitat)`, R.id]);
-      for (const [v, V] of Object.entries(R.variants)) choices.push([`${V.name} (habitat)`, `${R.id}:${v}`]);
-    }
-    const sel = h('select', { 'aria-label': 'Map' }) as HTMLSelectElement;
-    for (const [name, v] of choices) { const o = h('option', { value: v }, name) as HTMLOptionElement; o.selected = S.map === v; sel.append(o); }
-    sel.onchange = () => { S.map = sel.value; this.hooks.applySettings(); this.hooks.sound('ui'); };
-    const seed = h('input', { type: 'number', min: -1, step: 1, value: S.mapSeed, 'aria-label': 'Map seed (-1: from the run seed)' }) as HTMLInputElement;
-    seed.onchange = () => { const v = Math.floor(Number(seed.value)); S.mapSeed = Number.isFinite(v) && v >= 0 ? v : -1; seed.value = String(S.mapSeed); this.hooks.applySettings(); };
-    return [h('label', {}, 'Map'), sel, h('span', {}), h('label', {}, 'Map seed'), seed, h('small', {}, '-1 = from the run seed')];
-  }
+  /** the bindings changed: the console redraws its key labels */
+  refreshKeys() { this.bindKey++; }
 
   /** a map that could not be generated (habitat recipes report why before any match starts) */
   error(msg: string) {
@@ -1128,32 +1009,10 @@ export class UI {
     c.restore();
   }
 
-  /** third person: chevrons on the screen edge for hostiles near the Pokémon but out of frame (Renderer.threatRing);
-   *  `ring` is sector 0 = ahead, clockwise. Drawn after objective(), on the same overlay. */
-  threatRing(ring: Float32Array, W: number, Hh: number) {
-    const c = this.fx2d, n = ring.length, m = 16;
-    c.save();
-    c.imageSmoothingEnabled = false;
-    for (let k = 0; k < n; k++) {
-      const u = ring[k];
-      if (u < 0.12) continue;
-      const a = (k / n) * Math.PI * 2, dx = Math.sin(a), dy = -Math.cos(a);
-      const kk = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(dx)), (Hh / 2 - m - 26) / Math.max(1e-3, Math.abs(dy)));
-      const s = 1 + Math.min(1, u / 4);
-      c.globalAlpha = Math.min(1, 0.35 + u * 0.4);
-      c.save();
-      c.translate(Math.round(W / 2 + dx * kk), Math.round(Hh / 2 + dy * kk)); c.rotate(Math.atan2(dy, dx));
-      c.fillStyle = '#20283a'; c.beginPath(); c.moveTo(8 * s, 0); c.lineTo(-5 * s, -7 * s); c.lineTo(-2 * s, 0); c.lineTo(-5 * s, 7 * s); c.fill();
-      c.fillStyle = '#ff5a48'; c.beginPath(); c.moveTo(6 * s, 0); c.lineTo(-3 * s, -5 * s); c.lineTo(-1 * s, 0); c.lineTo(-3 * s, 5 * s); c.fill();
-      c.restore();
-    }
-    c.restore();
-  }
-
   /** third person (R3, decision B): while the view has left the player's own Pokémon (looking up past ~33°), a small
    *  pale-cyan marker (the x-ray silhouette's colour) on the screen edge toward it, fading in as it leaves the frame.
-   *  `cue` is Renderer.selfCue: a unit screen direction (y down) and an opacity. Drawn after threatRing, on the same
-   *  overlay, smaller than its chevrons and kept clear of the move bar */
+   *  `cue` is Renderer.selfCue: a unit screen direction (y down) and an opacity. Drawn after objective(), on the same
+   *  overlay (the view draws no proximity threat ring: the owner, 2026-12-02) */
   selfCue(cue: { dx: number; dy: number; alpha: number } | null, W: number, Hh: number, own = '#8cf2ff') {
     if (!cue || cue.alpha <= 0) return;
     const c = this.fx2d, m = 12;

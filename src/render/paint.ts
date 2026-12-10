@@ -1,6 +1,6 @@
 // Pixel painter: draws sprites into a region buffer (each pixel = palette ramp id), then
 // shades each region DS-style (lit top-left, shaded bottom-right) and adds a 1px outline.
-// Everything the overworld shows is painted by these helpers at load — no image files.
+// Everything is painted by these helpers at load (the effects' atlas, render/pixelart.ts; the HUD's icons, ui/pixicons.ts): no image files.
 
 export type RGB = [number, number, number];
 export const hex = (h: string): RGB => {

@@ -1,15 +1,15 @@
-// Presentation layer: reads sim state (never writes it), turns sim events into VFX.
-// DS-era 2.5D: a fixed three-quarter camera at exactly 16 screen pixels per metre, the tile
-// stage (render/tilestage.ts) for the world, and every creature drawn from the asset layer
-// (src/assets) as an upright pixel billboard with per-frame anchors.
-import { memberCombat } from '../sim/balance';
+// The page's frame model: reads sim state (never writes it) and turns sim events into effects. Each frame it runs the
+// game's camera (render/rig3d.ts), takes the projection the HUD and the overlay read, and fills the instance lists the
+// three.js scene draws (render/threehost.ts ThreeFrame): the creature cards from the asset layer (src/assets), shadows,
+// rings and zones, the pixel effects, glows, ribbons and the signals. It draws nothing itself: the tile stage, the fixed
+// views and their WebGL drawing went at X1b-2 (D52).
 import { ELEMENTS, ELEMENT_DEFS, type Element } from '../rules/elements';
-import { SPECIES, SPECIES_BY_ID, type SpeciesDef } from '../rules/species';
+import { SPECIES, SPECIES_BY_ID } from '../rules/species';
 import { BIOMES } from '../rules/stages';
 import { speciesSizing, type SizeRules, type SpeciesSizing } from '../rules/sizing';
 import { defaultRules } from '../rules/defaults';
 import { BODY_KINDS, BODY_TEMPLATES } from '../rules/materials';
-import { ROLE, PK, ZK } from '../sim/pools';
+import { PK, ZK } from '../sim/pools';
 import type { SimContext, SimEvent } from '../sim/types';
 import { pinchActive } from '../sim/combat';
 import { tidePhase } from '../sim/hazards';
@@ -18,20 +18,18 @@ const MOVE_NAMES: Record<string, string> = new Proxy({}, { get: (_t, k: string) 
 import { CAST_CLIP, OVERLAY, TEXELS_PER_METRE, clipLength, dirIndex, frameAt, hitTime, type AnimState, type CreatureArt } from '../assets/art';
 import { artLoader, placeholderArt } from '../assets/loader';
 import { overlayReach } from '../assets/measure';
-import { InstanceBatch, QUAD_CENTER, QUAD_FEET } from './batches';
-import { hexToRgb, mat4, Program, type GL } from './gl';
-import { DECAL_FS, DECAL_VS, GLOW_FS, GLOW_VS, RIBBON_FS, RIBBON_VS } from './shaders';
-import { TileStage, FOG_GLSL, LEAN_FROM, LEAN_GLSL, NO_FOG, NO_LEAN, type Fog } from './tilestage';
-import { chaseBehind, chaseViewR, type StageView } from './view';
+import { InstanceBatch } from './batches';
+import { hexToRgb, mat4 } from './mat4';
+import { chaseViewR, type StageView } from './view';
 import { PixelLayer } from './pixelfx';
 import { ELEMENT_FX } from './pixelart';
 import { skyFor } from './sky';
 
 /** palette key for a world: a location map's own art (src/world/locations), else the stage biome */
 const artKey = (ctx: SimContext) => ctx.world.map.gen?.loc?.art ?? ctx.world.biome.id;
-import { bearingOf, cameraPreset, CHASE_CONFIG, ChaseRig, chaseAim, lookPitchRange, offFrameCue, RING, ringAdd, type CameraPreset, type OffFrameCue, type ViewSample } from './camera';
+import { bearingOf, CHASE_CONFIG, chaseAim, lookPitchRange, offFrameCue, type OffFrameCue, type ViewSample } from './camera';
 import type { ThreeCamera, ThreeFrame, ThreeSheet } from './threehost';
-import { chaseFrameFor, chaseSubject } from './chaseinput';
+import { chaseSubject } from './chaseinput';
 import { Rig3D } from './rig3d';
 import { effectGround } from './ground';
 import { lawFor } from '../rules/framing';
@@ -45,96 +43,17 @@ import { rigWorldFor, type RigWorld } from './rigworld';
 import { anatomyOf } from '../rules/anatomy';
 import { ShotDraw, lineHeading, mouthPoint } from './shotdraw';
 import type { WorldModel } from '../world/model';
-import { cardOf, classOutline, fadeFor, outlineOf, subjectBox, type CardBounds, type Outline, type SubjectBox } from './framing';
-import { SPRITE_SAMPLE_GLSL } from './spritesample';
+import { cardOf, classOutline, fadeFor, LEAN_FROM, outlineOf, subjectBox, type CardBounds, type Outline, type SubjectBox } from './framing';
 
-// creature billboard: per-frame rect + anchor, stretched like the props so texels stay square on screen
-const CREATURE_VS = `
-layout(location=0) in vec2 aCorner;
-layout(location=1) in vec4 iA; // x y z scale
-layout(location=2) in vec4 iB; // frame w h, anchor x y (texels)
-layout(location=3) in vec4 iUV; // u0 v0 u1 v1
-layout(location=4) in vec4 iC; // flash dissolve dx(m, along right) bias
-layout(location=5) in vec4 iD; // tint rgb, dy (m)
-uniform mat4 uVP; uniform vec3 uRight; uniform vec3 uFwd; uniform float uStretch; uniform vec3 uFogCam; uniform float uLean;
-out vec2 vUV; flat out vec4 vRect; out float vFlash; out float vDis; out vec3 vTint; out vec3 vW;
-${LEAN_GLSL}
-void main(){
-  float tx = (aCorner.x + 0.5) * iB.x;
-  float ty = aCorner.y * iB.y;
-  // third person (uStretch <= 0): stretch by 1/cos of the elevation this creature is seen at
-  float st = uStretch; vec3 up = vec3(0.0, 1.0, 0.0);
-  if (st <= 0.0) { vec3 d = iA.xyz - uFogCam; st = clamp(length(d) / max(length(d.xz), 0.5), 1.0, 1.6); up = leanUp(d, uFwd, uLean); }
-  float lx = (tx - iB.z) / ${TEXELS_PER_METRE}.0 * iA.w + iC.z;
-  float ly = (ty - (iB.y - iB.w)) / ${TEXELS_PER_METRE}.0 * iA.w * st + iD.w;
-  vec3 w = iA.xyz + uRight * lx + vec3(0.0, ly, 0.0) - uFwd * iC.w;
-  // R3: seen steeper than the stretch can square, the card leans back (its dy offset stays vertical)
-  if (up.y < 1.0) w = iA.xyz + uRight * lx + up * (ly - iD.w) + vec3(0.0, iD.w, 0.0) - uFwd * iC.w;
-  vUV = vec2(mix(iUV.x, iUV.z, aCorner.x + 0.5), mix(iUV.w, iUV.y, aCorner.y)); vRect = iUV;
-  vFlash = iC.x; vDis = iC.y; vTint = iD.xyz; vW = w;
-  gl_Position = uVP * vec4(w, 1.0);
-}`;
-const CREATURE_FS = `
-in vec2 vUV; flat in vec4 vRect; in float vFlash; in float vDis; in vec3 vTint; in vec3 vW;
-uniform sampler2D uTex; uniform vec3 uLight; uniform vec4 uSil; out vec4 o;
-${FOG_GLSL}
-${SPRITE_SAMPLE_GLSL}
-void main(){
-  vec4 c = spriteTex(uTex, vUV, vRect);
-  if (c.a < 0.5) discard;
-  // x-ray silhouette of the active Pokémon where something stands in front of it (drawn with depth GREATER)
-  // the sprite's own dark outline stays dark, the body becomes a cyan/white checker: reads over any crowd or canopy
-  if (uSil.a > 0.0) {
-    if (dot(c.rgb, vec3(0.299, 0.587, 0.114)) < 0.2) { o = vec4(0.04, 0.1, 0.16, 1.0); return; }
-    vec2 q = mod(floor(gl_FragCoord.xy), 2.0);
-    o = vec4(q.x == q.y ? uSil.rgb : vec3(0.92, 1.0, 1.0), 1.0); return;
-  }
-  if (vDis > 0.0) { vec2 g = mod(floor(gl_FragCoord.xy), 4.0); float th = (g.x * 4.0 + g.y) / 16.0; if (th < vDis) discard; }
-  vec3 col = applyFog(min(c.rgb * vTint * uLight, vec3(1.0)), vW);
-  o = vec4(mix(col, vec3(1.0), vFlash), 1.0);
-}`;
-
-// screen-edge darkening (art direction: frames the play space like a lantern-lit expedition map), quantised with a
-// 4x4 ordered dither so it stays on the pixel grid; one full-screen triangle, no texture
-const VIG_VS = `
-out vec2 vP;
-void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); vP = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
-const VIG_FS = `
-in vec2 vP; uniform vec2 uAspect; uniform vec4 uVig; out vec4 o;
-void main(){
-  vec2 q = (vP - 0.5) * uAspect;
-  float r = length(q);
-  float a = uVig.a * smoothstep(0.55, 1.0, r);
-  ivec2 c = ivec2(mod(floor(gl_FragCoord.xy), 4.0));
-  int b[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-  float th = (float(b[c.y * 4 + c.x]) + 0.5) / 16.0;
-  float step4 = floor(a * 4.0 + th) / 4.0; // four flat levels, dithered between
-  if (step4 <= 0.0) discard;
-  o = vec4(uVig.rgb, step4);
-}`;
-
-// third-person sky: a vertical gradient from the fog colour at the horizon to a deeper zenith, quantised into six
-// dithered bands so it stays on the pixel grid. uHz = horizon height in NDC (y up); below it the fog colour fills.
-const SKY_FS = `
-in vec2 vP; uniform vec3 uHor; uniform vec3 uZen; uniform float uHz; out vec4 o;
-void main(){
-  float y = vP.y * 2.0 - 1.0;
-  float t = clamp((y - uHz) / max(0.15, 1.6 - uHz), 0.0, 1.0);
-  ivec2 c = ivec2(mod(floor(gl_FragCoord.xy), 4.0));
-  int b[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-  float th = (float(b[c.y * 4 + c.x]) + 0.5) / 16.0;
-  float q = floor(pow(t, 0.7) * 6.0 + th) / 6.0;
-  o = vec4(mix(uHor, uZen, q), 1.0);
-}`;
-
-/** sprite tint per coat (rules/reactions.ts AG index) and the ring colour under you when coated */
+/** sprite tint per coat (rules/reactions.ts AG index) */
 const COAT_TINT: [number, number, number][] = [[1, 1, 1], [1.3, 0.85, 0.6], [0.72, 0.9, 1.35], [0.8, 1.15, 1.3], [1.3, 1.25, 0.6]];
-const COAT_RING: [number, number, number][] = [[1, 1, 1], [1, 0.45, 0.15], [0.3, 0.6, 1], [0.6, 0.95, 1], [1, 0.9, 0.2]];
+/** the internal lines the third-person view is laid out at (the page canvas's size: the HUD's projection and pixel scale) */
+const LINES = 400;
 const ELC: Record<string, [number, number, number]> = Object.fromEntries(ELEMENTS.map((e) => [e, hexToRgb(ELEMENT_DEFS[e].color)]));
 const TAU = Math.PI * 2;
 
 interface SpriteSet {
-  art: CreatureArt; tex: WebGLTexture; batch: InstanceBatch; tw: number; th: number; walkRate: number; size: SpeciesSizing;
+  art: CreatureArt; batch: InstanceBatch; tw: number; th: number; walkRate: number; size: SpeciesSizing;
   /** drawn with the shared placeholder while the species' art loads (assets/loader.ts placeholderArt) */
   placeholder?: boolean;
   /** the sprite's measured outline at its drawn scale: what the third-person rig frames (render/framing.ts); absent when
@@ -176,15 +95,13 @@ class Particles {
 }
 
 export class Renderer {
-  gl: GL;
   sheets = new Map<string, SpriteSet>();
   /** the size rules every sheet's `size` and `outline` were computed with: the drawn run's rules.size (useSizeRules) */
   private sizeRules: SizeRules = defaultRules.size;
-  stage: TileStage | null = null;
-  private stages = new Map<string, TileStage>();
-  private creature: Program; private glow: Program; private decal: Program; private ribbon: Program;
-  private silBatch: InstanceBatch; private sky: Program; private vig: Program; private vigVao: WebGLVertexArrayObject;
-  private glows: InstanceBatch; private decals: InstanceBatch; private decalsTop: InstanceBatch; private ribbons: InstanceBatch;
+  private readonly glows = new InstanceBatch([4, 4], 2048);
+  private readonly decals = new InstanceBatch([4, 4, 4], 4096);
+  private readonly decalsTop = new InstanceBatch([4, 4, 4], 64);
+  private readonly ribbons = new InstanceBatch([4, 4, 4], 256);
   private parts = new Particles();
   private dying: Dying[] = [];
   private rib: Ribbon[] = [];
@@ -193,50 +110,41 @@ export class Renderer {
   private readonly drawAt: [number, number, number] = [0, 0, 0];
   private rings: Ring[] = [];
   nums: Num[] = [];
-  // camera: fixed DS-style three-quarter view; yaw stays at PI (looking north, -z)
+  // the camera as the rig left it this frame: a new run looks north (-z), then the player turns it
   yaw = Math.PI; pitch = 0.82; dist = 30;
-  trauma = 0;
   camX = 0; camY = 0; camZ = 0;
-  private leadX = 0; private leadZ = 0;
   eye = [0, 0, 0];
   V = mat4.create(); P = mat4.create(); VP = mat4.create();
   right = [1, 0, 0]; up = [0, 1, 0]; fwd = [0, 0, -1];
-  stretch = 1;
+  /** the cards' stretch is per card in the scene's shader (render/three/billboard.ts), so -1 here (the sinking faint's
+   *  offset reads it) */
+  private readonly stretch = -1;
   time = 0;
   width = 1; height = 1;
   quality = 1;
-  /** camera preset (pitch, fov, internal lines); see render/camera.ts */
-  cam: CameraPreset = cameraPreset(undefined);
-  /** third-person rig (used when the preset's mode is 'chase'): the old renderer's ChaseRig, or the 3D rig on CL's law
-   *  once the three.js scene draws the frame (useRig3D) */
-  rig: ChaseRig | Rig3D = new ChaseRig();
-  /** the 3D rig's world: the map's WorldModel (useRig3D) and its probe */
+  /** the game's camera (render/rig3d.ts, docs/CAMERA.md "The game's camera"): CL's law */
+  readonly rig = new Rig3D();
+  /** the rig's world: the map's WorldModel (useModel) and its probe */
   private modelOf: ((ctx: SimContext) => WorldModel) | null = null;
   private rigWorld: RigWorld | null = null;
-  /** the body policy the 3D rig draws enemies by (rules/visibility.ts, D26; the page sets it from ?vis= before
-   *  useRig3D) */
+  /** the body policy the view draws enemies by (rules/visibility.ts, D26; the page sets it from ?vis= before
+   *  useModel) */
   visibility: BodyPolicy = VISIBILITY.body;
-  /** the 3D view's visibility shares (render/gate.ts, task VR): with the 3D rig, `marks` hides an enemy's marks and
-   *  `body(i)` its body; under the `eye` policy (CL-Q7's anti-peek gate) enemies the player's eye does not see fade out */
+  /** the view's visibility shares (render/gate.ts, task VR): `marks` hides an enemy's marks and `body(i)` its body;
+   *  under the `eye` policy (CL-Q7's anti-peek gate) enemies the player's eye does not see fade out. Made by useModel */
   vis: Visibility | null = null;
-  /** the marks' gate (the tools read its shares and times); null without the 3D rig */
+  /** the marks' gate (the tools read its shares and times); null before useModel */
   get gate(): InfoGate | CameraGate | null { return this.vis?.marks ?? null; }
   /** FOV offset in degrees (player setting, -10..+12) */
   fovOffset = 0;
-  private lastStageKey: object | null = null;
-  /** true while the third-person rig drives the camera */
-  get chase() { return this.cam.mode === 'chase'; }
-  /** 0..1 multiplier on screen shake (reduced-motion setting) */
-  shakeScale = 1;
   pixelScale = 1; // CSS pixels per internal pixel (integer)
-  /** aimed combat: the ground point under the cursor, the stick aim or the third-person crosshair (main.ts sampleInput).
-   *  `on` also shows the crosshair. Only the tile view draws the point, as a ground reticle, until X1b (F176); the 3D view
-   *  draws none (AR) */
+  /** aimed combat: the crosshair's ground point (main.ts sampleInput). `on` also shows the crosshair. The view draws no
+   *  mark there (AR): the crosshair carries the shot's feedback */
   aim = { x: 0, z: 0, on: false };
   /** third person (R3, decision B): where the player's own Pokémon is while the view has left it (looking up), for the
-   *  HUD's edge cue (ui.selfCue); null while it is in frame, and in the fixed views */
+   *  HUD's edge cue (ui.selfCue); null while it is in frame */
   selfCue: OffFrameCue | null = null;
-  px: PixelLayer;
+  readonly px = new PixelLayer();
   private ambientAcc = 0;
   // animation controller state for the player
   // attack timeline: the pre-hit frames are fitted into the sim's wind-up so the HitFrame lands
@@ -244,25 +152,18 @@ export class Renderer {
   private pAnim: { state: AnimState; start: number; until: number; wind: number; hitT: number; postScale: number } = { state: 'idle', start: 0, until: 0, wind: 0, hitT: 0, postScale: 1 };
   private deadAt = -1;
   private lastHp = -1;
-  /** evaluation only (pokewatch.metrics): hide layers to measure figure-ground contrast and overlay coverage */
-  debugHide = { actors: false, player: false, overlays: false, vignette: false };
-  /** ?render=three (task I2a, docs/RENDER3D.md): false while the three.js scene draws the frame. The camera rig, the
-   *  projections and the HUD hooks still run here every frame; nothing is drawn on this canvas and no tile stage is
-   *  built. True (the default) leaves this renderer exactly as it was */
-  present = true;
-  /** ?render=three (task I2b): the chase camera becomes the game's 3D rig (render/rig3d.ts), reading the world
-   *  through the sim's seam and the map's model (`modelOf`); the old ChaseRig stays the tile renderer's */
-  useRig3D(modelOf: (ctx: SimContext) => WorldModel) {
-    const old = this.rig, r = new Rig3D();
-    r.yaw = old.yaw; r.userPitch = old.userPitch;
-    this.rig = r; this.modelOf = modelOf; this.rigWorld = null; this.vis = new Visibility(this.visibility);
+  /** captures and diagnostics: hide layers (the creatures, the player's own Pokémon, the ground overlays) */
+  debugHide = { actors: false, player: false, overlays: false };
+  /** the rig reads the world through the sim's seam and the map's model (`modelOf`: the scene's map, render/threeload.ts);
+   *  the visibility shares start here, under `visibility` */
+  useModel(modelOf: (ctx: SimContext) => WorldModel) {
+    this.modelOf = modelOf; this.rigWorld = null; this.vis = new Visibility(this.visibility);
   }
-  /** the instance lists this frame's render() filled for the three.js scene (render/threehost.ts ThreeFrame); null until
-   *  the scene is on (present false) */
+  /** the instance lists this frame's render() filled for the three.js scene (render/threehost.ts ThreeFrame); made on
+   *  first use (threeFrame) */
   frame3: ThreeFrame | null = null;
   private fxVersion = 0;
-  /** the lens this frame's render() set, for the three.js scene (render/threehost.ts ThreeCamera) */
-  /** ?render=three (task I2c): this frame's signals (render/signalfill.ts) and the page's transient signal marks
+  /** this frame's signals (render/signalfill.ts) and the page's transient signal marks
    *  (telegraph and line events) */
   readonly sig = new SignalList();
   private sigT: SignalTransient[] = [];
@@ -301,53 +202,23 @@ export class Renderer {
   telegraphPattern: Pattern | undefined;
   /** the damage numbers the overlay draws: in the 3D view a number on an enemy the eye no longer sees is left out */
   numsShown(): readonly Num[] {
-    const G = this.gate;
-    return this.present || !G ? this.nums : this.nums.filter(markShown);
+    return !this.gate ? this.nums : this.nums.filter(markShown);
   }
   readonly cam3: ThreeCamera = { eye: [0, 0, 0], yaw: Math.PI, pitch: 0, fov: 1, near: 0.3, far: 240, spriteStep: 0, leanFrom: 0, feet: [0, 0, 0], subject: [0, 0.7, 0] };
 
-  constructor(readonly canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
-    if (!gl) throw new Error('WebGL2 is required');
-    this.gl = gl;
-    this.creature = new Program(gl, CREATURE_VS, CREATURE_FS);
-    this.glow = new Program(gl, GLOW_VS, GLOW_FS);
-    this.decal = new Program(gl, DECAL_VS, DECAL_FS);
-    this.ribbon = new Program(gl, RIBBON_VS, RIBBON_FS);
-    this.glows = new InstanceBatch(gl, QUAD_CENTER, 2, [4, 4], 2048);
-    this.decals = new InstanceBatch(gl, QUAD_CENTER, 2, [4, 4, 4], 4096);
-    this.decalsTop = new InstanceBatch(gl, QUAD_CENTER, 2, [4, 4, 4], 64);
-    const rq = new Float32Array([0, -1, 1, -1, 1, 1, 0, -1, 1, 1, 0, 1]);
-    this.ribbons = new InstanceBatch(gl, rq, 2, [4, 4, 4], 256);
-    this.silBatch = new InstanceBatch(gl, QUAD_FEET, 2, [4, 4, 4, 4, 4], 2);
-    this.vig = new Program(gl, VIG_VS, VIG_FS);
-    this.sky = new Program(gl, VIG_VS, SKY_FS);
-    this.vigVao = gl.createVertexArray()!;
-    this.px = new PixelLayer(gl);
-  }
+  /** `canvas`: the page's canvas, under the scene's (render/threeload.ts): it takes the input, and its size sets the
+   *  projection and the pixel scale the HUD reads (resize). Nothing is drawn on it */
+  constructor(readonly canvas: HTMLCanvasElement) {}
 
-  /** Upload a creature's atlas (baked or imported) and give it an instance batch. The art loader calls it as each
+  /** Upload a creature's atlas
+ (baked or imported) and give it an instance batch. The art loader calls it as each
    *  species' art arrives (assets/loader.ts). */
   addArt(id: string, art: CreatureArt) {
-    const old = this.sheets.get(id);
-    if (old && !old.placeholder) this.gl.deleteTexture(old.tex);
-    this.putSheet(id, art, this.upload(art), old?.batch);
+    this.putSheet(id, art, this.sheets.get(id)?.batch);
   }
 
-  private upload(art: CreatureArt): WebGLTexture {
-    const gl = this.gl;
-    const tex = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art.atlas);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    return tex;
-  }
-
-  /** the shared placeholder art and texture (made on first need) */
-  private ph: { art: CreatureArt; tex: WebGLTexture } | null = null;
+  /** the shared placeholder art (made on first need) */
+  private ph: CreatureArt | null = null;
   /** A species drawn before its art arrived: one nothing could know in advance (a dev parameter; a match's species are
    *  loaded before it starts). Its art is fetched now and it draws as a size-class placeholder until it arrives;
    *  undefined when the game has no art for it at all. */
@@ -355,19 +226,18 @@ export class Renderer {
     const s = this.sheets.get(id);
     if (s || !artLoader.has(id) || artLoader.failed.has(id)) return s;
     artLoader.request(id);
-    if (!this.ph) { const art = placeholderArt(); this.ph = { art, tex: this.upload(art) }; }
-    this.putSheet(id, this.ph.art, this.ph.tex, undefined, true);
+    this.ph ??= placeholderArt();
+    this.putSheet(id, this.ph, undefined, true);
     return this.sheets.get(id);
   }
 
-  private putSheet(id: string, art: CreatureArt, tex: WebGLTexture, batch: InstanceBatch | undefined, placeholder = false) {
-    const gl = this.gl;
+  private putSheet(id: string, art: CreatureArt, batch: InstanceBatch | undefined, placeholder = false) {
     const sp = SPECIES_BY_ID[id];
-    batch ??= new InstanceBatch(gl, QUAD_FEET, 2, [4, 4, 4, 4, 4], sp?.boss || sp?.playable ? 4 : 128);
+    batch ??= new InstanceBatch([4, 4, 4, 4, 4], sp?.boss || sp?.playable ? 4 : 128);
     // walk cadence: 1.6 frames per metre travelled, whatever the source's frame count
     const walk = art.clips.walk;
     const walkRate = (clipLength(walk) / Math.max(1, walk.durations.length)) * 1.6;
-    this.sheets.set(id, { art, tex, batch, tw: art.atlas.width, th: art.atlas.height, walkRate, placeholder, ...this.sizedArt(id, art) });
+    this.sheets.set(id, { art, batch, tw: art.atlas.width, th: art.atlas.height, walkRate, placeholder, ...this.sizedArt(id, art) });
   }
 
   /** visible size (rules/sizing.ts) under the current size rules: one multiplier per species, from its size class's
@@ -404,25 +274,19 @@ export class Renderer {
 
   setStage(ctx: SimContext) {
     this.useSizeRules(ctx.rules.size);
-    this.stage = this.present ? this.stageFor(ctx) : null;
     this.px.parts = [];
     this.parts.n = 0; this.dying = []; this.rib = []; this.rings = []; this.nums = [];
     this.gate?.reset();
     this.sigT.length = 0;
     this.camX = ctx.player.x; this.camY = ctx.player.y; this.camZ = ctx.player.z;
-    this.leadX = this.leadZ = 0;
-    this.rig.snapTo(ctx.player.x, ctx.player.y, ctx.player.z, this.chase ? this.rig.yaw : Math.PI);
+    this.rig.snapTo(ctx.player.x, ctx.player.y, ctx.player.z, this.rig.yaw);
   }
 
   /** The trainer was put somewhere else in the same stage (the next Pokémon after a hazard knockout): the camera cuts there. */
   snapCamera(ctx: SimContext) {
     this.camX = ctx.player.x; this.camY = ctx.player.y; this.camZ = ctx.player.z;
-    this.leadX = this.leadZ = 0;
-    this.rig.snapTo(ctx.player.x, ctx.player.y, ctx.player.z, this.chase ? this.rig.yaw : this.yaw);
+    this.rig.snapTo(ctx.player.x, ctx.player.y, ctx.player.z, this.rig.yaw);
   }
-
-  /** Pre-build a biome's stage (painting the ground takes a moment) so stage changes don't hitch. */
-  prepareStage(ctx: SimContext) { if (this.present) this.stageFor(ctx); }
 
   /** a loaded creature sheet's draw facts (visible-size scale, walk cadence, outline) for the three.js scene */
   sheetInfo(id: string): ThreeSheet | undefined {
@@ -430,23 +294,10 @@ export class Renderer {
     return s && !s.placeholder ? { scale: s.size.scale, walkRate: s.walkRate, outline: s.outline } : undefined;
   }
 
-  /** Stages are keyed by map id (the biome id for authored arenas, biome@seed for generated regions). At most three
-   *  generated stages are kept; older ones release their GPU resources. */
-  private stageFor(ctx: SimContext): TileStage {
-    const id = ctx.world.map.id;
-    let st = this.stages.get(id);
-    if (st) { this.stages.delete(id); this.stages.set(id, st); return st; }
-    st = new TileStage(this.gl, ctx.world.map, artKey(ctx));
-    this.stages.set(id, st);
-    const generated = [...this.stages.keys()].filter((k) => k.includes('@'));
-    while (generated.length > 3) { const old = generated.shift()!; const o = this.stages.get(old)!; if (o !== this.stage) { o.dispose(); this.stages.delete(old); } }
-    return st;
-  }
-
-  /** DS-style pixel rendering: low internal resolution, integer upscale, nearest filtering. */
+  /** the page canvas's size: `LINES` internal lines at an integer upscale (the HUD's projection and pixel scale) */
   resize(w: number, h: number, dpr: number) {
     void dpr;
-    const target = this.cam.lines / Math.max(0.6, this.quality); // internal lines; more lines = a wider view at the same pixel size
+    const target = LINES / Math.max(0.6, this.quality); // internal lines; more lines = a wider view at the same pixel size
     const scale = Math.max(1, Math.round(h / target));
     const iw = Math.max(1, Math.floor(w / scale)), ih = Math.max(1, Math.floor(h / scale));
     this.canvas.width = iw; this.canvas.height = ih;
@@ -456,31 +307,11 @@ export class Renderer {
     this.width = iw * scale; this.height = ih * scale;
   }
 
-  /** hostiles within RING.range that are outside the frame, summed per sector around the screen (ahead first, clockwise);
-   *  fixed views see the whole arena, so their ring stays empty */
-  readonly ring = new Float32Array(RING.sectors);
-  threatRing(ctx: SimContext): Float32Array {
-    const ring = this.ring, E = ctx.enemies, P = ctx.player;
-    ring.fill(0);
-    if (!this.chase) return ring;
-    const r2 = RING.range * RING.range, W = this.width, H = this.height;
-    for (let i = 0; i < E.hi; i++) {
-      if (!E.alive[i] || E.spawnT[i] < 0.25) continue;
-      const dx = E.x[i] - P.x, dz = E.z[i] - P.z;
-      if (dx * dx + dz * dz >= r2) continue;
-      const p = this.project(E.x[i], E.y[i] + 0.5, E.z[i]);
-      if (p && p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H) continue; // in frame: it is already seen
-      const [ang, d] = bearingOf(this.rig.yaw, P.x, P.z, E.x[i], E.z[i]);
-      ringAdd(ring, ang, d, 1);
-    }
-    return ring;
-  }
-
   /** project() for markers that must always point somewhere: a point behind the lens is placed far off-screen in its
    *  bearing, so the HUD's edge arrow shows it (straight behind = the bottom edge) */
   projectEdge(x: number, y: number, z: number): [number, number] | null {
     const p = this.project(x, y, z);
-    if (p || !this.chase) return p;
+    if (p) return p;
     const [ang] = bearingOf(this.rig.yaw, this.rig.px, this.rig.pz, x, z);
     return [this.width / 2 + Math.sin(ang) * 1e4, this.height / 2 - Math.cos(ang) * 1e4];
   }
@@ -490,26 +321,22 @@ export class Renderer {
 
   /** turn the third-person camera: dyaw > 0 turns right, dpitch > 0 looks further down (radians) */
   look(dyaw: number, dpitch: number) {
-    // the rig owns look input (render/camera.ts ChaseRig.look); the fixed views ignore it
-    if (!this.chase) return;
+    // the rig owns look input (render/rig3d.ts Rig3D.look)
     this.rig.look(dyaw, dpitch);
     this.yaw = this.rig.yaw;
   }
 
-  /** the third-person view as it stands now (after this frame's look input), or null for the fixed views; the host
-   *  takes one per frame and aims every tick of the frame with it (render/hostframe.ts) */
-  viewSample(): ViewSample | null { return this.chase ? this.rig.sample(this.width, this.height) : null; }
+  /** the third-person view as it stands now (after this frame's look input); the host takes one per frame and aims every
+   *  tick of the frame with it (render/hostframe.ts) */
+  viewSample(): ViewSample { return this.rig.sample(this.width, this.height); }
 
   /** a new run: look north and put the rig on the Pokémon */
   resetView(ctx: SimContext) { this.yaw = Math.PI; this.rig.resetLook(); this.rig.snapTo(ctx.player.x, ctx.player.y, ctx.player.z, Math.PI); }
 
-  /** the third-person aim point (ground, in the camera's yaw plane) for a view sample, or null for the fixed views */
-  chaseAim(ctx: SimContext, view: ViewSample | null): [number, number] | null {
-    if (!this.chase || !view) return null;
+  /** the third-person aim point (ground, in the camera's yaw plane) for a view sample */
+  chaseAim(ctx: SimContext, view: ViewSample): [number, number] {
     return chaseAim(view, ctx.player.x, ctx.player.z, view.aspect, (x, z) => ctx.world.height(x, z));
   }
-
-  addShake(a: number) { this.trauma = Math.min(1, this.trauma + a * this.shakeScale); }
 
   // ------------------------------------------------------------------ events -> fx
   handleEvents(ctx: SimContext, events: SimEvent[]) {
@@ -517,25 +344,24 @@ export class Renderer {
     for (const e of events) {
       switch (e.t) {
         case 'hit': {
-          // the 3D view: a hit on an enemy the player's eye does not see shows nothing (I2c, owner 2026-12-02 answer 1)
-          if (!this.present && !hitFeedbackShown(this.gate?.vis ?? null, e.enemy)) break;
+          // a hit on an enemy the player's eye does not see shows nothing (I2c, owner 2026-12-02 answer 1)
+          if (!hitFeedbackShown(this.gate?.vis ?? null, e.enemy)) break;
           const fx = ELEMENT_FX[e.element] ?? ELEMENT_FX.plain;
           const big = e.crit || e.eff > 1;
           this.px.spawn(big ? 'impactBig' : 'impact', e.x, e.y - 0.3, e.z, 0, 0, 0, big ? 0.16 : 0.1, big ? 2 : 1, 0, 0);
           const n = e.crit ? 4 : 2;
           for (let k = 0; k < n; k++) this.px.spawn(fx[1 + (k % 2)], e.x, e.y - 0.3, e.z, rnd(-4, 4), rnd(2, 5), rnd(-4, 4), rnd(0.25, 0.45), 1, 14, rnd(-8, 8));
           if (this.nums.length < 50 && (e.crit || this.nums.length < 24 || Math.random() < 0.2)) {
-            const color = e.crit ? '#ffe14a' : e.eff > 1 ? '#ff8f5a' : e.eff < 1 ? '#b8c0cc' : '#ffffff';
-            // the 3D view: the registry's variants carry a non-colour trait (rules/signals.ts damage), and the number
-            // remembers its enemy so it hides with it
-            if (!this.present) { const d = damageText(e.amount, e.crit, e.eff); this.nums.push({ x: e.x + rnd(-0.3, 0.3), y: e.y + 0.2, z: e.z, text: d.text, color: FEEDBACK_TONES.damage[d.variant], life: 0.75, size: d.scale, slot: e.enemy, share: this.gate?.vis[e.enemy] ?? 1 }); }
-            else this.nums.push({ x: e.x + rnd(-0.3, 0.3), y: e.y + 0.2, z: e.z, text: String(Math.max(1, Math.round(e.amount))), color, life: 0.75, size: e.crit ? 1.3 : 1 });
+            // the registry's variants carry a non-colour trait (rules/signals.ts damage), and the number remembers its
+            // enemy so it hides with it
+            const d = damageText(e.amount, e.crit, e.eff);
+            this.nums.push({ x: e.x + rnd(-0.3, 0.3), y: e.y + 0.2, z: e.z, text: d.text, color: FEEDBACK_TONES.damage[d.variant], life: 0.75, size: d.scale, slot: e.enemy, share: this.gate?.vis[e.enemy] ?? 1 });
           }
           break;
         }
         case 'kill': {
-          // the 3D view: an enemy fainting where the eye does not see it shows nothing (I2c)
-          if (!this.present && faintShare(ctx.enemies, this.gate?.vis ?? null, e.x, e.z) < 0.5) break;
+          // an enemy fainting where the eye does not see it shows nothing (I2c)
+          if (faintShare(ctx.enemies, this.gate?.vis ?? null, e.x, e.z) < 0.5) break;
           const sp = SPECIES[e.species];
           const set = this.sheets.get(sp.id);
           if (set && this.dying.length < 120) this.dying.push({ sp: sp.id, x: e.x, y: e.y, z: e.z, dir: 0, frame: 0, t: 0, scale: sp.scale ?? 1 });
@@ -592,12 +418,12 @@ export class Renderer {
           break;
         }
         case 'ring':
-          // the 3D view: an element ring on enemies the eye does not see (a healer's pulse, an overload) shows nothing (I2c)
-          if (!this.present && !reactionShown(ctx, this.gate?.vis ?? null, e.x, e.z, e.r)) break;
+          // an element ring on enemies the eye does not see (a healer's pulse, an overload) shows nothing (I2c)
+          if (!reactionShown(ctx, this.gate?.vis ?? null, e.x, e.z, e.r)) break;
           this.rings.push({ x: e.x, z: e.z, r: e.r, c: ELC[e.element], life: e.life, max: e.life, kind: 1, grow: true }); break;
         case 'react': {
-          // the 3D view: a reaction on enemies the eye does not see shows nothing (I2c)
-          if (!this.present && !reactionShown(ctx, this.gate?.vis ?? null, e.x, e.z, e.r)) break;
+          // a reaction on enemies the eye does not see shows nothing (I2c)
+          if (!reactionShown(ctx, this.gate?.vis ?? null, e.x, e.z, e.r)) break;
           const RC: Record<string, [number, number, number]> = { steam: [0.95, 0.97, 1], freeze: [0.6, 0.95, 1], shatter: [0.8, 1, 1], conduct: [1, 0.92, 0.25], overload: [1, 0.55, 0.2], cancel: [0.8, 0.8, 0.85] };
           const c = RC[e.kind] ?? [1, 1, 1];
           this.rings.push({ x: e.x, z: e.z, r: Math.max(1, e.r), c, life: e.deep ? 0.5 : 0.3, max: e.deep ? 0.5 : 0.3, kind: 1, grow: true });
@@ -610,17 +436,13 @@ export class Renderer {
         }
         case 'block': this.rings.push({ x: e.x, z: e.z, r: 0.9, c: [0.85, 0.92, 1], life: 0.2, max: 0.2, kind: 1, grow: true }); break;
         case 'telegraph':
-          if (!this.present) { this.sigT.push({ kind: e.hostile ? 'telegraph' : 'own-telegraph', variant: e.hostile ? 'area' : undefined, x: e.x, z: e.z, r: e.r, life: e.life, max: e.life }); break; }
-          this.rings.push({ x: e.x, z: e.z, r: e.r, c: e.hostile ? [1, 0.2, 0.2] : [1, 0.85, 0.3], life: e.life, max: e.life, kind: 2, grow: false }); break;
+          // an area attack's warning as a signal (I2c)
+          this.sigT.push({ kind: e.hostile ? 'telegraph' : 'own-telegraph', variant: e.hostile ? 'area' : undefined, x: e.x, z: e.z, r: e.r, life: e.life, max: e.life });
+          break;
         case 'line': {
-          if (!this.present) {
-            // a line attack's warning as a signal strip (I2c): centred on the line, its half-length along it
-            const dx = e.x2 - e.x1, dz = e.z2 - e.z1, L = Math.hypot(dx, dz) || 1;
-            this.sigT.push({ kind: 'telegraph', variant: 'line', x: (e.x1 + e.x2) / 2, z: (e.z1 + e.z2) / 2, r: e.width, len: L / 2, rot: Math.atan2(dz, dx), life: e.life, max: e.life });
-            break;
-          }
-          const y0 = this.ground(ctx, e.x1, e.z1) + 0.15, y1 = this.ground(ctx, e.x2, e.z2) + 0.15;
-          this.rib.push({ ax: e.x1, ay: y0, az: e.z1, bx: e.x2, by: y1, bz: e.z2, w: e.width, c: [1, 0.15, 0.15], life: e.life, max: e.life * 3 });
+          // a line attack's warning as a signal strip (I2c): centred on the line, its half-length along it
+          const dx = e.x2 - e.x1, dz = e.z2 - e.z1, L = Math.hypot(dx, dz) || 1;
+          this.sigT.push({ kind: 'telegraph', variant: 'line', x: (e.x1 + e.x2) / 2, z: (e.z1 + e.z2) / 2, r: e.width, len: L / 2, rot: Math.atan2(dz, dx), life: e.life, max: e.life });
           break;
         }
         case 'smite': {
@@ -639,11 +461,6 @@ export class Renderer {
         case 'heal':
           if (e.amount >= 2) this.nums.push({ x: P.x, y: P.y + 2.2, z: P.z, text: '+' + Math.round(e.amount), color: '#7dff8a', life: 0.8, size: 1 });
           break;
-        case 'shake': {
-          const d = Math.hypot(e.x - P.x, e.z - P.z);
-          this.addShake(e.amount * Math.max(0.2, 1 - d / 40));
-          break;
-        }
         case 'dash':
           for (let k = 0; k < 8; k++) this.px.spawn('dust', P.x, P.y + 0.2, P.z, rnd(-2, 2), rnd(0, 2), rnd(-2, 2), 0.35, 1);
           break;
@@ -659,7 +476,6 @@ export class Renderer {
           break;
         case 'deflect': case 'parry':
           this.rings.push({ x: e.x, z: e.z, r: 1.6, c: [1, 1, 1], life: 0.25, max: 0.25, kind: 1, grow: true });
-          this.addShake(0.12);
           break;
         case 'push':
           // a push that moved it: a white burst; too heavy: a grey "clunk" ring and a word
@@ -692,8 +508,8 @@ export class Renderer {
           if (this.nums.length < 60) this.nums.push({ x: P.x, y: P.y + 2.2, z: P.z, text: (MOVE_NAMES[e.key] ?? e.key) + '!', color: '#9fe7ff', life: 0.9, size: 1 });
           break;
         case 'ability':
-          if (!this.present && !hitFeedbackShown(this.gate?.vis ?? null, e.enemy)) break;
-          if (this.nums.length < 60) this.nums.push({ x: e.x, y: this.ground(ctx, e.x, e.z) + 2.4, z: e.z, text: e.name + '!', color: '#fff3a0', life: 1.1, size: 0.9, ...(this.present ? {} : { slot: e.enemy, share: this.gate?.vis[e.enemy] ?? 1 }) });
+          if (!hitFeedbackShown(this.gate?.vis ?? null, e.enemy)) break;
+          if (this.nums.length < 60) this.nums.push({ x: e.x, y: this.ground(ctx, e.x, e.z) + 2.4, z: e.z, text: e.name + '!', color: '#fff3a0', life: 1.1, size: 0.9, slot: e.enemy, share: this.gate?.vis[e.enemy] ?? 1 });
           break;
       }
     }
@@ -738,71 +554,35 @@ export class Renderer {
 
   // ------------------------------------------------------------------ frame
   render(ctx: SimContext, alpha: number, dt: number, simDt: number) {
-    const gl = this.gl;
     this.time += dt;
     this.shotDraw.frame(ctx);
     this.useSizeRules(ctx.rules.size);
     const P = ctx.player;
-    const C = ctx.rules.camera;
     const px = P.px + (P.x - P.px) * alpha, py = P.py + (P.y - P.py) * alpha, pz = P.pz + (P.z - P.pz) * alpha;
     // over open air (a chasm: sim/hazards.ts) the camera stays at the height of the last safe ground and watches the fall,
     // instead of diving into the chasm after the Pokémon
     const overVoid = ctx.world.hazards && ctx.world.support(px, pz, py) === -Infinity;
     const cy = overVoid ? Math.max(py, P.safeY) : py;
-    // camera: follow with a small lead in the movement direction, settle on the ground height
-    const sp = Math.hypot(P.vx, P.vz);
-    const lk = 1 - Math.exp(-3 * dt);
-    this.leadX += ((sp > 0.5 ? (P.vx / sp) * C.lead : 0) - this.leadX) * lk;
-    this.leadZ += ((sp > 0.5 ? (P.vz / sp) * C.lead : 0) - this.leadZ) * lk;
-    const follow = 1 - Math.exp(-10 * dt);
-    this.camX += (px + this.leadX - this.camX) * follow; this.camZ += (pz + this.leadZ - this.camZ) * follow;
-    this.camY += ((overVoid ? P.safeY : ctx.world.height(px, pz, py)) - this.camY) * (1 - Math.exp(-5 * dt));
-    this.trauma = Math.max(0, this.trauma - dt * C.shakeDecay);
-    const sh = this.trauma * this.trauma;
-    let fov: number, tx: number, ty: number, tz: number, fx: number, fz: number, near = 1, far: number;
-    const chase = this.chase;
-    if (!chase) {
-      this.pitch = this.cam.pitch;
-      fov = (this.cam.fov * Math.PI) / 180;
-      // distance that puts exactly pxPerMetre internal pixels on one metre at the focus
-      this.dist = this.canvas.height / (2 * Math.tan(fov / 2) * C.pxPerMetre);
-      // snap the look-at point to the texel grid so the world never shimmers
-      const snap = 1 / C.pxPerMetre;
-      tx = Math.round((this.camX + rnd(-1, 1) * sh * 0.35) / snap) * snap;
-      tz = Math.round((this.camZ + (this.cam.frameZ ?? 0) + rnd(-1, 1) * sh * 0.35) / snap) * snap;
-      ty = Math.round((this.camY + C.height) / snap) * snap;
-      fx = Math.sin(this.yaw); fz = Math.cos(this.yaw);
-      const cp = Math.cos(this.pitch), spt = Math.sin(this.pitch);
-      this.eye = [tx - fx * cp * this.dist, ty + spt * this.dist, tz - fz * cp * this.dist];
-      far = this.dist * 3;
-      this.stretch = 1 / Math.max(0.35, Math.cos(this.pitch));
-    } else {
-      // third person: the rig orbits the Pokémon (mouse / right stick), nothing is snapped to a texel grid
-      // (the rig frames the Pokémon from its size class, render/chaseinput.ts chaseSubject. No screen shake in third
-      // person: the lens is the crosshair ray's origin, so shaking it moved the player's aim; the fixed views keep theirs)
-      const rig = this.rig;
-      // (the rig frames the sprite as it is drawn: its measured outline, render/framing.ts)
-      const outline = this.sheets.get(P.species.id)?.outline;
-      if (rig instanceof Rig3D) {
-        // the 3D rig: the law from the anatomy table, the sprite's outline and the framing source (a Pokémon's own
-        // row, when it has one), the world through the sim's seam (render/rig3d.ts)
-        const an = anatomyOf(P.species, ctx.rules), model = this.modelOf?.(ctx);
-        this.rigWorld = model ? rigWorldFor(ctx, model, this.rigWorld) : null;
-        rig.update({ dt, x: px, y: cy, z: pz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: outline ?? classOutline(chaseSubject(ctx).visual), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe: this.rigWorld }, { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
-      } else rig.update(chaseFrameFor(ctx, { dt, x: px, y: cy, z: pz, lookPitch: 0, outline }), { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
-      // the drawn sprite's height (idle frame x the species' visible-size scale), for the off-frame cue's points
-      const pSet = this.sheets.get(P.species.id), f0 = pSet?.art.clips.idle?.frames[0]?.[0];
-      this.yaw = rig.yaw; this.pitch = rig.viewPitch; this.dist = rig.boomUsed;
-      fov = rig.fov; [tx, ty, tz] = rig.target;
-      [fx, fz] = rig.forward();
-      this.eye = [rig.eye[0], rig.eye[1], rig.eye[2]];
-      this.camX = rig.px; this.camY = rig.py; this.camZ = rig.pz;
-      near = rig instanceof Rig3D ? rig.near : 0.3; far = 240;
-      this.stretch = -1; // per-object (see the billboard shaders)
-      this.subjectH = f0 ? (f0.h / TEXELS_PER_METRE) * (pSet ? pSet.size.scale : 1) : 1.1;
-    }
-    // R2: the basis from the yaw, not lookAt's world up (degenerate at a vertical view). Both views look from the eye along
-    // (yaw, pitch) at the target, so this is the same matrix inside today's envelope and stays orthonormal past it
+    // third person: the rig orbits the Pokémon (mouse / right stick), on CL's law: the law from the anatomy table, the
+    // sprite's measured outline as drawn (render/framing.ts; the size class's fallback without art) and the framing source
+    // (a Pokémon's own row, when it has one), the world through the sim's seam (render/rig3d.ts). No screen shake: the
+    // lens is the crosshair ray's origin
+    const rig = this.rig;
+    const outline = this.sheets.get(P.species.id)?.outline;
+    const an = anatomyOf(P.species, ctx.rules), model = this.modelOf?.(ctx);
+    this.rigWorld = model ? rigWorldFor(ctx, model, this.rigWorld) : null;
+    rig.update({ dt, x: px, y: cy, z: pz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: outline ?? classOutline(chaseSubject(ctx).visual), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe: this.rigWorld }, { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
+    // the drawn sprite's height (idle frame x the species' visible-size scale), for the off-frame cue's points
+    const pSet = this.sheets.get(P.species.id), f0 = pSet?.art.clips.idle?.frames[0]?.[0];
+    this.yaw = rig.yaw; this.pitch = rig.viewPitch; this.dist = rig.boomUsed;
+    const fov = rig.fov;
+    const [fx, fz] = rig.forward();
+    this.eye = [rig.eye[0], rig.eye[1], rig.eye[2]];
+    this.camX = rig.px; this.camY = rig.py; this.camZ = rig.pz;
+    const near = rig.near, far = 240;
+    this.subjectH = f0 ? (f0.h / TEXELS_PER_METRE) * (pSet ? pSet.size.scale : 1) : 1.1;
+    // R2: the basis from the yaw, not lookAt's world up (degenerate at a vertical view): the view looks from the eye along
+    // (yaw, pitch), and stays orthonormal past the old envelope
     mat4.viewYawPitch(this.V, this.eye, this.yaw, this.pitch);
     mat4.perspective(this.P, fov, this.width / this.height, near, far);
     mat4.mul(this.VP, this.P, this.V);
@@ -810,128 +590,14 @@ export class Renderer {
     this.up = [this.V[1], this.V[5], this.V[9]];
     this.fwd = [fx, 0, fz];
     // the off-frame cue looks at the Pokémon as drawn: feet, middle and head of its sprite
-    this.selfCue = chase ? offFrameCue(this.rig.sample(this.width, this.height), [[px, py, pz], [px, py + this.subjectH / 2, pz], [px, py + this.subjectH, pz]]) : null;
+    this.selfCue = offFrameCue(this.rig.sample(this.width, this.height), [[px, py, pz], [px, py + this.subjectH / 2, pz], [px, py + this.subjectH, pz]]);
     const c3 = this.cam3;
     c3.eye[0] = this.eye[0]; c3.eye[1] = this.eye[1]; c3.eye[2] = this.eye[2];
     c3.yaw = this.yaw; c3.pitch = this.pitch; c3.fov = fov; c3.near = near; c3.far = far;
-    c3.spriteStep = chase ? this.rig.spriteStep : 0; c3.leanFrom = this.lean().from;
+    c3.spriteStep = this.rig.spriteStep; c3.leanFrom = this.leanFrom();
     c3.feet[0] = px; c3.feet[1] = py; c3.feet[2] = pz;
-    if (this.rig instanceof Rig3D && chase) { const o = this.rig.origin; c3.subject[0] = o[0]; c3.subject[1] = o[1]; c3.subject[2] = o[2]; }
-    else { c3.subject[0] = px; c3.subject[1] = py + 0.7; c3.subject[2] = pz; }
-    if (!this.present) { this.fill3(ctx, alpha, dt, simDt, px, py, pz, fx, fz); this.ageNums(dt); return; }
-
-    const S = this.stage;
-    const clear = S ? S.art.clear : [120, 220, 172];
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clearColor(clear[0] / 255, clear[1] / 255, clear[2] / 255, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.disable(gl.BLEND);
-    gl.disable(gl.CULL_FACE);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthMask(true);
-
-    let fog: Fog = NO_FOG;
-    // view radius for culling: the visible ground is about 30 x 22 m; keep a margin for tall props
-    let view: StageView = { x: tx, z: tz - 2, r: Math.max(26, (this.canvas.width / C.pxPerMetre) * 0.75) };
-    if (chase) {
-      const sk = skyFor(artKey(ctx));
-      // horizon height in NDC (y up): the horizon sits above the screen centre by tan(view pitch) / tan(fov / 2)
-      const hz = Math.tan(this.pitch) / Math.tan(fov / 2);
-      gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
-      const kp = this.sky.use();
-      kp.v3('uHor', sk.hor).v3('uZen', sk.zen).f('uHz', Math.max(-1, Math.min(1.5, hz)));
-      gl.bindVertexArray(this.vigVao);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindVertexArray(null);
-      gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
-      const bx = this.eye[0] - px, bz = this.eye[2] - pz, bl = Math.hypot(bx, bz) || 1;
-      // props dissolve around the lens out to where the Pokémon stands (they never stop the lens: render/chaseinput.ts),
-      // so one between the two is seen through, whatever the back distance
-      fog = { col: sk.hor, near: sk.fogNear, far: sk.fogFar, k: sk.fog, behind: [bx / bl, 0, bz / bl], lens: Math.max(4, bl + 0.5) };
-      // cull around the lens, not a point ahead of it: the old disc (74 m around a point 20 m ahead) swung with the yaw
-      // and dropped props that were still on screen and only ~30 % fogged, so turning on the spot popped hundreds of
-      // trees in and out on the horizon. Past chaseViewR the fog is complete, so distance never culls anything visible.
-      // R3: looking steeply down from a high lens, the bottom of the frame reaches back past the lens; the plane behind it
-      // moves back as far as the frame does (render/view.ts chaseBehind), so nothing on screen is skipped
-      view = { x: this.eye[0], z: this.eye[2], r: chaseViewR(sk.fogFar), fx, fz, behind: chaseBehind(this.eye[1] - py, this.pitch, fov) };
-    }
-    this.fog = fog;
-    if (S) {
-      S.setMips(chase);
-      // creatures moving through tall grass make it rustle
-      if (P.moving) S.touch(px, pz);
-      S.cells = ctx.world.cells;
-      S.propState = ctx.world.propField?.state ?? null; S.propMat = ctx.world.propField?.mat ?? null;
-      const E = ctx.enemies;
-      for (let i = 0; i < E.hi; i += 3) if (E.alive[i] && E.hover[i] === 0) S.touch(E.x[i], E.z[i]);
-      S.draw(this.VP, this.right, this.stretch, this.eye, [px, py, pz], this.time, dt, view, fog, this.lean());
-    }
-
-    // Rain (a director weather event or a move): streaks falling around the view
-    if (ctx.weather.element === 'tide' && this.quality > 0) {
-      for (let k = 0; k < Math.min(12, Math.ceil(dt * 260)); k++) {
-        const x = this.camX + rnd(-15, 15), z = this.camZ + rnd(-11, 13);
-        this.px.spawn('drop', x, ctx.world.height(x, z) + rnd(5, 9), z, 0.6, -14, 0.3, 0.55, 1, 0);
-      }
-    }
-
-    // creatures
-    this.drawSprites(ctx, alpha, px, py, pz, dt, view);
-
-    // decals (shadows, rings, zones): blended, no depth write
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.depthMask(false);
-    gl.enable(gl.POLYGON_OFFSET_FILL);
-    gl.polygonOffset(-2, -4);
-    this.fillDecals(ctx, alpha, dt, px, py, pz);
-    const dp = this.decal.use();
-    dp.m4('uVP', this.VP).v3('uCam', this.eye);
-    this.decals.draw();
-    gl.disable(gl.DEPTH_TEST);
-    this.decalsTop.draw(); // telegraphs always visible
-    gl.enable(gl.DEPTH_TEST);
-    gl.disable(gl.POLYGON_OFFSET_FILL);
-
-    // crisp pixel effects: projectiles, gems, particles (alpha-tested, depth-tested)
-    gl.disable(gl.BLEND);
-    gl.depthMask(true);
-    this.px.update(simDt);
-    this.px.beginFx();
-    this.queuePixelFx(ctx, alpha);
-    this.px.queueParticles(this.eye, chase ? 0.55 : 1);
-    this.px.drawFx(this.VP, this.right, this.up);
-    gl.enable(gl.BLEND);
-    gl.depthMask(false);
-
-    // faint additive halo under projectiles + ribbons (beams, chains)
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    this.parts.update(simDt);
-    this.ambient(ctx, dt);
-    this.fillGlows(ctx, alpha);
-    this.glow.use().m4('uVP', this.VP).v3('uRight', this.right).v3('uUp', this.up);
-    this.glows.draw();
-    this.fillRibbons(dt);
-    this.ribbon.use().m4('uVP', this.VP).v3('uCam', this.eye);
-    this.ribbons.draw();
-    gl.depthMask(true);
-    // vignette (art direction): drawn last over the world, under the DOM UI
-    const D = this.stage?.dir;
-    if (D && D.vignette > 0 && !this.debugHide.vignette) {
-      gl.disable(gl.DEPTH_TEST);
-      // keep destination alpha at 1: a translucent canvas would let the page behind it show through the corners
-      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-      const vp = this.vig.use();
-      // r = 1 in the corners, 0.71 at the edge midpoints (an ellipse that follows the screen)
-      vp.v2('uAspect', Math.SQRT2, Math.SQRT2).v4('uVig', [...D.vignetteCol, D.vignette]);
-      gl.bindVertexArray(this.vigVao);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindVertexArray(null);
-      gl.enable(gl.DEPTH_TEST);
-    }
-    gl.disable(gl.BLEND);
-
+    { const o = this.rig.origin; c3.subject[0] = o[0]; c3.subject[1] = o[1]; c3.subject[2] = o[2]; }
+    this.fill3(ctx, alpha, dt, simDt, px, py, pz, fx, fz);
     this.ageNums(dt);
   }
 
@@ -942,9 +608,8 @@ export class Renderer {
     return this.frame3 ?? (this.frame3 = { sprites: new Map(), xray: null, decals: L(this.decals), decalsTop: L(this.decalsTop), fx: L(this.px.fx), fxAtlas: this.px.fxAtlas.canvas, fxVersion: this.fxVersion, glows: L(this.glows), ribbons: L(this.ribbons), signals: { data: this.sig.data, count: this.sig.count }, signalStyle: this.signalStyle });
   }
 
-  /** ?render=three (task I2b): fill every instance list the tile path draws (sprites, decals, pixel effects, glows,
-   *  ribbons) with nothing drawn here, and hand them to the three.js scene (frame3). The per-frame logic is the one the
-   *  tile path runs, so the effects keep today's look and timing */
+  /** fill every instance list (sprites, decals, pixel effects, glows, ribbons, signals) and hand them to the three.js
+   *  scene (frame3) */
   private fill3(ctx: SimContext, alpha: number, dt: number, simDt: number, px: number, py: number, pz: number, fx: number, fz: number) {
     const sk = skyFor(artKey(ctx));
     const view: StageView = { x: this.eye[0], z: this.eye[2], r: chaseViewR(sk.fogFar), fx, fz };
@@ -967,7 +632,7 @@ export class Renderer {
       // the DOM marks on enemies follow their enemy's share while it lives, then keep the last one (I2c)
       for (const n of this.nums) latchShare(n, E.alive, this.gate.vis);
     }
-    this.drawSprites(ctx, alpha, px, py, pz, dt, view, false);
+    this.drawSprites(ctx, alpha, px, py, pz, dt, view);
     this.fillDecals(ctx, alpha, dt, px, py, pz);
     // the signals (I2c): the registry's kinds from sim state, the gate and the transients
     for (let k = this.sigT.length - 1; k >= 0; k--) { const t = this.sigT[k]; t.life -= dt; if (t.life <= 0) this.sigT.splice(k, 1); }
@@ -977,7 +642,7 @@ export class Renderer {
     this.px.update(simDt);
     this.px.beginFx();
     this.queuePixelFx(ctx, alpha);
-    this.px.queueParticles(this.eye, this.chase ? 0.55 : 1);
+    this.px.queueParticles(this.eye, 0.55);
     this.parts.update(simDt);
     this.ambient(ctx, dt);
     this.fillGlows(ctx, alpha);
@@ -1021,7 +686,7 @@ export class Renderer {
   }
   private playerId = '';
 
-  private drawSprites(ctx: SimContext, alpha: number, px: number, py: number, pz: number, dt: number, view: StageView, draw = true) {
+  private drawSprites(ctx: SimContext, alpha: number, px: number, py: number, pz: number, dt: number, view: StageView) {
     for (const s of this.sheets.values()) s.batch.begin();
     const E = ctx.enemies;
     const r2 = (view.r + 4) * (view.r + 4);
@@ -1052,7 +717,7 @@ export class Renderer {
       const o = set.batch.push();
       set.batch.data.set([x, y, z, scale, f.w, f.h, f.ax, f.ay, f.x / set.tw, f.y / set.th, (f.x + f.w) / set.tw, (f.y + f.h) / set.th, flash, dissolve, dx, bias, tint[0], tint[1], tint[2], dy], o);
     };
-    const leanFrom = this.lean().from;
+    const leanFrom = this.leanFrom();
     for (let i = 0; i < E.hi; i++) {
       if (!E.alive[i] || this.debugHide.actors) continue;
       const x = E.px[i] + (E.x[i] - E.px[i]) * alpha, z = E.pz[i] + (E.z[i] - E.pz[i]) * alpha, y = E.py[i] + (E.y[i] - E.py[i]) * alpha;
@@ -1137,18 +802,18 @@ export class Renderer {
     // lens reaches the near plane (a Pokémon backed into a wall, the lens slid in right behind it). The x-ray silhouette
     // is not drawn then: with the sprite at the near plane it filled the screen with cyan stipple
     const gap = this.rig.lensGap;
-    const near = !this.chase ? 0 : gap >= 0.45 ? Math.min(0.75, Math.max(0, (0.95 - gap) / 0.5)) : Math.min(0.95, 0.75 + (0.45 - gap) / 0.15 * 0.2);
+    const near = gap >= 0.45 ? Math.min(0.75, Math.max(0, (0.95 - gap) / 0.5)) : Math.min(0.95, 0.75 + (0.45 - gap) / 0.15 * 0.2);
     // third person: the sprite shares the rig's stair smoothing (CHASE_CONFIG.step, up to step.sprite of its own height:
     // more would sink a small sprite into the tile it has just climbed), so a tile step moves neither the world nor the Pokémon in
     // the frame in one tick. Presentation only: the shadow, the ground ring, the hurtbox, the muzzle and the shots stay
     // where the body is
-    const sy = this.chase ? py + this.rig.spriteStep : py;
+    const sy = py + this.rig.spriteStep;
     const ps = this.sheets.get(id);
     // task JL (render/airfeet.ts; on with the 3D rig, `?airfeet=0` off): in the air the card rises by the drawn clip's
     // reach below its anchor, at most the feet's height over the support under them
     if (this.airFeet && ps) {
       const clip = ps.art.clips[state], dir = dirIndex(P.facing - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
-      const rise = drawnRise(px - this.eye[0], sy - this.eye[1], pz - this.eye[2], this.lean().from);
+      const rise = drawnRise(px - this.eye[0], sy - this.eye[1], pz - this.eye[2], this.leanFrom());
       this.airLift = airLift(this.airLift, this.airFeetY, py, ctx.world.supportAt(px, py, pz), belowAnchor(ps.art.silhouette, state, row, ps.size.scale) * rise, dt);
       this.airFeetY = py;
     } else { this.airLift = 0; this.airFeetY = NaN; }
@@ -1156,7 +821,7 @@ export class Renderer {
     // (a wall on the shoulder, a slab over the pivot, a frame past the fixed combat allowance), the sprite dissolves by
     // how far the frame about to be drawn reaches in: at once going in, eased out over a quarter of a second
     let keep = 0;
-    const sil = this.chase ? ps?.art.silhouette : undefined;
+    const sil = ps?.art.silhouette;
     if (sil && ps) {
       const clip = ps.art.clips[state], dir = dirIndex(P.facing - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
       const fb = sil.frames[state]?.[row]?.[Math.min(frameAt(clip, t), clip.frames[row].length - 1)];
@@ -1172,36 +837,7 @@ export class Renderer {
       const fb = ps?.art.silhouette?.frames[state]?.[lastRow]?.[lastFrame];
       if (fb) this.drawn = { anchor: [px, sy, pz], card: cardOf(fb, lastScale, lastDx, lastDy), state, row: lastRow, frame: lastFrame, fade: close };
     }
-    if (!draw) return;
-
-    const gl = this.gl;
-    const p = this.creature.use();
-    p.m4('uVP', this.VP).v3('uRight', this.right).v3('uFwd', this.fwd).f('uStretch', this.stretch).f('uLean', this.lean().from);
-    // actors carry their own key light (render/artdirection.ts): a biome's night tint dims the world, not the Pokémon
-    p.v3('uLight', this.stage ? this.stage.dir.actor : [1, 1, 1]);
-    p.v4('uFog', [this.fog.col[0], this.fog.col[1], this.fog.col[2], this.fog.k]).v2('uFogR', this.fog.near, this.fog.far).v3('uFogCam', this.eye);
-    gl.activeTexture(gl.TEXTURE0);
-    p.i('uTex', 0);
-    p.v4('uSil', [0, 0, 0, 0]);
-    for (const s of this.sheets.values()) {
-      if (!s.batch.count) continue;
-      gl.bindTexture(gl.TEXTURE_2D, s.tex);
-      s.batch.draw();
-    }
-    // x-ray: the active Pokémon's pixels hidden behind trees, cliffs, a boss or the crowd, as a cyan stipple
-    if (this.silSheet) {
-      this.silBatch.begin();
-      const o = this.silBatch.push();
-      this.silBatch.data.set(this.silData, o);
-      p.v4('uSil', [0.55, 0.95, 1, 1]);
-      gl.bindTexture(gl.TEXTURE_2D, this.silSheet.tex);
-      gl.depthFunc(gl.GREATER); gl.depthMask(false);
-      this.silBatch.draw();
-      gl.depthFunc(gl.LESS); gl.depthMask(true);
-      p.v4('uSil', [0, 0, 0, 0]);
-    }
   }
-  private fog: Fog = NO_FOG;
   /** the player's own sprite frame as drawn last frame (third person): where its anchor is, its measured outline (m),
    *  which clip / row / frame it is and the dissolve it was drawn with; null while it is not drawn */
   private drawn: { anchor: [number, number, number]; card: CardBounds; state: AnimState; row: number; frame: number; fade: number } | null = null;
@@ -1219,7 +855,7 @@ export class Renderer {
    *  less: outside), and what was drawn. For captures and diagnostics (pokewatch.renderer.subjectBox()) */
   subjectBox(): (SubjectBox & { screen: { left: number; right: number; top: number; bottom: number }; state: AnimState; row: number; frame: number; fade: number }) | null {
     const d = this.drawn;
-    if (!this.chase || !d) return null;
+    if (!d) return null;
     const b = subjectBox({ eye: this.eye, yaw: this.yaw, viewPitch: this.pitch }, d.anchor, d.card, CHASE_CONFIG.reticle);
     const tv = Math.tan(this.rig.fov / 2), th = tv * (this.width / this.height), R = Math.PI / 180;
     const sx = (a: number) => 0.5 + Math.tan(a * R) / th / 2, sy = (a: number) => 0.5 - Math.tan(a * R) / tv / 2;
@@ -1227,18 +863,15 @@ export class Renderer {
   }
   /** drawn height of the player's own Pokémon (m), as the rig frames it */
   private subjectH = 1.1;
-  /** R3: the billboard lean in force (CHASE_CONFIG.lean, third person only): the camera's horizontal forward and the seen
-   *  elevation past which cards lean back (render/tilestage.ts LEAN_GLSL) */
-  private lean(): { fwd: number[]; from: number } { return this.chase && CHASE_CONFIG.lean ? { fwd: this.fwd, from: LEAN_FROM } : NO_LEAN; }
+  /** R3: the seen elevation past which cards lean back (CHASE_CONFIG.lean; the scene's card shader,
+   *  render/three/billboard.ts), 0 with the lean off */
+  private leanFrom(): number { return CHASE_CONFIG.lean ? LEAN_FROM : 0; }
   private silSheet: SpriteSet | null = null;
   private silData = new Float32Array(20);
-
   private fillDecals(ctx: SimContext, alpha: number, dt: number, px: number, py: number, pz: number) {
     const D = this.decals, T = this.decalsTop;
     D.begin(); T.begin();
-    // ?render=three (task I2c): the signals are the registry's, packed by render/signalfill.ts (fill3); this list keeps
-    // the effects. The tile path (`present`) draws exactly what it drew
-    const tile = this.present;
+    // the signals are the registry's, packed by render/signalfill.ts (fill3); these lists keep the effects
     const W = ctx.world;
     // layered maps: decals land on the surface at `ref` (the owner's feet: a deck above, or the ground under it)
     let ref: number | undefined;
@@ -1270,16 +903,15 @@ export class Renderer {
         if (C.charge[k] > 0) { const cn = (n: number) => n >= 0 && n < C.charge.length && C.charge[n] > 0; const cm = (i0 < C.w - 1 && cn(k + 1) ? 1 : 0) | (i0 > 0 && cn(k - 1) ? 2 : 0) | (cn(k + C.w) ? 4 : 0) | (cn(k - C.w) ? 8 : 0); put(D, x, z, 0.5, [1, 0.95, 0.3], Math.floor(this.time * 30 + k) % 2 ? 0.85 : 0.45, 5, cm, 0, 0, y + 0.02); if (Math.random() < dt * 12) this.px.spawn('spark', x + rnd(-0.4, 0.4), y + 0.3, z + rnd(-0.4, 0.4), rnd(-1, 1), rnd(0.5, 1.5), rnd(-1, 1), 0.2, 1); }
         if (C.steam[k] > 0 && Math.random() < dt * 6) this.px.spawn('snow', x + rnd(-0.4, 0.4), y + 0.3, z + rnd(-0.4, 0.4), rnd(-0.2, 0.2), rnd(0.8, 1.6), rnd(-0.2, 0.2), 0.7, 1);
       } }
-    // the tide (sim/hazards.ts tideSystem): while the warning runs, the floor that will flood pulses blue on the top layer
-    // (seen through bodies, like a telegraph); at high water a water sheet lies over it at the surface the sim uses
+    // the tide (sim/hazards.ts tideSystem): at high water a water sheet lies over the flooded floor at the surface the sim
+    // uses
     if (!hideO && W.tide) {
       const TD = W.tide, warn = !W.tideHigh && tidePhase(ctx) === 'warn', vx = this.camX, vz = this.camZ, r2 = 40 * 40;
       if (warn || W.tideHigh) for (let i = 0; i < TD.tiles.length; i++) {
         if (warn && TD.terrain[i] === 3) continue; // already water at low tide
         const k = TD.tiles[i], x = (k % W.w) - W.half + 0.5, z = ((k / W.w) | 0) - W.half + 0.5;
         if ((x - vx) ** 2 + (z - vz) ** 2 > r2) continue;
-        if (warn) { if (tile) put(T, x, z, 0.5, [0.3, 0.62, 1], 0.28 + 0.22 * Math.sin(this.time * 7 + (x + z) * 0.35), 5, 15, 0, 0, W.height(x, z)); }
-        else put(D, x, z, 0.5, [0.2, 0.42, 0.8], 0.62, 5, 15, 0, 0, W.height(x, z));
+        if (!warn) put(D, x, z, 0.5, [0.2, 0.42, 0.8], 0.62, 5, 15, 0, 0, W.height(x, z));
       }
     }
     // shadows
@@ -1305,53 +937,14 @@ export class Renderer {
         const x = B.px[b] + (B.x[b] - B.px[b]) * alpha, z = B.pz[b] + (B.z[b] - B.pz[b]) * alpha;
         ref = B.y[b];
         put(D, x, z, T.radius * 1.1, [0, 0, 0], 1, 0);
-        // thrown at you: a red ring under it; yours: a white one
-        if (tile && !hideO && B.team[b] !== 0 && Math.hypot(B.vx[b], B.vz[b]) > 4) put(D, x, z, T.radius * 1.45, B.team[b] === 2 ? [1, 0.3, 0.25] : [1, 1, 1], 0.75, 1, 0.14, 0, 0);
       } }
-    // the rest (the tile path's own marks, the zones, the rings) keep the deck rule: the owner's feet where there are decks
+    // the rest (the zones, the rings) keep the deck rule: the owner's feet where there are decks
     ref = W.over ? py : undefined;
     if (hideO) { const pArt0 = this.sheets.get(ctx.player.species.id)?.art; put(D, px, pz, [0.42, 0.55, 0.8][pArt0?.shadowSize ?? 1] ?? 0.55, [0, 0, 0], 1, 0, 0, 0, 0, W.height(px, pz, py)); return; }
-    // objectives (blueprint section 9): the Hold pad fills as it charges, the goal and the egg pulse, the
-    // Hunt target wears a red ring and its Mender a green one
-    { const O = ctx.objective, E = ctx.enemies, R = ctx.rules.objectives;
-      if (tile && O && (O.phase === 'offer' || O.phase === 'active')) {
-        const pulse = 0.55 + 0.45 * Math.sin(this.time * 5);
-        put(D, O.x, O.z, R.hold.radius, [1, 0.84, 0.3], O.phase === 'offer' ? 0.5 + 0.4 * pulse : 0.9, 2, 0.12, O.charge);
-      } }
-    // a Raider's orange tag
-    { const E = ctx.enemies;
-      if (tile) for (let i = 0; i < E.hi; i++) if (E.alive[i] && E.roles[i] & ROLE.raider) put(D, E.x[i], E.z[i], E.radius[i] * 1.5, [1, 0.6, 0.15], 0.85, 1, 0.14);
-    }
     const pArt = this.sheets.get(ctx.player.species.id)?.art;
     put(D, px, pz, [0.42, 0.55, 0.8][pArt?.shadowSize ?? 1] ?? 0.55, [0, 0, 0], 1, 0, 0, 0, 0, W.height(px, pz, py));
-    { const m = ctx.player.m; if (tile && m && m.coat) put(T, px, pz, 0.8, COAT_RING[m.coat], 0.9, 1, 0.16, 0, 0, W.height(px, pz, ref)); }
-    // the active Pokémon's marker (art direction: own = cyan-white, never used by hostile signals): a ring at its
-    // feet and a pip toward its facing, so it can be found in a swarm at a glance
-    if (tile) { const gy = W.height(px, pz, ref), f = ctx.player.facing, OWN = [0.55, 0.95, 1];
-      put(D, px, pz, 0.72, OWN, 0.95, 1, 0.2, 0, 0, gy);
-      put(D, px + Math.sin(f) * 0.86, pz + Math.cos(f) * 0.86, 0.13, OWN, 1, 4, 0, 0, 0, gy); }
-    // Phase 2B: the sim's spatial aim (ctx.aim), when the primary is a direct shot through the chase crosshair: a marker
-    // where the shot will actually stop (red, on the cover) or arrive (white, on the aim point), and three dots along its
-    // real line from the muzzle. Drawn from sim state only; nothing here feeds back
-    const A = ctx.aim;
-    if (!tile) { /* the 3D view draws no aim preview: the crosshair carries the shot's feedback (AR) */ } else if (this.aim.on && A.on) {
-      const bl = A.blocked, ex = bl ? A.bx : A.tx, ey = bl ? A.by : A.ty, ez = bl ? A.bz : A.tz, col = bl ? [1, 0.42, 0.37] : [1, 1, 1];
-      if (A.hitKind || bl) { put(T, ex, ez, 0.45, col, 0.9, 1, 0.22, 0, 0, ey); put(T, ex, ez, 0.1, col, 0.95, 4, 0.2, 0, 0, ey); }
-      for (const d of [1.2, 1.8, 2.4]) if (d < A.dist) put(D, A.ox + A.ux * d, A.oz + A.uz * d, 0.09, col, 0.7, 4, 0.2, 0, 0, A.oy + A.uy * d);
-    } else if (this.aim.on) {
-      // aim reticle on the ground, and three dots from the Pokémon toward it
-      const ax = this.aim.x, az = this.aim.z;
-      put(T, ax, az, 0.55, [1, 1, 1], 0.85, 1, 0.22, 0, 0, W.height(ax, az, ref));
-      put(T, ax, az, 0.12, [1, 1, 1], 0.9, 4, 0.2, 0, 0, W.height(ax, az, ref));
-      const dx = ax - px, dz = az - pz, L = Math.hypot(dx, dz);
-      if (L > 1.6) for (const d of [1.3, 1.9, 2.5]) { const x = px + (dx / L) * d, z = pz + (dz / L) * d; put(D, x, z, 0.1, [1, 1, 1], 0.7, 4, 0.2, 0, 0, W.height(x, z, ref)); }
-    }
-    // Guard: a bright ring during the deflect window, a steady one while bracing
-    { const Pl = ctx.player, G = memberCombat(ctx, Pl.m);
-      if (tile && Pl.guardT >= 0) {
-        const win = Pl.guardT <= G.guardWindow;
-        put(T, px, pz, win ? 1.5 : 1.15, win ? [1, 1, 1] : [0.55, 0.8, 1], win ? 0.95 : 0.7, 1, win ? 0.2 : 0.14, 0, 0, W.height(px, pz, ref));
-      } }
+    // the view draws no aim preview (AR) and no marker of its own under the player's Pokémon: the crosshair carries the
+    // shot's feedback, and the signals mark who is who (render/signalfill.ts)
     // zones
     const Z = ctx.zones;
     for (let i = 0; i < Z.hi; i++) {
@@ -1359,9 +952,8 @@ export class Renderer {
       const c = ELC[ELEMENTS[Z.element[i]]];
       const k = Z.kind[i];
       const lifeF = Z.life[i] / Math.max(0.001, Z.maxLife[i]);
-      if (k === ZK.meteor) { if (tile) put(T, Z.x[i], Z.z[i], Z.radius[i], [1, 0.85, 0.3], 0.9, 2, 0.2, 1 - Math.max(0, Z.delay[i]) / Z.maxLife[i]); continue; }
-      if (k === ZK.hostileSlam) { if (tile) put(T, Z.x[i], Z.z[i], Z.radius[i], [1, 0.2, 0.2], 0.95, 2, 0.2, 1 - Math.max(0, Z.delay[i]) / 1.15); continue; }
-      if (k === ZK.dashHit) continue;
+      // a meteor's and a slam's warnings are signals (render/signalfill.ts)
+      if (k === ZK.meteor || k === ZK.hostileSlam || k === ZK.dashHit) continue;
       if (k === ZK.steam) {
         put(D, Z.x[i], Z.z[i], Z.radius[i], [0.92, 0.95, 1], Math.min(1, lifeF * 2) * 0.55, 4);
         if (Math.random() < dt * 14 * Z.radius[i]) { const a = rnd(0, TAU), rr = Math.sqrt(Math.random()) * Z.radius[i]; this.px.spawn('snow', Z.x[i] + Math.cos(a) * rr, this.ground(ctx, Z.x[i], Z.z[i]) + 0.3, Z.z[i] + Math.sin(a) * rr, rnd(-0.3, 0.3), rnd(0.6, 1.4), rnd(-0.3, 0.3), 1.1, 1.6); }
@@ -1481,25 +1073,6 @@ export class Renderer {
     }
   }
 
-  /** CSS pixel position on the canvas -> the point on the horizontal plane at height y (null if the ray misses) */
-  groundAt(sx: number, sy: number, y: number): [number, number] | null {
-    const inv = invert4(this.VP);
-    if (!inv) return null;
-    const nx = (sx / this.width) * 2 - 1, ny = 1 - (sy / this.height) * 2;
-    const un = (z: number) => {
-      const m = inv;
-      const X = m[0] * nx + m[4] * ny + m[8] * z + m[12], Y = m[1] * nx + m[5] * ny + m[9] * z + m[13];
-      const Z = m[2] * nx + m[6] * ny + m[10] * z + m[14], Wc = m[3] * nx + m[7] * ny + m[11] * z + m[15];
-      return [X / Wc, Y / Wc, Z / Wc];
-    };
-    const a = un(-1), b = un(1);
-    const dy = b[1] - a[1];
-    if (Math.abs(dy) < 1e-6) return null;
-    const t = (y - a[1]) / dy;
-    if (t < 0) return null;
-    return [a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t];
-  }
-
   /** world -> CSS pixel position (null if behind camera) */
   project(x: number, y: number, z: number): [number, number] | null {
     const m = this.VP;
@@ -1511,30 +1084,7 @@ export class Renderer {
   }
 }
 
-/** 4x4 inverse (column-major), or null when singular */
-function invert4(m: Float32Array): Float32Array | null {
-  const o = new Float32Array(16);
-  const [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = m;
-  const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10, b03 = a01 * a12 - a02 * a11;
-  const b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12, b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30;
-  const b08 = a20 * a33 - a23 * a30, b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
-  let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
-  if (!det) return null;
-  det = 1 / det;
-  o[0] = (a11 * b11 - a12 * b10 + a13 * b09) * det; o[1] = (a02 * b10 - a01 * b11 - a03 * b09) * det;
-  o[2] = (a31 * b05 - a32 * b04 + a33 * b03) * det; o[3] = (a22 * b04 - a21 * b05 - a23 * b03) * det;
-  o[4] = (a12 * b08 - a10 * b11 - a13 * b07) * det; o[5] = (a00 * b11 - a02 * b08 + a03 * b07) * det;
-  o[6] = (a32 * b02 - a30 * b05 - a33 * b01) * det; o[7] = (a20 * b05 - a22 * b02 + a23 * b01) * det;
-  o[8] = (a10 * b10 - a11 * b08 + a13 * b06) * det; o[9] = (a01 * b08 - a00 * b10 - a03 * b06) * det;
-  o[10] = (a30 * b04 - a31 * b02 + a33 * b00) * det; o[11] = (a21 * b02 - a20 * b04 - a23 * b00) * det;
-  o[12] = (a11 * b07 - a10 * b09 - a12 * b06) * det; o[13] = (a00 * b09 - a01 * b07 + a02 * b06) * det;
-  o[14] = (a31 * b01 - a30 * b03 - a32 * b00) * det; o[15] = (a20 * b03 - a21 * b01 + a22 * b00) * det;
-  return o;
-}
-
 function rnd(a: number, b: number) { return a + Math.random() * (b - a); }
-function mixc(a: number[], b: number[], t: number) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
-function norm(v: number[]) { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; }
 
 export { BIOMES, SPECIES_BY_ID };
 export type { Element };

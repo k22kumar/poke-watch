@@ -159,20 +159,7 @@ input[type=text]:focus-visible { box-shadow: 0 0 0 2px var(--frame), 0 0 0 5px v
 .squad .tagcd.ready { color: #ffe880; }
 @media (max-width: 700px) { .squad { top: auto; bottom: 120px; width: 170px; } }
 @keyframes slidein { from { transform: translate(-50%, -30px); opacity: 0; } }
-.hud-bottom { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: flex-end; }
-.slot { width: 116px; height: 46px; border-radius: 9px; background: var(--paper); box-shadow: var(--box); position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 3px 8px 3px 40px; }
-.slot.empty { opacity: .5; align-items: center; padding: 0; color: var(--muted); }
-.slot .band { position: absolute; inset: 0; background: linear-gradient(180deg, var(--c) 0 68%, color-mix(in srgb, var(--c) 78%, #000) 68%); }
-.slot .ico { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; }
-.slot .nm { font-size: 12px; font-weight: 700; line-height: 1.05; color: #fff; text-shadow: 1px 0 0 #2c3444, -1px 0 0 #2c3444, 0 1px 0 #2c3444, 0 -1px 0 #2c3444, 1px 1px 0 #2c3444; position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70px; }
-.slot .pips { display: flex; gap: 2px; margin-top: 3px; position: relative; }
-.slot .pips i { width: 6px; height: 5px; border-radius: 1px; background: rgba(255,255,255,.35); }
-.slot .pips i.on { background: #fff; }
-.slot .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(20,24,40,.5); }
-.dashslot { width: 46px; padding: 0; align-items: center; --c: #6878a0; }
-.dashslot .ico { left: 50%; transform: translate(-50%, -50%); }
 .recap.build li { list-style: none; }
-.hint { position: absolute; bottom: 68px; left: 14px; color: #fff; font-size: 11px; text-shadow: 1px 1px 0 var(--frame); line-height: 1.9; max-width: 250px; }
 .aim-hint { position: fixed; left: 12px; bottom: 72px; max-width: min(250px, calc(100vw - 24px)); transform: none !important; padding: 6px 12px !important; font-size: 12px !important; }
 #banner { position: absolute; top: 18%; left: 50%; transform: translate(-50%, 0) scale(.94); min-width: 280px; max-width: min(620px, 72vw); text-align: center; font-size: clamp(18px, 2.2vw, 24px); font-weight: 700; color: var(--ink); background: var(--paper); border-radius: 9px; box-shadow: var(--box); padding: 7px 18px 9px; pointer-events: none; opacity: 0; transition: opacity .2s, transform .2s; }
 #banner.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
@@ -250,7 +237,6 @@ input[type=text]:focus-visible { box-shadow: 0 0 0 2px var(--frame), 0 0 0 5px v
 .mon.hero.featured .pic { box-shadow: inset 0 0 0 2px var(--hp-hi); }
 .mon .kit { font-size: 12px; font-weight: 700; color: var(--ink-soft); }
 .mon.hero .line { font-size: 11px; color: var(--muted); }
-.slot.empty.ult { opacity: .4; font-size: 11px; }
 .mon.dev { grid-template-columns: 56px 1fr; gap: 8px; padding: 6px 8px 6px 22px; }
 .mon.dev .pic { width: 56px; height: 56px; }
 .mon.dev .pic canvas { width: 48px; height: 48px; }
@@ -265,23 +251,13 @@ input[type=text]:focus-visible { box-shadow: 0 0 0 2px var(--frame), 0 0 0 5px v
   .roster, .roster.dev, .roster.heroes { grid-template-columns: 1fr 1fr; }
   .modes { grid-template-columns: 1fr; }
   .infobox { width: 250px; }
-  .slot { width: 92px; } .slot .nm { max-width: 46px; }
 }
 @media (max-width: 560px) {
   #plaque { top: 82px; right: 8px; max-width: calc(100vw - 16px); padding: 5px 8px; font-size: 13px; }
   .roster, .roster.dev, .roster.heroes { grid-template-columns: 1fr; }
-  .hint { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #overlay-evolve .rays, .fill.lo, .st.pinch { animation: none; } }
 
-/* aimed combat: key badges on move slots, Reflex charges */
-.slot .key { position: absolute; right: 4px; top: 3px; font-size: 10px; line-height: 12px; padding: 0 3px; border-radius: 3px; background: rgba(20,24,40,.6); color: #fff; z-index: 1; letter-spacing: .02em; }
-.slot .key.auto { background: rgba(255,255,255,.35); color: #2c3444; }
-.slot.empty .key { color: #fff; }
-.slot.reflex .rpips { display: flex; gap: 3px; margin-top: 3px; position: relative; }
-.slot.reflex .rpips i { width: 12px; height: 6px; border-radius: 2px; background: rgba(255,255,255,.3); }
-.slot.reflex .rpips i.on { background: #fff; }
-.slot.reflex.guarding { outline: 2px solid #fff; outline-offset: -2px; }
 .settingsbox .note { font-size: 12px; opacity: .8; margin: 2px 0 6px; max-width: 46ch; }
 /* Settings → Controls → Bindings (R6c): action, two key slots, two pad slots; scrolls on short screens */
 .bindingsbox { max-height: 92vh; overflow-y: auto; }
@@ -292,9 +268,6 @@ input[type=text]:focus-visible { box-shadow: 0 0 0 2px var(--frame), 0 0 0 5px v
 .bindnote:empty { display: none; }
 @media (max-width: 520px) { .bindings { grid-template-columns: minmax(90px, 1.2fr) repeat(4, minmax(48px, 1fr)); font-size: 12px; } }
 canvas#game { cursor: crosshair; }
-.slot.dashslot.reflex { width: 104px; padding: 3px 8px 3px 40px; align-items: flex-start; }
-.slot.dashslot.reflex .ico { left: 6px; transform: translateY(-50%); }
-@media (max-width: 1100px) { .hint { display: none; } }
 
 @media (max-width: 700px) {
   .aim-hint { left: 8px; bottom: 158px; max-width: min(250px, calc(100vw - 16px)); }
@@ -310,9 +283,6 @@ canvas#game { cursor: crosshair; }
   .aim-hint { left: auto; right: 8px; max-width: min(200px, calc(100vw - 16px)); }
     min-height: 136px; padding: 5px 16px 6px 5px; grid-template-columns: 20px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr;
   }
-  .hud-bottom { width: calc(100% - 16px); gap: 5px; }
-  .hud-bottom .slot { width: auto; flex: 1; min-width: 0; }
-  .hud-bottom .slot.dashslot.reflex { width: auto; min-width: 72px; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
@@ -328,13 +298,12 @@ canvas#game { cursor: crosshair; }
 .objbox.done .ob { background: var(--hp-hi); } .objbox.failed { opacity: .7; } .objbox.failed .ob { background: var(--muted); }
 
 /* ---------------------------------------------------------------------------------------------------------------
-   The console HUD layout (task HU, docs/tasks/hud-console.md; ?hud=console or the HUD lab). Every size is in --u,
+   The console HUD layout (task HU, docs/tasks/hud-console.md; the gameplay HUD since X1b-2). Every size is in --u,
    1 % of the view's height (10.8 px at 1080p), so the block scales with the window; under 600 px of height it stops
    shrinking, so its smallest text stays 10.5 px. Light = press it now, dark = not yet, a sweeping edge = coming back */
 #hud { --u: max(1vh, 6px); }
 .hc { display: none; }
 #hud.layout-console .hc { display: flex; }
-#hud.layout-console .hud-bottom, #hud.layout-console .hint { display: none; }
 #hud.layout-console .infobox { opacity: 0; transition: opacity .5s; }
 #hud.layout-console.intro .infobox { opacity: 1; }
 #hud.layout-console .squad { transition: top .4s; }
