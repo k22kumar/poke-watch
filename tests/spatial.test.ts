@@ -144,6 +144,18 @@ test('actors: size-class cylinders; actor radius and half-height inflate the vol
   assert.ok(out.n === 1 && out.t[0] === 0 && out.flags[0] & CF.initial, 'without self-ignore: a start inside the partner');
 });
 
+test('a sweep of infinite length meets what the same sweep of 1e4 m meets (X1b-3: it went NaN on the mesh world)', () => {
+  const { ctx } = scene3([tileBox(62, 62, 50, 50, 3.7)]), z = c(50), sp = speciesOf('medium');
+  put(ctx, sp, c(55), 0, z);
+  const q = spatialQuery({ mask: MASK.shot, pierce: Infinity }), a = new Contacts(), b = new Contacts();
+  sweep(ctx, c(50), 0.5, z, 1, 0, 0, Infinity, q, a);
+  sweep(ctx, c(50), 0.5, z, 1, 0, 0, 1e4, q, b);
+  const rows = (o: Contacts) => [...o.id.subarray(0, o.n)].map((id, k) => [id, o.kind[k], o.flags[k], o.t[k]]);
+  assert.ok(a.n === 2, `the enemy and the wall (${a.n} contacts)`);
+  assert.deepEqual(rows(a), rows(b));
+  assert.equal(a.stopT, b.stopT);
+});
+
 test('ordered contacts and penetration: nearest first whatever the slot order; pierce counts; walls end every list', () => {
   const { ctx } = scene3([tileBox(62, 62, 50, 50, 3.7)]), z = c(50), sp = speciesOf('medium');
   // slots in reverse distance order, and one behind the wall (a 1 m wall 3.70 m high on cell (62, 50))

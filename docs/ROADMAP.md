@@ -1322,7 +1322,8 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
 - **F298. The page keeps branches for the tile adapter's maps** [X1c, render]: src/render/three/view.ts draws a map with no
   presentation record "as its chunks, both sides", src/render/three/worldmat.ts keeps DoubleSide for the adapter's side
   faces (F104), and src/render/world3d/mesh.ts and src/rules/styles (bindings, profiles) name the adapter's roles. No map
-  takes those paths since X1b-3 (every model is a generated map's); X1b-2 kept the page, X1b-3 left render code alone.
+  takes those paths since X1b-3 (every model is a generated map's); X1b-3 changed only the render reads of deleted
+  members and left these branches alone.
 
 ### Found in X1b-2 (2026-12-09)
 

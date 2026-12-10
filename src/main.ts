@@ -1,4 +1,5 @@
 // Entry: wires sim (fixed 60 Hz), renderer, UI, audio and input together.
+import { mapFailMessage } from './ui/mapfail';
 import { buildRecap, debugLine } from './sim/caplog';
 import { Audio } from './audio/audio';
 import { Input } from './input/input';
@@ -286,7 +287,7 @@ function failMap(e: unknown) {
   dropRun(ctx); ctx = null; current = null; paused = false;
   (window as any).pokewatch.ctx = null;
   audio.setPaused(false); input.releaseLock();
-  ui.error(`${(e as Error)?.message ?? e}. No match was started.`);
+  ui.error(mapFailMessage(e));
 }
 
 /** the current match's art while it loads (docs/ROADMAP.md "Item 3: A1 plan"), and on the 3D page the scene's
