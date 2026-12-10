@@ -1,5 +1,7 @@
 # Pokémon locations: a lore-driven world generator
 
+*Describes the tile game, deleted by X1b-3 (2026-12-09). X1c rewrites or removes it. The maps: docs/archive/tile-maps.md.*
+
 `?loc=chargestone-cave` (or Settings → World → Regions → *Pokémon locations*) builds a playable region from a
 Pokémon location's data: its canonical identity, this game's movement and combat constraints, what may vary per seed,
 and the gameplay interpretations it is allowed. The same generator builds every location; a location is a data file.

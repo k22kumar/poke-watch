@@ -1,5 +1,7 @@
 # Habitat environment states: what changes in a match, and what happens to whoever is in the way
 
+*Describes the tile game, deleted by X1b-3 (2026-12-09). X1c rewrites or removes it. The maps: docs/archive/tile-maps.md.*
+
 Scope: Shrine Gorge (`river-gorge`), Cinder Crater (`volcanic-ridge`) and Shoal Grotto (`tidal-cave`, the tide:
 section 7), docs/HABITATS.md. Cascade Lagoon (`tropical-lagoon`) adds no state of its own: its water, bank, bridge and terrace are fixed at load, the lagoon, pool and arms can freeze like any water (Cold, 12 s; the gorge's rule, section 2), and its props can burn and break (`tropical-lagoon.hold-stripped`, section 4). This page says which states
 change while a match runs and which are fixed when the map loads, what each change does to an actor standing in the

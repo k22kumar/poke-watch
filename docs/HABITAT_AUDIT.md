@@ -1,5 +1,7 @@
 # Audit: deterministic generation and replay (Shrine Gorge, Cinder Crater)
 
+*Describes the tile game, deleted by X1b-3 (2026-12-09). X1c rewrites or removes it. The maps: docs/archive/tile-maps.md.*
+
 Scope: `river-gorge` and `volcanic-ridge` with their variants `river-gorge/snow` and `volcanic-ridge/ash`, requested seeds 3 and 7
 first (generator `HAB_VERSION` 2). Everything below is reproduced by `npx tsx scripts/habaudit.ts` (about 90 s; writes
 `docs/habaudit/baseline.json` and the two layout sheets). The regression checks are `tests/habaudit.test.ts`. Machine for the

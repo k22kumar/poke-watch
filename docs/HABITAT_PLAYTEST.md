@@ -1,5 +1,7 @@
 # Tactical Hold evaluation: Shrine Gorge and Cinder Crater
 
+*Describes the tile game, deleted by X1b-3 (2026-12-09). X1c rewrites or removes it. The maps: docs/archive/tile-maps.md.*
+
 > **Status on `hero-core` (pivot step 10, 2026-11-20).** This is the record of a 2026-11-13 evaluation on the survivor
 > build: squads, levels, cards, the director's horde and the Bulwark shaped every number below, and none of them run any
 > more. What still holds: the map findings (routes, sightlines, cover, the approach skew), the Raid fix (the Hold pins its

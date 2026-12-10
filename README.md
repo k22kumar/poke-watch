@@ -80,9 +80,9 @@ npm run build
 `docs/HAZARDS.md` has the rules, the numbers, the tested map seeds and the known gaps.
 
 - **Liquids can be entered.** Water types (and a Pokémon that knows Surf) swim safely. Any other Pokémon loses 20 % of its max HP per second in water and is knocked out after 5 s; lava drains 33⅓ % per second and knocks out after 3 s. Reaching dry ground ends the exposure. An exposed Pokémon wades slowly and cannot jump.
-- **Edges are real.** On the Pokémon-location maps a chasm beside a bridge or ledge is open air: walk, dash or get knocked over the lip and you fall.
-- **Creatures** stop at a lip by themselves but can be knocked over it. In a liquid they head for the shore, on the same clock.
-- `rules.hazards.enabled: false` restores the earlier rules (liquids and chasms as walls). `scripts/hazplay.ts` replayed every case on the tile maps; since X1b-1 its cases are named skips for I4 (`tests/x1bskips.test.ts`), and `tests/hazards.test.ts` checks the 3D range's pond and falls.
+- **Edges are real.** Open air is open air: walk, dash or get knocked over a lip and you fall; below the map's lowest floor less `killDepth` you are knocked out.
+- **Creatures** in a liquid head for the shore, on the same clock (on the 3D stack nothing yet stops them walking over a lip on their own: ROADMAP F294).
+- `rules.hazards.enabled: false` turns liquid contact and the kill depth off. The tile maps' hazard cases are named skips for I4 (`tests/x1bskips.test.ts`), and `tests/hazards.test.ts` checks the 3D range's pond and falls.
 
 ## Build
 
@@ -95,9 +95,9 @@ npm run dev          # rebuild-on-change server at http://localhost:5173
 npm run check        # typecheck, tests, and production build
 npm test             # every tests/*.test.ts suite (headless, deterministic); one suite: npx tsx --test tests/<name>.test.ts
 npx tsx scripts/checksum.ts [scenario|all] [--update]   # the replay baseline (below)
-npx tsx scripts/perf-sim.ts 50 mesh:range --aim --repeat 3 --gate --physics rapier --nav navmesh   # sim cost per tick at 50 Pokémon on the 3D range (the test crowd, scripts/lib/crowd.ts); fails if p95 > 2 ms or p99 > 3 ms (D49); 500 is the benchmark, printed and never judged
+npx tsx scripts/perf-sim.ts 50 mesh:range --aim --repeat 3 --gate   # sim cost per tick at 50 Pokémon on the 3D range (the test crowd, scripts/lib/crowd.ts); fails if p95 > 2 ms or p99 > 3 ms (D49); 500 is the benchmark, printed and never judged
 npx tsx scripts/worldcheck.ts                           # the authored maps: build, golden hash, gates, and a walker of every size class to every station (X1b-1: the tile maps' navwalk left)
-npx tsx scripts/stuckwatch.ts mesh:range 3 120 --physics rapier --nav navmesh --known tests/fixtures/stuckwatch-known.json   # live movement-deadlock watch (bot + crowd) on the 3D range
+npx tsx scripts/stuckwatch.ts mesh:range 3 120 --known tests/fixtures/stuckwatch-known.json   # live movement-deadlock watch (bot + crowd) on the 3D range
 npx tsx scripts/shotbench.ts --gate                     # player shots over a ~475-enemy crowd: planar vs 3D swept
 npm run typecheck
 npm run fixtures && npm run import:fixture              # offline importer run on the test mirror
@@ -115,18 +115,17 @@ src/
   rules/     ALL tunable data: defaults.ts (every number), stats.ts (the canon curve), heroes.ts (kits, PROTOTYPE),
              targets.ts (target sets), sizing.ts, elements.ts, moves.ts, capabilities.ts, profiles.ts, traversal.ts,
              species.ts (the roster), stages.ts
-  world/     renderer-free tile vocabulary (tiles.ts), arena builder and arenas (the range), Pokémon locations
-             (locations/, locgen/), habitat recipes (habitat/), what both generators share (tilenav.ts, genmeta.ts),
-             the map factory (maps.ts), navblocks.ts (wide-body lattice), sight.ts (the exact tile-world casts and the
-             map-only sight tests; sim/spatial.ts builds its queries on them)
+  world/     the 3D world: model.ts (the WorldModel contract), ir.ts and gen/ (the generator: authored maps to
+             models), shapes/ (the shape system), hash.ts, sight.ts (the contact kinds and flags the queries share)
   physics/   the only importer of Rapier (I1a): rapier.ts / node.ts / web.ts (loading), world.ts (PhysicsWorld: static
              colliders from a WorldModel, rays, sweeps, overlaps, support, liquids, snapshots, dispose)
   sim/       renderer-free deterministic simulation: run.ts, worldquery.ts (the world seam: WorldQuery, worldOf),
-             physseam.ts (the physics bridge behind rules.physics.engine),
-             world.ts (the tile World: collision, flow fields), locomotion.ts, player.ts,
+             meshworld.ts (the run's world), physseam.ts (the physics bridge), navseam.ts (the navigation bridge),
+             enemy3d.ts, locomotion.ts, player.ts,
              enemies.ts (behaviours, navigation), targets.ts, modes/hold.ts, evolution.ts (Breakthrough), swap.ts,
              moves.ts, aim.ts and spatial.ts (3D aim and queries), effects.ts, combat.ts, bodies.ts, capabilities.ts,
-             caplog.ts, carry.ts, actions.ts, cells.ts, coats.ts, hazards.ts, weather.ts, placement.ts, checksum.ts, bot.ts
+             caplog.ts, carry.ts, actions.ts, cells.ts (the ground grid), coats.ts, hazards.ts, weather.ts, placement.ts,
+             contacts.ts, checksum.ts, bot.ts
   mods/      Mode and Mod: RANGE and HOLD (MODES; the title offers TITLE_MODES, the range), RANGE_SWAP; the mods
   assets/    creature asset layer: art.ts (CreatureArt, 8 states, fallback table), clips.ts, builtin.ts, pack.ts, cries.ts
   render/    the page's frame model (renderer.ts: the 3D rig, the HUD's projection, the scene's instance lists; no WebGL
@@ -208,29 +207,13 @@ export const lifesteal: Mod = {
 - `docs/ROADMAP.md`: the work queue and its status.
 - Historical, in `docs/archive/`: `ANALYSIS.md`, `FIDELITY.md` (the survivor build against PokéBonk), `size-extremes-*.md`, `pokemon-integration-*.md`. The survivor game is at tag `survivor-final`; the Maplebrook overworld, the original creatures and the classic generator at tag `maplebrook-final`.
 
-## Pokémon locations (lore-driven world generation)
+## The tile game's maps
 
-`src/world/locations/` holds Pokémon locations as data — canonical facts with references, the identity every seed must
-keep, gameplay constraints, what may vary per seed, and clearly labelled interpretations — and `src/world/locgen/`
-builds a region from any of them: a zone graph with loops and tiers, terraces, ramps, log or rock bridges over chasms
-and hop shortcuts, then landmarks, cover rings, parapets and enemy entry anchors, validated for strong connectivity, no
-player-only perches, two ways onto every raised space and two-tile routes for wide bodies. On these maps terrain and
-walls are cover. Three locations ship: **Viridian Forest**, **Mt. Moon**, **Chargestone Cave**.
-`?loc=chargestone-cave` (the tile game, gone from the page since X1b-1), `npx tsx scripts/locstats.ts all 30`, `npx tsx scripts/locsheet.ts mt-moon 8`;
-everything is in `docs/LOCATIONS.md`.
-
-## Habitat recipes (procedural match maps)
-
-`src/world/habitat/` builds a match map from a **habitat recipe** (landform, medium, anchors tagged canon /
-reinterpretation / original, vegetation and landmark rules, surface variants) with a scenery-free **mode graph** embedded
-in it: two sides, two independent approaches each, one shared control point (the Hold on a generated contest floor; the
-raid party leaves team B's staging). Every map is proved playable on its final collision for the roster's real body
-sizes and in every environment state (frozen water, erupting vents, all destructible cover gone), with bounded repairs
-and a known-valid fallback. Recipes include **Shrine Gorge** (`river-gorge`), **Cinder Crater** (`volcanic-ridge`),
-**Shoal Grotto** (`tidal-cave`), **Memorial Ridge** (`forest-cemetery`), **Cascade Lagoon** (`tropical-lagoon`) and
-**Spear Sanctuary** (`spear-sanctuary`). The tile maps left the page at X1b-1 and Settings → World at X1b-2; the headless tools ran them:
-`npx tsx scripts/habstats.ts all 30`, `scripts/habsheet.ts`, `scripts/habplay.ts`; everything is in
-`docs/HABITATS.md`.
+The tile game built match maps from **Pokémon locations** (Viridian Forest, Mt. Moon, Chargestone Cave: canon facts as
+data and a lore-driven generator) and **habitat recipes** (Shrine Gorge, Cinder Crater, Shoal Grotto, Memorial Ridge,
+Cascade Lagoon, Spear Sanctuary: procedural match maps around a shared control point). They went with the tile World at
+X1b-3; `docs/archive/tile-maps.md` keeps a paragraph per map and where to read its code, as input for the 3D maps
+(River Gorge, G2a). docs/LOCATIONS.md and docs/HABITATS.md describe them until X1c.
 
 ## Deploying (GitHub Pages)
 
