@@ -66,3 +66,82 @@ What it shows:
 - So the brief's step 3 to 5 levers (culling the casters, a cheaper caster, a fitted box, cascades) act on parts that
   measure at most 0.17 ms here. The method of F253 holds within a file (rounds agree to ±0.05 ms), but not across
   files on this loaded machine.
+
+## Attribution corrected (2026-12-10): the cost was three's uniform path for the batches' matrices
+
+The section above read only the GPU timer queries. The uncapped frame interval in the same files tells another story:
+all the vegetation 7.10 ms a frame, the vegetation not casting 4.57 ms, no shadows 2.80 ms, no vegetation 1.71 ms
+(`attr-orbit.jsonl`, the medians of the frame counts over 8 s). The timer queries of this tile-based GPU miss most of
+it, because the frame was bound by the CPU: the scene's own `cpuRenderMs` was 5.5 ms with the vegetation casting and
+1.5 ms without.
+
+How it was found (the scratch scripts are not kept; the method is):
+- A CPU profile of the page (Chrome DevTools protocol, headless) put about 80 % of the main thread in three's render,
+  the hot spots in the binding updates (`Bindings._update`, `updateBinding`, `bufferSubData`), not in the shadow pass
+  alone: the view's draws cost twice as much when the vegetation also cast.
+- Shadow-only twins of the batches (their own objects, the same geometry, matrices and material, on a layer only the
+  shadow camera sees) changed nothing, so a uniform buffer written twice a frame was not the cause.
+- The same batches drawing one triangle per instance changed nothing; drawing one instance per batch saved about
+  1 ms. The cost followed the instance count, not triangles, the filter or the map's size.
+- three 0.187 (`nodes/accessors/Instance.js`) keeps a batch's matrices in a uniform buffer when they fit the renderer's
+  limit (64 KB: up to 1024 instances), and compares the whole array value by value at every draw of every pass. Every
+  vegetation batch is under 1024 instances, so each paid it in the view and again in the shadow map.
+
+The fix: each batch gets room for one matrix more than the limit holds (its draw count unchanged), so three reads the
+matrices as an instanced vertex attribute (`src/rules/shadows.ts` `VEG_BATCHING.matrices`; `vegmatrices=uniform` keeps
+the old path). No pixel changes:
+
+**Mark 1 (met).** `npx tsx tools/vssheet.ts <out> before=<build>?vegmatrices=uniform after=<build> --ui-off`: at all
+seven poses `changed` 0.000 % (largest channel difference 0 at six poses, 1 at one pixel of the great tree's side); the
+motions' `unstable` shares equal (orbit 20.23 %, walk 12.58 %, pitch 7.25 %). Without `--ui-off` the map's name banner
+and a screen-edge band differed (they run on the wall clock). Against main itself (the build before VS, after the
+batch cells, culling and order were removed): five poses 0.000 %, the meadow and the pond 1.637 %, all of it in the
+top-right region of the map's name banner, which the page draws inside the canvas; the motions' shares equal.
+
+**Mark 2 (the cost).** `perf/fix-orbit.jsonl` (6 rounds), `perf/fix-walk.jsonl` (5), `perf/fix-range.jsonl` (6), round 1
+dropped, uncapped, 1920 × 1080, WebGL 2. The machine was loaded throughout (load average 4 to 23; other sessions ran
+gates), so only the differences inside a file are read. No margin claim is made: the owner's quiet-machine run waits
+("Decide later", 2026-12-10).
+
+| Pair (file) | GPU p50 difference, median (range) |
+|---|---|
+| all the vegetation against none (orbit) | **+0.52** (+0.45 to +0.78); 2 of 5 rounds over 0.6 |
+| the same before the fix (`vegmatrices=uniform`) against none (orbit) | +1.35 (+1.21 to +1.67) |
+| main (the build before VS) against none (orbit) | +1.46 (+1.01 to +1.73) |
+| before the fix against main (orbit) | −0.07 (−0.12 to +0.20): the same |
+| all the vegetation against none (walk) | **+0.75** (+0.73 to +0.84) |
+| the same before the fix against none (walk) | +1.65 (+1.62 to +1.68) |
+| the 3D range, this build against main | +0.03 (−0.01 to +0.12): the same |
+
+| Setup (orbit unless named) | Frame interval, median | Frame p95 | GPU p95 | GPU max |
+|---|---|---|---|---|
+| none | 1.94 ms | 2.5 | 2.41 | 2.98 |
+| all, after the fix | 3.16 ms | 3.6 | 2.49 | 3.54 |
+| all, before the fix | 6.73 ms | 8.2 | 3.30 | 3.42 |
+| walk: all, after the fix | — | 4.3 | 2.65 | 3.80 |
+| walk: all, before the fix | — | 8.5 | 3.26 | 3.47 |
+
+The frame's GPU p95 stays under 4.0 ms in every run (largest 3.80 ms, a walk's maximum). The vegetation's mark (+0.6 ms)
+is met on the orbit at the median and missed on the walk (+0.75). What is left of the shadows' share (all against
+`shadow=0`: +0.60, which includes the world's own shadow) is mostly the shadow lookup and the caster pass that the
+earlier switches measured at 0.10 and 0.17 ms: the shadow-only proxies of the brief's step 4 could save at most that,
+so the owner chose to skip them (2026-12-10, "Test split shadows only").
+
+## The cascades (step 5, 2026-12-10)
+
+`npx tsx tools/vssheet.ts <out> box=<build> csm2=<build>?shadowmode=csm&cascades=2 csm3=… csm4=… --ui-off`, then
+`perf/csm-orbit.jsonl` (6 rounds) and `perf/csm-walk.jsonl` (5), round 1 dropped, against the fixed box. The frames:
+`cascades/contact.jpg`, and four poses side by side (`box-*.jpg`, `csm2-*.jpg`); `cascades/metrics.json`.
+
+| | GPU p50 against the box, orbit | walk | GPU p95, walk (median, max) | changed (7 poses) | unstable (orbit, walk, pitch) |
+|---|---|---|---|---|---|
+| box | — | — | 2.62, 2.66 | — | 20.23, 12.58, 7.25 % |
+| 2 cascades | +0.56 | +0.34 | 3.46, 3.51 | 2.0 to 4.1 % | 20.01, 12.36, 7.14 % |
+| 3 cascades | +0.44 | +0.46 | 4.02, 4.11 | 2.3 to 6.4 % | 20.14, 12.55, 7.21 % |
+| 4 cascades | +0.65 | +0.81 | 4.53, 4.67 | 2.4 to 5.0 % | 20.08, 12.25, 6.98 % |
+
+Marks: 3 (no flicker, at most the reference plus 0.5 points) holds for all three. The 4.0 ms p95 fails for three and four
+on the walk. What changes: the Pokémon's own shadow near the camera is crisper, far shadows a little softer. The owner's
+verdict (2026-12-10): "Keep today's shadow (Recommended)". The box stays the default; the cascades stay a dev switch,
+two by default. The cards' marks, the lints at several hours and every Pokémon size were not checked for the cascades,
+since none was adopted; a task that adopts them owes those checks.
