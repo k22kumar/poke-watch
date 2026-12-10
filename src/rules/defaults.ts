@@ -31,31 +31,22 @@ export const defaultRules = {
     deathSlowmoSeconds: 1.6, // [B]
   },
   world: {
-    size: 112, // [B] handcrafted arena, 1 tile = 1 m (src/world/arenas.ts). PokéBonk's heightfield was 280 m [C]
+    size: 112, // [B] m: the enemy grid spans this plus 40 m (sim/run.ts); the tile arenas' side, kept for the grid
     gridCell: 3, // [C] spatial grid cell (m)
-    // The 3D overhaul's world flag (docs/OVERHAUL_3D.md "Migration rules", task G1a): 'mesh' runs the match on a
-    // generated WorldModel (src/world/gen; sim/meshworld.ts) instead of the tile World. Valid only on the 3D stack (both
-    // the physics and the navigation flags on, is3D). On by default since X1b-1 (the shipped game, D52); X1b-3 deletes
-    // the flag and its tile path
-    source: 'mesh' as 'tiles' | 'mesh',
-    /** with source 'mesh': the authored map the run plays (src/rules/maps: 'range' is the 3D training range) */
+    /** the authored map the run plays (src/rules/maps: 'range' is the 3D training range; sim/meshworld.ts) */
     map: 'range',
     /** the shape switch (task SH2, D32 item 7; docs/SHAPES.md section 12; `?shapes=1`): off, a run refuses to load a map
      *  with any part other than an axis box (a turned box, a convex part or an exact mesh). The readers' new paths act
      *  only where parts exist, so a map without them plays the same either way. Off until the owner approves after play */
     shapes: false,
   },
-  // The 3D overhaul's physics flag (docs/OVERHAUL_3D.md "Migration rules", task I1a): 'rapier' answers the world half of
-  // the spatial aim, line of sight, the spatial player shots (traj 1) and beams with src/physics (Rapier, built from the
-  // tile adapter's WorldModel; sim/physseam.ts); 'tiles' keeps the tile column model. Enemy shots and the planar player
-  // shots (ROADMAP F65) stay on the tile World either way until I1c. On by default since X1b-1 (D52); X1b-3 deletes the
-  // flag and its tile path.
+  // Physics (docs/OVERHAUL_3D.md "Physics (I1a)"): src/physics (Rapier, built from the run's WorldModel; sim/physseam.ts)
+  // answers every world query; its flag ('tiles' kept the tile column model) went at X1b-3.
   physics: {
-    engine: 'rapier' as 'tiles' | 'rapier',
-    // I1b: the partner's body on the flag moves through Rapier's character controller (src/physics/controller.ts; docs/
+    // I1b: the partner's body moves through Rapier's character controller (src/physics/controller.ts; docs/
     // LOCOMOTION.md "Resolvers"). Its capsule is the body's footprint (rules.size `body`) and height, shrunk by `offset`,
-    // with `headMargin` off its top (S1 O5; sim/world.ts HEAD_EPS). Rapier's autostep is off: rises up to
-    // rules.player.stepHeight are our own step rule's (S1 O4, ROADMAP F34). Enemies and bodies stay on the tile World (I1c)
+    // with `headMargin` off its top (S1 O5). Rapier's autostep is off: rises up to rules.player.stepHeight are our own
+    // step rule's (S1 O4, ROADMAP F34). Enemies move on the navmesh and Rapier (I1c)
     controller: {
       /** [B] m: the controller's skin (S1 §7: 0.001 stalled slow moves) */
       offset: 0.01,
@@ -95,17 +86,15 @@ export const defaultRules = {
       },
     },
   },
-  // The 3D overhaul's navigation flag (docs/OVERHAUL_3D.md "Navigation (I3)"): 'navmesh' answers navDir, navReached and
-  // navDist from src/nav (Recast/Detour, one tiled navmesh per width group, built from the tile adapter's WorldModel;
-  // sim/navseam.ts); 'flow' keeps the tile World's flow and wide fields. Independent of physics.engine. Enemies still
-  // move on the tile World (I1c); only their steering changes. On by default since X1b-1 (D52); X1b-3 deletes the flag.
+  // Navigation (docs/OVERHAUL_3D.md "Navigation (I3)"): src/nav (Recast/Detour, one tiled navmesh per width group, built
+  // from the run's WorldModel; sim/navseam.ts) answers navDir, navReached, navDist and placement; its flag ('flow' kept
+  // the tile World's flow fields) went at X1b-3.
   // Every Recast number is an integer cell count, written here and never computed (docs/spikes/S1-physics.md §8, O9:
   // floor(0.6 / 0.05) is 11 in float). The vertical counts follow the physical sizes they stand for (the sim's 0.6 m
   // step and the bodies' heights are the authority; tests/nav.test.ts derives them again); the I3 review moved the cell
   // height from O9's 0.05 m to 0.02 m (ROADMAP F79) and every vertical count with it. Recast stores a compact span's
   // clearance in 8 bits, so no vertical count may pass 255 cells (5.1 m at 0.02; 0.01 m would put Extra Large at 278).
   nav: {
-    engine: 'navmesh' as 'flow' | 'navmesh',
     /** [B] cell size (m, S1 §8) and cell height (m: 0.02, the I3 review, ROADMAP F79; O9 had 0.05) */
     cs: 0.1, ch: 0.02,
     /** [B] cells: 30 × 0.02 = 0.6 m, rules.player.stepHeight: the agent's step (Detour's climb) */
@@ -129,21 +118,16 @@ export const defaultRules = {
      *  narrow  Tiny, Small, Medium   r 5 (0.5 m: Medium 0.46)      h 48 (0.96 m: Totodile 0.953)
      *  large   Large                 r 7 (0.7 m: Large 0.66)       h 85 (1.70 m: Heracross 1.689)
      *  xl      Extra Large           r 9 (0.9 m: Extra Large 0.88) h 139 (2.78 m: Onix 2.777)
-     *  These radii are the generated maps' (G1's mesh worlds); adapter maps override narrow (adapterRadius). */
+     *  (The tile adapter's maps took narrow at 4 cells, the owner's F77 decision; they went at X1b-3.) */
     groups: {
       narrow: { radius: 5, height: 48 },
       large: { radius: 7, height: 85 },
       xl: { radius: 9, height: 139 },
     },
-    /** [B] cells: the radii on adapter maps (world/adapter.ts isAdapterModel: the tile maps' WorldModels) where they
-     *  differ from groups. Owner's decision on F77 (2026-11-25): narrow is 4 cells (0.4 m) on adapter maps, so the tile
-     *  maps' 1.0 m one-tile necks stay open as the tile sim has them (at 5 cells they erode shut); Medium (0.46 m)
-     *  overlaps a neck's walls by 6 cm there, which I1c re-checks (ROADMAP F77). Generated maps keep 5 (groups.narrow) */
-    adapterRadius: { narrow: 4 },
-    /** [C] m, generated maps only (G1a; ROADMAP F120): the funnel (corridor following) takes each portal shrunk by this
+    /** [C] m (G1a; ROADMAP F120): the funnel (corridor following) takes each portal shrunk by this
      *  at both ends, so a route rounding a convex corner keeps clear of the corner vertex. Recast's chamfer-metric erosion
      *  leaves a corner vertex up to about a tenth of a metre closer to the corner than the agent's radius (a Large walker
-     *  clipped a wall's end by 0.09 m on the 3D range). Adapter maps keep their funnel (0) */
+     *  clipped a wall's end by 0.09 m on the 3D range) */
     funnelMargin: 0.1,
     /** [B] cells: a giant at the 3.57 m draw cap (179 × 0.02 = 3.58 m), built only by the report of what it would lose */
     giantHeight: 179,
@@ -163,9 +147,7 @@ export const defaultRules = {
     goalSnap: 4,
     /** [C] m: how far a body in a liquid looks for the navmesh to swim to (ROADMAP F2; the tile shore's 16-tile reach) */
     shoreReach: 16,
-    /** [C] m: the contest field's price for entering a vent-field polygon (more than any route on a map) */
-    hazardCost: 4096,
-    // I1c (docs/OVERHAUL_3D.md "Actors (I1c)"; owner's Q1, 2026-11-27): with both flags on (is3D) every width group's
+    // I1c (docs/OVERHAUL_3D.md "Actors (I1c)"; owner's Q1, 2026-11-27): every width group's
     // graph gets one-way 'drop' links, generated and validated when its navmesh is built (src/nav/graph.ts drops): from a
     // boundary edge of a polygon to a lower polygon of the same group straight out from it, so a walker keeps today's
     // ledge rule (it walks off onto a lower floor and falls under the sim's gravity) by route, never by straying off the
@@ -287,7 +269,6 @@ export const defaultRules = {
     coyote: 0.1,
     iframes: 0.55, // [B]
     knockback: 9, // [B]
-    crowdPush: 3, // [B]
     dashSpeed: 24, // [B]
     dashTime: 0.17, // [B]
     dashCooldown: 1.5, // [B] legacy; Dash now spends a Reflex charge (combat.reflexRecharge)
@@ -395,7 +376,7 @@ export const defaultRules = {
     extentRange: [0.1, 6] as [number, number], // [B] bottom of Tiny and top of Extra Large for the tilt (m)
     wideRatio: 1.5, // [B] an idle frame at least this much wider than tall is normalised on width / wideRatio
     playerRadius: [0.48, 0.72] as [number, number], // [B] partner hurtbox clamp around the old shared 0.55 m (0.42 floor: +17 % bot survival, 0.48: +10 %)
-    heavyRadius: 0.5, // [B] a footprint (`body`) at or above this routes on the wide (2 × 2 block) navigation field (sim/world.ts)
+    heavyRadius: 0.5, // [B] a footprint (`body`) at or above this routes with the wide navigation groups (sim/navseam.ts)
     // [B] footprints scaled by a body size (E.size) stop here: pursuers must fit the two-tile routes the
     // location and habitat gates guarantee to every essential space (a body ≥ 1 m needs three tiles; docs/SIZING.md)
     bodyCap: 0.95,
@@ -566,20 +547,6 @@ export const defaultRules = {
     /** crowd-control meter: after `limit` s of stun / freeze / root inside the decay window, immune for `immune` s */
     cc: { limit: 2, decay: 1 / 3, immune: 4 },
   },
-  // [I] Generated maps (src/world/maps.ts). `mode: 'authored'` keeps the handcrafted arenas exactly; 'generated' builds
-  // each stage biome that `locations` names from the stage seed (seed + stage*7919 + loop*104729). Other biomes stay
-  // authored (the classic generator was deleted at C1).
-  worldgen: {
-    mode: 'authored' as 'authored' | 'generated',
-    size: 128, // tiles (m) per side of a generated region
-    regionSeed: -1, // ≥ 0: use this region seed for every stage instead of the run's (experiments: hold the map, vary the run)
-    /** an authored arena that replaces every stage's map: 'range' is the training range (src/world/arenas.ts) */
-    arena: '',
-    /** Pokémon locations (src/world/locations, docs/LOCATIONS.md) or habitat recipes: a stage biome listed here is built
-     *  by the location generator (src/world/locgen) or the habitat generator from that data. '' = authored. Chosen
-     *  where the stage's spawn table fits the place's canonical ecology; any location can be forced with ?loc=. */
-    locations: { meadow: 'viridian-forest', dusk: 'mt-moon', badlands: '', frost: '' } as Record<string, string>,
-  },
   // The 3D world generator (task G1a; docs/WORLDGEN3D.md, docs/tasks/G1a.md). src/rules/envelope.ts derives every size,
   // band and clearance the generator builds and checks from these, rules.size, rules.player, rules.physics, rules.nav,
   // rules.anatomy and the framing source (cameraClearance). A shipped map cannot set any of them (WORLDGEN3D Q14.3).
@@ -621,23 +588,6 @@ export const defaultRules = {
       features: 4, states: 3, bytes: 16 * 1024 * 1024,
     },
   },
-  // [I] W4 materials (rules/surfaces.ts): trees, bushes and rocks have a material, burn, break and leave stumps or
-  // rubble; wall and platform become a mutable overlay; a watchdog keeps the map reachable. false = today's rules.
-  // [I] Habitat maps (src/world/habitat, docs/HABITATS.md): vent fields erupt on a fixed cycle of stage time, so the
-  // hazard state is a pure function of time (the validator checks the dormant and venting states; the warning is the
-  // escape window for anyone already in the field: 1.5 s at a walk covers more than the 4-tile exit bound).
-  // `pct` is the share of an actor's maximum HP one damage tick takes (5 ticks per eruption = 10 %), the same for the
-  // trainer and every creature. `ice` is the lifecycle of a frozen water
-  // tile (docs/HABITAT_STATES.md): it cracks `crack` s before it thaws (a cue), and an actor still on it when it opens
-  // is put on the nearest dry shore and loses `dunk` of its maximum HP (never its last HP).
-  habitat: {
-    vent: { period: 10, warn: 1.5, active: 2.5, pct: 0.02, tick: 0.5 },
-    ice: { crack: 2, dunk: 0.1 },
-    // a tidal map (HabMeta.tide, docs/HABITATS.md "Tide"): one cycle of `period` s of stage time, low water for the first
-    // `low` s, then `warn` s of rising-water warning (still dry), then high water to the end of the cycle (the tidal floor is
-    // open water). low = period: always low; low = warn = 0: always high. A pure function of the sim tick, like the vents.
-    tide: { period: 90, low: 44, warn: 8 },
-  },
   // [I] Liquid exposure and exposed falls (sim/hazards.ts, docs/HAZARDS.md). Every Pokémon can walk into open water
   // or lava and back out; only actual geometry (walls, faces higher than a step, decks) stops movement. A Pokémon in
   // contact with a liquid it is not safe in loses maxHp / `lethal` per second of simulation time (whole HP points,
@@ -648,10 +598,9 @@ export const defaultRules = {
   //   lava   safe only for species listed in `safeSpecies` (an explicit flag: nothing is configured, so every
   //          Pokémon is vulnerable; a Fire-type rule would be a design decision, not a default)
   // `speed` multiplies an exposed Pokémon's walking speed (a safe swimmer keeps `safeSpeed`); `jump`: whether an
-  // exposed Pokémon can jump out of the liquid. A ground actor whose centre is over a void tile (a location map's
-  // chasm) has no support and falls; below the map's floor minus `killDepth` m it is knocked out (once). After a
-  // hazard knockout the next Pokémon comes in on the last supported dry ground the trainer stood on (`recover`).
-  // `enabled: false` restores the earlier rules (liquids and chasms block as walls): replay checksums unchanged.
+  // exposed Pokémon can jump out of the liquid. A ground actor with no support (open air) falls; below the map's lowest
+  // floor minus `killDepth` m it is knocked out (once). After a hazard knockout the next Pokémon comes in on the last
+  // supported dry ground the trainer stood on (`recover`). `enabled: false` turns liquid contact and the kill depth off.
   hazards: {
     enabled: true,
     water: { lethal: 5, speed: 0.75, safeSpeed: 0.95, jump: false, safeTypes: ['tide'] as string[], safeMoves: ['surf'] as string[] },
@@ -676,18 +625,6 @@ export const defaultRules = {
     /** the ledge rule of a body with no ledge row (src/rules/traversal.ts LedgeRule; D30) */
     ledge: { ...LEDGE_DEFAULT },
   },
-  surfaces: {
-    /** materials on the handcrafted arenas too (off: they apply to generated regions only, so the default game is
-     *  unchanged until materials are tuned with people; bot runs on the authored Meadow die earlier with them on) */
-    inAuthored: false,
-    coverLossCap: 0.4, // fraction of a region's cover props that may be lost for good; past it, fire stops spreading to the rest
-    watchdogEvery: 2, // s between reachability checks
-    watchdogFloor: 0.9, // reachable walkable area must stay at least this share of the base map's
-    propIgnite: 0.06, // chance per 0.1 s pass that a burning prop lights a flammable prop beside it (leaf)
-    grassToProp: 0.02, // chance per 0.1 s pass that a burning grass tile lights a prop beside it (leaf)
-    woodSpread: 0.045, // wood catches at this fraction: about 1 in 7 over a neighbour's 6 s burn, so with ~4 neighbours a forest fire dies out instead of crossing the region
-    hitIntegrity: 1, // integrity damage per point of hit damage (type chart applies)
-  },
   bodies: {
     looseRocks: 8, // Medium rocks scattered on each route; Power 2 moves roll them into the horde
     cap: 64,
@@ -707,8 +644,6 @@ export const defaultRules = {
     combineWindow: 0.2, combineCos: 0.7071, // holds combine like pushes: within 0.2 s and 45°, stronger Power + 1
     /** the impact rule between bodies: a body moving at 5 m/s or more hits and shoves the bodies it touches */
     bodyCollisions: true,
-    /** flow-field cost of a burning tile for enemy navigation (1 = fire does not change paths) */
-    burnNavCost: 8,
     /** bodies one player's Create can keep at once; the oldest breaks first */
     createCap: 6,
     /** carrying a body (src/sim/carry.ts): the carrier's speed ×, the pick-up reach beyond body + partner radius (m), a
@@ -737,8 +672,8 @@ export const defaultRules = {
     // wind-up is refunded from the next cooldown, so damage per second is unchanged.
     windup: { strike: 0.1, dash: 0.06, cone: 0.1, nova: 0.1, spin: 0.08, aura: 0.1, homing: 0.08, orb: 0.09, bolt: 0.07, barrage: 0.08, lob: 0.1, boomerang: 0.08, beam: 0.12, chain: 0.12, vortex: 0.12, meteor: 0.14, smite: 0.12, drain: 0.08, orbit: 0.1, trail: 0.06, trap: 0.1, buff: 0.12, weather: 0.12 } as Record<string, number>,
   },
-  /** Pokémon collision (task PC, D27): bodies solid to each other, responses as data (src/rules/collision.ts). On by
-   *  default on the 3D stack (is3D; task PC-P); the tile game has none */
+  /** Pokémon collision (task PC, D27): bodies solid to each other, responses as data (src/rules/collision.ts); on for
+   *  every run since PC-P */
   collision: COLLISION_DEFAULT,
   /** the shape system's tunables (docs/SHAPES.md 3.2, 3.4, 4.2, 4.3; src/rules/worldshapes.ts): the form budgets, the fit
    *  measure, the small-part rule. The library in src/world/shapes reads them from here (task SH2) */
@@ -749,9 +684,3 @@ export const defaultRules = {
 };
 
 export type Rules = typeof defaultRules;
-
-/** I1c (docs/OVERHAUL_3D.md "Actors (I1c)", owner's Q3 of 2026-11-27): both flags on, the 3D stack. Every I1c behaviour
- *  (enemies on the navmesh with drop links, heights from Rapier, placement on the navmesh, shots and bodies on Rapier,
- *  the bot's probes) switches on only here; with one flag alone everything stays as I1a, I1b and I3 left it */
-export const is3D = (r: { readonly physics: { readonly engine: string }; readonly nav: { readonly engine: string } }): boolean =>
-  r.physics.engine === 'rapier' && r.nav.engine === 'navmesh';

@@ -6,23 +6,19 @@
 // not training targets, which skip the flow-field chase the co-op wave will pay for). The player is made unkillable,
 // then tick times are sampled while the live count sits within ±10% of the target.
 //
-// `--physics rapier` runs the sim with rules.physics.engine 'rapier' (task I1a: the world half of aim, line of sight, shots and
-// beams on src/physics) and reports physics' share: the time spent inside Rapier queries per tick (a profiling clock in
-// PhysicsWorld), at the tick-time p95 and as its own percentiles. Map builds at entry happen before sampling. I1b: it
-// also times the whole resolver per call (the controller move from sim/physseam.ts PhysicsMover, JS and Rapier together):
-// the partner's own move each tick, and the summed crowd and body shoves (locomotion.ts flushShoves: a move with dy 0).
-//
-// `--nav navmesh` runs the sim with rules.nav.engine 'navmesh' (task I3: enemies steer by src/nav's navmeshes; independent
-// of --physics) and reports navigation's share the same way (a profiling clock on sim/navseam.ts NavBridge: steering,
-// fields, rebuilds and the shore search), with each map's navmesh build time (at entry, before sampling).
+// It reports physics' share: the time spent inside Rapier queries per tick (a profiling clock in PhysicsWorld), at the
+// tick-time p95 and as its own percentiles. Map builds at entry happen before sampling. I1b: it also times the whole
+// resolver per call (the controller move from sim/physseam.ts PhysicsMover, JS and Rapier together): the partner's own
+// move each tick, and the summed body shoves (locomotion.ts flushShoves: a move with dy 0). And navigation's share the
+// same way (a profiling clock on sim/navseam.ts NavBridge: steering, fields and the shore search), with each map's
+// navmesh build time (at entry, before sampling). (The flags --physics and --nav went at X1b-3: every run is on Rapier
+// and the navmesh.)
 //
 // `--viewsight` turns rules.aim.viewSight on (task CL: spatial shots launch from and are checked from the anatomical eye;
 // with --aim, the aimbot's lens follows the camera law).
-// `mesh:<map>` (task X1a) plays an authored 3D map (src/rules/maps: `mesh:range`, the 3D training range) on the shipped
-// rules (src/rules/shipped.ts: Rapier, the navmesh, the generated map, the player's shots along the crosshair's line,
-// D51) instead of the tile meadow;
-// it needs `--physics rapier --nav navmesh`. The gate `perf-sim-mesh-50` judges it at REALISTIC_CROWD; `perf-sim-mesh`
-// is its 500-Pokémon benchmark (D49).
+// `mesh:<map>` (task X1a) plays an authored 3D map (src/rules/maps: `mesh:range`, the 3D training range, the default) on
+// the shipped rules (the player's shots along the crosshair's line, D51). The gate `perf-sim-mesh-50` judges it at
+// REALISTIC_CROWD; `perf-sim-mesh` is its 500-Pokémon benchmark (D49).
 // `--repeat N` replays every run N times and keeps, for each tick, the fastest of the N timings. The runs are
 // deterministic, so tick i does the same work each time: the minimum strips scheduler and GC noise, which on a
 // shared machine can triple the raw p99. Both the raw (first pass) and the min-of-N percentiles are printed;
@@ -44,19 +40,17 @@ import type { SimContext } from '../src/sim/types';
 import { PhysicsMover } from '../src/sim/physseam';
 import { REALISTIC_CROWD } from './lib/gateprofiles';
 import { mapById } from '../src/rules/maps';
-const engine = process.argv.includes('--physics') ? process.argv[process.argv.indexOf('--physics') + 1] : 'tiles';
-if (engine !== 'tiles' && engine !== 'rapier') throw new Error(`--physics tiles|rapier, not ${engine}`);
-if (engine === 'rapier') { await initPhysicsNode(); PhysicsWorld.clock = () => performance.now(); }
-// I3: --nav flow|navmesh
-const navEngine = process.argv.includes('--nav') ? process.argv[process.argv.indexOf('--nav') + 1] : 'flow';
-if (navEngine !== 'flow' && navEngine !== 'navmesh') throw new Error(`--nav flow|navmesh, not ${navEngine}`);
-if (navEngine === 'navmesh') { await initNavNode(); NavBridge.clock = () => performance.now(); NavGraph.clock = () => performance.now(); }
+for (const gone of ['--physics', '--nav']) if (process.argv.includes(gone)) throw new Error(`${gone} was removed (X1b-3: every run is on Rapier and the navmesh)`);
+await initPhysicsNode(); PhysicsWorld.clock = () => performance.now();
+await initNavNode(); NavBridge.clock = () => performance.now(); NavGraph.clock = () => performance.now();
+/** the stack every run is on (printed as before X1b-3, when they were the flags' values) */
+const engine = 'rapier', navEngine = 'navmesh';
 /** per sampled tick (first pass): the ms spent in navigation; each map's navmesh build (ms) */
 const navRaw: number[] = [], navBuilds: string[] = [];
 /** I1b: the resolver's time per call (first pass, sampled ticks only), ms: the partner's move and the summed shoves */
 const moveMs: number[] = [], shoveMs: number[] = [], resolverRaw: number[] = [];
 let sampling = false, tickResolver = 0;
-if (engine === 'rapier') {
+{
   const move = PhysicsMover.prototype.move;
   PhysicsMover.prototype.move = function (this: PhysicsMover, b) {
     const t0 = performance.now();
@@ -75,8 +69,8 @@ const repeat = Math.max(1, Number(process.argv[process.argv.indexOf('--repeat') 
 const aimed = process.argv.includes('--aim');
 // `--viewsight` turns rules.aim.viewSight on (CL: spatial shots launch from and are checked from the anatomical eye)
 const viewSight = process.argv.includes('--viewsight');
-// PC-P: Pokémon collision is on by default on the 3D stack (both flags); PC's `--collide` went with its flag
-if (process.argv.includes('--collide')) throw new Error('--collide was removed (task PC-P): Pokémon collision is on by default with --physics rapier --nav navmesh');
+// PC-P: Pokémon collision is on for every run; PC's `--collide` went with its flag
+if (process.argv.includes('--collide')) throw new Error('--collide was removed (task PC-P): Pokémon collision is on for every run');
 // PERF_RULES='<json>' (I1c): rule overrides merged into every run, for measuring a variant (e.g. no drop links:
 // '{"nav":{"drops":{"max":0}}}')
 const PERF_RULES = process.env.PERF_RULES ? JSON.parse(process.env.PERF_RULES) as Record<string, unknown> : {};
@@ -85,21 +79,18 @@ function deepMerge(a: Record<string, unknown>, b: Record<string, unknown>): Reco
   for (const [k, v] of Object.entries(b)) out[k] = v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' ? deepMerge(out[k] as Record<string, unknown>, v as Record<string, unknown>) : v;
   return out;
 }
-// X1a: mesh:<map>, an authored 3D map on the shipped rules (the 3D stack only). Since X1b-1 the defaults are the
-// shipped rules; without mesh: a run plays the tile meadow with the tile game's aim rules (no eye, no crosshair line),
-// as before X1b-1, until X1b-3 deletes the tile World
-const meshMap = process.argv.find((a) => a.startsWith('mesh:'))?.slice(5) ?? null;
-if (meshMap !== null && !mapById(meshMap)) throw new Error(`mesh:${meshMap}: no authored 3D map by that name`);
-if (meshMap !== null && (engine !== 'rapier' || navEngine !== 'navmesh')) throw new Error('mesh:<map> runs on the 3D stack: add --physics rapier --nav navmesh');
-const MESH_RULES: Record<string, unknown> = meshMap ? { world: { map: meshMap } } : { world: { source: 'tiles' }, aim: { viewSight: false, crosshairLine: false } };
+// X1a: mesh:<map>, an authored 3D map on the shipped rules (the defaults since X1b-1); the range without one
+const meshMap = process.argv.find((a) => a.startsWith('mesh:'))?.slice(5) ?? 'range';
+if (!mapById(meshMap)) throw new Error(`mesh:${meshMap}: no authored 3D map by that name`);
+const MESH_RULES: Record<string, unknown> = { world: { map: meshMap } };
 const raw: number[] = [], best: number[] = [];
 let coated = 0, coatSamples = 0;
 for (const [species, seed] of [['totodile', 1], ['cyndaquil', 2], ['bulbasaur', 3]] as [string, number][]) {
   let mins: Float64Array | null = null, mask: Uint8Array | null = null;
   for (let r = 0; r < (process.argv.includes('--repeat') ? repeat : 1); r++) {
-    const ctx = createRun({ seed, species, mods: [crowd(target)], ruleOverrides: deepMerge(deepMerge(MESH_RULES, { physics: { engine }, nav: { engine: navEngine }, ...(viewSight ? { aim: { viewSight: true } } : {}) }), PERF_RULES) as never });
-    if (r === 0 && ctx.nav) navBuilds.push(`${species} seed ${seed} ${ctx.nav.buildMs.map((v) => v.toFixed(0)).join('+')} ms`);
-    if (r === 0 && ctx.nav?.full) actorRuns.push(ctx);
+    const ctx = createRun({ seed, species, mods: [crowd(target)], ruleOverrides: deepMerge(deepMerge(MESH_RULES, { ...(viewSight ? { aim: { viewSight: true } } : {}) }), PERF_RULES) as never });
+    if (r === 0) navBuilds.push(`${species} seed ${seed} ${ctx.nav.buildMs.map((v) => v.toFixed(0)).join('+')} ms`);
+    if (r === 0) actorRuns.push(ctx);
     const times: number[] = [], inBand: number[] = [];
     // keep the bot alive so the crowd can build (F200: a shove into a liquid never ends the run)
     while (ctx.time < 240) {

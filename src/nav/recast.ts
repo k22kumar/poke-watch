@@ -31,7 +31,7 @@ let heap: (() => number) | null = null;
 
 /** the core namespace after init; throws before */
 export function recast(): Recast {
-  if (!ready) throw new Error('nav: recast-navigation is not initialised (await initNavNode() in Node, bootRecast() in the page) before createRun with rules.nav.engine = \'navmesh\'');
+  if (!ready) throw new Error('nav: recast-navigation is not initialised (await initNavNode() in Node, bootRecast() in the page) before createRun');
   return core;
 }
 

@@ -48,7 +48,7 @@ test('rules.nav: every Recast number is an integer cell count, the groups in asc
 test('each group\'s agent covers its widest footprint and the tallest body today\'s gates carry for it', () => {
   const N = rules.nav, body = (id: string) => rules.size.classes.find((c) => c.id === id)!.body;
   // footprints: every class of the group (WORLDGEN3D Q7), at the class value (no tilt: SIZING "Footprint")
-  // (rules.nav.groups: the generated maps' radii; adapter maps' narrow radius is the owner's F77 decision, tested below)
+  // (rules.nav.groups: the generated maps' radii, the owner's F77 decision tested below)
   const groupClasses: Record<string, string[]> = { narrow: ['tiny', 'small', 'medium'], large: ['large'], xl: ['xl'] };
   for (const [name, classes] of Object.entries(groupClasses)) {
     const widest = Math.max(...classes.map(body));
@@ -67,18 +67,16 @@ test('each group\'s agent covers its widest footprint and the tallest body today
   assert.ok(N.giantHeight * N.ch >= 3.57 && (N.giantHeight - 1) * N.ch < 3.57, 'the giant report height covers the 3.57 m cap');
 });
 
-test('F77 (owner, 2026-11-25): the narrow agent is 4 cells on adapter maps, so a 1.0 m one-tile neck is open; 5 on generated maps', () => {
-  assert.equal(rules.nav.adapterRadius.narrow, 4, 'adapter maps: 4 cells');
+test('F77 (owner, 2026-11-25): the narrow agent is 5 cells on generated maps, so a 1.0 m one-tile neck is the narrow group\'s and closed', () => {
+  // X1b-3: the adapter maps' half (4 cells, the neck open on the tile maps' models) went with the tile adapter
   assert.equal(rules.nav.groups.narrow.radius, 5, 'generated maps: 5 cells');
-  assert.ok(Number.isInteger(rules.nav.adapterRadius.narrow));
-  assert.deepEqual(groupsOf(rules, [], true).map((x) => [x.name, x.agent.radius]), [['narrow', 4], ['large', 7], ['xl', 9]]);
-  assert.deepEqual(groupsOf(rules, [], false).map((x) => [x.name, x.agent.radius]), [['narrow', 5], ['large', 7], ['xl', 9]]);
+  assert.deepEqual(groupsOf(rules, []).map((x) => [x.name, x.agent.radius]), [['narrow', 5], ['large', 7], ['xl', 9]]);
   // two rooms joined only by a one-tile neck: 1.0 m wide, 3 m long, in a wall band along z = 0 (the tile maps' shape)
   const neck = (source?: string): Fixture => ({
     size: [24, 24], source, floors: [{ x0: -12, z0: -12, x1: 12, z1: 12, y: 0 }],
     walls: [{ x0: -12, z0: -1.5, x1: -0.5, z1: 1.5, y: 3 }, { x0: 0.5, z0: -1.5, x1: 12, z1: 1.5, y: 3 }],
   });
-  for (const [source, open] of [['habitat:river-gorge', true], ['location:mt-moon', true], ['arena:range', true], [undefined, false], ['g1-mesh', false]] as const) {
+  for (const [source, open] of [[undefined, false], ['g1-mesh', false]] as const) {
     withNav(neck(source), small(), (N) => {
       const G = g('narrow'), F = N.field(G, 'goal', 0, 0, 8, 2)!;
       assert.equal(N.reaches(G, F, 0, 0, -8, 0), open, `narrow through a 1.0 m neck on ${source ?? 'a model with no meta'}`);

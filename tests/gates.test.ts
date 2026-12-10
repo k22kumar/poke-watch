@@ -33,12 +33,11 @@ test('gates: profiles hold known gates; base is the four of npm run check plus c
   for (const g of Object.values(GATES)) assert.ok(others.has(g.id), `${g.id} is in no profile`);
 });
 
-test('gates: under D8 every navwalk, stuckwatch and perf-sim gate runs both flags on, with its known list', () => {
+test('gates: every stuckwatch gate runs with its known list, every perf-sim gate alone with --gate (the flags D8 named went at X1b-3)', () => {
   for (const g of Object.values(GATES)) {
     const s = g.run.join(' ');
-    if (!/navwalk|stuckwatch|perf-sim/.test(s)) continue;
-    assert.match(s, /--physics rapier --nav navmesh/, g.id);
-    if (/navwalk/.test(s)) assert.match(s, /--known tests\/fixtures\/navwalk-known\.json/, g.id);
+    if (!/stuckwatch|perf-sim/.test(s)) continue;
+    assert.doesNotMatch(s, /--physics|--nav /, `${g.id}: the flags went at X1b-3`);
     if (/stuckwatch/.test(s)) assert.match(s, /--known tests\/fixtures\/stuckwatch-known\.json/, g.id);
     if (/perf-sim/.test(s)) { assert.ok(g.alone, `${g.id} must run alone`); assert.match(s, /--gate/, g.id); }
     if (g.reference) assert.doesNotMatch(g.reference.run.join(' '), /--physics rapier/, `${g.id}: its reference is flag-off`);

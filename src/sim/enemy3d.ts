@@ -1,5 +1,5 @@
-// Enemies on the 3D stack (task I1c; docs/OVERHAUL_3D.md "Actors (I1c)"; owner's Q1 and Q2 of 2026-11-27). With both
-// flags on (rules/defaults.ts is3D) a ground enemy's move resolves here instead of the tile World's moveBody:
+// Enemies on the 3D stack (task I1c; docs/OVERHAUL_3D.md "Actors (I1c)"; owner's Q1 and Q2 of 2026-11-27): a ground
+// enemy's move resolves here:
 //   walking (mesh 0)   it stays on its width group's navmesh. A move is taken when its end is on a polygon of the group
 //                      and Rapier's support there is within the snap-down rule (rules.enemy fall: 0.65 m below the feet,
 //                      up to a step above); the one ground ray per moving enemy per tick is that support, and it is the
@@ -10,7 +10,8 @@
 //                      under the sim's gravity onto the landing; grounded at the end it rejoins the mesh.
 //   off the mesh (2)   a knock past rules.hazards.forcedKnock, a swim, a landing where no polygon is: the move is a Rapier
 //                      sweep with one slide, the height Rapier's support (a rise up to a step is climbed, anything lower is
-//                      fallen to: no snap), and avoidsStep keeps it out of open air and lethal liquids unless knocked.
+//                      fallen to: no snap). Nothing keeps it out of open air or a lethal liquid it walks to on its own
+//                      (the tile World's avoidsStep never answered on the mesh world and went at X1b-3: ROADMAP F294).
 //                      Grounded on a polygon it rejoins the mesh; grounded beside one (rules.nav.offMesh.rescue) it walks
 //                      back; with none near for rules.nav.offMesh.putBack seconds it is put back with place().
 // No controller and no Rapier body per enemy (S1 O2); no sweep for an enemy walking on the mesh.
@@ -18,13 +19,13 @@
 import { NONE } from '../nav/graph';
 import { RayHit } from '../world/sight';
 import { navWide } from '../rules/sizing';
-import { avoidsStep, safeIn } from './hazards';
+import { safeIn } from './hazards';
 import type { NavBridge } from './navseam';
 import type { PhysicsWorld } from '../physics/world';
 import type { SimContext } from './types';
 import { GROUND, worldOf, type NavGoal } from './worldquery';
 
-/** the snap-down rule (sim/enemies.ts, the tile path's fall test): supported while the support lies no more than this
+/** the snap-down rule (the tile World's fall test, kept): supported while the support lies no more than this
  *  below the feet (plus the tick's fall) */
 const SNAP = 0.65;
 const PT = new Float64Array(3);
@@ -90,7 +91,7 @@ function fall(ctx: SimContext, i: number, y: number, s: number, dt: number): num
 /** a steering probe on the 3D stack: is (x, z) off enemy i's own group's navmesh for feet at y (the edge its moves stop
  *  at: a wall, a face it cannot step, open air, a liquid, a drop)? */
 export function offMesh3D(ctx: SimContext, i: number, x: number, y: number, z: number): boolean {
-  const B = ctx.nav!, r = bodyR(ctx, i);
+  const B = ctx.nav, r = bodyR(ctx, i);
   return B.nav!.locate(B.groupOf(r, navWide(r, ctx.rules)), x, y, z, 0, PT) === NONE;
 }
 
@@ -100,7 +101,7 @@ export function offMesh3D(ctx: SimContext, i: number, x: number, y: number, z: n
  * taken only toward it); `blocked` is called when a walk was refused at the mesh's edge (the caller follows the field).
  */
 export function moveGround3D(ctx: SimContext, i: number, ox: number, oz: number, nx: number, nz: number, forced: boolean, dt: number, goal: NavGoal, blocked: () => void): void {
-  const E = ctx.enemies, B = ctx.nav!, W = worldOf(ctx), N = B.nav!, P = B.physFor(W), S = actorStats(B);
+  const E = ctx.enemies, B = ctx.nav, W = worldOf(ctx), N = B.nav!, P = B.physFor(W), S = actorStats(B);
   const st = ctx.rules.player.stepHeight, R = ctx.rules.nav;
   const r = bodyR(ctx, i), tall = E.tall[i], g = B.groupOf(r, navWide(r, ctx.rules));
   const feet = E.py[i];
@@ -115,12 +116,11 @@ export function moveGround3D(ctx: SimContext, i: number, ox: number, oz: number,
       // the one ground ray: Rapier's support at the move's end, from a step above the feet
       // the owner's ground-ray budget (2026-11-27, option 1): on a flat polygon the support found by the last ray cast on
       // that same polygon is reused; entering another polygon, or on a sloped one, casts again
-      const geo = W.tiles.geoGen; // a geometry change rebuilds the physics world and the navmesh: cast afresh
       const take = (x: number, z: number): number => {
         const q = N.locate(g, x, feet, z, 0, PT);
         if (q === NONE) return NaN;
         let s: number;
-        if (E.rayPoly[i] === q && E.rayVer[i] === geo && N.graphs[g].isFlat(q) && P.boxPlanHas(E.rayBox[i], x, z)) {
+        if (E.rayPoly[i] === q && N.graphs[g].isFlat(q) && P.boxPlanHas(E.rayBox[i], x, z)) {
           s = E.rayY[i]; S.reused++;
           if (RAY_AUDIT.on) { RAY_AUDIT.reused++; const t = P.bodySupportBelow(x, feet + st, z, st + SNAP + 0.05); if (t !== s) { RAY_AUDIT.differ++; if (RAY_AUDIT.ex.length < 6) RAY_AUDIT.ex.push(`${x.toFixed(2)},${z.toFixed(2)} feet ${feet} cached ${s} ray ${t} polyFloor ${PT[1]}`); RAY_AUDIT.maxErr = Math.max(RAY_AUDIT.maxErr, t === -Infinity ? Infinity : Math.abs(t - s)); } }
         } else {
@@ -129,7 +129,7 @@ export function moveGround3D(ctx: SimContext, i: number, ox: number, oz: number,
           if (s === -Infinity) { E.rayPoly[i] = -1; return NaN; }
           // cached only when the ray stood on a box's exact top: the reuse then holds while the walker stays on the same flat
           // polygon and over the same box's plan (a flat polygon may span a small rise of another box), so it is exact
-          if (P.supBox >= 0) { E.rayPoly[i] = q; E.rayVer[i] = geo; E.rayY[i] = s; E.rayBox[i] = P.supBox; } else E.rayPoly[i] = -1;
+          if (P.supBox >= 0) { E.rayPoly[i] = q; E.rayY[i] = s; E.rayBox[i] = P.supBox; } else E.rayPoly[i] = -1;
         }
         // a flat polygon's floor is exact: one far from the ground found there is another level's (a lower floor seen past
         // a lip within the layer). A sloped polygon's floor is read from its vertices and may be off by more than a metre
@@ -149,9 +149,9 @@ export function moveGround3D(ctx: SimContext, i: number, ox: number, oz: number,
         S.drops++;
         return;
       }
-      // into a liquid it is safe in (a swimmer's choice, as on the tile World): off the mesh
+      // into a liquid it is safe in (a swimmer's choice): off the mesh
       const kind = W.liquidContact(nx, W.surfaceAt(nx, GROUND, nz), nz, ctx.rules.hazards.contact);
-      if (kind && W.tiles.hazards && safeIn(ctx, kind, ctx.speciesIndex[E.species[i]])) {
+      if (kind && ctx.rules.hazards.enabled && safeIn(ctx, kind, ctx.speciesIndex[E.species[i]])) {
         E.mesh[i] = 2; E.meshT[i] = 0; E.lrem[i] = 0; S.offMesh++;
       } else {
         // slide along the mesh's edge (Detour's moveAlongSurface in effect): the nearest point of its group's navmesh to
@@ -199,8 +199,6 @@ export function moveGround3D(ctx: SimContext, i: number, ox: number, oz: number,
   if (nx !== ox || nz !== oz) {
     sweepMove(P, S, ox, feet, oz, nx - ox, nz - oz, r, tall, st);
     x = Math.fround(OUT[0]); z = Math.fround(OUT[1]);
-    // open air or a lethal liquid is never walked into on its own (hazards.ts avoidsStep), only knocked into
-    if (!forced && avoidsStep(ctx, i, ox, oz, x, z, feet)) { x = ox; z = oz; }
   }
   S.rays++;
   const s = P.bodySupportBelow(x, feet + st, z);

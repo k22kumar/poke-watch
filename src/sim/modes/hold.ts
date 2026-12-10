@@ -1,11 +1,12 @@
 // Hold: the control-point objective as a mode of its own (docs/hero-shooter-pivot.md Q14). Stand within
 // rules.objectives.hold.radius of the point for hold.time seconds to take it; Raiders standing on it drain the charge.
-// On habitat maps the point is the generated contest floor and the Raid party leaves team B's staging and takes its
-// approaches (docs/HABITATS.md "Hold contract"); src/sim/enemies.ts pins Raiders of an active habitat Hold so the
-// far-behind relocation (rules.enemy.despawnDistance) never skips the approaches. Hold is the 3v3's objective later.
+// On a map with a `contest` marker the point is there, and the Raid party leaves the `staging` marker named 'stageB' (team
+// B's staging); without them, the fallbacks below (X1b-3: the tile habitat maps' contest floor and staging went with the
+// tile World; G2b authors the markers on River Gorge and rebuilds the Raiders' approach routing). Hold is the 3v3's
+// objective later.
 //
 // src/sim/objectives.ts still schedules and finishes objectives (Hunt and Transport are survivor-only and go with the
-// loop); it calls these for everything Hold-specific. The HOLD Mode (src/mods) opens one at the start of a habitat map.
+// loop); it calls these for everything Hold-specific. The HOLD Mode (src/mods) opens one at the start of a map.
 import { balanceEnemy } from '../balance';
 import { clamp } from '../../core/util';
 import { dcos, dsin } from '../../core/detmath';
@@ -13,17 +14,23 @@ import { ringPoint, spawnEnemy } from '../enemies';
 import { allowedAt } from '../placement';
 import { ROLE } from '../pools';
 import type { Objective, SimContext } from '../types';
-import { worldOf } from '../worldquery';
+import { worldOf, type WorldQuery } from '../worldquery';
+import type { Marker } from '../../world/model';
 
-/** where the point is: the habitat contest floor, else `site()` (an open spot near the player) */
+/** the map's Hold contest point (its first `contest` marker), or null */
+export const contestMarker = (W: WorldQuery): Marker | null => W.mesh.model.markers.find((m) => m.kind === 'contest') ?? null;
+/** the map's team B staging (its `staging` marker named 'stageB'), or null */
+export const stageBMarker = (W: WorldQuery): Marker | null => W.mesh.model.markers.find((m) => m.kind === 'staging' && m.name === 'stageB') ?? null;
+
+/** where the point is: the map's contest marker, else `site()` (an open spot near the player) */
 export function holdPoint(ctx: SimContext, site: () => [number, number]): [number, number] {
-  const W = worldOf(ctx), H = W.tiles.hab;
-  return H ? [H.contest.x - W.tiles.half, H.contest.y - W.tiles.half] : site();
+  const C = contestMarker(worldOf(ctx));
+  return C ? [C.position[0], C.position[2]] : site();
 }
 
-/** how long the point is offered before it lapses: habitat maps add 30 s (the walk from staging A) */
+/** how long the point is offered before it lapses: a map with a contest marker adds 30 s (the walk from staging A) */
 export function holdOfferTime(ctx: SimContext): number {
-  return worldOf(ctx).tiles.hab ? ctx.rules.objectives.offerTime + 30 : ctx.rules.objectives.offerTime;
+  return contestMarker(worldOf(ctx)) ? ctx.rules.objectives.offerTime + 30 : ctx.rules.objectives.offerTime;
 }
 
 /** The Raid party (docs/hero-shooter-pivot.md Q14, Q20): four Raiders and a tank. The species are frozen from the
@@ -34,10 +41,10 @@ export const RAID_PARTY: readonly { count: number; roles: number; species: reado
   { count: 1, roles: 0, species: ['turtwig', 'snorlax', 'heracross'] }, // a plain tank: its Bulwark shield went with the role (Q20)
 ];
 
-/** the Raid party comes for the point: from team B's staging on habitat maps, else a point on the spawn ring */
+/** the Raid party comes for the point: from the map's team B staging marker, else a point on the spawn ring */
 export function spawnRaidParty(ctx: SimContext): number[] {
-  const W = worldOf(ctx), H = W.tiles.hab, [rMin, rMax] = ctx.rules.enemy.spawnRadius;
-  const [cx, cz] = H ? [H.stage.B[0] - W.tiles.half, H.stage.B[1] - W.tiles.half] : ringPoint(ctx, rMin, rMax);
+  const W = worldOf(ctx), S = stageBMarker(W), [rMin, rMax] = ctx.rules.enemy.spawnRadius;
+  const [cx, cz] = S ? [S.position[0], S.position[2]] : ringPoint(ctx, rMin, rMax);
   const R = ctx.rules.roles, b = W.bound;
   const out: number[] = [];
   for (const m of RAID_PARTY) for (let c = 0; c < m.count; c++) {

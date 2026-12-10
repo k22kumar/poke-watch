@@ -17,7 +17,7 @@ export class StateHasher {
 }
 
 export function stateHash(ctx: SimContext): number {
-  const h = new StateHasher(), W = worldOf(ctx);
+  const h = new StateHasher();
   h.num(ctx.tick).num(ctx.stage).num(ctx.stats.kills).num(ctx.stats.damageTaken);
   for (const P of ctx.players) {
     h.num(P.x).num(P.y).num(P.z).num(P.vx).num(P.vz).num(P.reflex).num(P.level);
@@ -35,9 +35,7 @@ export function stateHash(ctx: SimContext): number {
   for (let i = 0; i < E.hi; i++) if (E.alive[i]) h.num(i).num(E.x[i]).num(E.z[i]).num(E.hp[i]);
   const B = ctx.bodies;
   for (let i = 0; i < B.hi; i++) if (B.alive[i]) h.num(B.x[i]).num(B.z[i]);
-  // W4/W5: the world overlay (prop states) is gameplay state; cosmetics are not hashed
-  const F = W?.tiles.propField;
-  if (F) { for (let i = 0; i < F.n; i++) if (F.state[i]) h.num(i).num(F.state[i]); } // untouched overlay hashes as nothing
+  // (the tile World's prop overlay was hashed here, and hashed as nothing where untouched; it went at X1b-3)
   return h.h;
 }
 
@@ -46,8 +44,8 @@ export function stateHash(ctx: SimContext): number {
  *  vertical velocity, ground contact, Reflex, the jump-control state (buffer, coyote, the airborne press spent), a
  *  Breakthrough and a respawn in progress, the field member, and per member its species, health, grey health, coat and
  *  move slots (cooldown, level, a queued press). Every live enemy (slot, position, height, health), the training
- *  targets (slot, generation, respawn tick, waypoint), every live body (position, height, velocity, owner), the cell
- *  states and the prop overlay. */
+ *  targets (slot, generation, respawn tick, waypoint), every live body (position, height, velocity, owner) and the
+ *  ground grid's cell states (the tile World's prop overlay, hashed as nothing on the mesh world, went at X1b-3). */
 export function replayHash(ctx: SimContext): number {
   const h = new StateHasher(), W = worldOf(ctx);
   h.num(ctx.tick).num(ctx.stats.kills).num(ctx.stats.damageTaken).num(ctx.stats.damageDealt);
@@ -67,9 +65,7 @@ export function replayHash(ctx: SimContext): number {
   if (T) for (let k = 0; k < T.slot.length; k++) h.num(T.slot[k]).num(T.gen[k]).num(T.back[k]).num(T.wp[k]);
   const B = ctx.bodies;
   for (let i = 0; i < B.hi; i++) if (B.alive[i]) h.num(i).num(B.x[i]).num(B.y[i]).num(B.z[i]).num(B.vx[i]).num(B.vz[i]).num(B.team[i]);
-  const C = W?.tiles.cells;
-  if (C) for (let k = 0; k < C.state.length; k++) if (C.state[k]) h.num(k).num(C.state[k]);
-  const F = W?.tiles.propField;
-  if (F) { for (let i = 0; i < F.n; i++) if (F.state[i]) h.num(i).num(F.state[i]); }
+  const C = W.cells;
+  for (let k = 0; k < C.state.length; k++) if (C.state[k]) h.num(k).num(C.state[k]);
   return h.h;
 }

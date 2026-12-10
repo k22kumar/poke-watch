@@ -8,7 +8,7 @@
 //   Hold       stand within 5 m of the pylon for 30 s; Raiders on the pad drain it
 
 import { navWide, partnerFootprint, partnerHeight } from '../rules/sizing';
-import { DIAG_R } from '../world/navblocks';
+import { DIAG_R } from '../rules/sizing';
 import { dhypot, dsin, dcos } from '../core/detmath';
 import { clamp } from '../core/util';
 import type { Objective, ObjectiveKind, SimContext } from './types';

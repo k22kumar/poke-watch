@@ -1,46 +1,20 @@
 // Spatial queries (Phase 2A, roadmap Stage 3; docs/THIRD_PERSON_IMPLEMENTATION.md §12): exact, ordered, deterministic
-// rays, swept volumes and overlaps against the tile world and the actors. Phase 2B (§13) made the first consumers: the
+// rays, swept volumes and overlaps against the world and the actors. Phase 2B (§13) made the first consumers: the
 // spatial aim (sim/aim.ts) and the linear 3D player shots (sim/effects.ts); Phase 2C (§14) the spatial beam (sim/moves.ts
-// beam3D). All run only for input that carries a crosshair ray, which the bot never sends, so only the `aim` checksum
-// sets depend on this module.
+// beam3D). All run only for input that carries a crosshair ray.
 //
-// Geometry model (one rule per thing, read live from the World every call, so ice, tides and W4 blocks are current):
-//   tile        the half-open box [i, i + 1) × [j, j + 1) in grid coordinates (World.tile's rule): a point belongs to
-//               exactly one tile
-//   wall        a wall tile (not a chasm) is a column from -∞ to +∞, or up to a deck's underside when one is over it;
-//               with QF.tops (R1b wall tops) a wall-prop tile ends at its World.wallTop (the prop's
-//               measured height above its footing, world/tiles.ts wallTopsOf), so a line above a fence, a boulder or a
-//               canopy passes; a bare wall (rock mass, cave wall) stays infinite either way
-//   terrain     every other tile is solid below World.height(x, z) with no reference (ground, low props, ice, a stairs
-//               ramp as its sloped plane); open water is the same column reported as `liquid`; a chasm (hazards on) has
-//               no floor at all
-//   deck        an overhead deck (ArenaMap.over) is a slab from its underside (top − DECK_SLAB) to its top, on top of
-//               whatever the ground column holds (an underpass is the open air between the two)
-//   bounds      outside the map: a column from -∞ to +∞
-//   actors      upright cylinders, closed (touching counts, as effects.ts's `d² > rr²` reject does): an enemy from E.y to
-//               E.y + E.tall with radius E.radius; a trainer's partner from P.y to P.y + partnerHeight with partnerRadius;
-//               a body (rock, boulder, egg) from B.y to B.y + 2r with its template radius r (the bounding cylinder of the
-//               ball it is drawn as)
+// The world half of a sweep and an overlap's sight lines come from src/physics through the run's physics bridge
+// (sim/physseam.ts castWorld, PhysicsWorld.clear: I1a); this module is the actor half. (The tile World's column model
+// and its World-bound entries, raycastWorld, segmentClear, solidAt and sampledSight, went at X1b-3: WorldQuery's
+// raycast, segmentClear, solidAt and sight answer on the physics bridge.)
 //
-// Foliage (Phase 2C): a tile covered by a prop whose authored material does not block shots (rules/surfaces.ts
-// MATERIALS[..].blocksShots false: the leaf props, bushes, hedges, berry bushes, mushrooms) is, for a query with
-// QF.foliage, open air above the ground under it: its wall column or low-prop platform is not cover. Every other wall
-// tile (tree trunks, rock masses, buildings, thickets with no material row) and low prop (rocks, stumps, logs, grave
-// markers) stays solid. Without the flag (World.sight parity, the oracles, movement-adjacent callers) foliage is solid.
-//
-// Wall tops (R1b): the player's attack traces opt in with QF.tops (sim/aim.ts combatFlags: the camera trace, the muzzle,
-// shot flight, beams, device assist and the aimbot). World.sight, enemy fire, planar shots and the map validators do not,
-// and keep every wall infinite until R7 (enemy sight and fire move together) and the validator unification.
-//
-// World solids are open sets: a contact needs a positive length of the query inside the solid, so a ray lying in a
-// floor's plane or along a wall face does not hit it. One exception, the corner seal: a point ray that passes exactly
-// through a tile corner whose two side tiles are both solid there is stopped at that corner (two walls touching at a
-// corner leave no gap, as navigation's no-corner-cutting rule says).
+// Actors are upright cylinders, closed (touching counts, as effects.ts's `d² > rr²` reject does): an enemy from E.y to
+// E.y + E.tall with radius E.radius; a trainer's partner from P.y to P.y + partnerHeight with partnerRadius; a body (rock,
+// boulder, egg) from B.y to B.y + 2r with its template radius r (the bounding cylinder of the ball it is drawn as).
 //
 // A query volume is an upright cylinder swept along the ray: radius r and half-height h around the ray point (r = h = 0
-// is a ray). Against actors the cylinder Minkowski sum is exact (radius R + r, height extended by h). Against the world
-// r is limited to < 1 m and the tile footprint grows to a rounded square; a stairs ramp is then taken at its higher edge
-// (conservative). Separate radii for the world and for actors let a shot be thin against walls and fat against bodies.
+// is a ray). Against actors the cylinder Minkowski sum is exact (radius R + r, height extended by h). Separate radii for
+// the world and for actors let a shot be thin against walls and fat against bodies.
 //
 // Order: contacts sort by entry distance t, then by kind (SK bit order: bounds, wall, deck, terrain, liquid, body,
 // player, enemy: cover wins a tie), then by id. That key is total, so the result never depends on pool slot order or
@@ -55,24 +29,16 @@
 // moved enemies). The enemy broad phase is ctx.grid, rebuilt by gridSystem before the enemies move, so cells are widened
 // by rules.spatial.gridSlack and by the largest live enemy radius; an enemy that moved farther than the slack from its
 // cell since the rebuild (a relocation) or was added since is a "stray", tested where it is (enemyBroad, Phase 2B), so
-// no contact depends on the slack. Other grid readers (grid.query) still miss them until the next rebuild. The renderer may call the world-only
-// functions (raycastWorld, segmentClear, solidAt): they read static map state only. It must not call the actor queries.
+// no contact depends on the slack. Other grid readers (grid.query) still miss them until the next rebuild. The renderer
+// must not call the actor queries.
 //
-// Physics (I1a): with rules.physics.engine 'rapier' (ctx.physics set) a sweep's world contact and an overlap's sight lines
-// come from src/physics through sim/physseam.ts instead of castWorld; the actor half below is the same either way.
-// tests/physics-parity.test.ts lists where the two world models differ.
-//
-// Module split (C2): the world kinds, the column model, the tile walk and the map-only tests (mapSegmentClear,
-// mapExposureClear) live in world/sight.ts so world code can read them without importing the sim; this module adds the
-// World-bound entries and the actor queries.
-//
-// Allocation: no objects per call. Scratch lives in this module (sized up once per world and per grid), every number
-// passed between internal steps goes through one Float64Array (V8 boxes doubles written to module variables or passed
-// to calls it does not inline), and callers own and reuse their RayHit, Contacts and SpatialQuery objects
-// (scripts/spatialbench.ts counts collections and heap growth). Only +, −, ×, /, sqrt, floor, abs, min and max are used.
+// Allocation: no objects per call. Scratch lives in this module (sized up once per grid), every number passed between
+// internal steps goes through one Float64Array (V8 boxes doubles written to module variables or passed to calls it does
+// not inline), and callers own and reuse their RayHit, Contacts and SpatialQuery objects. Only +, −, ×, /, sqrt, floor,
+// abs, min and max are used.
 
-import type { World } from './world';
-import { SK, SK_WORLD, CF, QF, QF_WORLD, RANK, RayHit, F, OX, OY, OZ, DX, DY, DZ, MAXT, RAD, HH, Geo, LOS_HIT, castWorld, pointSolid, clearSegment, samplesClear } from '../world/sight';
+import type { MeshWorld } from './meshworld';
+import { SK, SK_WORLD, CF, QF, QF_WORLD, RANK, RayHit, F, OX, OY, OZ, DX, DY, DZ, MAXT, RAD, HH } from '../world/sight';
 import type { SimContext } from './types';
 import type { Grid } from '../core/grid';
 import type { EnemyPool } from './pools';
@@ -162,50 +128,6 @@ const QX = 47, QZ = 48, QY0 = 49, QY1 = 50, QYM = 51, QR = 52, QFX = 53, QFZ = 5
 const PRR = 57, PHH = 58;
 /** the last cylinder test started inside it */
 let KI = false;
-
-const GEOS = new WeakMap<World, Geo>();
-let lastW: World | null = null, lastG: Geo | null = null;
-function geoOf(W: World): Geo {
-  let g = W === lastW ? lastG : (GEOS.get(W) ?? null);
-  if (!g || g.map !== W.map || g.overSrc !== W.over || g.voidSrc !== W.voids) GEOS.set(W, (g = new Geo(W.map, W)));
-  lastW = W; lastG = g;
-  return g;
-}
-
-
-/** The solid kind (SK bit, within `mask`) occupying the point (x, y, z), or 0 where it is open. Static geometry only:
- *  the renderer may call it. */
-export function solidAt(W: World, x: number, y: number, z: number, mask: number = SK_WORLD, flags = 0): number {
-  return pointSolid(geoOf(W), x, y, z, mask, flags);
-}
-
-
-
-/**
- * First world contact along o + d·t for 0 ≤ t ≤ maxT (d a unit vector, so t is metres; any other length scales t).
- * `mask`: the world kinds that block (SK bits). `r` / `h`: the swept upright cylinder's radius (< 1 m) and half-height
- * (0 = a ray). Returns false when the way is clear; otherwise `hit` holds t, the point, the outward normal of the surface
- * entered (−d for a start inside a solid, CF.initial), the kind and the tile index. Static geometry only: the renderer
- * may call it (a camera or reticle ray).
- */
-export function raycastWorld(W: World, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxT: number,
-  mask: number, hit: RayHit, r = 0, h = 0, flags = 0): boolean {
-  F[OX] = ox; F[OY] = oy; F[OZ] = oz; F[DX] = dx; F[DY] = dy; F[DZ] = dz; F[MAXT] = maxT; F[RAD] = r; F[HH] = h;
-  return castWorld(geoOf(W), mask, flags, hit);
-}
-
-/** Is the open segment between two points clear of the world kinds in `mask`? (Exact; World.sight samples.) */
-export function segmentClear(W: World, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, mask: number = MASK.los, flags = 0): boolean {
-  return clearSegment(geoOf(W), x0, y0, z0, x1, y1, z1, mask, flags);
-}
-
-
-/** Legacy enemy sight keeps its half-metre samples, including on decks. */
-export function sampledSight(W: World, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean {
-  const dx = x1 - x0, dz = z1 - z0;
-  return samplesClear(geoOf(W), x0, y0, z0, x1, y1, z1, Math.sqrt(dx * dx + dz * dz), SK_WORLD);
-}
-
 
 // ---------------------------------------------------------------------------------------------------- actors
 
@@ -342,6 +264,8 @@ function finish(out: Contacts, q: SpatialQuery) {
 }
 
 const WH = new RayHit();
+/** a sweep with Infinity as its length goes this far (m; sim/physseam.ts's FAR) */
+const FAR = 1e4;
 
 /**
  * Ordered contacts of a volume swept along o + d·t, 0 ≤ t ≤ maxT (d a unit vector): the world (q.worldR, q.worldH) and
@@ -360,11 +284,10 @@ function sweepCore(ctx: SimContext, q: SpatialQuery, out: Contacts): number {
   const W = ctx.world;
   F[RAD] = q.worldR; F[HH] = q.worldH;
   if (!(F[MAXT] >= 0)) F[MAXT] = 0;
-  if (F[MAXT] === Infinity) F[MAXT] = 2 * (W.w + W.h) + 64;
+  if (F[MAXT] === Infinity) F[MAXT] = FAR;
   F[KL] = F[MAXT];
-  // I1a swap: with rules.physics.engine 'rapier' the world contact comes from src/physics (sim/physseam.ts)
-  const PB = ctx.physics;
-  if (q.mask & SK_WORLD && (PB ? PB.castWorld(W, F[OX], F[OY], F[OZ], F[DX], F[DY], F[DZ], F[MAXT], F[RAD], F[HH], q.mask, q.flags, WH) : castWorld(geoOf(W), q.mask, q.flags, WH))) {
+  // the world contact comes from src/physics (sim/physseam.ts castWorld, I1a)
+  if (q.mask & SK_WORLD && ctx.physics.castWorld(W, F[OX], F[OY], F[OZ], F[DX], F[DY], F[DZ], F[MAXT], F[RAD], F[HH], q.mask, q.flags, WH)) {
     F[IT] = WH.t; F[IX] = WH.x; F[IY] = WH.y; F[IZ] = WH.z; F[INX] = WH.nx; F[INY] = WH.ny; F[INZ] = WH.nz;
     insert(out, WH.kind, WH.id, WH.flags & (CF.initial | CF.seal));
     F[KL] = WH.t;
@@ -430,9 +353,8 @@ export function sweepTo(ctx: SimContext, x0: number, y0: number, z0: number, x1:
 // ---------------------------------------------------------------------------------------------------- overlaps
 
 let QWEDGE = false, QLOS = 0, QLOSF = 0;
-let QW: Geo | null = null;
-/** I1a: the overlap's sight lines on physics (the run's bridge and tile world), else null */
-let QPB: PhysicsBridge | null = null, QPW: World | null = null;
+/** I1a: the overlap's sight lines on physics (the run's bridge and world) */
+let QPB: PhysicsBridge | null = null, QPW: MeshWorld | null = null;
 
 /** the actor cylinder in F[KX..KR] (KYB..KYT its vertical extent, KR its radius) against the overlap shape in F[Q*] */
 function overlapActor(out: Contacts, kind: number, id: number) {
@@ -460,7 +382,7 @@ function overlapActor(out: Contacts, kind: number, id: number) {
     const lx = cx - F[QX], ly = cy - F[QYM], lz = cz - F[QZ], L = Math.sqrt(lx * lx + ly * ly + lz * lz);
     if (L > 0) {
       F[OX] = F[QX]; F[OY] = F[QYM]; F[OZ] = F[QZ]; F[DX] = lx / L; F[DY] = ly / L; F[DZ] = lz / L; F[MAXT] = L; F[RAD] = 0; F[HH] = 0;
-      if (QPB ? !QPB.worldFor(QPW!).clear(F[QX], F[QYM], F[QZ], cx, cy, cz, QLOS, QLOSF, STOPS.sight) : castWorld(QW!, QLOS, QLOSF, LOS_HIT)) { out.occluded++; return; }
+      if (!QPB!.worldFor(QPW!).clear(F[QX], F[QYM], F[QZ], cx, cy, cz, QLOS, QLOSF, STOPS.sight)) { out.occluded++; return; }
     }
   }
   F[IT] = d; F[IX] = cx; F[IY] = cy; F[IZ] = cz; F[INX] = d > 0 ? ux / d : 0; F[INY] = 0; F[INZ] = d > 0 ? uz / d : 0;
@@ -471,7 +393,7 @@ function overlapActor(out: Contacts, kind: number, id: number) {
 function overlap(ctx: SimContext, q: SpatialQuery, out: Contacts): number {
   out.n = 0; out.truncated = false; out.occluded = 0; out.stop = -1; out.stopT = F[QR];
   QPB = ctx.physics; QPW = ctx.world;
-  QW = QPB ? null : geoOf(ctx.world); QLOS = (q.flags & QF.sight) !== 0 ? q.mask & SK_WORLD : 0; QLOSF = q.flags & QF_WORLD;
+  QLOS = (q.flags & QF.sight) !== 0 ? q.mask & SK_WORLD : 0; QLOSF = q.flags & QF_WORLD;
   if (q.mask & SK.enemy) {
     const E = ctx.enemies, G = ctx.grid, cell = G.cell, ext = G.extent / 2, dim = G.dim, x = F[QX], z = F[QZ];
     const BR = enemyBroad(ctx), mark = BR.mark, sg = BR.stamp;
@@ -512,7 +434,7 @@ function overlap(ctx: SimContext, q: SpatialQuery, out: Contacts): number {
       overlapActor(out, SK.body, b);
     }
   }
-  QW = null; QPB = null; QPW = null;
+  QPB = null; QPW = null;
   return out.n;
 }
 

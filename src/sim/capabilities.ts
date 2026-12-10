@@ -264,7 +264,7 @@ export function tickHeldEnemy(ctx: SimContext, e: number, dt: number): boolean {
   if (d > 1e-6) {
     const step = Math.min(d, ctx.rules.caps.holdSpeed * dt);
     const nx = Math.fround(E.x[e] + (dx / d) * step), nz = Math.fround(E.z[e] + (dz / d) * step);
-    if (!W.tiles.solid(nx, nz)) { E.x[e] = nx; E.z[e] = nz; }
+    if (!W.columnSolid(nx, nz)) { E.x[e] = nx; E.z[e] = nz; }
   }
   E.vx[e] = 0; E.vz[e] = 0; E.kx[e] = 0; E.kz[e] = 0;
   E.y[e] = W.surfaceAt(E.x[e], GROUND, E.z[e]) + 0.6 + E.hover[e];

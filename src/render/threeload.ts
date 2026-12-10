@@ -5,7 +5,7 @@
 // here imports three.
 import type { SimContext } from '../sim/types';
 import { THREE_GLOBAL, type CreateThreeView, type ThreeHost, type ThreeSheet, type ThreeView, type ThreeWorld } from './threehost';
-import { MeshWorld } from '../sim/meshworld';
+import type { MeshWorld } from '../sim/meshworld';
 import { mapById } from '../rules/maps';
 import { authoredModel } from '../world/gen';
 import { presentAuthored } from '../world/gen/present';
@@ -66,11 +66,10 @@ export async function bootThree(under: HTMLCanvasElement, params: URLSearchParam
   const host: ThreeHost = {
     canvas, params, sheet,
     world(ctx: SimContext) {
-      const m = ctx.world.map;
+      const m = ctx.world;
       let w = cache.get(m);
       if (!w) {
-        if (!((ctx.world as unknown) instanceof MeshWorld)) throw new Error('threeload: the scene draws generated maps only (the run\'s world is not a mesh world)');
-        w = meshThreeWorld(ctx, ctx.world as unknown as MeshWorld, params);
+        w = meshThreeWorld(ctx, m, params);
         cache.set(m, w);
       }
       return w;

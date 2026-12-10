@@ -19,7 +19,6 @@ import { dhypot } from '../core/detmath';
 import { partnerHeight, partnerRadius } from '../rules/sizing';
 import { applyParam } from '../rules/balance';
 import { baseMass, exceptionFor, reboundSpeed, responseFor, shoveSpeed, type CollisionResponse, type ContactContext, type ContactFacts } from '../rules/collision';
-import { is3D } from '../rules/defaults';
 import type { SimContext } from './types';
 import { THROWING } from './actions';
 import { moveBodyBy } from './locomotion';
@@ -55,9 +54,6 @@ export const newContactStats = (): ContactStats => ({ contacts: 0, blocks: 0, sh
  *  detection and the response together; performance timing only, never in the output */
 export const ContactClock: { now: (() => number) | null; ms: number } = { now: null, ms: 0 };
 
-/** on for this run: the 3D stack (both flags on, task PC-P). Off it (the tile game, frozen until X1b: D8) no contact
- *  runs, and each caller keeps its tile-only branch */
-export const collisionOn = (ctx: SimContext) => is3D(ctx.rules) && ctx.nav !== null && ctx.nav.full;
 
 /** the largest enemy body radius this tick (the grid query's reach), cached per tick */
 let RMAX_TICK = -1, RMAX_CTX: SimContext | null = null, RMAX = 0;
@@ -307,7 +303,7 @@ export function collidePlayer(ctx: SimContext, px: number, py: number, pz: numbe
   ContactClock.ms += ContactClock.now() - t0;
 }
 function playerContacts(ctx: SimContext, px: number, py: number, pz: number, scripted: boolean, foot: number, height: number, stepUp: number) {
-  if (!collisionOn(ctx) || !playerTakesPart(ctx)) return;
+  if (!playerTakesPart(ctx)) return;
   const P = ctx.player, C = ctx.rules.collision;
   if (P.x === px && P.z === pz) return;
   // the context: a move's dash is an attack; the Reflex dash (an evade) is another action, as are Guard and carrying

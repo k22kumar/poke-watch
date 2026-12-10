@@ -7,10 +7,10 @@
 // .gates/, {build} the run's private build ({run}/build, written by the `build` gate), {python} the Python of the
 // browser checks (--python, else $GATES_PYTHON, else {root}/.venv/bin/python), {out} a reference's result file.
 //
-// Under decision D8 the movement, navigation and world gates run with both flags on (--physics rapier --nav navmesh);
-// a flag-off run is only a reference (below), cached per main commit. Since X1b-1 (D52) every gate runs the 3D game: the
-// tile gates and their flag-off references left the profiles (docs/tasks/X1b-1.md item 8; the last results of the
-// deleted gates are in its record).
+// Under decision D8 the movement, navigation and world gates ran with both flags on (--physics rapier --nav navmesh), a
+// flag-off run only a reference (below), cached per main commit. Since X1b-1 (D52) every gate runs the 3D game: the tile
+// gates and their flag-off references left the profiles (docs/tasks/X1b-1.md item 8; the last results of the deleted
+// gates are in its record); X1b-3 deleted the flags, so the commands carry none. The reference mechanism stays.
 
 /** how a gate's result is read from its exit code and output (scripts/lib/gaterun.ts JUDGES) */
 export type JudgeName = 'exit' | 'nodeTest' | 'checksum' | 'navhash' | 'habplay' | 'okLines';
@@ -70,8 +70,6 @@ export interface GateDef {
 export const REALISTIC_CROWD = 50;
 
 const TSX = ['npx', 'tsx'];
-/** both flags on: the 3D stack (is3D, decision D8) */
-const BOTH = ['--physics', 'rapier', '--nav', 'navmesh'];
 
 export const GATES: Record<string, GateDef> = {
   typecheck: {
@@ -93,16 +91,16 @@ export const GATES: Record<string, GateDef> = {
     run: [...TSX, 'scripts/checksum.ts', 'all'], script: 'scripts/checksum.ts', est: 150, judge: 'checksum',
   },
   'stuckwatch-shapes': {
-    id: 'stuckwatch-shapes', what: 'live deadlock watch on the shape test ground (mesh:shapeground), both flags: no TRAPPED',
+    id: 'stuckwatch-shapes', what: 'live deadlock watch on the shape test ground (mesh:shapeground): no TRAPPED',
     from: 'ROADMAP SH2 (docs/tasks/SH2.md scope 10: the watch on the test ground)',
-    run: [...TSX, 'scripts/stuckwatch.ts', 'mesh:shapeground', '3', ...BOTH, '--known', 'tests/fixtures/stuckwatch-known.json'],
+    run: [...TSX, 'scripts/stuckwatch.ts', 'mesh:shapeground', '3', '--known', 'tests/fixtures/stuckwatch-known.json'],
     script: 'scripts/stuckwatch.ts', est: 240, note: ['^player stuck episodes \\d+ .*?TRAPPED \\d+', '^known-site gate: .*$'],
   },
   'stuckwatch-mesh': {
     // the known list has no site on the range: for mesh:range it is empty, and adding one needs the owner
-    id: 'stuckwatch-mesh', what: 'live deadlock watch on the shipped 3D range (mesh:range), both flags, seeds 1-3, both partners: no TRAPPED (no known site on the range)',
+    id: 'stuckwatch-mesh', what: 'live deadlock watch on the shipped 3D range (mesh:range), seeds 1-3, both partners: no TRAPPED (no known site on the range)',
     from: 'ROADMAP X1a (docs/tasks/X1a.md item 11)',
-    run: [...TSX, 'scripts/stuckwatch.ts', 'mesh:range', '3', '120', ...BOTH, '--known', 'tests/fixtures/stuckwatch-known.json'],
+    run: [...TSX, 'scripts/stuckwatch.ts', 'mesh:range', '3', '120', '--known', 'tests/fixtures/stuckwatch-known.json'],
     script: 'scripts/stuckwatch.ts', est: 240, note: ['^player stuck episodes \\d+ .*?TRAPPED \\d+', '^known-site gate: .*$'],
   },
   jumptiming: {
@@ -161,13 +159,13 @@ export const GATES: Record<string, GateDef> = {
   'perf-sim-mesh-50': {
     id: 'perf-sim-mesh-50', what: `sim cost per tick at ${REALISTIC_CROWD} Pokémon on the shipped 3D range (mesh:range, the shipped rules: the player's shots along the crosshair's line, D51) with the crosshair ray (p95 <= 2 ms, p99 <= 3 ms, min of 3)`,
     from: 'ROADMAP X1a (docs/tasks/X1a.md item 11); D49',
-    run: [...TSX, 'scripts/perf-sim.ts', String(REALISTIC_CROWD), 'mesh:range', '--aim', '--repeat', '3', '--gate', ...BOTH], script: 'scripts/perf-sim.ts',
+    run: [...TSX, 'scripts/perf-sim.ts', String(REALISTIC_CROWD), 'mesh:range', '--aim', '--repeat', '3', '--gate'], script: 'scripts/perf-sim.ts',
     alone: true, est: 60, note: ['^min of \\d+: .*$', '^gate .*$'],
   },
   'perf-sim-mesh': {
     id: 'perf-sim-mesh', what: 'sim cost per tick at 500 Pokémon on the shipped 3D range (mesh:range) with the crosshair ray: the scalability benchmark (D49), printed, never judged',
     from: 'ROADMAP X1a (docs/tasks/X1a.md item 11); D49',
-    run: [...TSX, 'scripts/perf-sim.ts', '500', 'mesh:range', '--aim', '--repeat', '3', '--gate', ...BOTH], script: 'scripts/perf-sim.ts',
+    run: [...TSX, 'scripts/perf-sim.ts', '500', 'mesh:range', '--aim', '--repeat', '3', '--gate'], script: 'scripts/perf-sim.ts',
     alone: true, est: 150, note: ['^min of \\d+: .*$', '^benchmark .*$'], benchmark: true,
   },
 };

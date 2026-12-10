@@ -67,7 +67,7 @@ test('cold turns wet ground to ice: a Pokémon on it freezes, and the ice has li
   applyAgent(ctx, 'cold', ex, ez, 2);
   assert.equal(cellsOf(ctx).at(ex, ez), CS.frozen, 'ice');
   assert.ok(E.frozen[e] > 0 && E.stun[e] > 0, 'the Pokémon on it is frozen in place');
-  const [speed, grip] = footing(ctx, ex, ez, ['fire']);
+  const [speed, grip] = footing(ctx, ex, ez, ['blaze']);
   assert.equal(speed, 1);
   assert.ok(grip < 1, `grip on ice ${grip}`);
   disposeRun(ctx);
@@ -77,9 +77,9 @@ test("Burrow's bramble patch slows an enemy that is not Grass type", () => {
   const ctx = range('charmander'), P = ctx.player;
   const x = P.x, z = P.z - 8;
   assert.ok(brambleAt(ctx, x, z, 2) > 0, 'bramble cells');
-  assert.ok(footing(ctx, x, z, ['normal'], true)[0] < 1, 'an enemy is slowed');
+  assert.ok(footing(ctx, x, z, ['plain'], true)[0] < 1, 'an enemy is slowed');
   assert.equal(footing(ctx, x, z, ['bloom'], true)[0], 1, 'a Grass type is not');
-  assert.equal(footing(ctx, x, z, ['normal'])[0], 1, "the trainer's own Pokémon walks through it");
+  assert.equal(footing(ctx, x, z, ['plain'])[0], 1, "the trainer's own Pokémon walks through it");
   disposeRun(ctx);
 });
 
@@ -88,7 +88,7 @@ test('rubble slows a Pokémon that is not Rock, Ground or Steel type', () => {
   const x = P.x, z = P.z - 8;
   rubbleAt(ctx, x, z, 1);
   assert.equal(cellsOf(ctx).at(x, z), CS.rubble);
-  assert.ok(footing(ctx, x, z, ['fire'])[0] < 1, 'slowed');
+  assert.ok(footing(ctx, x, z, ['blaze'])[0] < 1, 'slowed');
   assert.equal(footing(ctx, x, z, ['stone'])[0], 1, 'a Rock type is not');
   idle(ctx, 0.1);
   disposeRun(ctx);

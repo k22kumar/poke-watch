@@ -92,8 +92,8 @@ export interface Aabb { min: [number, number, number]; max: [number, number, num
  *  stops bodies; `solid` blocks shots and sight, `foliage` blocks sight only, `grate` blocks neither. (`screen` is a
  *  concealment volume and `dressing` has no collider.) */
 export interface ColliderBase {
-  /** tile era: a rules/surfaces.ts MaterialId ('stone', 'wood', 'leaf', …) for a prop, or a terrain name (world/tiles.ts
-   *  T) for ground. G1 writes the resolved MaterialId of the role's physical binding (Q16.4) */
+  /** a rules/surfaces.ts MaterialId ('stone', 'wood', 'leaf', …): G1 writes the resolved MaterialId of the role's
+   *  physical binding (Q16.4); the tile adapter wrote a prop's or a terrain's name (deleted at X1b-3) */
   material: string;
   /** stops shots. Tile era: shots and sight together (false: foliage that a shot passes, rules/surfaces.ts
    *  MATERIALS[..].blocksShots), so the tile adapter writes blocksSight equal to it */

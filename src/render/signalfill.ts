@@ -11,7 +11,6 @@ import { SIGNAL_STRIDE, SIGNALS, SHAPES, PATTERNS, PULSES, ICONS, TEAM_TRAITS, t
 import { COAT_NAMES } from '../rules/reactions';
 import { ROLE, PK, ZK } from '../sim/pools';
 import { BODY_KINDS, BODY_TEMPLATES } from '../rules/materials';
-import { tidePhase } from '../sim/hazards';
 import { memberCombat } from '../sim/balance';
 import type { SimContext } from '../sim/types';
 
@@ -76,22 +75,12 @@ const COAT_VARIANT = (c: number) => COAT_NAMES[c]?.toLowerCase() || undefined;
 /** every signal of one frame, from the sim state, the gate and the page's transients */
 export function fillSignals(ctx: SimContext, I: SignalInputs, out: SignalList) {
   out.begin();
-  const W = ctx.world, E = ctx.enemies, P = ctx.player, A = I.alpha;
+  const E = ctx.enemies, P = ctx.player, A = I.alpha;
   const pat = I.telegraphPattern;
   const share = (i: number) => (I.gate ? I.gate[i] : 1);
   // the objective (always visible): the Hold pad, pulsing while it is offered, its charge as the inner fill
   { const O = ctx.objective;
     if (O && (O.phase === 'offer' || O.phase === 'active')) out.push('objective', O.phase === 'offer' ? 'offered' : 'active', O.x, I.height(O.x, O.z), O.z, ctx.rules.objectives.hold.radius, { prog: O.charge }); }
-  // the tide's warning (always visible): the floor that will flood
-  if (W.tide && !W.tideHigh && tidePhase(ctx) === 'warn') {
-    const TD = W.tide, r2 = 40 * 40;
-    for (let i = 0; i < TD.tiles.length; i++) {
-      if (TD.terrain[i] === 3) continue;
-      const k = TD.tiles[i], x = (k % W.w) - W.half + 0.5, z = ((k / W.w) | 0) - W.half + 0.5;
-      if ((x - I.cx) ** 2 + (z - I.cz) ** 2 > r2) continue;
-      out.push('hazard-warning', undefined, x, I.height(x, z), z, 0.6, (Math.floor(x) + Math.floor(z)) % 6 === 0 ? {} : { icon: false });
-    }
-  }
   // a Raider's tag: hidden with its body (answer 1); on the ground under the enemy's feet
   for (let i = 0; i < E.hi; i++) {
     if (!E.alive[i] || !(E.roles[i] & ROLE.raider)) continue;

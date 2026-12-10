@@ -1,6 +1,6 @@
-// The 3D rig's view of the world (render/rig3d.ts RigProbe), from the sim's world seam (sim/worldquery.ts worldOf: the
-// tile World, or Rapier with rules.physics.engine 'rapier') and the map's WorldModel. Reads, never writes; no World
-// reads (ROADMAP F31: the camera's tile reads go with I2b's rig).
+// The 3D rig's view of the world (render/rig3d.ts RigProbe), from the sim's world seam (sim/worldquery.ts worldOf: Rapier
+// and the navmesh) and the map's WorldModel. Reads, never writes (ROADMAP F31: the camera's tile reads went with I2b's
+// rig, the tile World at X1b-3).
 //
 // What stops the lens (as today's rig, render/chaseinput.ts): terrain, walls, deck undersides, liquid surfaces and the
 // map edge. Props never stop it (owner, 2026-11-18): a ray that meets one is continued past it, and the scene dissolves

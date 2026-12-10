@@ -38,7 +38,6 @@ import { rapier, type Rapier } from './rapier';
 import { CharacterKit, type CharacterMove, type ControllerRules } from './controller';
 import { SK, CF, QF, RayHit, RANK } from '../world/sight';
 import type { WorldModel } from '../world/model';
-import { isAdapterModel } from '../world/adapter';
 import { exactMesh, meshHeight, type ExactMesh } from './exactmesh';
 import { dcos, dsin } from '../core/detmath';
 import type { Collider } from '../world/model';
@@ -195,7 +194,7 @@ export class PhysicsWorld {
 
   /** Build the static world of a WorldModel (and the caller's query-only pieces). Rapier must be initialised. */
   static build(model: WorldModel, extra: BuildExtra = {}): PhysicsWorld {
-    const R = rapier(), generated = !isAdapterModel(model);
+    const R = rapier();
     const W = new R.World({ x: 0, y: 0, z: 0 });
     const kinds: number[] = [], sensors: number[] = [], lo: number[] = [], hi: number[] = [], level: number[] = [], liquid: number[] = [];
     const byHandle = new Map<number, number>();
@@ -229,8 +228,8 @@ export class PhysicsWorld {
         add(d, kind, modes, false, null);
       } else {
         // a generated map's trimesh is built with FIX_INTERNAL_EDGES (WORLDGEN3D Q3, Q3b: no snag or upward kick where
-        // two triangles of one mesh meet); the tile adapter's stair ramps keep Rapier's default (no replay moves)
-        add(generated ? R.ColliderDesc.trimesh(c.positions, c.indices, R.TriMeshFlags.FIX_INTERNAL_EDGES) : R.ColliderDesc.trimesh(c.positions, c.indices), kind, modes, false, null);
+        // two triangles of one mesh meet)
+        add(R.ColliderDesc.trimesh(c.positions, c.indices, R.TriMeshFlags.FIX_INTERNAL_EDGES), kind, modes, false, null);
       }
     });
     // liquids: query-only boxes to their surface
@@ -260,7 +259,7 @@ export class PhysicsWorld {
       lens: Uint8Array.from(kinds, (_, i) => (i < model.colliders.length && LENS_PASS.has(model.colliders[i].role) ? 1 : 0)),
     };
     const out = new PhysicsWorld(R, W, meta, byHandle, model.meta.source);
-    if (generated) {
+    {
       out.exact = model.colliders.map(exactOf);
       out.tops = model.colliders.map((c, i) => (isSolidPart(c) ? meshTop(out.exact[i]!) : NaN));
       // the parts over each axis box's plan (boxPlanHas)

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
 import { RETIRED_PARAMS, TILE_ONLY_PARAMS, pageSetup, type MapCatalogue } from '../src/rules/shipped';
-import { defaultRules, is3D } from '../src/rules/defaults';
+import { defaultRules } from '../src/rules/defaults';
 import { ALL_MAP_IDS, mapById } from '../src/rules/maps';
 import { needsShapes } from '../src/world/gen';
 import { createRun, disposeRun } from '../src/sim/run';
@@ -27,10 +27,8 @@ test('no query: the shipped game, the 3D range, no shape switch, no warning', ()
 
 test('the rule defaults are the shipped game (X1b-1, D52): the 3D stack, the generated range, the eye check, the crosshair\'s line', () => {
   const R = defaultRules;
-  assert.ok(is3D(R));
-  assert.equal(R.physics.engine, 'rapier');
-  assert.equal(R.nav.engine, 'navmesh');
-  assert.equal(R.world.source, 'mesh');
+  // (X1b-3: the four lines on the flags, is3D, physics.engine, nav.engine and world.source, went with the flags: every
+  // run is on the 3D stack)
   assert.equal(R.world.map, 'range');
   assert.equal(R.world.shapes, false, 'the shape switch stays off (D32)');
   assert.equal(R.aim.viewSight, true, 'F51: shots launch from the eye (the hero bots keep the eye rule, D51)');
@@ -80,7 +78,7 @@ test('a run on the default rules plays the generated range on the 3D stack', () 
   try {
     assert.ok(ctx.world instanceof MeshWorld, 'a mesh world');
     assert.equal((ctx.world as unknown as MeshWorld).model.meta.id, 'range');
-    assert.ok(is3D(ctx.rules) && worldOf(ctx).spawn.length === 2);
+    assert.ok(worldOf(ctx).spawn.length === 2);
     assert.equal(ctx.rules.aim.viewSight, true);
     assert.equal(ctx.rules.aim.crosshairLine, true);
   } finally { disposeRun(ctx); }

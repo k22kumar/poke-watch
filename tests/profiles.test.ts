@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HAB } from '../src/rules/habitats';
+import { HAB } from '../src/rules/profiles';
 import { SPECIES_OVERRIDES, canSwim, habitatAllows, speciesProfile, traversalOf, validateProfiles } from '../src/rules/profiles';
 import { TAG_ACTIONS, tagLineOf } from '../src/rules/tags';
 import { MOVE_BY_KEY } from '../src/rules/moves';

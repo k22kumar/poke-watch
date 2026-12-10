@@ -42,11 +42,3 @@ test('F70: the capsule\'s fit against a generated mesh is decided in 64-bit', ()
   assert.ok(meshClear(E, x, floor + need + half + 1e-3, z, r, half), 'clear 1 mm off the slope');
   assert.ok(!meshClear(E, x, floor + need + half - 1e-3, z, r, half), 'not clear 1 mm into it');
 });
-
-test('F70: a tile adapter\'s world keeps Rapier\'s answers on its meshes', async () => {
-  const { fromArenaMap } = await import('../src/world/adapter');
-  const { getArena } = await import('../src/world/arenas');
-  const P = PhysicsWorld.build(fromArenaMap(getArena('range')));
-  try { assert.equal((P as unknown as { exact: unknown[] }).exact.length, 0, 'no exact meshes on an adapter map'); }
-  finally { P.dispose(); }
-});

@@ -16,7 +16,7 @@ import { spawnEnemy } from './sim/enemies';
 import { spawnBody } from './sim/bodies';
 import { applyAgent } from './sim/cells';
 import { startEvolution } from './sim/evolution';
-import { HABITAT_TARGETS, MESH_TARGETS, RANGE_TARGETS } from './rules/targets';
+import { MESH_TARGETS, RANGE_TARGETS } from './rules/targets';
 import { controlRoster, type ReadinessCheck } from './sim/playability';
 import { defaultRules } from './rules/defaults';
 import { bodyOf, runSizeRules } from './rules/sizing';
@@ -32,7 +32,6 @@ import { bootRecast } from './nav/web';
 import { bootThree } from './render/threeload';
 import type { ThreeView } from './render/threehost';
 
-import { mapErrorMessage } from './world/replay';
 import type { InputFrame, SimContext, SimEvent } from './sim/types';
 import { UI } from './ui/ui';
 import { PerfHud } from './ui/perfhud';
@@ -44,7 +43,6 @@ import { graphicsBackend, loadSettings, SETTINGS_DEFAULT, signalsPulse } from '.
 import { pageSetup } from './rules/shipped';
 import { deepMerge, type DeepPartial } from './core/util';
 import type { Rules } from './rules/defaults';
-import { worldOf } from './sim/worldquery';
 import { signalLookFrom } from './rules/signals';
 import { bodyPolicyFrom } from './rules/visibility';
 import { teamPalettes, toHex } from './rules/teamcolours';
@@ -152,7 +150,7 @@ const ui = new UI({
     const sp = SPECIES_BY_ID[species];
     if (!sp) return;
     const ids = [...wholeLine(sp).map((s) => s.id), ...mode.mods?.flatMap((m) => m.shows ?? []) ?? []];
-    if (mode.id === 'range' || mode.id === 'range-swap') for (const set of [RANGE_TARGETS, HABITAT_TARGETS, ...Object.values(MESH_TARGETS)]) for (const t of set.targets) ids.push(t.species);
+    if (mode.id === 'range' || mode.id === 'range-swap') for (const set of [RANGE_TARGETS, ...Object.values(MESH_TARGETS)]) for (const t of set.targets) ids.push(t.species);
     void artLoader.ensure(ids);
   },
   sound: (k) => { audio.unlock(); if (k === 'ui' || k === 'move') audio.uiMove(); else if (k === 'back') audio.uiBack(); else if (k === 'denied') audio.uiDenied(); else audio.uiConfirm(); },
@@ -288,7 +286,7 @@ function failMap(e: unknown) {
   dropRun(ctx); ctx = null; current = null; paused = false;
   (window as any).pokewatch.ctx = null;
   audio.setPaused(false); input.releaseLock();
-  ui.error(mapErrorMessage(e));
+  ui.error(`${(e as Error)?.message ?? e}. No match was started.`);
 }
 
 /** the current match's art while it loads (docs/ROADMAP.md "Item 3: A1 plan"), and on the 3D page the scene's
@@ -391,7 +389,7 @@ function makeBackdrop() {
   dropRun(attract);
   const c = createRun({ seed: 7, species: DEFAULT_SPECIES, ruleOverrides: page.overrides as never });
   attract = c;
-  const mark = worldOf(c).tiles.mesh?.model.markers.find((m) => m.kind === 'landmark');
+  const mark = c.world.model.markers.find((m) => m.kind === 'landmark');
   if (mark) {
     const P = c.player, [x, , z] = mark.position;
     P.x = P.px = x; P.z = P.pz = z; P.y = P.py = c.world.height(x, z);
@@ -735,7 +733,7 @@ async function boot() {
           return { cls: body.className, height: an.height, eye: an.eye.up, far: cameraDistance(an.height) };
         },
         drawn: () => { const B = ctx ? renderer.subjectBox() : null; return B ? { top: B.screen.top, bottom: B.screen.bottom, fade: B.fade } : null; },
-        onRange: () => ctx?.world.map.id === 'range',
+        onRange: () => ctx?.world.model.meta.id === 'range',
         restart: labRestart,
       });
     }

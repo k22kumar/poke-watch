@@ -16,18 +16,8 @@ const DETERMINISM_ALLOWED: Record<string, Record<string, number>> = {
   'sim/bot.ts': { hypot: 1 },
   'sim/moves.ts': { tan: 1 },
   'sim/targets.ts': { hypot: 1 },
-  'sim/world.ts': { hypot: 1 },
-  'world/habitat/dress.ts': { atan2: 1, cos: 3, sin: 3, exp: 2 },
-  'world/habitat/families.ts': { hypot: 9 },
-  'world/habitat/graves.ts': { tan: 1, hypot: 1 },
-  'world/habitat/index.ts': { hypot: 2, clock: 2 },
-  'world/habitat/lagoon.ts': { hypot: 1 },
-  'world/habitat/landforms.ts': { hypot: 17, atan2: 6, cos: 5, sin: 5 },
-  'world/habitat/ruins.ts': { hypot: 2 },
-  'world/habitat/sanctuary-checks.ts': { hypot: 4, atan2: 1 },
-  'world/habitat/validate.ts': { hypot: 3, cos: 1, sin: 1 },
-  'world/locgen/index.ts': { clock: 2 },
-  'world/sight.ts': { hypot: 1 }, // mapExposureClear, moved from sim/spatial.ts at C2
+  // X1b-3: the entries of sim/world.ts, world/habitat/ (9 files), world/locgen/index.ts and world/sight.ts's
+  // mapExposureClear went with their call sites
 };
 
 /** the determinism-rule call sites in one source file, comments stripped, counted by function */
@@ -44,7 +34,7 @@ function determinismSites(src: string): Record<string, number> {
 test('the determinism rule: sim, world, core, rules and mods use detmath, no Math.random, clocks only for timing; the allow-list cannot grow', () => {
   const root = new URL('../src/', import.meta.url);
   const files = DETERMINISM_SCOPE.flatMap((d) => (readdirSync(new URL(d, root), { recursive: true }) as string[]).map((f) => `${d}/${f.replace(/\\/g, '/')}`)).filter((f) => f.endsWith('.ts')).sort();
-  assert.ok(files.length > 90 && files.includes('sim/run.ts') && files.includes('world/habitat/landforms.ts'), 'the scan reaches the sim and world sources');
+  assert.ok(files.length > 90 && files.includes('sim/run.ts') && files.includes('world/gen/build.ts'), 'the scan reaches the sim and world sources');
   const found: Record<string, Record<string, number>> = {};
   let total = 0;
   for (const f of files) {
@@ -63,5 +53,5 @@ test('the determinism rule: sim, world, core, rules and mods use detmath, no Mat
   for (const [f, s] of Object.entries(DETERMINISM_ALLOWED)) for (const [k, n] of Object.entries(s)) {
     assert.equal(found[f]?.[k] ?? 0, n, `${f}: ${k} is allowed ${n} but found ${found[f]?.[k] ?? 0}; lower the allow-list entry`);
   }
-  assert.equal(total, 80, 'today: 76 maths call sites (75 Math.*, one non-literal **) and 4 timing clocks');
+  assert.equal(total, 6, 'today: 6 maths call sites (5 Math.*, one non-literal **) and no timing clock (X1b-3: 80 before, 74 of them in deleted files)');
 });

@@ -14,7 +14,7 @@ import { NO_INPUT, BTN, type InputFrame, type SimContext } from '../src/sim/type
 import { worldOf } from '../src/sim/worldquery';
 import { MeshWorld } from '../src/sim/meshworld';
 
-const MESH = { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map: 'range' } };
+const MESH = { world: { map: 'range' } };
 const meshRun = (species: string, targets = true) => createRun({ mode: RANGE, seed: 1, species, targets: targets ? RANGE_TARGETS : undefined, ruleOverrides: MESH as never });
 
 /** step n ticks of input f, counting events by kind */
@@ -29,16 +29,15 @@ const toward = (ctx: SimContext, x: number, z: number): Partial<InputFrame> => {
 };
 const jumpAt = (t: number, at: number): Partial<InputFrame> => (t === at ? { jump: true, jumpPressed: true } : t > at && t < at + 12 ? { jump: true, jumpPressed: false } : { jumpPressed: false });
 
-test('mesh range: the mesh world needs the 3D stack', () => {
-  // X1b-1: the 3D stack is the default; the flags stay until X1b-3, so a mesh world with them off still refuses
-  assert.throws(() => createRun({ mode: RANGE, seed: 1, species: 'tauros', ruleOverrides: { physics: { engine: 'tiles' }, nav: { engine: 'flow' }, world: { source: 'mesh', map: 'range-slice' } } as never }), /3D stack/);
-  assert.throws(() => createRun({ mode: RANGE, seed: 1, species: 'tauros', ruleOverrides: { ...MESH, world: { source: 'mesh', map: 'nowhere' } } as never }), /no authored map/);
+test('mesh range: a map the rules name must be an authored one', () => {
+  // X1b-3: the half that refused a mesh world with the flags off went with the flags
+  assert.throws(() => createRun({ mode: RANGE, seed: 1, species: 'tauros', ruleOverrides: { world: { map: 'nowhere' } } as never }), /no authored map/);
 });
 
 test('mesh range: spawn, walk, jump, hit a dummy, hold and throw a loose object', () => {
   const ctx = meshRun('tauros');
   try {
-    const P = ctx.player, W = worldOf(ctx);
+    const P = ctx.player;
     assert.ok(ctx.world instanceof MeshWorld, 'the run plays the mesh world');
     // the spawn marker, standing on the field
     assert.deepEqual([P.x, P.y, P.z], [0, 0, 10]);
@@ -75,7 +74,7 @@ test('mesh range: spawn, walk, jump, hit a dummy, hold and throw a loose object'
       was = now;
     }
     assert.ok(holds >= 1 && throws >= 1, `holds ${holds}, throws ${throws}`);
-    assert.equal(W.tiles.propField, null, 'no prop overlay: breakables are inert until I4 (D15)');
+    // (X1b-3: the line that checked there is no prop overlay went with the overlay; breakables are inert until I4, D15)
   } finally { disposeRun(ctx); }
 });
 

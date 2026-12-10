@@ -6,14 +6,11 @@ import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
 import test from 'node:test';
-import { BIOMES } from '../src/rules/stages';
 import { resolve } from '../src/rules/styles/resolve';
 import type { MaterialRole } from '../src/rules/materialroles';
 import { RANGE } from '../src/mods';
 import { createRun } from '../src/sim/run';
-import { fromArenaMap } from '../src/world/adapter';
 import { MODEL_VERSION, type SurfaceChunk, type WorldModel } from '../src/world/model';
-import { worldgenFromQuery } from '../src/world/replay';
 import type { LampEmitter } from '../src/render/world3d/bake';
 import { buildWorld, type BuiltChunk } from '../src/render/world3d/mesh';
 import { TopField } from '../src/render/world3d/topfield';
@@ -111,9 +108,9 @@ test('world meshes: the lamp channel lights inside its radius and its sight, and
 });
 
 test('world meshes: the range builds whole and the same twice', () => {
-  const biomes = Object.keys(BIOMES);
-  const ctx = createRun({ seed: 1, species: 'charmander', mode: RANGE, ruleOverrides: { worldgen: { ...worldgenFromQuery({ world: 'locations', loc: null, mapseed: null, biomes }), arena: 'range' } } as never });
-  const M = fromArenaMap(ctx.world.map), S = resolve('lowpoly', 'meadow');
+  // X1b-3: the generated range's model (the run's world); it was the tile adapter's model of the run's map
+  const ctx = createRun({ seed: 1, species: 'charmander', mode: RANGE });
+  const M = ctx.world.model, S = resolve('lowpoly', 'meadow');
   const o = { normalMode: (r: MaterialRole) => S.roles[r].normal, creaseAngle: S.creaseAngle };
   const a = buildWorld(M, o), b = buildWorld(M, o);
   let tris = 0;

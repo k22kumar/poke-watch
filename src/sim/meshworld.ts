@@ -1,105 +1,40 @@
-// The mesh world (task G1a; docs/OVERHAUL_3D.md "Migration rules": rules.world.source = 'mesh'; ROADMAP D15): the
-// sim's WorldQuery on a generated WorldModel (src/world/gen), with no tile map. Valid only on the 3D stack (both flags:
-// is3D): the run's physics bridge builds its Rapier world from this model and the navigation bridge its navmeshes, and
-// worldOf returns the navigation seam over this world as on the tile 3D stack.
+// The mesh world (task G1a; docs/OVERHAUL_3D.md "Migration rules"; ROADMAP D15): the sim's WorldQuery on a generated
+// WorldModel (src/world/gen). Since X1b-3 the only world: the run's physics bridge builds its Rapier world from this
+// model and the navigation bridge its navmeshes, and worldOf returns the navigation seam over this world.
 //
 // Answers:
-//   heights      Rapier's support for what stops a body (liquids at their surface, as on the tile model: D15, F25), from
-//                one step over the feet down; GROUND reads from the bounds' top down (the highest surface)
-//   liquids      the model's liquid volumes with the tile model's rule: contact within rules.hazards.contact of the
-//                surface, never through a bed (no depth rule until I4: Q9's wade, swim and dive are I4's)
-//   bodies       the partner on the character controller (World.mover); point probes, fits and the footprint move on
-//                Rapier sweeps and overlaps; no wall-top crossing (R1b's `over` has no driver before R6d)
-//   rays         the physics bridge's, as the tile World's ray members on the flag
+//   heights      Rapier's support for what stops a body (liquids at their surface: D15, F25), from one step over the
+//                feet down; GROUND reads from the bounds' top down (the highest surface)
+//   liquids      the model's liquid volumes: contact within rules.hazards.contact of the surface, never through a bed
+//                (no depth rule until I4: Q9's wade, swim and dive are I4's)
+//   bodies       the partner on the character controller (`mover`); point probes, fits and the footprint move on Rapier
+//                sweeps and overlaps; no wall-top crossing (R1b's `over` has no driver before R6d)
+//   rays         the physics bridge's
 //   navigation   the navigation seam answers it (the navmesh); this world's own members are inert fallbacks
-// Tile extensions (TileExt) are inert: no surface states that spread (every cell is stone to CellField, so nothing burns
-// or freezes), no prop overlay (breakables never break), no tide, no vents, no habitat meta. That is D15's inert list
-// at the cutover: the tall grass's burning, the breakable and the timed-hazard stations wait for I4. The throwables are
-// the model's `body` markers on a synthetic grid the size of the plan (seedBodies reads ArenaMap.throwables).
+//   ground       the ground grid of surface states (sim/cells.ts): 1 m cells over the plan, all open ground
+// The breakable and timed-hazard stations and the tall grass's burning are inert until I4 (D15). The throwables are the
+// model's `body` markers (sim/bodies.ts seedBodies).
 import type { WorldModel } from '../world/model';
 import type { GenReport } from '../world/gen';
 import { SK, SK_WORLD, RayHit } from '../world/sight';
-import { T, type ArenaMap } from '../world/tiles';
 import type { BiomeDef } from '../rules/stages';
 import type { Rules } from '../rules/defaults';
 import { CellField } from './cells';
 import type { PhysicsBridge } from './physseam';
 import type { PhysicsWorld } from '../physics/world';
-import { GROUND, type BodyMover, type NavGoal, type RefY, type TileExt, type WorldQuery } from './worldquery';
-
-/** what the physics and navigation bridges build a mesh world's runtime structures from */
-export interface MeshSource {
-  model: WorldModel;
-  /** every collider's SK kind, by index (the report's world kinds) */
-  kinds: Uint8Array;
-}
+import { GROUND, type BodyMover, type MeshSource, type NavGoal, type RefY, type WorldQuery } from './worldquery';
 
 const SK_OF = { terrain: SK.terrain, wall: SK.wall, deck: SK.deck } as const;
 
-/** a synthetic ArenaMap over the plan: all stone (inert to CellField), the throwables from the model's body markers */
-function inertMap(model: WorldModel, side: number, half: number): ArenaMap {
-  const n = side * side;
-  const throwables: [number, number][] = model.markers.filter((m) => m.kind === 'body').map((m) => [Math.round(m.position[0] + half - 0.5), Math.round(m.position[2] + half - 0.5)]);
-  const spawn = model.markers.find((m) => m.kind === 'spawn')!.position;
-  const st: [number, number] = [Math.round(spawn[0] + half - 0.5), Math.round(spawn[2] + half - 0.5)];
-  return {
-    id: model.meta.id, name: model.meta.name, w: side, h: side,
-    terrain: new Uint8Array(n).fill(T.stone), elev: new Float32Array(n), stairs: new Uint8Array(n), dots: new Uint8Array(n),
-    ledge: new Uint8Array(n), wall: new Uint8Array(n), platform: new Float32Array(n), props: [],
-    spawn: st, bossSpot: st, chestSpots: [], landmarks: [], throwables,
-  };
-}
-
-/** The tile extensions of a mesh world: inert (see the header) */
-export class MeshTiles implements TileExt {
-  readonly w: number; readonly h: number; readonly half: number;
-  readonly map: ArenaMap;
-  readonly cells: CellField;
-  readonly los = true;
-  readonly hazards: boolean;
-  readonly geoGen = 0;
-  readonly over = null;
-  readonly burnCost: number;
-  readonly propField = null;
-  readonly tide = null;
-  readonly tideHigh = false;
-  readonly hab = null;
-  readonly hazard = null;
-  constructor(private readonly owner: MeshWorld, rules: Rules, readonly biome: BiomeDef, readonly mesh: MeshSource) {
-    const b = mesh.model.bounds, ext = Math.max(-b.min[0], b.max[0], -b.min[2], b.max[2]);
-    this.half = Math.ceil(ext); this.w = this.h = 2 * this.half;
-    this.map = inertMap(mesh.model, this.w, this.half);
-    this.cells = new CellField(this.map);
-    this.hazards = rules.hazards.enabled;
-    this.burnCost = Math.max(1, Math.round(rules.caps.burnNavCost));
-  }
-  tile(x: number, z: number): number {
-    const i = Math.floor(x + this.half), j = Math.floor(z + this.half);
-    return i < 0 || j < 0 || i >= this.w || j >= this.h ? -1 : j * this.w + i;
-  }
-  node(x: number, z: number): number { return this.tile(x, z); }
-  habitatAt(): number { return 0; }
-  /** a wall in the column at standing height over the ground there */
-  solid(x: number, z: number): boolean { return this.owner.columnSolid(x, z); }
-  wallAt(x: number, z: number): boolean { return this.owner.columnSolid(x, z); }
-  waterAt(x: number, z: number): number { const v = this.owner.liquidVolumeAt(x, z); return v ? v.level! : -Infinity; }
-  shore(): [number, number] | null { return null; }
-  isVoid(): boolean { return false; }
-  burningAt(): boolean { return false; }
-  refreshNav(): void {}
-  refreshFlow(): void {}
-  setBlock(): void {}
-  reachableCount(): number { return 0; }
-  setTide(): void {}
-  tidalAt(): boolean { return false; }
-  hazardAt(): boolean { return false; }
-}
+/** wet ground stays wet this long (s); badlands ground dries sooner */
+const WET_TIME = 30, WET_TIME_BADLANDS = 8;
 
 const HIT = new RayHit();
 
-/** The sim's world on a generated model (rules.world.source 'mesh'). */
+/** The sim's world on a generated model. */
 export class MeshWorld implements WorldQuery {
-  readonly tiles: MeshTiles;
+  readonly mesh: MeshSource;
+  readonly cells: CellField;
   readonly bound: number;
   readonly killY: number;
   readonly spawn: [number, number];
@@ -107,9 +42,10 @@ export class MeshWorld implements WorldQuery {
   private readonly step: number;
   private readonly top: number;
   private readonly liquids: WorldModel['volumes'];
-  constructor(rules: Rules, readonly model: WorldModel, readonly report: GenReport, biome: BiomeDef, readonly physics: PhysicsBridge) {
-    this.tiles = new MeshTiles(this, rules, biome, { model, kinds: Uint8Array.from(report.worldKinds, (k) => SK_OF[k]) });
-    const b = model.bounds;
+  constructor(rules: Rules, readonly model: WorldModel, readonly report: GenReport, readonly biome: BiomeDef, readonly physics: PhysicsBridge) {
+    this.mesh = { model, kinds: Uint8Array.from(report.worldKinds, (k) => SK_OF[k]) };
+    const b = model.bounds, ext = Math.max(-b.min[0], b.max[0], -b.min[2], b.max[2]), half = Math.ceil(ext);
+    this.cells = new CellField(2 * half, half, biome.id === 'badlands' ? WET_TIME_BADLANDS : WET_TIME);
     this.bound = Math.max(b.max[0] - b.min[0], b.max[2] - b.min[2]) / 2 - 0.5;
     this.top = b.max[1];
     this.step = rules.player.stepHeight;
@@ -123,21 +59,13 @@ export class MeshWorld implements WorldQuery {
   }
   private get P(): PhysicsWorld { return this.physics.worldFor(this); }
 
-  // ---- the page's reads (task G1b, ROADMAP F147): what the page renderer and the HUD read off a tile World (the run's
-  // ctx.world), answered on the mesh. No sim system calls them (the sim reads worldOf: tests/worldseam.test.ts); they
-  // never change the run. The tile-only reads answer inert: no surface states, no prop overlay, no habitat
-  get map(): ArenaMap { return this.tiles.map; }
-  get biome(): BiomeDef { return this.tiles.biome; }
-  get half(): number { return this.tiles.half; }
-  get hazards(): boolean { return this.tiles.hazards; }
-  get cells(): CellField { return this.tiles.cells; }
-  readonly propField = null;
-  readonly hab = null;
+  // ---- the page's reads (task G1b, ROADMAP F147): what the page renderer and the HUD read off the run's world. No sim
+  // system calls them (the sim reads worldOf: tests/worldseam.test.ts); they never change the run
   /** the surface under (x, z): from `ref` (feet, a shot) down when given, else the highest one */
   height(x: number, z: number, ref?: number): number { return this.surfaceAt(x, ref === undefined ? GROUND : ref, z); }
-  /** the support under feet at `ref`, or −Infinity (World.support) */
+  /** the support under feet at `ref`, or −Infinity */
   support(x: number, z: number, ref?: number): number { return this.supportAt(x, ref === undefined ? GROUND : ref, z); }
-  /** inside a concealment volume's plan (the tall grass: the page draws the sprite in it, as on the tile range) */
+  /** inside a concealment volume's plan (the tall grass: the page draws the sprite in it) */
   inTallGrass(x: number, z: number): boolean {
     for (const v of this.model.volumes) if (v.kind === 'concealment' && x >= v.box.min[0] && x < v.box.max[0] && z >= v.box.min[2] && z < v.box.max[2]) return true;
     return false;
@@ -148,7 +76,6 @@ export class MeshWorld implements WorldQuery {
     for (const v of this.liquids) if (x >= v.box.min[0] && x < v.box.max[0] && z >= v.box.min[2] && z < v.box.max[2]) return v;
     return null;
   }
-  /** a body-stopping solid in the column from a step over the ground to 1.6 m over it (TileExt.solid's meaning) */
   columnSolid(x: number, z: number): boolean {
     const g = this.surfaceAt(x, GROUND, z);
     return this.P.bodyOverlap(x, g + this.step + 0.05, g + 1.6, z, 0.01) > 0;
@@ -167,6 +94,7 @@ export class MeshWorld implements WorldQuery {
     if (!v || y > v.level! + contact || y < v.box.min[1] - contact) return 0;
     return v.element === 'blaze' ? 2 : 1;
   }
+  liquidLevel(x: number, z: number): number { const v = this.liquidVolumeAt(x, z); return v ? v.level! : -Infinity; }
   headroomOver(x: number, y: number, z: number, r: number): number {
     const hh = 0.05, oy = y + this.step + hh;
     return this.P.bodySweep(x, oy, z, 0, 1, 0, 64, Math.max(0.01, r - 0.02), hh, HIT) ? oy + HIT.t + hh : Infinity;
@@ -203,9 +131,9 @@ export class MeshWorld implements WorldQuery {
   }
   topBelow(): number { return -Infinity; }
   insideRock(x: number, y: number, z: number): boolean { return this.P.bodyOverlap(x, y + 0.2, y + 0.4, z, 0.01) > 0; }
-  get mover(): BodyMover | null { return this.physics.moverFor(this); }
+  get mover(): BodyMover { return this.physics.moverFor(this); }
 
-  // ---- rays (the physics bridge's, as the tile World's ray members on the flag)
+  // ---- rays (the physics bridge's)
   raycast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxT: number, mask: number, hit: RayHit, r?: number, h?: number, flags?: number): boolean {
     return this.physics.castWorld(this, ox, oy, oz, dx, dy, dz, maxT, r ?? 0, h ?? 0, mask, flags ?? 0, hit);
   }

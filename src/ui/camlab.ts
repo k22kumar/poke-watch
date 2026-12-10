@@ -8,7 +8,7 @@ import type { Rig3D } from '../render/rig3d';
 /** where an exercise starts: metres from the map's spawn, and the view's yaw there (the view looks along (sin, cos)) */
 export interface LabStation { id: string; name: string; dx: number; dz: number; yaw: number; note: string }
 
-/** the range's start points (src/world/arenas.ts buildRange; src/rules/targets.ts RANGE_TARGETS). The first two face
+/** the range's start points (the 3D range's layout, src/rules/maps/range.ts; src/rules/targets.ts RANGE_TARGETS). The first two face
  *  the patrol target (Rattata walks a loop 10 to 16 m north of the spawn); a jump from flat ground reaches 1.84 m. The
  *  third is for aim near cover: looking north with a rock 3.5 m ahead and 2.2 m to the right, so it stands at or right
  *  of the crosshair's line for every body and is not behind the sprite; the Rattata walks north past that rock, 2 m to

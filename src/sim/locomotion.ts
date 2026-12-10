@@ -8,11 +8,11 @@
 //   scripted   an ability owns planar velocity for a duration (the dash and dash-shaped moves); support and gravity
 //              still act underneath it, so a dash that runs off a ledge falls and a grounded dash can jump
 // All three then share one body step (`advanceBody`): knockback decay, the jump take-off, gravity and lift, then a
-// resolver turns the tick's translation into where the body ends (docs/LOCOMOTION.md "Resolvers"). The flag picks the
-// resolver, never the integrator:
-//   tiles      the planar move with the step rule and the footprint (World.moveBody), headroom, the support (landing,
-//              slope stick, leaving the support), as before I1b
-//   controller rules.physics.engine 'rapier' (I1b): the world's `mover`, Rapier's character controller with our own roll
+// resolver turns the tick's translation into where the body ends (docs/LOCOMOTION.md "Resolvers"). The footprint picks
+// the resolver, never the integrator (the physics flag picked it until X1b-3):
+//   planar     a body with no footprint (none in the shipped game): the planar move with the step rule
+//              (WorldQuery.moveFootprint), headroom, the support (landing, slope stick, leaving the support)
+//   controller every body with a footprint (I1b): the world's `mover`, Rapier's character controller with our own roll
 //              (physics/controller.ts): it slides, rolls up rises at the body's own speed (F69), keeps a body supported by
 //              the tile model's own rule at the axis (a drop under STICK + g·dt² is walked down, a deeper one falls,
 //              every class; F66), lands it where and when the tile body lands (F70), stops a rising head, and says
@@ -36,7 +36,8 @@
 import { dexp } from '../core/detmath';
 import { clamp } from '../core/util';
 import type { AirPress, LedgeRule } from '../rules/traversal';
-import { HEAD_EPS } from './world';
+/** a head stopped under a ceiling rests this far below it (the tile World's rule, kept for this resolver) */
+const HEAD_EPS = 1e-3;
 import { GROUND, type BodyMove, type BodyMover, type WorldQuery } from './worldquery';
 
 /** how velocity becomes motion this tick (stored as a small int so pools can hold it in R7) */
@@ -125,7 +126,7 @@ export interface LocoTick {
   /** m: the body's height on the controller (I1b, ROADMAP F72: one rule, the real height on every map, decks or none;
    *  the tile resolver reads `tall`). Required: there is no fallback to the size class's height */
   height: number;
-  /** navigation lattice for the rock recovery (wide footprints route on navblocks) */
+  /** the rock recovery places a wide footprint with the wide navigation groups */
   wide: boolean;
   /** R1b wall tops (docs/SIZING.md "Wall tops"): the explicit permission to cross above a wall prop's finite top
    *  (World.wallTop). With it the planar move passes over a top the feet clear, a descent stops at the top without
@@ -292,20 +293,15 @@ function moveVertical(W: WorldQuery, b: LocoBody, it: LocoIntent, t: LocoTick, L
   }
 }
 
-/** location maps: never left inside rock (a shove or knockback through a corner): back to footing. A chasm is not rock
- *  (hazards on: World.wallAt is false there), so a real fall is never pulled back to the lip. (A walker standing on a
- *  deck is above the ground's wall: on location maps nothing solid ever sits under a deck, so this only matters where a
- *  habitat causeway spans sealed ground) */
+/** never left inside rock (a shove or knockback through a corner): back to footing (WorldQuery.insideRock: something
+ *  that stops a body around its feet) */
 function recoverFromRock(W: WorldQuery, b: LocoBody, t: LocoTick) {
-  // R1b: World.inRock is World.wallAt for a body without the crossing permission; with it, a body at or above a wall
-  // prop's top is over the rock, not in it
-  const T = W.tiles;
-  if (!(T.los && W.insideRock(b.x, b.y, b.z, t.over) && !(T.over && T.node(b.x, b.z, b.y) >= T.w * T.h))) return;
+  if (!W.insideRock(b.x, b.y, b.z, t.over)) return;
   [b.x, b.z] = t.foot > 0 ? W.place(b.x, GROUND, b.z, t.foot, t.wide, true, t.tall) : W.nearestWalkableAt(b.x, GROUND, b.z);
   b.y = W.surfaceAt(b.x, b.y, b.z); b.vy = 0; b.grounded = true;
 }
 
-/** The controller resolver (I1b, rules.physics.engine 'rapier'): the vertical drive, then the whole translation (planar
+/** The controller resolver (I1b): the vertical drive, then the whole translation (planar
  *  velocity and knockback, the vertical speed) through the world's character controller in one move. It slides along
  *  what it meets, keeps a supported body supported by the tile model's stick at its axis (F66), climbs rises up to
  *  `stepUp` by the roll (only from a support, not on a take-off), stops a rising head (the jump's speed is spent),

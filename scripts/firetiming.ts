@@ -6,6 +6,7 @@
 //   pre-ready    one tap k ticks before the slot is ready: whether it casts, and the ticks from the press to the accept
 //   tap streams  tapping at 3, 5 and 8 Hz for 10 s (one tick down each): casts and damage per second against holding
 // Usage: npx tsx scripts/firetiming.ts [legacy] [species...]   (`legacy` = rules.combat.fireBuffer 0 on every slot)
+import { GROUND, worldOf } from '../src/sim/worldquery';
 import { createRun, step } from '../src/sim/run';
 import { spawnEnemy } from '../src/sim/enemies';
 import { slotSpec } from '../src/sim/moves';
@@ -24,7 +25,7 @@ function calm(species: string): { ctx: SimContext; aim: Partial<InputFrame> } {
   const ctx = createRun({ mode: RANGE, seed: 3, species, ruleOverrides: { ...(legacy ? { combat: { fireBuffer: [0, 0, 0, 0] } } : {}) } as never });
   for (let i = 0; i < 30; i++) step(ctx, NO_INPUT);
   const P = ctx.player;
-  const [ex, ez] = ctx.world.nearestWalkable(P.x + 5, P.z);
+  const [ex, ez] = worldOf(ctx).nearestWalkableAt(P.x + 5, GROUND, P.z);
   const e = spawnEnemy(ctx, 'rattata', ex, ez);
   ctx.enemies.hp[e] = ctx.enemies.maxHp[e] = 1e9; ctx.enemies.speed[e] = 0;
   for (let i = 0; i < 20; i++) step(ctx, NO_INPUT);

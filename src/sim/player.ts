@@ -12,7 +12,7 @@ import { traversalOf } from '../rules/profiles';
 import { LOCO, mediumAt, selectIntegrator, stepBallistic, stepScripted, stepSupported, type LocoIntent, type LocoResult, type LocoTick } from './locomotion';
 import { worldOf } from './worldquery';
 import { memberCombat, memberPlayer } from './balance';
-import { collidePlayer, collisionOn } from './contacts';
+import { collidePlayer } from './contacts';
 
 // per-tick scratch for the shared locomotion step (no allocation)
 const INTENT: LocoIntent = { mx: 0, mz: 0, jump: false, jumpPressed: undefined, my: undefined };
@@ -56,7 +56,7 @@ export const playerSystem = {
 
     // a liquid underfoot (hazards on): an exposed Pokémon wades slowly and cannot jump out; a safe swimmer keeps pace
     const liquid = playerLiquid(ctx);
-    const [swim, canJump] = W.tiles.hazards ? liquidMotion(ctx, liquid) : [W.tiles.waterAt(P.x, P.z) > P.y + 0.3 ? 0.8 : 1, true];
+    const [swim, canJump] = ctx.rules.hazards.enabled ? liquidMotion(ctx, liquid) : [W.liquidLevel(P.x, P.z) > P.y + 0.3 ? 0.8 : 1, true];
     const speed = P.derived.speed * (P.buffT > 0 ? 1 + P.buffSpe : 1) * swim * (P.paraT > 0 ? 0.5 : 1) * (P.carrying ? ctx.rules.caps.carry.speed : 1)
       * (rooted ? 0 : 1);
 
@@ -97,10 +97,8 @@ export const playerSystem = {
     it.mx = mx; it.mz = mz; it.jump = inp.jump; it.jumpPressed = inp.jumpPressed; it.my = inp.my;
     // climbing out of a liquid
     t.stepUp = liquid ? Math.max(R.stepHeight, ctx.rules.hazards.climbOut) : R.stepHeight;
-    // headroom (docs/SIZING.md "Headroom"): the body's height meets deck slabs, so a partner taller than the gap under a
-    // deck does not walk (or jump) in under it. Undefined on a map with no decks
     t.height = partnerHeight(P.species, ctx.rules); // the controller's capsule on every map (I1b, ROADMAP F72)
-    t.tall = W.tiles.over ? t.height : undefined;
+    t.tall = undefined; // the tile World's deck headroom (the controller's capsule has the height)
     t.foot = partnerFootprint(P.species, ctx.rules);
     t.wide = navWide(t.foot, ctx.rules);
     t.canJump = canJump;
@@ -130,9 +128,9 @@ export const playerSystem = {
       } else { t.footSpeed = 1; t.grip = 1; stepBallistic(W, P, it, t, R, dt, STEP); }
       mx = it.mx; mz = it.mz; // the wish the body was driven by (footing scales it): facing turns toward it
     }
-    // Pokémon collision (task PC; on by default on the 3D stack, PC-P): the body stops at the first Pokémon its move met,
-    // and the table decides the rest (sim/contacts.ts). Off the 3D stack (the tile game, until X1b) it does not run
-    if (collisionOn(ctx)) collidePlayer(ctx, P.px, P.py, P.pz, integ === LOCO.scripted, t.foot, t.height, t.stepUp);
+    // Pokémon collision (task PC, PC-P): the body stops at the first Pokémon its move met, and the table decides the rest
+    // (sim/contacts.ts)
+    collidePlayer(ctx, P.px, P.py, P.pz, integ === LOCO.scripted, t.foot, t.height, t.stepUp);
     if (STEP.jumped) ctx.events.push({ t: 'jump' });
     P.loco.integrator = selectIntegrator(P.dashT > 0, P.grounded);
     P.loco.medium = mediumAt(W, P, ctx.rules.hazards.contact);
