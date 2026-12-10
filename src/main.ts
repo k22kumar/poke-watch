@@ -103,7 +103,7 @@ let god = false;
 const perf = { sim: 0, render: 0 };
 // ?perf=1: the dev frame-time overlay (ui/perfhud.ts). Without the query it is never built and frame() skips it
 const perfHud = params.has('perf') ? new PerfHud() : null;
-// the camera lab (?camlab with ?render=three; docs/RENDER3D.md "Camera lab"): a readout of the game's camera and
+// the camera lab (?camlab; docs/RENDER3D.md "Camera lab"): a readout of the game's camera and
 // keys that restart the exercise as another Pokémon or from another start point. Absent without the parameter
 const camlab = params.has('camlab');
 let lab: CamLab | null = null;
