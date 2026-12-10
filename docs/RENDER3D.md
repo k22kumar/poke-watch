@@ -1231,7 +1231,9 @@ its marks written before any of its frames.
   stay inside the load's 1.0 s. No distance culling yet (F248). *Corrected 2026-12-04 (D42): these were capped-frame
   runs; the capped GPU p50 swings by up to ±1 ms between runs of one setup, so the "+0.6 ms" mark was not shown met.
   Measured uncapped (GT round 5), the vegetation costs 1.85 ms, 1.54 of it the shadow pass: the mark is not met (F253,
-  F255; task VS).*
+  F255; task VS).* *Corrected again by VS (2026-12-10): the cost was three's uniform path for the batches' matrices,
+  paid in the view and in the shadow map. With the fix the vegetation costs +0.52 ms (orbit) and +0.75 (walk)
+  ("Shadows (VS)").*
 
 **Decided without asking (D10):**
 - **The sun gain 1.1.** The camouflage lint passes in sun at every gain from 1.0 to 1.4 under the concept light; sprite
@@ -1433,6 +1435,52 @@ frames, the concept's colours measured first.
   within 0.1 m of a size class's rung; 0.6 m between ledges is in the step's dead band). The cliff stops at z = 24 so
   EA2c's tree at (34, 26) keeps its clearance.
 
+## Shadows (VS)
+
+Task VS (docs/tasks/VS.md; D42 item 4, D44; the owner's answers of 2026-12-10 in the ROADMAP row). The sheet, its marks
+and every cost file: docs/looksheet/2026-12-04-vegshadow. The data: `src/rules/shadows.ts`.
+
+**The cause.** The vegetation draws one `InstancedMesh` per family, variant and colour slot (`src/render/three/envassets.ts`),
+each under 1024 instances. three 0.187 keeps such a batch's matrices in a uniform buffer (they fit the 64 KB limit) and
+compares the whole array, value by value, at every draw of the batch in every pass. Casting into the sun's shadow map
+adds a second pass, so the cost looked like the shadows'. It was mostly CPU: the GPU timer queries of this tile-based
+GPU showed a fraction of it (F304).
+
+**The fix.** Each batch gets room for one matrix more than the renderer's uniform buffer holds (`attributeRoom`,
+`src/render/world3d/envbatch.ts`; the limit from the backend at build time), and draws its own count. three then reads the
+matrices as an instanced vertex attribute, uploaded once. The same matrices give the same pixels: at the sheet's seven
+poses the frames equal the build before VS outside the map's name banner, and the motions' instability shares are
+equal (the sheet's mark 1).
+`vegmatrices=uniform` keeps the old path for comparisons. Other instanced batches are not covered (F303).
+
+**The cost**, uncapped, 1920 × 1080, WebGL 2, interleaved rounds on a loaded machine (the sheet's README):
+
+| | before VS (the setup) | VS |
+|---|---|---|
+| the frame interval, orbit, median | 7.0 ms (main) | 3.2 ms |
+| the vegetation against none, GPU p50, orbit | +1.35 ms (`vegmatrices=uniform`; main +1.46) | +0.52 ms |
+| the same, walk | +1.65 ms (`vegmatrices=uniform`) | +0.75 ms (F305) |
+| the frame's GPU p95, worst run | 3.31 ms (`vegmatrices=uniform`) | 2.98 ms (orbit) |
+| the frame's GPU maximum, worst run | 3.47 ms (`vegmatrices=uniform`) | 4.45 ms (a walk round of the cascades' file, load 4.4) |
+| the 3D range, GPU p50 | — | +0.03 ms against main (the same) |
+
+**The instruments**, kept: the class switches `nocast`, `norecv` (`low`, `tall`, `gt`, `world`, `cards`); the shadow
+pass's renders, draw calls and triangles in the report; the GPU p99 and maximum and the frame's maximum; `tools/s2perf.mjs`
+`walk=bench` (the representative run) with the load average; `tools/vsperf.mjs`; `tools/vssheet.ts`; `shadowtype`,
+`shadowsize`; `passes=1` (per-pass WebGPU times). Read the frame interval and `cpuRenderMs` beside the GPU time (F304).
+
+**The cascades** (D44), evaluated against the fixed baseline with three's `CSMShadowNode`, `shadowmode=csm`: two, three and
+four cascades cost +0.34 to +0.56, +0.44 to +0.46 and +0.65 to +0.81 ms of GPU p50; three and four take the frame's p95
+over 4.0 ms on the walk (4.11, 4.67), and four on the orbit too (4.29). None flickers more than the box (instability within 0.4 points of it). What they
+change: the Pokémon's own shadow near the camera is crisper, far shadows a little softer (2 to 6 % of the pixels). The
+owner kept the box (2026-12-10: "Keep today's shadow"). The cascades stay a dev switch, two by default, for the first map
+larger than the box: the oval's reach follows the shadow's reach (`shadowReachOf`: the box's extent less 2 m about the
+player; the cascades' depth less 2 m about the eye).
+
+**Tried and removed** (no gain, the attribution files): batches in cells culled to each view's frustum (−0.05 ms, inside
+the noise); the batches' draw order (nothing). **Not built** (the owner, 2026-12-10): shadow-only caster proxies per
+family; the class switches put their ceiling at about 0.17 ms.
+
 ## Dev parameters
 
 `tiles=1`, `render=three`, `physics=rapier`, `nav=navmesh` and the tile-only parameters (`loc`, `map`, `world`,
@@ -1457,6 +1505,11 @@ the picked preset or of the default ("Pokémon in the world's light" above).
 The environment base (EA2b): `envart=0|1` (on by default on `?mesh=artbench`), `envao`, `envaodirect`, `envreach`, `envlit`,
 `envvar`, `envhue`, `envblend`, `envedge`, `envfog`, `envhour` ("Environment art (EA2b)" above). Round 2 (EA2b-R): `envround=1|2`, `envlight=today|concept`, `envfield`, `envpath`, `envwidth`, `envpathedge`, `envgrass`, `envcontact`, `envwallmoss`, `envdamp`, `envbank`, `envsunh`, `envsunturn`, `envsunk`, `envamb`, `envsun=rrggbb`, `envshade=rrggbb`, `envcard=neutral|world` ("Environment art (EA2b-R)" above). EA2c: `envplants=0` (no vegetation), `envcardk=<0..1>` (the cards' colour influence), `envcardsun=<gain>` ("Environment art (EA2c)" above). EA2e: `envwater=0` (today's water), and multiples of one term: `envwfoam`, `envwring`, `envwbed`, `envwstreak` (streaks and white water), `envwglint`, `envwsplash` (the puffs' size), `envwmist` (the mist's count) ("Environment art (EA2e)" above).
 Pokémon in the air (task JL): on by default; `airfeet=0` draws today's anchoring, `airfeet=1` forces the rule on ("Pokémon in the air (task JL)" above).
+The sun's shadows (task VS; `src/rules/shadows.ts`; "Shadows (VS)" below): `nocast=<class,…>` and `norecv=<class,…>` (the
+classes `low`, `tall`, `gt`, `world`, `cards` stop casting into, or reading, the sun's shadow map), `vegmatrices=uniform`
+(the vegetation's batches keep their matrices in a uniform buffer: the draw before VS), `shadowtype=pcf|basic`, `shadowsize=<texels>`, and the cascades, off by default: `shadowmode=box|csm`, `cascades=<1..4>`,
+`shadowfar=<m>`, `csmsplit=practical|uniform|logarithmic`, `csmfade=0|1`. `passes=1` reports per-pass GPU times on the
+WebGPU backend.
 `window.pokewatchThree` has `report()` (its `mesh` field: the map's source, the builders' triangles, the layers), `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.
 
 ## Measuring
@@ -1497,6 +1550,15 @@ Pokémon in the air (task JL): on by default; `airfeet=0` draws today's anchorin
   shared by every Playwright Chrome on the machine: never run `--cold` while another session runs a browser tool or
   gate (it would make that run cold and throw away what it compiles).
   `node tools/smooth.mjs` is the SM spike's steady-play timing (docs/spikes/SM-smoothness.md).
+- `node tools/s2perf.mjs … 'walk=bench'` (task VS): the representative gameplay run, a scripted walk on the art bench
+  through the trees, the meadow and the great tree's side, with the live crowd; the line carries the load average.
+  `node tools/vsperf.mjs <rounds> orbit|walk <name>=<build>/index.html[?query] … [--map id]`: interleaved rounds of it,
+  uncapped, 1080p, WebGL 2, one JSON line a run (the GPU percentiles, the frame interval, the shadow pass). Read them
+  with `python3 docs/looksheet/2026-12-03-great-tree/perf/perfstats.py <file> --drop 1`. Read the frame interval beside
+  the GPU time: on this machine's tile-based GPU the timer queries miss CPU-bound work ("Shadows (VS)").
+- `npx tsx tools/vssheet.ts <out> <name>=<build>/index.html[?query] … [--ui-off]` (task VS): the shadow sheet's fixed
+  poses and camera motions on the art bench, each setup against the first (`changed`, `unstable`). `--ui-off` captures
+  the 3D canvas alone: the page's panels run on the wall clock and differ between runs of one build.
 - Build privately for any of them: `node scripts/build.mjs --out <dir>`.
 
 ## Look values
@@ -1827,3 +1889,18 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
     query as an override of it). Alternative: write the saved setting before load.
 56. **(SM-D) Only the 3D page prepares its scene**; the frozen tile game (`?tiles=1`, D8) draws as before. Covered by
     `range-three` (the tile page under `render=three`), which passes unchanged.
+57. **(VS) The batches' matrices as an attribute by giving each batch more room than the uniform buffer holds.**
+    Alternatives: override the backend's uniform buffer limit for the whole renderer (an internal of three's backend,
+    and it moves every instanced mesh); a mesh with our own instanced attributes and transform in the material (a shader
+    change, a risk to the pixels); shadow-only twins of the batches (measured: no gain). Criterion: the sheet's mark 1
+    (the frames equal at seven poses, the motions equal) and the cost table above. Tests: `tests/shadows.test.ts`.
+58. **(VS) At most 16,384 matrices of room** (1 MB a batch): a renderer whose uniform buffers hold more keeps the old
+    path rather than allocate more. On today's backends the room is 1,025 matrices (64 KB of limit), about 5 MB over the
+    bench's batches. Test: `tests/shadows.test.ts`.
+59. **(VS) The cascades' dev default is two**: three and four went over the frame's 4.0 ms p95 on the walk, four on the
+    orbit too. Criterion: the cascade cost files (`perf/csm-orbit.jsonl`, `perf/csm-walk.jsonl`). Test:
+    `tests/shadows.test.ts` ("the cascades' dev default is two").
+60. **(VS) `tools/vssheet.ts --ui-off`** hides the page's panels and keeps the 3D canvas. Alternative: mask the panels'
+    regions by hand. The map's name banner is drawn inside the canvas and can still differ between runs (its top-right
+    region, 1.6 % of the frame): read a pose's difference map before calling it a change. Criterion: before and after
+    the fix, 0.000 % at all seven poses.

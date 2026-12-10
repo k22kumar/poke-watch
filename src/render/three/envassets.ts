@@ -7,6 +7,7 @@ import { BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Quaternion, Ve
 import type { PropPlacement } from '../../rules/envart';
 import type { NodeMaterial } from 'three/webgpu';
 import { parseEam, partsOf, variantBounds, variantOf, type EamFile } from '../world3d/eam';
+import { attributeRoom } from '../world3d/envbatch';
 import type { TopField } from '../world3d/topfield';
 
 /** family id → the file's path relative to the page; defined by the side file's build (scripts/build.mjs) */
@@ -51,7 +52,16 @@ export interface PropStats { placed: number; triangles: number; draws: number; b
 /** the meshes of a map's props, one instanced mesh per (family, variant, part), standing on the top field (or at the
  *  placement's own height, `y`). `material(family, slot)` gives a part's world material: the bench marker's is the
  *  `cover` role's, a plant part's its colour slot's (EA2c). Returns the meshes and what they cost */
-export async function buildProps(places: readonly PropPlacement[], field: TopField, material: (family: string, slot: string) => NodeMaterial, casts: (family: string) => boolean = () => true): Promise<{ meshes: Mesh[]; stats: PropStats }> {
+export interface PropDraw {
+  /** does the family cast into the sun's shadow map, and read it (VS: the dev switches `nocast`, `norecv`) */
+  casts?: (family: string) => boolean; receives?: (family: string) => boolean;
+  /** VS: the renderer's uniform buffer limit (bytes) when the batches' matrices are to be read as a vertex attribute
+   *  (src/rules/shadows.ts `VegBatching.matrices`); absent, three chooses (the draw before VS) */
+  uniformLimit?: number;
+}
+
+export async function buildProps(places: readonly PropPlacement[], field: TopField, material: (family: string, slot: string) => NodeMaterial, draw: PropDraw = {}): Promise<{ meshes: Mesh[]; stats: PropStats }> {
+  const casts = draw.casts ?? (() => true), receives = draw.receives ?? (() => true);
   const meshes: Mesh[] = [], stats: PropStats = { placed: 0, triangles: 0, draws: 0, bytes: 0, families: 0 };
   const groups = new Map<string, PropPlacement[]>(), files = new Set<string>();
   for (const p of places) { const k = `${p.family}|${p.variant}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(p); }
@@ -62,14 +72,16 @@ export async function buildProps(places: readonly PropPlacement[], field: TopFie
     if (!files.has(family)) { files.add(family); stats.bytes += f.meta.vertices * (f.shade ? 11 : 10) + f.meta.indices * (f.meta.index32 ? 4 : 2); }
     const k = Math.min(Number(variant), f.meta.variants.length - 1), vh = variantBounds(f, k).height;
     for (const { slot, geo } of geometriesOf(f, k, family)) {
-      const mesh = new InstancedMesh(geo, material(family, slot), list.length);
+      const room = draw.uniformLimit !== undefined ? attributeRoom(list.length, draw.uniformLimit) : list.length;
+      const mesh = new InstancedMesh(geo, material(family, slot), room);
+      mesh.count = list.length;
       list.forEach((p, i) => {
         const y = p.y ?? field.at(p.at[0], p.at[1]);
         t.set(p.at[0], Number.isFinite(y) ? y : 0, p.at[1]); q.setFromAxisAngle(up, p.yaw); s.setScalar(p.height !== undefined && vh > 0 ? p.height / vh : p.scale);
         mesh.setMatrixAt(i, m.compose(t, q, s));
       });
       mesh.instanceMatrix.needsUpdate = true;
-      mesh.castShadow = casts(family); mesh.receiveShadow = true; mesh.frustumCulled = false;
+      mesh.castShadow = casts(family); mesh.receiveShadow = receives(family); mesh.frustumCulled = false;
       meshes.push(mesh);
       stats.triangles += (geo.index!.count / 3) * list.length; stats.draws++;
     }

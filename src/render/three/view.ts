@@ -9,7 +9,7 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry,
   ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType,
-  InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, AdditiveBlending, type NodeMaterial,
+  BasicShadowMap, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, AdditiveBlending, type NodeMaterial,
 } from 'three/webgpu';
 import { Fn, attribute, clamp, floor, fog, length, mix, mod, positionGeometry, positionView, positionWorldDirection, pow, screenCoordinate, uniform, vec3, vec4, float, uv } from 'three/tsl';
 import { dirIndex, frameAt, type AnimState, type CreatureArt } from '../../assets/art';
@@ -41,6 +41,8 @@ import type { MapTime } from '../../rules/styles/timeofday';
 import { ENV_LIGHTS, ENV_PIECE_FAMILY, ENV_PLANTING, ENV_PROPS, ENV_SLOTS, VEG_FAMILIES, envArtOf, type EnvArtLayer, type EnvLight, type PropPlacement } from '../../rules/envart';
 import { placeVegetation, pieceHash, type Placed } from '../world3d/envplace';
 import { buildProps, type PropStats } from './envassets';
+import { shadowClassOf, shadowDevOf, shadowReachOf, sunShadowOf, vegBatchingOf } from '../../rules/shadows';
+import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { LENS_PASSES as LENS_ROLES } from '../../rules/lenspasses';
 import { EffectUniforms, atlasTexture, decalMaterial, decalQuads, fxMaterial, fxQuads, glowMaterial, glowQuads, ribbonMaterial, ribbonQuads, type Quads } from './effects';
 import { WaterUniforms, waterFieldTexture, waterMistMaterial, waterSheetMaterial, waterSplashMaterial, waterSurfaceMaterial } from './watermat';
@@ -66,7 +68,17 @@ export const createThreeView: CreateThreeView = async (host) => {
   const B = await createBackend(host.canvas, backendPick(P0.get('backend')), perf);
   const R = B.renderer;
   const shadows = P0.get('shadow') !== '0', canopyShadows = P0.get('canopyshadow') !== '0';
-  R.shadowMap.enabled = shadows; R.shadowMap.type = PCFShadowMap;
+  // VS: the dev switches that turn a class's casting or receiving off, for attributing the shadows' cost (rules/shadows.ts)
+  const SD = shadowDevOf(P0), VB = vegBatchingOf(P0);
+  /** the backend's uniform buffer limit in bytes (WebGL 2's MAX_UNIFORM_BLOCK_SIZE, WebGPU's maxUniformBufferBindingSize),
+   *  which decides where three keeps an instanced batch's matrices (VS, src/rules/shadows.ts `VegBatching.matrices`) */
+  const uniformLimit = (): number => {
+    const n = (R as N).backend?.capabilities?.getUniformBufferLimit?.();
+    return typeof n === 'number' && n > 0 ? n : 65536;
+  };
+  // VS: the sun's shadow as data (rules/shadows.ts SUN_SHADOW): its filter, its box or cascades (below)
+  const SS = sunShadowOf(P0), REACH = shadowReachOf(SS);
+  R.shadowMap.enabled = shadows; R.shadowMap.type = SS.filter === 'basic' ? BasicShadowMap : PCFShadowMap;
   R.setClearColor(0x000000, 0);
   T.renderer = performance.now();
   const profile: ProfileId = isProfileId(P0.get('profile')) ? (P0.get('profile') as ProfileId) : 'lowpoly';
@@ -147,6 +159,19 @@ export const createThreeView: CreateThreeView = async (host) => {
   Object.assign(sun.shadow.camera, { left: -SHADOW_EXTENT, right: SHADOW_EXTENT, top: SHADOW_EXTENT, bottom: -SHADOW_EXTENT, near: 1, far: 200 });
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun, sun.target);
+  // VS: the box above by default (its size from the data); with `shadowmode=csm` three's cascaded shadow maps, each
+  // cascade a clone of this shadow (its bias, normal bias, filter radius) fitted to a slice of the view. The oval's reach
+  // follows the shadow's (shadowReachOf)
+  if (SS.box.size !== SHADOW_SIZE) sun.shadow.mapSize.set(SS.box.size, SS.box.size);
+  let csm: CSMShadowNode | null = null, csmKey = '';
+  if (shadows && SS.mode === 'csm') {
+    sun.shadow.mapSize.set(SS.csm.size, SS.csm.size);
+    // the cascade's light stands `margin` metres sunward of its slice's box, which is at most the slice's diagonal deep
+    sun.shadow.camera.far = SS.csm.margin + 3 * SS.csm.far; sun.shadow.camera.updateProjectionMatrix();
+    csm = new CSMShadowNode(sun, { cascades: SS.csm.cascades, maxFar: SS.csm.far, mode: SS.csm.split, lightMargin: SS.csm.margin });
+    csm.fade = SS.csm.fade;
+    (sun.shadow as N).shadowNode = csm;
+  }
   let sunDir: [number, number, number] = [0.5, 0.8, 0.3];
 
   /** apply one instant's lighting: the only writer of every light, fog, sky and grading uniform */
@@ -305,7 +330,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       const mesh = new Mesh(g, mat);
       // the world casts shadows; dressing and cues only receive them; the backdrop neither (Q17.8). G1c: a part marked
       // `cast` (a tree's canopy in the concept language) casts too, unless ?canopyshadow=0; a decal casts nothing
-      mesh.castShadow = c.kind !== 'liquid' && c.variant !== 'decal' && (c.layer === 'world' || (!!c.cast && canopyShadows)); mesh.receiveShadow = c.layer !== 'backdrop';
+      mesh.castShadow = !SD.noCast.has('world') && c.kind !== 'liquid' && c.variant !== 'decal' && (c.layer === 'world' || (!!c.cast && canopyShadows)); mesh.receiveShadow = !SD.noRecv.has('world') && c.layer !== 'backdrop';
       scene.add(mesh); out.push(mesh);
     } };
     addChunks(built.chunks, worldMeshes);
@@ -355,7 +380,11 @@ export const createThreeView: CreateThreeView = async (host) => {
         }
         return m;
       };
-      propsReady = buildProps(places, built.field, material, (family) => VEG_FAMILIES[family]?.castShadow !== false).then((r) => {
+      propsReady = buildProps(places, built.field, material, {
+        casts: (family) => !SD.noCast.has(shadowClassOf(family)) && VEG_FAMILIES[family]?.castShadow !== false,
+        receives: (family) => !SD.noRecv.has(shadowClassOf(family)),
+        ...(VB.matrices === 'attribute' ? { uniformLimit: uniformLimit() } : {}),
+      }).then((r) => {
         if (serial !== worldSerial) return;
         for (const m of r.meshes) { scene.add(m); worldMeshes.push(m); }
         envProps = r.stats;
@@ -375,7 +404,7 @@ export const createThreeView: CreateThreeView = async (host) => {
 
   // ---- creatures (S2's port) ----------------------------------------------------------------------------------
   /** a lit card reads the sun's shadow, and casts its silhouette when the treatment says so (EA2a) */
-  const litFlags = (b: CardBatch) => { b.mesh.receiveShadow = true; b.mesh.castShadow = AL.cast; };
+  const litFlags = (b: CardBatch) => { b.mesh.receiveShadow = !SD.noRecv.has('cards'); b.mesh.castShadow = AL.cast && !SD.noCast.has('cards'); };
   const arts = new Map<string, CreatureArt>();
   const sheets = new Map<string, Sheet>();
   const sheetOf = (id: string): Sheet | undefined => {
@@ -469,8 +498,10 @@ export const createThreeView: CreateThreeView = async (host) => {
   };
   const fillEffects = (f: ThreeFrame, px: number, pz: number) => {
     const fxq = fxFor(f);
-    decals.fill(blobsFiltered(AL, shadows, px, pz, f.decals, decalBuf));
-    if (contact) contact.fill(contactList(AL, shadows, px, pz, f.sprites.values(), contactBuf));
+    // VS: the oval stands in beyond the shadow map's reach, about the player (the box) or the eye (the cascades)
+    const [rx, rz] = REACH.from === 'eye' ? [camera.position.x, camera.position.z] : [px, pz];
+    decals.fill(blobsFiltered(AL, shadows, rx, rz, f.decals, decalBuf, REACH.reach));
+    if (contact) contact.fill(contactList(AL, shadows, rx, rz, f.sprites.values(), contactBuf, REACH.reach));
     decalsTop.fill(f.decalsTop); fxq.fill(f.fx); glows.fill(f.glows); ribbons.fill(f.ribbons);
     sigQ.fill(f.signals);
   };
@@ -601,7 +632,23 @@ export const createThreeView: CreateThreeView = async (host) => {
   };
 
   // ---- the frame ------------------------------------------------------------------------------------------------
-  const st = { iv: [] as number[], cpu: [] as number[], gpu: [] as number[], calls: 0, tris: 0 };
+  const st = { iv: [] as number[], cpu: [] as number[], gpu: [] as number[], calls: 0, tris: 0, shN: [] as number[], shCalls: 0, shTris: 0 };
+  // VS: the shadow pass per frame: how many times a shadow map renders, and its draw calls and triangles. Three's shadow
+  // pass renders the scene with its shadow pass material as the scene's override, which tells its renders apart
+  const sh = { n: 0, calls: 0, tris: 0, at: [] as number[] };
+  // VS: per render call GPU times (?passes=1, WebGPU), keyed `r:<call index in the frame>`
+  const passes = perf && P0.get('passes') === '1', passMs: Record<string, number[]> = {};
+  if (perf) {
+    const raw = R.render.bind(R);
+    (R as N).render = (s: Scene, c: N) => {
+      if (!(s.overrideMaterial as N)?.isShadowPassMaterial) return raw(s, c);
+      const i = R.info.render as N, c0 = i.drawCalls, t0 = i.triangles;
+      const r = raw(s, c);
+      if (passes) sh.at.push(i.frameCalls);
+      sh.n++; sh.calls += i.drawCalls - c0; sh.tris += i.triangles - t0;
+      return r;
+    };
+  }
   let last = -1, w0 = 1, h0 = 1, benched = false;
   const overlay = P0.has('perf') ? document.createElement('pre') : null;
   if (overlay) { overlay.style.cssText = 'position:fixed;right:8px;top:8px;margin:0;z-index:9;background:rgba(10,14,24,.84);color:#e8eefc;font:12px/1.4 ui-monospace,Menlo,monospace;padding:8px 10px;border-radius:6px;pointer-events:none'; document.body.appendChild(overlay); }
@@ -610,8 +657,14 @@ export const createThreeView: CreateThreeView = async (host) => {
     backend: B.actual, pick: B.pick, profile, passes: pipeline?.built ?? [], normals: pipeline?.normals ?? false, signals: pipeline?.signals ?? false,
     res: `${host.canvas.width}x${host.canvas.height}`, shadows, hour, binding: style?.binding,
     actorLight: AL,
-    frames: iv.length, frameMs: { p50: r2(q(iv, 0.5)), p95: r2(q(iv, 0.95)), p99: r2(q(iv, 0.99)) },
-    cpuRenderMs: { p50: r2(q(cpu, 0.5)), p95: r2(q(cpu, 0.95)) }, gpuMs: gpu.length ? { p50: r2(q(gpu, 0.5)), p95: r2(q(gpu, 0.95)), p25: r2(q(gpu, 0.25)), p75: r2(q(gpu, 0.75)), mean: r2(gpu.reduce((x, y) => x + y, 0) / gpu.length) } : null,
+    // VS: the sun's shadow and the vegetation's batching as drawn
+    sunShadow: { filter: SS.filter, ...(SS.mode === 'csm' ? { mode: 'csm', ...SS.csm } : { mode: 'box', ...SS.box }) }, vegBatching: VB,
+    frames: iv.length, frameMs: { p50: r2(q(iv, 0.5)), p95: r2(q(iv, 0.95)), p99: r2(q(iv, 0.99)), max: r2(q(iv, 1)) },
+    cpuRenderMs: { p50: r2(q(cpu, 0.5)), p95: r2(q(cpu, 0.95)) }, gpuMs: gpu.length ? { p50: r2(q(gpu, 0.5)), p95: r2(q(gpu, 0.95)), p99: r2(q(gpu, 0.99)), max: r2(q(gpu, 1)), p25: r2(q(gpu, 0.25)), p75: r2(q(gpu, 0.75)), mean: r2(gpu.reduce((x, y) => x + y, 0) / gpu.length) } : null,
+    // VS: the shadow pass (with ?perf=1): shadow map renders per frame (the most in any frame, and the mean), and the last
+    // frame's shadow draw calls and triangles (inside `calls` and `triangles`, which count every pass)
+    ...(passes ? { passMs: Object.fromEntries(Object.entries(passMs).map(([k, a]) => [k, r2(q(a, 0.5))])), shadowCallAt: [...new Set(sh.at)] } : {}),
+    ...(perf ? { shadowPass: { rendersMax: st.shN.length ? Math.max(...st.shN) : 0, rendersMean: st.shN.length ? r2(st.shN.reduce((a, b) => a + b, 0) / st.shN.length) : 0, calls: st.shCalls, triangles: st.shTris } } : {}),
     // GT round 5: the GPU times' histogram (0.25 ms bins) to read the spread of one run, not only its percentiles
     gpuHist: gpu.length ? gpu.reduce<Record<string, number>>((h, t) => { const k = (Math.floor(t * 4) / 4).toFixed(2); h[k] = (h[k] ?? 0) + 1; return h; }, {}) : null,
     calls: st.calls, triangles: st.tris, creaturesDrawn: drawn, world: built?.stats ?? null, bench: benchStats,
@@ -681,8 +734,9 @@ export const createThreeView: CreateThreeView = async (host) => {
   };
   let preparing: Promise<void> = Promise.resolve();
 
-  const view: ThreeView & { scene: Scene; renderer: typeof R; lighting: () => LightUniforms | null; setHour: (h: number) => void; probe: () => number[][] } = {
-    backend: B.actual, scene, renderer: R, probe,
+  const view: ThreeView & { scene: Scene; camera: PerspectiveCamera; renderer: typeof R; lighting: () => LightUniforms | null; setHour: (h: number) => void; probe: () => number[][] } = {
+    // VS: the lens's camera, for tools that project world points to the screen (tools/vssheet.ts)
+    backend: B.actual, scene, camera, renderer: R, probe,
     lighting: () => applied,
     setHour: (h: number) => { if (style) { hour = h; apply(lightAt(mapTime ?? style.time, h)); } },
     addArt(id, art) { arts.set(id, art); },
@@ -704,6 +758,8 @@ export const createThreeView: CreateThreeView = async (host) => {
       camera.rotation.set(-cam.pitch, cam.yaw - Math.PI, 0);
       camera.fov = (cam.fov * 180) / Math.PI; camera.near = cam.near; camera.far = cam.far; camera.aspect = w0 / h0;
       camera.updateProjectionMatrix();
+      // VS: the cascades' slices follow the lens's projection (CSMShadowNode reads it once, at its first build)
+      if (csm?.camera) { const k = `${camera.fov}|${camera.aspect}|${camera.near}|${camera.far}`; if (k !== csmKey) { csmKey = k; csm.updateFrustums(); } }
       const P = ctx.player, px = P.px + (P.x - P.px) * alpha, py = P.py + (P.y - P.py) * alpha, pz = P.pz + (P.z - P.pz) * alpha;
       sun.target.position.set(px, py, pz); sun.position.set(px + sunDir[0] * 60, py + sunDir[1] * 60, pz + sunDir[2] * 60);
       CU.right.set(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)); CU.fwd.set(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
@@ -737,15 +793,27 @@ export const createThreeView: CreateThreeView = async (host) => {
       // rAF tick, so capture mode (many frames in one task, pokewatch.advance) would redraw a stale scene pass
       (R as N)._nodes.nodeFrame.update();
       R.info.autoReset = false; R.info.reset();
+      sh.n = sh.calls = sh.tris = 0; if (sh.at.length > 64) sh.at.length = 0;
       pipeline!.pipe.render();
       R.info.autoReset = true;
+      if (perf) { st.shN.push(sh.n); st.shCalls = sh.calls; st.shTris = sh.tris; }
       const t1 = performance.now();
-      if (B.timestamps) void R.resolveTimestampsAsync('render');
+      if (B.timestamps) {
+        const pr = R.resolveTimestampsAsync('render');
+        // VS (?passes=1): each render call's GPU time, by its order in the frame (WebGPU keeps one per render context)
+        if (passes) void Promise.resolve(pr).then(() => {
+          const T = (R as N).backend?.timestampQueryPool?.render?.timestamps as Map<string, number> | undefined;
+          if (!T) return;
+          const f: Record<string, number> = {};
+          for (const [uid, ms] of T) { const k = uid.split(':').slice(0, 2).join(':'); f[k] = (f[k] ?? 0) + ms; }
+          for (const [k, ms] of Object.entries(f)) (passMs[k] ??= []).push(ms);
+        });
+      }
       const inf = R.info.render as unknown as { drawCalls: number; triangles: number; timestamp: number };
       st.calls = inf.drawCalls; st.tris = inf.triangles;
       st.cpu.push(t1 - t0);
       if (B.timestamps && inf.timestamp > 0) st.gpu.push(inf.timestamp);
-      for (const k of ['iv', 'cpu', 'gpu'] as const) if (st[k].length > 6000) st[k].splice(0, 3000);
+      for (const k of ['iv', 'cpu', 'gpu', 'shN'] as const) if (st[k].length > 6000) st[k].splice(0, 3000);
       if (T.firstRender === undefined) T.firstRender = t1;
       if (overlay && (textT -= _dt) <= 0) {
         textT = 0.25;
@@ -756,7 +824,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       }
     },
     report: () => report(),
-    collect: (seconds) => new Promise((res) => { st.iv.length = st.cpu.length = st.gpu.length = 0; setTimeout(() => res(report()), seconds * 1000); }),
+    collect: (seconds) => new Promise((res) => { st.iv.length = st.cpu.length = st.gpu.length = st.shN.length = 0; for (const k in passMs) delete passMs[k]; sh.at.length = 0; setTimeout(() => res(report()), seconds * 1000); }),
   };
   return view;
 };

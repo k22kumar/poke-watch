@@ -121,8 +121,10 @@ export function sunRight(sunDir: readonly number[]): V3 {
   return [-sunDir[2] / h, 0, sunDir[0] / h];
 }
 
-/** whether a blob shadow at (x, z) is drawn: always with `keep` or without shadows; with `outside` only past the reach */
-export function blobDrawn(A: Pick<ActorLight, 'blob'>, shadows: boolean, x: number, z: number, px: number, pz: number): boolean {
+/** whether a blob shadow at (x, z) is drawn: always with `keep` or without shadows; with `outside` only past the reach
+ *  of the shadow map from (px, pz) (VS: the reach and its centre come from the sun's shadow, rules/shadows.ts
+ *  `shadowReachOf`; the default is the box's, about the player) */
+export function blobDrawn(A: Pick<ActorLight, 'blob'>, shadows: boolean, x: number, z: number, px: number, pz: number, reach: number = ACTOR_LIGHT.shadowReach): boolean {
   if (A.blob === 'keep' || !shadows) return true;
-  return dhypot(x - px, z - pz) > ACTOR_LIGHT.shadowReach;
+  return dhypot(x - px, z - pz) > reach;
 }
