@@ -98,8 +98,8 @@ What CL settled (2026-11-25; answers CL-Q2 to CL-Q13 and their measurements are 
   (CL-Q12, ROADMAP F275).*
 
 The sections below describe the fixed views (the old renderer). They retired at the cutover (X1a, D4): Settings no longer
-offers them, a saved one moves to the third-person camera, and `?cam=` picks one only in the frozen tile game (`?tiles=1`)
-until X1b deletes them.
+offers them and a saved one moves to the third-person camera. Their code, the tile chase rig and `tools/camscenes.json`
+went at X1b-2 (2026-12-09); the sections are a record. X1c rewrites or removes them.
 
 ## The fixed views
 

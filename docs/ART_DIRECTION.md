@@ -1,5 +1,8 @@
 # Expedition art direction
 
+*Describes the tile game's page (its art direction and ground decor: `src/render/artdirection.ts`, `decor.ts`), deleted
+by X1b-2 (2026-12-09). X1c rewrites or removes it.*
+
 How Poke-Watch looks, why, and how to check it. The rules are data in `src/render/artdirection.ts` and `src/render/decor.ts`; this file explains them. Everything here is presentation only: the simulation never reads it, and the sim checksums (`scripts/checksum.ts`) are identical before and after this pass.
 
 ## What the game already was (constraints, confirmed in code)

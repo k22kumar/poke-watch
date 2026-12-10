@@ -41,8 +41,8 @@ not guard it as well.
 - A SwiftShader check paces capture mode: one `pokewatch.advance` call per frame, then the next animation frame
   (`range.py`'s `adv` and `fire_at`, F282). One call of many frames returns before SwiftShader has drawn them, and the
   next screenshot waits for the whole backlog. The first second of a match took 14 s idle and 34–37 s beside a loaded
-  machine, past Playwright's 30 s screenshot limit. `tools/cap.mjs`, `tools/sizecap.mjs` and `tools/film.mjs` still
-  take a screenshot right after a burst (F283).
+  machine, past Playwright's 30 s screenshot limit. `tools/cap.mjs` and `tools/film.mjs` still take a screenshot right
+  after a burst (F283). `tools/framecheck.mjs` (X1b-2) paces one frame per call, as `range.py` does.
 
 ## Machine load
 
@@ -70,6 +70,5 @@ profile and CI keep them. X1b deletes them with their code; update `TILE_SUITES`
 - **Consolidate** two tests when they always fail together for the same cause. Today `scripts/checksum.ts all` and
   `tests/replays.test.ts` overlap; keep both until X1b, since the script prints a readable per-scenario diff.
 - **Remove** a test only with the code it guards, never because it is slow.
-- **Screenshots** use one size, 1280 × 720, unless the subject is laid out in pixels (the HUD scenes of
-  `tools/camframescenes.json` add 640 × 360).
+- **Screenshots** use one size, 1280 × 720, unless the subject is laid out in pixels (a HUD scene may add 640 × 360).
 - A slow test is a cost to report, not to hide: name it in the task report when it adds more than a few seconds.

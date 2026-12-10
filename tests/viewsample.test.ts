@@ -273,7 +273,7 @@ test('camera collision and species sizes: walking and turning, the ticks aim whe
   }
 });
 
-test('walking on the range under look input: a sample is exactly what the rig would draw with no time passed', () => {
+test('walking beside a wall and over steps under look input: a sample is exactly what the rig would draw with no time passed', () => {
   // every frame: look input, a sample, then a zero-time render (what the renderer would draw at that instant) must equal
   // the sample, so look() composes the view exactly as update() does, whatever the pull-in, the step being taken up or
   // the pitch. X1b-2: the 3D rig on a test map of the G1a kit (tests/fixtures/testmaps.ts): a 3.70 m wall on the right

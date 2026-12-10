@@ -1,5 +1,8 @@
 # Third-person camera
 
+*Describes the tile game's page (its chase camera, `ChaseRig`, and the fixed views), deleted by X1b-2 (2026-12-09); the
+game's camera is docs/CAMERA.md "The game's camera". X1c rewrites or removes it.*
+
 The default view is a close camera over the right shoulder of the Pokémon that the player turns with the mouse or the
 right stick; the screen centre is the aim. It is render-side: nothing under `src/sim` or `src/world` reads it, and
 `scripts/checksum.ts` prints the same hashes with it as without it. Rebuilt on 2026-11-18 as one stable combat framing
