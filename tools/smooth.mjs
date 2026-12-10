@@ -87,7 +87,7 @@ const env = await p.evaluate(() => {
   const gl = document.createElement('canvas').getContext('webgl2'); const e = gl?.getExtension('WEBGL_debug_renderer_info');
   const cv = [...document.querySelectorAll('canvas')].map((c) => ({ w: c.width, h: c.height, css: `${c.clientWidth}x${c.clientHeight}`, vis: getComputedStyle(c).display !== 'none' && getComputedStyle(c).visibility !== 'hidden' }));
   const th = window.pokewatchThree;
-  return { gpu: e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER), dpr: devicePixelRatio, canvases: cv, backend: th?.backend ?? null, species: window.pokewatch.ctx.player.species.id, map: window.pokewatch.ctx.world.map.id, pixelScale: window.pokewatch.renderer.pixelScale };
+  return { gpu: e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER), dpr: devicePixelRatio, canvases: cv, backend: th?.backend ?? null, species: window.pokewatch.ctx.player.species.id, map: window.pokewatch.ctx.world.model.meta.id, pixelScale: window.pokewatch.renderer.pixelScale };
 });
 await p.waitForTimeout(Number(opt('warm') ?? 4) * 1000);
 await p.evaluate((turn) => { window.__sm.on = true; window.__sm.turn = turn; }, turn);
