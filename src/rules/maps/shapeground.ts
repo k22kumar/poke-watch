@@ -212,6 +212,34 @@ const OBJECTS: IRObject[] = [
     roles: { top: 'rock', side: 'rock', under: 'rock' },
     shape: { parts: [box(5, -17.3, 11, -16.7, -0.05, 1.45), box(5, -15.3, 11, -14.7, -0.05, 1.45), box(5, -17.3, 11, -14.7, 1.45, 2.05)] },
   },
+  // ---- SH4's change yard (south of the spawn): four interactive objects that move, turn, change shape or state and go
+  // away at run time (docs/SHAPES.md 5, 11). Each one's pose is its own origin, so a turn turns it in place ----
+  {
+    // a boulder with a second state: low, a 0.45 m rock you step onto
+    id: 'yard-boulder', space: 'field', category: 'interactive', at: pt(3.5, 13.5), yaw: 0, kind: 'solid', walk: true,
+    roles: { top: 'rock', side: 'rock' },
+    shape: { gen: 'rock', params: { w: c(2.4), d: c(2.0), h: c(1.4) }, seed: 51 },
+    states: { low: { gen: 'rock', params: { w: c(2.4), d: c(2.0), h: c(0.45) }, seed: 51 } },
+  },
+  {
+    // a slab 0.45 m high: a step to stand on, which carries what stands on it when it moves
+    id: 'yard-slab', space: 'field', category: 'interactive', at: pt(7, 13), yaw: 0, kind: 'solid', walk: true,
+    roles: { top: 'rock', side: 'rock' },
+    shape: { gen: 'slab', params: { w: c(3), d: c(2.4), t: c(0.5), y: -1, n: 9, jit: 0.1 }, seed: 52 },
+  },
+  {
+    // a root segment lying on the ground (a chain of convex parts), 0.9 m high: a wall to walkers, a jump
+    id: 'yard-root', space: 'field', category: 'interactive', at: pt(5.5, 16.5), yaw: 0, kind: 'solid',
+    roles: { top: 'rock', side: 'rock' },
+    shape: { gen: 'chain', params: { x0: c(-1.8), z0: 0, x1: c(1.8), z1: 0, r: c(0.45), segs: 3, sides: 6 }, seed: 53 },
+  },
+  {
+    // a box, an axis box as the map starts (no floor cut under an interactive object: the inside rule keeps it off the
+    // navmesh); a turn makes it a turned box, Rapier's cuboid with a rotation (SHAPES 3.3)
+    id: 'yard-box', space: 'field', category: 'interactive', at: pt(2.5, 17.5), yaw: 0, kind: 'solid', walk: true,
+    roles: { top: 'rock', side: 'rock' },
+    shape: { gen: 'box', params: { w: c(2.4), d: c(0.8), h: c(1.2) }, seed: 0 },
+  },
 ];
 
 const STATIONS: IRStation[] = [
@@ -235,6 +263,9 @@ const STATIONS: IRStation[] = [
   { id: 'east-terrace', rule: 'the east terrace (2.0 m), the bridge\'s east end', space: 'field', at: pt(21, 5), on: 'east-terrace', reach: ['narrow', 'large', 'xl'] },
   { id: 'bridge-top', rule: 'on the root bridge, 2.0 m over the lower path', space: 'bridge-top', at: pt(17.5, 8), on: 'bridge', reach: ['narrow', 'large'] },
   { id: 'bridge-under', rule: 'under the root bridge, 1.40 m clear: the narrow group passes under it', space: 'bridge-under', at: pt(17.5, 8), reach: ['narrow'] },
+  // SH4's change yard
+  { id: 'yard', rule: 'the change yard: four objects that move, turn, change shape or state and go away at run time', space: 'field', at: pt(5, 10), reach: ['narrow', 'large', 'xl'] },
+  { id: 'yard-slab', rule: 'on the yard\'s 0.45 m slab: a step, and it carries you when it moves', space: 'field', at: pt(7, 13), on: 'yard-slab', reach: ['narrow', 'large', 'xl'] },
 ];
 
 /** the shape system's test ground (SH2's west half) */

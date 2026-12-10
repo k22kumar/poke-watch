@@ -19,7 +19,7 @@ docs/NATURAL_ENVIRONMENTS.md parts 3, 4, 6, 8 and 9.
 1. In short
 2. The requirements
 3. The authoritative representation (3.8: the library as built, SH1; 3.9: the integration as built, SH2; 3.10: over
-   and under as built, SH3; 3.11: the joins between parts as drawn, SF)
+   and under as built, SH3; 3.11: the joins between parts as drawn, SF; 3.12: objects that change, as built, SH4)
 4. Collision fidelity: the fit measure
 5. Object identity and run-time change
 6. Stacked surfaces and spaces
@@ -631,6 +631,101 @@ read, or a shipped baseline (the drawn form only; every hash as recorded; the ra
 4. **`PART_JOINS.eps` 1e-5 m and `minArea` 1e-8 m².** The lattice is 5 cm and a cut's rounding is under 1e-12 m.
    Alternative: 1e-6 m (the same results here). Covered by the invariants.
 
+### 3.12 Objects that change, as built (SH4)
+
+SH4 (2026-12-09) built section 5 behind the shape switch: the run-time state, the change command, physics, sight and
+shots on the change's tick, navigation from a queue, the event, the renderer's node per object and the camera's
+re-index, and the test ground's change yard (section 11). Tests: `tests/shapechange.test.ts`. The scenario
+`shapes-change` (tests/fixtures/scenarios.ts), a planned addition to the replay baseline. The change benchmark
+`scripts/shapechange.ts` (the gate `shapechange`) and the page's frames `tools/shapechange.mjs` (the gate `shapes-3d`).
+
+| Reader | Where | What it does now |
+|---|---|---|
+| The run-time state | src/sim/objects.ts | `ctx.objects`: per object its pose (lattice cells, yaw), state, shape source, existence, revision, collider ids and its geometry now; the queued commands; the navigation queue. Null with the switch off |
+| The command | src/sim/objects.ts | `objectChange(ctx, id, change)`: a new plan position (m, rounded to the lattice), yaw, shape source, state (`''` the base) or removal; applied by `step()` at the next tick boundary in id order |
+| The parts | src/world/gen/objectgeom.ts, src/world/gen/build.ts `objectParts` | an object's parts, colliders, walkable faces and skins at any pose or shape, by the rules `build` and `emit` use at the map's start (one function for both); a change `build` would refuse is refused (`objectChanged` with `refused`) |
+| Physics | src/physics/world.ts `replaceColliders` | the object's Rapier colliders removed and made again as the build makes them, ids reused in order; the 64-bit meshes, the part tops (F202) and the part index over axis boxes follow; the broad phase refreshed with `World.step()` (Rapier 0.21 has no separate scene-query update) |
+| The carry and the push | src/sim/objects.ts | a Pokémon whose support is one of the object's colliders moves and turns with it about the object's origin (its facing does not turn); a Pokémon the new shape overlaps goes the shortest way out: onto the shape's top over its axis, or the nearest place on a ring of 16 headings at 0.1 m steps out to 8 m where it fits on ground within a step (`rules.objects`) |
+| Navigation | src/nav/build.ts, src/nav/world.ts, src/sim/navseam.ts | F203: the map's soup leaves the object's start faces out (`NavSoup.kill`, by its navInput run, `GenReport.objectNav`, and its start colliders) and a small soup of every changed object's faces now is read beside it; the queue rebuilds one width group's polygons on one tile a tick, then that group's graph (`rereadGroup`); a drop check's answer is kept until a change reaches it (`invalidateDrops`) |
+| emit | src/world/gen/emit.ts | an interactive object's parts cut no floor and its axis-box tops are whole; navigation's inside rule marks its axis boxes as it marks every other part form. No shipped map has an interactive object |
+| The hash | src/sim/checksum.ts `replayHash` | the changed objects (revision, existence, pose, state, shape source) and the queue, once one changed: a run with no change hashes as before |
+| The renderer | src/render/three/view.ts, src/render/world3d/mesh.ts, present3d.ts | every interactive object and every object that changed in its own node, left out of the world's parts; a frame whose run shows a newer revision draws that object again (`partsOnly`, `skinParts`); a static object that changes rebuilds the world once without it |
+| The camera | src/render/rigworld.ts | a run whose objects can change has its own `PropIndex`; `sync` re-indexes an object whose revision moved |
+| The dev page | src/ui/objectpanel.ts, src/main.ts | the change yard's keys with `?shapes=1`: T next object, G move 2 m east and back, Y turn 30°, U shape ×0.7 and back, B cycle the state, X remove or restore, Z reset; `pokewatch.object(id, change)` |
+
+Where the build differs from, or settles, the design and the brief:
+1. **The queue is one width group a step, not one tile with every group** (the brief's scope 4: "then one group per
+   tick"; its measurements below). A change's steps, from the tick after the change: per group (narrow, large, xl) its
+   polygons on each tile in the union of the old and new footprints, then that group's graph read again. A change on one
+   tile is whole after 6 steps, on two tiles after 9, so 7 to 10 ticks with the change's own (a tick that applies a
+   change takes no step). Scope 8's "opens within as many ticks as tiles its footprint touches" becomes "within its
+   group's tile steps and its re-read": `tests/shapechange.test.ts` pins that count for the narrow group and that the
+   graph keeps its old polygons until the re-read. A graph reads Detour only when it is extracted, so a group's routes
+   never see half a change.
+2. **The graph's re-read, not the tile, is the floor of a step's cost.** SHAPES 5.4 counted the tile build only. A
+   group's graph reads every tile again and makes every drop link again at each re-read (src/nav/graph.ts `extract`):
+   about 2.2 ms a group on the test ground, 1.5 ms of it drop links even with every Rapier check kept (F300).
+3. **A change takes the whole tick it lands on**; its navigation starts on the next. The change's own cost (the parts,
+   Rapier, the carry and the push, the small soup) is 0.9–1.6 ms (p50–p95), 3.4 ms at worst.
+4. **Interactive objects cut no floor** (emit). Without it a moved axis box would leave a hole in the floor's walkable
+   faces and its drawn face where it stood. A static object keeps its build-time cut: when one with an axis-box part on a
+   floor changes (the test ground's walls, terraces' boxes, the stair), the floor under its old place stays cut (F299).
+   No yard object is static.
+5. **The yard box starts unturned** (an axis box: the interactive axis-box path) and a turn makes it a turned box: the
+   map's own turned-step count (`tests/shapeworld.test.ts`, the worn stair's 4) stays the stair's.
+6. **Loose bodies are neither carried nor pushed** (thrown objects, `ctx.bodies`); players and enemies are (F301).
+
+**Measured** (Apple M3 Max, Node 24; each line names its command):
+
+| What | Number | Command |
+|---|---|---|
+| One tile, every group, all at once (SHAPES 5.4's design) on the test ground: build | 3.4 ms median, 5.9 max | `.gates` probe over `NavTiles.buildTile` (16 tiles × 3) |
+| The three graphs read again after it | 6.1 ms median, 11.8 max; drop links 5.4 of it (841 Rapier checks) | the same |
+| 6.4 m tiles (the brief's first fallback): build | 1.1 ms median, 3.5 max; the re-read unchanged (5.8 ms) | the same with `nav.tileSize` 64 |
+| One group's tile, one group's re-read (as built, checks kept) | 1.9 ms p50, 2.6 p95, 3.3 max (first pass, no min) | `npx tsx scripts/shapechange.ts 50 --repeat 3 --gate` |
+| The tick with a crowd of 50 and a change every 2 s (min of 3) | p50 0.27, p95 1.09, p99 2.56, max 3.19 ms; with no change p95 0.35, p99 0.40 | the same (gate `shapechange`: p95 ≤ 2, p99 ≤ 3 ms) |
+| A change's own tick | p50 0.90, p95 1.59, max 3.42 ms | the same |
+| Ticks until a change is whole in every group's navmesh | p50 10, max 16 (two changes queued together) | the same |
+| The page: an object's node drawn again | 0.1–1.0 ms; a static object's promotion rebuilds the world once | `node tools/shapechange.mjs <build>/index.html <out>` (gate `shapes-3d`) |
+
+**Frames, looked at** (`node tools/shapechange.mjs`, headless WebGPU, Tynamo): the yard before; the slab moved 2.5 m
+toward the spawn; the box turned; the boulder lowered to its 0.45 m state; the root gone, then back; the slab widened;
+the boulder step (a static object) moved 1 m east with the floor whole where it stood. Each change was drawn on the
+next frame, nothing floated, no console error.
+
+**Decided without asking in SH4 (D10).** Each can be undone without moving a recorded decision, a contract other
+systems read, or a shipped baseline (every scenario prints as recorded; only the test ground's golden, its nav hash and
+the new scenario are recorded), and each has a test or gate.
+1. **One width group a step, the re-read its own step, no step on a change's tick** (item 1). Alternatives: the brief's
+   one tile with every group a tick (measured 3.4 + 6.1 ms: over the 3 ms p99), 6.4 m tiles (the build alone reaches
+   3.5 ms; the re-read unchanged; moves the test ground's navmesh). Criterion: the crowd gate's p95 ≤ 2 ms and p99 ≤ 3
+   ms with a change every 2 s. Covered by the gate `shapechange` and "a removed object's ground opens ...".
+2. **The drop checks' answers kept until a change reaches them** (`NavBridge.invalidateDrops`: a check's plan box, its
+   sweeps' reach, against the change's old and new bounds). Alternative: every check again at every re-read (841 a
+   re-read on the test ground). A check is a pure function of its arguments and the colliders, so a kept answer equals a
+   new one; at map entry nothing is kept, so every map builds as before (the replays and the nav hashes as recorded).
+   Covered by `navhash`, the replays and "a group's tile built alone ...".
+3. **An interactive object cuts no floor** (item 4). Alternative: a restore list from emit for every object's cut
+   (more model-side records), or no cut for any part (moves the test ground's model for its static objects: a
+   `WORLD_VERSION` bump). Criterion: the yard's objects at their start pose equal their run-time geometry; a removed
+   object's ground opens. Covered by "an interactive object's run-time geometry ...", "a removed object's ground opens".
+4. **The carry and the push** (`rules.objects`): carried about the object's origin with the facing kept; out the
+   shortest way, up or sideways. Alternatives: no carry (a body slides off a moving slab), a push straight away from the
+   object's centre. Criterion: the body ends on the moved slab's top; out of a new shape, clear of it. Covered by "a
+   moved support carries ..." and "... goes the shortest way out"; the owner's walk 3 judges the feel.
+5. **The renderer redraws by revision** (the event's revision read off the run each frame, so a frame that skipped
+   ticks still redraws). Alternative: the events list (only the last tick's survives to a frame). Covered by
+   `shapes-3d`.
+6. **The change yard's layout and keys** (section 11; the brief's "can wait"). Clear of the large and extra-large route
+   to the east slopes and of CE's stair track (`tests/rig3d-enclosed.test.ts`). Covered by `worldcheck` and the CE
+   tests.
+7. **The change's tunables in their own rules group** (`rules.objects`, `OBJECT_RULES` in src/rules/worldshapes.ts: the
+   queue's steps a tick, the push's reach, step and headings, the carry). Alternative: widen `ShapeRules`
+   (`rules.shapes`), which every test that builds a whole `ShapeRules` object would have to follow
+   (`tests/shapes.test.ts`, `tests/shapefit.test.ts`). Criterion: the typecheck and every existing test unchanged; the
+   values read from `ctx.rules.objects` only. Covered by the typecheck, `tests/shapechange.test.ts` and the gate
+   `shapechange`.
+
 ## 4. Collision fidelity: the fit measure
 
 D32 item 3: no universal tolerance; tolerances by object scale, Pokémon size, gameplay function and cost.
@@ -759,6 +854,11 @@ along it until the tile is rebuilt. SH4 measures the tick cost of the queue agai
 tested alternatives are, in order: 6.4 m tiles for the shape maps only (a per-map navigation setting, so no shipped
 replay moves: measured 3.0–3.6 ms a tile and 11.9–12.7 ms for a corner change, but a whole-map build 38 % slower, 598
 against 432 ms; docs/sh0/change-rockfield-tile64.txt), then one group per tick (three ticks a tile).
+
+*As built (SH4, 3.12 items 1–3): one width group's tile a step, then its graph read again as a step of its own, from
+the tick after the change; the graph's re-read (every tile and every drop link, about 2.2 ms a group on the test ground)
+turned out to cost more than a tile (F300); with the crowd of 50 and a change every 2 s the tick holds p95 1.09 and p99
+2.56 ms.*
 
 The existing obstacle path (`addObstacle` and `update`, I3) costs 5.4 ms (the range) to 8.8 ms (the rockfield) for its
 tile (median). It stays for short-lived
@@ -892,7 +992,7 @@ design.
 |---|---|---|
 | tick p95 at most 10 % above boxes | turned boxes +4.6 %, convex parts +3.5 %, closed meshes +7.3 % (212 of each) | **holds** for every form |
 | navmesh build at most 1.5 × boxes | turned boxes 1.24 ×, convex parts 1.35 ×; 212 closed meshes 1.87 × | **holds** for every map within the exact-mesh budget (4 meshes add about 3 ms); a map of meshes only would not, which the budget forbids |
-| one object change rebuilds only the tiles it touches, within one frame | physics 0.1–0.6 ms on the change's tick; navigation 1–4 tiles at 5–11 ms each (a corner change 21–22 ms in one go) | **moves**: physics, sight and shots on the change's tick; navigation from a deterministic queue, one tile per tick, complete in as many ticks as tiles touched (1–4 for an object under about 11 m); each tick's added cost under one frame (16.7 ms) and judged by SH4 against the crowd gate's p99 |
+| one object change rebuilds only the tiles it touches, within one frame | physics 0.1–0.6 ms on the change's tick; navigation 1–4 tiles at 5–11 ms each (a corner change 21–22 ms in one go). *SH4 (3.12): a change's own tick 0.9 ms p50, 3.4 ms at worst; then a step a tick, one group's tile or graph (1.9 ms p50, 3.3 ms max); the crowd's tick p95 1.09, p99 2.56 ms with a change every 2 s: **holds** the 2 / 3 ms gate* | **moves**: physics, sight and shots on the change's tick; navigation from a deterministic queue, one tile per tick, complete in as many ticks as tiles touched (1–4 for an object under about 11 m); each tick's added cost under one frame (16.7 ms) and judged by SH4 against the crowd gate's p99 |
 | (new) the renderer's frame cost | CPU frame p95 2.0–2.4 ms with 31–36 k world triangles (headless, no crowd); no GPU timer headless; G0b's headed yard read 0.71–1.09 ms GPU p95 | no target set yet: SH2 measures the test ground with the range's crowd against the 4.0 ms GPU budget (I2a), with a GPU timer that works headless or the owner's headed run on request |
 
 ### 9.4 The test ground (SH2)
@@ -1045,6 +1145,12 @@ About 48 × 40 m, in two halves joined at the spawn:
   terrace (4.30 m), which a slope joins to the east terrace; the tunnel 1.45 m clear; the bridge's top 2.0 m over the
   lower path (1.40 m clear under it) between the west and east terraces (2.0 m), each reached from the ground by a slope
   between walls.
+
+**SH4's change yard (walk 3), south of the spawn** (*as built, 3.12*): four interactive objects that move, turn, change
+shape or state and go away at run time: a boulder (a `rock`, 1.4 m) with a second state `low` (0.45 m), a slab 0.45 m
+high (a step that carries what stands on it), a root segment (a `chain`, 0.9 m: a wall to walkers) and a box (2.4 ×
+0.8 m, 1.2 m) that starts unturned; the stations `yard` and `yard-slab`. The page's keys (`?mesh=shapeground&shapes=1`)
+change them while you play.
 
 **The validation set** (D32 "representative Pokémon of different sizes and supported movement capabilities"): one hero
 per size class from the hero pick, G0b's trainer set: Pichu (Tiny), Totodile (Small), Croconaw (Medium), Tauros

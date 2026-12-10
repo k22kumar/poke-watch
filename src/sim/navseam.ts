@@ -3,7 +3,9 @@
 // and the physics bridge. worldOf returns the NavSeam over the run's mesh world; every other member is forwarded.
 //
 // The navmeshes are built from the run's generated model (WorldQuery.mesh) at map entry, with drop links checked on
-// Rapier (I1c). The geometry is static (the run-time changes are I4's, D15).
+// Rapier (I1c). A shape object's run-time change (task SH4, sim/objects.ts) rebuilds the tiles it touches from a queue,
+// one width group's tile or graph a tick; the drop checks' answers are kept until a change reaches them
+// (invalidateDrops). The other run-time changes are I4's (D15).
 //
 // The seam's answers (agents by width group: wide ? (diag ? large : xl) : narrow; `tall` is not read, each group has one
 // agent height, rules.nav.groups):
@@ -51,6 +53,11 @@ export class NavBridge {
     return {
       rules: D,
       check: (g, x0, y0, z0, nx, nz, d, y1) => {
+        // SH4: a check's answer depends only on its arguments and the world's colliders, so an answer is kept until a
+        // shape object changes within its reach (invalidateDrops); a graph read again after a change checks only the
+        // candidates the change can affect
+        const key = `${g}|${x0}|${y0}|${z0}|${nx}|${nz}|${d}|${y1}`, kept = this.dropCache.get(key);
+        if (kept) { this.dropCached++; return kept.ok; }
         this.dropChecks++;
         const P = this.physFor(w);
         const r = agents[g] - 0.02, hh = (heights[g] - D.lift) / 2, cy = y0 + D.lift + hh;
@@ -59,9 +66,18 @@ export class NavBridge {
           && (!P.bodySweep(x1, cy, z1, 0, -1, 0, fall + 0.05, r, hh, H) || H.t >= fall - 0.05)
           && P.liquidAt(x1, y1 + 0.01, z1) === 0;
         if (!ok) this.dropRefused++;
+        this.dropCache.set(key, { ok, box: [Math.min(x0, x1) - r, Math.min(z0, z1) - r, Math.max(x0, x1) + r, Math.max(z0, z1) + r] });
         return ok;
       },
     };
+  }
+  /** SH4: drop checks answered from the cache, and the cache (each answer with the plan box its sweeps reach) */
+  dropCached = 0;
+  private dropCache = new Map<string, { ok: boolean; box: [number, number, number, number] }>();
+  /** SH4: forget the drop checks whose sweeps reach any of the plan rectangles (a shape object changed there; m) */
+  invalidateDrops(rects: readonly { x0: number; z0: number; x1: number; z1: number }[]): void {
+    const M = 0.05;
+    for (const [k, v] of this.dropCache) if (rects.some((r) => v.box[2] >= r.x0 - M && v.box[0] <= r.x1 + M && v.box[3] >= r.z0 - M && v.box[1] <= r.z1 + M)) this.dropCache.delete(k);
   }
   /** the current map's navigation (null until the first query, and after reset or dispose) */
   nav: NavWorld | null = null;
@@ -86,7 +102,7 @@ export class NavBridge {
   navFor(w: WorldQuery): NavWorld {
     const m = w.mesh;
     if (m !== this.M || !this.nav) {
-      this.nav?.dispose();
+      this.nav?.dispose(); this.dropCache.clear();
       const t0 = NavBridge.clock ? NavBridge.clock() : 0;
       this.nav = NavWorld.build(m.model, this.rules, [], this.dropOptions(w));
       if (NavBridge.clock) this.buildMs.push(NavBridge.clock() - t0);
@@ -164,7 +180,7 @@ export class NavBridge {
   /** free the navigation (a map change; the next query builds the new one) */
   reset(): void {
     this.nav?.dispose();
-    this.nav = null; this.M = null; this.seam = null; this.base = null;
+    this.nav = null; this.M = null; this.seam = null; this.base = null; this.dropCache.clear();
   }
 
   dispose(): void { this.reset(); }

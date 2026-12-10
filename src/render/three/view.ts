@@ -14,6 +14,7 @@ import {
 import { Fn, attribute, clamp, floor, fog, length, mix, mod, positionGeometry, positionView, positionWorldDirection, pow, screenCoordinate, uniform, vec3, vec4, float, uv } from 'three/tsl';
 import { dirIndex, frameAt, type AnimState, type CreatureArt } from '../../assets/art';
 import type { SimContext } from '../../sim/types';
+import type { Skin as SkinT } from '../../world/presentation';
 import { isProfileId, type ProfileId } from '../../rules/styles/profiles';
 import { PASS_NEEDS } from '../../rules/styles/passes';
 import { resolve, type ResolvedStyle, type RoleMaterial } from '../../rules/styles/resolve';
@@ -23,7 +24,7 @@ import { devLayer } from '../world3d/devlayer';
 import { lightAt, type LightUniforms } from '../world3d/lighting';
 import { buildWorld, type WorldBuild } from '../world3d/mesh';
 import { GeoSink, variantColour } from '../world3d/builders';
-import { presentationParts } from '../world3d/present3d';
+import { presentationParts, skinParts } from '../world3d/present3d';
 import type { TopField } from '../world3d/topfield';
 import { ActorLamps } from '../world3d/bake';
 import { createBackend, backendPick } from './backend';
@@ -176,6 +177,38 @@ export const createThreeView: CreateThreeView = async (host) => {
   /** the actors' local-light tint (I2b), null on a map with no emitters */
   let actorLamps: ActorLamps | null = null;
   let worldMeshes: Mesh[] = [];
+  // SH4 (docs/SHAPES.md 5.3 step 6): shape objects in their own node. `objectNodes` is the current world's way to draw
+  // one (its materials, its skins as the map starts, the build of a skin list, and the objects drawn this way);
+  // `objDrawn` holds each one's meshes and the revision they show. A frame whose run shows a newer revision (the
+  // objectChanged event's) draws that object again from its parts now; one not drawn in its own node yet (a static
+  // object that changed: promoted, never demoted) rebuilds the world once without it
+  let objectNodes: { addChunks: (chunks: WorldBuild['chunks'], out: Mesh[]) => void; skins: (id: string) => SkinT[]; build: (skins: SkinT[]) => WorldBuild['chunks']; own: Set<string> } | null = null;
+  const objDrawn = new Map<string, { rev: number; meshes: Mesh[] }>();
+  /** SH4: the objects redrawn, and the ms the last redraw took (the report) */
+  const objectStats = { redraws: 0, lastMs: 0, worldRebuilds: 0 };
+  const clearObjects = () => {
+    for (const d of objDrawn.values()) for (const m of d.meshes) { scene.remove(m); m.geometry.dispose(); }
+    objDrawn.clear();
+  };
+  /** draw each object in its own node whose drawn revision is not the run's (all of them after a world build) */
+  const drawObjects = (ctx: SimContext): boolean => {
+    const N = objectNodes;
+    if (!N) return false;
+    const recs = ctx.objects?.byId;
+    for (const id of N.own) {
+      const rec = recs?.get(id), rev = rec?.revision ?? 0, d = objDrawn.get(id);
+      if (d && d.rev === rev) continue;
+      const t0 = performance.now();
+      if (d) for (const m of d.meshes) { scene.remove(m); m.geometry.dispose(); }
+      const skins = rec && rec.revision > 0 ? rec.geo?.skins ?? [] : N.skins(id), meshes: Mesh[] = [];
+      if (skins.length) N.addChunks(N.build(skins), meshes);
+      objDrawn.set(id, { rev, meshes });
+      objectStats.redraws++; objectStats.lastMs = performance.now() - t0;
+    }
+    // a changed object not drawn in its own node yet: the world is built again without it (once per object a run)
+    if (recs) for (const rec of recs.values()) if (rec.revision > 0 && !N.own.has(rec.id)) return true;
+    return false;
+  };
   /** EA2b: the placed props' cost (null when the map has none), and the build the async load belongs to */
   let envProps: PropStats | null = null, worldSerial = 0;
   /** SM-D: the current world's placed props, which arrive after the world (buildProps is async); `prepare` waits for them */
@@ -217,9 +250,11 @@ export const createThreeView: CreateThreeView = async (host) => {
     // EA2c: a map whose vegetation the planting rules draw drops the generator's dressing and backdrop (the plain tufts and
     // the blocky backdrop trees), so the two do not stand on each other
     const plantsReplace = !!E?.plants && !!ENV_PLANTING[ctx.rules.world.map];
+    // SH4: the shape objects drawn in their own node (objectNodes): interactive ones, and any changed this run
+    const ownNode = new Set<string>([...(w.model.objects ?? []).filter((o) => o.category === 'interactive').map((o) => o.id), ...(ctx.objects?.list ?? []).filter((o) => o.category === 'interactive').map((o) => o.id)]);
     const drawnPresentation = (Q: NonNullable<typeof P>): NonNullable<typeof P> => ({
       ...Q,
-      skins: pieceArt ? Q.skins.filter((k) => !(k.archetype && pieceArt[k.archetype])) : Q.skins,
+      skins: Q.skins.filter((k) => !(pieceArt && k.archetype && pieceArt[k.archetype]) && !(k.kind === 'part' && k.piece && ownNode.has(k.piece))),
       ...(plantsReplace ? { dressing: { ...Q.dressing, instances: [], backdrop: [] } } : {}),
     });
     worldSource = w.model.meta.source;
@@ -235,7 +270,8 @@ export const createThreeView: CreateThreeView = async (host) => {
     const normalsNeeded = S.passes.some((id) => PASS_NEEDS[id].normals);
     // EA2e: with the look of water on, the water's chunks give way to its own surfaces (other liquids draw as before)
     const WL = envWaterOf(P0, !!E);
-    for (const c of built.chunks) {
+    // the chunks as meshes (the world's, and SH4's shape objects drawn in their own node: objectNodes below)
+    const addChunks = (chunks: WorldBuild['chunks'], out: Mesh[]) => { for (const c of chunks) {
       if (WL && c.kind === 'liquid' && (c.liquid ?? 'water') === 'water') continue;
       const g = new BufferGeometry();
       g.setAttribute('position', new BufferAttribute(c.positions, 3));
@@ -270,8 +306,16 @@ export const createThreeView: CreateThreeView = async (host) => {
       // the world casts shadows; dressing and cues only receive them; the backdrop neither (Q17.8). G1c: a part marked
       // `cast` (a tree's canopy in the concept language) casts too, unless ?canopyshadow=0; a decal casts nothing
       mesh.castShadow = c.kind !== 'liquid' && c.variant !== 'decal' && (c.layer === 'world' || (!!c.cast && canopyShadows)); mesh.receiveShadow = c.layer !== 'backdrop';
-      scene.add(mesh); worldMeshes.push(mesh);
-    }
+      scene.add(mesh); out.push(mesh);
+    } };
+    addChunks(built.chunks, worldMeshes);
+    // SH4: every shape object that may change (interactive, or changed already this run) in its own node, left out of
+    // the world's parts above (its chunk triangles too: the skins list stays whole for `unskinned`)
+    clearObjects();
+    if (P) objectNodes = { addChunks, skins: (id) => P.skins.filter((k) => k.kind === 'part' && k.piece === id), build: (skins) => buildWorld(w.model, {
+      normalMode: (r) => S.roles[r].normal, creaseAngle: S.creaseAngle, partsOnly: true, skins: [], parts: (f: TopField) => skinParts(w.model, skins, S.shape, f, S.topTreatment),
+    }).chunks, own: ownNode };
+    drawObjects(ctx);
     waterStats = WL ? addWater(w.model, WL, worldMeshes, mats, envTex) : null;
     CU.light.set(...S.actor);
     // EA2b: the map's placed assets, fetched after the world draws (a map with none fetches nothing)
@@ -584,6 +628,8 @@ export const createThreeView: CreateThreeView = async (host) => {
     boot: Object.fromEntries(Object.entries(T).map(([k, v]) => [k, Math.round(v)])),
     // SM-D: the last match preparation, and the pipelines three holds now (a count that moves in play is a first use)
     prepare: prepStats, pipelines: pipelineCount(),
+    // SH4: shape objects drawn in their own node (redraws, the last one's ms, world rebuilds for a promoted object)
+    objects: { ...objectStats, nodes: objDrawn.size },
   });
 
   // ---- preparing a match (task SM-D, docs/RENDER3D.md "Preparing the pipelines") --------------------------------
@@ -651,6 +697,8 @@ export const createThreeView: CreateThreeView = async (host) => {
       if (last >= 0) st.iv.push(now - last);
       last = now;
       if (ctx.world !== map) setWorld(ctx);
+      // SH4: an object whose revision moved is drawn again; a static one that changed rebuilds the world once
+      else if (ctx.objects && drawObjects(ctx)) { objectStats.worldRebuilds++; setWorld(ctx); }
       if (!benched && bench.size) { addBench(ctx); benched = true; }
       camera.position.set(cam.eye[0], cam.eye[1], cam.eye[2]);
       camera.rotation.set(-cam.pitch, cam.yaw - Math.PI, 0);

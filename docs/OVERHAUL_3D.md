@@ -212,6 +212,10 @@ Queries (`src/nav/graph.ts`; + − × ÷ and `Math.sqrt` only, ties by polygon i
 Changes and obstacles (WORLDGEN3D Q20.2(b), Q21.7(b)):
 - **Geometry changes** (`NavWorld.replace`): the bridge diffs the live map against the one the navmesh was built from and rebuilds only the tiles whose build reads a changed map tile (its square plus the widest group's border). A rebuilt tile equals the same tile of a fresh build (tests). One prop removed on River Gorge rebuilds 1–2 tiles in about 31 ms, most of it the adapter (as F57).
 - **Temporary objects** (`addObstacle` / `removeObstacle`, then `update`): TileCache-style. recast-navigation 0.44.0's `TileCache` (both `@recast-navigation/core`'s class and the raw WebIDL `Module.TileCache`) binds `addTile`, `buildNavMeshTile`, `buildNavMeshTilesAt`, `update` and the obstacle calls but not `dtTileCache::removeTile` or `getTilesAt`, so a tile's compressed layers cannot be replaced after a geometry change; the obstacles are our own: each marks its cells null before erosion in the tiles it touches (agents keep their radius from it), and only those tiles are rebuilt (`tests/nav.test.ts` "obstacles rebuild exactly the tiles their bounds touch": the tile lists, every other Detour tile ref unchanged, the result equal to a full build). Nothing in the sim adds one yet; `scripts/navwalk.ts` adds the resting bodies for the trainer's route (F82).
+- **Shape objects that change (task SH4; docs/SHAPES.md 3.12).** A shape object's run-time change does not use the
+  obstacles: its old faces leave the map's soup and a small soup of the changed objects is read beside it (F203), and its
+  tiles join a queue that rebuilds one width group's polygons on one tile a tick, then that group's graph (a graph reads
+  Detour only when it is extracted, so its routes never see half a change). A re-read costs the whole map (F300).
 
 Ownership: `disposeRun(ctx)` and every map change free the run's navmeshes; `main.ts` disposes a run it drops. wasm memory stays flat over 40 builds (`tests/nav.test.ts`).
 

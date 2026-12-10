@@ -11,7 +11,7 @@
 // sim/run.ts disposeRun).
 
 import type { Rules } from '../rules/defaults';
-import type { Aabb, WorldModel } from '../world/model';
+import type { Aabb, Collider, WorldModel } from '../world/model';
 import { NavSoup, NavTiles, type AgentCells, type NavConfig, type Obstacle } from './build';
 import { NavGraph, NONE, type DropConfig, type Field, type FieldFilter } from './graph';
 import { VolumeRoutes } from './routes';
@@ -113,6 +113,49 @@ export class NavWorld {
     this.reread();
     return list;
   }
+
+  /**
+   * SH4 (docs/SHAPES.md 5.3, 5.4; ROADMAP F203): the shape objects changed so far, each with its faces now. The map's
+   * own soup leaves out each one's faces as the map started (`walk`, its navInput run; `cols`, its collider ids at the
+   * start) and a small soup of the changed objects' faces is read beside it. No tile is rebuilt here: the caller's tile
+   * queue rebuilds them (rebuildTile), so until then a tile keeps its old polygons. Only the changed objects' triangles
+   * are copied, never the whole soup.
+   */
+  setObjects(changed: readonly ChangedObject[], bounds: Aabb): void {
+    const base = this.tiles.base;
+    for (const o of changed) base.kill(o.walk, o.cols);
+    if (!changed.length) { this.tiles.setExtra(null); return; }
+    const pos: number[] = [], colliders: Collider[] = [];
+    for (const o of changed) { for (const v of o.faces) pos.push(v); colliders.push(...o.colliders); }
+    const n = pos.length / 9, indices = new Uint32Array(3 * n);
+    for (let i = 0; i < 3 * n; i++) indices[i] = i;
+    this.tiles.setExtra(new NavSoup({
+      bounds, volumes: [], colliders, objects: changed.map((o) => ({ id: o.id, category: 'interactive', pose: { x: 0, z: 0, y: 0, yaw: 0 }, colliders: [0, 0], navTiles: [], state: 0 })),
+      navInput: { positions: Float32Array.from(pos), indices, areas: new Uint8Array(n), links: [], routes: { nodes: [], edges: [] } },
+    }, this.cfg.inset));
+  }
+
+  /** SH4: the tiles (index tz × tw + tx) whose build reads any of the plan rectangles (m), ascending */
+  tilesOf(rects: readonly { x0: number; z0: number; x1: number; z1: number }[]): number[] {
+    const s = new Set<number>();
+    for (const r of rects) for (const t of this.tiles.tilesTouching(r.x0, r.z0, r.x1, r.z1)) s.add(t);
+    return [...s].sort((a, b) => a - b);
+  }
+
+  /** SH4: rebuild group g's polygons on tile t now (a step of the change queue). Group g's graph keeps answering from
+   *  what it read last until rereadGroup(g): a graph reads Detour only when it is extracted, so it never sees a half-done
+   *  change */
+  rebuildGroupTile(t: number, g: number): void {
+    this.tiles.buildTile(t % this.tiles.tw, (t / this.tiles.tw) | 0, g);
+  }
+  /** SH4: group g's graph reads the navmesh again (its drop links with it); the other groups keep theirs and their fields */
+  rereadGroup(g: number): void {
+    this.graphs[g].extract();
+    this.version++;
+    for (const goal of this.goals.values()) { goal.fields[g] = null; goal.polys[g] = NONE; goal.asked[g] = 0; }
+  }
+  /** SH4: how many tiles the navmesh has */
+  get tileCount(): number { return this.tiles.tw * this.tiles.th; }
 
   /** temporary objects (TileCache-style): their tiles rebuild at update() */
   addObstacle(o: Obstacle): number { return this.tiles.addObstacle(o); }
@@ -229,4 +272,15 @@ export class NavWorld {
   drops(g: number) { return this.graphs[g].drops; }
 
   dispose(): void { this.tiles.dispose(); this.goals.clear(); }
+}
+
+/** SH4: a changed shape object as navigation reads it (NavWorld.setObjects) */
+export interface ChangedObject {
+  id: string;
+  /** its walkable triangles in the map's navInput as the map started (GenReport.objectNav), and its collider ids then */
+  walk: readonly [number, number] | undefined;
+  cols: readonly number[];
+  /** its walkable faces now (triangles, nine numbers each) and its colliders now (none: removed) */
+  faces: readonly number[];
+  colliders: readonly Collider[];
 }

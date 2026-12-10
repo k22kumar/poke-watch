@@ -353,6 +353,9 @@ export type SimEvent =
   | { t: 'faint'; species: string; out: boolean }
   | { t: 'objective'; kind: ObjectiveKind; phase: 'offer' | 'active' | 'done' | 'failed' | 'expired'; x: number; z: number; reward?: string }
   | { t: 'block'; x: number; z: number; enemy: number }
+  /** SH4 (docs/SHAPES.md 5.3): a shape object changed (its revision now), or a change of it was refused (`refused`: why;
+   *  the revision is unchanged). The renderer rebuilds the object's node, the camera re-indexes its props */
+  | { t: 'objectChanged'; id: string; revision: number; refused?: string }
   | { t: 'react'; kind: 'steam' | 'freeze' | 'shatter' | 'conduct' | 'overload' | 'cancel'; x: number; z: number; r: number; deep: boolean; n: number };
 
 export interface System {
@@ -429,4 +432,7 @@ export interface SimContext {
   balance: import('./balance').BalanceState;
   /** what Pokémon collision did this run (task PC; sim/contacts.ts) */
   contactStats: import('./contacts').ContactStats;
+  /** SH4: the map's shape objects at run time, their queued changes and the navigation tile queue (sim/objects.ts);
+   *  null with the shape switch off or on a map without objects */
+  objects: import('./objects').ObjectState | null;
 }

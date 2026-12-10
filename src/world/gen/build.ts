@@ -140,6 +140,49 @@ export function partsOf(o: Pick<IRObject, 'shape'>): Part[] {
   return 'gen' in o.shape ? generate(o.shape.gen, o.shape.params, o.shape.seed) : o.shape.parts;
 }
 
+/**
+ * One shape object's parts as built (SHAPES 3.1, 3.2, 3.4, 4.3), at a pose and from a shape source: the generator's or
+ * the given parts, each checked (whole-cell boxes, exact hulls, closed meshes with their reason), the form budgets, and
+ * the small-part rule's drops; one part piece per part. `build` places every object of the IR through it at the map's
+ * start, and a run-time change (task SH4, SHAPES 5.3) places an object at its new pose or shape through it: one rule for
+ * both. `built` is null when a check failed (the failures say which); `meshes` are its exact meshes (the map's budget).
+ */
+export function objectParts(o: Pick<IRObject, 'id' | 'category' | 'kind' | 'roles' | 'walk'>, pose: Pose, shape: IRObject['shape'], s: { id: string; floor: Lat }, S: ShapeRules, E: Pick<Envelope, 'lattice'>): { built: BuiltObject | null; failures: { gate: string; where: string; detail: string }[]; meshes: Extract<Part, { form: 'mesh' }>[] } {
+  const failures: { gate: string; where: string; detail: string }[] = [], meshes: Extract<Part, { form: 'mesh' }>[] = [];
+  const bad = (gate: string, where: string, detail: string) => failures.push({ gate, where, detail });
+  let parts: Part[];
+  try { parts = partsOf({ shape }); } catch (e) { bad('object', o.id, e instanceof Error ? e.message : String(e)); return { built: null, failures, meshes }; }
+  if (!parts.length) { bad('object', o.id, 'no parts'); return { built: null, failures, meshes }; }
+  const B = budgetReport(parts, S);
+  for (const over of B.over) bad('budget', o.id, over);
+  let ok = true;
+  parts.forEach((p, i) => {
+    try {
+      if (p.form === 'box') {
+        if (![...p.min, ...p.max].every(isInt) || !(p.min[0] < p.max[0] && p.min[1] < p.max[1] && p.min[2] < p.max[2])) throw new Error('a box part is not a box of whole cells');
+      } else if (p.form === 'convex') convexHull(p.pts);
+      else {
+        if (!p.why || !p.why.trim()) throw new Error('an exact mesh without its reason (SHAPES 3.2 rule 3)');
+        const m = closedMesh(p, S);
+        if (!m.ok) throw new Error(`an exact mesh refused: ${m.failures.map((f) => f.detail).join('; ')}`);
+        meshes.push(p);
+      }
+    } catch (e) { ok = false; bad(e instanceof HullError ? 'hull' : 'part', `${o.id}/${i}`, e instanceof Error ? e.message : String(e)); }
+  });
+  if (!ok) return { built: null, failures, meshes };
+  // the small-part rule's envelope: the object's walk-against ceiling (SHAPES 4.2 term 3), the tolerance a part may
+  // stand outside the part it sits on and still be drawn detail
+  const dropped = smallParts(parts, S, E.lattice, S.fit.ceiling.walkAgainst).map((q) => q.index);
+  const built: BuiltObject = { id: o.id, category: o.category, space: s.id, pose, floor: s.floor, parts: [], dropped };
+  parts.forEach((part, i) => {
+    built.parts.push({
+      k: 'part', id: `object:${o.id}:${i}`, object: o.id, index: i, space: s.id, category: o.category, part, pose, floor: s.floor,
+      top: o.roles.top, side: o.roles.side, under: o.roles.under ?? o.roles.side, kind: o.kind, walk: !!o.walk, collide: !dropped.includes(i),
+    });
+  });
+  return { built, failures, meshes };
+}
+
 /** the top (cells, the object's frame: above its floor) of an object's parts over the world plan point (x, z) (cells),
  *  or -Infinity where none covers it. The pose is inverted with detmath */
 export function objectTopAt(parts: readonly Part[], pose: Pose, x: number, z: number): number {
@@ -364,41 +407,12 @@ export function build(map: AuthoredMap, E: Envelope, S: ShapeRules = SHAPE_RULES
     if (objIds.has(o.id)) bad('ids', o.id, 'a second object with this id');
     objIds.add(o.id);
     if (!isInt(o.at[0]) || !isInt(o.at[1])) bad('object', o.id, 'its origin is off the lattice');
-    let parts: Part[];
-    try { parts = partsOf(o); } catch (e) { bad('object', o.id, e instanceof Error ? e.message : String(e)); continue; }
-    if (!parts.length) { bad('object', o.id, 'no parts'); continue; }
-    const B = budgetReport(parts, S);
-    for (const over of B.over) bad('budget', o.id, over);
-    let ok = true;
-    parts.forEach((p, i) => {
-      try {
-        if (p.form === 'box') {
-          if (![...p.min, ...p.max].every(isInt) || !(p.min[0] < p.max[0] && p.min[1] < p.max[1] && p.min[2] < p.max[2])) throw new Error('a box part is not a box of whole cells');
-        } else if (p.form === 'convex') convexHull(p.pts);
-        else {
-          if (!p.why || !p.why.trim()) throw new Error('an exact mesh without its reason (SHAPES 3.2 rule 3)');
-          const m = closedMesh(p, S);
-          if (!m.ok) throw new Error(`an exact mesh refused: ${m.failures.map((f) => f.detail).join('; ')}`);
-          meshes.push(p);
-        }
-      } catch (e) { ok = false; bad(e instanceof HullError ? 'hull' : 'part', `${o.id}/${i}`, e instanceof Error ? e.message : String(e)); }
-    });
-    if (!ok) continue;
-    const pose: Pose = { at: [o.at[0], o.at[1]], yaw: o.yaw };
-    // the small-part rule's envelope: the object's walk-against ceiling (SHAPES 4.2 term 3), the tolerance a part may
-    // stand outside the part it sits on and still be drawn detail
-    const dropped = smallParts(parts, S, E.lattice, S.fit.ceiling.walkAgainst).map((q) => q.index);
-    const built: BuiltObject = { id: o.id, category: o.category, space: s.id, pose, floor: s.floor, parts: [], dropped };
-    parts.forEach((part, i) => {
-      const p: PartPiece = {
-        k: 'part', id: `object:${o.id}:${i}`, object: o.id, index: i, space: s.id, category: o.category, part, pose, floor: s.floor,
-        top: o.roles.top, side: o.roles.side, under: o.roles.under ?? o.roles.side, kind: o.kind, walk: !!o.walk, collide: !dropped.includes(i),
-      };
-      built.parts.push(p);
-      keep(p);
-      highest = Math.max(highest, s.floor + partBounds(part)[1][1]);
-    });
-    objects.push(built);
+    const r = objectParts(o, { at: [o.at[0], o.at[1]], yaw: o.yaw }, o.shape, s, S, E);
+    for (const f of r.failures) bad(f.gate, f.where, f.detail);
+    meshes.push(...r.meshes);
+    if (!r.built) continue;
+    for (const p of r.built.parts) { keep(p); highest = Math.max(highest, s.floor + partBounds(p.part)[1][1]); }
+    objects.push(r.built);
   }
   const MB = meshBudget(meshes, S);
   for (const f of MB.failures) bad('budget', map.id, f.detail);

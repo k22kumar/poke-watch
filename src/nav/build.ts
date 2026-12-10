@@ -41,15 +41,18 @@ const BOX12 = [0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2,
 
 /** a solid the inside rule marks: its triangles (metres), its bounds, and whether it is a closed mesh (column runs) or
  *  convex (cross-sections) */
-export interface InsideSolid { pos: Float64Array; idx: Uint32Array; min: [number, number, number]; max: [number, number, number]; runs: boolean }
+export interface InsideSolid { pos: Float64Array; idx: Uint32Array; min: [number, number, number]; max: [number, number, number]; runs: boolean; col: number }
 
-/** the model's solids the inside rule marks: turned boxes (corners by detmath), hulls and closed meshes */
-export function insideSolids(model: WorldModel): InsideSolid[] {
+/** the model's solids the inside rule marks: turned boxes (corners by detmath), hulls and closed meshes; SH4: an
+ *  interactive object's axis boxes too (`emit` leaves the floor under them whole: they may move) */
+export function insideSolids(model: Pick<WorldModel, 'colliders' | 'objects'>): InsideSolid[] {
   const out: InsideSolid[] = [];
-  for (const c of model.colliders) {
+  const interactive = new Set((model.objects ?? []).filter((o) => o.category === 'interactive').map((o) => o.id));
+  for (let i = 0; i < model.colliders.length; i++) {
+    const c = model.colliders[i];
     let pos: Float64Array, idx: Uint32Array;
     if (c.shape === 'box') {
-      if (c.yaw === 0) continue;
+      if (c.yaw === 0 && !(c.object !== undefined && interactive.has(c.object))) continue;
       const cs = dcos(c.yaw), sn = dsin(c.yaw);
       pos = new Float64Array(24);
       for (let q = 0; q < 8; q++) {
@@ -60,7 +63,7 @@ export function insideSolids(model: WorldModel): InsideSolid[] {
     } else if (c.shape === 'hull' || (c.shape === 'trimesh' && c.closed)) { pos = Float64Array.from(c.positions); idx = c.indices; } else continue;
     const min: [number, number, number] = [Infinity, Infinity, Infinity], max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
     for (let v = 0; v < pos.length; v += 3) for (let a = 0; a < 3; a++) { min[a] = Math.min(min[a], pos[v + a]); max[a] = Math.max(max[a], pos[v + a]); }
-    out.push({ pos, idx, min, max, runs: c.shape === 'trimesh' });
+    out.push({ pos, idx, min, max, runs: c.shape === 'trimesh', col: i });
   }
   return out;
 }
@@ -117,6 +120,9 @@ function mark(stage: string) {
 }
 function markStart() { if (navClock.now) lastMark = navClock.now(); }
 
+/** what a soup is built from: a WorldModel, or SH4's soup of changed objects (their faces as navInput, their colliders) */
+export type SoupModel = Pick<WorldModel, 'bounds' | 'navInput' | 'volumes' | 'colliders' | 'objects'>;
+
 /**
  * The rasteriser's input for one map: walkable faces and solid pieces as one inset triangle soup, copied to wasm once and
  * bucketed by plan cell in JS. Shared by every group of the map.
@@ -140,23 +146,36 @@ export class NavSoup {
   private readonly seen: Uint32Array; private stamp = 0;
   private verts: InstanceType<ReturnType<typeof recast>['FloatArray']> | null = null;
 
-  constructor(model: WorldModel, inset: number) {
+  /** SH4 (F203): each navInput triangle's soup triangle (-1: dropped by the inset), and each collider's run of solid
+   *  triangles ([first, count] pairs by collider index) */
+  private readonly walkOf: Int32Array;
+  private readonly colRun: Int32Array;
+  /** SH4: the soup triangles left out (a changed object's old faces) and the colliders whose inside is left out */
+  private readonly dead: Uint8Array;
+  readonly deadCols = new Set<number>();
+
+  constructor(model: SoupModel, inset: number) {
     this.bounds = model.bounds;
     this.links = model.navInput.links;
     this.hazards = model.volumes.filter((v) => v.kind === 'hazard').map((v) => v.box);
     this.inside = insideSolids(model);
     const pos: number[] = [], tris: number[] = [], area: number[] = [];
-    const nav = model.navInput;
+    const nav = model.navInput, walkOf = new Int32Array(nav.indices.length / 3).fill(-1);
     for (let t = 0; t < nav.indices.length / 3; t++) {
       if (!insetTri(nav.positions, nav.indices[3 * t], nav.indices[3 * t + 1], nav.indices[3 * t + 2], inset, pos, tris)) continue;
+      walkOf[t] = area.length;
       area.push(nav.areas[t] & NAV_AREA.softSoil ? AREA.soft : AREA.ground);
     }
+    this.walkOf = walkOf;
     this.walkCount = area.length;
-    const floor = model.bounds.min[1];
-    for (const col of model.colliders) {
+    const floor = model.bounds.min[1], colRun = new Int32Array(2 * model.colliders.length);
+    model.colliders.forEach((col, i) => {
+      colRun[2 * i] = tris.length / 3;
       if (col.shape === 'box') boxTris(col, inset, col.centre[1] - col.half[1] <= floor + 1e-6, pos, tris);
       else for (let t = 0; t < col.indices.length / 3; t++) insetTri(col.positions, col.indices[3 * t], col.indices[3 * t + 1], col.indices[3 * t + 2], inset, pos, tris, true);
-    }
+      colRun[2 * i + 1] = tris.length / 3 - colRun[2 * i];
+    });
+    this.colRun = colRun;
     this.solidCount = tris.length / 3 - this.walkCount;
     this.pos = Float32Array.from(pos);
     this.tris = Int32Array.from(tris);
@@ -182,6 +201,21 @@ export class NavSoup {
     for (let t = 0; t < n; t++) span(t, (k) => { list[fill[k]++] = t; });
     this.bOff = cnt; this.bList = list;
     this.seen = new Uint32Array(n);
+    this.dead = new Uint8Array(n);
+  }
+
+  /** SH4 (F203): leave a shape object's faces out from now on: its walkable triangles (`walk`, a run of navInput
+   *  triangles) and its colliders' solid triangles and insides. Nothing is rebuilt or copied: the triangles stay in the
+   *  soup, unselected. Returns whether anything was left out that was not already */
+  kill(walk: readonly [number, number] | undefined, cols: readonly number[]): boolean {
+    let changed = false;
+    if (walk) for (let t = walk[0]; t < walk[0] + walk[1]; t++) { const s = this.walkOf[t]; if (s >= 0 && !this.dead[s]) { this.dead[s] = 1; changed = true; } }
+    for (const c of cols) {
+      if (this.deadCols.has(c)) continue;
+      this.deadCols.add(c); changed = true;
+      for (let t = this.colRun[2 * c]; t < this.colRun[2 * c] + this.colRun[2 * c + 1]; t++) this.dead[t] = 1;
+    }
+    return changed;
   }
   private bi(v: number, nb: number, axis: 0 | 2): number { return Math.min(nb - 1, Math.max(0, Math.floor((v - this.bounds.min[axis]) / BUCKET))); }
 
@@ -202,6 +236,7 @@ export class NavSoup {
         const t = this.bList[q];
         if (this.seen[t] === s) continue;
         this.seen[t] = s;
+        if (this.dead[t]) continue;
         if (B[4 * t + 2] < x0 || B[4 * t] > x1 || B[4 * t + 3] < z0 || B[4 * t + 1] > z1) continue;
         (t < this.walkCount ? walk : solid).push(t);
       }
@@ -323,6 +358,16 @@ export class NavTiles {
   /** build every tile (map entry) */
   buildAll(): void { for (let tz = 0; tz < this.th; tz++) for (let tx = 0; tx < this.tw; tx++) this.buildTile(tx, tz); }
 
+  /** SH4 (F203): the changed objects' soup (null: none), read beside the map's own by every tile built from now on */
+  private extra: NavSoup | null = null;
+  /** SH4: the map's own soup, whose changed objects' faces kill() leaves out */
+  get base(): NavSoup { return this.soup; }
+  /** SH4: replace the changed objects' soup (its predecessor is freed); no tile is rebuilt */
+  setExtra(soup: NavSoup | null): void {
+    this.extra?.dispose();
+    this.extra = soup;
+  }
+
   /** a new soup for the same map bounds (a geometry change): the tiles listed are rebuilt from it now */
   setSoup(soup: NavSoup, tiles: Iterable<number>): void {
     this.soup.dispose();
@@ -366,27 +411,34 @@ export class NavTiles {
   }
 
   /** (re)build one tile for every group: one rasterisation, then per group filter, erode, regions, contours, polygons
-   *  and Detour data, replacing the group's old tile */
-  buildTile(tx: number, tz: number): void {
+   *  and Detour data, replacing the group's old tile. SH4: `only` (a group index) rebuilds that group's tile alone (the
+   *  run-time change's tile queue, one group a tick): the same polygons as the every-group build gives that group, since
+   *  the height filter only clears spans and a span too low for a shorter agent is too low for a taller one */
+  buildTile(tx: number, tz: number, only = -1): void {
     const R = recast(), C = this.cfg, ctx = this.ctx, b = this.soup.bounds;
     markStart();
-    for (const g of this.groups) { const old = g.navMesh.getTileRefAt(tx, tz, 0); if (old) g.navMesh.removeTile(old); g.polys[tz * this.tw + tx] = 0; }
+    const groups = only < 0 ? this.groups : [this.groups[only]];
+    for (const g of groups) { const old = g.navMesh.getTileRefAt(tx, tz, 0); if (old) g.navMesh.removeTile(old); g.polys[tz * this.tw + tx] = 0; }
     const border = this.border, tcs = C.tileSize * C.cs;
     const bmin: [number, number, number] = [b.min[0] + tx * tcs - border * C.cs, b.min[1], b.min[2] + tz * tcs - border * C.cs];
     const bmax: [number, number, number] = [b.min[0] + (tx + 1) * tcs + border * C.cs, b.max[1], b.min[2] + (tz + 1) * tcs + border * C.cs];
     const side = C.tileSize + 2 * border;
     const { walk, solid } = this.soup.select(bmin[0], bmin[2], bmax[0], bmax[2]);
+    // SH4 (F203): the changed objects' faces, from their own small soup
+    const X = this.extra ? this.extra.select(bmin[0], bmin[2], bmax[0], bmax[2]) : null;
     mark('select');
     this.builds++;
-    if (walk.length === 0) { this.onTile?.(tz * this.tw + tx); return; }
+    if (walk.length === 0 && !X?.walk.length) { this.onTile?.(tz * this.tw + tx); return; }
     const hf = R.allocHeightfield();
     try {
       if (!R.createHeightfield(ctx, hf, side, side, bmin, bmax, C.cs, C.ch)) throw new Error('nav: createHeightfield');
-      this.rasterise(hf, walk, true);
-      if (solid.length) this.rasterise(hf, solid, false);
+      if (walk.length) this.rasterise(this.soup, hf, walk, true);
+      if (X?.walk.length) this.rasterise(this.extra!, hf, X.walk, true);
+      if (solid.length) this.rasterise(this.soup, hf, solid, false);
+      if (X?.solid.length) this.rasterise(this.extra!, hf, X.solid, false);
       mark('rasterise');
       R.filterLowHangingWalkableObstacles(ctx, C.recastClimb, hf);
-      for (const g of this.groups) this.buildGroupTile(g, hf, tx, tz, bmin, bmax);
+      for (const g of groups) this.buildGroupTile(g, hf, tx, tz, bmin, bmax);
     } finally {
       R.freeHeightfield(hf);
     }
@@ -413,7 +465,7 @@ export class NavTiles {
         else R.markBoxArea(ctx, o.min, o.max, 0, chf);
       }
       // the inside rule (SH2, the module header): the inside of every turned box, hull and closed mesh is null
-      for (const S of this.soup.inside) {
+      for (const S of this.insideList()) {
         if (S.max[0] < bmin[0] || S.min[0] > bmax[0] || S.max[2] < bmin[2] || S.min[2] > bmax[2]) continue;
         if (S.runs) { markRuns(S, bmin, bmax, C.cs, (lo, hi) => R.markBoxArea(ctx, lo, hi, 0, chf!)); continue; }
         for (let y = S.min[1] - INSIDE_BIN; y < S.max[1]; y += INSIDE_BIN) {
@@ -487,27 +539,33 @@ export class NavTiles {
     return out;
   }
 
-  private rasterise(hf: RecastHeightfield, list: number[], walkable: boolean) {
+  /** the inside rule's solids: the map's own (less the changed objects' colliders), then the changed objects' (SH4) */
+  private insideList(): InsideSolid[] {
+    const own = this.soup.deadCols.size ? this.soup.inside.filter((S) => !this.soup.deadCols.has(S.col)) : this.soup.inside;
+    return this.extra ? [...own, ...this.extra.inside] : own;
+  }
+
+  private rasterise(soup: NavSoup, hf: RecastHeightfield, list: number[], walkable: boolean) {
     const R = recast(), n = list.length, tris = new R.IntArray(), areas = new R.UnsignedCharArray();
     try {
       tris.resize(3 * n); areas.resize(n);
       const tv = tris.getHeapView();
-      for (let i = 0; i < n; i++) this.soup.triVerts(list[i], tv, 3 * i);
+      for (let i = 0; i < n; i++) soup.triVerts(list[i], tv, 3 * i);
       areas.getHeapView().fill(0);
-      const verts = this.soup.vertsArray();
+      const verts = soup.vertsArray();
       if (walkable) {
-        R.markWalkableTriangles(this.ctx, this.cfg.walkableSlopeAngle, verts, this.soup.vertexCount, tris, n, areas);
+        R.markWalkableTriangles(this.ctx, this.cfg.walkableSlopeAngle, verts, soup.vertexCount, tris, n, areas);
         const av = areas.getHeapView();
-        for (let i = 0; i < n; i++) av[i] = av[i] === RC_WALKABLE ? this.soup.areaOf(list[i]) : 0;
+        for (let i = 0; i < n; i++) av[i] = av[i] === RC_WALKABLE ? soup.areaOf(list[i]) : 0;
       }
-      if (!R.rasterizeTriangles(this.ctx, verts, this.soup.vertexCount, tris, areas, n, hf, this.cfg.recastClimb)) throw new Error('nav: rasterizeTriangles');
+      if (!R.rasterizeTriangles(this.ctx, verts, soup.vertexCount, tris, areas, n, hf, this.cfg.recastClimb)) throw new Error('nav: rasterizeTriangles');
     } finally { tris.destroy(); areas.destroy(); }
   }
 
   dispose(): void {
     for (const g of this.groups) g.navMesh.destroy();
     this.ctx.destroy();
-    this.soup.dispose();
+    this.soup.dispose(); this.extra?.dispose(); this.extra = null;
   }
 }
 

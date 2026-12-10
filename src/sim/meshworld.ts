@@ -43,7 +43,7 @@ export class MeshWorld implements WorldQuery {
   private readonly top: number;
   private readonly liquids: WorldModel['volumes'];
   constructor(rules: Rules, readonly model: WorldModel, readonly report: GenReport, readonly biome: BiomeDef, readonly physics: PhysicsBridge) {
-    this.mesh = { model, kinds: Uint8Array.from(report.worldKinds, (k) => SK_OF[k]) };
+    this.mesh = { model, kinds: Uint8Array.from(report.worldKinds, (k) => SK_OF[k]), objectNav: report.objectNav };
     const b = model.bounds, ext = Math.max(-b.min[0], b.max[0], -b.min[2], b.max[2]), half = Math.ceil(ext);
     this.cells = new CellField(2 * half, half, biome.id === 'badlands' ? WET_TIME_BADLANDS : WET_TIME);
     this.bound = Math.max(b.max[0] - b.min[0], b.max[2] - b.min[2]) / 2 - 0.5;

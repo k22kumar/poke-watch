@@ -29,32 +29,51 @@ const REACH_MARGIN = 0.1;
 type Prop = { kind: 'box'; c: [number, number, number]; h: [number, number, number]; cs: number; sn: number } | { kind: 'solid'; pos: Float32Array; idx: Uint32Array };
 export class PropIndex {
   private readonly cells = new Map<number, number[]>();
-  private readonly props: Prop[] = [];
+  private readonly props: (Prop | null)[] = [];
+  private readonly pass: Set<string>;
+  /** SH4: each shape object's props (indices into props) and the revision they show */
+  private readonly owned = new Map<string, { rev: number; ids: number[] }>();
   constructor(model: WorldModel, roles: readonly string[] = FRAMING.lensPasses) {
-    const pass = new Set(roles);
-    const index = (id: number, x0: number, z0: number, x1: number, z1: number) => {
-      for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
-        for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
-          const k = i * 65536 + j, l = this.cells.get(k);
-          if (l) l.push(id); else this.cells.set(k, [id]);
-        }
-    };
-    model.colliders.forEach((c: Collider) => {
-      if (!pass.has(c.role)) return;
-      const id = this.props.length;
-      if (c.shape === 'box') {
-        const r = Math.hypot(c.half[0], c.half[2]);
-        this.props.push({ kind: 'box', c: c.centre, h: c.half, cs: Math.cos(c.yaw), sn: Math.sin(c.yaw) });
-        index(id, c.centre[0] - r, c.centre[2] - r, c.centre[0] + r, c.centre[2] + r);
-      } else if (c.shape === 'hull' || (c.shape === 'trimesh' && c.closed)) {
-        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-        for (let v = 0; v < c.positions.length; v += 3) { x0 = Math.min(x0, c.positions[v]); x1 = Math.max(x1, c.positions[v]); z0 = Math.min(z0, c.positions[v + 2]); z1 = Math.max(z1, c.positions[v + 2]); }
-        this.props.push({ kind: 'solid', pos: c.positions, idx: c.indices });
-        index(id, x0, z0, x1, z1);
-      }
-    });
+    this.pass = new Set(roles);
+    for (const c of model.colliders) this.add(c);
   }
-  get size() { return this.props.length; }
+  private index(id: number, x0: number, z0: number, x1: number, z1: number) {
+    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
+      for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
+        const k = i * 65536 + j, l = this.cells.get(k);
+        if (l) l.push(id); else this.cells.set(k, [id]);
+      }
+  }
+  /** index a collider whose role the lens passes; its prop's index, or -1 */
+  private add(c: Collider): number {
+    if (!this.pass.has(c.role)) return -1;
+    const id = this.props.length;
+    if (c.shape === 'box') {
+      const r = Math.hypot(c.half[0], c.half[2]);
+      this.props.push({ kind: 'box', c: c.centre, h: c.half, cs: Math.cos(c.yaw), sn: Math.sin(c.yaw) });
+      this.index(id, c.centre[0] - r, c.centre[2] - r, c.centre[0] + r, c.centre[2] + r);
+    } else if (c.shape === 'hull' || (c.shape === 'trimesh' && c.closed)) {
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (let v = 0; v < c.positions.length; v += 3) { x0 = Math.min(x0, c.positions[v]); x1 = Math.max(x1, c.positions[v]); z0 = Math.min(z0, c.positions[v + 2]); z1 = Math.max(z1, c.positions[v + 2]); }
+      this.props.push({ kind: 'solid', pos: c.positions, idx: c.indices });
+      this.index(id, x0, z0, x1, z1);
+    } else return -1;
+    if (c.object !== undefined) { let o = this.owned.get(c.object); if (!o) this.owned.set(c.object, (o = { rev: 0, ids: [] })); o.ids.push(id); }
+    return id;
+  }
+  /** SH4 (docs/SHAPES.md 5.3 step 6): re-index each shape object whose revision moved: its old props go, its colliders
+   *  now come in (the objectChanged event's revision, read off the run) */
+  sync(objects: NonNullable<SimContext['objects']>): void {
+    for (const rec of objects.list) {
+      const o = this.owned.get(rec.id);
+      if (rec.revision === (o?.rev ?? 0)) continue;
+      if (o) for (const id of o.ids) this.props[id] = null;
+      this.owned.set(rec.id, { rev: rec.revision, ids: [] });
+      // (each collider names its object: add() files its prop under it)
+      for (const c of rec.geo?.colliders ?? []) this.add(c);
+    }
+  }
+  get size() { return this.props.filter((p) => p).length; }
   /** is the point inside (within `tol` m of) a prop? A box is tested in its own turned frame; a hull or closed mesh by its
    *  inside runs on the vertical line through the point (within `tol` in height) */
   has(x: number, y: number, z: number, tol = 0.02): boolean {
@@ -62,6 +81,7 @@ export class PropIndex {
     if (!l) return false;
     for (const id of l) {
       const b = this.props[id];
+      if (!b) continue;
       if (b.kind === 'solid') { if (insideRuns(b.pos, b.idx, x, z).some(([lo, hi]) => y >= lo - tol && y <= hi + tol)) return true; continue; }
       // the box's own frame: the inverse of its yaw (a corner is centre + (lx cos − lz sin, lx sin + lz cos))
       const dx = x - b.c[0], dz = z - b.c[2];
@@ -167,9 +187,18 @@ export class RigWorld implements RigProbe {
 
 /** a probe for this run's world (cached per model), or null while there is none */
 const byModel = new WeakMap<WorldModel, PropIndex>();
+/** SH4: a run whose shape objects can change has its own index (the model's is shared by every run of the map) */
+const byRun = new WeakMap<object, PropIndex>();
 export function rigWorldFor(ctx: SimContext, model: WorldModel, reuse?: RigWorld | null): RigWorld {
-  let p = byModel.get(model);
-  if (!p) byModel.set(model, (p = new PropIndex(model)));
+  let p: PropIndex | undefined;
+  if (ctx.objects) {
+    p = byRun.get(ctx.objects);
+    if (!p) byRun.set(ctx.objects, (p = new PropIndex(model)));
+    p.sync(ctx.objects);
+  } else {
+    p = byModel.get(model);
+    if (!p) byModel.set(model, (p = new PropIndex(model)));
+  }
   if (reuse && reuse.props === p) { reuse.setWorld(worldOf(ctx)); return reuse; }
   return new RigWorld(worldOf(ctx), p);
 }

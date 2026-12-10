@@ -156,6 +156,17 @@ export const GATES: Record<string, GateDef> = {
     id: 'holdplay', what: 'the Hold played on the 3D Hold map', from: 'ROADMAP G2b (D13)',
     run: [...TSX, 'scripts/holdplay.ts'], script: 'scripts/holdplay.ts', notBuilt: 'G2b writes it',
   },
+  shapechange: {
+    id: 'shapechange', what: 'shape objects changing at run time on the shape test ground (mesh:shapeground, the shape switch on) with a crowd of 50 and a change every 2 s: tick p95 <= 2 ms, p99 <= 3 ms, min of 3',
+    from: 'ROADMAP SH4 (docs/SHAPES.md 3.12, 5.4)',
+    run: [...TSX, 'scripts/shapechange.ts', '50', '--repeat', '3', '--gate'], script: 'scripts/shapechange.ts',
+    alone: true, est: 240, note: ['^tick, changing: .*$', '^GATE .*$'],
+  },
+  'shapes-3d': {
+    id: 'shapes-3d', what: 'the change yard on the page (?mesh=shapeground&shapes=1): each change asked is drawn again, no console error (Chrome\'s new headless mode on the real GPU)',
+    from: 'ROADMAP SH4 (docs/SHAPES.md 3.12)', run: ['node', 'tools/shapechange.mjs', '{build}/index.html', '{run}/shapes-3d'], script: 'tools/shapechange.mjs',
+    needs: ['build'], browser: 'node', est: 60, judge: 'okLines',
+  },
   'perf-sim-mesh-50': {
     id: 'perf-sim-mesh-50', what: `sim cost per tick at ${REALISTIC_CROWD} Pokémon on the shipped 3D range (mesh:range, the shipped rules: the player's shots along the crosshair's line, D51) with the crosshair ray (p95 <= 2 ms, p99 <= 3 ms, min of 3)`,
     from: 'ROADMAP X1a (docs/tasks/X1a.md item 11); D49',
@@ -183,9 +194,11 @@ export const PROFILES: Record<ProfileName, string[]> = {
   nav: [...BASE, 'stuckwatch-mesh', 'navhash', 'perf-sim-mesh-50', 'perf-sim-mesh'],
   // G1a's: the generator's own gate (its walkers: every size class on every authored map), the watch and the cost on what
   // it generates
-  world: [...BASE, 'worldcheck', 'stuckwatch-shapes', 'stuckwatch-mesh', 'navhash', 'perf-sim-mesh-50', 'perf-sim-mesh'],
+  // (SH4: shape objects that change, their cost with a crowd)
+  world: [...BASE, 'worldcheck', 'stuckwatch-shapes', 'stuckwatch-mesh', 'navhash', 'shapechange', 'perf-sim-mesh-50', 'perf-sim-mesh'],
   // I2a's; G1b's 3D range and its lints; X1a's shipped page on the staged site and the GPU release gate
-  render: [...BASE, 'three-signal', 'vis-3d', 'range-3d', 'site-3d', 'boot-3d', 'gpu-release'],
+  // (SH4: the change yard drawn again on each change)
+  render: [...BASE, 'three-signal', 'vis-3d', 'range-3d', 'site-3d', 'boot-3d', 'shapes-3d', 'gpu-release'],
   // G2b's Hold (X1b-1: the tile habitats' habplay-raid and hazplay are named skips for G2b and I4, tests/x1bskips.test.ts)
   hazards: [...BASE, 'holdplay'],
   full: [],
