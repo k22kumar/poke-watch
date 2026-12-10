@@ -27,6 +27,8 @@ import { PK, ROLE } from '../../src/sim/pools';
 import { partnerFootprint } from '../../src/rules/sizing';
 import { BODY_KINDS } from '../../src/rules/materials';
 import { HOLD_MOVES } from '../../src/rules/capabilities';
+import { SHAPEGROUND_TARGETS } from '../../src/rules/targets';
+import { objectChange, type ObjectChange } from '../../src/sim/objects';
 
 export interface Scenario {
   id: string;
@@ -53,7 +55,7 @@ export const COUNTERS = [
   'jumps', 'dashes', 'guards', 'parries', 'hits', 'kills', 'hurt', 'castPrimary', 'castQ', 'castE',
   'hitDummy', 'hitPatrol', 'hitStrafe', 'pitchUp', 'pitchDown', 'breakthroughs', 'respawns', 'tags', 'tagActions',
   'holds', 'throws', 'swimTicks', 'hazardEnter', 'hazardExit', 'floods', 'cells', 'coats', 'holdTicks', 'raiders',
-  'eyeCasts', 'contacts', 'lineCasts',
+  'eyeCasts', 'contacts', 'lineCasts', 'objectChanges', 'carried', 'pushed',
 ] as const;
 export type Counter = typeof COUNTERS[number];
 
@@ -212,6 +214,36 @@ SCENARIOS.push(
   },
 );
 
+// SH4 (docs/SHAPES.md 5, 3.12): the shape test ground's change yard, with the shape switch on. The track stands on the
+// yard's slab and rides it when it moves, then turns the box, lowers the boulder (a state), removes the root and walks
+// across where it lay once the navmesh has it, stands where the boulder is moved to (the push out), reshapes the slab and
+// puts the root back. The changes are asked from the track (objectChange at a tick), as the dev page asks them. A
+// planned addition to the baseline (SH4's brief scope 8): every other scenario prints as recorded.
+SCENARIOS.push({
+  id: 'shapes-change', mode: RANGE, targets: SHAPEGROUND_TARGETS, species: 'croconaw', seconds: 40,
+  covers: 'the shape test ground\'s change yard: a moved support carries the Pokémon on it, a turned box, a state, a removal walked across, a push out of a moved boulder, a new shape, a restored object',
+  rules: { world: { map: 'shapeground', shapes: true } },
+  needs: { objectChanges: 8, carried: 1, pushed: 1, castPrimary: 1 },
+  input: (ctx, t) => {
+    const at = (sec: number, id: string, c: ObjectChange) => { if (t === sec * S) objectChange(ctx, id, c); };
+    at(5, 'yard-slab', { at: [7, 10.5] });
+    at(8, 'yard-box', { yaw: 1.2 });
+    at(11, 'yard-boulder', { state: 'low' });
+    at(14, 'yard-root', { remove: true });
+    at(25, 'yard-boulder', { at: [3.5, 9.9] });
+    at(28, 'yard-slab', { shape: { gen: 'slab', params: { w: 80, d: 40, t: 10, y: -1, n: 9, jit: 0.1 }, seed: 52 } });
+    at(31, 'yard-root', { state: '' });
+    at(34, 'yard-box', { yaw: 0 });
+    if (t < 4 * S) return toward(ctx, 7, 13); // onto the slab
+    if (t < 15 * S) return {}; // ride it, watch the changes
+    if (t < 19 * S) return toward(ctx, 5.5, 14.5); // to the root's north side
+    if (t < 22 * S) return toward(ctx, 5.5, 18.5); // across where it lay
+    if (t < 25 * S) return toward(ctx, 3.5, 9.5); // where the boulder will land
+    if (t < 30 * S) return {};
+    return mix(go((t / S) * 0.5), fire(t)); // circle and fire
+  },
+});
+
 // X1b-1 (D51, F275; brief item 7): the eye rule on the 3D range. The player's aimed attacks fly along the crosshair's line
 // in the shipped game; the eye launch and the eye check (rules.aim.viewSight, CL-Q10 to CL-Q13) stay for the hero bots,
 // which take them at Stage 7A. This track is range-mewtwo's with the crosshair's line off, so its shots launch from the
@@ -315,6 +347,7 @@ function count(ctx: SimContext, inp: InputFrame, cov: Coverage, held: Float64Arr
       case 'cell': cov.cells++; break;
       case 'hazard': if (e.who === 'player' && e.phase === 'enter') cov.hazardEnter++; else if (e.who === 'player' && e.phase === 'exit') cov.hazardExit++; break;
       case 'contact': cov.contacts++; break; // a Pokémon met another and the response table answered (sim/contacts.ts; PC-P)
+      case 'objectChanged': if (!e.refused) cov.objectChanges++; break; // a shape object changed (sim/objects.ts; SH4)
     }
   }
   if (inp.aim && inp.aim.dy > 0.95) cov.pitchUp++;
@@ -330,6 +363,7 @@ function count(ctx: SimContext, inp: InputFrame, cov: Coverage, held: Float64Arr
   if (P.m.coat) cov.coats++;
   else for (let e = 0; e < ctx.enemies.hi; e++) if (ctx.enemies.alive[e] && ctx.enemies.coat[e]) { cov.coats++; break; }
   if (ctx.objective && ctx.objective.kind === 'hold' && ctx.objective.phase === 'active') cov.holdTicks++;
+  if (ctx.objects) { cov.carried = ctx.objects.stats.carried; cov.pushed = ctx.objects.stats.pushed; }
   const E = ctx.enemies;
   for (let e = 0; e < E.hi; e++) if (E.alive[e] && E.roles[e] & ROLE.raider) { cov.raiders = Math.max(cov.raiders, 1); break; }
 }
