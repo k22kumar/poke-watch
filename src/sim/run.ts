@@ -36,6 +36,7 @@ import { NavBridge } from './navseam';
 import { MeshWorld } from './meshworld';
 import { mapById } from '../rules/maps';
 import { authoredModel, needsShapes } from '../world/gen';
+import { initObjects, objectTick } from './objects';
 
 interface RunOptions {
   seed: number;
@@ -102,6 +103,7 @@ export function createRun(opts: RunOptions): SimContext {
     targets: null,
     balance: initBalance(opts.balance),
     contactStats: newContactStats(),
+    objects: null,
   };
   // I1c: the navigation bridge holds the physics bridge
   ctx.physics = new PhysicsBridge(rules);
@@ -140,6 +142,8 @@ function enterMap(ctx: SimContext, biome: BiomeDef) {
   P.safeX = sx; P.safeY = P.y; P.safeZ = sz; P.hzKind = 0; P.hzT = 0; P.hzAcc = 0; P.hzCue = 0; P.hzCueT = 0; P.hzSafe = 0; P.hzRecover = '';
   W.setNavGoal(sx, GROUND, sz);
   seedBodies(ctx);
+  // SH4: the map's shape objects as they start (none with the shape switch off)
+  ctx.objects = initObjects(ctx);
 }
 
 /** the mesh world of rules.world.map (src/rules/maps) */
@@ -197,6 +201,8 @@ export function step(ctx: SimContext, input: InputFrame = NO_INPUT) {
 
   ctx.time += dt;
   ctx.stageTime += dt;
+  // SH4: the shape objects' changes asked since the last tick, at this tick boundary, then the tile queue's turn
+  objectTick(ctx);
   for (const s of ctx.systems) {
     if (ctx.state === 'dead' && (s.name === 'player' || s.name === 'squad' || s.name === 'moves' || s.name === 'progression')) continue;
     s.update(ctx, dt);

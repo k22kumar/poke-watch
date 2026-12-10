@@ -55,6 +55,23 @@ export interface ShapeRules {
   };
 }
 
+/** The run-time change of shape objects (SHAPES 5.3, 5.4; task SH4): `rules.objects` */
+export interface ObjectRules {
+  /** the navigation queue's steps a tick: a step rebuilds one width group's polygons on one tile (SHAPES 5.4's
+   *  fallback "one group per tick"; SH4 measured why, docs/SHAPES.md 3.12) */
+  navSteps: number;
+  /** a Pokémon a changed object now overlaps goes the shortest way out (up onto its top, or sideways onto ground it fits
+   *  on): m it may go at most, the step between rings (m) and the headings on a ring */
+  pushReach: number;
+  pushStep: number;
+  pushHeadings: number;
+  /** a Pokémon standing on an object that moves or turns goes with it (true), or stays where it stood (false: it falls
+   *  where nothing is left under it). Its facing never turns with the object */
+  carry: boolean;
+}
+
+export const OBJECT_RULES: ObjectRules = { navSteps: 1, pushReach: 8, pushStep: 0.1, pushHeadings: 16, carry: true };
+
 export const SHAPE_RULES: ShapeRules = {
   budget: { partsPerObject: 8, pointsPerPart: 32, meshesPerMap: 4, trisPerMesh: 256 },
   fit: {

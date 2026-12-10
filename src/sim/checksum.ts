@@ -67,5 +67,22 @@ export function replayHash(ctx: SimContext): number {
   for (let i = 0; i < B.hi; i++) if (B.alive[i]) h.num(i).num(B.x[i]).num(B.y[i]).num(B.z[i]).num(B.vx[i]).num(B.vz[i]).num(B.team[i]);
   const C = W.cells;
   for (let k = 0; k < C.state.length; k++) if (C.state[k]) h.num(k).num(C.state[k]);
+  // SH4: the shape objects that changed (sorted by id: revision, existence, pose, state) and the navigation tile queue;
+  // nothing while no object has changed, so a map that never changes hashes as before
+  const O = ctx.objects;
+  if (O) {
+    for (let k = 0; k < O.list.length; k++) {
+      const o = O.list[k];
+      if (o.revision === 0) continue;
+      h.num(k).num(o.revision).num(o.exists ? 1 : 0).num(o.pose.at[0]).num(o.pose.at[1]).num(o.pose.yaw).num(o.state.length);
+      for (let i = 0; i < o.state.length; i++) h.num(o.state.charCodeAt(i));
+      // its shape source: a generator's seed and parameters (in key order), or its part count
+      const s = o.shape;
+      if (!s) h.num(-1);
+      else if ('gen' in s) { h.num(s.seed); for (const key of Object.keys(s.params).sort()) h.num(s.params[key]); }
+      else h.num(s.parts.length);
+    }
+    for (const t of O.queue) h.num(t);
+  }
   return h.h;
 }

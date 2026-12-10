@@ -60,6 +60,11 @@ export interface GenReport {
   counts: EmitCounts;
   /** every collider's world kind, by index (the sim's physics bridge reads it: sim/meshworld.ts) */
   worldKinds: ('terrain' | 'wall' | 'deck')[];
+  /** SH4 (docs/SHAPES.md 5.3, ROADMAP F203): each shape object's walkable triangles in navInput, as [first, count]
+   *  (an object's parts are written one after another, so its triangles are one run). Navigation leaves a changed
+   *  object's run out of its triangle soup and takes the object's new faces instead. Derived from navInput's order, which
+   *  the fingerprint hashes: never hashed itself */
+  objectNav: Record<string, [number, number]>;
 }
 
 /** the model, its report, and the skin list beside it (docs/tasks/G1b.md answer 3: presentation, never hashed) */
@@ -220,8 +225,11 @@ export function boxCornersOf(centre: readonly number[], half: readonly number[],
   return out;
 }
 
+/** a part's world kind (GenReport.worldKinds): a deck when it stands above its floor, else a wall */
+export function partKind(p: PartPiece): 'deck' | 'wall' { return partBounds(p.part)[0][1] > 0 ? 'deck' : 'wall'; }
+
 /** a triangle's unit normal's y (0 for a degenerate one) */
-function upOf(P: readonly number[], a: number, b: number, c: number): number {
+export function upOf(P: readonly number[], a: number, b: number, c: number): number {
   const ux = P[3 * b] - P[3 * a], uy = P[3 * b + 1] - P[3 * a + 1], uz = P[3 * b + 2] - P[3 * a + 2];
   const vx = P[3 * c] - P[3 * a], vy = P[3 * c + 1] - P[3 * a + 1], vz = P[3 * c + 2] - P[3 * a + 2];
   const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.sqrt(nx * nx + ny * ny + nz * nz);
@@ -256,8 +264,10 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen' | 'nav'>): 
   }
   // an axis-box part occupies the floor as a box does (turned boxes, hulls and meshes are kept off the navmesh by
   // navigation's inside rule instead: src/nav/build.ts)
+  // SH4: an interactive object's parts are never occupants: they may move, so the floor under them stays whole and
+  // navigation's inside rule keeps them off it, as for every other part form (src/nav/build.ts insideSolids)
   for (const p of pieces) {
-    if (p.k !== 'part' || !p.collide || p.part.form !== 'box' || p.pose.yaw !== 0 || p.part.yaw) continue;
+    if (p.k !== 'part' || p.category === 'interactive' || !p.collide || p.part.form !== 'box' || p.pose.yaw !== 0 || p.part.yaw) continue;
     const q = p.part, A = p.pose.at;
     occupants.push({ id: p.id, r: { x0: m(A[0] + q.min[0]), z0: m(A[1] + q.min[2]), x1: m(A[0] + q.max[0]), z1: m(A[1] + q.max[2]) }, y0: m(p.floor + q.min[1]), y1: m(p.floor + q.max[1]) });
   }
@@ -265,6 +275,8 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen' | 'nav'>): 
   const cosWalk = dcos((E.slope.walk * Math.PI) / 180);
   /** each object's collider run, and the part geometry the backstops and the skins read */
   const runs = new Map<string, [number, number]>(), geometry = new Map<string, PartGeometry>();
+  /** each object's walkable triangles in navInput (GenReport.objectNav) */
+  const objectNav: Record<string, [number, number]> = {};
 
   for (const p of pieces) {
     R.owner = p.k === 'box' || p.k === 'ramp' || p.k === 'part' ? p.id : null;
@@ -274,7 +286,10 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen' | 'nav'>): 
       geometry.set(p.id, G);
       let run = runs.get(p.object);
       if (!run) runs.set(p.object, (run = [colliders.length, 0]));
-      if (p.collide) { colliders.push(G.collider); kinds.push(partBounds(p.part)[0][1] > 0 ? 'deck' : 'wall'); run[1]++; }
+      if (p.collide) { colliders.push(G.collider); kinds.push(partKind(p)); run[1]++; }
+      let nr = objectNav[p.object];
+      if (!nr) objectNav[p.object] = nr = [navIdx.length / 3, 0];
+      const navBefore = navIdx.length;
       const axis = G.collider.shape === 'box' && G.collider.yaw === 0;
       for (let t = 0; t < G.tris.length; t += 3) {
         const a = G.tris[t], bq = G.tris[t + 1], c = G.tris[t + 2], up = upOf(G.pos, a, bq, c);
@@ -286,11 +301,13 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen' | 'nav'>): 
       }
       if (axis && G.collider.shape === 'box') {
         const C = G.collider, x0 = C.centre[0] - C.half[0], x1 = C.centre[0] + C.half[0], z0 = C.centre[2] - C.half[2], z1 = C.centre[2] + C.half[2], y1 = C.centre[1] + C.half[1];
-        for (const q of topOf(p.id, { x0, z0, x1, z1 }, y1)) {
+        // SH4: an interactive object's top is whole (what stands on it may move; the inside rule marks what does not)
+        for (const q of p.category === 'interactive' ? [{ x0, z0, x1, z1 }] : topOf(p.id, { x0, z0, x1, z1 }, y1)) {
           if (p.walk && p.collide) navQuad([[q.x0, y1, q.z0], [q.x0, y1, q.z1], [q.x1, y1, q.z1], [q.x1, y1, q.z0]]);
           R.flat(p.top, undefined, q.x0, q.z0, q.x1, q.z1, y1, 1);
         }
       }
+      nr[1] += (navIdx.length - navBefore) / 3;
       continue;
     }
     if (p.k === 'box') {
@@ -449,7 +466,18 @@ export function emit(b: Built, E: Envelope, rules: Pick<Rules, 'gen' | 'nav'>): 
   over('plan x (m)', counts.planX, Bg.plan); over('plan z (m)', counts.planZ, Bg.plan); over('vertical span (m)', counts.span, Bg.span);
   over('bytes', counts.bytes, Bg.bytes);
   if (fail.length) throw new GenError(fail);
-  return { model, report: { map: map.id, counts, worldKinds: kinds }, skins };
+  return { model, report: { map: map.id, counts, worldKinds: kinds, objectNav }, skins };
+}
+
+/** a shape object's part as a skin (SH2): its bounds, and its solid (world metres) the part builder draws; `faces` its
+ *  chunk triangles (none for a part placed at run time, SH4) */
+export function partSkin(p: PartPiece, G: PartGeometry, faces: [number, number, number][]): Skin {
+  const lo: V3 = [Infinity, Infinity, Infinity], hi: V3 = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < G.pos.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], G.pos[i + k]); hi[k] = Math.max(hi[k], G.pos[i + k]); }
+  return {
+    id: p.id, kind: 'part', space: p.space, piece: p.object, part: p.index, min: lo, max: hi, base: lo[1], under: partBounds(p.part)[0][1] > 0,
+    top: p.top, side: p.side, faces, solid: { pos: G.pos.slice(), tris: G.tris.slice() },
+  };
 }
 
 /** The skin list (src/world/presentation.ts): one record per box and ramp piece, its space, archetype and turn read
@@ -461,12 +489,7 @@ function skinsOf(b: Built, m: (c: number) => number, R: RenderSink, geometry: Ma
   for (const p of b.pieces) {
     if (p.k === 'part') {
       // a shape object's part (SH2): its bounds, and its solid (world metres) the part builder draws
-      const G = geometry.get(p.id)!, lo: V3 = [Infinity, Infinity, Infinity], hi: V3 = [-Infinity, -Infinity, -Infinity];
-      for (let i = 0; i < G.pos.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], G.pos[i + k]); hi[k] = Math.max(hi[k], G.pos[i + k]); }
-      out.push({
-        id: p.id, kind: 'part', space: p.space, piece: p.object, part: p.index, min: lo, max: hi, base: lo[1], under: partBounds(p.part)[0][1] > 0,
-        top: p.top, side: p.side, faces: R.facesOf(p.id), solid: { pos: G.pos.slice(), tris: G.tris.slice() },
-      });
+      out.push(partSkin(p, geometry.get(p.id)!, R.facesOf(p.id)));
       continue;
     }
     if (p.k !== 'box' && p.k !== 'ramp') continue;

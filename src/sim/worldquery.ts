@@ -29,6 +29,8 @@ export interface MeshSource {
   readonly model: WorldModel;
   /** every collider's SK kind, by index (the generator report's world kinds) */
   readonly kinds: Uint8Array;
+  /** SH4: each shape object's walkable triangles in navInput (the generator report's objectNav); absent: none */
+  readonly objectNav?: Readonly<Record<string, [number, number]>>;
 }
 
 export interface WorldQuery {

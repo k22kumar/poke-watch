@@ -66,6 +66,33 @@ function exactOf(c: Collider): ExactMesh | null {
 /** a shape object's solid part (SHAPES 3.3, F202): a turned box, a hull or a closed mesh; never terrain or a ramp */
 const isSolidPart = (c: Collider) => c.shape === 'hull' || (c.shape === 'trimesh' && !!c.closed) || (c.shape === 'box' && c.yaw !== 0);
 
+/** A model collider's Rapier description, and its f64 bounds when it is an axis box (null otherwise). Shared by the build
+ *  and SH4's run-time replacement (PhysicsWorld.replaceColliders), so a part changed at run time is the collider the
+ *  build would have made for it. */
+function modelDesc(R: Rapier, c: Collider): { desc: InstanceType<Rapier['ColliderDesc']>; bounds: [number[], number[]] | null } {
+  if (c.shape === 'box') {
+    if (c.yaw !== 0) {
+      // a turned box (SHAPES 3.3) stays Rapier's cuboid, its rotation from detmath. The model's yaw turns +x toward +z
+      // (a corner is centre + (lx cos − lz sin, lx sin + lz cos)), which is a right-handed turn about +y by −yaw: the
+      // quaternion (0, sin(−yaw/2), 0, cos(yaw/2)). (The SH0 spike used +yaw/2 and so turned Rapier's box the other
+      // way from the model's: tests/shapeground.test.ts, "physics: a turned box is Rapier's cuboid turned as the model turns it", pins the agreement)
+      const hy = c.yaw / 2;
+      return { desc: R.ColliderDesc.cuboid(c.half[0], c.half[1], c.half[2]).setTranslation(c.centre[0], c.centre[1], c.centre[2]).setRotation({ x: 0, y: -dsin(hy), z: 0, w: dcos(hy) }), bounds: null };
+    }
+    const mn = [c.centre[0] - c.half[0], c.centre[1] - c.half[1], c.centre[2] - c.half[2]], mx = [c.centre[0] + c.half[0], c.centre[1] + c.half[1], c.centre[2] + c.half[2]];
+    return { desc: R.ColliderDesc.cuboid((mx[0] - mn[0]) / 2, (mx[1] - mn[1]) / 2, (mx[2] - mn[2]) / 2).setTranslation((mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2), bounds: [mn, mx] };
+  }
+  if (c.shape === 'hull') {
+    // a convex part (SHAPES 3.2): Rapier builds the hull from the vertices
+    const d = R.ColliderDesc.convexHull(c.positions);
+    if (!d) throw new Error('physics: a degenerate hull collider');
+    return { desc: d, bounds: null };
+  }
+  // a generated map's trimesh is built with FIX_INTERNAL_EDGES (WORLDGEN3D Q3, Q3b: no snag or upward kick where two
+  // triangles of one mesh meet)
+  return { desc: R.ColliderDesc.trimesh(c.positions, c.indices, R.TriMeshFlags.FIX_INTERNAL_EDGES), bounds: null };
+}
+
 /** the highest vertex of a mesh (its top for the roll, F202) */
 function meshTop(M: ExactMesh): number {
   let t = -Infinity;
@@ -154,9 +181,17 @@ export class PhysicsWorld {
   /** the Rapier world (src/physics only) */
   private W: RWorld | null;
   private readonly R: Rapier;
-  private readonly meta: Meta;
+  private meta: Meta;
   private readonly byHandle: Map<number, number>;
-  readonly colliders: number;
+  /** how many collider ids are in use (the model's, the liquids, the edge, the extras, then ids SH4's changes added) */
+  colliders: number;
+  /** SH4: each id's Rapier handle (-1: retired, no collider) */
+  private handleOf: number[] = [];
+  /** SH4: each id's model collider (null for a liquid, the edge or an extra), the source of the part index and the
+   *  controller's tables after a change */
+  private live: (Collider | null)[] = [];
+  /** SH4: geometry changes applied (replaceColliders calls) */
+  changes = 0;
   /** the source map (WorldModel meta.source) */
   readonly source: string;
   /** counters for the perf report (queries asked, Rapier casts made, and with a profiling clock the ms spent in them) */
@@ -197,40 +232,19 @@ export class PhysicsWorld {
     const R = rapier();
     const W = new R.World({ x: 0, y: 0, z: 0 });
     const kinds: number[] = [], sensors: number[] = [], lo: number[] = [], hi: number[] = [], level: number[] = [], liquid: number[] = [];
-    const byHandle = new Map<number, number>();
+    const byHandle = new Map<number, number>(), handleOf: number[] = [];
     const add = (desc: InstanceType<Rapier['ColliderDesc']>, kind: number, modes: number, sensor: boolean, b: [number[], number[]] | null, lev = -Infinity, liq = 0) => {
       desc.setCollisionGroups(((kind & 0xffff) << 16) | (modes & 0xffff)).setSensor(sensor);
       const c = W.createCollider(desc);
-      byHandle.set(c.handle, kinds.length);
+      byHandle.set(c.handle, kinds.length); handleOf.push(c.handle);
       kinds.push(kind); sensors.push(sensor ? 1 : 0);
       if (b) lo.push(...b[0]), hi.push(...b[1]); else lo.push(NaN, NaN, NaN), hi.push(NaN, NaN, NaN);
       level.push(lev); liquid.push(liq);
     };
     const box = (mn: number[], mx: number[]) => R.ColliderDesc.cuboid((mx[0] - mn[0]) / 2, (mx[1] - mn[1]) / 2, (mx[2] - mn[2]) / 2).setTranslation((mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2);
     model.colliders.forEach((c, i) => {
-      const kind = extra.kinds ? extra.kinds[i] : SK.terrain, modes = modesOf(c.blocksShots, c.blocksSight, c.foliage) | MOVES;
-      if (c.shape === 'box') {
-        if (c.yaw !== 0) {
-          // a turned box (SHAPES 3.3) stays Rapier's cuboid, its rotation from detmath. The model's yaw turns +x toward +z
-          // (a corner is centre + (lx cos − lz sin, lx sin + lz cos)), which is a right-handed turn about +y by −yaw: the
-          // quaternion (0, sin(−yaw/2), 0, cos(yaw/2)). (The SH0 spike used +yaw/2 and so turned Rapier's box the other
-          // way from the model's: tests/shapeground.test.ts, "physics: a turned box is Rapier's cuboid turned as the model turns it", pins the agreement)
-          const hy = c.yaw / 2;
-          add(R.ColliderDesc.cuboid(c.half[0], c.half[1], c.half[2]).setTranslation(c.centre[0], c.centre[1], c.centre[2]).setRotation({ x: 0, y: -dsin(hy), z: 0, w: dcos(hy) }), kind, modes, false, null);
-          return;
-        }
-        const mn = [c.centre[0] - c.half[0], c.centre[1] - c.half[1], c.centre[2] - c.half[2]], mx = [c.centre[0] + c.half[0], c.centre[1] + c.half[1], c.centre[2] + c.half[2]];
-        add(box(mn, mx), kind, modes, false, [mn, mx]);
-      } else if (c.shape === 'hull') {
-        // a convex part (SHAPES 3.2): Rapier builds the hull from the vertices
-        const d = R.ColliderDesc.convexHull(c.positions);
-        if (!d) throw new Error('physics: a degenerate hull collider');
-        add(d, kind, modes, false, null);
-      } else {
-        // a generated map's trimesh is built with FIX_INTERNAL_EDGES (WORLDGEN3D Q3, Q3b: no snag or upward kick where
-        // two triangles of one mesh meet)
-        add(R.ColliderDesc.trimesh(c.positions, c.indices, R.TriMeshFlags.FIX_INTERNAL_EDGES), kind, modes, false, null);
-      }
+      const kind = extra.kinds ? extra.kinds[i] : SK.terrain, d = modelDesc(R, c);
+      add(d.desc, kind, modesOf(c.blocksShots, c.blocksSight, c.foliage) | MOVES, false, d.bounds);
     });
     // liquids: query-only boxes to their surface
     for (const v of model.volumes) {
@@ -259,26 +273,81 @@ export class PhysicsWorld {
       lens: Uint8Array.from(kinds, (_, i) => (i < model.colliders.length && LENS_PASS.has(model.colliders[i].role) ? 1 : 0)),
     };
     const out = new PhysicsWorld(R, W, meta, byHandle, model.meta.source);
-    {
-      out.exact = model.colliders.map(exactOf);
-      out.tops = model.colliders.map((c, i) => (isSolidPart(c) ? meshTop(out.exact[i]!) : NaN));
-      // the parts over each axis box's plan (boxPlanHas)
-      const parts: [number, number, number, number, number][] = [];
-      model.colliders.forEach((c, i) => {
-        if (c.object === undefined) return;
-        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-        const P = c.shape === 'box' ? (c.yaw ? turnedCorners(c) : Float64Array.from([c.centre[0] - c.half[0], 0, c.centre[2] - c.half[2], c.centre[0] + c.half[0], 0, c.centre[2] + c.half[2]])) : c.positions;
-        for (let v = 0; v < P.length; v += 3) { x0 = Math.min(x0, P[v]); x1 = Math.max(x1, P[v]); z0 = Math.min(z0, P[v + 2]); z1 = Math.max(z1, P[v + 2]); }
-        parts.push([i, x0, z0, x1, z1]);
-      });
-      if (parts.length) model.colliders.forEach((c, i) => {
-        if (c.shape !== 'box' || c.yaw !== 0) return;
-        const o = i * 3, list: number[] = [];
-        for (const [j, x0, z0, x1, z1] of parts) if (j !== i && x1 > meta.lo[o] && x0 < meta.hi[o] && z1 > meta.lo[o + 2] && z0 < meta.hi[o + 2]) list.push(x0, z0, x1, z1);
-        if (list.length) out.partsOver.set(i, Float64Array.from(list));
-      });
-    }
+    out.handleOf = handleOf;
+    out.live = kinds.map((_, i) => (i < model.colliders.length ? model.colliders[i] : null));
+    out.exact = out.live.map((c) => (c ? exactOf(c) : null));
+    out.tops = out.live.map((c, i) => (c && isSolidPart(c) ? meshTop(out.exact[i]!) : NaN));
+    out.indexParts();
     return out;
+  }
+
+  /** the parts over each axis box's plan (boxPlanHas), from the live colliders (the build, and after each SH4 change) */
+  private indexParts(): void {
+    const M = this.meta, parts: [number, number, number, number, number][] = [];
+    this.partsOver = new Map();
+    this.live.forEach((c, i) => {
+      if (!c || c.object === undefined) return;
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      const P = c.shape === 'box' ? (c.yaw ? turnedCorners(c) : Float64Array.from([c.centre[0] - c.half[0], 0, c.centre[2] - c.half[2], c.centre[0] + c.half[0], 0, c.centre[2] + c.half[2]])) : c.positions;
+      for (let v = 0; v < P.length; v += 3) { x0 = Math.min(x0, P[v]); x1 = Math.max(x1, P[v]); z0 = Math.min(z0, P[v + 2]); z1 = Math.max(z1, P[v + 2]); }
+      parts.push([i, x0, z0, x1, z1]);
+    });
+    if (parts.length) this.live.forEach((c, i) => {
+      if (!c || c.shape !== 'box' || c.yaw !== 0) return;
+      const o = i * 3, list: number[] = [];
+      for (const [j, x0, z0, x1, z1] of parts) if (j !== i && x1 > M.lo[o] && x0 < M.hi[o] && z1 > M.lo[o + 2] && z0 < M.hi[o + 2]) list.push(x0, z0, x1, z1);
+      if (list.length) this.partsOver.set(i, Float64Array.from(list));
+    });
+  }
+
+  /**
+   * SH4 (docs/SHAPES.md 5.3 step 2): replace a shape object's colliders on the change's tick. `ids` are its colliders now
+   * (in part order), `next` its new ones with their world kinds (SK bits). The old Rapier colliders are removed and the new
+   * ones made as the build makes them (modelDesc), the old ids reused in order and further ones appended past every id in
+   * use; an old id left over is retired (no collider: no query meets it again). The controller's tables (the 64-bit
+   * meshes, the part tops, the part index over axis boxes) follow, and the scene queries are refreshed, so every ray,
+   * sweep, support and move on this tick meets the new shape. Returns the object's new ids. Deterministic: Rapier hands
+   * out the freed handles in the same order on every engine, and every per-id record is plain data.
+   */
+  replaceColliders(ids: readonly number[], next: readonly Collider[], kinds: readonly number[]): number[] {
+    const W = this.world(), R = this.R;
+    for (const id of ids) {
+      const h = this.handleOf[id];
+      if (h === undefined || h < 0) continue;
+      const c = W.getCollider(h);
+      if (c) W.removeCollider(c, false);
+      this.byHandle.delete(h);
+      this.handleOf[id] = -1; this.live[id] = null; this.exact[id] = null; this.tops[id] = NaN;
+      this.setMeta(id, 0, null);
+    }
+    const out: number[] = [];
+    next.forEach((c, k) => {
+      const id = k < ids.length ? ids[k] : this.colliders++;
+      const d = modelDesc(R, c), modes = modesOf(c.blocksShots, c.blocksSight, c.foliage) | MOVES;
+      d.desc.setCollisionGroups(((kinds[k] & 0xffff) << 16) | (modes & 0xffff)).setSensor(false);
+      const rc = W.createCollider(d.desc);
+      this.byHandle.set(rc.handle, id); this.handleOf[id] = rc.handle; this.live[id] = c;
+      this.setMeta(id, kinds[k], d.bounds, LENS_PASS.has(c.role) ? 1 : 0);
+      this.exact[id] = exactOf(c);
+      this.tops[id] = isSolidPart(c) ? meshTop(this.exact[id]!) : NaN;
+      out.push(id);
+    });
+    this.indexParts();
+    W.step(); // the broad phase the queries walk, as at the build (S1 §2 "first step"): Rapier 0.21 refreshes it in step()
+    this.changes++;
+    return out;
+  }
+
+  /** SH4: write id's per-collider record (a model collider: never a sensor, no liquid), growing the arrays to hold it */
+  private setMeta(id: number, kind: number, b: [number[], number[]] | null, lens = 0): void {
+    let M = this.meta;
+    if (id >= M.kind.length) {
+      const n = Math.max(id + 1, M.kind.length * 2);
+      const grow = <T extends Uint8Array | Float64Array>(a: T, k: number, fill: number): T => { const g = new (a.constructor as new (n: number) => T)(n * k); g.fill(fill); g.set(a); return g; };
+      M = this.meta = { kind: grow(M.kind, 1, 0), sensor: grow(M.sensor, 1, 0), lo: grow(M.lo, 3, NaN), hi: grow(M.hi, 3, NaN), level: grow(M.level, 1, -Infinity), liquid: grow(M.liquid, 1, 0), lens: grow(M.lens, 1, 0) };
+    }
+    M.kind[id] = kind; M.sensor[id] = 0; M.level[id] = -Infinity; M.liquid[id] = 0; M.lens[id] = lens;
+    for (let a = 0; a < 3; a++) { M.lo[3 * id + a] = b ? b[0][a] : NaN; M.hi[3 * id + a] = b ? b[1][a] : NaN; }
   }
 
   private world(): RWorld {
@@ -498,6 +567,10 @@ export class PhysicsWorld {
   bodyOverlap(x: number, y0: number, y1: number, z: number, r: number): number {
     return this.overlapCylinder(x, y0, y1, z, r, MOVE_KINDS & ~SK.liquid, 0, STOPS.bodies);
   }
+  /** SH4: bodyOverlap, with the colliders' ids into `out` (sorted, as many as fit) */
+  bodyOverlapIds(x: number, y0: number, y1: number, z: number, r: number, out: Int32Array): number {
+    return this.overlapCylinder(x, y0, y1, z, r, MOVE_KINDS & ~SK.liquid, 0, STOPS.bodies, out);
+  }
 
   /** I1b: supportBelow for the character controller: what stops a body (liquids at their surface, the stair wedges),
    *  unclocked (moveCharacter's clock already covers it) */
@@ -577,7 +650,9 @@ export class PhysicsWorld {
     const M = from.meta;
     const meta: Meta = { kind: M.kind.slice(), sensor: M.sensor.slice(), lo: M.lo.slice(), hi: M.hi.slice(), level: M.level.slice(), liquid: M.liquid.slice(), lens: M.lens.slice() };
     const out = new PhysicsWorld(R, W, meta, new Map(from.byHandle), from.source);
-    out.exact = from.exact; out.tops = from.tops; out.partsOver = from.partsOver;
+    // (copies: SH4's changes rewrite them in place)
+    out.colliders = from.colliders; out.handleOf = from.handleOf.slice(); out.live = from.live.slice();
+    out.exact = from.exact.slice(); out.tops = from.tops.slice(); out.partsOver = new Map(from.partsOver);
     // the capsule colliders are in the snapshot: the restored controller reuses them by handle
     out.kitHandles = from.kit ? from.kit.handles() : from.kitHandles;
     return out;

@@ -1,6 +1,6 @@
 import { LEDGE_DEFAULT, TRAVERSAL_TEMPLATES } from './traversal';
 import { COLLISION_DEFAULT } from './collision';
-import { SHAPE_RULES } from './worldshapes';
+import { OBJECT_RULES, SHAPE_RULES } from './worldshapes';
 // Every tunable number lives here. Systems read ctx.rules, never literals.
 // Values tagged [C] are confirmed from PokéBonk's shipped bundle (see docs/archive/ANALYSIS.md),
 // [I] inferred, [B] Poke-Watch's own choice where the original is unknown.
@@ -678,6 +678,10 @@ export const defaultRules = {
   /** the shape system's tunables (docs/SHAPES.md 3.2, 3.4, 4.2, 4.3; src/rules/worldshapes.ts): the form budgets, the fit
    *  measure, the small-part rule. The library in src/world/shapes reads them from here (task SH2) */
   shapes: SHAPE_RULES,
+  /** shape objects that change at run time (docs/SHAPES.md 5.3, 5.4; task SH4; src/rules/worldshapes.ts): the
+   *  navigation tile queue's pace, the push out of a changed object, the carry on a moving one. Inert with the shape
+   *  switch off (rules.world.shapes) */
+  objects: OBJECT_RULES,
   mode: {
     id: 'default', // the mode's id (src/mods); the survivor difficulty multiplier went with the survivor modes (Q48)
   },
