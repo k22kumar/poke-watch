@@ -123,7 +123,7 @@ gates), so only the differences inside a file are read. No margin claim is made:
 | walk: all, before the fix | — | 8.5 | 3.26 | 3.47 |
 
 The frame's GPU p95 stays under 4.0 ms in every run of the default (worst 2.98 ms, orbit; 2.66 ms in the cascades'
-walk file). Its GPU maximum, over every kept file, reached 4.45 ms (`csm-walk.jsonl` `box`, round 4, load 5 to 9);
+walk file). Its GPU maximum, over every kept file, reached 4.45 ms (`csm-walk.jsonl` `box`, round 4, load 4.4);
 before the fix it was 3.47 ms in these files. Single frames under load; the tail needs the owner's quiet run (F305). The vegetation's mark (+0.6 ms)
 is met on the orbit at the median and missed on the walk (+0.75). What is left of the shadows' share (all against
 `shadow=0`: +0.60, which includes the world's own shadow) is mostly the shadow lookup and the caster pass that the

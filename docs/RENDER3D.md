@@ -1461,7 +1461,7 @@ equal (the sheet's mark 1).
 | the vegetation against none, GPU p50, orbit | +1.35 ms (`vegmatrices=uniform`; main +1.46) | +0.52 ms |
 | the same, walk | +1.65 ms (`vegmatrices=uniform`) | +0.75 ms (F305) |
 | the frame's GPU p95, worst run | 3.31 ms (`vegmatrices=uniform`) | 2.98 ms (orbit) |
-| the frame's GPU maximum, worst run | 3.47 ms (`vegmatrices=uniform`) | 4.45 ms (a walk round of the cascades' file, load 5 to 9) |
+| the frame's GPU maximum, worst run | 3.47 ms (`vegmatrices=uniform`) | 4.45 ms (a walk round of the cascades' file, load 4.4) |
 | the 3D range, GPU p50 | — | +0.03 ms against main (the same) |
 
 **The instruments**, kept: the class switches `nocast`, `norecv` (`low`, `tall`, `gt`, `world`, `cards`); the shadow
