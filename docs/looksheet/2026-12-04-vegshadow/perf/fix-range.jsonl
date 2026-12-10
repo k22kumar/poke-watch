@@ -1,0 +1,12 @@
+{"round":1,"cfg":"main","run":"orbit","p50":1.35,"p95":2.55,"mean":1.43,"frameP95":2.6,"frames":4026,"load":[5.8,5.55],"calls":74,"tris":44155}
+{"round":1,"cfg":"vs","run":"orbit","p50":1.28,"p95":2.17,"p99":2.84,"max":2.84,"mean":1.34,"frameP95":2.6,"frameMax":4.3,"frames":4058,"load":[5.55,5.77],"calls":74,"tris":44153,"shadow":{"rendersMax":1,"rendersMean":1,"calls":30,"triangles":4876}}
+{"round":2,"cfg":"main","run":"orbit","p50":1.34,"p95":2.38,"mean":1.43,"frameP95":2.6,"frames":4068,"load":[5.77,6.27],"calls":74,"tris":44145}
+{"round":2,"cfg":"vs","run":"orbit","p50":1.46,"p95":2.14,"p99":2.72,"max":2.72,"mean":1.45,"frameP95":2.6,"frameMax":4.8,"frames":3999,"load":[6.27,5.84],"calls":74,"tris":44151,"shadow":{"rendersMax":1,"rendersMean":1,"calls":30,"triangles":4876}}
+{"round":3,"cfg":"main","run":"orbit","p50":1.28,"p95":2.18,"mean":1.36,"frameP95":2.6,"frames":4020,"load":[5.84,5.36],"calls":74,"tris":44151}
+{"round":3,"cfg":"vs","run":"orbit","p50":1.28,"p95":2.05,"p99":2.42,"max":2.42,"mean":1.37,"frameP95":2.6,"frameMax":4.3,"frames":4078,"load":[5.36,5.87],"calls":74,"tris":44145,"shadow":{"rendersMax":1,"rendersMean":1,"calls":30,"triangles":4876}}
+{"round":4,"cfg":"main","run":"orbit","p50":1.24,"p95":2.21,"mean":1.38,"frameP95":2.6,"frames":4063,"load":[5.87,5.73],"calls":74,"tris":44157}
+{"round":4,"cfg":"vs","run":"orbit","p50":1.32,"p95":2.13,"p99":2.84,"max":2.84,"mean":1.4,"frameP95":2.6,"frameMax":4.4,"frames":4080,"load":[5.73,5.58],"calls":74,"tris":44145,"shadow":{"rendersMax":1,"rendersMean":1,"calls":30,"triangles":4876}}
+{"round":5,"cfg":"main","run":"orbit","p50":1.29,"p95":2,"mean":1.32,"frameP95":2.6,"frames":4114,"load":[5.58,5.73],"calls":74,"tris":44157}
+{"round":5,"cfg":"vs","run":"orbit","p50":1.32,"p95":2.24,"p99":2.95,"max":2.95,"mean":1.41,"frameP95":2.6,"frameMax":4.3,"frames":4053,"load":[5.73,5.73],"calls":74,"tris":44145,"shadow":{"rendersMax":1,"rendersMean":1,"calls":30,"triangles":4876}}
+{"round":6,"cfg":"main","run":"orbit","p50":1.25,"p95":2.28,"mean":1.32,"frameP95":2.7,"frames":3756,"load":[5.73,7.58],"calls":74,"tris":44149}
+{"round":6,"cfg":"vs","run":"orbit","p50":1.24,"p95":1.92,"p99":2.07,"max":2.32,"mean":1.3,"frameP95":3,"frameMax":7,"frames":3305,"load":[7.58,12.59],"calls":71,"tris":44137,"shadow":{"rendersMax":1,"rendersMean":1,"calls":29,"triangles":4874}}

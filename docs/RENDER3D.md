@@ -1457,6 +1457,13 @@ the picked preset or of the default ("Pokémon in the world's light" above).
 The environment base (EA2b): `envart=0|1` (on by default on `?mesh=artbench`), `envao`, `envaodirect`, `envreach`, `envlit`,
 `envvar`, `envhue`, `envblend`, `envedge`, `envfog`, `envhour` ("Environment art (EA2b)" above). Round 2 (EA2b-R): `envround=1|2`, `envlight=today|concept`, `envfield`, `envpath`, `envwidth`, `envpathedge`, `envgrass`, `envcontact`, `envwallmoss`, `envdamp`, `envbank`, `envsunh`, `envsunturn`, `envsunk`, `envamb`, `envsun=rrggbb`, `envshade=rrggbb`, `envcard=neutral|world` ("Environment art (EA2b-R)" above). EA2c: `envplants=0` (no vegetation), `envcardk=<0..1>` (the cards' colour influence), `envcardsun=<gain>` ("Environment art (EA2c)" above). EA2e: `envwater=0` (today's water), and multiples of one term: `envwfoam`, `envwring`, `envwbed`, `envwstreak` (streaks and white water), `envwglint`, `envwsplash` (the puffs' size), `envwmist` (the mist's count) ("Environment art (EA2e)" above).
 Pokémon in the air (task JL): on by default; `airfeet=0` draws today's anchoring, `airfeet=1` forces the rule on ("Pokémon in the air (task JL)" above).
+The sun's shadows (task VS; `src/rules/shadows.ts`; "Shadows (VS)" below): `nocast=<class,…>` and `norecv=<class,…>` (the
+classes `low`, `tall`, `gt`, `world`, `cards` stop casting into, or reading, the sun's shadow map), `vegmatrices=uniform`
+(the vegetation's batches keep their matrices in a uniform buffer: the draw before VS), `vegcell=<class>:<m>,…` (a
+class's batch cell), `vegcull=0` (no batch culled to a view's frustum), `vegorder=<n>` (the batches' draw order),
+`shadowtype=pcf|basic`, `shadowsize=<texels>`, and the cascades, off by default: `shadowmode=box|csm`, `cascades=<1..4>`,
+`shadowfar=<m>`, `csmsplit=practical|uniform|logarithmic`, `csmfade=0|1`. `passes=1` reports per-pass GPU times on the
+WebGPU backend.
 `window.pokewatchThree` has `report()` (its `mesh` field: the map's source, the builders' triangles, the layers), `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.
 
 ## Measuring
@@ -1497,6 +1504,15 @@ Pokémon in the air (task JL): on by default; `airfeet=0` draws today's anchorin
   shared by every Playwright Chrome on the machine: never run `--cold` while another session runs a browser tool or
   gate (it would make that run cold and throw away what it compiles).
   `node tools/smooth.mjs` is the SM spike's steady-play timing (docs/spikes/SM-smoothness.md).
+- `node tools/s2perf.mjs … 'walk=bench'` (task VS): the representative gameplay run, a scripted walk on the art bench
+  through the trees, the meadow and the great tree's side, with the live crowd; the line carries the load average.
+  `node tools/vsperf.mjs <rounds> orbit|walk <name>=<build>/index.html[?query] … [--map id]`: interleaved rounds of it,
+  uncapped, 1080p, WebGL 2, one JSON line a run (the GPU percentiles, the frame interval, the shadow pass). Read them
+  with `python3 docs/looksheet/2026-12-03-great-tree/perf/perfstats.py <file> --drop 1`. Read the frame interval beside
+  the GPU time: on this machine's tile-based GPU the timer queries miss CPU-bound work ("Shadows (VS)").
+- `npx tsx tools/vssheet.ts <out> <name>=<build>/index.html[?query] … [--ui-off]` (task VS): the shadow sheet's fixed
+  poses and camera motions on the art bench, each setup against the first (`changed`, `unstable`). `--ui-off` captures
+  the 3D canvas alone: the page's panels run on the wall clock and differ between runs of one build.
 - Build privately for any of them: `node scripts/build.mjs --out <dir>`.
 
 ## Look values
