@@ -8,10 +8,10 @@ import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
 import { defaultRules, type Rules } from '../src/rules/defaults';
-import { BIOMES } from '../src/rules/stages';
 import { validateTraversal, traversalOf } from '../src/rules/profiles';
 import { SPECIES } from '../src/rules/species';
-import { World } from '../src/sim/world';
+import { stepWorld } from './fixtures/boxworld';
+import type { WorldQuery } from '../src/sim/worldquery';
 import { createRun, step } from '../src/sim/run';
 import { stateHash } from '../src/sim/checksum';
 import { NO_INPUT, type InputFrame, type SimContext } from '../src/sim/types';
@@ -25,21 +25,15 @@ import {
 const R = defaultRules.player, DT = 1 / 60;
 const BUF = Math.round(R.jumpBuffer / DT), COY = Math.round(R.coyote / DT); // 7 and 6 ticks
 
-/** a private flat plain at height 0; `ledge` raises every tile west of x = 0 to that height */
-function flatWorld(ledge = 0) {
-  const W = new World(defaultRules, BIOMES.meadow, 5);
-  const n = W.w * W.h, M = W.map;
-  const map = { ...M, terrain: new Uint8Array(n), elev: new Float32Array(n), stairs: new Uint8Array(n), wall: new Uint8Array(n), platform: new Float32Array(n), over: undefined, wlevel: undefined };
-  Object.assign(W, { map, over: undefined, voids: new Uint8Array(n) });
-  if (ledge) for (let k = 0; k < n; k++) if ((k % W.w) - W.half < 0) map.elev[k] = ledge;
-  return W;
-}
+/** a flat plain at height 0; `ledge` raises the ground west of x = 0 to that height (X1b-3: a box world on the character
+ *  controller, tests/fixtures/boxworld.ts, in place of a private tile World on the tile resolver) */
+const flatWorld = (ledge = 0) => stepWorld(0, ledge);
 const body = (y = 0, grounded = true, x = 0): LocoBody => ({ x, y, z: 0, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, grounded, ctl: { buffer: 0, coyote: 0, airSpent: false } });
 const tick = (o: Partial<LocoTick> = {}): LocoTick => ({ speed: 7.2, stance: 1, footSpeed: 1, grip: 1, canJump: true, lift: false, airPress: 'none', stepUp: R.stepHeight, foot: 0.4, tall: undefined, wide: false, height: o.tall ?? defaultRules.size.classes.reduce((a, c) => (Math.abs(c.body - (o.foot ?? 0.4)) < Math.abs(a.body - (o.foot ?? 0.4)) ? c : a)).height, ...o });
 const edge = (pressed: boolean, o: Partial<LocoIntent> = {}): LocoIntent => ({ mx: 0, mz: 0, jump: pressed, jumpPressed: pressed, ...o });
 
 /** one tick the way the player controller picks it (`scripted`: a Dash owns the planar velocity) */
-function stepAny(W: World, b: LocoBody, it: LocoIntent, t: LocoTick, out: LocoResult, scripted = false) {
+function stepAny(W: WorldQuery, b: LocoBody, it: LocoIntent, t: LocoTick, out: LocoResult, scripted = false) {
   const integ = selectIntegrator(scripted, b.grounded);
   if (integ === LOCO.scripted) stepScripted(W, b, it, 1, 0, R.dashSpeed, t, R, DT, out);
   else if (integ === LOCO.supported) stepSupported(W, b, it, t, R, DT, out);

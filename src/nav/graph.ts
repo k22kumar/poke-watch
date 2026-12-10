@@ -478,7 +478,7 @@ export class NavGraph {
     L[2 * m] = endX; L[2 * m + 1] = endZ; Rr[2 * m] = endX; Rr[2 * m + 1] = endZ;
     return m;
   }
-  /** m: the funnel's portal margin (rules.nav.funnelMargin on generated maps, 0 on adapter maps: NavWorld.build) */
+  /** m: the funnel's portal margin (rules.nav.funnelMargin: NavWorld.build) */
   funnelMargin = 0;
   private funL = new Float64Array(2 * (CORRIDOR + 1));
   private funR = new Float64Array(2 * (CORRIDOR + 1));

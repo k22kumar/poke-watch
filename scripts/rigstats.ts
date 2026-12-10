@@ -7,11 +7,8 @@
 // at the sight origin and is not counted). --gate exits 1 on any clip.
 // CL-Q9's line is the adapter maps' 5.5 % (fading while moving on required routes); its report on the 3D range is X1a's
 // (F100): `npx tsx scripts/rigstats.ts`, the range's replay tracks on the shipped rules (every scenario since X1b-1). --species <id> swaps every track's partner (F96: `tynamo`, the lowest eye).
-// --approach <habitat>:<seed> measures, instead of the replay tracks, the walk from the spawn to the Hold's point on
-// that habitat and seed, by its direct and its flanking route (scripts/lib/approach.ts approachTrack: the real player
-// physics on the tile map, the view turning to the way ahead), for each of --species a,b,c (the camera review's
-// hold-out, docs/tasks/camera-review.md).
-// usage: npx tsx scripts/rigstats.ts [filter] [--species id[,id…]] [--approach habitat:seed] [--gate]
+// (--approach <habitat>:<seed>, the walk to the Hold's point on a tile habitat map, went at X1b-3 with the tile maps.)
+// usage: npx tsx scripts/rigstats.ts [filter] [--species id[,id…]] [--gate]
 import { SCENARIOS, runScenario } from '../tests/fixtures/scenarios';
 import '../tests/setup/physics';
 import { anatomyOf } from '../src/rules/anatomy';
@@ -22,13 +19,12 @@ import { PropIndex, RigWorld } from '../src/render/rigworld';
 import { classOutline } from '../src/render/framing';
 import { bodyOf } from '../src/rules/sizing';
 import { worldOf } from '../src/sim/worldquery';
-import { fromArenaMap } from '../src/world/adapter';
 import type { SimContext } from '../src/sim/types';
-import { approachTrack } from './lib/approach';
 
 const argv = process.argv.slice(2);
 const flag = (k: string) => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[1] : null);
-const sp = flag('--species'), approach = flag('--approach');
+const sp = flag('--species');
+if (argv.includes('--approach')) throw new Error('--approach was removed with the tile habitat maps (X1b-3)');
 const gate = argv.includes('--gate');
 if (gate) argv.splice(argv.indexOf('--gate'), 1);
 const filter = argv[0];
@@ -47,8 +43,8 @@ function ride() {
   let last: [number, number] | null = null;
   return {
     tick(ctx: SimContext, spc: Species, x: number, y: number, z: number, grounded: boolean, yaw: number, moving: boolean) {
-      // a mesh world's probe reads its model, as the page's rig does (render/rigworld.ts rigWorldFor; X1a, F100)
-      if (ctx.world.map !== model) { model = ctx.world.map; const M = worldOf(ctx).tiles.mesh?.model; W = new RigWorld(worldOf(ctx), new PropIndex(M ?? fromArenaMap(ctx.world.map))); ready = false; }
+      // the probe reads the world's model, as the page's rig does (render/rigworld.ts rigWorldFor; X1a, F100)
+      if (ctx.world !== model) { model = ctx.world; W = new RigWorld(worldOf(ctx), new PropIndex(ctx.world.model)); ready = false; }
       const an = anatomyOf(spc, ctx.rules);
       if (!ready) { rig.snapTo(x, y, z, yaw); ready = true; }
       rig.yaw = yaw;
@@ -73,16 +69,7 @@ function ride() {
   };
 }
 
-if (approach) {
-  const [recipe, seed] = approach.split(':');
-  for (const id of (sp ?? 'tynamo,charmander,tauros,hariyama').split(',')) for (const route of ['direct', 'flank'] as const) {
-    const T = approachTrack(recipe, Number(seed), route, id);
-    if (!T) { console.log(`${`${recipe}@${seed} ${route}`.padEnd(26)} ${id.padEnd(11)} cannot walk it`); continue; }
-    const R = ride(), spc = SPECIES_BY_ID[id];
-    T.pos.forEach((p, i) => { const q = T.pos[Math.max(0, i - 1)]; R.tick(T.ctx, spc, p.x, p.y, p.z, p.g, T.yaw[i], Math.hypot(p.x - q.x, p.z - q.z) > 1e-4); });
-    R.row(`${recipe}@${seed} ${route}`, id);
-  }
-} else {
+{
   for (const s0 of SCENARIOS) {
     if (filter && !s0.id.includes(filter)) continue;
     const s = sp ? { ...s0, species: sp, loadout: undefined } : s0;

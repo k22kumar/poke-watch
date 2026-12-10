@@ -35,7 +35,7 @@ async function measure(backend) {
     await p.waitForTimeout(WARM * 1000);
     const r = await p.evaluate((s) => window.pokewatchThree.collect(s), SECS);
     const pokemon = await p.evaluate(() => window.pokewatch.ctx.enemies.count);
-    const shipped = await p.evaluate(() => { const c = window.pokewatch.ctx; return { physics: c.rules.physics.engine, nav: c.rules.nav.engine, world: c.rules.world.source, map: c.rules.world.map }; });
+    const shipped = await p.evaluate(() => { const c = window.pokewatch.ctx; return { model: c.world.model.meta.source, map: c.rules.world.map }; }); // X1b-3: the flags went; every run plays a generated model
     return { backend, actual: r.backend, res: r.res, pokemon, shipped, frames: r.frames, frameMs: r.frameMs, cpuRenderMs: r.cpuRenderMs, gpuMs: r.gpuMs, calls: r.calls, triangles: r.triangles, logs };
   } catch (e) {
     return { backend, error: String(e), logs };
@@ -45,7 +45,7 @@ async function measure(backend) {
 let fail = false;
 const gl = await measure('webgl');
 console.log(JSON.stringify(gl));
-const glOk = !gl.error && /WebGL/.test(gl.actual ?? '') && gl.gpuMs && gl.gpuMs.p95 <= BUDGET && gl.pokemon >= CROWD_N && gl.res === `${W}x${H}` && gl.shipped?.world === 'mesh';
+const glOk = !gl.error && /WebGL/.test(gl.actual ?? '') && gl.gpuMs && gl.gpuMs.p95 <= BUDGET && gl.pokemon >= CROWD_N && gl.res === `${W}x${H}` && /^authored:/.test(gl.shipped?.model ?? '');
 console.log(`${glOk ? 'ok  ' : 'FAIL'} WebGL 2 GPU p95 ${gl.gpuMs ? gl.gpuMs.p95.toFixed(2) : 'n/a'} ms <= ${BUDGET} ms at ${gl.res ?? '?'} with ${gl.pokemon ?? '?'} Pokémon on the shipped ${gl.shipped?.map ?? '?'} (${gl.actual ?? gl.error})`);
 if (!glOk) fail = true;
 const gpu = await measure('webgpu');

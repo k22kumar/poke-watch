@@ -31,7 +31,7 @@ let wasmMemory: WebAssembly.Memory | undefined;
 
 /** the namespace after init; throws before */
 export function rapier(): Rapier {
-  if (!R) throw new Error('physics: Rapier is not initialised (await initPhysicsNode() in Node, bootRapier() in the page) before createRun with rules.physics.engine = \'rapier\'');
+  if (!R) throw new Error('physics: Rapier is not initialised (await initPhysicsNode() in Node, bootRapier() in the page) before createRun');
   return R;
 }
 

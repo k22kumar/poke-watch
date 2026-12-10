@@ -18,12 +18,12 @@ import { holdBody, pushBody, spawnBody, TEAM } from '../src/sim/bodies';
 import { BODY_KINDS } from '../src/rules/materials';
 
 const range = (species = 'charmander', targets: TargetSet = RANGE_TARGETS) =>
-  createRun({ mode: RANGE, seed: 1, species, ruleOverrides: { worldgen: { arena: 'range' } } as never, targets });
+  createRun({ mode: RANGE, seed: 1, species, targets });
 const steps = (ctx: SimContext, n: number, inp: Partial<InputFrame> = {}) => { const evs: string[] = []; for (let i = 0; i < n; i++) for (const e of step(ctx, { ...NO_INPUT, ...inp })) evs.push(e.t); return evs; };
 
 test('the range arena carries its target set: canon health, no survivor curves, a dummy stands and never touches you', () => {
   const ctx = range();
-  assert.equal(ctx.world.map.id, 'range');
+  assert.equal(ctx.world.model.meta.id, 'range');
   const T = ctx.targets!, E = ctx.enemies;
   assert.equal(T.slot.length, RANGE_TARGETS.targets.length);
   for (let k = 0; k < T.slot.length; k++) {
@@ -94,7 +94,7 @@ test('loadout: the range is solo (no swap system); the swap mode brings three Po
   const solo = range();
   assert.equal(solo.player.squad.length, 1);
   assert.ok(!solo.systems.some((s) => s.name === 'swap'), 'the swap system is opt-in');
-  const ctx = createRun({ mode: RANGE_SWAP, seed: 1, species: 'charmander', loadout: ['squirtle', 'bulbasaur', 'totodile'], ruleOverrides: { worldgen: { arena: 'range' } } as never });
+  const ctx = createRun({ mode: RANGE_SWAP, seed: 1, species: 'charmander', loadout: ['squirtle', 'bulbasaur', 'totodile'] });
   assert.ok(ctx.systems.some((s) => s.name === 'swap'));
   assert.deepEqual(ctx.player.squad.map((m) => m.species.id), ['charmander', 'squirtle', 'bulbasaur'], 'three: the loadout rule caps it');
   for (const m of ctx.player.squad.slice(1)) assert.ok(m.moves.length >= 2 && m.hp === m.maxHp, `${m.species.id}: its hero kit, at full health`);
@@ -114,7 +114,7 @@ test('the range\'s Light throwables: a hold picks one up and a release throws it
   const ctx = range('tauros'), B = ctx.bodies, P = ctx.player, cob = BODY_KINDS.indexOf('cobble');
   const mine: number[] = [];
   for (let b = 0; b < B.hi; b++) if (B.alive[b] && B.kind[b] === cob) mine.push(b);
-  assert.equal(mine.length, ctx.world.map.throwables!.length, 'every throwable is down');
+  assert.equal(mine.length, ctx.world.model.markers.filter((m) => m.kind === 'body').length, 'every throwable is down');
   const b = mine[0];
   P.x = P.px = B.x[b] + 1.2; P.z = P.pz = B.z[b]; P.y = P.py = ctx.world.height(P.x, P.z);
   // Power 1 (Wrap) against Weight 1: held, kept by its button; changing hands from neutral used to break an integrity-0 body

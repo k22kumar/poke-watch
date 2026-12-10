@@ -11,11 +11,11 @@ import { weatherSystem } from '../src/sim/weather';
 import type { SimContext } from '../src/sim/types';
 import type { Element } from '../src/rules/elements';
 
-const range = () => createRun({ mode: RANGE, seed: 1, species: 'squirtle', ruleOverrides: { worldgen: { arena: 'range' } } as never });
-/** `secs` of the weather system alone, with `el` up, the player at map tile (tx, ty) */
+const range = () => createRun({ mode: RANGE, seed: 1, species: 'squirtle' });
+/** `secs` of the weather system alone, with `el` up, the player at ground cell (tx, ty) */
 function under(ctx: SimContext, el: Element | null, tx: number, ty: number, secs: number) {
-  const W = ctx.world, P = ctx.player;
-  P.x = tx - W.half + 0.5; P.z = ty - W.half + 0.5; P.y = W.height(P.x, P.z);
+  const W = ctx.world, P = ctx.player, half = W.cells.half;
+  P.x = tx - half + 0.5; P.z = ty - half + 0.5; P.y = W.height(P.x, P.z);
   ctx.weather.element = el; ctx.weather.t = el ? 999 : 0;
   for (let t = 0; t < secs * 60; t++) { ctx.tick++; weatherSystem.update(ctx, ctx.dt); }
 }

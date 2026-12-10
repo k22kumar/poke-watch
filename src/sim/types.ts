@@ -4,7 +4,7 @@ import type { Rules } from '../rules/defaults';
 import type { Element, Ailment } from '../rules/elements';
 import type { SpeciesDef } from '../rules/species';
 import type { Hooks } from '../mods/types';
-import type { World } from './world';
+import type { MeshWorld } from './meshworld';
 import type { JumpControl, LocoState } from './locomotion';
 import type { Cap } from '../rules/capabilities';
 
@@ -395,7 +395,8 @@ export interface SimContext {
   state: RunState;
   stateTimer: number;
   rng: { spawn: Rng; combat: Rng; world: Rng; ai: Rng };
-  world: World;
+  /** the run's world (sim/meshworld.ts); sim systems read it through worldOf only (tests/worldseam.test.ts) */
+  world: MeshWorld;
   grid: Grid;
   /** the active trainer (players[0] in solo) */
   player: Player;
@@ -419,10 +420,10 @@ export interface SimContext {
   targets: import('./targets').TargetState | null;
   /** Phase 8a: the capability event log (death recap, pokewatch.debug('caps')) and the recap written when the run ends */
   caplog: import('./caplog').CapLog;
-  /** rules.physics.engine 'rapier': the physics bridge (sim/physseam.ts) the run's World holds and sim/spatial.ts asks; null on tiles */
-  physics: import('./physseam').PhysicsBridge | null;
-  /** rules.nav.engine 'navmesh': the navigation bridge (sim/navseam.ts) worldOf asks; null on the flow fields */
-  nav: import('./navseam').NavBridge | null;
+  /** the physics bridge (sim/physseam.ts) the run's world holds and sim/spatial.ts asks */
+  physics: import('./physseam').PhysicsBridge;
+  /** the navigation bridge (sim/navseam.ts) worldOf asks */
+  nav: import('./navseam').NavBridge;
   recap: string[] | null;
   /** the balance rules the run plays under (sim/balance.ts, task BR): an input, with its fingerprint and reload log */
   balance: import('./balance').BalanceState;

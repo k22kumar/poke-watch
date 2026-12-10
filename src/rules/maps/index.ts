@@ -1,4 +1,4 @@
-// Every map a run can play with rules.world.source 'mesh': the authored maps (src/rules/maps/range.ts, every one
+// Every map a run can play (rules.world.map): the authored maps (src/rules/maps/range.ts, every one
 // under the world gates and the golden fingerprints) and the dev benches (EA2b's art bench), which are reached by name
 // only and sit outside those gates. Callers that look a map up by id read this; callers that list the maps for a gate
 // read `AUTHORED_MAPS`.

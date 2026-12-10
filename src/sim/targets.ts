@@ -23,16 +23,13 @@ export interface TargetState {
 }
 
 function anchor(ctx: SimContext, from: AnchorFrom, marker?: string): [number, number] {
-  const W = worldOf(ctx), H = W.tiles.hab;
+  const W = worldOf(ctx);
   if (from === 'marker') {
     // a generated map's named marker (task X1a; WORLDGEN3D Q22.4): a set that names one the map lacks is a mistake
-    const m = W.tiles.mesh?.model.markers.find((q) => q.name === marker);
-    if (!m) throw new Error(`target set: no marker '${marker}' on this map (${W.tiles.mesh ? W.tiles.mesh.model.meta.id : 'a tile map has no named markers'})`);
+    const M = W.mesh.model, m = M.markers.find((q) => q.name === marker);
+    if (!m) throw new Error(`target set: no marker '${marker}' on this map (${M.meta.id})`);
     return [m.position[0], m.position[2]];
   }
-  if (from === 'contest' && H) return [H.contest.x - W.tiles.half, H.contest.y - W.tiles.half];
-  if (from === 'stageA' && H) return [H.stage.A[0] - W.tiles.half, H.stage.A[1] - W.tiles.half];
-  if (from === 'stageB' && H) return [H.stage.B[0] - W.tiles.half, H.stage.B[1] - W.tiles.half];
   return [W.spawn[0], W.spawn[1]];
 }
 

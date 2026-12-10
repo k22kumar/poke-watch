@@ -57,7 +57,7 @@ with sync_playwright() as p:
             await new Promise((r) => requestAnimationFrame(r)); } }""", [i, s, btn])
     state = lambda: pg.evaluate("""() => { const c = window.pokewatch.ctx; if (!c) return null; const E = c.enemies, d = [];
       for (let i = 0; i < E.hi; i++) if (E.alive[i]) d.push({ i, id: c.speciesIndex[E.species[i]].id, hp: +E.hp[i].toFixed(1), max: +E.maxHp[i].toFixed(1), x: +E.x[i].toFixed(1), z: +E.z[i].toFixed(1) });
-      return { state: c.state, t: +c.time.toFixed(2), species: c.player.species.id, hp: Math.round(c.player.hp), x: +c.player.x.toFixed(1), z: +c.player.z.toFixed(1), breakT: +(c.player.breakT ?? 0).toFixed(2), map: c.world.map.id, enemies: d }; }""")
+      return { state: c.state, t: +c.time.toFixed(2), species: c.player.species.id, hp: Math.round(c.player.hp), x: +c.player.x.toFixed(1), z: +c.player.z.toFixed(1), breakT: +(c.player.breakT ?? 0).toFixed(2), map: c.world.model.meta.id, enemies: d }; }""")
 
     def pick(hero):
         pg.locator('.mode', has_text='Training range').first.click()
@@ -100,10 +100,11 @@ with sync_playwright() as p:
     pg.screenshot(path=f'{out}/5-dummy-hit.png')
     print('dummy before', json.dumps(dummy), 'after', json.dumps(d1))
     check(bool(d1) and d1['hp'] < d1['max'], 'fire: the dummy\'s health dropped')
-    ph = pg.evaluate("() => { const c = window.pokewatch.ctx, B = c && c.physics; return { engine: c && c.rules.physics.engine, boot: window.pokewatchPhysics || null, queries: B && B.physics ? B.physics.stats.queries : 0 }; }")
+    # X1b-3: the flags went (every run carries its physics and navigation bridges): the engine lines read the bridges
+    ph = pg.evaluate("() => { const c = window.pokewatch.ctx, B = c && c.physics; return { engine: B ? 'rapier' : null, boot: window.pokewatchPhysics || null, queries: B && B.physics ? B.physics.stats.queries : 0 }; }")
     print('physics', json.dumps(ph))
     check(ph['engine'] == 'rapier' and ph['boot'] is not None and ph['queries'] > 0, 'physics: the run asks Rapier (initialised at boot)')
-    nv = pg.evaluate("() => { const c = window.pokewatch.ctx, B = c && c.nav; return { engine: c && c.rules.nav.engine, boot: window.pokewatchNav || null, builds: B ? B.builds : 0, polys: B && B.nav ? B.nav.graphs.map((g) => g.n) : [], answers: B ? B.answers : null }; }")
+    nv = pg.evaluate("() => { const c = window.pokewatch.ctx, B = c && c.nav; return { engine: B ? 'navmesh' : null, boot: window.pokewatchNav || null, builds: B ? B.builds : 0, polys: B && B.nav ? B.nav.graphs.map((g) => g.n) : [], answers: B ? B.answers : null }; }")
     print('nav', json.dumps(nv))
     check(nv['engine'] == 'navmesh' and nv['boot'] is not None and nv['builds'] == 1 and len(nv['polys']) == 3 and min(nv['polys']) > 0, 'nav: the run built its navmeshes on recast-navigation (initialised at boot)')
     sp = pg.evaluate("() => { const c = window.pokewatch.ctx; return { viewSight: c && c.rules.aim.viewSight, three: !!window.pokewatchThree, backend: window.pokewatchThree ? window.pokewatchThree.backend : null }; }")
@@ -117,7 +118,7 @@ with sync_playwright() as p:
     check(p0 is not None and pr['pipelines'] == p0, 'shipped: firing at the dummy made no new pipeline (no first-use compile)')
     # task G1b: the run plays the generated 3D range (rules.world.source 'mesh'), and the scene draws it through its
     # presentation record (the builders), front faces only
-    mw = pg.evaluate("() => { const c = window.pokewatch.ctx, W = c && c.world, t = window.pokewatchThree ? window.pokewatchThree.report() : null; return { source: c && c.rules.world.source, map: c && c.rules.world.map, model: W && W.model ? W.model.meta.source : null, colliders: W && W.model ? W.model.colliders.length : 0, scene: t && t.mesh ? { source: t.mesh.source, front: t.mesh.front, builders: Object.keys(t.mesh.builders || {}).length, triangles: t.world ? t.world.triangles : 0 } : null }; }")
+    mw = pg.evaluate("() => { const c = window.pokewatch.ctx, W = c && c.world, t = window.pokewatchThree ? window.pokewatchThree.report() : null; return { source: W && W.model ? 'mesh' : null, map: c && c.rules.world.map, model: W && W.model ? W.model.meta.source : null, colliders: W && W.model ? W.model.colliders.length : 0, scene: t && t.mesh ? { source: t.mesh.source, front: t.mesh.front, builders: Object.keys(t.mesh.builders || {}).length, triangles: t.world ? t.world.triangles : 0 } : null }; }")
     print('mesh', json.dumps(mw))
     check(mw['source'] == 'mesh' and mw['map'] == 'range' and mw['model'] == 'authored:range' and mw['colliders'] > 0, 'mesh: the run plays the generated 3D range')
     check(bool(mw['scene']) and mw['scene']['source'] == 'authored:range' and mw['scene']['front'] and mw['scene']['builders'] >= 10 and mw['scene']['triangles'] > 0, 'mesh: the scene draws the range through its builders, front faces only')

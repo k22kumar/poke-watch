@@ -16,32 +16,25 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
-import { defaultRules, type Rules } from '../src/rules/defaults';
-import { deepMerge } from '../src/core/util';
-import { BIOMES } from '../src/rules/stages';
-import { World } from '../src/sim/world';
+import { defaultRules } from '../src/rules/defaults';
+import type { MeshWorld } from '../src/sim/meshworld';
+import { stepWorld as boxStep } from './fixtures/boxworld';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { RANGE } from '../src/mods';
 import { NO_INPUT } from '../src/sim/types';
 import { LOCO, selectIntegrator, stepBallistic, stepSupported, type LocoBody, type LocoTick } from '../src/sim/locomotion';
 
-const rules = deepMerge(defaultRules, { physics: { engine: 'rapier' } } as never) as Rules;
+const rules = defaultRules;
 // Rapier's slide holds its skin off a face a falling body presses into by up to 2.5 cm (EG measured); a carry off a ledge's
 // edge is the footprint + margin (0.34 m Tiny to 0.92 m Extra Large)
 const R = rules.player, DT = 1 / 60, JITTER = 0.05;
 
-/** a flat plain at 0 whose tiles from x = 0 east are raised by `rise` (map arrays private to this World) */
-function stepWorld(rise: number): World {
-  const W = new World(rules, BIOMES.meadow, 5);
-  const n = W.w * W.h, M = W.map;
-  const map = { ...M, terrain: new Uint8Array(n), elev: new Float32Array(n), stairs: new Uint8Array(n), wall: new Uint8Array(n), platform: new Float32Array(n), over: undefined, wlevel: undefined };
-  Object.assign(W, { map, over: undefined, voids: new Uint8Array(n) });
-  for (let k = 0; k < n; k++) if ((k % W.w) - W.half >= 0) map.elev[k] = rise;
-  return W;
-}
+/** a flat plain at 0 whose ground from x = 0 east is raised by `rise` (X1b-3: a box world, tests/fixtures/boxworld.ts,
+ *  in place of a private tile World: the same boxes, exact) */
+const stepWorld = (rise: number): MeshWorld => boxStep(rise);
 const tickFor = (foot: number, height: number, speed: number): LocoTick => ({ speed, stance: 1, footSpeed: 1, grip: 1, canJump: true, lift: false, airPress: 'none', stepUp: R.stepHeight, foot, tall: undefined, height, wide: false });
 const body = (x: number, y: number, vx: number, vy: number, grounded: boolean): LocoBody => ({ x, y, z: 0, vx, vy, vz: 0, kx: 0, kz: 0, grounded, ctl: { buffer: 0, coyote: 0, airSpent: false } });
-function tick(W: World, b: LocoBody, mx: number, t: LocoTick, jump = false, pressed = false) {
+function tick(W: MeshWorld, b: LocoBody, mx: number, t: LocoTick, jump = false, pressed = false) {
   const it = { mx, mz: 0, jump, jumpPressed: pressed }, out = { jumped: false };
   if (selectIntegrator(false, b.grounded) === LOCO.supported) stepSupported(W, b, it, t, R, DT, out);
   else stepBallistic(W, b, it, t, R, DT, out);
@@ -90,7 +83,7 @@ test('a body falling flush beside a wall lands where it is: never carried off by
 
 // the 3D range's rock-1: centre (-5.5, -3.5), its collider 2.0 m (x) by 1.5 m (z), top 1.45 (the proxy 1.6 by 1.2 m
 // exaggerated and rounded up to whole cells: src/world/gen/build.ts)
-const MESH = { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map: 'range' } };
+const MESH = { world: { map: 'range' } };
 const WEST = -6.5, NORTH = -4.25, TOP = 1.45;
 
 test('3D range rock: a body standing on the top, its axis over it, stays put; past the edge it falls (every class)', () => {
@@ -127,7 +120,7 @@ test('3D range rock: a body walking along the top edge, its axis over the top, n
 /** a run-up jump at a raised half from `d` m short of the face, the wish +x held until tick `release` (then the wish
  *  (ax, az)); the largest backward move in a tick, whether it stood on the top, the body, and how many ledge catches
  *  the controller made */
-function runUp(W: World, t: LocoTick, rise: number, d: number, release = Infinity, ax = 0, az = 0) {
+function runUp(W: MeshWorld, t: LocoTick, rise: number, d: number, release = Infinity, ax = 0, az = 0) {
   const b = body(-t.foot - d, 0, 6, 0, true), caught = () => W.physics!.worldFor(W).characterStats?.catches ?? 0;
   const c0 = caught();
   let back = 0, top = false;

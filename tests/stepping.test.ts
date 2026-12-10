@@ -1,46 +1,40 @@
 // The step rule on the character controller (task I1b; docs/LOCOMOTION.md "Resolvers", docs/spikes/S1-physics.md §7
-// "Steps", owner O4, ROADMAP F34): with rules.physics.engine = 'rapier' a partner's body climbs every rise up to
-// rules.player.stepHeight (0.6 m) for every size class at 0.5 to 9 m/s, head-on and at 45°, and refuses 0.62 m and
-// above. The matrices are S1's stepmatrix.ts, stepcap.ts and manualstep.ts on the real path: a tile World whose map is
-// a flat plain with a raised half, the adapter's colliders, the shared locomotion step. Crease stalls (risk R13: the
-// controller returning no movement at a concave crease) are counted on every climb and on the range's stair flight.
+// "Steps", owner O4, ROADMAP F34): a partner's body climbs every rise up to rules.player.stepHeight (0.6 m) for every
+// size class at 0.5 to 9 m/s, head-on and at 45°, and refuses 0.62 m and above. The matrices are S1's stepmatrix.ts,
+// stepcap.ts and manualstep.ts on the real path: a box world (tests/fixtures/boxworld.ts) that is a flat plain with a
+// raised half, and the shared locomotion step. Crease stalls (risk R13: the controller returning no movement at a
+// concave crease) are counted on every climb and on the range's stair flight. X1b-3: the scenes were private tile
+// Worlds; the halves that compared the controller with the tile resolver went with it (D8's exception, named in
+// docs/tasks/X1b-3.md "Record").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/nav';
 import './setup/physics';
-import { defaultRules, type Rules } from '../src/rules/defaults';
-import { deepMerge } from '../src/core/util';
-import { BIOMES } from '../src/rules/stages';
-import { World } from '../src/sim/world';
+import { defaultRules } from '../src/rules/defaults';
+import type { MeshWorld } from '../src/sim/meshworld';
+import { boxWorld, stepWorld as boxStep, type Slab } from './fixtures/boxworld';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { NO_INPUT } from '../src/sim/types';
 import { capsuleOf, CharacterKit, type CharacterMove } from '../src/physics/controller';
 import { STOPS } from '../src/physics/world';
 import { QF, RayHit, SK_WORLD } from '../src/world/sight';
 import { LOCO, MEDIUM, mediumAt, selectIntegrator, stepBallistic, stepSupported, type LocoBody, type LocoTick } from '../src/sim/locomotion';
-import { T, WATER_Y } from '../src/world/tiles';
 
-const rules = deepMerge(defaultRules, { physics: { engine: 'rapier' } } as never) as Rules;
+const rules = defaultRules;
 const R = rules.player, DT = 1 / 60, C = rules.physics.controller;
 const SPEEDS = [0.5, 1, 2, 4, 6, 9], ANGLES = [0, 45];
 const CLIMB = [0.3, 0.5, 0.55, 0.6], REFUSE = [0.62, 0.65, 0.8];
 
-/** a flat plain at 0 whose tiles from x = 0 east are raised by `rise` (map arrays private to this World) */
-function stepWorld(rise: number, over?: (W: World, map: { over?: Float32Array }) => void, with_: Rules = rules): World {
-  const W = new World(with_, BIOMES.meadow, 5);
-  const n = W.w * W.h, M = W.map;
-  const map = { ...M, terrain: new Uint8Array(n), elev: new Float32Array(n), stairs: new Uint8Array(n), wall: new Uint8Array(n), platform: new Float32Array(n), over: undefined as Float32Array | undefined, wlevel: undefined };
-  Object.assign(W, { map, over: undefined, voids: new Uint8Array(n) });
-  for (let k = 0; k < n; k++) if ((k % W.w) - W.half >= 0) map.elev[k] = rise;
-  over?.(W, map);
-  return W;
-}
+/** a flat plain at 0 whose ground from x = 0 east is raised by `rise` */
+const stepWorld = (rise: number): MeshWorld => boxStep(rise);
+/** the plain at 0 with the slabs `more` (a whole-plan plain under them) */
+const H = 56, plainWith = (more: Slab[], o: Parameters<typeof boxWorld>[1] = {}) => boxWorld([{ x0: -H, z0: -H, x1: H, z1: H, top: 0 }, ...more], o);
 const body = (x: number, y = 0): LocoBody => ({ x, y, z: 0, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, grounded: true, ctl: { buffer: 0, coyote: 0, airSpent: false } });
 const tickFor = (foot: number, speed: number, tall?: number): LocoTick => ({ speed, stance: 1, footSpeed: 1, grip: 1, canJump: true, lift: false, airPress: 'none', stepUp: R.stepHeight, foot, tall, height: tall ?? rules.size.classes.reduce((a, c) => (Math.abs(c.body - foot) < Math.abs(a.body - foot) ? c : a)).height, wide: false });
 
 /** walk a class body at `speed` toward the face at x = 0 from 1 m short of it, at `deg` off its normal; did it end on top,
  *  and the longest run of supported ticks it moved less than 0.1 mm (a stall) */
-function approach(W: World, foot: number, speed: number, deg: number, rise: number): { top: boolean; stall: number; steps: number } {
+function approach(W: MeshWorld, foot: number, speed: number, deg: number, rise: number): { top: boolean; stall: number; steps: number } {
   const a = (deg * Math.PI) / 180, ux = Math.cos(a), uz = Math.sin(a);
   const b = body(-foot - 1), t = tickFor(foot, speed), out = { jumped: false };
   const ticks = Math.round((2.2 + foot) / (speed * ux) / DT) + 60;
@@ -111,19 +105,16 @@ test('step matrix: every class refuses 0.62, 0.65 and 0.8 m at every speed and a
   assert.equal(climbed, 0, `${climbed} approaches climbed a rise above the step`);
 });
 
-// F66 (owner, 2026-11-25: option 1): the controller walks down exactly the drops the tile model walks down and falls on
-// every drop it treats as a fall, for every size class: the support under the axis may drop less than the snap (the
-// tile STICK, 0.35 m) plus the tick's gravity (g·dt²), so 0.3583 m is walked down and 0.359 m is a fall. Each class walks
-// off the raised half at six speeds from two starts on both resolvers. From the tick its axis crosses the edge, every
-// tick's grounded state must agree (Rapier's planar moves lag the tile body's by up to a millimetre over a 3 m walk, so
-// the crossing itself can come a tick later), except a landing where the tile body's fall ends within a micrometre above
-// the floor: supportBelow, whose height the controller lands on, is off by up to an f32 ulp of its origin (ROADMAP F70),
-// so there the controller lands a tick early. A fall keeps coyote time (a press on its third airborne tick jumps)
+// F66 (owner, 2026-11-25: option 1): the controller walks down the drops the tile model walked down and falls on every
+// drop it treated as a fall, for every size class: the support under the axis may drop less than the snap (the tile
+// STICK, 0.35 m) plus the tick's gravity (g·dt²), so 0.3583 m is walked down and 0.359 m is a fall. Each class walks off
+// the raised half at six speeds from two starts. A fall keeps coyote time (a press on its third airborne tick jumps).
+// (X1b-3: the tick-for-tick agreement with the tile resolver went with it, D8)
 
 /** walk a class body west off the raised half's edge (x = 0) at `speed` from x0: its grounded state per tick ('G' or
  *  '.') and feet from the tick its axis crosses the edge, that tick, and whether a Jump press on its third airborne tick
  *  jumped */
-function walkOff(W: World, foot: number, speed: number, drop: number, x0: number): { seq: string; ys: number[]; cross: number; coyote: boolean } {
+function walkOff(W: MeshWorld, foot: number, speed: number, drop: number, x0: number): { seq: string; ys: number[]; cross: number; coyote: boolean } {
   const b = body(x0, drop), t = tickFor(foot, speed), out = { jumped: false }, ys: number[] = [];
   let seq = '', airborne = 0, coyote = false, cross = -1;
   for (let s = 0; s < Math.round((2.5 + foot) / speed / DT) + 40; s++) {
@@ -138,47 +129,34 @@ function walkOff(W: World, foot: number, speed: number, drop: number, x0: number
   return { seq: seq.slice(cross), ys: ys.slice(cross), cross, coyote };
 }
 
-test('down (F66): every class walks down and falls off exactly the drops the tile model does, tick for tick, with coyote time', () => {
+test('down (F66): every class walks down the drops under the snap and falls off the rest, with coyote time', () => {
   const limit = rules.physics.controller.snap + R.gravity * DT * DT;
-  const tiles = deepMerge(defaultRules, { physics: { engine: 'tiles' } } as never) as Rules;
   const table: string[] = [];
-  let cases = 0, late = 0, edge = 0;
+  let cases = 0;
   for (const drop of [0.3, limit - 1e-4, limit + 7e-4, 0.4, 0.5, 0.6, 0.8]) {
-    const on = stepWorld(drop), off = stepWorld(drop, undefined, tiles), row: string[] = [];
+    const on = stepWorld(drop), row: string[] = [];
     for (const c of rules.size.classes) for (const sp of SPEEDS) for (const start of [0, 0.37]) {
-      const x0 = 1 + c.body + start, a = walkOff(off, c.body, sp, drop, x0), b = walkOff(on, c.body, sp, drop, x0);
+      const x0 = 1 + c.body + start, b = walkOff(on, c.body, sp, drop, x0);
       const n = [...b.seq].filter((g) => g === '.').length, what = `${c.id} at ${sp} m/s from ${x0.toFixed(2)} off ${drop.toFixed(4)} m`;
       cases++;
-      if (b.cross !== a.cross) late++;
-      assert.ok(b.cross >= 0 && Math.abs(b.cross - a.cross) <= 1, `${what}: crosses the edge on tick ${b.cross} (tiles ${a.cross})`);
-      const L = Math.min(a.seq.length, b.seq.length);
-      let k = 0;
-      while (k < L && a.seq[k] === b.seq[k]) k++;
-      if (k < L) {
-        // the one allowed difference: a landing a tick early where the tile fall ended within a micrometre of the floor
-        assert.ok(b.seq[k] === 'G' && a.seq[k] === '.' && (k + 1 >= a.seq.length || a.seq[k + 1] === 'G') && Math.abs(a.ys[k]) < 1e-6,
-          `${what}: tick ${k} from the edge is ${b.seq[k]} on the controller, ${a.seq[k]} on tiles (tile feet ${a.ys[k]})`);
-        edge++;
-        k++;
-      }
-      assert.equal(b.seq.slice(k, L), a.seq.slice(k, L), `${what}: grounded per tick from the edge on the controller as on tiles`);
+      assert.ok(b.cross >= 0, `${what}: crosses the edge`);
       if (drop < limit) assert.equal(n, 0, `${what}: walked down`);
       else {
         assert.ok(n > 3, `${what}: a fall`);
-        assert.ok(a.coyote && b.coyote, `${what}: a press on the third airborne tick is a ground jump (coyote time)`);
+        assert.ok(b.coyote, `${what}: a press on the third airborne tick is a ground jump (coyote time)`);
       }
       if (start === 0 && (sp === 0.5 || sp === 4 || sp === 9)) row.push(`${c.id[0]}${sp}:${n}`);
     }
     table.push(`${drop.toFixed(4)} m: ${row.join(' ')}`);
-    on.physics!.dispose();
+    on.physics.dispose();
   }
-  console.log(`airborne ticks walking off a drop, the same on both resolvers (class initial and m/s; 0 walked down; a fall includes its coyote jump):\n${table.join('\n')}\n${cases} walks, ${late} crossing the edge a tick later than on tiles, ${edge} landing a tick early within a micrometre (F70)`);
+  console.log(`airborne ticks walking off a drop (class initial and m/s; 0 walked down; a fall includes its coyote jump):\n${table.join('\n')}\n${cases} walks`);
 });
 
 test('the range\'s stair flight (45°, 2 m): every class climbs it to the terrace, crease stalls counted (R13)', () => {
   const stalls: string[] = [];
   for (const [cls, species] of [['tiny', 'caterpie'], ['small', 'cyndaquil'], ['medium', 'charmeleon'], ['large', 'tauros'], ['xl', 'snorlax']]) {
-    const ctx = createRun({ seed: 1, species, ruleOverrides: { physics: { engine: 'rapier' }, worldgen: { arena: 'range' } } as never });
+    const ctx = createRun({ seed: 1, species });
     const P = ctx.player;
     P.x = P.px = -27; P.z = P.pz = 0; P.y = P.py = 0; P.vx = P.vz = P.vy = 0; P.grounded = true;
     let top = 0, run = 0, worst = 0;
@@ -197,13 +175,8 @@ test('the range\'s stair flight (45°, 2 m): every class climbs it to the terrac
 });
 
 test('headroom: an Extra Large body of exactly 2.4 m walks under a 2.4 m gap (S1 O5); a taller one does not, and a jump under a deck spends its speed at the slab', () => {
-  // a deck over the raised half's first 4 tiles: top 3.0 m, so its 0.6 m slab leaves 2.4 m above the plain at 0
-  const W = stepWorld(0, (Wd, map) => {
-    const n = Wd.w * Wd.h, ov = new Float32Array(n);
-    for (let k = 0; k < n; k++) { const x = (k % Wd.w) - Wd.half; if (x >= 0 && x < 4) ov[k] = 3; }
-    map.over = ov;
-    Object.assign(Wd, { over: ov });
-  });
+  // a deck over x from 0 to 4 m: top 3.0 m, so its 0.6 m slab leaves 2.4 m above the plain at 0
+  const W = plainWith([{ x0: 0, z0: -H, x1: 4, z1: H, top: 3, bottom: 2.4 }]);
   const walk = (foot: number, tall: number) => {
     const b = body(-2), t = tickFor(foot, 3, tall), out = { jumped: false };
     for (let s = 0; s < 150; s++) { const it = { mx: 1, mz: 0, jump: false }; if (b.grounded) stepSupported(W, b, it, t, R, DT, out); else stepBallistic(W, b, it, t, R, DT, out); }
@@ -220,18 +193,19 @@ test('headroom: an Extra Large body of exactly 2.4 m walks under a 2.4 m gap (S1
   W.physics!.dispose();
 });
 
-// Liquids keep today's behaviour on the controller (owner, 2026-11-25; docs/LOCOMOTION.md "Resolvers"): the adapter puts
-// no bed under a liquid (F25), so the controller stands a body on its surface, as the tile model supports it there, and
-// contact, exposure and the shipped swim kind read the same body. A plain body walks into a deep pool on both
-// resolvers. (X1b-1: the wade-in on Shrine Gorge seed 3 that followed went with the tile maps; the swimmer and the
-// exposed body in the 3D range's pond are tests/hazards.test.ts's)
+// Liquids keep today's behaviour on the controller (owner, 2026-11-25; docs/LOCOMOTION.md "Resolvers"): a liquid stops a
+// body at its surface (F25), and contact, exposure and the shipped swim kind read the same body. A plain body walks into
+// a deep pool, its surface 0.25 m below the plain (the tile maps' water). (X1b-1: the wade-in on Shrine Gorge seed 3
+// that followed went with the tile maps; the swimmer and the exposed body in the 3D range's pond are
+// tests/hazards.test.ts's. X1b-3: the tile resolver's half of this test went with it, D8)
 test('liquids: a body walks into deep water and rests at its surface in contact', () => {
-  const tiles = deepMerge(defaultRules, { physics: { engine: 'tiles' } } as never) as Rules;
-  const pool = (W: World, map: { terrain: Uint8Array }) => {
-    for (let k = 0; k < W.w * W.h; k++) { const x = (k % W.w) - W.half, z = ((k / W.w) | 0) - W.half; if (x >= 0 && x < 8 && z >= -4 && z < 4) map.terrain[k] = T.water; }
-  };
+  const LEVEL = -0.25, bed = -2;
+  const pool = boxWorld([
+    { x0: -H, z0: -H, x1: 0, z1: H, top: 0 }, { x0: 8, z0: -H, x1: H, z1: H, top: 0 },
+    { x0: 0, z0: -H, x1: 8, z1: -4, top: 0 }, { x0: 0, z0: 4, x1: 8, z1: H, top: 0 }, { x0: 0, z0: -4, x1: 8, z1: 4, top: bed },
+  ], { liquids: [{ x0: 0, z0: -4, x1: 8, z1: 4, bed, level: LEVEL }] });
   const gs: string[] = [];
-  for (const W of [stepWorld(0, pool as never, tiles), stepWorld(0, pool as never)]) {
+  for (const W of [pool]) {
     const b = body(-2), t = tickFor(0.46, 3), out = { jumped: false };
     let g = '';
     for (let s = 0; s < 120; s++) {
@@ -240,14 +214,13 @@ test('liquids: a body walks into deep water and rests at its surface in contact'
       g += b.grounded ? 'G' : '.';
     }
     assert.ok(b.x > 2 && b.grounded, `in the pool at x ${b.x.toFixed(2)}, supported`);
-    assert.ok(Math.abs(b.y - WATER_Y) < 1e-6, `rests at the surface ${WATER_Y}: ${b.y}`);
+    assert.ok(Math.abs(b.y - LEVEL) < 1e-6, `rests at the surface ${LEVEL}: ${b.y}`);
     assert.equal(mediumAt(W, b, rules.hazards.contact), MEDIUM.liquid, 'in contact: the medium is the liquid');
     gs.push(g);
-    W.physics?.dispose();
+    W.physics.dispose();
   }
-  // the 0.25 m bank is walked down on both (the controller's round bottom rides its edge down, the tile body drops at once)
-  assert.equal(gs[1], gs[0], 'supported on every tick on both resolvers');
-  assert.ok(!gs[1].includes('.'), 'never airborne: the bank is walked down');
+  // the 0.25 m bank is walked down (the controller's round bottom rides its edge down)
+  assert.ok(!gs[0].includes('.'), 'never airborne: the bank is walked down');
 });
 
 // The controller's capsules are in collision groups 0 (physics/controller.ts): membership 0, so no query's filter ever
@@ -342,18 +315,18 @@ test('the roll (F69): no tick moves a body further than its own travel; a roll i
 });
 
 // The roll's measure (ROADMAP F69): a flight of four steps (0.3 or 0.5 m, 1 m treads) is crossed in exactly the ticks of
-// the same distance on flat ground, by every class at 0.5 to 9 m/s, on both resolvers (S1's carry crossed it 20–57 %
-// faster on the controller; the tile body rises onto each step as its axis crosses the edge)
-test('the roll (F69): a flight of steps takes the time of flat ground, every class, on both resolvers', () => {
-  const tiles = deepMerge(defaultRules, { physics: { engine: 'tiles' } } as never) as Rules;
-  const flight = (rise: number, w: Rules) => stepWorld(0, (W, map) => {
-    for (let k = 0; k < W.w * W.h; k++) { const x = (k % W.w) - W.half; (map as unknown as { elev: Float32Array }).elev[k] = x >= 0 ? rise * Math.min(4, x + 1) : 0; }
-  }, w);
+// the same distance on flat ground, by every class at 0.5 to 9 m/s (S1's carry crossed it 20–57 % faster on the
+// controller). (X1b-3: the tile resolver's half went with it, D8)
+test('the roll (F69): a flight of steps takes the time of flat ground, every class', () => {
+  const flight = (rise: number) => rise === 0 ? stepWorld(0) : boxWorld([
+    { x0: -H, z0: -H, x1: 0, z1: H, top: 0 }, { x0: 0, z0: -H, x1: 1, z1: H, top: rise }, { x0: 1, z0: -H, x1: 2, z1: H, top: 2 * rise },
+    { x0: 2, z0: -H, x1: 3, z1: H, top: 3 * rise }, { x0: 3, z0: -H, x1: H, z1: H, top: 4 * rise },
+  ]);
   const lines: string[] = [];
-  for (const rise of [0.3, 0.5]) for (const w of [tiles, rules]) {
-    const flat = flight(0, w), st = flight(rise, w), row: string[] = [];
+  for (const rise of [0.3, 0.5]) {
+    const flat = flight(0), st = flight(rise), row: string[] = [];
     for (const c of rules.size.classes) for (const sp of [0.5, 2, 6, 9]) {
-      const cross = (W: World) => {
+      const cross = (W: MeshWorld) => {
         const b = body(-1 - c.body), t = tickFor(c.body, sp), out = { jumped: false };
         b.vx = sp;
         let n = 0;
@@ -361,20 +334,20 @@ test('the roll (F69): a flight of steps takes the time of flat ground, every cla
         return { n, y: b.y };
       };
       const f = cross(flat), s = cross(st);
-      assert.ok(s.y === Math.fround(4 * rise), `${c.id} at ${sp} m/s on ${w.physics.engine}: on the top of the ${rise} m flight (${s.y})`);
-      assert.equal(s.n, f.n, `${c.id} at ${sp} m/s on ${w.physics.engine}: the ${rise} m flight in ${s.n} ticks, flat ground in ${f.n}`);
+      assert.ok(s.y === Math.fround(4 * rise), `${c.id} at ${sp} m/s: on the top of the ${rise} m flight (${s.y})`);
+      assert.equal(s.n, f.n, `${c.id} at ${sp} m/s: the ${rise} m flight in ${s.n} ticks, flat ground in ${f.n}`);
       if (sp === 0.5 || sp === 9) row.push(`${c.id[0]}${sp}:${s.n}`);
     }
-    lines.push(`${rise} m on ${w.physics.engine}: ${row.join(' ')}`);
-    flat.physics?.dispose(); st.physics?.dispose();
+    lines.push(`${rise} m: ${row.join(' ')}`);
+    flat.physics.dispose(); st.physics.dispose();
   }
   console.log(`ticks to cross a four-step flight, the same as flat ground (class initial and m/s):\n${lines.join('\n')}`);
 });
 
 // Exact unless cut (ROADMAP F70): a move the controller met nothing on returns the desired translation itself in 64-bit,
-// not Rapier's f32 sum; a flat-floor jump flies the tile arc bit for bit and lands at y === 0 on the tick it lands with the
-// flag off (the floor's height is the world model's box top, not the f32 ray's)
-test('exact unless cut (F70): a free move is the desired 64-bit translation; a flat-floor jump lands at y === 0 on the tile tick', () => {
+// not Rapier's f32 sum; a flat-floor jump lands at y === 0 (the floor's height is the world model's box top, not the f32
+// ray's). (X1b-3: the jump's comparison with the tile arc, tick and distance went with the tile resolver, D8)
+test('exact unless cut (F70): a free move is the desired 64-bit translation; a flat-floor jump lands at y === 0', () => {
   const W = stepWorld(0), P = W.physics!.worldFor(W), ctl = rules.physics.controller;
   const move = (x: number, y: number, z: number, dx: number, dy: number, dz: number, supported: boolean) => {
     const io: CharacterMove = { x, y, z, dx, dy, dz, r: 0.46, h: 1.2, stepUp: R.stepHeight, supported, onGround: false, ceiling: false, stepped: false };
@@ -389,11 +362,10 @@ test('exact unless cut (F70): a free move is the desired 64-bit translation; a f
     const j = move(-3.3, 0, 1.1, dx, R.jumpVelocity * DT, dz, false);
     assert.ok(j.x === -3.3 + dx && j.y === R.jumpVelocity * DT && j.z === 1.1 + dz && !j.ceiling, `a take-off by (${dx}, ${R.jumpVelocity * DT}, ${dz}): (${j.x}, ${j.y}, ${j.z})`);
   }
-  W.physics!.dispose();
-  const tiles = deepMerge(defaultRules, { physics: { engine: 'tiles' } } as never) as Rules;
+  W.physics.dispose();
   for (const sp of [0, 1, 4, 9]) {
-    const arcs = [tiles, rules].map((w) => {
-      const Wd = stepWorld(0, undefined, w), b = body(-4), t = tickFor(0.46, sp), out = { jumped: false }, ys: number[] = [];
+    const arcs = [rules].map(() => {
+      const Wd = stepWorld(0), b = body(-4), t = tickFor(0.46, sp), out = { jumped: false }, ys: number[] = [];
       let land = -1;
       for (let s = 0; s < 90 && land < 0; s++) {
         const it = { mx: sp > 0 ? 1 : 0, mz: 0, jump: s === 0, jumpPressed: s === 0 };
@@ -401,12 +373,10 @@ test('exact unless cut (F70): a free move is the desired 64-bit translation; a f
         ys.push(b.y);
         if (s > 0 && b.grounded) land = s;
       }
-      Wd.physics?.dispose();
+      Wd.physics.dispose();
       return { ys, land, y: b.y, x: b.x };
     });
-    assert.ok(arcs[0].land > 0 && arcs[1].land === arcs[0].land, `at ${sp} m/s: lands on tick ${arcs[1].land}, on tiles ${arcs[0].land}`);
-    assert.ok(arcs[1].y === 0 && arcs[0].y === 0, `at ${sp} m/s: lands at y ${arcs[1].y} (tiles ${arcs[0].y})`);
-    assert.deepEqual(arcs[1].ys, arcs[0].ys, `at ${sp} m/s: the arc is the tile arc bit for bit`);
-    assert.equal(arcs[1].x, arcs[0].x, `at ${sp} m/s: and so is the distance`);
+    assert.ok(arcs[0].land > 0, `at ${sp} m/s: lands on tick ${arcs[0].land}`);
+    assert.ok(arcs[0].y === 0, `at ${sp} m/s: lands at y ${arcs[0].y}`);
   }
 });

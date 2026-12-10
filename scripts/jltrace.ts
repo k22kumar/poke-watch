@@ -8,7 +8,7 @@ import { NO_INPUT } from '../src/sim/types';
 import { SHAPEGROUND_TARGETS } from '../src/rules/targets';
 
 const [sp, fx, fz, hx, hz, d, rise] = process.argv.slice(2);
-const ctx = createRun({ mode: RANGE, seed: 1, species: sp, targets: SHAPEGROUND_TARGETS, ruleOverrides: { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map: 'shapeground', shapes: true }, ...(rise ? { locomotion: { ledge: { rise: +rise } } } : {}) } as never });
+const ctx = createRun({ mode: RANGE, seed: 1, species: sp, targets: SHAPEGROUND_TARGETS, ruleOverrides: { world: { map: 'shapeground', shapes: true }, ...(rise ? { locomotion: { ledge: { rise: +rise } } } : {}) } as never });
 const P = ctx.player, st = () => ctx.world.physics!.worldFor(ctx.world).characterStats ?? { catches: 0, steps: 0 };
 P.x = P.px = +fx - +hx * +d; P.z = P.pz = +fz - +hz * +d; P.y = P.py = 0.05; P.grounded = false;
 for (let s = 0; s < 30; s++) step(ctx, NO_INPUT);

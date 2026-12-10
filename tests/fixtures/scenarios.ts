@@ -35,7 +35,6 @@ export interface Scenario {
   mode: Mode;
   species: string;
   loadout?: string[];
-  worldgen: Record<string, unknown>;
   targets?: TargetSet;
   seconds: number;
   /** the track: the input for this tick (merged over NO_INPUT); return `aim` (and aimX / aimZ) to override the crosshair */
@@ -138,7 +137,7 @@ const fire = (tick: number) => mix({ btn: BTN.basic, press: tick % 30 === 0 ? BT
 // where its twin has Tauros. range-charmander also meets a coat (`coats`: Ember coats the targets), which the tile
 // crater-charmander covered before X1b-1. The tile scenarios X1b-1 deleted or skipped are listed in
 // tests/x1bskips.test.ts.
-const MESH = { mode: RANGE, worldgen: {}, targets: MESH_TARGETS.range };
+const MESH = { mode: RANGE, targets: MESH_TARGETS.range };
 /** every track meets a Pokémon; the tracks whose kit fires spatial shots (Charmander, Mewtwo, the swap squad's
  *  Charmander) also fire one along the crosshair's line (D51; AC replaced X1a's `eyeCasts` here). Caterpie's and
  *  Tauros' kits are melee and fire none */
@@ -337,7 +336,7 @@ function count(ctx: SimContext, inp: InputFrame, cov: Coverage, held: Float64Arr
 
 /** `observe` sees the run after createRun and after every tick (it must only read: tests/matchart.test.ts) */
 export function runScenario(s: Scenario, observe?: (ctx: SimContext) => void): ScenarioResult {
-  const ctx = createRun({ mode: s.mode, seed: 1, species: s.species, loadout: s.loadout, targets: s.targets, ruleOverrides: { ...(s.rules ?? {}), worldgen: s.worldgen } as never });
+  const ctx = createRun({ mode: s.mode, seed: 1, species: s.species, loadout: s.loadout, targets: s.targets, ruleOverrides: (s.rules ?? {}) as never });
   observe?.(ctx);
   const checkpoints: string[] = [];
   const cov = Object.fromEntries(COUNTERS.map((c) => [c, 0])) as Coverage;

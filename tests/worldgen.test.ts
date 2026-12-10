@@ -10,7 +10,6 @@ import { gameplayHash } from '../src/world/hash';
 import { RANGE_SLICE, RANGE3D } from '../src/rules/maps/range';
 import { defaultRules } from '../src/rules/defaults';
 import { isMaterialRole } from '../src/rules/materialroles';
-import { isAdapterModel } from '../src/world/adapter';
 import { MODEL_VERSION, SURFACE_CHUNK, type WorldModel } from '../src/world/model';
 import { PhysicsWorld } from '../src/physics/world';
 import type { AuthoredMap, SpaceIR } from '../src/world/ir';
@@ -27,7 +26,7 @@ test('worldgen: the same map gives the same model, and it survives structuredClo
   assert.deepEqual(structuredClone(a), a);
   assert.equal(a.meta.version, WORLD_VERSION);
   assert.equal(a.meta.source, 'authored:range-slice');
-  assert.ok(!isAdapterModel(a), 'a generated model is not the tile adapter\'s');
+  // (X1b-3: the line that told a generated model from the tile adapter's went with the adapter)
   assert.ok(MODEL_VERSION >= 3);
 });
 

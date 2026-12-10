@@ -14,7 +14,7 @@ import { SignalList, damageText, fillSignals, gatedVis, faintShare, hitFeedbackS
 import { SHAPES, SIGNALS, SIGNAL_KINDS, SIGNAL_STRIDE } from '../src/rules/signals';
 
 function run() {
-  const ctx = createRun({ mode: RANGE, seed: 1, species: 'charmander', ruleOverrides: { worldgen: { arena: 'range' } } as never });
+  const ctx = createRun({ mode: RANGE, seed: 1, species: 'charmander' });
   step(ctx, NO_INPUT);
   const P = ctx.player;
   const a = spawnEnemy(ctx, 'rattata', P.x + 3, P.z - 6, ROLE.raider);

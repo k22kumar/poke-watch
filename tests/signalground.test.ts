@@ -18,7 +18,7 @@ import { SIGNAL_STRIDE } from '../src/rules/signals';
 import { GROUND } from '../src/sim/worldquery';
 import type { SimContext } from '../src/sim/types';
 
-const MESH = (map: string) => ({ physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map, shapes: map === 'shapeground' } });
+const MESH = (map: string) => ({ world: { map, shapes: map === 'shapeground' } });
 function meshRun(map: 'shapeground' | 'range', species = 'croconaw'): SimContext {
   const ctx = createRun({ mode: RANGE, seed: 1, species, targets: map === 'shapeground' ? SHAPEGROUND_TARGETS : RANGE_TARGETS, ruleOverrides: MESH(map) as never });
   step(ctx, NO_INPUT);

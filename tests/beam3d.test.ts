@@ -14,26 +14,21 @@ import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
 import { defaultRules, type Rules } from '../src/rules/defaults';
-import { BIOMES } from '../src/rules/stages';
 import { SPECIES } from '../src/rules/species';
 import { bodyOf } from '../src/rules/sizing';
-import { World } from '../src/sim/world';
 import { createRun, step } from '../src/sim/run';
 import { spawnEnemy } from '../src/sim/enemies';
 import { spawnBody, tpl } from '../src/sim/bodies';
 import { compileMove, movesSystem, slotSpec } from '../src/sim/moves';
 import { stateHash } from '../src/sim/checksum';
-import { MASK, QF, SK, SK_WORLD, solidAt } from '../src/sim/spatial';
-import { PROP_MATERIALS, MATERIALS } from '../src/rules/surfaces';
+import { MASK, QF, SK, SK_WORLD } from '../src/sim/spatial';
 import { BTN, NO_INPUT, type InputFrame, type SimContext, type SimEvent } from '../src/sim/types';
 import { chaseAim, type AimView } from '../src/render/camera';
 import { aimRayOf } from '../src/render/hostframe';
-import type { ArenaProp, ArenaPropKind } from '../src/world/tiles';
 import { deepMerge, type DeepPartial } from '../src/core/util';
 import { worldOf, type WorldQuery } from '../src/sim/worldquery';
 import type { MeshWorld } from '../src/sim/meshworld';
 import { testMap, tileBox, type Box, type Piece } from './fixtures/testmaps';
-import { TILE_RULES } from './fixtures/tilerules';
 
 type V3 = [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -307,7 +302,8 @@ test('cover: a rock stops a Tiny partner\'s beam at Tiny height; a beam above it
 });
 
 test('foliage: a hedge, a bush and a berry bush (leaf: blocksShots false) are not cover; with rules.aim.foliageCover they are', () => {
-  for (const kind of ['hedge', 'bush', 'bushB', 'berry'] as ArenaPropKind[]) assert.equal(MATERIALS[PROP_MATERIALS[kind]!.mat].blocksShots, false, `${kind}: authored as not blocking shots`);
+  // (X1b-3: the tile prop table's line, PROP_MATERIALS hedge, bush, bushB and berry authored as not blocking shots, went
+  // with the table; the hedge below is the kit's foliage piece)
   // X1b-1: on the 3D stack the kit's foliage piece, the hedge (src/rules/archetypes.ts: stops bodies and sight, shots
   // pass); the tile bush and berry bush have no 3D archetype
   // The rule's "on" half (with rules.aim.foliageCover the hedge is cover) does not hold on the 3D stack: a named skip
@@ -323,34 +319,6 @@ test('foliage: a hedge, a bush and a berry bush (leaf: blocksShots false) are no
       else { assert.equal(hitsOn(log, e), 0, `${kind}: foliage as cover`); assert.equal(b.why, 'world'); truthful(ctx, log, []); }
     }
   }
-});
-
-test('foliage on real maps: every leaf prop tile is open above its ground with the combat flag; trees, rocks and walls stay solid', () => {
-  // the tile maps' own check (no run): tile Worlds on the tile rules, until X1b-3 deletes them (X1b-1)
-  const worlds: [string, World][] = [['meadow', new World(TILE_RULES, BIOMES.meadow, 2)], ['dusk', new World(TILE_RULES, BIOMES.dusk, 3)]];
-  for (const loc of ['viridian-forest', 'mt-moon']) {
-    const rules = { ...TILE_RULES, worldgen: { ...TILE_RULES.worldgen, mode: 'generated' as const, locations: { meadow: loc } } };
-    worlds.push([loc, new World(rules, BIOMES.meadow, 1)]);
-  }
-  let soft = 0, hard = 0;
-  for (const [name, W] of worlds) {
-    const M = W.map;
-    // the prop that owns each tile: the last one placed with a material row (sim/props.ts PropField.at)
-    const owner = new Map<number, ArenaProp>();
-    for (const p of M.props) if (PROP_MATERIALS[p.kind]) for (let j = p.y; j < p.y + p.h; j++) for (let i = p.x; i < p.x + p.w; i++) owner.set(j * W.w + i, p);
-    for (const p of M.props) {
-      const k = p.y * W.w + p.x, pm = owner.has(k) ? PROP_MATERIALS[owner.get(k)!.kind] : undefined;
-      if (p.x >= W.w || p.y >= W.h || M.stairs[k] || M.terrain[k] === 3 || (W.over && W.over[k] > 0)) continue;
-      const x = p.x - W.half + 0.5, z = p.y - W.half + 0.5, y = M.elev[k] + 0.3;
-      const isWall = M.wall[k] === 1, isLow = M.platform[k] > 0.3;
-      if (!isWall && !isLow) continue;
-      const open = solidAt(W, x, y, z, SK_WORLD, QF.foliage) === 0, plain = solidAt(W, x, y, z, SK_WORLD) === 0;
-      assert.equal(plain, false, `${name} ${p.kind}: solid without the flag`);
-      if (pm && !MATERIALS[pm.mat].blocksShots) { assert.ok(open, `${name} ${p.kind} at ${p.x},${p.y}: foliage is open`); soft++; }
-      else { assert.ok(!open, `${name} ${p.kind} at ${p.x},${p.y}: still cover`); hard++; }
-    }
-  }
-  assert.ok(soft > 10 && hard > 10, `both kinds met (${soft} foliage, ${hard} cover tiles)`);
 });
 
 // ------------------------------------------------------------------------------------------------ decks

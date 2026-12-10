@@ -5,7 +5,7 @@ import { Grid } from '../core/grid';
 import { newContactStats } from './contacts';
 import { Rng, streamSeed } from '../core/rng';
 import { deepMerge } from '../core/util';
-import { defaultRules, is3D, type Rules } from '../rules/defaults';
+import { defaultRules, type Rules } from '../rules/defaults';
 import { buildTypeChart } from '../rules/elements';
 import { SPECIES, SPECIES_BY_ID } from '../rules/species';
 import { BIOMES, STAGES, type BiomeDef } from '../rules/stages';
@@ -19,14 +19,13 @@ import { playerSystem } from './player';
 import { EnemyPool, ProjectilePool, ZonePool } from './pools';
 import { BodyPool, bodySystem, seedBodies } from './bodies';
 import { cellSystem } from './cells';
-import { exposureSystem, hazardSystem, tideSystem } from './hazards';
+import { exposureSystem } from './hazards';
 import { coatSystem } from './coats';
 import { addLoadoutMember, squadSystem } from './squad';
 import { learnMove, makePlayer, recompute } from './progression';
 import { initBalance, memberCombat } from './balance';
 import { heroKit } from '../rules/heroes';
 import { NO_INPUT, freshAimState, type HookRunner, type InputFrame, type SimContext, type System } from './types';
-import { World } from './world';
 import { CapLog } from './caplog';
 import { evolutionSystem } from './evolution';
 import { swapSystem } from './swap';
@@ -60,7 +59,7 @@ const gridSystem: System = {
   },
 };
 
-const DEFAULT_SYSTEMS: System[] = [playerSystem, squadSystem, swapSystem, evolutionSystem, targetSystem, gridSystem, enemySystem, coatSystem, movesSystem, projectileSystem, zoneSystem, bodySystem, objectiveSystem, weatherSystem, cellSystem, hazardSystem, tideSystem, exposureSystem];
+const DEFAULT_SYSTEMS: System[] = [playerSystem, squadSystem, swapSystem, evolutionSystem, targetSystem, gridSystem, enemySystem, coatSystem, movesSystem, projectileSystem, zoneSystem, bodySystem, objectiveSystem, weatherSystem, cellSystem, exposureSystem];
 
 export function createRun(opts: RunOptions): SimContext {
   const mods = [...(opts.mode?.mods ?? []), ...(opts.mods ?? [])];
@@ -81,8 +80,8 @@ export function createRun(opts: RunOptions): SimContext {
       spawn: new Rng(streamSeed(seed, 'spawn')), combat: new Rng(streamSeed(seed, 'combat')),
       world: new Rng(streamSeed(seed, 'world')), ai: new Rng(streamSeed(seed, 'ai')),
     },
-    world: null as unknown as World,
-    grid: new Grid((rules.worldgen.mode === 'generated' ? Math.max(rules.world.size, rules.worldgen.size) : rules.world.size) + 40, rules.world.gridCell, rules.enemy.cap),
+    world: null as unknown as MeshWorld,
+    grid: new Grid(rules.world.size + 40, rules.world.gridCell, rules.enemy.cap),
     player: makePlayer({ rules }, species),
     players: [],
     enemies: new EnemyPool(rules.enemy.cap),
@@ -97,16 +96,16 @@ export function createRun(opts: RunOptions): SimContext {
     aim: freshAimState(),
     speciesIndex: SPECIES,
     caplog: new CapLog(rules.caps.logSize),
-    physics: null,
-    nav: null,
+    physics: null as unknown as PhysicsBridge,
+    nav: null as unknown as NavBridge,
     recap: null,
     targets: null,
     balance: initBalance(opts.balance),
     contactStats: newContactStats(),
   };
-  // I1c: the navigation bridge holds the physics bridge, so with both flags on it is the 3D stack's (NavBridge.full)
-  ctx.physics = rules.physics.engine === 'rapier' ? new PhysicsBridge(rules) : null;
-  ctx.nav = rules.nav.engine === 'navmesh' ? new NavBridge(rules, ctx.physics) : null;
+  // I1c: the navigation bridge holds the physics bridge
+  ctx.physics = new PhysicsBridge(rules);
+  ctx.nav = new NavBridge(rules, ctx.physics);
   ctx.players.push(ctx.player);
   recompute(ctx);
   ctx.player.hp = ctx.player.maxHp;
@@ -121,19 +120,18 @@ export function createRun(opts: RunOptions): SimContext {
   return ctx;
 }
 
-/** The match start on a map, for any mode (docs/hero-shooter-pivot.md §8a 4): the World, every pool cleared, the player at
- *  the spawn with its hazard state reset, the flow field, and the map's loose bodies (seedBodies). `species` is the
- *  World's navigation species list. */
-function enterMap(ctx: SimContext, biome: BiomeDef, seed: number) {
-  // G1a: rules.world.source 'mesh' plays a generated WorldModel (sim/meshworld.ts) on the 3D stack. The context keeps
-  // its World type (the world seam: tests/worldseam.test.ts); every sim system reads a world through worldOf only
-  ctx.world = ctx.rules.world.source === 'mesh' ? (meshWorldFor(ctx, biome) as unknown as World) : new World(ctx.rules, biome, seed, ctx.physics);
-  // the previous map's physics world and navmeshes are freed here; the new physics world is built now (the World holds
-  // the bridge: ROADMAP F64; built from the tile state worldOf's receiver shares), worldOf builds the navmeshes
-  ctx.physics?.reset();
-  ctx.nav?.reset();
+/** The match start on a map, for any mode (docs/hero-shooter-pivot.md §8a 4): the world, every pool cleared, the player at
+ *  the spawn with its hazard state reset, the navigation goal, and the map's loose bodies (seedBodies). */
+function enterMap(ctx: SimContext, biome: BiomeDef) {
+  // G1a: a run plays a generated WorldModel (sim/meshworld.ts); every sim system reads it through worldOf only (the world
+  // seam: tests/worldseam.test.ts)
+  ctx.world = meshWorldFor(ctx, biome);
+  // the previous map's physics world and navmeshes are freed here; the new physics world is built now (keyed by the
+  // model worldOf's receiver shares), worldOf builds the navmeshes
+  ctx.physics.reset();
+  ctx.nav.reset();
   const W = worldOf(ctx);
-  ctx.physics?.worldFor(W);
+  ctx.physics.worldFor(W);
   ctx.enemies.clear(); ctx.projectiles.clear(); ctx.zones.clear(); ctx.bodies.clear();
   ctx.player.carrying = false;
   const P = ctx.player;
@@ -144,10 +142,9 @@ function enterMap(ctx: SimContext, biome: BiomeDef, seed: number) {
   seedBodies(ctx);
 }
 
-/** the mesh world of rules.world.map (src/rules/maps): the 3D stack only */
+/** the mesh world of rules.world.map (src/rules/maps) */
 function meshWorldFor(ctx: SimContext, biome: BiomeDef): MeshWorld {
   const rules = ctx.rules, id = rules.world.map, map = mapById(id);
-  if (!is3D(rules) || !ctx.physics || !ctx.nav) throw new Error('rules.world.source mesh needs rules.physics.engine rapier and rules.nav.engine navmesh (the 3D stack)');
   if (!map) throw new Error(`rules.world.map: no authored map '${id}'`);
   // the shape switch (SH2; docs/SHAPES.md section 12): with it off, a map with any part other than an axis box is refused
   if (!rules.world.shapes && needsShapes(map)) throw new Error(`rules.world.map '${id}' has shape objects (turned boxes, convex parts or exact meshes): it needs rules.world.shapes (the page: ?shapes=1)`);
@@ -157,16 +154,16 @@ function meshWorldFor(ctx: SimContext, biome: BiomeDef): MeshWorld {
 
 /** Free what a run owns outside the JS heap: its physics world (wasm memory never shrinks, and an unfreed Rapier world
  *  leaks for good: docs/spikes/S1-physics.md §6, owner O7) and its navmeshes (recast-navigation's wasm heap, the same
- *  rule). Idempotent; a run on tiles and flow fields has nothing to free. The run is not stepped again after it. */
+ *  rule). Idempotent. The run is not stepped again after it. */
 export function disposeRun(ctx: SimContext): void {
-  ctx.physics?.dispose();
-  ctx.nav?.dispose();
+  ctx.physics.dispose();
+  ctx.nav.dispose();
 }
 
 export function startStage(ctx: SimContext, stage: number) {
   ctx.stage = stage;
   const biome = BIOMES[STAGES[stage % STAGES.length].biome];
-  enterMap(ctx, biome, ctx.rules.worldgen.regionSeed >= 0 ? ctx.rules.worldgen.regionSeed : (ctx.seed + stage * 7919) >>> 0);
+  enterMap(ctx, biome);
   ctx.stageTime = 0;
   ctx.objective = null;
   for (const m of ctx.player.squad) m.sturdyUsed = false;

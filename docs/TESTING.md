@@ -56,10 +56,9 @@ not guard it as well.
 
 ## The frozen tile suites
 
-`habitat`, `habaudit`, `habsanct`, `habstate`, `habtac`, `habtide`, `lagoon`, `graves` and `locations` test the tile game's
-habitat and location generators, which are frozen (decision D8) until X1b deletes them. They are about half of
-`npm test`'s summed test time (2026-12-02: about 220 s of 417 s). `npm run test:quick` skips them; `npm test`, every gate
-profile and CI keep them. X1b deletes them with their code; update `TILE_SUITES` in `scripts/testquick.ts` then.
+The tile game's habitat and location suites (`habitat`, `habaudit`, `habsanct`, `habstate`, `habtide`, `lagoon`, `graves`,
+`locations`) went with their code at X1b-3. `npm run test:quick` now runs every suite (`TILE_SUITES` in
+`scripts/testquick.ts` is empty).
 
 ## Rules for tests
 

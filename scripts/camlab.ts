@@ -9,7 +9,8 @@
 //            distance to it; the nearest the lens comes to the body
 // Clip and under ground are the gate (--gate: exit 1 on any tick of either); the rest are diagnostics. Sprite outlines
 // are the class fallback (Node decodes no art).
-// usage: npx tsx scripts/camlab.ts [--species id,id,…|ladder] [--physics rapier] [--gate]
+// usage: npx tsx scripts/camlab.ts [--species id,id,…|ladder] [--gate] (on the 3D range; the tile range and --physics
+// went at X1b-3)
 import '../tests/setup/physics';
 import '../tests/setup/nav';
 import { anatomyOf } from '../src/rules/anatomy';
@@ -22,14 +23,13 @@ import { PropIndex, RigWorld } from '../src/render/rigworld';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { worldOf } from '../src/sim/worldquery';
 import { NO_INPUT, type InputFrame } from '../src/sim/types';
-import { fromArenaMap } from '../src/world/adapter';
 import { LAB_LADDER } from '../src/ui/camlab';
 
 const argv = process.argv.slice(2);
 const opt = (k: string, d: string) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 const named = opt('--species', 'tynamo,diglett,azurill,dugtrio,charmander,hariyama,celesteela,wailord,eternatus');
 const species = named === 'ladder' ? [...LAB_LADDER] : named.split(',');
-const rapier = opt('--physics', 'tiles') === 'rapier';
+if (argv.includes('--physics')) throw new Error('--physics was removed (X1b-3: every run is on the 3D stack)');
 const gate = argv.includes('--gate');
 
 const D2R = Math.PI / 180, TICK = 1 / 60;
@@ -48,14 +48,14 @@ const SCRIPT: Beat[] = [
 ];
 const END = SCRIPT[SCRIPT.length - 1][1];
 
-console.log(`the wall exercise, ${rapier ? 'rapier + navmesh (the 3D stack)' : 'tile physics (as first played)'}, ${Math.round(END / TICK)} ticks`);
+console.log(`the wall exercise on the 3D range, ${Math.round(END / TICK)} ticks`);
 let failed = 0;
 for (const id of species) {
   const sp = SPECIES_BY_ID[id];
   if (!sp) { console.log(`${id}: not a species`); failed++; continue; }
-  const ctx = createRun({ seed: 1, species: id, ruleOverrides: { worldgen: { arena: 'range' }, ...(rapier ? { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' } } : {}) } } as never);
+  const ctx = createRun({ seed: 1, species: id });
   try {
-    const P = ctx.player, W = new RigWorld(worldOf(ctx), new PropIndex(fromArenaMap(ctx.world.map)));
+    const P = ctx.player, W = new RigWorld(worldOf(ctx), new PropIndex(ctx.world.model));
     // 1.5 m east of the terrace's east face (the terrace is 16 m west of the spawn's column, 15 to 33 m north of it)
     const x0 = ctx.world.spawn[0] - 17, z0 = ctx.world.spawn[1] - 23.5;
     P.x = P.px = x0; P.z = P.pz = z0; P.y = P.py = ctx.world.height(x0, z0); P.facing = Math.PI / 2;

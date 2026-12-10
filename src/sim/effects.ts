@@ -60,7 +60,6 @@ import { Contacts, MASK, SK, SK_WORLD, spatialQuery, sweep } from './spatial';
 import { combatFlags } from './aim';
 import { GROUND, worldOf } from './worldquery';
 import { RayHit } from '../world/sight';
-import { collisionOn } from './contacts';
 import { responseFor } from '../rules/collision';
 
 /** I1c (ROADMAP F65): the 3D stack's world stop for an enemy shot and a planar player shot. The segment it flew this
@@ -193,11 +192,10 @@ export const projectileSystem = {
     const Pr = ctx.projectiles;
     const E = ctx.enemies;
     const P = ctx.player;
-    const W = worldOf(ctx), T = W.tiles;
+    const W = worldOf(ctx);
     const lightBodies = capsOn(ctx, 'interception');
     // the active partner's hurt cylinder (rules/sizing.ts: its size class, or the old shared 0.55 m × 1.2 m)
     const pr = partnerRadius(P.species, ctx.rules), ph = partnerHeight(P.species, ctx.rules);
-    const N3 = ctx.nav !== null && ctx.nav.full; // I1c: shots stop on Rapier (F65)
     for (let i = 0; i < Pr.hi; i++) {
       if (!Pr.alive[i]) continue;
       // a caught shot waits at the hold point (Phase 8a); it neither ages nor hits until it is released
@@ -215,15 +213,11 @@ export const projectileSystem = {
         const hx = Pr.x[i], hy = Pr.y[i], hz = Pr.z[i];
         Pr.x[i] += Pr.vx[i] * dt;
         Pr.z[i] += Pr.vz[i] * dt;
-        if (T.los && N3) {
-          // I1c: the same cover on Rapier (F65): the segment flown against the walls, and the ground band
+        {
+          // I1c: cover on Rapier (F65): the segment flown against the walls, and the ground band
           Pr.y[i] += Pr.vy[i] * dt;
           if (shotStopped(ctx, hx, hy, hz, Pr.x[i], Pr.y[i], Pr.z[i]) || W.surfaceAt(Pr.x[i], Pr.y[i], Pr.z[i]) > Pr.y[i] - 0.15) { Pr.kill(i); continue; }
-        } else if (T.los) {
-          // location maps: terrain and walls are cover (a cliff lip, trees, rock, a boulder or a bush top stops it)
-          Pr.y[i] += Pr.vy[i] * dt;
-          if (T.wallAt(Pr.x[i], Pr.z[i]) && !(T.over && T.node(Pr.x[i], Pr.z[i], Pr.y[i]) >= T.w * T.h) || W.surfaceAt(Pr.x[i], Pr.y[i], Pr.z[i]) > Pr.y[i] - 0.15) { Pr.kill(i); continue; }
-        } else Pr.y[i] = W.surfaceAt(Pr.x[i], GROUND, Pr.z[i]) + 0.9;
+        }
         // rocks and boulders are cover: enemy shots stop on them
         let blocked = false;
         eachBodyIn(ctx, Pr.x[i], Pr.z[i], Pr.radius[i], (b) => { if (tpl(ctx, b).weight >= 1) blocked = true; });
@@ -280,16 +274,15 @@ export const projectileSystem = {
         Pr.x[i] += Pr.vx[i] * dt;
         Pr.z[i] += Pr.vz[i] * dt;
       }
-      // layered maps: the surface under the shot at its own level (a deck above, or the ground below it)
-      const ground = T.over ? W.surfaceAt(Pr.x[i], Pr.y[i] - 0.7, Pr.z[i]) : W.surfaceAt(Pr.x[i], GROUND, Pr.z[i]);
+      const ground = W.surfaceAt(Pr.x[i], GROUND, Pr.z[i]);
       if (kind === PK.lob) {
         const f = 1 - Math.max(0, Pr.life[i]) / Pr.maxLife[i];
         Pr.y[i] = ground + 0.6 + dsin(f * Math.PI) * 4.5;
         if (Pr.life[i] <= 0) { explode(ctx, i); Pr.kill(i); }
         continue;
       }
-      if (T.los && kind !== PK.orbit) {
-        // location maps: a shot keeps its height, sinks off a ledge (7 m/s) and stops on a rising cliff face
+      if (kind !== PK.orbit) {
+        // a shot keeps its height, sinks off a ledge (7 m/s) and stops on a rising cliff face
         const prev = Pr.y[i];
         if (ground + 0.7 > prev + 0.6) { endShot(ctx, i); continue; }
         Pr.y[i] = Math.max(ground + 0.7, prev - 7 * dt);
@@ -304,8 +297,8 @@ export const projectileSystem = {
         const dx = E.x[e] - Pr.x[i], dz = E.z[e] - Pr.z[i];
         const rr = Pr.radius[i] + E.radius[e];
         if (dx * dx + dz * dz > rr * rr) continue;
-        // location maps: a shot passes over a creature on the floor below (or under one on the ledge above)
-        if (T.los && kind !== PK.orbit && Math.abs(Pr.y[i] - (E.y[e] + E.tall[e] * 0.5)) > 1.1 + E.tall[e] * 0.5) continue;
+        // a shot passes over a creature on the floor below (or under one on the ledge above)
+        if (kind !== PK.orbit && Math.abs(Pr.y[i] - (E.y[e] + E.tall[e] * 0.5)) > 1.1 + E.tall[e] * 0.5) continue;
         if (Pr.recentlyHit(i, e, ctx.time)) continue;
         const cool = kind === PK.orbit || kind === PK.boomerang ? 0.45 : 999;
         Pr.markHit(i, e, ctx.time + cool);
@@ -335,10 +328,8 @@ export const projectileSystem = {
       if (Pr.alive[i] && Pr.life[i] <= 0) endShot(ctx, i);
       // out of bounds / hit wall
       if (Pr.alive[i] && kind === PK.straight && ground > Pr.y[i] + 1.5) endShot(ctx, i);
-      // location maps: trees, rock masses and buildings stop your shots too (cover works both ways)
-      else if (Pr.alive[i] && T.los && (kind === PK.straight || kind === PK.homing || kind === PK.boomerang) && (N3
-        ? shotStopped(ctx, sx0, sy0, sz0, Pr.x[i], Pr.y[i], Pr.z[i]) // I1c: on Rapier (F65)
-        : T.wallAt(Pr.x[i], Pr.z[i]) && !(T.over && T.node(Pr.x[i], Pr.z[i], Pr.y[i]) >= T.w * T.h))) endShot(ctx, i);
+      // trees, rock masses and buildings stop your shots too (cover works both ways; on Rapier, I1c F65)
+      else if (Pr.alive[i] && (kind === PK.straight || kind === PK.homing || kind === PK.boomerang) && shotStopped(ctx, sx0, sy0, sz0, Pr.x[i], Pr.y[i], Pr.z[i])) endShot(ctx, i);
     }
     // Phase 8a: shots of opposite teams that overlap after moving: deflect, catch or cancel by Weight
     interceptPass(ctx);
@@ -354,7 +345,7 @@ export const zoneSystem = {
     const W = worldOf(ctx);
     // Pokémon collision (task PC-R): a charge strikes each Pokémon once; the dash response (the running move's own entry
     // first, as the touch reads it in sim/contacts.ts) says whether its hit keeps its own knockback
-    const CA = collisionOn(ctx), hitKnock = !CA || responseFor(ctx.rules.collision, 'dash', P.reflexDash ? undefined : P.dashMove).hitKnock;
+    const hitKnock = responseFor(ctx.rules.collision, 'dash', P.reflexDash ? undefined : P.dashMove).hitKnock;
     for (let i = 0; i < Z.hi; i++) {
       if (!Z.alive[i]) continue;
       if (Z.attach[i]) { Z.x[i] = P.x; Z.z[i] = P.z; }
@@ -413,13 +404,11 @@ export const zoneSystem = {
         if (!doTick) continue;
         if (kind === ZK.dashHit) {
           // Pokémon collision (task PC-R): one hit per Pokémon per charge, and the hit's own knockback per the response
-          if (CA) {
-            if (E.dashHit[e] === P.dashSerial || !hurtable(ctx, e)) continue;
-            E.dashHit[e] = P.dashSerial;
-            const spec = fill(ctx, i, E.x[e] - P.x, E.z[e] - P.z, true);
-            if (!hitKnock) spec.knock = 0;
-            damageEnemy(ctx, e, Z.dmg[i], spec);
-          } else damageEnemy(ctx, e, Z.dmg[i], fill(ctx, i, E.x[e] - P.x, E.z[e] - P.z, true));
+          if (E.dashHit[e] === P.dashSerial || !hurtable(ctx, e)) continue;
+          E.dashHit[e] = P.dashSerial;
+          const spec = fill(ctx, i, E.x[e] - P.x, E.z[e] - P.z, true);
+          if (!hitKnock) spec.knock = 0;
+          damageEnemy(ctx, e, Z.dmg[i], spec);
         } else {
           damageEnemy(ctx, e, Z.dmg[i], fill(ctx, i, E.x[e] - Z.x[i], E.z[e] - Z.z[i], true));
         }

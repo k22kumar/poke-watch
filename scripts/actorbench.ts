@@ -9,6 +9,8 @@
 // 4.8 m/s walker) in a fixed heading per point. Clock: performance.now(), never in sim output.
 import { initPhysicsNode } from '../src/physics/node';
 import { initNavNode } from '../src/nav/node';
+import { mapById } from '../src/rules/maps';
+import { needsShapes } from '../src/world/gen';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { NO_INPUT } from '../src/sim/types';
 import { NavBridge } from '../src/sim/navseam';
@@ -21,9 +23,11 @@ await initPhysicsNode();
 await initNavNode();
 const arg = (k: string, d: string) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : d);
 const pos = process.argv.slice(2).filter((a, i, A) => !a.startsWith('--') && !(i > 0 && A[i - 1].startsWith('--')));
-const map = pos[0] ?? 'river-gorge', seed = Number(pos[1] ?? 1), n = Number(arg('--n', '500')), repeat = Number(arg('--repeat', '200'));
-const wg = { mode: 'generated', regionSeed: seed, locations: { meadow: map, dusk: map, badlands: map, frost: map } };
-const runOf = (extra: object = {}) => createRun({ mode: RANGE, seed, species: 'totodile', ruleOverrides: { worldgen: wg, physics: { engine: 'rapier' }, nav: { engine: 'navmesh', ...extra } } as never });
+// X1b-3: [map] is an authored 3D map (src/rules/maps; the tile maps went), on the shape switch when it has shapes
+const map = pos[0] ?? 'range', seed = Number(pos[1] ?? 1), n = Number(arg('--n', '500')), repeat = Number(arg('--repeat', '200'));
+if (!mapById(map)) throw new Error(`no authored map '${map}' (the tile maps went at X1b-3)`);
+const where = { world: { map, shapes: needsShapes(mapById(map)!) } };
+const runOf = (extra: object = {}) => createRun({ mode: RANGE, seed, species: 'totodile', ruleOverrides: { ...where, nav: { ...extra } } as never });
 const q = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 
 // the build, with drop links and without (rules.nav.drops.max 0: no fall qualifies)

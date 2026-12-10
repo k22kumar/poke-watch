@@ -28,6 +28,6 @@ test('on the 3D range an effect in a covered room stands on its floor; a terrace
 });
 
 test('on the tile World an effect takes the tile ground, as before', () => {
-  const ctx = createRun({ seed: 1, species: 'charmander', mode: RANGE, ruleOverrides: { worldgen: { arena: 'range' } } as never });
+  const ctx = createRun({ seed: 1, species: 'charmander', mode: RANGE });
   for (const [x, z] of [[0, 0], [-26, -12], [10, 20]]) assert.equal(effectGround(ctx, x, z), ctx.world.height(x, z));
 });

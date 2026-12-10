@@ -83,10 +83,8 @@ function botStep(bot: Bot, ctx: SimContext): InputFrame {
   }
   // the survivor pulls: a target to drift to (an objective) and how hard
   const [gx, gz, gd, objPull] = survivorPull(bot, ctx);
-  // orbit the centre so the bot does not pin itself on the map edge. Authored arenas are built around the map centre;
-  // a generated region's open centre is its hub (the spawn clearing), which can sit anywhere
-  const [ox0, oz0] = W.tiles.map.gen ? W.spawn : [0, 0];
-  const rx = P.x - ox0, rz = P.z - oz0;
+  // orbit the map's centre so the bot does not pin itself on the map edge
+  const rx = P.x, rz = P.z;
   const cx = -rz * 0.004 - rx * 0.002, cz = rx * 0.004 - rz * 0.002;
   const gl = dhypot(gx, gz) || 1;
   const threat = dhypot(ax, az);
@@ -97,11 +95,12 @@ function botStep(bot: Bot, ctx: SimContext): InputFrame {
   if (L > 0.001) { mx /= L; mz /= L; } else { mx = dsin(ctx.time * 0.3); mz = dcos(ctx.time * 0.3); }
   // steer around trees, water and cliffs: rotate the heading until the way ahead is clear; in a liquid (knocked or
   // pushed in), head straight for the nearest shore first
-  const shore = W.tiles.hazards ? shoreFor(ctx) : null;
+  const H = ctx.rules.hazards.enabled;
+  const shore = H ? shoreFor(ctx) : null;
   // hazards on, a lip or a shore is not a wall: probe the whole 1.4 m (a single point can sit past a narrow lip), and
   // also where the current velocity carries it
   const st = ctx.rules.player.stepHeight;
-  const centre = W.tiles.hazards
+  const centre = H
     ? (dx: number, dz: number) => !W.blockedFor(P.x + dx * 0.6, P.y, P.z + dz * 0.6, st) && !W.blockedFor(P.x + dx, P.y, P.z + dz, st) && !W.blockedFor(P.x + dx * 1.4, P.y, P.z + dz * 1.4, st)
     : (dx: number, dz: number) => !W.blockedFor(P.x + dx * 1.4, P.y, P.z + dz * 1.4, st);
   // the partner's footprint must fit the way ahead too (its edges, not only its centre line), so the bot does not steer a
@@ -118,7 +117,7 @@ function botStep(bot: Bot, ctx: SimContext): InputFrame {
       if (clear(tx, tz)) { mx = tx; mz = tz; break; }
     }
   }
-  if (W.tiles.hazards && !shore) {
+  if (H && !shore) {
     // momentum toward a hazard lip (not a wall): brake against it
     const v = dhypot(P.vx, P.vz);
     if (v > 1) { const ux = P.vx / v, uz = P.vz / v, d = 0.5 + v * 0.12; const hx = P.x + ux * d, hz = P.z + uz * d;
@@ -130,7 +129,7 @@ function botStep(bot: Bot, ctx: SimContext): InputFrame {
   let btn = (basicInReach(ctx) ? BTN.basic : 0) | BTN.a | BTN.b | (wantsTag(bot, ctx) ? BTN.sig : 0);
   // hazards on: a lunge (dash-shaped move) flies at the nearest enemy and crosses a lip like walking does, so the bot
   // holds one only when the line to that enemy stays on solid ground
-  if (W.tiles.hazards) for (const [slot, bit] of [[0, BTN.basic], [1, BTN.a], [2, BTN.b]] as const) {
+  if (H) for (const [slot, bit] of [[0, BTN.basic], [1, BTN.a], [2, BTN.b]] as const) {
     if (!(btn & bit) || slot >= P.moves.length) continue;
     const s = slotSpec(ctx, slot);
     if (s.archetype !== 'dash') continue;
@@ -143,7 +142,7 @@ function botStep(bot: Bot, ctx: SimContext): InputFrame {
   // hazards on: a dash and the slide after it cover ~5.5 m, far past the look-ahead, so none of it may cross open air
   // or a liquid
   let dash = close && ctx.tick % 50 === 0;
-  if (dash && W.tiles.hazards && !shore) for (let d = 0.5; d <= 7 && dash; d += 0.5) { const x = P.x + mx * d, z = P.z + mz * d; if (W.blockedFor(x, P.y, z, st) && !W.solidFor(x, P.y, z, st)) dash = false; }
+  if (dash && H && !shore) for (let d = 0.5; d <= 7 && dash; d += 0.5) { const x = P.x + mx * d, z = P.z + mz * d; if (W.blockedFor(x, P.y, z, st) && !W.solidFor(x, P.y, z, st)) dash = false; }
   return { mx, mz, jump: false, dash, btn };
 }
 

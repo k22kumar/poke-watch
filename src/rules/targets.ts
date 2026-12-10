@@ -8,9 +8,9 @@
 // Respawn is a fixed tick count (rules.targets.respawn), no RNG.
 
 type TargetKind = 'dummy' | 'patrol' | 'strafe';
-/** where on the map: the player's spawn, a habitat ModeGraph place (the contest, team A's or B's staging), or a named
- *  marker of a generated map (`marker`: WORLDGEN3D Q22.4, targets anchor to markers; task X1a) */
-export type AnchorFrom = 'spawn' | 'contest' | 'stageA' | 'stageB' | 'marker';
+/** where on the map: the player's spawn, or a named marker of a generated map (`marker`: WORLDGEN3D Q22.4, targets anchor
+ *  to markers; task X1a). The tile habitat maps' places (the contest, team A's or B's staging) went at X1b-3 */
+export type AnchorFrom = 'spawn' | 'marker';
 interface TargetDef {
   species: string;
   kind: TargetKind;
@@ -69,13 +69,4 @@ export const RANGE_MESH_TARGETS: TargetSet = {
 /** the target set of an authored 3D map (rules.world.map), when it has its own */
 export const MESH_TARGETS: Readonly<Record<string, TargetSet>> = { range: RANGE_MESH_TARGETS, shapeground: SHAPEGROUND_TARGETS };
 
-/** a habitat map's set: on the contest and on team B's staging (the Hold's two ends) */
-export const HABITAT_TARGETS: TargetSet = {
-  id: 'habitat',
-  targets: [
-    { species: 'geodude', kind: 'dummy', from: 'contest', dx: 2, dz: 0 },
-    { species: 'rattata', kind: 'patrol', from: 'contest', dx: -3, dz: 0, path: [[-3, 0], [-3, 4], [3, 4], [3, 0]] },
-    { species: 'gastly', kind: 'strafe', from: 'stageB', dx: 0, dz: 0 },
-  ],
-};
 

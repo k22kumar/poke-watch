@@ -1,5 +1,7 @@
 # Hazards: liquids you can enter, and edges you can fall from
 
+*X1b-3 (2026-12-09): the tile World, its chasms, the vent fields and the tide went; the 3D stack keeps the liquid exposure rule on the model's liquid volumes and the fall below the lowest floor (sim/hazards.ts exposureSystem). Nothing stops an enemy walking over a lip on its own on the 3D stack (ROADMAP F294). X1c rewrites this doc; I4 owns the 3D rules.*
+
 Water and lava are no longer walls, and a location map's chasm is no longer rock. Any Pokémon can walk into a liquid
 or off an open edge, or be knocked into one. What happens next depends on the Pokémon and on where its body actually is.
 The code is in `src/sim/hazards.ts` (exposure), `src/sim/world.ts` (collision, support, contact), `src/sim/player.ts` and

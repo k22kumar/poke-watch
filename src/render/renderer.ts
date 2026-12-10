@@ -12,7 +12,6 @@ import { BODY_KINDS, BODY_TEMPLATES } from '../rules/materials';
 import { PK, ZK } from '../sim/pools';
 import type { SimContext, SimEvent } from '../sim/types';
 import { pinchActive } from '../sim/combat';
-import { tidePhase } from '../sim/hazards';
 import { MOVE_BY_KEY } from '../rules/moves';
 const MOVE_NAMES: Record<string, string> = new Proxy({}, { get: (_t, k: string) => MOVE_BY_KEY[k]?.name });
 import { CAST_CLIP, OVERLAY, TEXELS_PER_METRE, clipLength, dirIndex, frameAt, hitTime, type AnimState, type CreatureArt } from '../assets/art';
@@ -25,8 +24,8 @@ import { PixelLayer } from './pixelfx';
 import { ELEMENT_FX } from './pixelart';
 import { skyFor } from './sky';
 
-/** palette key for a world: a location map's own art (src/world/locations), else the stage biome */
-const artKey = (ctx: SimContext) => ctx.world.map.gen?.loc?.art ?? ctx.world.biome.id;
+/** palette key for a world: the stage biome */
+const artKey = (ctx: SimContext) => ctx.world.biome.id;
 import { bearingOf, CHASE_CONFIG, chaseAim, lookPitchRange, offFrameCue, type OffFrameCue, type ViewSample } from './camera';
 import type { ThreeCamera, ThreeFrame, ThreeSheet } from './threehost';
 import { chaseSubject } from './chaseinput';
@@ -561,7 +560,7 @@ export class Renderer {
     const px = P.px + (P.x - P.px) * alpha, py = P.py + (P.y - P.py) * alpha, pz = P.pz + (P.z - P.pz) * alpha;
     // over open air (a chasm: sim/hazards.ts) the camera stays at the height of the last safe ground and watches the fall,
     // instead of diving into the chasm after the Pokémon
-    const overVoid = ctx.world.hazards && ctx.world.support(px, pz, py) === -Infinity;
+    const overVoid = ctx.rules.hazards.enabled && ctx.world.support(px, pz, py) === -Infinity;
     const cy = overVoid ? Math.max(py, P.safeY) : py;
     // third person: the rig orbits the Pokémon (mouse / right stick), on CL's law: the law from the anatomy table, the
     // sprite's measured outline as drawn (render/framing.ts; the size class's fallback without art) and the framing source
@@ -903,17 +902,6 @@ export class Renderer {
         if (C.charge[k] > 0) { const cn = (n: number) => n >= 0 && n < C.charge.length && C.charge[n] > 0; const cm = (i0 < C.w - 1 && cn(k + 1) ? 1 : 0) | (i0 > 0 && cn(k - 1) ? 2 : 0) | (cn(k + C.w) ? 4 : 0) | (cn(k - C.w) ? 8 : 0); put(D, x, z, 0.5, [1, 0.95, 0.3], Math.floor(this.time * 30 + k) % 2 ? 0.85 : 0.45, 5, cm, 0, 0, y + 0.02); if (Math.random() < dt * 12) this.px.spawn('spark', x + rnd(-0.4, 0.4), y + 0.3, z + rnd(-0.4, 0.4), rnd(-1, 1), rnd(0.5, 1.5), rnd(-1, 1), 0.2, 1); }
         if (C.steam[k] > 0 && Math.random() < dt * 6) this.px.spawn('snow', x + rnd(-0.4, 0.4), y + 0.3, z + rnd(-0.4, 0.4), rnd(-0.2, 0.2), rnd(0.8, 1.6), rnd(-0.2, 0.2), 0.7, 1);
       } }
-    // the tide (sim/hazards.ts tideSystem): at high water a water sheet lies over the flooded floor at the surface the sim
-    // uses
-    if (!hideO && W.tide) {
-      const TD = W.tide, warn = !W.tideHigh && tidePhase(ctx) === 'warn', vx = this.camX, vz = this.camZ, r2 = 40 * 40;
-      if (warn || W.tideHigh) for (let i = 0; i < TD.tiles.length; i++) {
-        if (warn && TD.terrain[i] === 3) continue; // already water at low tide
-        const k = TD.tiles[i], x = (k % W.w) - W.half + 0.5, z = ((k / W.w) | 0) - W.half + 0.5;
-        if ((x - vx) ** 2 + (z - vz) ** 2 > r2) continue;
-        if (!warn) put(D, x, z, 0.5, [0.2, 0.42, 0.8], 0.62, 5, 15, 0, 0, W.height(x, z));
-      }
-    }
     // shadows
     const E = ctx.enemies;
     for (let i = 0; i < E.hi; i++) {
@@ -938,8 +926,8 @@ export class Renderer {
         ref = B.y[b];
         put(D, x, z, T.radius * 1.1, [0, 0, 0], 1, 0);
       } }
-    // the rest (the zones, the rings) keep the deck rule: the owner's feet where there are decks
-    ref = W.over ? py : undefined;
+    // the rest (the zones, the rings): the highest surface
+    ref = undefined;
     if (hideO) { const pArt0 = this.sheets.get(ctx.player.species.id)?.art; put(D, px, pz, [0.42, 0.55, 0.8][pArt0?.shadowSize ?? 1] ?? 0.55, [0, 0, 0], 1, 0, 0, 0, 0, W.height(px, pz, py)); return; }
     const pArt = this.sheets.get(ctx.player.species.id)?.art;
     put(D, px, pz, [0.42, 0.55, 0.8][pArt?.shadowSize ?? 1] ?? 0.55, [0, 0, 0], 1, 0, 0, 0, 0, W.height(px, pz, py));
@@ -1054,7 +1042,7 @@ export class Renderer {
 
   /** biome ambience: petals / embers / snow / motes drifting around the camera */
   private ambient(ctx: SimContext, dt: number) {
-    const kind = ctx.world.map.gen?.loc?.particles ?? ctx.world.biome.particles;
+    const kind = ctx.world.biome.particles;
     if (!kind) return;
     this.ambientAcc += dt * 5 * this.quality;
     const P = ctx.player;
@@ -1067,8 +1055,6 @@ export class Renderer {
         case 'embers': this.px.spawn('ember', x, y + rnd(0, 2), z, rnd(-0.3, 0.3), rnd(1, 2.5), rnd(-0.3, 0.3), 3, 1); break;
         case 'snow': this.px.spawn('snow', x, y + rnd(2, 5), z, rnd(0.3, 0.8), -rnd(1, 2), rnd(-0.3, 0.3), 6, 1, 0, rnd(-2, 2)); break;
         case 'motes': this.px.spawn('wisp', x, y + rnd(0.5, 3), z, rnd(-0.3, 0.3), rnd(-0.2, 0.4), rnd(-0.3, 0.3), 4, 1); break;
-        case 'sparks': this.px.spawn('spark', x, y + rnd(0.3, 4), z, rnd(-0.6, 0.6), rnd(0.2, 0.9), rnd(-0.6, 0.6), 1.2, 0.45, 0, rnd(-4, 4)); break;
-        case 'dust': this.px.spawn('dust', x, y + rnd(1, 5), z, rnd(-0.2, 0.2), -rnd(0.1, 0.4), rnd(-0.2, 0.2), 6, 0.6); break;
       }
     }
   }

@@ -68,7 +68,7 @@ export interface ThreeSheet { scale: number; walkRate: number; outline?: Outline
 export interface ThreeWorld {
   /** the map's WorldModel (the tile adapter until X1b) */
   model: WorldModel;
-  /** the biome art key (world/tiles.ts `ArenaMap.gen.loc.art`, else the biome id): its binding (rules/styles) */
+  /** the biome art key (the stage biome's id): its binding (rules/styles) */
   artKey: string;
   lamps: LampEmitter[];
   /** a generated map's presentation record (task G1b: skins, dressing, station states); absent on a tile adapter map */

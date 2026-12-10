@@ -14,10 +14,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
-import { defaultRules, type Rules } from '../src/rules/defaults';
-import { deepMerge } from '../src/core/util';
-import { BIOMES } from '../src/rules/stages';
-import { World } from '../src/sim/world';
+import { defaultRules } from '../src/rules/defaults';
+import type { MeshWorld } from '../src/sim/meshworld';
+import { stepWorld as boxStep } from './fixtures/boxworld';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { RANGE } from '../src/mods';
 import { NO_INPUT } from '../src/sim/types';
@@ -27,22 +26,16 @@ import { SPECIES_BY_ID } from '../src/rules/species';
 import { LOCO, selectIntegrator, stepBallistic, stepSupported, type LocoBody, type LocoTick } from '../src/sim/locomotion';
 import type { LedgeRule } from '../src/rules/traversal';
 
-const rules = deepMerge(defaultRules, { physics: { engine: 'rapier' } } as never) as Rules;
+const rules = defaultRules;
 const R = rules.player, DT = 1 / 60, LEDGE = rules.locomotion.ledge;
 
-/** a flat plain at 0 whose tiles from x = 0 east are raised by `rise` (map arrays private to this World) */
-function stepWorld(rise: number): World {
-  const W = new World(rules, BIOMES.meadow, 5);
-  const n = W.w * W.h, M = W.map;
-  const map = { ...M, terrain: new Uint8Array(n), elev: new Float32Array(n), stairs: new Uint8Array(n), wall: new Uint8Array(n), platform: new Float32Array(n), over: undefined, wlevel: undefined };
-  Object.assign(W, { map, over: undefined, voids: new Uint8Array(n) });
-  for (let k = 0; k < n; k++) if ((k % W.w) - W.half >= 0) map.elev[k] = rise;
-  return W;
-}
+/** a flat plain at 0 whose ground from x = 0 east is raised by `rise` (X1b-3: a box world, tests/fixtures/boxworld.ts,
+ *  in place of a private tile World: the same boxes, exact) */
+const stepWorld = (rise: number): MeshWorld => boxStep(rise);
 
 /** a run-up jump at the raised half from `d` m short of its face (the body's axis), the wish held at it and Jump held
  *  for the full jump: whether it stood on the top, and its highest feet while airborne */
-function jump(W: World, c: { body: number; height: number }, top: number, d: number, ledge: LedgeRule) {
+function jump(W: MeshWorld, c: { body: number; height: number }, top: number, d: number, ledge: LedgeRule) {
   const t: LocoTick = { speed: 6, stance: 1, footSpeed: 1, grip: 1, canJump: true, lift: false, airPress: 'none', stepUp: R.stepHeight, foot: c.body, tall: undefined, height: c.height, wide: false, ledge };
   const b: LocoBody = { x: -c.body - d, y: 0, z: 0, vx: 6, vy: 0, vz: 0, kx: 0, kz: 0, grounded: true, ctl: { buffer: 0, coyote: 0, airSpent: false } };
   let high = 0;
@@ -124,7 +117,7 @@ const FACES = [
   { id: 'boulder from its step (hull)', x: -6.25, z: -12, hx: -1, hz: 0, floor: 0.45 },
 ];
 const HEROES = ['pichu', 'totodile', 'croconaw', 'tauros', 'feraligatr'];
-const SHAPES = { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map: 'shapeground', shapes: true } };
+const SHAPES = { world: { map: 'shapeground', shapes: true } };
 
 /** run-up jumps at a face from `step` m apart: per jump, whether it ended higher than it started and the lift (where it
  *  ended, within its footprint of where it landed, less its highest feet in the air) */
@@ -183,7 +176,7 @@ test('D45 across sizes, run speeds, jump heights and approach angles: no top pas
   for (const c of rules.size.classes) for (const speed of [2, 6, 9]) for (const jv of [8, R.jumpVelocity, 13]) {
     const PR = { ...R, jumpVelocity: jv };
     /** a run-up jump from `d` m short of the face, `ang` rad off straight at it */
-    const run = (W: World, top: number, d: number, ang: number) => {
+    const run = (W: MeshWorld, top: number, d: number, ang: number) => {
       const t: LocoTick = { speed, stance: 1, footSpeed: 1, grip: 1, canJump: true, lift: false, airPress: 'none', stepUp: PR.stepHeight, foot: c.body, tall: undefined, height: c.height, wide: false, ledge: LEDGE };
       const hx = Math.cos(ang), hz = Math.sin(ang);
       const b: LocoBody = { x: -c.body - d, y: 0, z: -hz * (d + 2), vx: speed * hx, vy: 0, vz: speed * hz, kx: 0, kz: 0, grounded: true, ctl: { buffer: 0, coyote: 0, airSpent: false } };

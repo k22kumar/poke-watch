@@ -362,7 +362,7 @@ SH2 (2026-12-03) wired the library into the game, behind the shape switch (secti
 half (section 11). Tests: `tests/shapeworld.test.ts` (build, emit, hash, the backstops over parts, the skins, the
 switch's map test), `tests/shapeground.test.ts` (physics, F202, navigation's inside rule, the lens, the switch with PC's,
 the validation set). Reports: `scripts/shapebench.ts`, `scripts/shapejudges.ts`, `scripts/shapefit.ts`; the watch
-`npx tsx scripts/stuckwatch.ts mesh:shapeground 3 --physics rapier --nav navmesh` (the gate `stuckwatch-shapes`).
+`npx tsx scripts/stuckwatch.ts mesh:shapeground 3` (the gate `stuckwatch-shapes`; its `--physics` and `--nav` went at X1b-3).
 
 | Reader | Where | What it does now |
 |---|---|---|

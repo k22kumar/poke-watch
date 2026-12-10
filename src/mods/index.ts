@@ -2,7 +2,7 @@
 // offer it on the title screen.
 import { swapSystem } from '../sim/swap';
 import { startObjective } from '../sim/objectives';
-import { RAID_PARTY } from '../sim/modes/hold';
+import { RAID_PARTY, contestMarker } from '../sim/modes/hold';
 import type { System } from '../sim/types';
 import type { Mod, Mode } from './types';
 
@@ -34,11 +34,11 @@ export const RANGE: Mode = {
   mods: [solo],
 };
 
-/** Hold opens at the start of a habitat map (src/sim/modes/hold.ts): the point is the contest floor, the Raid party
- *  comes from team B's staging. On a map with no habitat it does nothing. */
+/** Hold opens at the start of a map with a contest marker (src/sim/modes/hold.ts): the point is there, the Raid party
+ *  comes from team B's staging marker. On a map with none it does nothing. */
 const holdStart: System = {
   name: 'holdStart',
-  update(ctx) { if (ctx.tick === 1 && !ctx.objective && ctx.world.hab) startObjective(ctx, 'hold'); },
+  update(ctx) { if (ctx.tick === 1 && !ctx.objective && contestMarker(ctx.world)) startObjective(ctx, 'hold'); },
 };
 const holdMod: Mod = {
   id: 'hold',

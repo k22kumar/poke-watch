@@ -13,7 +13,7 @@ import { TEAM } from '../src/sim/bodies';
 import { BODY_KINDS } from '../src/rules/materials';
 
 test('a plain enemy throws through the action: wind-up, a drawn path, then a heavy body rolling at the player', () => {
-  const ctx = createRun({ mode: RANGE, seed: 1, species: 'charmander', ruleOverrides: { worldgen: { arena: 'range' } } as never });
+  const ctx = createRun({ mode: RANGE, seed: 1, species: 'charmander' });
   const P = ctx.player, E = ctx.enemies, B = ctx.bodies, R = ctx.rules.actions.throw;
   for (let i = 0; i < 3; i++) step(ctx, NO_INPUT);
   const e = spawnEnemy(ctx, 'geodude', P.x, P.z - 12);

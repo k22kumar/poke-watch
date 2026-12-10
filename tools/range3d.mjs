@@ -130,7 +130,7 @@ async function pose(p, s) {
 
 const report = (p) => p.evaluate(() => {
   const t = window.pokewatchThree.report(), c = window.pokewatch.ctx;
-  return { source: c.rules.world.source, map: c.rules.world.map, physics: c.rules.physics.engine, nav: c.rules.nav.engine, backend: t.backend, calls: t.calls, triangles: t.triangles, frameMs: t.frameMs, gpuMs: t.gpuMs, mesh: t.mesh, world: t.world, boot: t.boot, cue: document.querySelector('#stationcue.show')?.textContent ?? null };
+  return { source: c.world.model.meta.source, map: c.rules.world.map, backend: t.backend, calls: t.calls, triangles: t.triangles, frameMs: t.frameMs, gpuMs: t.gpuMs, mesh: t.mesh, world: t.world, boot: t.boot, cue: document.querySelector('#stationcue.show')?.textContent ?? null };
 });
 
 if (what === 'probe') {

@@ -240,7 +240,7 @@ export const RANGE3D: AuthoredMap = {
   },
 };
 
-/** the authored maps a run can play with rules.world.source 'mesh' (rules.world.map) */
+/** the authored maps a run can play (rules.world.map) */
 export const AUTHORED_MAPS: Record<string, AuthoredMap> = {
   range: RANGE3D,
   'range-slice': RANGE_SLICE,

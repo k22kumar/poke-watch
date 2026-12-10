@@ -1,5 +1,7 @@
 # Habitat recipes: procedural match maps around a shared control point
 
+*Describes the tile game, deleted by X1b-3 (2026-12-09). X1c rewrites or removes it. The maps: docs/archive/tile-maps.md.*
+
 `?loc=river-gorge&mapseed=3` (or Settings → World → Map / Map seed) builds every region from a **habitat recipe**: a
 data-driven environment envelope (landform, medium, anchors, vegetation, landmarks) with a **mode graph** (two sides,
 two approaches each, one contested point) embedded in it, then proved playable on the finished collision. Three recipes

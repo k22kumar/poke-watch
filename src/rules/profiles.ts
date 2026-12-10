@@ -15,7 +15,10 @@
 // Pokémon's type: a Water type is not given `requires: water`, and an unlisted species has no preference at all.
 // docs/SPAWNING.md and docs/CUSTOMISING.md show worked examples.
 import { defaultRules, type Rules } from './defaults';
-import { HAB } from './habitats';
+/** Habitat tags: which species prefer, require or avoid them is in SPECIES_OVERRIDES below; no species is excluded from
+ *  an unfamiliar habitat unless its profile says so. The tile maps tagged their tiles with them (moved here from
+ *  rules/habitats.ts at X1b-3); the mesh world tags none, so only a species with no requirement is placed there */
+export const HAB = { meadow: 1, grass: 2, water: 4, rock: 8, dry: 16, forest: 32 } as const;
 import { SPECIES, SPECIES_BY_ID, type SpeciesDef } from './species';
 import type { SizeClassId } from './sizing';
 import { RESERVED_KINDS, TAKEOFF_KINDS, type AirPress, type LedgeRule, type Traversal, type TraversalTemplate } from './traversal';

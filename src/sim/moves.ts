@@ -14,7 +14,6 @@ import { ailmentIndex, damageEnemy, healPlayer, type DamageSpec } from './combat
 import { PK, ZK } from './pools';
 import { eachBodyIn, holdPower, moveOnBody, pushPower, TEAM, tpl } from './bodies';
 import { currentCastSlot, forceOnShots, setCastSlot } from './capabilities';
-import { forceOnPropsIn } from './props';
 import { shotWeight } from '../rules/capabilities';
 import { agentOf, applyAgent } from './cells';
 import { BTN, freshAimState, type MoveSlot, type MoveSpec, type SimContext, type SimEvent } from './types';
@@ -154,8 +153,6 @@ function aoe(ctx: SimContext, x: number, z: number, r: number, spec: MoveSpec, d
   });
   // Phase 8a: enemy shots in the area are pushed away (deflected) or caught, by the same rule as bodies
   shotsInCircle(ctx, spec, x, z, r, outward ? x : P.x, outward ? z : P.z);
-  // W4: trees, bushes and rocks in the area: a Push of their Weight breaks them, weaker pushes chip them
-  { const pp = pushPower(spec); if (pp) forceOnPropsIn(ctx, x, z, r, pp, dmg, spec.element); }
   return n;
 }
 

@@ -41,8 +41,8 @@ const FACES: Record<string, Face[]> = {
   ],
 };
 
-const over = MAP === 'shapeground' ? { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map: 'shapeground', shapes: true } }
-  : { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map: 'range' } };
+const over = MAP === 'shapeground' ? { world: { map: 'shapeground', shapes: true } }
+  : { world: { map: 'range' } };
 console.log(`map ${MAP}, ledge rise ${RISE} m`);
 console.log('face                 hero         runs  higher  caught  maxLift  (lift = end height - feet\'s highest point in the air)');
 let worst = 0;

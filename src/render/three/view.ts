@@ -324,7 +324,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     apply(lightAt(mapTime, hour));
     const bg = /^[0-9a-f]{6}$/i.test(P0.get('sigbg') ?? '') ? hexToRgb('#' + P0.get('sigbg')) : null;
     pipeline = buildPipeline(R, scene, signals, camera, S, G, { at: fogAt, colour: uFog } satisfies FogCurve, true, SIL, bg);
-    map = ctx.world.map;
+    map = ctx.world;
     T.world = performance.now() - t0;
     if (S.log.length) console.info('[three] style clamps:', S.log.join('; '));
   };
@@ -595,7 +595,7 @@ export const createThreeView: CreateThreeView = async (host) => {
    *  its list is empty): one stall at the start of a match and one at each effect's first use (ROADMAP F186) */
   const prepareNow = async (ctx: SimContext, frame: ThreeFrame | null) => {
     const t0 = performance.now(), n0 = pipelineCount();
-    if (ctx.world.map !== map) setWorld(ctx);
+    if (ctx.world !== map) setWorld(ctx);
     await propsReady;
     // the creature cards of every sheet whose art has arrived (the match's art), the own silhouette, the effects' atlas
     for (const id of arts.keys()) sheetOf(id);
@@ -650,7 +650,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       const now = performance.now();
       if (last >= 0) st.iv.push(now - last);
       last = now;
-      if (ctx.world.map !== map) setWorld(ctx);
+      if (ctx.world !== map) setWorld(ctx);
       if (!benched && bench.size) { addBench(ctx); benched = true; }
       camera.position.set(cam.eye[0], cam.eye[1], cam.eye[2]);
       camera.rotation.set(-cam.pitch, cam.yaw - Math.PI, 0);

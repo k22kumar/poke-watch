@@ -33,7 +33,6 @@ import { registry } from '../assets/registry';
 import { signalSection, type SignalSettings } from './signalsettings';
 import { TYPE_OF, typeBadge, itemIcon, ICON_LICENSE } from './pixicons';
 import { WEIGHT_NAMES } from '../rules/species';
-import { loadInfo } from '../world/replay';
 
 function outlineText(g: CanvasRenderingContext2D, t: string, x: number, y: number, color: string) {
   for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) drawText(g, t, x + dx, y + dy, '#1b1630');
@@ -547,10 +546,9 @@ export class UI {
     const el = document.getElementById('plaque')!;
     el.className = 'plaque-' + b.id;
     el.innerHTML = '';
-    const hab = ctx.world.hab;
-    // the run's mode, and on habitat maps the map seed, so a layout can be replayed (?mapseed=)
+    // the run's mode
     const mode = MODES.find((m) => m.id === ctx.rules.mode.id)?.name ?? '';
-    el.append(h('span', { class: 'pname' }, ctx.world.map.gen?.loc ? ctx.world.map.name : b.name), h('small', {}, hab ? [mode, loadInfo(hab).label].filter(Boolean).join(' · ') : mode));
+    el.append(h('span', { class: 'pname' }, b.name), h('small', {}, mode));
     requestAnimationFrame(() => el.classList.add('show'));
     clearTimeout(this.plaqueT);
     this.plaqueT = setTimeout(() => el.classList.remove('show'), 3400) as unknown as number;

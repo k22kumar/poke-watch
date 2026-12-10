@@ -83,6 +83,8 @@ other in their first 0.25 s; a pair strikes at most once per 0.5 s.
 
 ## Fire in the flow field (`sim/world.ts`, `sim/cells.ts`)
 
+*X1b-3 (2026-12-09): the tile World and its flow field went; on the 3D stack fire never priced a route (the mesh world's grid has no burning tiles to route round). I4 owns the 3D rule.*
+
 While any tile burns, the enemy flow field is a weighted one: entering a burning tile costs `burnNavCost` = 8 steps
 (Dial's bucket queue). The 10 Hz cell pass rebuilds it when the set of burning tiles changes. Enemies that see fire
 underfoot or within 2.4 m ahead follow the field around it; Fire types walk through. With no fire anywhere the plain
@@ -94,6 +96,8 @@ BFS runs, unchanged.
 created bodies; the oldest breaks first.
 
 ## Prop materials and the overlay (`rules/surfaces.ts`, `sim/props.ts`)
+
+*X1b-3 (2026-12-09): the overlay (`sim/props.ts`), `PROP_MATERIALS` and the reaction table `REACTIONS` went with the tile World; read them at `git show 7ec40b4:<path>`. The cell field stays as the mesh world's ground grid (`sim/cells.ts`: wet ground, ice from wet ground, charge, brambles and their fire, rubble; the owner, 2026-12-09, docs/tasks/X1b-3.md). I4 redesigns surface states and destructibles on the 3D stack.*
 
 Moved from `docs/WORLDGEN.md` (W4) when the classic generator was deleted at C1; the rules are unchanged.
 

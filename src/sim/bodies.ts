@@ -16,7 +16,6 @@ import { datan2, dcos, dhypot, dsin } from '../core/detmath';
 import { BODY_KINDS, BODY_TEMPLATES } from '../rules/materials';
 import { capOf, deriveHold, derivePush } from '../rules/capabilities';
 import { effectiveness, type Element } from '../rules/elements';
-import { forceOnProp } from './props';
 import { weightClass } from '../rules/species';
 import { damageEnemy, damagePlayer } from './combat';
 import { deflecting, guardWeight } from './player';
@@ -234,7 +233,7 @@ function tickHeld(ctx: SimContext, b: number, dt: number): boolean {
   if (d > 1e-6) {
     const step = Math.min(d, C.holdSpeed * dt);
     const nx = B.x[b] + (dx / d) * step, nz = B.z[b] + (dz / d) * step;
-    if (!Wd.tiles.solid(nx, nz)) { B.x[b] = nx; B.z[b] = nz; }
+    if (!Wd.columnSolid(nx, nz)) { B.x[b] = nx; B.z[b] = nz; }
   }
   B.vx[b] = 0; B.vz[b] = 0;
   B.y[b] = Wd.surfaceAt(B.x[b], GROUND, B.z[b]) + 0.6;
@@ -345,7 +344,7 @@ const IMPACT_SPEED = 5;
 export const bodySystem = {
   name: 'bodies',
   update(ctx: SimContext, dt: number) {
-    const B = ctx.bodies, W = worldOf(ctx), WT = W.tiles, E = ctx.enemies, P = ctx.player;
+    const B = ctx.bodies, W = worldOf(ctx), E = ctx.enemies, P = ctx.player;
     const collide = ctx.rules.caps.bodyCollisions;
     for (let b = 0; b < B.hi; b++) {
       if (!B.alive[b]) continue;
@@ -357,7 +356,7 @@ export const bodySystem = {
       let sp = dhypot(B.vx[b], B.vz[b]);
       if (sp > 0) {
         // rolling friction (Frozen ground will lower this in the surface-state layer)
-        const ice = WT.cells.at(B.x[b], B.z[b]) === CS.frozen;
+        const ice = W.cells.at(B.x[b], B.z[b]) === CS.frozen;
         const ns = Math.max(0, sp - T.friction * (ice ? 0.15 : 1) * dt);
         if (ns < 0.3) { B.vx[b] = B.vz[b] = 0; sp = 0; }
         else { B.vx[b] *= ns / sp; B.vz[b] *= ns / sp; sp = ns; }
@@ -368,11 +367,6 @@ export const bodySystem = {
         const ax = Math.sign(B.vx[b]) * T.radius, az = Math.sign(B.vz[b]) * T.radius;
         const blockX = W.blockedFor(nx + ax, feet, B.z[b], 0.6), blockZ = W.blockedFor(B.x[b], feet, nz + az, 0.6);
         if (blockX || blockZ) {
-          // W4: a body running into a tree, bush or rock strikes it as a force of its own Weight
-          if (sp >= IMPACT_SPEED) {
-            const k = WT.tile(blockX ? nx + ax : B.x[b], blockX ? B.z[b] : nz + az);
-            if (k >= 0) forceOnProp(ctx, k, sp >= 8 ? T.weight : T.weight - 1, (10 * T.weight * sp) / 10, T.type);
-          }
           if (sp >= 8 && T.integrity > 0) { ctx.events.push({ t: 'shake', amount: 0.2, x: B.x[b], z: B.z[b] }); breakBody(ctx, b); continue; }
           if (blockX) B.vx[b] *= -0.3;
           if (blockZ) B.vz[b] *= -0.3;
@@ -473,7 +467,7 @@ function bodyImpacts(ctx: SimContext, b: number, sp: number): number {
 /** Loose rocks scattered on the route at the start of each stage. */
 export function seedBodies(ctx: SimContext) {
   const n = ctx.rules.bodies.looseRocks;
-  const W = worldOf(ctx), WT = W.tiles;
+  const W = worldOf(ctx);
   const [sx, sz] = W.spawn;
   for (let k = 0, tries = 0; k < n && tries < n * 30; tries++) {
     const a = ctx.rng.world.range(0, Math.PI * 2), r = ctx.rng.world.range(7, 42);
@@ -493,15 +487,11 @@ export function seedBodies(ctx: SimContext) {
     spawnBody(ctx, 'rock', x, z);
     k++;
   }
-  // location maps: designed loose stones (Chargestone Cave's floating stones beside their magnetic crystals)
-  for (const [tx, ty] of WT.map.gen?.loc?.bodySpots ?? []) {
-    const x = tx - WT.half + 0.5, z = ty - WT.half + 0.5;
-    if (!W.walkableAt(x, GROUND, z)) continue;
-    spawnBody(ctx, 'rock', x, z);
-  }
-  // authored arenas: the throwables (the training range)
-  for (const [tx, ty] of WT.map.throwables ?? []) {
-    const x = tx - WT.half + 0.5, z = ty - WT.half + 0.5;
+  // the map's throwables (its `body` markers: the training range), each at the centre of its ground cell
+  const half = W.cells.half;
+  for (const m of W.mesh.model.markers) {
+    if (m.kind !== 'body') continue;
+    const x = Math.round(m.position[0] + half - 0.5) - half + 0.5, z = Math.round(m.position[2] + half - 0.5) - half + 0.5;
     if (W.walkableAt(x, GROUND, z)) spawnBody(ctx, 'cobble', x, z);
   }
 }

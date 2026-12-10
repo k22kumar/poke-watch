@@ -6,7 +6,7 @@
 import { SPECIES_BY_ID } from '../rules/species';
 import { habitatAllows, traversalOf } from '../rules/profiles';
 import { enemyHeight, footprintOf, navWide } from '../rules/sizing';
-import { DIAG_R } from '../world/navblocks';
+import { DIAG_R } from '../rules/sizing';
 import type { SimContext } from './types';
 import { GROUND, worldOf } from './worldquery';
 
@@ -24,7 +24,7 @@ function standAt(ctx: SimContext, id: string, x: number, z: number): [number, nu
  *  bodies fit. A body taller than a deck's gap is judged on its own height's field. */
 export function allowedAt(ctx: SimContext, id: string, x: number, z: number, roleSize = 1): boolean {
   const [sx, sz] = standAt(ctx, id, x, z), W = worldOf(ctx);
-  if (!habitatAllows(id, W.tiles.habitatAt(sx, sz))) return false;
+  if (!habitatAllows(id, 0)) return false; // the mesh world tags no habitat (rules/profiles.ts HAB)
   const sp = SPECIES_BY_ID[id];
   const foot = sp && traversalOf(sp, ctx.rules).groundNav ? footprintOf(sp, roleSize, ctx.rules) : 0;
   if (foot > 0 && navWide(foot, ctx.rules) && !W.navReached('player', sx, GROUND, sz, foot < DIAG_R, enemyHeight(sp, roleSize, ctx.rules))) return false;

@@ -8,10 +8,8 @@ import './setup/nav';
 import { readFileSync } from 'node:fs';
 import { defaultRules } from '../src/rules/defaults';
 import { traversalOf } from '../src/rules/profiles';
-import { BIOMES } from '../src/rules/stages';
-import { World } from '../src/sim/world';
-import { T, WATER_Y } from '../src/world/tiles';
-import { worldOf } from '../src/sim/worldquery';
+import { boxWorld, stepWorld } from './fixtures/boxworld';
+import { worldOf, type WorldQuery } from '../src/sim/worldquery';
 import { createRun } from '../src/sim/run';
 import { playerSystem } from '../src/sim/player';
 import { footing } from '../src/sim/cells';
@@ -24,20 +22,15 @@ import {
 
 const R = defaultRules.player, DT = 1 / 60;
 
-/** an authored world whose map is replaced by a private flat plain at height 0 (arrays copied: the base map is shared) */
-function flatWorld() {
-  const W = new World(defaultRules, BIOMES.meadow, 5);
-  const n = W.w * W.h, M = W.map;
-  const map = { ...M, terrain: new Uint8Array(n), elev: new Float32Array(n), stairs: new Uint8Array(n), wall: new Uint8Array(n), platform: new Float32Array(n), over: undefined, wlevel: undefined };
-  Object.assign(W, { map, over: undefined, voids: new Uint8Array(n) });
-  return W;
-}
+/** a flat plain at height 0 (X1b-3: a box world on the character controller, tests/fixtures/boxworld.ts, in place of a
+ *  private tile World on the tile resolver) */
+const flatWorld = () => stepWorld(0);
 const body = (y = 0, grounded = true): LocoBody => ({ x: 0, y, z: 0, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, grounded, ctl: { buffer: 0, coyote: 0, airSpent: false } });
 const tick = (o: Partial<LocoTick> = {}): LocoTick => ({ speed: 7.2, stance: 1, footSpeed: 1, grip: 1, canJump: true, lift: false, airPress: 'none', stepUp: R.stepHeight, foot: 0.4, tall: undefined, wide: false, height: o.tall ?? defaultRules.size.classes.reduce((a, c) => (Math.abs(c.body - (o.foot ?? 0.4)) < Math.abs(a.body - (o.foot ?? 0.4)) ? c : a)).height, ...o });
 const intent = (o: Partial<LocoIntent> = {}): LocoIntent => ({ mx: 0, mz: 0, jump: false, ...o });
 
 /** one tick the way the player controller picks it (the dash aside) */
-function stepAny(W: World, b: LocoBody, it: LocoIntent, t: LocoTick, out: LocoResult) {
+function stepAny(W: WorldQuery, b: LocoBody, it: LocoIntent, t: LocoTick, out: LocoResult) {
   if (selectIntegrator(false, b.grounded) === LOCO.supported) stepSupported(W, b, it, t, R, DT, out);
   else stepBallistic(W, b, it, t, R, DT, out);
 }
@@ -121,10 +114,10 @@ test('locomotion: the medium is derived from the world (liquid, then support, th
   const c = defaultRules.hazards.contact;
   assert.equal(mediumAt(W, body(), c), MEDIUM.support);
   assert.equal(mediumAt(W, body(4, false), c), MEDIUM.air);
-  const k = W.tile(0, 0);
-  W.map.terrain[k] = T.water;
-  assert.equal(mediumAt(W, body(WATER_Y), c), MEDIUM.liquid);
-  assert.equal(mediumAt(W, body(WATER_Y + c + 2, false), c), MEDIUM.air, 'above the surface');
+  // X1b-3: a pool over the origin (its bed 1 m down, its surface 0.3 m below the plain) in place of a tile turned to water
+  const level = -0.3, P = boxWorld([{ x0: -56, z0: -56, x1: 56, z1: 56, top: -1 }], { liquids: [{ x0: -1, z0: -1, x1: 1, z1: 1, bed: -1, level }] });
+  assert.equal(mediumAt(P, body(level), c), MEDIUM.liquid);
+  assert.equal(mediumAt(P, body(level + c + 2, false), c), MEDIUM.air, 'above the surface');
 });
 
 test('locomotion: one body, two callers: the player controller and a plain body on the shared step move identically', () => {
@@ -140,7 +133,7 @@ test('locomotion: one body, two callers: the player controller and a plain body 
     const foot = partnerFootprint(P.species, ctx.rules);
     const t = tick({
       speed: P.derived.speed, foot, wide: navWide(foot, ctx.rules), stepUp: R.stepHeight,
-      tall: W.over ? partnerHeight(P.species, ctx.rules) : undefined, lift: traversalOf(P.species, ctx.rules).glide !== null,
+      tall: undefined, lift: traversalOf(P.species, ctx.rules).glide !== null,
       height: partnerHeight(P.species, ctx.rules),
     });
     let mx = inp.mx, mz = inp.mz;

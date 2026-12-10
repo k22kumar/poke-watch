@@ -152,6 +152,10 @@ export function footprintOf(sp: SpeciesDef, roleSize: number, rules: Rules = def
 
 /** Does a footprint route on the wide (2 × 2 block) navigation field? (rules.size.heavyRadius; docs/SIZING.md) */
 export const navWide = (foot: number, rules: Rules = defaultRules) => foot >= rules.size.heavyRadius;
+/** A wide footprint under this routes with the large navigation group, at or over it with the extra-large one
+ *  (sim/navseam.ts). The tile game's diagonal-only block link (√½ m, less a margin for float positions) set it; moved
+ *  here from world/navblocks.ts at X1b-3 */
+export const DIAG_R = 0.7;
 
 /** An enemy's vertical hit extent at a role size. */
 export function enemyHeight(sp: SpeciesDef, roleSize: number, rules: Rules = defaultRules): number {

@@ -298,6 +298,12 @@ Task I2a (2026-11-27): the three.js scene behind `?render=three` (default off un
 - The tile adapter (world/adapter.ts, fromArenaMap) expresses tile maps as a WorldModel so physics, renderer and navigation can be built and compared on maps that already pass the playability gates. It is temporary and is deleted at X1b.
 - Deleted at X1b: world/tiles.ts, arenas.ts, builder.ts, navblocks.ts, adapter.ts, habitat/, locgen/, locations/; sim/world.ts, spatial.ts, cells.ts, props.ts and the tile parts of hazards.ts; the tile stage in render/ and the painters in overworld/; the tile gates in scripts/ and tests/ whose behaviour has a mesh-world equivalent by then; the flags and their off paths. X1b follows X1a directly (D9; D50, 2026-12-07: after SM-D), before I4 and G2b: tests whose subject is the Hold or habitat hazards and whose fixtures X1b deletes become named skips on G2b's or I4's gate list, each with an F-row, never silently deleted. *(D52, 2026-12-09: X1b runs as three tasks, one after another: X1b-1 the checks on the 3D game, X1b-2 the tile page and its tools, X1b-3 the sim and the world; before SH4. No copy of the tile game is kept. F30 moves to G2a.)*
 - Async WASM (Rapier, recast) is initialised once at boot and once in a shared test setup; createRun stays synchronous.
+- *Done by X1b-3 (2026-12-09):* the flags (`physics.engine`, `nav.engine`, `world.source`, `is3D`) and their off paths,
+  the tile World (sim/world.ts), its props, vents and tide, the tile extensions (`TileExt`), the tile half of sim/spatial.ts
+  and world/sight.ts, and world/tiles.ts, arenas.ts, builder.ts, navblocks.ts, adapter.ts, tilenav.ts, maps.ts,
+  replay.ts, genmeta.ts, habitat/, locgen/ and locations/ are deleted. Kept: sim/cells.ts as the mesh world's ground grid
+  (the owner, 2026-12-09), sim/spatial.ts's actor half, sim/hazards.ts's exposure. docs/tasks/X1b-3.md has the record;
+  docs/archive/tile-maps.md the old maps.
 
 ## Tasks
 Order since the re-plan (D13): the done tasks; then lane A, GR → G1a → G1b → G2a, beside lane B, I2a → I1c → I2b (G1b also needs I2a); then X1a → X1b → I4 → G2b → X1c (D50, 2026-12-07: X1a → SM-D → X1b); after X1c, SB and TD, then P1, T1 and T2. Where a section above says G1 or G2, it reads G1a or G1b, G2a or G2b, by the scopes in D13. Status and notes: docs/ROADMAP.md.

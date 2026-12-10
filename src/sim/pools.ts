@@ -83,7 +83,7 @@ export class EnemyPool {
   mesh: Uint8Array; ldx: Float32Array; ldz: Float32Array; lrem: Float32Array; meshT: Float32Array;
   /** I1c, the owner's ground-ray budget answer (2026-11-27): the flat polygon its last ground ray was cast on (-1 none),
    *  the navmesh version then, and that ray's support; a walker staying on that flat polygon reuses it */
-  rayPoly: Int32Array; rayVer: Int32Array; rayY: Float64Array; rayBox: Int32Array;
+  rayPoly: Int32Array; rayY: Float64Array; rayBox: Int32Array;
   /** balance rules (sim/balance.ts, task BR): the entry of the rules matched at spawn (-1: none), and the base speed,
    *  health and hit damage the rules were applied to (kept so a reloaded rule file re-applies to a live enemy) */
   bal: Int32Array; bSpeed: Float32Array; bHp: Float32Array; bDmg: Float32Array;
@@ -109,7 +109,7 @@ export class EnemyPool {
     this.coat = new Uint8Array(cap); this.coatDeep = new Uint8Array(cap); this.coatT = F(); this.coatIcd = F();
     this.frozen = F(); this.blind = F(); this.ccAcc = F(); this.ccImmune = F();
     this.heldT = F(); this.heldP = new Uint8Array(cap); this.heldBtn = new Uint8Array(cap); this.blockT = F(); this.dashHit = new Int32Array(cap);
-    this.hzKind = new Uint8Array(cap); this.hzT = F(); this.hzAcc = F(); this.hzCue = F(); this.hzCueT = F(); this.hzX = F(); this.hzZ = F(); this.fallV = F(); this.vy = F(); this.rayPoly = new Int32Array(cap).fill(-1); this.rayVer = new Int32Array(cap); this.rayY = new Float64Array(cap); this.rayBox = new Int32Array(cap); this.mesh = new Uint8Array(cap); this.ldx = F(); this.ldz = F(); this.lrem = F(); this.meshT = F();
+    this.hzKind = new Uint8Array(cap); this.hzT = F(); this.hzAcc = F(); this.hzCue = F(); this.hzCueT = F(); this.hzX = F(); this.hzZ = F(); this.fallV = F(); this.vy = F(); this.rayPoly = new Int32Array(cap).fill(-1); this.rayY = new Float64Array(cap); this.rayBox = new Int32Array(cap); this.mesh = new Uint8Array(cap); this.ldx = F(); this.ldz = F(); this.lrem = F(); this.meshT = F();
     this.bal = new Int32Array(cap).fill(-1); this.bSpeed = F(); this.bHp = F(); this.bDmg = F();
   }
 

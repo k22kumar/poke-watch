@@ -92,7 +92,7 @@ function measure(n: number, mode: Mode): Result {
   for (const [species, seed] of RUNS) {
     let mins: Float64Array | null = null, mask: Uint8Array | null = null;
     for (let r = 0; r < repeat; r++) {
-      const ctx = createRun({ seed, species, mods: [crowd(n)], ruleOverrides: { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, ...OVERRIDE[mode] } as never });
+      const ctx = createRun({ seed, species, mods: [crowd(n)], ruleOverrides: { ...OVERRIDE[mode] } as never });
       const times: number[] = [], inBand: number[] = [];
       let sampled = 0;
       while (ctx.time < seconds) {

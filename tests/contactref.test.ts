@@ -17,7 +17,7 @@ import { stateHash } from '../src/sim/checksum';
 import { NEAR_REFERENCE } from '../src/sim/broadphase';
 import { addCrowd } from '../scripts/lib/crowd';
 
-const MESH = { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map: 'range' } };
+const MESH = { world: { map: 'range' } };
 
 /** the contacts of the last step, as the response table answered them */
 const contacts = (ctx: SimContext) => (ctx.events as { t: string }[]).filter((e) => e.t === 'contact').map((e) => JSON.stringify(e)).join(' ');

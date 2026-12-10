@@ -17,7 +17,7 @@ import { afterSpeed, exceptionFor, reboundSpeed, shoveSpeed, COLLISION_DEFAULT, 
 import { worldOf } from '../src/sim/worldquery';
 import { defaultRules } from '../src/rules/defaults';
 
-const MESH = { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map: 'range' } };
+const MESH = { world: { map: 'range' } };
 const meshRun = (species: string, collision: object | null) =>
   createRun({ mode: RANGE, seed: 1, species, ruleOverrides: { ...MESH, ...(collision ? { collision } : {}) } as never });
 
@@ -68,7 +68,7 @@ test('collision rules: on by default on the 3D stack, with C\'s table; the excep
 
 test('collision: walking into a Pokémon stops at its body on the 3D stack', () => {
   // X1b-1: the half that walked through it off the 3D stack (the tile range on the physics flag alone) went with the
-  // tile game's runs; the tile-only side of collision is X1b-3's to delete
+  // tile game's runs; X1b-3 deleted the tile-only side of collision
   const ctx = meshRun('tauros', null);
   try {
     settle(ctx);

@@ -9,10 +9,8 @@ import { clamp } from '../core/util';
 import { ABILITY_IDS, abilityOf } from '../rules/abilities';
 import { ELEMENTS, type Element } from '../rules/elements';
 import { SPECIES_BY_ID, weightClass, type SpeciesDef } from '../rules/species';
-import { enemyHeight, enemyRadius, footprintOf, navWide, partnerFootprint, partnerHeight, partnerRadius } from '../rules/sizing';
-import { DIAG_R } from '../world/navblocks';
-import { clearLanding, flushShoves, newShoves, pushFootprint } from './locomotion';
-import { collideEnemy, collisionOn } from './contacts';
+import { DIAG_R, enemyHeight, enemyRadius, footprintOf, navWide, partnerRadius } from '../rules/sizing';
+import { collideEnemy } from './contacts';
 import { responseFor } from '../rules/collision';
 
 const CEND: [number, number] = [0, 0];
@@ -27,7 +25,6 @@ import { traversalOf } from '../rules/profiles';
 import type { SimContext } from './types';
 import { shotWeight } from '../rules/capabilities';
 import { tickHeldEnemy } from './capabilities';
-import { avoidsStep } from './hazards';
 import { moveGround3D, offMesh3D } from './enemy3d';
 import { NavBridge } from './navseam';
 
@@ -120,9 +117,9 @@ export function shootHostile(ctx: SimContext, x: number, z: number, dx: number, 
   const L = dhypot(dx, dz) || 1;
   Pr.kind[i] = PK.hostile;
   Pr.x[i] = x; Pr.z[i] = z; Pr.y[i] = W.surfaceAt(x, GROUND, z) + 0.9;
-  if (W.tiles.los) {
-    // location maps: the shot keeps its own altitude and climbs or dips toward the player's chest, so a cliff lip,
-    // a tree or a rock between them stops it (effects.ts)
+  {
+    // the shot keeps its own altitude and climbs or dips toward the player's chest, so a cliff lip, a tree or a rock
+    // between them stops it (effects.ts)
     const P = ctx.player;
     const y0 = fromY !== undefined ? Math.max(fromY + 0.5, Pr.y[i]) : Pr.y[i];
     const t = Math.max(0.15, dhypot(P.x - x, P.z - z) / speed);
@@ -138,9 +135,6 @@ export function shootHostile(ctx: SimContext, x: number, z: number, dx: number, 
 }
 
 const NAV: [number, number] = [0, 0];
-const MOVE: [number, number] = [0, 0];
-/** the crowd's shoves of the partner this tick (sim/locomotion.ts: summed on physics) */
-const SHOVES = newShoves();
 
 export const enemySystem = {
   name: 'enemies',
@@ -148,17 +142,14 @@ export const enemySystem = {
     const E = ctx.enemies;
     const P = ctx.player;
     const R = ctx.rules.enemy;
-    const W = worldOf(ctx), T = W.tiles;
+    const W = worldOf(ctx);
     const steer = Math.min(1, R.steerRate * dt);
     const kdecay = dexp(-R.knockDecay * dt);
     const pr = partnerRadius(ctx.player.species, ctx.rules);
-    const pf = partnerFootprint(ctx.player.species, ctx.rules);
     const RR = ctx.rules.roles, O = ctx.objective;
     W.setNavGoal(P.x, P.y, P.z);
-    // I1c: the 3D stack (both flags on): ground enemies move on their navmesh and Rapier (sim/enemy3d.ts)
-    const N3 = ctx.nav !== null && ctx.nav.full;
-    const CA = collisionOn(ctx), touchPad = CA ? ctx.rules.collision.touchPad : 0;
-    const burning = T.burnCost > 1 && T.cells.burning > 0;
+    // Pokémon collision (PC-P): a touch counts within rules.collision.touchPad of contact
+    const touchPad = ctx.rules.collision.touchPad;
     for (let i = 0; i < E.hi; i++) {
       if (!E.alive[i]) continue;
       E.px[i] = E.x[i]; E.pz[i] = E.z[i]; E.py[i] = E.y[i];
@@ -189,13 +180,9 @@ export const enemySystem = {
       const sp = ctx.speciesIndex[E.species[i]];
 
       // far behind -> relocate in front (keeps pressure; bosses excluded)
-      // habitat maps: the Raid party of an active Hold walks team B's approaches from its staging (docs/HABITATS.md). B's
-      // staging is 33-47 m from the point, so with the trainer on the far side of it the party starts past despawnDistance
-      // and the relocation below would put it on a ring ahead of the trainer, skipping the approaches (and sometimes in
-      // ground nothing connects to the point). It stays where it is until it is killed or the Hold ends.
-      const raiding = !!T.hab && O !== null && O.kind === 'hold' && O.phase === 'active' && (roles & ROLE.raider) !== 0;
-      // training targets are pinned too (src/sim/targets.ts): they stand, patrol or strafe where the set put them
-      const pinned = raiding || (roles & ROLE.target) !== 0;
+      // training targets are pinned (src/sim/targets.ts): they stand, patrol or strafe where the set put them. (The tile
+      // game's habitat Hold pinned its Raid party too, so it walked team B's approaches; G2b rebuilds the Hold on markers)
+      const pinned = (roles & ROLE.target) !== 0;
       // a wide body with no wide route to the player (it holds: see the pursuit below) is moved the same way after
       // rules.enemy.holdRelocate seconds, onto ground the wide field reaches, rather than standing idle for good
       const far = dist > R.despawnDistance;
@@ -210,8 +197,8 @@ export const enemySystem = {
         if (!far && !W.navReached('player', nx, GROUND, nz, E.foot[i] < DIAG_R, E.tall[i])) { nx = E.x[i]; nz = E.z[i]; }
         E.x[i] = nx; E.z[i] = nz;
         E.px[i] = E.x[i]; E.pz[i] = E.z[i];
-        // I1c: on the 3D stack it stands on the mesh where it was put (the tile path's fall test lands it next tick)
-        if (N3) { E.y[i] = E.py[i] = W.surfaceAt(nx, GROUND, nz) + E.hover[i]; E.mesh[i] = 0; E.vy[i] = 0; }
+        // I1c: it stands on the mesh where it was put
+        E.y[i] = E.py[i] = W.surfaceAt(nx, GROUND, nz) + E.hover[i]; E.mesh[i] = 0; E.vy[i] = 0;
         continue;
       }
 
@@ -221,12 +208,9 @@ export const enemySystem = {
       const frozen = E.sleep[i] > 0 || E.stun[i] > 0 || E.root[i] > 0 || E.spawnT[i] < 0.25;
       let ux = dx / dist, uz = dz / dist;
       const ground = E.hover[i] === 0;
-      // the steering probes: on the 3D stack a point off the walker's own navmesh (the edge its moves stop at), else the
-      // tile World's blockedFor
-      const blk = N3 ? (x: number, y: number, z: number) => offMesh3D(ctx, i, x, y, z) : (x: number, y: number, z: number) => W.blockedFor(x, y, z, 0.6);
-      // layered maps: the player on a deck above (or on the ground below) is not reached by walking straight at them
-      const layerGap = T.over !== null && ground && Math.abs(P.y - E.y[i]) > 2.4 && (T.over[T.tile(P.x, P.z)] > 0 || T.over[T.tile(E.x[i], E.z[i])] > 0);
-      if (ground && (dist > 1.5 || layerGap)) {
+      // the steering probes: a point off the walker's own navmesh (the edge its moves stop at)
+      const blk = (x: number, y: number, z: number) => offMesh3D(ctx, i, x, y, z);
+      if (ground && dist > 1.5) {
         // straight at the player unless a wall, water or cliff is in the way; then follow the flow field
         const feet = E.y[i];
         // size classes (rules/sizing.ts, docs/SIZING.md "Navigation classes"): a body looks ahead past its own edge. A wide
@@ -236,7 +220,7 @@ export const enemySystem = {
         // route it holds where it is: it never follows the ordinary field into a gap it does not fit
         const f = E.foot[i], wide = navWide(f, ctx.rules);
         const p1 = Math.max(1.1, f + 0.75), p2 = Math.max(2.4, f + 2.05);
-        let ahead = wide || layerGap || blk(E.x[i] + ux * p1, feet, E.z[i] + uz * p1) || blk(E.x[i] + ux * p2, feet, E.z[i] + uz * p2);
+        let ahead = wide || blk(E.x[i] + ux * p1, feet, E.z[i] + uz * p1) || blk(E.x[i] + ux * p2, feet, E.z[i] + uz * p2);
         // once the way ahead is blocked the walker keeps to the field for rules.enemy.navHold seconds. The
         // two probes are points, so with one sitting on a tile edge the test flips every tick, and the walker alternated
         // between straight at the player (into the wall) and the field (away from it) and stood still for good (viridian
@@ -251,9 +235,7 @@ export const enemySystem = {
         // round (tropical-lagoon seed 3, a Sandshrew, 1.2 m drop). With the player below, the drop is the short way down
         if (!ahead && P.y > feet - 0.6 && W.surfaceAt(E.x[i] + ux * p1, feet, E.z[i] + uz * p1) < feet - 0.6) ahead = true;
         if (ahead) E.navT[i] = R.navHold; else if (E.navT[i] > 0) { E.navT[i] -= dt; ahead = true; }
-        const fireAhead = !ahead && burning && !sp.elements.includes('blaze') && (T.burningAt(E.x[i], E.z[i]) || T.burningAt(E.x[i] + ux * 1.1, E.z[i] + uz * 1.1) || T.burningAt(E.x[i] + ux * 2.4, E.z[i] + uz * 2.4));
-        if (ahead || fireAhead) {
-          // Phase 8a: fire ahead (or underfoot): follow the weighted flow field around it (Fire types walk through)
+        if (ahead) {
           if (wide) {
             const r = W.navDir('player', E.x[i], feet, E.z[i], NAV, true, f < DIAG_R, E.tall[i]);
             if (r === 1) { ux = NAV[0]; uz = NAV[1]; } else if (r < 0) speed = 0;
@@ -265,32 +247,13 @@ export const enemySystem = {
 
       // a target's goal (src/sim/targets.ts), or the Hold a Raider is after (blueprint section 9)
       let goal: [number, number] | null = roles & ROLE.target ? targetGoal(ctx, i) : null;
-      let field: 'player' | 'contest' = 'player'; // I1c: the field a drop link must bring it nearer
       if (!goal && O && O.phase === 'active' && roles & ROLE.raider) goal = [O.x, O.z];
 
       if (goal) {
         const gx = goal[0] - E.x[i], gz = goal[1] - E.z[i], gl = dhypot(gx, gz);
         if (gl < 1.4) speed *= 0.15; else { ux = gx / gl; uz = gz / gl; }
-        // habitat maps: a Raider bound for the point walks the contest's flow field (bridges, causeways, caves); the
-        // field already steers around walls, so the look-ahead slide below (which turns at every hairpin) is skipped
-        let flowed = false;
-        const gf = E.foot[i];
-        if (ground && gl > 3 && O && O.kind === 'hold' && T.hab && navWide(gf, ctx.rules)) {
-          // a wide Raider walks the wide block field to the point; with no wide route it holds (docs/SIZING.md)
-          const r = W.navDir('contest', E.x[i], E.y[i], E.z[i], NAV, true, gf < DIAG_R, E.tall[i]);
-          if (r === 1) { ux = NAV[0]; uz = NAV[1]; flowed = true; } else if (r < 0) { speed = 0; flowed = true; }
-          field = 'contest';
-        } else if (ground && gl > 3 && O && O.kind === 'hold' && T.hab && W.navDir('contest', E.x[i], E.y[i], E.z[i], NAV) === 1) {
-          ux = NAV[0]; uz = NAV[1]; flowed = true; field = 'contest';
-          // a diagonal step clipping an inner corner (a hairpin, a cave mouth): take one axis, the larger if it is free
-          if (ux && uz && blk(E.x[i] + ux * 0.8, E.y[i], E.z[i] + uz * 0.8)) {
-            const sx = Math.sign(ux), sz = Math.sign(uz), xFree = !blk(E.x[i] + sx * 0.8, E.y[i], E.z[i]), zFree = !blk(E.x[i], E.y[i], E.z[i] + sz * 0.8);
-            const xFirst = Math.abs(ux) >= Math.abs(uz);
-            if (xFirst ? xFree || !zFree : xFree && !zFree) { ux = sx; uz = 0; } else { ux = 0; uz = sz; }
-          }
-        }
         // around walls: slide along the blocked axis
-        if (!flowed && ground && blk(E.x[i] + ux * 1.1, E.y[i], E.z[i] + uz * 1.1)) { const t = ux; ux = -uz; uz = t; }
+        if (ground && blk(E.x[i] + ux * 1.1, E.y[i], E.z[i] + uz * 1.1)) { const t = ux; ux = -uz; uz = t; }
       } else if (roles & ROLE.healer) {
         // the healer behaviour heals everything near it and keeps away from you
         if (E.attackCd[i] <= 0) {
@@ -305,8 +268,8 @@ export const enemySystem = {
         if (dist < 7) { ux = -ux; uz = -uz; speed *= 0.6; }
       } else if (roles & ROLE.ranged) {
         if (dist < R.rangedRange * 0.65) { const s = (i & 1) ? 1 : -1; const tx = -uz * s, tz = ux * s; ux = tx * 0.8 - ux * 0.4; uz = tz * 0.8 - uz * 0.4; }
-        if (!frozen && E.blind[i] <= 0 && dist < R.rangedRange && E.attackCd[i] <= 0 && T.los && !W.sight(E.x[i], E.y[i] + 0.9, E.z[i], P.x, P.y + 0.6, P.z)) {
-          // location maps: no line of fire (a cliff lip, trees, a rock) — hold fire and work around along the flow field
+        if (!frozen && E.blind[i] <= 0 && dist < R.rangedRange && E.attackCd[i] <= 0 && !W.sight(E.x[i], E.y[i] + 0.9, E.z[i], P.x, P.y + 0.6, P.z)) {
+          // no line of fire (a cliff lip, trees, a rock): hold fire and work around along the field
           E.attackCd[i] = 0.35;
           if (W.navDir('player', E.x[i], E.y[i] - E.hover[i], E.z[i], NAV) === 1) { ux = NAV[0]; uz = NAV[1]; }
         } else if (!frozen && E.blind[i] <= 0 && dist < R.rangedRange && E.attackCd[i] <= 0) {
@@ -325,7 +288,7 @@ export const enemySystem = {
       }
 
       // I1c: grounded off its navmesh beside it (sim/enemy3d.ts): walk back to it
-      if (N3 && ground && E.mesh[i] === 2 && E.lrem[i] > 0) { ux = E.ldx[i]; uz = E.ldz[i]; }
+      if (ground && E.mesh[i] === 2 && E.lrem[i] > 0) { ux = E.ldx[i]; uz = E.ldz[i]; }
       // in a liquid it is not safe in (sim/hazards.ts): head for the shore picked on entry, wading slowly; over open air
       // (falling) it has nothing to push against
       if (E.hzKind[i] && ground) {
@@ -333,7 +296,7 @@ export const enemySystem = {
         ux = gx / gl; uz = gz / gl;
         speed *= E.hzKind[i] === 2 ? ctx.rules.hazards.lava.speed : ctx.rules.hazards.water.speed;
       }
-      if (E.fallV[i] > 0 || (N3 && E.vy[i] < 0)) speed = 0;
+      if (E.fallV[i] > 0 || E.vy[i] < 0) speed = 0;
       // any enemy started on a throw (src/sim/actions.ts) stands and winds up
       if (E.state[i] === THROWING) { E.stateT[i] -= dt; speed = 0; throwTick(ctx, i, 0); }
       if (frozen) speed = 0;
@@ -365,57 +328,19 @@ export const enemySystem = {
       let nx = Math.fround(clamp(ox + (E.vx[i] + E.kx[i] + sx * sepK) * dt, -W.bound, W.bound));
       let nz = Math.fround(clamp(oz + (E.vz[i] + E.kz[i] + sz * sepK) * dt, -W.bound, W.bound));
       E.kx[i] *= kdecay; E.kz[i] *= kdecay;
-      // Pokémon collision (task PC; on by default on the 3D stack, PC-P): the move stops at the first Pokémon it meets, and
-      // the table decides the rest (sim/contacts.ts); the world then resolves what is left of it. Off the 3D stack (the
-      // tile game, until X1b) it does not run
-      if (CA) { collideEnemy(ctx, i, ox, oz, nx, nz, dt, CEND); nx = CEND[0]; nz = CEND[1]; }
-      if (N3 && ground) {
+      // Pokémon collision (task PC, PC-P): the move stops at the first Pokémon it meets, and the table decides the rest
+      // (sim/contacts.ts); the world then resolves what is left of it
+      collideEnemy(ctx, i, ox, oz, nx, nz, dt, CEND); nx = CEND[0]; nz = CEND[1];
+      if (ground) {
         // I1c: on its navmesh, over a drop link, or off the mesh through Rapier (sim/enemy3d.ts); a walk refused at the
         // mesh's edge follows the field for rules.enemy.navHold seconds, as a blocked look-ahead does
-        const forced = T.hazards && dhypot(E.kx[i], E.kz[i]) > ctx.rules.hazards.forcedKnock;
+        const forced = ctx.rules.hazards.enabled && dhypot(E.kx[i], E.kz[i]) > ctx.rules.hazards.forcedKnock;
         const clk = NavBridge.clock, c0 = clk ? clk() : 0;
-        moveGround3D(ctx, i, ox, oz, nx, nz, forced, dt, field, () => { E.navT[i] = R.navHold; });
-        if (clk) ctx.nav!.actorMs += clk() - c0;
-      } else if (ground) {
-        const feet = E.py[i];
-        // solid geometry stops anything; a lethal liquid or open air only stops a creature walking there on its own
-        // (knockback past rules.hazards.forcedKnock carries it over the lip)
-        const forced = T.hazards && dhypot(E.kx[i], E.kz[i]) > ctx.rules.hazards.forcedKnock;
-        const up = T.hazards && W.liquidContact(ox, feet, oz, ctx.rules.hazards.contact) ? Math.max(0.6, ctx.rules.hazards.climbOut) : 0.6; // climbing out of a liquid
-        // headroom: its height meets deck slabs
-        const tall = E.tall[i];
-        const stop = T.hazards
-          ? (x: number, z: number) => W.solidFor(x, feet, z, up, tall) || (!forced && avoidsStep(ctx, i, ox, oz, x, z, feet))
-          : (x: number, z: number) => W.blockedFor(x, feet, z, 0.6, tall);
-        if (E.foot[i] > 0) {
-          // its footprint against walls and faces (World.moveBody); the centre-point rules (no walking into open air or a
-          // liquid on its own) stay as `stop`
-          W.moveFootprint(ox, feet, oz, nx - ox, nz - oz, T.hazards ? up : 0.6, E.foot[i], MOVE, T.hazards && !forced ? (x, z) => avoidsStep(ctx, i, ox, oz, x, z, feet) : undefined, tall);
-          const fx = Math.fround(MOVE[0]), fz = Math.fround(MOVE[1]);
-          if (stop(fx, fz) && !stop(ox, oz)) { nx = ox; nz = oz; } else { nx = fx; nz = fz; }
-        } else if (stop(nx, nz)) {
-          if (!stop(nx, oz)) nz = oz;
-          else if (!stop(ox, nz)) nx = ox;
-          else { nx = ox; nz = oz; }
-        }
-      }
-      if (!(N3 && ground)) { E.x[i] = nx; E.z[i] = nz; }
-      if (N3 && ground) { /* moveGround3D set the height */ } else if (T.hazards && ground) {
-        // support ends over open air: it falls (sim/hazards.ts knocks it out below the map's floor)
-        const sg = W.supportAt(E.x[i], E.y[i], E.z[i]);
-        if (sg === -Infinity || E.y[i] - sg > 0.65 + E.fallV[i] * dt) {
-          E.fallV[i] += ctx.rules.player.gravity * dt;
-          E.y[i] = Math.max(sg, E.y[i] - E.fallV[i] * dt);
-          if (E.y[i] <= sg) E.fallV[i] = 0;
-        } else { E.fallV[i] = 0; E.y[i] = sg; }
-        // landed this tick (a ledge drop or a fall): faces were measured from its feet on the way down, so it may stand in
-        // the lip of the ground it landed on; clear the footprint now (World.moveBody's push), not on its next move
-        if (E.foot[i] > 0 && E.fallV[i] === 0 && E.py[i] - E.y[i] > 0.3) {
-          clearLanding(W, E.x[i], E.z[i], E.y[i], 0.6, E.foot[i], E.tall[i], MOVE); // shared with the player (sim/locomotion.ts)
-          E.x[i] = Math.fround(MOVE[0]); E.z[i] = Math.fround(MOVE[1]);
-        }
+        moveGround3D(ctx, i, ox, oz, nx, nz, forced, dt, 'player', () => { E.navT[i] = R.navHold; });
+        if (clk) ctx.nav.actorMs += clk() - c0;
       } else {
-        const g = T.over ? W.surfaceAt(E.x[i], E.y[i] - E.hover[i], E.z[i]) : W.surfaceAt(E.x[i], GROUND, E.z[i]);
+        E.x[i] = nx; E.z[i] = nz;
+        const g = W.surfaceAt(E.x[i], GROUND, E.z[i]);
         {
           const hv = E.hover[i] > 0 ? traversalOf(sp, ctx.rules).hover : null; // the hover row's bob
           E.y[i] = g + E.hover[i] + (hv ? dsin(ctx.time * hv.bobRate + i) * hv.bob : 0);
@@ -427,24 +352,14 @@ export const enemySystem = {
       else if (dist < 20) E.facing[i] = datan2(dx, dz);
       E.animT[i] += Math.max(vlen, 1.2) * dt;
 
-      // contact damage + crowd push on player
+      // contact damage: solid bodies stop at contact (Pokémon collision), so a touch counts within rules.collision.touchPad
       const cr = E.radius[i] + pr;
-      // with Pokémon collision on, solid bodies stop at contact: a touch counts within rules.collision.touchPad of it
       if (dist < cr + touchPad && Math.abs(E.y[i] - E.hover[i] - P.y) < 1.4 + E.radius[i]) {
-        // the soft crowd push of the partner; with Pokémon collision on, solid bodies replace it
-        if (dist < cr && !CA) {
-          const push = (cr - dist) / cr;
-          const qx = P.x - ux * push * ctx.rules.player.crowdPush * dt;
-          const qz = P.z - uz * push * ctx.rules.player.crowdPush * dt;
-          const ph = partnerHeight(P.species, ctx.rules); // headroom: the partner's height meets deck slabs
-          if (pf > 0) pushFootprint(W, P, qx - P.x, qz - P.z, ctx.rules.player.stepHeight, pf, ph, SHOVES); // summed on physics (I1b)
-          else if (!W.solidFor(qx, P.y, qz, ctx.rules.player.stepHeight, ph)) { P.x = qx; P.z = qz; }
-        }
         if (E.contactCd[i] <= 0 && !frozen && E.dmg[i] > 0) {
           E.contactCd[i] = R.contactCooldown;
           const charging = sp.behaviour === 'charger' && E.state[i] === 2;
           // a charge's hit under Pokémon collision keeps its fixed knockback unless the dash response drops it (PC-R)
-          const knockMult = charging && CA && !responseFor(ctx.rules.collision, 'dash').hitKnock ? 0 : 1;
+          const knockMult = charging && !responseFor(ctx.rules.collision, 'dash').hitKnock ? 0 : 1;
           const res = damagePlayer(ctx, E.dmg[i] * (charging ? 1.5 : 1) * enemyAttackMult(ctx, i), E.x[i], E.z[i], knockMult, weightClass(sp), sp.elements[0], { kind: 'creature', name: sp.name }, channelOf(sp));
           // your Pokémon's Static or Effect Spore: 30% to stun whatever touched it
           if (res === 'hit' && (playerAbility(ctx) === AB_STATIC || playerAbility(ctx) === AB_SPORE) && ctx.rng.combat.next() < 0.3) {
@@ -464,7 +379,6 @@ export const enemySystem = {
         }
       }
     }
-    flushShoves(W, P, SHOVES); // the crowd's shoves of the partner, in one controller move on physics (I1b)
   },
 };
 

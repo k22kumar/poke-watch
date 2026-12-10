@@ -3,9 +3,9 @@
 // on the lattice, unturned), measured, never a gate.
 //   nav    the navmesh build of each (3 groups, median of 5, one process): the target is at most 1.5 × the boxes'
 //   crowd  perf-sim's crowd on either map: registers `shapeground-box` and runs scripts/perf-sim.ts in this process, so
-//          perf-sim's own arguments follow (PERF_RULES picks the map: {"world":{"source":"mesh","map":"<id>","shapes":true}})
+//          perf-sim's own arguments follow (PERF_RULES picks the map: {"world":{"map":"<id>","shapes":true}})
 // usage: npx tsx scripts/shapebench.ts nav
-//        PERF_RULES='{"world":{"source":"mesh","map":"shapeground-box","shapes":true}}' npx tsx scripts/shapebench.ts crowd 500 --repeat 3 --physics rapier --nav navmesh
+//        PERF_RULES='{"world":{"map":"shapeground-box","shapes":true}}' npx tsx scripts/shapebench.ts crowd 500 --repeat 3
 import { AUTHORED_MAPS } from '../src/rules/maps/range';
 import { SHAPEGROUND } from '../src/rules/maps/shapeground';
 import { defaultRules } from '../src/rules/defaults';

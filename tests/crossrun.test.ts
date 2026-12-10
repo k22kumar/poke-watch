@@ -67,7 +67,7 @@ test('shoreFor: each world answers from its own map, position and partner, whate
   // two runs on the same authored map: the same tile indices, different worlds
   const a = createRun({ seed: 3, species: 'onix' });
   const b = createRun({ seed: 4, species: 'gastly' });
-  assert.equal(a.world.map.id, b.world.map.id, 'one layout');
+  assert.equal(a.world.model.meta.id, b.world.model.meta.id, 'one layout');
   const [x, z] = waterTile(a);
   wade(a, x + 0.3, z + 0.3); // the far corner of the tile, with an Extra Large footprint
   wade(b, x - 0.3, z - 0.3); // the near corner, a small one
