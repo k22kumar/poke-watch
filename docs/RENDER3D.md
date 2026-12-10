@@ -1459,9 +1459,7 @@ The environment base (EA2b): `envart=0|1` (on by default on `?mesh=artbench`), `
 Pokémon in the air (task JL): on by default; `airfeet=0` draws today's anchoring, `airfeet=1` forces the rule on ("Pokémon in the air (task JL)" above).
 The sun's shadows (task VS; `src/rules/shadows.ts`; "Shadows (VS)" below): `nocast=<class,…>` and `norecv=<class,…>` (the
 classes `low`, `tall`, `gt`, `world`, `cards` stop casting into, or reading, the sun's shadow map), `vegmatrices=uniform`
-(the vegetation's batches keep their matrices in a uniform buffer: the draw before VS), `vegcell=<class>:<m>,…` (a
-class's batch cell), `vegcull=0` (no batch culled to a view's frustum), `vegorder=<n>` (the batches' draw order),
-`shadowtype=pcf|basic`, `shadowsize=<texels>`, and the cascades, off by default: `shadowmode=box|csm`, `cascades=<1..4>`,
+(the vegetation's batches keep their matrices in a uniform buffer: the draw before VS), `shadowtype=pcf|basic`, `shadowsize=<texels>`, and the cascades, off by default: `shadowmode=box|csm`, `cascades=<1..4>`,
 `shadowfar=<m>`, `csmsplit=practical|uniform|logarithmic`, `csmfade=0|1`. `passes=1` reports per-pass GPU times on the
 WebGPU backend.
 `window.pokewatchThree` has `report()` (its `mesh` field: the map's source, the builders' triangles, the layers), `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.

@@ -383,7 +383,6 @@ export const createThreeView: CreateThreeView = async (host) => {
       propsReady = buildProps(places, built.field, material, {
         casts: (family) => !SD.noCast.has(shadowClassOf(family)) && VEG_FAMILIES[family]?.castShadow !== false,
         receives: (family) => !SD.noRecv.has(shadowClassOf(family)),
-        cell: (family) => VB.cell[shadowClassOf(family)], cull: VB.cull, order: VB.order,
         ...(VB.matrices === 'attribute' ? { uniformLimit: uniformLimit() } : {}),
       }).then((r) => {
         if (serial !== worldSerial) return;

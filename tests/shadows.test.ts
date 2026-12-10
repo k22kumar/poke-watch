@@ -1,13 +1,13 @@
 // The sun's shadows and the vegetation's batches (task VS, docs/tasks/VS.md; src/rules/shadows.ts): the classes the cost
-// is attributed by, the dev switches, the batching that lets each view cull the vegetation to its frustum, and the
-// shadow's configuration with the oval's reach derived from it.
+// is attributed by, the dev switches, where the batches' matrices are read, and the shadow's configuration with the
+// oval's reach derived from it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SHADOW_CLASSES, SUN_SHADOW, VEG_BATCHING, shadowClassOf, shadowDevOf, shadowReachOf, sunShadowOf, vegBatchingOf } from '../src/rules/shadows';
-import { VEG_FAMILIES, type PropPlacement } from '../src/rules/envart';
+import { VEG_FAMILIES } from '../src/rules/envart';
 import { ACTOR_LIGHT } from '../src/rules/actorlight';
-import { MAX_ATTRIBUTE_ROOM, attributeRoom, groupPlacements } from '../src/render/world3d/envbatch';
+import { MAX_ATTRIBUTE_ROOM, attributeRoom } from '../src/render/world3d/envbatch';
 
 const P = (s: string) => new URLSearchParams(s);
 const VIEW = readFileSync('src/render/three/view.ts', 'utf8');
@@ -30,31 +30,6 @@ test('shadows: the dev switches turn classes off and ignore unknown names', () =
   const none = shadowDevOf(P(''));
   assert.equal(none.noCast.size + none.noRecv.size, 0, 'no parameter: every class as by default');
   assert.deepEqual([...shadowDevOf(P(`nocast=${SHADOW_CLASSES.join(',')}`)).noCast], [...SHADOW_CLASSES]);
-});
-
-test('shadows: the batches: every placement in exactly one group, each group inside one cell', () => {
-  const places: PropPlacement[] = [];
-  for (let i = 0; i < 400; i++) places.push({ family: i % 3 ? 'tree-broadleaf' : 'tuft', variant: i % 4, at: [((i * 37) % 200) - 100, ((i * 53) % 160) - 80], yaw: 0, scale: 1 });
-  const cell = (f: string) => (f === 'tuft' ? 0 : 24);
-  const G = groupPlacements(places, cell);
-  assert.equal(G.reduce((n, g) => n + g.list.length, 0), places.length);
-  assert.equal(new Set(G.flatMap((g) => g.list)).size, places.length);
-  for (const g of G) {
-    for (const p of g.list) assert.ok(p.family === g.family && p.variant === g.variant);
-    if (g.family === 'tuft') assert.equal(g.cell, null, 'cell 0: one batch over the map');
-    else for (const p of g.list) assert.deepEqual([Math.floor(p.at[0] / 24), Math.floor(p.at[1] / 24)], g.cell);
-  }
-  // cell 0 for every family is the grouping before VS: one batch per family and variant
-  assert.equal(groupPlacements(places, () => 0).length, new Set(places.map((p) => `${p.family}|${p.variant}`)).size);
-});
-
-test('shadows: the batching as data, and its dev parameters clamped', () => {
-  assert.deepEqual(vegBatchingOf(P('')), VEG_BATCHING);
-  const b = vegBatchingOf(P('vegcell=tall:24,low:x,gt:-1,nope:5&vegcull=0'));
-  assert.equal(b.cell.tall, 24);
-  assert.equal(b.cell.low, VEG_BATCHING.cell.low, 'not a number: the default');
-  assert.equal(b.cell.gt, VEG_BATCHING.cell.gt, 'negative: the default');
-  assert.equal(b.cull, false);
 });
 
 test('shadows: the sun shadow\'s default is the box the view draws, and the oval\'s reach fits it', () => {

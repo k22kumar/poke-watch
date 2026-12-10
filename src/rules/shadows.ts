@@ -29,37 +29,23 @@ export function shadowDevOf(q: URLSearchParams): ShadowDev {
   return { noCast: set('nocast'), noRecv: set('norecv') };
 }
 
-/** the vegetation's batches (task VS, the optimised baseline): the placed instances of a family's variant are drawn as
- *  one instanced batch per square cell of `cell[class]` metres (0: one batch over the whole map), each with its bounding
- *  sphere, so the main view and the shadow pass draw only the cells their frustum meets. Frustum culling only: never by
- *  distance (F248). A larger cell means fewer draw calls and coarser culling. The dev parameter `vegcell=<class>:<m>,…`
- *  moves one class's cell, and `vegcull=0` draws every batch whatever the frustum (the draw before VS) */
-export interface VegBatching { cell: Record<ShadowClass, number>; cull: boolean; /** the batches' draw order among the
- *  opaque world (three's renderOrder: lower draws first; the world draws at 0). The plant materials can discard (the lens
- *  dissolve), and a tile-based GPU cannot remove what lies behind a discarding draw before it runs, so where they draw
- *  relative to the world sets what is shaded twice. Opaque, depth-tested drawing gives the same pixels in any order.
- *  Dev parameter `vegorder=<n>` */ order: number;
+/** the vegetation's batches (task VS, the optimised baseline). Cells per batch culled to each view's frustum, and the
+ *  batches' draw order, were measured and removed: neither changed the cost (docs/looksheet/2026-12-04-vegshadow) */
+export interface VegBatching {
   /** where three reads a batch's instance matrices. three 0.187 keeps them in a uniform buffer when the batch's matrix
    *  array fits the renderer's uniform buffer limit (64 KB: up to 1024 instances), and then compares the whole array,
    *  value by value, at every draw of the batch in every pass (the view's and the shadow map's), uploading it when it
    *  changed. `attribute` gives each batch room for more matrices than the limit holds (its draw count stays its own), so
    *  three reads them as an instanced vertex attribute, uploaded once: the same matrices, the same pixels. Measured on the
    *  bench (VS): the frame 6.9 → 3.1 ms, the CPU's render 5.7 → 1.9 ms. `uniform` is the draw before VS. Dev parameter
-   *  `vegmatrices=uniform|attribute` */ matrices: 'attribute' | 'uniform' }
-export const VEG_BATCHING: VegBatching = { cell: { low: 0, tall: 0, gt: 0, world: 0, cards: 0 }, cull: true, order: 0, matrices: 'attribute' };
+   *  `vegmatrices=uniform|attribute` */
+  matrices: 'attribute' | 'uniform';
+}
+export const VEG_BATCHING: VegBatching = { matrices: 'attribute' };
 
 export function vegBatchingOf(q: URLSearchParams): VegBatching {
-  const cell = { ...VEG_BATCHING.cell };
-  for (const kv of (q.get('vegcell') ?? '').split(',')) {
-    const [k, v] = kv.split(':'), m = Number(v);
-    if ((SHADOW_CLASSES as readonly string[]).includes(k) && Number.isFinite(m) && m >= 0 && m <= 1000) cell[k as ShadowClass] = m;
-  }
-  const o = Number(q.get('vegorder'));
   const mx = q.get('vegmatrices');
-  return {
-    cell, cull: q.get('vegcull') !== '0' && VEG_BATCHING.cull, order: q.get('vegorder') !== null && Number.isInteger(o) && Math.abs(o) <= 10 ? o : VEG_BATCHING.order,
-    matrices: mx === 'uniform' || mx === 'attribute' ? mx : VEG_BATCHING.matrices,
-  };
+  return { matrices: mx === 'uniform' || mx === 'attribute' ? mx : VEG_BATCHING.matrices };
 }
 
 /** the sun's shadow (task VS): `box` is the shadow before VS, one map of `box.size`² texels over a square of ±`box.extent`

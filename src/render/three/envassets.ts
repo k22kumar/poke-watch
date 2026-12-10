@@ -7,7 +7,7 @@ import { BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Quaternion, Ve
 import type { PropPlacement } from '../../rules/envart';
 import type { NodeMaterial } from 'three/webgpu';
 import { parseEam, partsOf, variantBounds, variantOf, type EamFile } from '../world3d/eam';
-import { attributeRoom, groupPlacements } from '../world3d/envbatch';
+import { attributeRoom } from '../world3d/envbatch';
 import type { TopField } from '../world3d/topfield';
 
 /** family id → the file's path relative to the page; defined by the side file's build (scripts/build.mjs) */
@@ -53,24 +53,21 @@ export interface PropStats { placed: number; triangles: number; draws: number; b
  *  placement's own height, `y`). `material(family, slot)` gives a part's world material: the bench marker's is the
  *  `cover` role's, a plant part's its colour slot's (EA2c). Returns the meshes and what they cost */
 export interface PropDraw {
-  /** does the family cast into the sun's shadow map, and read it */
+  /** does the family cast into the sun's shadow map, and read it (VS: the dev switches `nocast`, `norecv`) */
   casts?: (family: string) => boolean; receives?: (family: string) => boolean;
-  /** VS: the batch cell of a family (m; 0: one batch over the map), and whether batches are culled to each view's frustum
-   *  (their bounding spheres; src/rules/shadows.ts VEG_BATCHING) */
-  cell?: (family: string) => number; cull?: boolean;
-  /** VS: the batches' draw order (three's renderOrder; the world draws at 0) */
-  order?: number;
   /** VS: the renderer's uniform buffer limit (bytes) when the batches' matrices are to be read as a vertex attribute
    *  (src/rules/shadows.ts `VegBatching.matrices`); absent, three chooses (the draw before VS) */
   uniformLimit?: number;
 }
 
 export async function buildProps(places: readonly PropPlacement[], field: TopField, material: (family: string, slot: string) => NodeMaterial, draw: PropDraw = {}): Promise<{ meshes: Mesh[]; stats: PropStats }> {
-  const casts = draw.casts ?? (() => true), receives = draw.receives ?? (() => true), cellOf = draw.cell ?? (() => 0), cull = draw.cull ?? false;
+  const casts = draw.casts ?? (() => true), receives = draw.receives ?? (() => true);
   const meshes: Mesh[] = [], stats: PropStats = { placed: 0, triangles: 0, draws: 0, bytes: 0, families: 0 };
-  const files = new Set<string>();
+  const groups = new Map<string, PropPlacement[]>(), files = new Set<string>();
+  for (const p of places) { const k = `${p.family}|${p.variant}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(p); }
   const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), s = new Vector3(), t = new Vector3();
-  for (const { family, variant, list } of groupPlacements(places, cellOf)) {
+  for (const [key, list] of groups) {
+    const [family, variant] = key.split('|');
     const f = await loadFamily(family);
     if (!files.has(family)) { files.add(family); stats.bytes += f.meta.vertices * (f.shade ? 11 : 10) + f.meta.indices * (f.meta.index32 ? 4 : 2); }
     const k = Math.min(Number(variant), f.meta.variants.length - 1), vh = variantBounds(f, k).height;
@@ -84,10 +81,7 @@ export async function buildProps(places: readonly PropPlacement[], field: TopFie
         mesh.setMatrixAt(i, m.compose(t, q, s));
       });
       mesh.instanceMatrix.needsUpdate = true;
-      // VS: the batch's bounding sphere covers every instance (the materials move no vertex), so culling it to a view's
-      // frustum never removes a drawn pixel
-      mesh.computeBoundingSphere();
-      mesh.castShadow = casts(family); mesh.receiveShadow = receives(family); mesh.frustumCulled = cull; mesh.renderOrder = draw.order ?? 0;
+      mesh.castShadow = casts(family); mesh.receiveShadow = receives(family); mesh.frustumCulled = false;
       meshes.push(mesh);
       stats.triangles += (geo.index!.count / 3) * list.length; stats.draws++;
     }
