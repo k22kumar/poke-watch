@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { SHADOW_CLASSES, SUN_SHADOW, VEG_BATCHING, shadowClassOf, shadowDevOf, shadowReachOf, sunShadowOf, vegBatchingOf } from '../src/rules/shadows';
 import { VEG_FAMILIES, type PropPlacement } from '../src/rules/envart';
 import { ACTOR_LIGHT } from '../src/rules/actorlight';
-import { groupPlacements } from '../src/render/world3d/envbatch';
+import { MAX_ATTRIBUTE_ROOM, attributeRoom, groupPlacements } from '../src/render/world3d/envbatch';
 
 const P = (s: string) => new URLSearchParams(s);
 const VIEW = readFileSync('src/render/three/view.ts', 'utf8');
@@ -70,4 +70,32 @@ test('shadows: the sun shadow\'s default is the box the view draws, and the oval
   assert.deepEqual(shadowReachOf(C), { from: 'eye', reach: 58 });
   assert.equal(sunShadowOf(P('shadowmode=nope')).mode, SUN_SHADOW.mode);
   assert.equal(sunShadowOf(P('csmsplit=nope')).csm.split, SUN_SHADOW.csm.split);
+});
+
+test('shadows: the batches read their matrices as a vertex attribute by default; vegmatrices=uniform is the draw before VS', () => {
+  assert.equal(VEG_BATCHING.matrices, 'attribute');
+  assert.equal(vegBatchingOf(P('')).matrices, 'attribute');
+  assert.equal(vegBatchingOf(P('vegmatrices=uniform')).matrices, 'uniform');
+  assert.equal(vegBatchingOf(P('vegmatrices=nope')).matrices, VEG_BATCHING.matrices, 'an unknown value keeps the default');
+  // the view passes the renderer's limit only on the attribute path, and the batch keeps its own draw count
+  assert.match(VIEW, /VB\.matrices === 'attribute' \? \{ uniformLimit: uniformLimit\(\) \}/);
+  const ENV = readFileSync('src/render/three/envassets.ts', 'utf8');
+  assert.match(ENV, /new InstancedMesh\(geo, material\(family, slot\), room\);\s*mesh\.count = list\.length;/);
+});
+
+test('shadows: a batch is given room for one matrix more than the uniform buffer holds, never fewer than it draws', () => {
+  // three 0.187 keeps the matrices in a uniform buffer when room × 64 B ≤ the limit
+  for (const limit of [16384, 65536]) {
+    const fits = limit / 64;
+    for (const n of [1, 37, fits - 1, fits, fits + 1, 5000]) {
+      const room = attributeRoom(n, limit);
+      assert.ok(room >= n, `room ${room} for ${n}`);
+      assert.ok(room * 64 > limit, `${n} at ${limit}: ${room} matrices fit the uniform buffer`);
+      assert.equal(room, Math.max(n, fits + 1));
+    }
+  }
+  // a renderer whose uniform buffers hold more than the cap: the batch keeps its own size (no allocation over 1 MB)
+  assert.equal(attributeRoom(10, 64 * MAX_ATTRIBUTE_ROOM), 10);
+  assert.equal(attributeRoom(10, 64 * (MAX_ATTRIBUTE_ROOM - 1)), MAX_ATTRIBUTE_ROOM);
+  assert.equal(attributeRoom(10, Number.NaN), 10);
 });

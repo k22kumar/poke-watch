@@ -7,7 +7,7 @@ import { BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Quaternion, Ve
 import type { PropPlacement } from '../../rules/envart';
 import type { NodeMaterial } from 'three/webgpu';
 import { parseEam, partsOf, variantBounds, variantOf, type EamFile } from '../world3d/eam';
-import { groupPlacements } from '../world3d/envbatch';
+import { attributeRoom, groupPlacements } from '../world3d/envbatch';
 import type { TopField } from '../world3d/topfield';
 
 /** family id → the file's path relative to the page; defined by the side file's build (scripts/build.mjs) */
@@ -60,6 +60,9 @@ export interface PropDraw {
   cell?: (family: string) => number; cull?: boolean;
   /** VS: the batches' draw order (three's renderOrder; the world draws at 0) */
   order?: number;
+  /** VS: the renderer's uniform buffer limit (bytes) when the batches' matrices are to be read as a vertex attribute
+   *  (src/rules/shadows.ts `VegBatching.matrices`); absent, three chooses (the draw before VS) */
+  uniformLimit?: number;
 }
 
 export async function buildProps(places: readonly PropPlacement[], field: TopField, material: (family: string, slot: string) => NodeMaterial, draw: PropDraw = {}): Promise<{ meshes: Mesh[]; stats: PropStats }> {
@@ -72,7 +75,9 @@ export async function buildProps(places: readonly PropPlacement[], field: TopFie
     if (!files.has(family)) { files.add(family); stats.bytes += f.meta.vertices * (f.shade ? 11 : 10) + f.meta.indices * (f.meta.index32 ? 4 : 2); }
     const k = Math.min(Number(variant), f.meta.variants.length - 1), vh = variantBounds(f, k).height;
     for (const { slot, geo } of geometriesOf(f, k, family)) {
-      const mesh = new InstancedMesh(geo, material(family, slot), list.length);
+      const room = draw.uniformLimit !== undefined ? attributeRoom(list.length, draw.uniformLimit) : list.length;
+      const mesh = new InstancedMesh(geo, material(family, slot), room);
+      mesh.count = list.length;
       list.forEach((p, i) => {
         const y = p.y ?? field.at(p.at[0], p.at[1]);
         t.set(p.at[0], Number.isFinite(y) ? y : 0, p.at[1]); q.setFromAxisAngle(up, p.yaw); s.setScalar(p.height !== undefined && vh > 0 ? p.height / vh : p.scale);

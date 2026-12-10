@@ -1,7 +1,7 @@
 // The vegetation shadow sheet (task VS, docs/tasks/VS.md step 8; docs/looksheet/2026-12-04-vegshadow): the art bench in
 // capture mode at fixed poses and through camera motions, for a reference setup (the first) and each candidate.
 //   npx tsx tools/vssheet.ts <out dir> <name>=<build>/index.html[?query] … [--poses id,…] [--motion orbit,walk,pitch|none]
-//     [--frames 48] [--backend webgl|webgpu] [--species charmander] [--hour h]
+//     [--frames 48] [--backend webgl|webgpu] [--species charmander] [--hour h] [--ui-off]
 // Chrome's new headless mode on the real GPU (no window), 1280 × 720.
 //
 // What it writes and measures:
@@ -30,6 +30,7 @@ if (!out || !sets.length) { console.error('usage: npx tsx tools/vssheet.ts <out 
 const SETS = sets.map((s) => { const [name, rest] = s.split(/=(.*)/s); const [file, query = ''] = rest.split('?'); return { name, file: path.resolve(file), query }; });
 const backend = val('--backend') ?? 'webgl', species = val('--species') ?? 'charmander', FR = Number(val('--frames') ?? 48), hour = val('--hour');
 const MOTIONS = (val('--motion') ?? 'orbit,walk,pitch').split(',').filter((m) => m && m !== 'none');
+const uiOff = argv.includes('--ui-off');
 
 type Pose = { id: string; at: [number, number]; look: [number, number]; pitch: number; reads: string };
 /** the brief's fixed poses (src/rules/maps/artbench.ts poses of the same names) */
@@ -61,6 +62,15 @@ async function open(set: (typeof SETS)[number]): Promise<Page> {
   // (5 s of life) fall out before the first pose
   await p.evaluate(() => { let s = 0x2545f491; Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; });
   await p.evaluate('window.pokewatch.advance(5.5, { frames: 330 })');
+  // --ui-off: only the 3D canvas is captured. The page's panels (the map's name banner, the screen-edge band) run on the
+  // wall clock, not the sim's, so they differ between runs of the same build
+  if (uiOff) {
+    await p.evaluate(() => {
+      const big = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      big?.setAttribute('data-vs-scene', '');
+    });
+    await p.addStyleTag({ content: '*, *::before, *::after { visibility: hidden !important; } canvas[data-vs-scene] { visibility: visible !important; }' });
+  }
   return p;
 }
 

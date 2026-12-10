@@ -70,6 +70,12 @@ export const createThreeView: CreateThreeView = async (host) => {
   const shadows = P0.get('shadow') !== '0', canopyShadows = P0.get('canopyshadow') !== '0';
   // VS: the dev switches that turn a class's casting or receiving off, for attributing the shadows' cost (rules/shadows.ts)
   const SD = shadowDevOf(P0), VB = vegBatchingOf(P0);
+  /** the backend's uniform buffer limit in bytes (WebGL 2's MAX_UNIFORM_BLOCK_SIZE, WebGPU's maxUniformBufferBindingSize),
+   *  which decides where three keeps an instanced batch's matrices (VS, src/rules/shadows.ts `VegBatching.matrices`) */
+  const uniformLimit = (): number => {
+    const n = (R as N).backend?.capabilities?.getUniformBufferLimit?.();
+    return typeof n === 'number' && n > 0 ? n : 65536;
+  };
   // VS: the sun's shadow as data (rules/shadows.ts SUN_SHADOW): its filter, its box or cascades (below)
   const SS = sunShadowOf(P0), REACH = shadowReachOf(SS);
   R.shadowMap.enabled = shadows; R.shadowMap.type = SS.filter === 'basic' ? BasicShadowMap : PCFShadowMap;
@@ -378,6 +384,7 @@ export const createThreeView: CreateThreeView = async (host) => {
         casts: (family) => !SD.noCast.has(shadowClassOf(family)) && VEG_FAMILIES[family]?.castShadow !== false,
         receives: (family) => !SD.noRecv.has(shadowClassOf(family)),
         cell: (family) => VB.cell[shadowClassOf(family)], cull: VB.cull, order: VB.order,
+        ...(VB.matrices === 'attribute' ? { uniformLimit: uniformLimit() } : {}),
       }).then((r) => {
         if (serial !== worldSerial) return;
         for (const m of r.meshes) { scene.add(m); worldMeshes.push(m); }
