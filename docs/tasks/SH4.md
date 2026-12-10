@@ -77,3 +77,35 @@ As SH2. Also: a change that needs a whole-map rebuild, or that cannot stay deter
 Take the next free F- and D-numbers across `main` and the branches in flight (docs/PROCESS.md).
 
 Set the row to its end state on the branch.
+
+## Record (2026-12-09)
+
+Built on `feat/sh4-objects-change` from `main` `bb0fb59`. The record of what was built, where it differs from this brief,
+the measurements and the choices made without asking is docs/SHAPES.md 3.12. In short:
+
+- **Scope 1–3, 5, 6:** `ctx.objects` (src/sim/objects.ts), `objectChange` at a tick boundary in id order, the parts by
+  build's rules (src/world/gen/objectgeom.ts), Rapier's colliders replaced on the change's tick, a static object promoted
+  to interactive, the `objectChanged` event; the renderer draws the object again from its parts and the camera re-indexes
+  its props. A Pokémon on a moved support goes with it; one a new shape overlaps goes the shortest way out.
+- **Scope 4:** F203 built (only the changed objects' faces are copied). One tile with every group a tick measured 3.4 ms
+  (build) + 6.1 ms (the graphs read again) on the test ground; 6.4 m tiles still 3.5 ms at worst for the build alone. So
+  the brief's second fallback: one width group a step, the graph's re-read a step of its own, no step on a change's tick,
+  and the drop checks kept until a change reaches them. With a crowd of 50 and a change every 2 s the tick holds p95
+  1.09 ms and p99 2.56 ms (gate `shapechange`). A change is whole in every group's navmesh after 7 to 10 ticks on one
+  or two tiles (the brief's "as many ticks as tiles" becomes "the group's tiles and its re-read").
+- **Scope 7:** the change yard on the test ground (a boulder with a `low` state, a slab, a root segment, a box), the keys
+  on the dev page (`?mesh=shapeground&shapes=1`: T, G, Y, U, B, X, Z) and `pokewatch.object`.
+- **Scope 8:** `tests/shapechange.test.ts`, the scenario `shapes-change` (a planned addition: every other scenario as
+  recorded), `scripts/shapechange.ts`, `tools/shapechange.mjs` (gate `shapes-3d`), frames looked at.
+- **Recorded once, planned:** the test ground's golden (`gameplayHash`: the yard's objects and two stations change its
+  requirements stamp; Node and Chromium agree) and its nav hash; the range's are as recorded.
+- **Found:** F299 (a static object's floor cut stays), F300 (a graph's re-read costs the whole map), F301 (loose bodies
+  are not carried or pushed), F302 (the checksum writer's indent).
+
+### What to look for (walk 3)
+
+- When a rock moves, turns or disappears, do you, your shots and enemies react to where it now is, at once?
+- Any hitch or stutter when a change happens?
+- Does anything still bump into the old shape?
+- Standing on the slab when it moves: you go with it, facing where you faced. Standing where a rock lands: you are put
+  on its top or beside it, the shorter way. Does either feel wrong?
