@@ -72,8 +72,9 @@ What it shows:
 The section above read only the GPU timer queries. The uncapped frame interval in the same files tells another story:
 all the vegetation 7.10 ms a frame, the vegetation not casting 4.57 ms, no shadows 2.80 ms, no vegetation 1.71 ms
 (`attr-orbit.jsonl`, the medians of the frame counts over 8 s). The timer queries of this tile-based GPU miss most of
-it, because the frame was bound by the CPU: the scene's own `cpuRenderMs` was 5.5 ms with the vegetation casting and
-1.5 ms without.
+it, because the frame was bound by the CPU: in two single `tools/s2perf.mjs` orbit runs on the rebased build
+(2026-12-09, not kept as files), the scene's own `cpuRenderMs` p50 was 5.5 ms with the vegetation casting and 1.5 ms
+without.
 
 How it was found (the scratch scripts are not kept; the method is):
 - A CPU profile of the page (Chrome DevTools protocol, headless) put about 80 % of the main thread in three's render,

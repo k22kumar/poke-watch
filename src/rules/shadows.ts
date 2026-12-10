@@ -37,7 +37,7 @@ export interface VegBatching {
    *  value by value, at every draw of the batch in every pass (the view's and the shadow map's), uploading it when it
    *  changed. `attribute` gives each batch room for more matrices than the limit holds (its draw count stays its own), so
    *  three reads them as an instanced vertex attribute, uploaded once: the same matrices, the same pixels. Measured on the
-   *  bench (VS): the frame 6.9 → 3.1 ms, the CPU's render 5.7 → 1.9 ms. `uniform` is the draw before VS. Dev parameter
+   *  bench (VS): the frame interval 7.0 → 3.2 ms on the orbit (docs/looksheet/2026-12-04-vegshadow). `uniform` is the draw before VS. Dev parameter
    *  `vegmatrices=uniform|attribute` */
   matrices: 'attribute' | 'uniform';
 }

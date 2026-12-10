@@ -1339,7 +1339,7 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   frame interval and `cpuRenderMs` beside it (docs/RENDER3D.md "Measuring"). The `gpu-release` gate judges the GPU p95
   only.
 - **F305. The vegetation's mark is missed on the walk: +0.75 ms against +0.6** [the owner's quiet-machine run (F253);
-  EA2f]: measured with the fix on a loaded machine (load average 4 to 8), 4 rounds, +0.73 to +0.84; the orbit's +0.52 meets
+  EA2f]: measured with the fix on a loaded machine (load average 5 to 9), 4 rounds, +0.73 to +0.84; the orbit's +0.52 meets
   it. What remains is mostly the shadow lookup and the caster pass (0.10 and 0.17 ms by the class switches). The owner
   chose not to build the shadow-only proxies (2026-12-10). The quiet-machine run, when the owner gives one:
   `node tools/vsperf.mjs 6 walk none=<build>/index.html?envplants=0 all=<build>/index.html`.
