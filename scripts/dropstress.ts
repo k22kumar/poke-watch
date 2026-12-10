@@ -6,6 +6,8 @@
 // actorStats) and where the walkers ended: on the mesh, on a link, off the mesh; and how many came down.
 import { initPhysicsNode } from '../src/physics/node';
 import { initNavNode } from '../src/nav/node';
+import { mapById } from '../src/rules/maps';
+import { needsShapes } from '../src/world/gen';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { spawnEnemy } from '../src/sim/enemies';
 import { NO_INPUT } from '../src/sim/types';
@@ -20,9 +22,11 @@ await initPhysicsNode();
 await initNavNode();
 const arg = (k: string, d: string) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : d);
 const pos = process.argv.slice(2).filter((a, i, A) => !a.startsWith('--') && !(i > 0 && A[i - 1].startsWith('--')));
-const map = pos[0] ?? 'river-gorge', seed = Number(pos[1] ?? 1), n = Number(arg('--n', '500')), seconds = Number(arg('--seconds', '20'));
-const wg = { mode: 'generated', regionSeed: seed, locations: { meadow: map, dusk: map, badlands: map, frost: map } };
-const ctx = createRun({ mode: RANGE, seed, species: 'totodile', ruleOverrides: { worldgen: wg, physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, enemy: { despawnDistance: 1e9, holdRelocate: 1e9 } } as never });
+// X1b-3: [map] is an authored 3D map (src/rules/maps; the tile maps went), on the shape switch when it has shapes
+const map = pos[0] ?? 'range', seed = Number(pos[1] ?? 1), n = Number(arg('--n', '500')), seconds = Number(arg('--seconds', '20'));
+if (!mapById(map)) throw new Error(`no authored map '${map}' (the tile maps went at X1b-3)`);
+const where = { world: { map, shapes: needsShapes(mapById(map)!) } };
+const ctx = createRun({ mode: RANGE, seed, species: 'totodile', ruleOverrides: { ...where, enemy: { despawnDistance: 1e9, holdRelocate: 1e9 } } as never });
 step(ctx, NO_INPUT);
 const W = worldOf(ctx), B = ctx.nav!, N = B.nav!, P = ctx.player;
 // the landing the most narrow links reach

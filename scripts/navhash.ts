@@ -20,7 +20,7 @@ import { authoredModel } from '../src/world/gen';
 export const NAVHASH_MAPS: [string, number][] = [['range', 1], ['shapeground', 1]];
 
 function rulesFor(id: string): Rules {
-  return deepMerge(defaultRules, { world: { source: 'mesh', map: id, shapes: id === 'shapeground' } } as never) as Rules;
+  return deepMerge(defaultRules, { world: { map: id, shapes: id === 'shapeground' } } as never) as Rules;
 }
 
 /** FNV-1a over the float64 bits of every number */

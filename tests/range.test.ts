@@ -94,7 +94,7 @@ test('loadout: the range is solo (no swap system); the swap mode brings three Po
   const solo = range();
   assert.equal(solo.player.squad.length, 1);
   assert.ok(!solo.systems.some((s) => s.name === 'swap'), 'the swap system is opt-in');
-  const ctx = createRun({ mode: RANGE_SWAP, seed: 1, species: 'charmander', loadout: ['squirtle', 'bulbasaur', 'totodile'], ruleOverrides: { worldgen: { arena: 'range' } } as never });
+  const ctx = createRun({ mode: RANGE_SWAP, seed: 1, species: 'charmander', loadout: ['squirtle', 'bulbasaur', 'totodile'] });
   assert.ok(ctx.systems.some((s) => s.name === 'swap'));
   assert.deepEqual(ctx.player.squad.map((m) => m.species.id), ['charmander', 'squirtle', 'bulbasaur'], 'three: the loadout rule caps it');
   for (const m of ctx.player.squad.slice(1)) assert.ok(m.moves.length >= 2 && m.hp === m.maxHp, `${m.species.id}: its hero kit, at full health`);

@@ -2,7 +2,8 @@
 // over a live crowd, legacy planar shots (Pr.traj 0: end-of-tick point test, grid order) against linear 3D shots
 // (Pr.traj 1: one sweep per shot per tick, contacts in order). `npx tsx scripts/shotbench.ts [--gate]`.
 //
-// A crowd is built with the bot on Mt. Moon (generated: cliffs, decks, chasms) and on the authored meadow, then frozen
+// A crowd is built with the bot on the shape test ground (cliffs, overhangs, a bridge) and on the 3D range, then frozen
+// (X1b-3: they were Mt. Moon and the authored tile meadow)
 // (enemies' hp raised so nothing dies, so every pass does the same work). Each pass spawns `shots` Ember-like bolts
 // (26 m/s, radius 0.4, pierce 2) from points around the partner in fixed random directions, then times
 // projectileSystem.update for 60 ticks, restoring the crowd's hp and clearing the events after each tick. Min of 5
@@ -25,9 +26,8 @@ const fullGc = runInNewContext('gc') as () => void;
 let gcs = 0;
 new PerformanceObserver((list) => { gcs += list.getEntries().length; }).observe({ entryTypes: ['gc'] });
 
-function crowd(world: 'mt-moon' | 'meadow', target: number): SimContext {
-  const overrides: Record<string, unknown> = {};
-  if (world === 'mt-moon') overrides.worldgen = { mode: 'generated', locations: { meadow: 'mt-moon' } };
+function crowd(world: 'shapeground' | 'range', target: number): SimContext {
+  const overrides: Record<string, unknown> = { world: { map: world, shapes: world === 'shapeground' } };
   const ctx = createRun({ seed: 2, species: 'cyndaquil', mods: [chasers(target)], ruleOverrides: overrides as never });
   while (ctx.enemies.count < target * 0.95 && ctx.time < 400) { assertRunning(ctx, 'shotbench'); ctx.player.hp = ctx.player.maxHp; step(ctx, botInput(ctx)); }
   const E = ctx.enemies;
@@ -73,7 +73,7 @@ function measure(ctx: SimContext, shots: number, traj: number): Out {
 
 const gate = process.argv.includes('--gate');
 let fail = false;
-for (const world of ['mt-moon', 'meadow'] as const) {
+for (const world of ['shapeground', 'range'] as const) {
   const ctx = crowd(world, 475);
   console.log(`${world}: ${ctx.enemies.count} enemies`);
   for (const shots of [50, 300]) {

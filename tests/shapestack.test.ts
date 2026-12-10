@@ -214,7 +214,7 @@ test('sight and shots between the levels: the bridge and the crest stop both; be
 });
 
 test('the test ground\'s targets: a dummy on the bridge and one under it, at one plan point', () => {
-  const ctx = createRun({ mode: RANGE, seed: 1, species: 'croconaw', targets: SHAPEGROUND_TARGETS, ruleOverrides: { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map: 'shapeground', shapes: true } } as never });
+  const ctx = createRun({ mode: RANGE, seed: 1, species: 'croconaw', targets: SHAPEGROUND_TARGETS, ruleOverrides: { world: { map: 'shapeground', shapes: true } } as never });
   try {
     const E = ctx.enemies, ys = [...ctx.targets!.slot].filter((s) => s >= 0).map((i) => [E.x[i], E.y[i], E.z[i]]).filter(([x, , z]) => Math.abs(x - 17.5) < 0.3 && Math.abs(z - 8) < 0.3).map(([, y]) => y).sort((a, b) => a - b);
     assert.equal(ys.length, 2, 'two dummies at (17.5, 8)');

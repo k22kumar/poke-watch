@@ -173,13 +173,13 @@ export interface TightRow {
   behindSolid: boolean;
 }
 
-const MESH = { physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map: 'range' } };
+const MESH = { world: { map: 'range' } };
 const SOLID = SK.bounds | SK.wall | SK.deck | SK.terrain;
 const H = new RayHit();
 
 /** ride the rig on case `c` with `species` (a fresh mesh-range run, freed after) */
 export function measure(c: TightCase, species: string): TightRow[] {
-  const map = c.map ?? 'range', rules = map === 'range' ? MESH : { ...MESH, world: { source: 'mesh', map, shapes: true } };
+  const map = c.map ?? 'range', rules = map === 'range' ? MESH : { ...MESH, world: { map, shapes: true } };
   const ctx: SimContext = createRun({ mode: RANGE, seed: 1, species, ruleOverrides: rules as never });
   const rows: TightRow[] = [];
   try {

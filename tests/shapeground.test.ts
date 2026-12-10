@@ -187,7 +187,7 @@ test('the lens passes a prop hull of a lens-pass role, and a turned prop box by 
 });
 
 // Pokémon collision is on by default on the 3D stack (task PC-P): PC's switch, which these runs once toggled, is gone
-const MESH = (map: string, shapes: boolean) => ({ physics: { engine: 'rapier' }, nav: { engine: 'navmesh' }, world: { source: 'mesh', map, shapes } });
+const MESH = (map: string, shapes: boolean) => ({ world: { map, shapes } });
 const run = (map: string, shapes: boolean, species = 'croconaw', ticks = 120) => {
   const ctx = createRun({ mode: RANGE, seed: 1, species, targets: map === 'shapeground' ? SHAPEGROUND_TARGETS : RANGE_TARGETS, ruleOverrides: MESH(map, shapes) as never });
   try {

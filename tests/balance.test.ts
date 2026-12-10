@@ -235,7 +235,7 @@ test("the owner's four examples each change what they should and nothing else", 
 
 // ------------------------------------------------------------------------------------------------ the run
 
-const RANGE_ARENA = { worldgen: { arena: 'range' } } as never;
+const RANGE_ARENA = {} as never; // the range is the default map (the tile range's override went at X1b-3)
 const run = (species: string, balance?: RuleSet, seed = 1) => createRun({ mode: RANGE, seed, species, ruleOverrides: RANGE_ARENA, targets: RANGE_TARGETS, balance });
 const steps = (ctx: SimContext, n: number, inp: Partial<InputFrame> = {}) => { for (let i = 0; i < n; i++) step(ctx, { ...NO_INPUT, ...inp }); };
 const planar = (ctx: SimContext) => Math.hypot(ctx.player.vx, ctx.player.vz);

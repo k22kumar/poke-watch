@@ -12,7 +12,7 @@ import { spawnBody } from '../src/sim/bodies';
 import { CARRIER, carryTick, release } from '../src/sim/carry';
 
 test('a body ticked through carryTick: walk into it to pick it up, it rides ahead, Guard drops it', () => {
-  const ctx = createRun({ mode: RANGE, seed: 1, species: 'charmander', ruleOverrides: { worldgen: { arena: 'range' } } as never });
+  const ctx = createRun({ mode: RANGE, seed: 1, species: 'charmander' });
   const P = ctx.player, B = ctx.bodies, C = ctx.rules.caps.carry;
   for (let i = 0; i < 5; i++) step(ctx, NO_INPUT);
   const b = spawnBody(ctx, 'egg', P.x + 0.6, P.z);
