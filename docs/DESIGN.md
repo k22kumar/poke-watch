@@ -100,6 +100,7 @@ TW9, each ending with the owner's check).
 | Indicators, 2D rocks | "remove any obsolete or unnecessary indicators"; "Prefer consistent 3D environmental assets where appropriate." | TW7 (indicators), TW8 (rocks) |
 | The look | "Remove this aesthetic"; the parts named: "jagged ,low res world + remove those dak outlines + Remove the dotted, grainy visual effect"; "I want the environment to look clean and smooth without this visible dot pattern." Pixel Pokémon not named. **Corrected (2026-12-17, D54):** the dark outlines meant "The thin outline on the ground around my Pokémon, in addition to the blue ring" and "The unusual dark outline around certain projectiles", not the rock lines ("Do not remove environmental outlines or crease lines based solely on my previous feedback"). "Lower rendering quality should be a performance option, not an intentional visual aesthetic." | TW2 (brief docs/tasks/TW2.md: full resolution with live settings, smooth see-through props, clean projectiles); the ring to TW7; when the silhouette shows to TW3 |
 | River Gorge | "Wait for everything" | G2a on hold |
+| TW1's check (2026-12-17) | Not approved. "The Pokémon should not automatically climb onto obstacles that would normally require a jump"; "The Pokémon sprite should remain visually above the surface it stands or moves on"; answers: "Up only by step or slope", "The Pokémon should look naturally grounded on the surface it stands on, regardless of its elevation" | TW1-R (D55), before TW2 |
 
 ## Systems
 

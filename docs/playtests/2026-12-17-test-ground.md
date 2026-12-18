@@ -318,6 +318,38 @@ answers as given. The owner's answer to the outlines question names attached scr
    >
    > Keep the tasks separate so I can evaluate each set of changes independently and identify regressions more easily.
 
+## The owner's check of TW1 (2026-12-17)
+
+After TW1 merged (`main` 451645c), on the shape test ground, with four screenshots (the change yard: a blue crocodile on
+the yard root, a stone Pokémon and a brown four-legged one on the yard box and slab, the lowest rows of each picture
+crossing or hanging down the surface they stand on). **Not approved.** The owner's words, as given:
+
+> ## 1. Unintended automatic climbing
+>
+> When I walk directly into a log, the Pokémon automatically moves onto the top of the log without me pressing the jump
+> button.
+>
+> The Pokémon should not automatically climb onto obstacles that would normally require a jump. Walking into such an
+> obstacle should block movement rather than move the Pokémon upward.
+>
+> ## 2. Pokémon sprites clipping through surfaces
+>
+> I retested the previous fix for Pokémon clipping through the log while moving across its surface. I can confirm that
+> the issue still occurs with several Pokémon, as shown in the attached screenshots.
+>
+> After testing movement across other surfaces, I suspect this is a more general issue. It does not appear to be
+> specific to the log or limited to large Pokémon.
+>
+> The Pokémon sprite should remain visually above the surface it stands or moves on. Its lower body should not visibly
+> intersect or clip through that surface.
+>
+> Investigate this as a general issue across Pokémon and environmental surfaces rather than applying another
+> log-specific or species-specific fix. Verify the behaviour with Pokémon of different sizes and body shapes.
+
+What `/design` found and the owner's answers: docs/tasks/TW1-R.md, ROADMAP D55. In short: the climb is the roll's chain
+on rounded shape parts (F71), older than TW1; the picture's nearer feet are drawn below its anchor, as if on ground in
+front of the body, and hang down the side of anything raised.
+
 ## What the investigation found (2026-12-17, `main` 2262d4b)
 
 Read from the code; nothing was run in a browser and nothing changed. Each point names what a task must confirm.
