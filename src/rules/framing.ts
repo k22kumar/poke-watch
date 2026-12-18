@@ -59,7 +59,17 @@ export const FRAMING = {
    *  plus `rate` m/s (so it eases only where the support under the feet jumps: over an edge, onto a top). The dev
    *  parameter `?airfeet=0` draws today's anchoring. Presentation only: the body, the ring and the shots stay where they
    *  are */
-  airFeet: { on: true, rate: 8 },
+  airFeet: {
+    on: true, rate: 8,
+    /** Task TW1-R (D55; the owner, 2026-12-17: "The feet should appear to rest on the supporting surface rather than clip
+     *  through it or hang down its side when the Pokémon is standing fully on top of it. If the Pokémon is genuinely
+     *  standing near an edge, some visual overhang is acceptable"): a standing card rises as far as it must so that its
+     *  lowest drawn row ends at the front edge of the top it stands on, as the camera sees it (render/airfeet.ts
+     *  edgeLift), never more than its reach below the anchor. `tol` m: ground no more than this below the feet carries the
+     *  rows (uneven ground is no edge); `halvings`: the bisections that find the edge; `overhang` m: how far the lowest
+     *  row may still reach below the edge's line (0: none; the owner's to tune from the frames) */
+    edge: { tol: 0.03, halvings: 8, overhang: 0 },
+  },
   /** Task TW1 (D53; the owner, 2026-12-17: "A Pokémon appeared to clip through a wall corner, making the corner look as
    *  though it was splitting the Pokémon in half"): a card is a flat picture through the body's axis, so a corner beside
    *  the body crossed the picture while the body was clear of it. Each card is drawn `pull` × its footprint radius

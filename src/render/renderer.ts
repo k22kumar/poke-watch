@@ -32,7 +32,7 @@ import { chaseSubject } from './chaseinput';
 import { Rig3D } from './rig3d';
 import { effectGround } from './ground';
 import { FRAMING, lawFor } from '../rules/framing';
-import { AirLifts, airLift, belowAnchor, drawnRise, enemyLift } from './airfeet';
+import { AirLifts, airLift, belowAnchor, drawnRise, edgeLift, enemyLift } from './airfeet';
 import { Visibility, type CameraGate, type InfoGate } from './gate';
 import { VISIBILITY, type BodyPolicy } from '../rules/visibility';
 import { SignalList, damageText, faintShare, fillSignals, hitFeedbackShown, latchShare, markShown, reactionShown, type SignalTransient } from './signalfill';
@@ -756,10 +756,14 @@ export class Renderer {
       const inGrass = E.hover[i] === 0 && ctx.world.inTallGrass(x, z);
       // task JL: the same card rule as the player's (render/airfeet.ts); a walker on the ground (no fall speed, no hover,
       // no lift left to ease) asks no support
-      const lift = !this.airFeet ? 0 : enemyLift(this.airLifts, i, E.vy[i], E.hover[i], E.spawnT[i] < 0.05, y, () => ctx.world.supportAt(x, y, z), () => {
+      // task TW1-R: a walker standing on a top rises so its lowest drawn row ends at the top's front edge (edgeLift)
+      const below = () => {
         const clip = set.art.clips[state], dir = dirIndex(E.facing[i] - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
-        return belowAnchor(set.art.silhouette, state, row, E.size[i] * (sp.scale ?? 1) * set.size.scale) * drawnRise(x - this.eye[0], y - this.eye[1], z - this.eye[2], leanFrom);
-      }, dt);
+        return belowAnchor(set.art.silhouette, state, row, E.size[i] * (sp.scale ?? 1) * set.size.scale);
+      };
+      const lift = !this.airFeet ? 0 : enemyLift(this.airLifts, i, E.vy[i], E.hover[i], E.spawnT[i] < 0.05, y, () => ctx.world.supportAt(x, y, z),
+        () => below() * drawnRise(x - this.eye[0], y - this.eye[1], z - this.eye[2], leanFrom), dt,
+        () => edgeLift(this.view, [x, y, z], below(), leanFrom > 0, (qx, qz) => ctx.world.supportAt(qx, y, qz)));
       push(sp.id, x, y, z, E.size[i] * (sp.scale ?? 1), E.facing[i], state, t, flash, seen < 1 ? spawnFade : spawnFade * 0.9, tint, inGrass ? -0.12 : 0, lift, footprintOf(sp, E.size[i], ctx.rules));
     }
     // fainting enemies: faint clip, then dissolve
@@ -817,8 +821,10 @@ export class Renderer {
     // reach below its anchor, at most the feet's height over the support under them
     if (this.airFeet && ps) {
       const clip = ps.art.clips[state], dir = dirIndex(P.facing - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
-      const rise = drawnRise(px - this.eye[0], sy - this.eye[1], pz - this.eye[2], this.leanFrom());
-      this.airLift = airLift(this.airLift, this.airFeetY, py, ctx.world.supportAt(px, py, pz), belowAnchor(ps.art.silhouette, state, row, ps.size.scale) * rise, dt);
+      const rise = drawnRise(px - this.eye[0], sy - this.eye[1], pz - this.eye[2], this.leanFrom()), below = belowAnchor(ps.art.silhouette, state, row, ps.size.scale);
+      // task TW1-R: standing on a top, it rises so its lowest drawn row ends at the top's front edge (edgeLift)
+      const edge = edgeLift(this.view, [px, sy, pz], below, this.leanFrom() > 0, (qx, qz) => ctx.world.supportAt(qx, py, qz), FRAMING.airFeet.edge, sy - py);
+      this.airLift = airLift(this.airLift, this.airFeetY, py, ctx.world.supportAt(px, py, pz), below * rise, dt, FRAMING.airFeet.rate, edge);
       this.airFeetY = py;
     } else { this.airLift = 0; this.airFeetY = NaN; }
     // the keep-out around the crosshair (CHASE_CONFIG.reticle): the framing keeps the sprite out of it; where it cannot
@@ -871,6 +877,8 @@ export class Renderer {
   /** R3: the seen elevation past which cards lean back (CHASE_CONFIG.lean; the scene's card shader,
    *  render/three/billboard.ts), 0 with the lean off */
   private leanFrom(): number { return CHASE_CONFIG.lean ? LEAN_FROM : 0; }
+  /** the view the cards are drawn for (render/framing.ts cardPoint's), for edgeLift */
+  private get view(): { eye: readonly number[]; yaw: number; viewPitch: number } { return { eye: this.eye, yaw: this.yaw, viewPitch: this.pitch }; }
   private silSheet: SpriteSet | null = null;
   private silData = new Float32Array(20);
   private silPull = 0;
