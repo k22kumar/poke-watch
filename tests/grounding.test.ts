@@ -57,7 +57,8 @@ test('the roll-off: an Extra Large body walking off the first terrace beside the
     const { out: ok, shifts } = rollOffs(() => walk(ctx, -10, 10, H, H, 60));
     assert.ok(ok, 'it stood on the terrace');
     assert.ok(shifts.length > 0, 'it rolled off the terrace\'s edge');
-    // before task TW1 one tick of this walk shifted it 0.798 m beyond its travel (the cast back met the slope's wall)
+    // before task TW1 one tick of this walk shifted it 0.827 m (0.798 m beyond its own travel; the cast back met the
+    // slope's wall)
     assert.ok(Math.max(...shifts) <= cap + 1e-9, `the largest roll-off shift ${Math.max(...shifts).toFixed(3)} m is within the rule's ${cap} m`);
   } finally { disposeRun(ctx); }
 });

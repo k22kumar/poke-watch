@@ -1427,8 +1427,8 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   task]: the change yard's `G` moves the slab 2 m in one tick and the body on it with it; a turned box puts a body out by
   up to 0.6 m in one tick (docs/SHAPES.md 3.12, `rules.objects`). A change that moves over time would carry it smoothly.
 - **F308. Hits knock bodies off tops** [needs play]: knockback (`rules.player.knockback` 9 m/s) moves a body at most
-  0.13 m a tick, never off an edge in one tick; over several ticks hits at 0.25 s knocked bodies off a top in 126 (Tiny)
-  to 142 (Extra Large) of TW1's walks with hits. The roll-off that follows is capped like any other. Whether hits should
+  0.13 m a tick, never off an edge in one tick; over several ticks hits at 0.25 s knocked bodies off a top in TW1's walks
+  with hits: 137 (Tiny) to 164 (Extra Large) after TW1, 124 to 140 before. The roll-off that follows is capped like any other. Whether hits should
   hold a body on a top is the owner's (the walk with a Pokémon being hit).
 - **F309. The log is narrower than most bodies** [FM, the map; needs play]: the yard root's top is a flat face about
   0.45 m wide at 0.85 m; every class stands on it only while its axis is within 0.2 m of the middle (`scripts/logrest.ts`),

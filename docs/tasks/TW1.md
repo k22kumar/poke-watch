@@ -117,7 +117,7 @@ over 10 cm / the largest (m). `main` 26bb151 against the branch:
 | step-up (the roll) | 442 / 201 / 89 / 0.49 | 473 / 202 / 89 / 0.42 | 625 / 312 / 124 / 0.61 | 657 / 318 / 125 / 0.61 |
 | landing | 4 / 0 / 0 / 0.03 | none | 268 / 109 / 14 / 0.12 | 302 / 129 / 19 / 0.12 |
 | ledge catch | none | none | 3 / 0 / 0 / 0.04 | 4 / 0 / 0 / 0.04 |
-| collision push (variant C) | 10 / 5 / 1 / 0.11 | 10 / 4 / 0 / 0.09 | push and knockback below |  |
+| collision push (variant C) | 10 / 5 / 1 / 0.11 | 10 / 4 / 0 / 0.09 | 235 / 77 / 20 / 0.18 | 233 / 79 / 19 / 0.23 |
 | knockback | 21 / 5 / 0 / 0.08 | 18 / 5 / 0 / 0.08 | about 18,400 ticks, at most 0.13 m a tick | the same |
 | put-out of a moved object (SH4) | 4 / 4 / 4 / 0.30 | 4 / 4 / 4 / 0.60 | 3 / 3 / 2 / 0.19 | 3 / 3 / 2 / 0.48 |
 | carry by a moved object (SH4) | 5 at 2.00 | 5 at 2.00 | 5 at 1.95 to 2.05 | the same |
@@ -134,7 +134,9 @@ Notes on the table:
   them `carry` since. The put-out's larger "after" value is the same box turn with the body settled 2 to 20 cm elsewhere
   before it.
 - Knockback (rules.player.knockback, 9 m/s, decaying at 8/s) moves a body at most 0.13 m a tick, never off an edge in one
-  tick. Over several ticks hits knock bodies off tops: 126 (Tiny) to 142 (Extra Large) of the walks with hits.
+  tick. Over several ticks hits knock bodies off tops, in the walks with hits: before, Tiny 126, Small 124, Medium 125,
+  Large 140, Extra Large 137; after, 137, 132, 134, 154, 164 (a capped roll-off keeps a body nearer the edge it left).
+- The collision push with hits leaves out the slab's carries (the carry row).
 - With hits the landings are a hit's knockback on the tick of landing, not a snap upward. No landing raised the feet.
 
 ### Items 2 and 5: the causes and the fixes
