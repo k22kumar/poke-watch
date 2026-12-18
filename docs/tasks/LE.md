@@ -88,3 +88,56 @@ Take the next free F- and D-numbers across `main` and the branches in flight. At
 F310 and D55, and `fix/tw1-r-step-feet` holds F311 to F314. D56 is this task's decision.
 
 Set the row to its end state on the branch.
+
+## Record (2026-12-17, `chore/le-loop-efficiency`)
+
+### What was built
+
+1. `scripts/lib/gateprofiles.ts`: `perf-sim-mesh` runs without `--repeat`; its note is the raw percentile line.
+   `CLAUDE.md` "Commands" and `docs/TESTING.md` "Machine load" give the new numbers.
+2. The reuse rule: `docs/PROCESS.md` "Gates", `docs/TESTING.md`, `.claude/agents/task-reviewer.md` check 5. The rule
+   itself is `reuseOf` in `scripts/lib/prereview.ts`.
+3. `scripts/prereview.ts` and `scripts/lib/prereview.ts`; 8 tests in `tests/prereview.test.ts`, and one more there for
+   the benchmark's single run.
+4. The review rules: `docs/PROCESS.md` "Review"; `.claude/skills/next-task/SKILL.md` steps 3.7, 4 and 5.1;
+   `.claude/agents/task-reviewer.md` "Input", "Read first", "Blocking and record items", "Output".
+5. `tools/loopstats.mjs` (listed in `tools/README.md`) and `docs/LOOP_AUDIT.md`.
+
+No test was changed. `tests/gates.test.ts` passes as it stood.
+
+### Measured
+
+| What | Before | After |
+|---|---|---|
+| `perf-sim-mesh` in a `movement` run | 203.5 s (min of 3; TW1-R, `f5ce8d65495d`) | 64.9 s (one raw run; `8e24093df543`) |
+| A `movement` run | 299.5 s | 172.7 s |
+| The benchmark's numbers | p95 1.776 ms, p99 2.081 ms (min of 3) | p95 1.778 ms, p99 2.089 ms (raw) |
+| A review of a `full` run whose only missing gate is `holdplay` | reruns `full` (about 21 minutes) | reads the result and reruns `base` |
+
+The effect on review rounds needs the next tasks: `node tools/loopstats.mjs --since 2026-12-18T05:00:00Z`.
+
+### Decided without asking (D10)
+
+1. **One raw run, not a move out of the profiles.** `tests/gates.test.ts` holds that `movement`, `nav` and `world` run
+   the benchmark (D49, X1a), so it stays there. Other ways: run it only on `main` after a merge (it changes two
+   assertions and the profile lists of X1a); the min of 2 (about 135 s). Undo: put `--repeat 3` back. Covered by the
+   test "the 500-Pokémon benchmark runs once". Criterion: the gate's wall time, 64.9 s against 203.5 s.
+2. **The reuse rule is a function, and `complete` keeps its meaning.** `tests/gates.test.ts` holds that a not-built
+   gate leaves a run incomplete. Other way: make `complete` true for an allowed gate (it changes that assertion and
+   the summary's schema). Covered by the two reuse tests. Criterion: a `full` result with only `holdplay` missing
+   prints "reusable".
+3. **A skipped gate never allows reuse.** A skipped browser gate did not run on the implementer's machine, so the
+   reviewer runs the profile. Covered by the test of dirty, failed and skipped results.
+4. **A brief allows a gate only where it names it beside "not built yet"** (the same line or the line before or
+   after). A gate named elsewhere in the brief is not allowed by that. Covered by its test.
+5. **An owner's path or a guard file in the diff fails the check unless the brief names that path.** The brief's
+   words are the recorded approval. The reviewer still makes check 3 itself.
+6. **The F-number check reads the other worktrees' files**, so a row that another session has not committed yet
+   counts. A stale branch with no worktree is not read: it would report numbers that `main` took long ago.
+7. **`tools/loopstats.mjs` is plain JavaScript in `tools/`**, as the other tools that the type check does not read.
+   It reads the session files under `~/.claude/projects` and sends nothing anywhere.
+
+### Found, not fixed
+
+Nothing new. The audit's other findings are the tasks RL, SS and CX (`docs/LOOP_AUDIT.md`). One of them shows here:
+a record fix is a new commit, and the gates then run again on it (CX, its last small item).
