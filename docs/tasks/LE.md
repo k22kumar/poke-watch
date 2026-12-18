@@ -97,7 +97,7 @@ Set the row to its end state on the branch.
    `CLAUDE.md` "Commands" and `docs/TESTING.md` "Machine load" give the new numbers.
 2. The reuse rule: `docs/PROCESS.md` "Gates", `docs/TESTING.md`, `.claude/agents/task-reviewer.md` check 5. The rule
    itself is `reuseOf` in `scripts/lib/prereview.ts`.
-3. `scripts/prereview.ts` and `scripts/lib/prereview.ts`; 12 tests in `tests/prereview.test.ts`, and one more there for
+3. `scripts/prereview.ts` and `scripts/lib/prereview.ts`; 16 tests in `tests/prereview.test.ts`, and one more there for
    the benchmark's single run.
 4. The review rules: `docs/PROCESS.md` "Review"; `.claude/skills/next-task/SKILL.md` steps 3.7, 4 and 5.1;
    `.claude/agents/task-reviewer.md` "Input", "Read first", "Blocking and record items", "Output".
@@ -110,8 +110,8 @@ Deviations from the brief:
   line of `CLAUDE.md` "Commands" changed: the benchmark's numbers.
 - Scope 3 says "free on `main` and on the other branches". The check reads `main` and the other worktrees' files
   (choice 6 below).
-- The pre-review check has two options the brief does not list: `--owner-approved <path>` (review round 1) and
-  `--reviewed <commit>` (choice 8 below).
+- The pre-review check has three options the brief does not list: `--owner-approved <path>` (review round 1),
+  `--deleted-named <value>` (review round 2) and `--reviewed <commit>` (choice 8 below).
 
 ### Measured
 
@@ -145,10 +145,13 @@ The effect on review rounds needs the next tasks: `node tools/loopstats.mjs --si
    reviewer checks the recorded approval. A moved file is checked under its old path (`--no-renames`). A deleted file
    is named only by the brief's naming parts, not by "Out of scope", "Records to read", "Stop conditions" or the
    Record. Other way: read the brief's words as the approval (it fails open). Undo: the three functions
-   `ownerFindings`, `parseNameStatus` and `namingText`. Covered by the tests "an owner's path or a guard file in the
-   diff fails whatever the brief says" and "a brief names a file to delete only in its naming parts". Criterion: a
+   `ownerFindings`, `parseNameStatus`, `claimedPaths` and `namingText`. Covered by the tests "an owner's path or a guard
+   file in the diff fails whatever the brief says", "the owner check runs the hook's matcher on this repository's
+   docs/OWNER_PATHS, as the script does" and "a brief names a file to delete only in its naming parts". Criterion: a
    guard file named under "Out of scope" fails; a moved owner's file fails; a file named only as must-stand is not
-   named.
+   named; `npx tsx scripts/prereview.ts LE --base 5b82fa0` prints `FAIL owner` for
+   `content/music/adaptive/production/README.md` and `production-inputs.json` (it does); the check fails when it reads
+   no owner pattern.
 6. **The F-number check reads the other worktrees' files**, so a row that another session has not committed yet
    counts. A stale branch with no worktree is not read: it would report numbers that `main` took long ago.
 7. **`tools/loopstats.mjs` is plain JavaScript in `tools/`**, as the other tools that the type check does not read.
@@ -163,6 +166,21 @@ The effect on review rounds needs the next tasks: `node tools/loopstats.mjs --si
    another profile, with no gate, or with no real commit is never reusable".
 10. **The gate profile is read only from the brief's "Gate profile" part.** The words "gate profile" in a Scope item
     no longer open it. The other profile names of that part are a note. Covered by the profile test's probe.
+
+11. **A deletion task passes its deleted files by an option, not by a looser rule.** The strict naming rule of choice 5
+    would stop every real deletion task: the X1b briefs name files by a folder, a pattern, a path's tail or a name
+    without its extension, and name retired tests in the Record (review round 2 counted 4 of 4, 34 of 45 and 67 of 79
+    deleted files as not named). `--deleted-named <path | folder/ | pattern>` turns those files into a note that lists
+    each one, and the reviewer reads where the brief names it. A file that nothing names and no value covers still
+    fails. Other ways: match folders, patterns and tails in the brief's prose (it fails open again); keep the first
+    rule (it passed must-stand files). Undo: drop the option and `deletedFindings`. Covered by the test "a deletion
+    task reaches a review". Criterion: each form the X1b briefs use reaches a note with its file listed; an unnamed
+    file fails.
+12. **An option without a value is an error (exit 2).** `--reviewed` with nothing after it once skipped its own check
+    and printed PASS. Covered by the test "an option without a value is an error, never a skipped check". Criterion:
+    `npx tsx scripts/prereview.ts LE --reviewed` exits 2.
+13. **The diffs read names with `-z`.** In the line form git quotes a name with a non-ASCII character, and a quoted
+    name matches no owner pattern. Covered by the test of `-z` rows.
 
 ### Review round 1 (2026-12-18): FIX, 4 blocking items, 5 record items
 
@@ -179,6 +197,19 @@ Record items: the benchmark's numbers in `CLAUDE.md` are the recorded run's (1.7
 deviation is listed; `docs/PROCESS.md` "Review" check 5 names the reuse; the reviewer's file says where a failed D10
 item goes; the rule's title is "Nothing changes after the review except record fixes". The review also asked where a
 fault in a rule file falls: it is blocking when it changes what the loop does (both texts say so now).
+
+### Review round 2 (2026-12-18): FIX, 3 blocking items, 2 record items
+
+1. The owner's-paths check never matched: the script passed the hook's `ownerPatterns` a path where it takes the
+   checkout, so it read no pattern. It had been so since the first commit, and the test filtered the list by hand.
+   The matching now sits in `claimedPaths`, a test runs it on this repository's `docs/OWNER_PATHS`, and the check fails
+   when it reads no pattern (choice 5's criterion).
+2. The stricter deleted-file rule stopped every real deletion task, and nothing let one through. Fixed as choice 11.
+3. `--reviewed` with no value skipped its check and passed. Fixed as choice 12.
+
+Record items: the conductor gives the reviewer each `--owner-approved` and `--deleted-named` value and where it is
+backed, and the reviewer's step 0 says how to use them; `docs/PROCESS.md` check 6 and the reviewer's check 6 say where
+a failed D10 item goes, as the new paragraph does.
 
 ### Found, not fixed
 

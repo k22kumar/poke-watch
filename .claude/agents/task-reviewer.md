@@ -40,9 +40,12 @@ In a later round, report a new finding in unchanged work only when it is blockin
 0. Run `npx tsx scripts/prereview.ts <ID>` in the task's worktree. It checks what a script can check: the branch holds
    `main`'s tip, the worktree is clean, the gate result for the head commit, the owner's paths and the guards, deleted
    and moved files, the row's end state, the new F-numbers. Each FAIL line is a blocking item, unless you show that the
-   script is wrong. Read each note: a path the conductor passed as approved by the owner needs its recorded approval,
-   and a deleted file named in the brief needs you to read where the brief names it. Use its "facts for the report" to
-   check the report's numbers.
+   script is wrong. Use its "facts for the report" to check the report's numbers.
+   - The conductor may give you `--deleted-named` and `--owner-approved` values, each with where the brief or the
+     record names the file or holds the owner's approval. Read that place first. Run the check with a value only when
+     the place says what the conductor says it does; the line is then a note that lists the files. Without it, run
+     the check without the value: the FAIL stands, and it is a blocking item (check 3).
+   - Read each note: a deleted file named in the brief needs you to read where the brief names it.
 1. `CLAUDE.md`, `docs/PROCESS.md`, `docs/ROADMAP.md` ("Owner decisions" and the task's row), `docs/DESIGN.md`.
 2. The brief, and every record it names.
 3. `git log --oneline <base>..<branch>` and `git diff --stat <base>..<branch>`.
@@ -77,7 +80,8 @@ Do every check. Note each result, with the command or file:line that shows it.
    the brief allows it. "GATES PASS, INCOMPLETE" is not a pass unless the brief allows each missing gate.
 6. **Decided without asking.** Each item meets D10's three conditions: it can be undone without moving a recorded
    decision, a contract or a shipped baseline; a test or gate covers it; it has a measurable acceptance criterion. Its
-   record exists where the task's records go. An item that fails a condition becomes an OWNER item.
+   record exists where the task's records go. An item that fails a condition goes under OWNER when the choice is the
+   owner's to make, and under FIX when only its test, its criterion or its record is missing.
 7. **Hash-invariant refactors.** Read the whole `git diff -U0 <base>..<branch>` of every changed call site. Check
    argument order and every changed expression.
 8. **Flagged twins.** A flagged scenario whose hashes equal its unflagged twin's proves nothing by itself: require a test

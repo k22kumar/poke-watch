@@ -101,9 +101,15 @@ Commit nothing, write nothing, create no branch or worktree.
 
 1. Run `npx tsx scripts/prereview.ts <ID>` in the worktree. Fix every FAIL line: rebase if `main` moved, run the gates
    on the head commit, set the row. Do not ask for a review while it fails. Copy the report's numbers from its "facts
-   for the report".
+   for the report". Two FAIL lines have an option, and each option turns the line into a note that the reviewer reads:
+   - A deleted or moved file that the brief names by a folder, a pattern, a path's tail or a name without its
+     extension, or a test retired under D8 that the Record names: pass `--deleted-named <path | folder/ | pattern>`.
+     Do not change the brief's Scope to pass the check. A deleted file that the brief does not name stays a FAIL.
+   - An owner's path or a guard file, only when the brief is the owner's instruction to change it:
+     pass `--owner-approved <path>`.
 2. Spawn the `task-reviewer` subagent. Give it: the task id, the type, the branch, the base commit
-   (`git merge-base main <branch>`), the brief path and the draft report.
+   (`git merge-base main <branch>`), the brief path and the draft report. Give it also each `--deleted-named` and
+   `--owner-approved` value you passed, and where the brief or the record names the file or holds the approval.
 3. If the answer is ACCEPT with record items: fix each record item and commit. The commit moves the head: run the gate
    profile on it, then `npx tsx scripts/prereview.ts <ID> --reviewed <the commit the reviewer read>`. It fails when a
    path changed since the review is not a record. Then go on to "Step 5: merge". Do not spawn another review for

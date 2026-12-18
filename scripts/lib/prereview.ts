@@ -1,6 +1,7 @@
 // The pre-review check's logic (task LE, D56; docs/PROCESS.md "Review"): the checks of a task review that a script can
-// make, as pure functions over text that scripts/prereview.ts reads from git and the files. Nothing here runs a
-// command or reads a file, so tests/prereview.test.ts covers every rule.
+// make, as functions over text that scripts/prereview.ts reads from git and the files. Nothing here runs a command, and
+// only claimedPaths reads a file (docs/OWNER_PATHS, through the hook's own helpers), so tests/prereview.test.ts covers
+// every rule.
 //
 // Why: the audit of 2026-12-17 (docs/LOOP_AUDIT.md) found that a review passed first time for 6 of 45 tasks, and that
 // reviewers reran the 21-minute `full` profile 23 times because a gate that is not built yet left the recorded result
@@ -93,18 +94,41 @@ export function definedFNumbers(roadmap: string): Set<number> {
 
 /** `git diff --name-status` rows: the paths a branch changed and the paths it removed. Run git with `--no-renames`, so a
  *  moved file is a deletion and an addition; a rename row (`R071 old new`), if git prints one anyway, is read the same
- *  way, so a file moved out of the owner's paths or out of the hooks' folder never escapes (D23 names "moves"). */
+ *  way, so a file moved out of the owner's paths or out of the hooks' folder never escapes (D23 names "moves").
+ *  It reads git's `-z` form (fields ended by NUL, names never quoted) and the line form (tab-separated). The script
+ *  uses `-z`: in the line form git quotes a name with a non-ASCII character, and a quoted name matches no pattern. */
 export function parseNameStatus(text: string): { changed: string[]; deleted: string[] } {
   const changed = new Set<string>(), deleted = new Set<string>();
-  for (const row of text.split('\n')) {
-    const [st, a, b] = row.split('\t');
-    if (!st || !a) continue;
+  const row = (st: string, a: string, b?: string) => {
+    if (!st || !a) return;
     changed.add(a);
     if (st[0] === 'D') deleted.add(a);
     if (st[0] === 'R' && b) { deleted.add(a); changed.add(b); }
     if (st[0] === 'C' && b) changed.add(b);
-  }
+  };
+  if (text.includes('\0')) {
+    const f = text.split('\0');
+    for (let i = 0; i + 1 < f.length;) { const two = /^[RC]/.test(f[i]); row(f[i], f[i + 1], two ? f[i + 2] : undefined); i += two ? 3 : 2; }
+  } else for (const l of text.split('\n')) { const [st, a, b] = l.split('\t'); row(st, a, b); }
   return { changed: [...changed], deleted: [...deleted] };
+}
+
+/** the helpers of .claude/hooks/lib.mjs that the owner check calls: the hook's own matcher, so the rule is written once */
+export interface GuardLib {
+  repoOf: (p: string) => { root: string; main: string | null } | null;
+  ownerPatterns: (repo: { root: string; main: string | null }) => unknown[];
+  matchPath: (patterns: unknown[], rel: string, isDir?: boolean) => unknown;
+  GUARD_PATTERNS: unknown[];
+}
+
+/** The owner's paths and the guard files among the changed paths, by the hook's matcher and the checkout's
+ *  docs/OWNER_PATHS (and the shared checkout's). `patterns` is the count of owner patterns it read: zero means the
+ *  check could not run, and the script fails on it (review round 2: the first form passed the hook a path where it
+ *  takes the checkout, read no pattern, and never matched anything). */
+export function claimedPaths(lib: GuardLib, root: string, changed: string[]): { owner: string[]; guards: string[]; patterns: number } {
+  const repo = lib.repoOf(root);
+  const own = repo ? lib.ownerPatterns(repo) : [];
+  return { owner: changed.filter((f) => !!lib.matchPath(own, f)), guards: changed.filter((f) => !!lib.matchPath(lib.GUARD_PATTERNS, f)), patterns: own.length };
 }
 
 /** The owner's paths and the guard files in a diff. Each one fails the check whatever the brief's text says: a brief
@@ -141,6 +165,56 @@ export function deletedNotNamed(deleted: string[], brief: string): string[] {
   const esc = (s: string) => s.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
   const stands = (s: string) => new RegExp(`(^|[^\\w./-])${esc(s)}([^\\w/-]|$)`, 'm').test(text);
   return deleted.filter((f) => !stands(f) && !stands(f.split('/').pop()!));
+}
+
+/** The value of `--deleted-named` that covers a deleted file: the file's path, a folder ending in `/` that holds it, or
+ *  a pattern with `*` (one path part) or `**` (any depth). */
+export function coveredBy(file: string, passed: string[]): string | null {
+  const esc = (s: string) => s.replace(/[-/\\^$+?.()|[\]{}]/g, '\\$&');
+  for (const v of passed) {
+    if (v === file || (v.endsWith('/') && file.startsWith(v))) return v;
+    if (v.includes('*') && new RegExp(`^${esc(v).replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*')}$`).test(file)) return v;
+  }
+  return null;
+}
+
+/** The deleted-file check. A deleted (or moved) file passes in two ways, and both are notes that list each file for
+ *  the reviewer: a naming part of the brief holds its path or name; or the conductor passed it with `--deleted-named`,
+ *  for a brief that names files by a folder, a pattern, a path's tail or a name without its extension, and for a test
+ *  retired under D8 that the Record names (the X1b briefs name files in all these ways). A deleted file that nothing
+ *  names and no value covers fails. */
+export function deletedFindings(deleted: string[], brief: string, passed: string[]): Finding[] {
+  const unnamed = deletedNotNamed(deleted, brief);
+  const byBrief = deleted.filter((f) => !unnamed.includes(f));
+  const byOption = unnamed.filter((f) => coveredBy(f, passed));
+  const none = unnamed.filter((f) => !coveredBy(f, passed));
+  const out: Finding[] = [];
+  if (none.length) out.push({ level: 'fail', check: 'deleted', text: `deleted or moved, named by no naming part of the brief and passed with no --deleted-named: ${none.join(', ')}` });
+  if (byBrief.length) out.push({ level: 'note', check: 'deleted', text: `deleted or moved, and named in the brief (the reviewer reads where): ${byBrief.join(', ')}` });
+  if (byOption.length) out.push({ level: 'note', check: 'deleted', text: `deleted or moved, passed as named by the brief or retired under D8 (the reviewer reads where): ${byOption.join(', ')}` });
+  if (!deleted.length) out.push({ level: 'ok', check: 'deleted', text: 'no file deleted or moved' });
+  return out;
+}
+
+/** The script's arguments. An option given without a value fails: `--reviewed` followed by nothing (an empty shell
+ *  variable) once skipped the very check the option asks for. */
+export const ONE_VALUE = ['--profile', '--base', '--brief', '--reviewed'], MANY_VALUES = ['--owner-approved', '--deleted-named'];
+export function parseArgs(argv: string[]): { id: string | null; one: Record<string, string>; many: Record<string, string[]>; errors: string[] } {
+  const one: Record<string, string> = {}, many: Record<string, string[]> = Object.fromEntries(MANY_VALUES.map((k) => [k, [] as string[]]));
+  const ids: string[] = [], errors: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith('--')) { ids.push(a); continue; }
+    if (!ONE_VALUE.includes(a) && !MANY_VALUES.includes(a)) { errors.push(`unknown option ${a}`); continue; }
+    const v = argv[i + 1];
+    if (v === undefined || v === '' || v.startsWith('--')) { errors.push(`${a} needs a value`); continue; }
+    i++;
+    if (MANY_VALUES.includes(a)) many[a].push(v);
+    else if (a in one) errors.push(`${a} is given twice`);
+    else one[a] = v;
+  }
+  if (ids.length !== 1 || !ids[0]) errors.push(ids.length ? `one task id, not ${ids.length}: ${ids.join(' ')}` : 'no task id');
+  return { id: ids.length === 1 && ids[0] ? ids[0] : null, one, many, errors };
 }
 
 /** A record fix after an ACCEPT changes records only (docs/PROCESS.md "Review"): the paths changed since the reviewed

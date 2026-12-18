@@ -2,12 +2,17 @@
 // script checks of a task branch before a review round is spent on it. Invariants of the task loop, no game code.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { GATES, PROFILES, PROFILE_NAMES } from '../scripts/lib/gateprofiles';
 import { summarize, type GateResult } from '../scripts/lib/gaterun';
 import {
-  allowedNotBuilt, briefParts, definedFNumbers, deletedNotNamed, failed, gateFacts, namingText, newFNumbers, nonRecordPaths,
-  ownerFindings, parseNameStatus, profileOf, profilesNamed, reuseOf, rowState, testsWithRemovals,
+  allowedNotBuilt, briefParts, claimedPaths, coveredBy, definedFNumbers, deletedFindings, deletedNotNamed, failed, gateFacts,
+  namingText, newFNumbers, nonRecordPaths, ownerFindings, parseArgs, parseNameStatus, profileOf, profilesNamed, reuseOf,
+  rowState, testsWithRemovals, type GuardLib,
 } from '../scripts/lib/prereview';
+
+const root = path.resolve(import.meta.dirname, '..');
 
 const row = (id: string, status: GateResult['status'], exit: number | null): GateResult => ({ id, status, what: id, cmd: id, script: null, exit, wallSec: exit === null ? null : 1.5, note: `${id} note`, log: null });
 const headOf = (commit: string, dirty = false) => ({ profile: 'full', commit, dirty, base: 'aaa', startedAt: '2026-12-17T00:00:00.000Z', wallSec: 12.3, jobs: 4 });
@@ -127,6 +132,76 @@ test('prereview: an owner\'s path or a guard file in the diff fails whatever the
   const renamed = parseNameStatus('R071\t.claude/hooks/guard.mjs\tscratch/guard.mjs');
   assert.deepEqual(renamed, { changed: ['.claude/hooks/guard.mjs', 'scratch/guard.mjs'], deleted: ['.claude/hooks/guard.mjs'] });
   assert.ok(failed(ownerFindings(moved.changed.filter((p) => p.startsWith('content/music/adaptive/masters/')), [], [])), 'the old path is in the changed list, so the owner check sees it');
+});
+
+test('prereview: the owner check runs the hook\'s matcher on this repository\'s docs/OWNER_PATHS, as the script does', async () => {
+  // review round 2: the script passed the hook's ownerPatterns a path where it takes the checkout, read no pattern, and
+  // never matched anything. This test loads the real helpers and the real list
+  const lib = await import(pathToFileURL(path.join(root, '.claude', 'hooks', 'lib.mjs')).href) as GuardLib;
+  const master = 'content/music/adaptive/masters/a.wav';
+  const c = claimedPaths(lib, root, [master, 'src/main.ts', '.claude/hooks/guard.mjs', 'docs/OWNER_PATHS', 'docs/PROCESS.md']);
+  assert.ok(c.patterns > 0, 'it read the owner\'s patterns: zero would mean the check cannot run, and the script fails on zero');
+  assert.deepEqual(c.owner, [master], 'a changed owner\'s file is found');
+  assert.deepEqual(c.guards, ['.claude/hooks/guard.mjs', 'docs/OWNER_PATHS'], 'the guard files are found');
+  // moved away: git's -z rows with --no-renames (a D row for the old path), then the same matcher
+  const moved = parseNameStatus(`D\0${master}\0A\0scratch/a.wav\0`);
+  assert.deepEqual(claimedPaths(lib, root, moved.changed).owner, [master], 'a moved owner\'s file is found under its old path');
+  assert.ok(failed(ownerFindings(claimedPaths(lib, root, moved.changed).owner, [], [])));
+  // a checkout the hook cannot place reads no pattern, which the script reports as a failure
+  assert.equal(claimedPaths({ ...lib, repoOf: () => null }, root, [master]).patterns, 0);
+});
+
+test('prereview: git\'s -z rows are read whole; a name with a non-ASCII character or a space is not quoted', () => {
+  const z = 'M\0src/main.ts\0D\0content/music/adaptive/masters/Route 1 – final.wav\0R071\0tools/a.mjs\0tools/b.mjs\0A\0docs/x.md\0';
+  assert.deepEqual(parseNameStatus(z), {
+    changed: ['src/main.ts', 'content/music/adaptive/masters/Route 1 – final.wav', 'tools/a.mjs', 'tools/b.mjs', 'docs/x.md'],
+    deleted: ['content/music/adaptive/masters/Route 1 – final.wav', 'tools/a.mjs'],
+  });
+  assert.deepEqual(parseNameStatus(''), { changed: [], deleted: [] });
+});
+
+test('prereview: a deletion task reaches a review: files the brief names by a folder, a pattern or a tail are passed, listed, and read by the reviewer', () => {
+  // the forms the X1b briefs use (review round 2): a path's tail, a folder, a pattern, names without the extension,
+  // and a test retired under D8 that the Record names
+  const brief = [
+    '## Scope', '', '1. Delete `world3d/tilelamps.ts`, the folder `src/overworld/`, the `hab*` and `loc*` scripts, and covercheck.', '',
+    '## Record', '', 'Retired under D8: `tests/tileparity.test.ts`.', '',
+  ].join('\n');
+  const gone = ['src/render/world3d/tilelamps.ts', 'src/overworld/map.ts', 'src/overworld/deep/x.ts', 'scripts/habplay.ts', 'scripts/locwalk.ts', 'tools/covercheck.mjs', 'tests/tileparity.test.ts', 'src/sim/kept.ts'];
+  // with no value: every form that the strict rule refuses fails, and each file is listed
+  const strict = deletedFindings(gone, brief, []);
+  assert.equal(strict[0].level, 'fail');
+  for (const f of gone) assert.ok(strict[0].text.includes(f), `${f} is listed`);
+  // the conductor passes what the brief names; the file nothing names still fails
+  const passed = ['src/render/world3d/tilelamps.ts', 'src/overworld/', 'scripts/hab*', 'scripts/loc*', 'tools/covercheck.mjs', 'tests/tileparity.test.ts'];
+  const f = deletedFindings(gone, brief, passed);
+  assert.deepEqual(f.map((x) => x.level), ['fail', 'note']);
+  assert.match(f[0].text, /no --deleted-named: src\/sim\/kept\.ts$/);
+  for (const g of gone.slice(0, 7)) assert.ok(f[1].text.includes(g), `${g} is listed for the reviewer`);
+  assert.match(f[1].text, /the reviewer reads where/);
+  assert.deepEqual(deletedFindings(gone.slice(0, 7), brief, passed).map((x) => x.level), ['note'], 'every file covered: the check passes with a note');
+  assert.deepEqual(deletedFindings([], brief, []).map((x) => x.level), ['ok']);
+  // the value forms
+  assert.equal(coveredBy('src/overworld/deep/x.ts', ['src/overworld/']), 'src/overworld/');
+  assert.equal(coveredBy('src/overworldx/a.ts', ['src/overworld/']), null, 'a folder covers only what it holds');
+  assert.equal(coveredBy('scripts/habplay.ts', ['scripts/hab*']), 'scripts/hab*');
+  assert.equal(coveredBy('scripts/lib/habgrid.ts', ['scripts/hab*']), null, '* stays inside one path part');
+  assert.equal(coveredBy('scripts/lib/habgrid.ts', ['scripts/**/hab*']), 'scripts/**/hab*');
+  assert.equal(coveredBy('src/a.ts', ['src/a']), null, 'a path is whole');
+});
+
+test('prereview: an option without a value is an error, never a skipped check', () => {
+  assert.deepEqual(parseArgs(['LE']), { id: 'LE', one: {}, many: { '--owner-approved': [], '--deleted-named': [] }, errors: [] });
+  const ok = parseArgs(['LE', '--reviewed', 'eca529b', '--owner-approved', 'a', '--owner-approved', 'b', '--deleted-named', 'src/x/']);
+  assert.deepEqual([ok.id, ok.one['--reviewed'], ok.many['--owner-approved'], ok.many['--deleted-named'], ok.errors], ['LE', 'eca529b', ['a', 'b'], ['src/x/'], []]);
+  // --reviewed with nothing after it (an empty shell variable), with an empty value, or followed by another option
+  assert.deepEqual(parseArgs(['LE', '--reviewed']).errors, ['--reviewed needs a value']);
+  assert.deepEqual(parseArgs(['LE', '--reviewed', '']).errors, ['--reviewed needs a value', 'one task id, not 2: LE ']);
+  assert.deepEqual(parseArgs(['LE', '--reviewed', '--profile', 'base']).errors, ['--reviewed needs a value']);
+  for (const o of ['--profile', '--base', '--brief', '--owner-approved', '--deleted-named']) assert.deepEqual(parseArgs(['LE', o]).errors, [`${o} needs a value`]);
+  assert.deepEqual(parseArgs(['LE', '--no-such']).errors, ['unknown option --no-such']);
+  assert.deepEqual(parseArgs(['--profile', 'base']).errors, ['no task id']);
+  assert.deepEqual(parseArgs(['LE', '--base', 'a', '--base', 'b']).errors, ['--base is given twice']);
 });
 
 test('prereview: a record fix after an ACCEPT changes records only', () => {

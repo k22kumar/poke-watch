@@ -167,7 +167,8 @@ says the work is built correctly, never that the gameplay is wanted (D20). It ch
 5. Every claim in the draft report holds in the repository. The reviewer reuses the recorded gate result or reruns the
    brief's profile ("Gates"), and names every gate that did not pass, and whether the brief allows it.
 6. Every "Decided without asking" item meets D10's three conditions and has its record. One that fails becomes an owner
-   question.
+   question when the choice is the owner's to make, and a FIX item when only its test, its criterion or its record is
+   missing.
 7. For a hash-invariant refactor: the whole `-U0` diff of the call sites (argument order).
 8. A flagged scenario whose hashes equal its unflagged twin's has a test that the flagged path ran.
 9. Numbers quoted in records match their source records. Scenario counts come from `tests/fixtures/replays.json`.
@@ -183,8 +184,11 @@ These rules keep the rounds few (LE, D56; the numbers behind them: docs/LOOP_AUD
   check: the branch holds `main`'s tip, the worktree is clean, the gate result for the head commit, the owner's paths
   and the guards, deleted and moved files, the row's end state, the new F-numbers. A changed owner's path or guard file
   fails it whatever the brief says; when the brief is the owner's instruction to change one, the conductor passes
-  `--owner-approved <path>` and the reviewer checks the recorded approval. The reviewer runs it first and reads its
-  notes.
+  `--owner-approved <path>` and the reviewer checks the recorded approval. A deleted or moved file fails it unless a
+  naming part of the brief holds its path; when the brief names it another way (a folder, a pattern, a path's tail)
+  or the Record names a test retired under D8, the conductor passes `--deleted-named <path | folder/ | pattern>`, and
+  the check lists each file for the reviewer. The conductor gives the reviewer each value it passed and where the
+  brief or the record backs it. The reviewer runs the check first and reads its notes.
 - **Nothing changes after the review except record fixes.** Write the records and set the ROADMAP row to its end state
   before the last gate run and the review, not after them.
 - **Blocking and record items.** The reviewer marks each item. A **blocking** item is in code, tests, gates, scope, the
