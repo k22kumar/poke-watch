@@ -2,8 +2,13 @@
 // before a review round is spent on it. The conductor runs it before it asks for a review and after record fixes; the
 // reviewer runs it first. It reads git and files, and changes nothing.
 //   npx tsx scripts/prereview.ts <task id> [--profile <name>] [--base <commit>] [--brief <path>]
+//                                [--owner-approved <path>]... [--reviewed <commit>]
 // Run it in the task's worktree. It prints one line per check (ok, note or FAIL), then the facts a report quotes (the
 // gate table, the scenario count), and exits 1 when a check fails. A note is for the reviewer to read.
+//   --owner-approved <path>  the brief is the owner's instruction to change this owner's path or guard file: the line
+//                            becomes a note, and the reviewer checks the recorded approval (repeat for more paths)
+//   --reviewed <commit>      after an ACCEPT with record items: fail when a path changed since that commit is not a
+//                            record (a file under docs/, or a Markdown file)
 // The rules are in scripts/lib/prereview.ts (tests: tests/prereview.test.ts).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,14 +17,15 @@ import { pathToFileURL } from 'node:url';
 import { GATES, PROFILE_NAMES } from './lib/gateprofiles';
 import { checkSummary, type Summary } from './lib/gaterun';
 import {
-  allowedNotBuilt, definedFNumbers, deletedNotNamed, failed, gateFacts, newFNumbers, profileOf, reuseOf, rowState,
-  testsWithRemovals, type Finding,
+  allowedNotBuilt, definedFNumbers, deletedNotNamed, failed, gateFacts, newFNumbers, nonRecordPaths, ownerFindings,
+  parseNameStatus, profilesNamed, reuseOf, rowState, testsWithRemovals, type Finding,
 } from './lib/prereview';
 
 const argv = process.argv.slice(2);
 const opt = (k: string) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
+const all = (k: string) => argv.flatMap((a, i) => (a === k && argv[i + 1] ? [argv[i + 1]] : []));
 const id = argv.find((a, i) => !a.startsWith('--') && !(argv[i - 1] ?? '').startsWith('--'));
-if (!id) { console.error('usage: npx tsx scripts/prereview.ts <task id> [--profile <name>] [--base <commit>] [--brief <path>]'); process.exit(2); }
+if (!id) { console.error('usage: npx tsx scripts/prereview.ts <task id> [--profile <name>] [--base <commit>] [--brief <path>] [--owner-approved <path>]... [--reviewed <commit>]'); process.exit(2); }
 
 const git = (cwd: string, ...args: string[]) => { const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); return { ok: r.status === 0, out: (r.stdout ?? '').trimEnd() }; };
 const root = git(process.cwd(), 'rev-parse', '--show-toplevel').out;
@@ -51,10 +57,13 @@ const brief = fs.existsSync(briefFile) ? fs.readFileSync(briefFile, 'utf8') : (g
 if (!brief) say('fail', 'brief', `${briefPath} is not in the worktree or at ${base.slice(0, 12)}`);
 
 // ---- the gate result for the head commit, by the reuse rule
-const profile = opt('--profile') ?? profileOf(brief, PROFILE_NAMES);
+const named = profilesNamed(brief, PROFILE_NAMES);
+const profile = opt('--profile') ?? named[0] ?? null;
 let summary: Summary | null = null;
 if (!profile || !(PROFILE_NAMES as string[]).includes(profile)) say('fail', 'gates', 'no gate profile: the brief names none in its "Gate profile" part (or pass --profile)');
 else {
+  const others = named.filter((p) => p !== profile);
+  if (others.length) say('note', 'gates', `the brief's "Gate profile" part also names ${others.join(', ')}: this check reads ${profile} only; run it again with --profile for a second profile the brief asks for`);
   const file = path.join(root, '.gates', `${head}-${profile}.json`);
   if (!fs.existsSync(file)) say('fail', 'gates', `no result for the head: run npx tsx scripts/gates.ts --profile ${profile} on ${head}`);
   else {
@@ -63,37 +72,49 @@ else {
     if (bad.length) say('fail', 'gates', `${path.relative(root, file)} breaks the summary's schema: ${bad[0]}`);
     else {
       summary = s;
-      const r = reuseOf(s, head, allowedNotBuilt(brief, Object.keys(GATES)));
+      const r = reuseOf(s, head, allowedNotBuilt(brief, Object.keys(GATES)), profile);
       say(r.reusable ? 'ok' : 'fail', 'gates', `${path.relative(root, file)}: ${r.reusable ? 'reusable' : 'not reusable'}, ${r.why}`);
     }
   }
 }
 
 // ---- the owner's paths and the guards (the hook's own matcher, so the rule is written once)
-const changed = lines(g('diff', '--name-only', `${base}..HEAD`).out);
+// --no-renames: a moved file is a deletion and an addition, so its old path is checked too
+const diff = parseNameStatus(g('diff', '--name-status', '--no-renames', `${base}..HEAD`).out);
+const changed = diff.changed;
 const lib = await import(pathToFileURL(path.join(root, '.claude', 'hooks', 'lib.mjs')).href) as {
   ownerPatterns: (repo: string) => unknown; matchPath: (patterns: unknown, rel: string, isDir?: boolean) => unknown; GUARD_PATTERNS: unknown;
 };
-const named = (f: string) => brief.includes(f);
 const owner = changed.filter((f) => lib.matchPath(lib.ownerPatterns(root), f));
 const guards = changed.filter((f) => lib.matchPath(lib.GUARD_PATTERNS, f));
 const section = (text: string) => { const m = text.match(/^## Owner's work\n[\s\S]*?(?=^## )/m); return m ? m[0] : ''; };
 const procBase = g('show', `${base}:docs/PROCESS.md`).out, procHead = g('show', 'HEAD:docs/PROCESS.md').out;
 if (section(procBase) !== section(procHead)) guards.push('docs/PROCESS.md "Owner\'s work"');
-for (const f of owner) say(named(f) ? 'note' : 'fail', 'owner', `${f} is one of the owner's paths (docs/OWNER_PATHS)${named(f) ? '; the brief names it' : ': it needs the owner\'s approval, recorded'}`);
-for (const f of guards) say(named(f) ? 'note' : 'fail', 'guards', `${f} is a guard${named(f) ? '; the brief names it' : ': only the owner\'s instruction changes it'}`);
+out.push(...ownerFindings(owner, guards, all('--owner-approved')));
 if (!owner.length && !guards.length) say('ok', 'owner', `none of the ${changed.length} changed paths is the owner's or a guard`);
 
 // ---- deleted files, test lines removed, baselines moved
-const deleted = lines(g('diff', '--diff-filter=D', '--name-only', `${base}..HEAD`).out).filter((f) => f !== briefPath);
+const deleted = diff.deleted.filter((f) => f !== briefPath);
 const unnamed = deletedNotNamed(deleted, brief);
-if (unnamed.length) say('fail', 'deleted', `deleted and not named in the brief: ${unnamed.join(', ')}`);
-else say('ok', 'deleted', deleted.length ? `${deleted.length} deleted file(s), each named in the brief` : 'no file deleted');
+if (unnamed.length) say('fail', 'deleted', `deleted or moved, and not named in the brief's scope: ${unnamed.join(', ')}`);
+const namedGone = deleted.filter((f) => !unnamed.includes(f));
+if (namedGone.length) say('note', 'deleted', `deleted or moved, and named in the brief (the reviewer reads where): ${namedGone.join(', ')}`);
+if (!deleted.length) say('ok', 'deleted', 'no file deleted or moved');
 const lost = testsWithRemovals(g('diff', '--numstat', `${base}..HEAD`, '--', 'tests/').out);
 if (lost.length) say('note', 'tests', `test files that lost lines (the brief must name the assertions): ${lost.map((x) => `${x.file} (-${x.removed})`).join(', ')}`);
 else say('ok', 'tests', 'tests/ changes only add lines');
 for (const f of changed.filter((p) => /^tests\/fixtures\/[^/]+\.json$/.test(p))) {
   say('note', 'baseline', `${f} changed in: ${lines(g('log', '--format=%h %s', `${base}..HEAD`, '--', f).out).join(' | ')}`);
+}
+
+// ---- after an ACCEPT with record items: only records changed since the reviewed commit
+const reviewed = opt('--reviewed');
+if (reviewed) {
+  const since = parseNameStatus(g('diff', '--name-status', '--no-renames', `${reviewed}..HEAD`).out).changed;
+  const code = nonRecordPaths(since);
+  if (!g('merge-base', '--is-ancestor', reviewed, 'HEAD').ok) say('fail', 'records', `${reviewed} is not an ancestor of the head: the branch was rewritten since the review, so it needs a review`);
+  else if (code.length) say('fail', 'records', `changed since the reviewed commit ${reviewed} and not a record: ${code.join(', ')}: this needs a review`);
+  else say('ok', 'records', `${since.length} path(s) changed since the reviewed commit ${reviewed}, all records`);
 }
 
 // ---- the ROADMAP row is in its end state on the reviewed commit, so the commit that is reviewed is the one that merges

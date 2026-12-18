@@ -85,7 +85,9 @@ The other numbers were measured once, on 2026-12-17, on the owner's machine (App
 - `perf-sim-mesh` runs once, without `--repeat` (`scripts/lib/gateprofiles.ts`). It stays in its profiles.
 - A recorded gate result is reusable when its only missing gates are "not built yet" and allowed by the brief
   (docs/PROCESS.md "Gates"). `complete` keeps its meaning.
-- `scripts/prereview.ts` checks a finished branch before a review (docs/PROCESS.md "Review").
+- `scripts/prereview.ts` checks a finished branch before a review (docs/PROCESS.md "Review"). It fails closed: a
+  changed owner's path or guard file fails whatever the brief says, and a moved file is checked under its old path.
+  With `--reviewed <commit>` it fails when a record fix changed anything but records.
 - Review items are blocking or record; only a blocking item needs another round; a later round checks the fixes.
 - The ROADMAP row and the records are set before the last gate run and the review, so the reviewed commit merges.
 

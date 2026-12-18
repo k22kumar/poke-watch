@@ -5,16 +5,21 @@
 // Why: the audit of 2026-12-17 (docs/LOOP_AUDIT.md) found that a review passed first time for 6 of 45 tasks, and that
 // reviewers reran the 21-minute `full` profile 23 times because a gate that is not built yet left the recorded result
 // `complete: false`. A script finds these before a review round is spent on them.
+//
+// The checks fail closed: where the brief's words could be read two ways, the check fails and a person decides.
 import type { Summary } from './gaterun';
 
 /** one line of the check's output: `fail` stops the review; `note` is for the reviewer to read */
 export interface Finding { level: 'ok' | 'note' | 'fail'; check: string; text: string }
 
 /** The rule for reusing a recorded gate result (docs/PROCESS.md "Gates"; LE scope 2): the summary is for the branch
- *  head, the checkout was clean, no gate failed or was skipped, and every gate that is "not built yet" is one the brief
- *  allows. `complete` keeps its meaning (every gate passed); it no longer decides the reuse by itself. */
-export function reuseOf(s: Pick<Summary, 'commit' | 'dirty' | 'ok' | 'counts' | 'gates' | 'profile'>, head: string, allowed: string[]): { reusable: boolean; why: string } {
-  if (!head.startsWith(s.commit) && !s.commit.startsWith(head)) return { reusable: false, why: `the result is for ${s.commit}, the head is ${head}` };
+ *  head and the profile asked for, the checkout was clean, it ran gates, no gate failed or was skipped, and every gate
+ *  that is "not built yet" is one the brief allows. `complete` keeps its meaning (every gate passed); it no longer
+ *  decides the reuse by itself. */
+export function reuseOf(s: Pick<Summary, 'commit' | 'dirty' | 'ok' | 'counts' | 'gates' | 'profile'>, head: string, allowed: string[], profile?: string): { reusable: boolean; why: string } {
+  if (s.commit.length < 7 || head.length < 7 || !(head.startsWith(s.commit) || s.commit.startsWith(head))) return { reusable: false, why: `the result is for "${s.commit}", the head is ${head}` };
+  if (profile !== undefined && s.profile !== profile) return { reusable: false, why: `the result is for the profile ${s.profile}, the brief names ${profile}` };
+  if (!s.gates.length) return { reusable: false, why: 'the result holds no gate' };
   if (s.dirty) return { reusable: false, why: 'the result was taken on a checkout with uncommitted changes' };
   if (!s.ok) return { reusable: false, why: `${s.counts.fail} gate(s) failed` };
   const skipped = s.gates.filter((g) => g.status === 'skipped').map((g) => g.id);
@@ -36,13 +41,33 @@ export function allowedNotBuilt(brief: string, gateIds: string[]): string[] {
   });
 }
 
-/** The gate profile a brief names: the first profile name inside backticks in its "Gate profile" part. */
-export function profileOf(brief: string, profiles: string[]): string | null {
-  const at = brief.search(/gate profile/i);
-  if (at < 0) return null;
-  for (const m of brief.slice(at).matchAll(/`([\w-]+)`/g)) if (profiles.includes(m[1])) return m[1];
-  return null;
+/** the part names of a brief in the numbered form of docs/tasks/README.md (`10. **Gate profile**: …`) */
+const PART_NAMES = 'Type|Written|Assumes|Goal|Scope|Out of scope|Records to read|Open questions|Gate profile|Stop conditions|F-number note';
+const PART_START = new RegExp(`^(?:##\\s+(.+?)\\s*$|\\s*\\d+\\.\\s*\\*\\*(${PART_NAMES})\\*\\*)`, 'i');
+
+/** A brief's parts: each `## ` heading, or a numbered part name of docs/tasks/README.md, opens one; deeper headings and
+ *  the numbered items of a Scope stay inside their part. Text before the first part has the title ''. */
+export function briefParts(brief: string): { title: string; text: string }[] {
+  const parts: { title: string; text: string }[] = [{ title: '', text: '' }];
+  for (const line of brief.split('\n')) {
+    const m = line.match(PART_START);
+    if (m) parts.push({ title: (m[1] ?? m[2]).toLowerCase(), text: '' });
+    parts[parts.length - 1].text += `${line}\n`;
+  }
+  return parts;
 }
+
+/** The gate profile a brief names: the first profile name inside backticks in its "Gate profile" part, and the other
+ *  profile names of that part (a brief may ask for a second run: the reviewer reads what each is for). A profile name
+ *  anywhere else in the brief is not read. */
+export function profilesNamed(brief: string, profiles: string[]): string[] {
+  const part = briefParts(brief).find((p) => p.title.startsWith('gate profile'));
+  if (!part) return [];
+  const seen: string[] = [];
+  for (const m of part.text.matchAll(/`([\w-]+)`/g)) if (profiles.includes(m[1]) && !seen.includes(m[1])) seen.push(m[1]);
+  return seen;
+}
+export const profileOf = (brief: string, profiles: string[]): string | null => profilesNamed(brief, profiles)[0] ?? null;
 
 /** The task's row in the ROADMAP's task tables and whether its status is an end state (docs/PROCESS.md "Row states":
  *  done, or ready to play for an experiment). */
@@ -66,6 +91,36 @@ export function definedFNumbers(roadmap: string): Set<number> {
   return new Set(newFNumbers(roadmap.split('\n')));
 }
 
+/** `git diff --name-status` rows: the paths a branch changed and the paths it removed. Run git with `--no-renames`, so a
+ *  moved file is a deletion and an addition; a rename row (`R071 old new`), if git prints one anyway, is read the same
+ *  way, so a file moved out of the owner's paths or out of the hooks' folder never escapes (D23 names "moves"). */
+export function parseNameStatus(text: string): { changed: string[]; deleted: string[] } {
+  const changed = new Set<string>(), deleted = new Set<string>();
+  for (const row of text.split('\n')) {
+    const [st, a, b] = row.split('\t');
+    if (!st || !a) continue;
+    changed.add(a);
+    if (st[0] === 'D') deleted.add(a);
+    if (st[0] === 'R' && b) { deleted.add(a); changed.add(b); }
+    if (st[0] === 'C' && b) changed.add(b);
+  }
+  return { changed: [...changed], deleted: [...deleted] };
+}
+
+/** The owner's paths and the guard files in a diff. Each one fails the check whatever the brief's text says: a brief
+ *  names such files to keep them (its "Out of scope"), as often as to change them. When the brief is the owner's
+ *  instruction to change one, the conductor passes the path (`--owner-approved`); the line is then a note, and the
+ *  reviewer checks the recorded approval. */
+export function ownerFindings(owner: string[], guards: string[], approved: string[]): Finding[] {
+  const one = (f: string, check: string, what: string, need: string): Finding => (approved.includes(f)
+    ? { level: 'note', check, text: `${f} is ${what}; passed as approved by the owner: the reviewer checks the recorded approval` }
+    : { level: 'fail', check, text: `${f} is ${what}: ${need}` });
+  return [
+    ...owner.map((f) => one(f, 'owner', 'one of the owner\'s paths (docs/OWNER_PATHS)', 'it needs the owner\'s approval for that file, recorded')),
+    ...guards.map((f) => one(f, 'guards', 'a guard', 'only the owner\'s instruction changes it')),
+  ];
+}
+
 /** `git diff --numstat` rows for tests/: the files that lost lines. A test change that only adds is free; one that
  *  removes lines needs the brief to name the assertions (docs/PROCESS.md "Tests"), which the reviewer reads. */
 export function testsWithRemovals(numstat: string): { file: string; added: number; removed: number }[] {
@@ -73,9 +128,25 @@ export function testsWithRemovals(numstat: string): { file: string; added: numbe
     .map(([a, r, file]) => ({ file, added: Number(a) || 0, removed: Number(r) || 0 })).filter((x) => x.removed > 0);
 }
 
-/** A deleted file is named in the brief when the brief holds its path or its file name. */
+/** The parts of a brief that can name a file to delete: every part except "Out of scope", "Stop conditions", "Records
+ *  to read" and the task's own "Record", which name files to keep, to read or that were touched. */
+export function namingText(brief: string): string {
+  return briefParts(brief).filter((p) => !/^(out of scope|stop condition|records to read|record\b)/.test(p.title)).map((p) => p.text).join('');
+}
+
+/** A deleted file is named in the brief when a naming part holds its path, or its file name standing alone (not as the
+ *  end of another path: `tools/README.md` does not name the root `README.md`). */
 export function deletedNotNamed(deleted: string[], brief: string): string[] {
-  return deleted.filter((f) => !brief.includes(f) && !brief.includes(f.split('/').pop()!));
+  const text = namingText(brief);
+  const esc = (s: string) => s.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+  const stands = (s: string) => new RegExp(`(^|[^\\w./-])${esc(s)}([^\\w/-]|$)`, 'm').test(text);
+  return deleted.filter((f) => !stands(f) && !stands(f.split('/').pop()!));
+}
+
+/** A record fix after an ACCEPT changes records only (docs/PROCESS.md "Review"): the paths changed since the reviewed
+ *  commit that are not records. A record is a file under docs/ (except the owner's path list) or a Markdown file. */
+export function nonRecordPaths(paths: string[]): string[] {
+  return paths.filter((f) => f === 'docs/OWNER_PATHS' || !(f.startsWith('docs/') || f.endsWith('.md')));
 }
 
 /** The facts a report quotes, taken from the gate summary so that no number is copied by hand. */

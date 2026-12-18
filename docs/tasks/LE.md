@@ -97,13 +97,21 @@ Set the row to its end state on the branch.
    `CLAUDE.md` "Commands" and `docs/TESTING.md` "Machine load" give the new numbers.
 2. The reuse rule: `docs/PROCESS.md` "Gates", `docs/TESTING.md`, `.claude/agents/task-reviewer.md` check 5. The rule
    itself is `reuseOf` in `scripts/lib/prereview.ts`.
-3. `scripts/prereview.ts` and `scripts/lib/prereview.ts`; 8 tests in `tests/prereview.test.ts`, and one more there for
+3. `scripts/prereview.ts` and `scripts/lib/prereview.ts`; 12 tests in `tests/prereview.test.ts`, and one more there for
    the benchmark's single run.
 4. The review rules: `docs/PROCESS.md` "Review"; `.claude/skills/next-task/SKILL.md` steps 3.7, 4 and 5.1;
    `.claude/agents/task-reviewer.md` "Input", "Read first", "Blocking and record items", "Output".
 5. `tools/loopstats.mjs` (listed in `tools/README.md`) and `docs/LOOP_AUDIT.md`.
 
-No test was changed. `tests/gates.test.ts` passes as it stood.
+No test that stood before this task was changed. `tests/gates.test.ts` passes as it stood.
+
+Deviations from the brief:
+- `CLAUDE.md` is on the out-of-scope line (it is task CX's), and scope 1 asks for the docs' benchmark numbers. One
+  line of `CLAUDE.md` "Commands" changed: the benchmark's numbers.
+- Scope 3 says "free on `main` and on the other branches". The check reads `main` and the other worktrees' files
+  (choice 6 below).
+- The pre-review check has two options the brief does not list: `--owner-approved <path>` (review round 1) and
+  `--reviewed <commit>` (choice 8 below).
 
 ### Measured
 
@@ -130,12 +138,47 @@ The effect on review rounds needs the next tasks: `node tools/loopstats.mjs --si
    reviewer runs the profile. Covered by the test of dirty, failed and skipped results.
 4. **A brief allows a gate only where it names it beside "not built yet"** (the same line or the line before or
    after). A gate named elsewhere in the brief is not allowed by that. Covered by its test.
-5. **An owner's path or a guard file in the diff fails the check unless the brief names that path.** The brief's
-   words are the recorded approval. The reviewer still makes check 3 itself.
+5. **An owner's path or a guard file in the diff fails the check, whatever the brief says.** A brief names such files
+   to keep them as often as to change them, so its text is not read as an approval (review round 1 found that the
+   first form passed a change to a guard that the brief named under "Out of scope"). When the brief is the owner's
+   instruction to change one, the conductor passes `--owner-approved <path>`; the line is then a note and the
+   reviewer checks the recorded approval. A moved file is checked under its old path (`--no-renames`). A deleted file
+   is named only by the brief's naming parts, not by "Out of scope", "Records to read", "Stop conditions" or the
+   Record. Other way: read the brief's words as the approval (it fails open). Undo: the three functions
+   `ownerFindings`, `parseNameStatus` and `namingText`. Covered by the tests "an owner's path or a guard file in the
+   diff fails whatever the brief says" and "a brief names a file to delete only in its naming parts". Criterion: a
+   guard file named under "Out of scope" fails; a moved owner's file fails; a file named only as must-stand is not
+   named.
 6. **The F-number check reads the other worktrees' files**, so a row that another session has not committed yet
    counts. A stale branch with no worktree is not read: it would report numbers that `main` took long ago.
 7. **`tools/loopstats.mjs` is plain JavaScript in `tools/`**, as the other tools that the type check does not read.
    It reads the session files under `~/.claude/projects` and sends nothing anywhere.
+8. **`--reviewed <commit>` makes "a record fix changes no code and no test" checkable.** After an ACCEPT with record
+   items, the check fails when a path changed since the reviewed commit is not a record (a file under `docs/` except
+   `docs/OWNER_PATHS`, or a Markdown file), or when the branch was rewritten. Other way: trust the conductor. Undo:
+   drop the option and `nonRecordPaths`. Covered by the test "a record fix after an ACCEPT changes records only".
+   Criterion: a change to `src/`, `tests/`, `scripts/`, `tools/*.mjs`, `package.json` or a hook fails.
+9. **A gate result must be for the profile the brief names, hold at least one gate, and carry a real commit.**
+   `scripts/gates.ts` writes no other file, but a hand-made one would have passed. Covered by the test "a result for
+   another profile, with no gate, or with no real commit is never reusable".
+10. **The gate profile is read only from the brief's "Gate profile" part.** The words "gate profile" in a Scope item
+    no longer open it. The other profile names of that part are a note. Covered by the profile test's probe.
+
+### Review round 1 (2026-12-18): FIX, 4 blocking items, 5 record items
+
+1. `tools/loopstats.mjs` took a review's start from its first record of any type; a copied-in attachment carries the
+   conductor's time, so the documented command printed 110 reviews for 46 tasks. A review now starts at its first
+   user or assistant record, and the command prints 109 for 45 again.
+2. The pre-review check failed open in three places: a guard named anywhere in the brief became a note; a moved file
+   showed only under its new path; a deleted file counted as named by any mention. Fixed as choice 5 says.
+3. `profileOf` read from the first "gate profile" words anywhere in the brief. Fixed as choice 10 says.
+4. `/next-task` step 4.6 asked for a new review only after a FIX, so an OWNER-only answer had no path to ACCEPT. It
+   now reads "after a FIX or an OWNER item", and `docs/PROCESS.md` says the same.
+
+Record items: the benchmark's numbers in `CLAUDE.md` are the recorded run's (1.778 and 2.089 ms); the `CLAUDE.md`
+deviation is listed; `docs/PROCESS.md` "Review" check 5 names the reuse; the reviewer's file says where a failed D10
+item goes; the rule's title is "Nothing changes after the review except record fixes". The review also asked where a
+fault in a rule file falls: it is blocking when it changes what the loop does (both texts say so now).
 
 ### Found, not fixed
 

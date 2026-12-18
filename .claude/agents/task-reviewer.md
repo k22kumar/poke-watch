@@ -39,8 +39,10 @@ In a later round, report a new finding in unchanged work only when it is blockin
 
 0. Run `npx tsx scripts/prereview.ts <ID>` in the task's worktree. It checks what a script can check: the branch holds
    `main`'s tip, the worktree is clean, the gate result for the head commit, the owner's paths and the guards, deleted
-   files, the row's end state, the new F-numbers. Each FAIL line is a blocking item, unless you show that the script is
-   wrong. Read each note. Use its "facts for the report" to check the report's numbers.
+   and moved files, the row's end state, the new F-numbers. Each FAIL line is a blocking item, unless you show that the
+   script is wrong. Read each note: a path the conductor passed as approved by the owner needs its recorded approval,
+   and a deleted file named in the brief needs you to read where the brief names it. Use its "facts for the report" to
+   check the report's numbers.
 1. `CLAUDE.md`, `docs/PROCESS.md`, `docs/ROADMAP.md` ("Owner decisions" and the task's row), `docs/DESIGN.md`.
 2. The brief, and every record it names.
 3. `git log --oneline <base>..<branch>` and `git diff --stat <base>..<branch>`.
@@ -57,7 +59,8 @@ Do every check. Note each result, with the command or file:line that shows it.
    named reason in the commit says so. Read `git diff <base>..<branch> -- tests/` whole.
 3. **Owner's work and guards.** The diff touches no path that matches `docs/OWNER_PATHS` without an approval recorded in
    the brief, the task's record or the report. It deletes no file the brief does not name
-   (`git diff --diff-filter=D --name-only <base>..<branch>`). It changes none of the guards: `.claude/settings.json`,
+   (`git diff --no-renames --diff-filter=D --name-only <base>..<branch>`: without `--no-renames` a moved file shows
+   only under its new path). It changes none of the guards: `.claude/settings.json`,
    `.claude/hooks/`, `docs/OWNER_PATHS`, the "Owner's work" section of `docs/PROCESS.md`, unless the brief is the
    owner's instruction to change them.
 4. **Experiments** (type: gameplay experiment). The flag is off by default in `src/rules/`. Every flag-off scenario
@@ -89,10 +92,15 @@ Do every check. Note each result, with the command or file:line that shows it.
 
 Mark every item you raise as one of these (docs/PROCESS.md "Review"):
 - **blocking**: it is in code, tests, gates, scope, the owner's work, the guards, hashes or baselines; or it is a
-  "Decided without asking" item that fails D10; or it is a claim that would change an owner's decision.
-- **record**: a wording, a number or a reference in a doc or the report. It changes no code and no test.
+  "Decided without asking" item that fails D10; or it is a claim that would change an owner's decision; or it is a
+  fault in a rule text that agents follow (docs/PROCESS.md, a skill, an agent file) that changes what the loop does.
+- **record**: a wording, a number or a reference in a doc or the report. It changes no code, no test and no rule's
+  effect.
 
-Only a blocking item needs another review. Report the faults that affect correctness. Do not raise style.
+A "Decided without asking" item that fails D10 goes under OWNER when the choice is the owner's to make, and under FIX
+when only its test, its criterion or its record is missing. It needs another review either way.
+
+Only a blocking item or an OWNER item needs another review. Report the faults that affect correctness. Do not raise style.
 
 ## Output
 

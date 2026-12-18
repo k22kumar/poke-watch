@@ -105,11 +105,13 @@ Commit nothing, write nothing, create no branch or worktree.
 2. Spawn the `task-reviewer` subagent. Give it: the task id, the type, the branch, the base commit
    (`git merge-base main <branch>`), the brief path and the draft report.
 3. If the answer is ACCEPT with record items: fix each record item and commit. The commit moves the head: run the gate
-   profile on it, then the pre-review check. Then go on to "Step 5: merge". Do not spawn another review for record
-   items. List the record fixes in the report.
+   profile on it, then `npx tsx scripts/prereview.ts <ID> --reviewed <the commit the reviewer read>`. It fails when a
+   path changed since the review is not a record. Then go on to "Step 5: merge". Do not spawn another review for
+   record items. List the record fixes in the report.
 4. If the answer is FIX: apply each blocking item and each record item, rerun the gates, and update the draft report.
 5. Ask the owner each OWNER item with AskUserQuestion, the reviewer's recommendation first. Record the answers.
-6. After a FIX, run the pre-review check again, then spawn a new review. Give it the earlier review's items and the
+6. After a FIX or an OWNER item, run the pre-review check again, then spawn a new review. A merge needs the reviewer's
+   ACCEPT (D17). Give it the earlier review's items and the
    commit that review read, so it checks the fixes and what changed (`docs/PROCESS.md` "Review"). Stop after 3 rounds:
    if the last answer is still not ACCEPT, stop and give the owner the open items as questions.
 

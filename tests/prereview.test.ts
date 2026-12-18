@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { GATES, PROFILES, PROFILE_NAMES } from '../scripts/lib/gateprofiles';
 import { summarize, type GateResult } from '../scripts/lib/gaterun';
 import {
-  allowedNotBuilt, definedFNumbers, deletedNotNamed, failed, gateFacts, newFNumbers, profileOf, reuseOf, rowState,
-  testsWithRemovals,
+  allowedNotBuilt, briefParts, definedFNumbers, deletedNotNamed, failed, gateFacts, namingText, newFNumbers, nonRecordPaths,
+  ownerFindings, parseNameStatus, profileOf, profilesNamed, reuseOf, rowState, testsWithRemovals,
 } from '../scripts/lib/prereview';
 
 const row = (id: string, status: GateResult['status'], exit: number | null): GateResult => ({ id, status, what: id, cmd: id, script: null, exit, wallSec: exit === null ? null : 1.5, note: `${id} note`, log: null });
@@ -26,12 +26,21 @@ test('prereview: a gate result is reusable when its only missing gates are not b
 });
 
 test('prereview: a dirty, failed or skipped result is never reusable, whatever the brief allows', () => {
-  const ok = [row('typecheck', 'pass', 0)];
-  assert.equal(reuseOf(summarize(headOf('abc', true), ok), 'abc', []).reusable, false, 'taken on uncommitted changes');
-  assert.equal(reuseOf(summarize(headOf('abc'), [...ok, row('test', 'fail', 1)]), 'abc', ['test']).reusable, false, 'a failed gate');
-  const skipped = summarize(headOf('abc'), [...ok, row('range-3d', 'skipped', null)]);
-  assert.equal(reuseOf(skipped, 'abc', ['range-3d']).reusable, false, 'a skipped gate has to run: no browser is not an allowance');
-  assert.match(reuseOf(skipped, 'abc', ['range-3d']).why, /skipped: range-3d/);
+  const ok = [row('typecheck', 'pass', 0)], c = 'abc123abc123';
+  assert.match(reuseOf(summarize(headOf(c, true), ok), c, []).why, /uncommitted changes/);
+  assert.match(reuseOf(summarize(headOf(c), [...ok, row('test', 'fail', 1)]), c, ['test']).why, /1 gate\(s\) failed/);
+  const skipped = summarize(headOf(c), [...ok, row('range-3d', 'skipped', null)]);
+  assert.equal(reuseOf(skipped, c, ['range-3d']).reusable, false, 'a skipped gate has to run: no browser is not an allowance');
+  assert.match(reuseOf(skipped, c, ['range-3d']).why, /skipped: range-3d/);
+});
+
+test('prereview: a result for another profile, with no gate, or with no real commit is never reusable', () => {
+  const c = 'abc123abc123', ok = [row('typecheck', 'pass', 0)];
+  assert.equal(reuseOf(summarize(headOf(c), ok), c, [], 'full').reusable, true, 'the profile the brief names');
+  assert.match(reuseOf(summarize(headOf(c), ok), c, [], 'base').why, /for the profile full, the brief names base/);
+  assert.match(reuseOf(summarize(headOf(c), []), c, []).why, /holds no gate/);
+  assert.equal(reuseOf(summarize(headOf(''), ok), c, []).reusable, false, 'an empty commit matches every head by prefix');
+  assert.equal(reuseOf(summarize(headOf('a'), ok), 'abc123abc123', []).reusable, false, 'a one-character commit');
 });
 
 test('prereview: the brief allows a gate only where it names it beside "not built yet"', () => {
@@ -50,6 +59,10 @@ test('prereview: the profile is the first profile name in backticks after "Gate 
   assert.equal(profileOf('10. **Gate profile**: the `base` profile.\n', PROFILE_NAMES), 'base');
   assert.equal(profileOf('## Gate profile\n\n`npm run check`.\n', PROFILE_NAMES), null);
   assert.equal(profileOf('no such part', PROFILE_NAMES), null);
+  // the words "gate profile" in another part do not open the part (the review's probe)
+  const probe = '## Scope\n\nAdd the gate to a gate profile; `base` keeps its four gates.\n\n## Gate profile\n\n`full`.\n\n## Stop conditions\n\n`render` red.\n';
+  assert.equal(profileOf(probe, PROFILE_NAMES), 'full');
+  assert.deepEqual(profilesNamed('## Gate profile\n\n`movement`, and `render` for item 2. Not `movement` twice.\n\n## Stop conditions\n`full`\n', PROFILE_NAMES), ['movement', 'render'], 'the others are noted for the reviewer');
   for (const p of PROFILE_NAMES) assert.ok(PROFILES[p].length, `${p} is a profile a brief can name`);
 });
 
@@ -79,6 +92,47 @@ test('prereview: test files that lose lines and deleted files the brief does not
   assert.deepEqual(testsWithRemovals(numstat), [{ file: 'tests/old.test.ts', added: 3, removed: 7 }]);
   const brief = 'Delete `scripts/old.ts` and logrest.ts.';
   assert.deepEqual(deletedNotNamed(['scripts/old.ts', 'scripts/logrest.ts', 'tools/kept.mjs'], brief), ['tools/kept.mjs']);
+});
+
+const BRIEF = [
+  '# ZZ: a task', '', '1. **Type**: engineering refactor.', '',
+  '## Scope', '', '1. **Remove the old tool.** Delete `tools/old.mjs`.', '2. Update `tools/README.md`.', '',
+  '## Out of scope', '', '- `.claude/settings.json`, `.claude/hooks/`, `docs/OWNER_PATHS`.', '- Every assertion in `tests/gates.test.ts` as it stands.', '',
+  '## Records to read', '', '- `scripts/lib/gaterun.ts`.', '',
+  '## Gate profile', '', '`base`.', '',
+  '## Stop conditions', '', '- A change is needed in `scripts/gates.ts`.', '',
+  '## Record (2026-12-17)', '', '### What was built', '', '1. `scripts/lib/gateprofiles.ts` changed.', '',
+].join('\n');
+
+test('prereview: a brief names a file to delete only in its naming parts, never under "Out of scope", "Records to read", "Stop conditions" or its Record', () => {
+  assert.deepEqual(briefParts(BRIEF).map((p) => p.title), ['', 'type', 'scope', 'out of scope', 'records to read', 'gate profile', 'stop conditions', 'record (2026-12-17)']);
+  assert.ok(namingText(BRIEF).includes('tools/old.mjs') && !namingText(BRIEF).includes('gaterun') && !namingText(BRIEF).includes('What was built'), 'a deeper heading stays inside its part');
+  const gone = ['tools/old.mjs', 'tests/gates.test.ts', 'scripts/lib/gaterun.ts', 'scripts/gates.ts', 'scripts/lib/gateprofiles.ts', 'README.md'];
+  assert.deepEqual(deletedNotNamed(gone, BRIEF), gone.slice(1), 'named as must-stand, to read, as a stop or in the Record: not named; tools/README.md does not name README.md');
+});
+
+test('prereview: an owner\'s path or a guard file in the diff fails whatever the brief says; a moved file is checked under its old path', () => {
+  // the guard named under "Out of scope" (the review's case): the brief's text never turns the FAIL into a note
+  const f = ownerFindings([], ['.claude/settings.json'], []);
+  assert.deepEqual(f.map((x) => x.level), ['fail']);
+  assert.ok(BRIEF.includes('.claude/settings.json'), 'the brief names it, and that changes nothing');
+  assert.ok(failed(ownerFindings(['content/music/adaptive/masters/a.wav'], [], [])));
+  // passed by the conductor as the owner's instruction: a note the reviewer checks
+  const a = ownerFindings(['content/music/adaptive/masters/a.wav'], ['.claude/hooks/guard.mjs'], ['.claude/hooks/guard.mjs']);
+  assert.deepEqual(a.map((x) => x.level), ['fail', 'note']);
+  assert.match(a[1].text, /the reviewer checks the recorded approval/);
+  // a moved owner's file: with --no-renames git prints a D row and an A row; a rename row is read the same way
+  const moved = parseNameStatus('D\tcontent/music/adaptive/masters/a.wav\nA\tscratch/a.wav\nM\tsrc/main.ts');
+  assert.deepEqual(moved, { changed: ['content/music/adaptive/masters/a.wav', 'scratch/a.wav', 'src/main.ts'], deleted: ['content/music/adaptive/masters/a.wav'] });
+  const renamed = parseNameStatus('R071\t.claude/hooks/guard.mjs\tscratch/guard.mjs');
+  assert.deepEqual(renamed, { changed: ['.claude/hooks/guard.mjs', 'scratch/guard.mjs'], deleted: ['.claude/hooks/guard.mjs'] });
+  assert.ok(failed(ownerFindings(moved.changed.filter((p) => p.startsWith('content/music/adaptive/masters/')), [], [])), 'the old path is in the changed list, so the owner check sees it');
+});
+
+test('prereview: a record fix after an ACCEPT changes records only', () => {
+  assert.deepEqual(nonRecordPaths(['docs/ROADMAP.md', 'docs/tasks/LE.md', 'CLAUDE.md', 'tools/README.md', 'docs/looksheet/a.jpg']), []);
+  assert.deepEqual(nonRecordPaths(['docs/PROCESS.md', 'src/sim/moves.ts', 'tests/a.test.ts', 'scripts/gates.ts', 'tools/cap.mjs', 'package.json', '.claude/hooks/guard.mjs', 'docs/OWNER_PATHS']),
+    ['src/sim/moves.ts', 'tests/a.test.ts', 'scripts/gates.ts', 'tools/cap.mjs', 'package.json', '.claude/hooks/guard.mjs', 'docs/OWNER_PATHS']);
 });
 
 test('prereview: the facts for the report come from the summary; any failed finding fails the check', () => {

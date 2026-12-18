@@ -84,7 +84,9 @@ async function review(file, parent) {
   let start = '', end = '', report = '', last = '', calls = new Set(), cacheRead = 0;
   const gates = new Set();
   for await (const j of records(file)) {
-    if (j.timestamp) { start ||= j.timestamp; end = j.timestamp; }
+    // a review starts at its first user or assistant record: the attachments before it are the conductor's messages,
+    // copied in with the conductor's own times
+    if (j.timestamp && (j.type === 'user' || j.type === 'assistant')) { start ||= j.timestamp; end = j.timestamp; }
     if (j.type !== 'assistant') continue;
     if (j.message?.usage && !calls.has(j.message.id)) cacheRead += j.message.usage.cache_read_input_tokens ?? 0;
     calls.add(j.message?.id);
