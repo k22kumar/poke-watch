@@ -93,20 +93,30 @@ Commit nothing, write nothing, create no branch or worktree.
    checkpoint in one batch. For an experiment, prefer to build both variants behind the flag.
 6. If the work shows that the brief's premise is wrong, or that it contradicts a recorded decision, stop and report with
    options. Do not finish the brief for its own sake (D24).
-7. Write the draft report (`docs/PROCESS.md` "Reports").
+7. Write the task's records and the draft report (`docs/PROCESS.md` "Reports"). Set the task's ROADMAP row to its end
+   state on the branch now (done, or ready to play for an experiment), so the commit that is reviewed is the commit
+   that merges. Commit, then run the gate profile on that commit if the head moved since the last run.
 
 ## Step 4: review
 
-1. Spawn the `task-reviewer` subagent. Give it: the task id, the type, the branch, the base commit
+1. Run `npx tsx scripts/prereview.ts <ID>` in the worktree. Fix every FAIL line: rebase if `main` moved, run the gates
+   on the head commit, set the row. Do not ask for a review while it fails. Copy the report's numbers from its "facts
+   for the report".
+2. Spawn the `task-reviewer` subagent. Give it: the task id, the type, the branch, the base commit
    (`git merge-base main <branch>`), the brief path and the draft report.
-2. Apply each FIX item, rerun the gates, and update the draft report.
-3. Ask the owner each OWNER item with AskUserQuestion, the reviewer's recommendation first. Record the answers.
-4. Spawn a new review. Stop after 3 rounds: if the last answer is still not ACCEPT, stop and give the owner the open
-   items as questions.
+3. If the answer is ACCEPT with record items: fix each record item and commit. The commit moves the head: run the gate
+   profile on it, then the pre-review check. Then go on to "Step 5: merge". Do not spawn another review for record
+   items. List the record fixes in the report.
+4. If the answer is FIX: apply each blocking item and each record item, rerun the gates, and update the draft report.
+5. Ask the owner each OWNER item with AskUserQuestion, the reviewer's recommendation first. Record the answers.
+6. After a FIX, run the pre-review check again, then spawn a new review. Give it the earlier review's items and the
+   commit that review read, so it checks the fixes and what changed (`docs/PROCESS.md` "Review"). Stop after 3 rounds:
+   if the last answer is still not ACCEPT, stop and give the owner the open items as questions.
 
 ## Step 5: merge
 
-1. Set the task's ROADMAP row to its end state on the branch (done, or ready to play for an experiment). Commit.
+1. Check that the task's ROADMAP row is in its end state on the branch (step 3.7 set it). If it is not, set it,
+   commit and rerun the gates.
 2. If `main` moved, rebase onto it and rerun the gates (`docs/PROCESS.md` "Rebase").
 3. Repeat step 1's currency check. Read the row's state on `main`: if it is on hold, stop without merging.
 4. Leave the worktree with ExitWorktree (`action: "keep"`).

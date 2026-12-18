@@ -96,9 +96,12 @@ Rules:
 
 - Run gates with `npx tsx scripts/gates.ts --profile <name>`. The brief names the profile. Run it once per head commit.
 - The reviewer reuses the implementer's result when all of these hold: `.gates/<head>-<profile>.json` exists, its
-  `commit` is the branch head (no `-dirty`), `ok` and `complete` are true, and no gate in it is in doubt. Then the
-  reviewer reads that file and reruns only `--profile base` as its own check. Otherwise the reviewer reruns the whole
-  profile. (Owner, 2026-12-02; docs/TESTING.md.)
+  `commit` is the branch head (no `-dirty`), `ok` is true, no gate was skipped, every gate that is "not built yet" is
+  one the brief allows, and no gate in it is in doubt. Then the reviewer reads that file and reruns only
+  `--profile base` as its own check. Otherwise the reviewer reruns the whole profile. (Owner, 2026-12-02;
+  docs/TESTING.md.) `npx tsx scripts/prereview.ts <ID>` applies this rule and prints "reusable" or the reason. The
+  summary's `complete` is still false when a gate is not built yet; it no longer blocks the reuse by itself (LE, D56:
+  it made every review of a `full` run repeat the 21 minutes).
 - "GATES PASS, INCOMPLETE" is not a pass. The brief must allow every gate that was skipped or not built yet. Otherwise
   it is a FIX or an owner question.
 - Known-failure gates compare by identity (map, seed, episode, position, tick), never by count.
@@ -173,6 +176,23 @@ says the work is built correctly, never that the gameplay is wanted (D20). It ch
 
 It returns ACCEPT, FIX (numbered, each with file:line, why and the expected result) or OWNER (questions with options).
 FIX and OWNER may come together. `/next-task` runs at most 3 review rounds.
+
+These rules keep the rounds few (LE, D56; the numbers behind them: docs/LOOP_AUDIT.md):
+- **Check first with the script.** Before the first review, and again after record fixes, the conductor runs
+  `npx tsx scripts/prereview.ts <ID>` in the task's worktree and fixes what it fails. It checks what a script can
+  check: the branch holds `main`'s tip, the worktree is clean, the gate result for the head commit, the owner's paths
+  and the guards, deleted files, the row's end state, the new F-numbers. The reviewer runs it first and reads its notes.
+- **The reviewed commit is the one that merges.** Write the records and set the ROADMAP row to its end state before the
+  last gate run and the review, not after them.
+- **Blocking and record items.** The reviewer marks each item. A **blocking** item is in code, tests, gates, scope, the
+  owner's work, the guards, hashes or baselines; or it is a "Decided without asking" item that fails D10; or it is a
+  claim that would change an owner's decision. A **record** item is a wording, a number or a reference in a doc or
+  the report, and changes no code and no test.
+- **Only a blocking item needs another review.** FIX means at least one blocking item. ACCEPT may list record items:
+  the conductor fixes each one, runs the pre-review check, and goes on to the merge. The report lists the record fixes
+  under "What landed". Copy numbers from the pre-review check's "facts for the report", never by hand.
+- **A later round checks the fixes.** It checks each earlier item, what changed since the reviewed commit, and what
+  that change can break. It reports a new finding in unchanged work only when it is blocking.
 
 ## Merge and push
 

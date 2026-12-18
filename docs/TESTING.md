@@ -18,7 +18,8 @@ not guard it as well.
 | A sim, movement or navigation change | Add `npx tsx scripts/checksum.ts <scenario>` for the scenarios the change reaches | Replays catch behaviour drift that unit tests miss |
 | Before a commit | `npm test` | The deploy workflow runs it; a red test blocks the deploy |
 | Before calling a task done | The brief's gate profile (`npx tsx scripts/gates.ts --profile <name>`), once per head commit | The profile includes typecheck, `npm test` and a build, so it is the done gate. Do not run `npm run check` again after it |
-| Task review | The reviewer reuses a clean recorded profile result for the same commit and reruns `base` (docs/PROCESS.md "Gates") | An independent check without a second 20-minute run |
+| Before a task review | `npx tsx scripts/prereview.ts <ID>` in the task's worktree (docs/PROCESS.md "Review") | A script finds what a script can find (main moved, no gate result for the head, an owner's path, a row not set) before a review round is spent on it |
+| Task review | The reviewer reuses a clean recorded profile result for the same commit and reruns `base` (docs/PROCESS.md "Gates"). A gate that is "not built yet" and allowed by the brief does not stop the reuse (LE) | An independent check without a second 20-minute run |
 | After a merge on `main` | `npx tsx scripts/gates.ts --profile base` | The merge commit is new |
 | CI on a push | `deploy.yml`: typecheck, `npm test`, build. `worldhash.yml`: the map hash rule. `nav-determinism.yml`: by hand | Nothing reaches the live site without the tests |
 | Only on request or for visual work | Capture tools (`tools/cap.mjs`, `tools/range3d.mjs`, `tools/looksheet.ts`, `tools/film.mjs`), timing tools (`tools/stutter.mjs`, `tools/s2perf.mjs`, `tools/perf.mjs`, `tools/smooth.mjs`, `tools/smoothstart.mjs`) | They answer a question; they do not guard a contract |
@@ -50,6 +51,7 @@ not guard it as well.
   so the owner's apps come first. The perf gates run alone, one at a time, at normal priority, so their timings stay
   valid: `perf-sim-mesh-50` holds the budget at the realistic crowd on the shipped 3D range (50 Pokémon, D49), and
   `perf-sim-mesh` (500) is a benchmark the runner reports and never judges (X1a; X1b-1 retired the tile meadow's pair).
+  The benchmark is one raw run of about 66 s (LE, D56); with three repeats it took 203.5 s of a 299.5 s `movement` run.
 - Browser gates run one at a time (they share the GPU and broke each other's first load: F140).
 - Several sessions can run gates at once. Nothing shares CPU between them; the lower priority is what keeps the computer
   usable. Do not run a heavy profile (`movement`, `nav`, `world`, `full`) when the brief does not name it.
