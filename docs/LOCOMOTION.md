@@ -96,7 +96,9 @@ is the body's own on every map, and required (ROADMAP F72):** `LocoTick.height` 
 player's tick and the summed shoves carry `partnerHeight`); a move without a positive height throws.
 Numbers: `rules.physics.controller`: `offset` 0.01, `headMargin` 0.001, `maxSlopeDeg` and `minSlideDeg` 46, `snap` 0.35
 (the support rule's stick), `probe` 0.25 (the support ray starts this far above the feet, inside every capsule), `rest`
-0.015, `edge` 0.02, `backoff` 3, the roll's `step.tolerance` 0.002, and `step.margin` 0.04 (the roll-off's reach). The step height is `LocoTick.stepUp` (`rules.player.stepHeight`, 0.6, or the climb out of a liquid).
+0.015, `edge` 0.02, `backoff` 3, the roll's `step.tolerance` 0.002, `step.margin` 0.04 (the roll-off's reach),
+`step.bisect` 14 (the halvings that find the roll-off's least shift) and `step.rollOff` 0.05 (the most a roll-off carries
+a body in one tick; task TW1). The step height is `LocoTick.stepUp` (`rules.player.stepHeight`, 0.6, or the climb out of a liquid).
 No other probe distance is a literal.
 
 **Exact unless cut (ROADMAP F70).** A move Rapier's controller reports no collision on is the desired translation
@@ -147,6 +149,9 @@ centre is the capsule's lift above them only for Rapier's calls):
    supported while its feet after the tick's gravity (the support under its axis at the start, plus `vy·dt`) are less
    than `snap` above the support under its axis at the end: the tile model's `STICK` (`b.y − g < 0.35`). Drops up to
    0.3583 m (0.35 + g·dt²) are walked down, every deeper drop is a fall, whatever the class, speed or approach. A body
+   perched above the support under its axis (its round bottom on a rock's shoulder or a ledge's edge) measures from its
+   own feet (task TW1): measured from the support under its axis, a Small body perched 0.33 m up the shape test ground's
+   boulder step was set down 0.53 m in one tick. No replay moved for it. A body
    walking down is set down by a shape cast onto what is under it: the floor under its axis, or the edge of the ledge
    its round bottom then rides down over the next ticks (the tile body drops the full height in one tick). A fall leaves
    the support this tick: ballistic from the next, with coyote time and the air press as on tiles. The contact's own
@@ -158,8 +163,15 @@ centre is the capsule's lift above them only for Rapier's calls):
    the floor, a tick early: F70). A ledge's edge that cuts a fall is not a landing (the tile body falls past it, its
    footprint over the ledge; the edge is a contact whose tangent plane, carried to the axis, passes more than `edge`
    above the support there, or a contact steeper than the climb angle): the capsule is carried clear by the least
-   horizontal shift away from the ledge (found from a ring of eight support rays at 0.9 × the radius) that lets the
-   tick's fall go on, its round bottom rolling off the edge, and it falls on. Two exceptions: where the tick's own planar
+   horizontal shift away from the ledge (its direction from a ring of eight support rays at 0.9 × the radius; its length
+   by bisection on the fit, task TW1) that lets the tick's fall go on, its round bottom rolling off the edge, and it falls
+   on. **At most `step.rollOff` a tick (task TW1; ROADMAP F181):** where the least shift is more, the body goes that far,
+   its centre falls only as low as the capsule fits there (its round bottom stays on the edge), and its fall speed
+   becomes the fall it made this tick (`BodyMove.held`; locomotion.ts, as a ceiling spends a jump), so it tips off the
+   edge over a few ticks instead of hanging on it. Before TW1 the shift's length came from a cast back from its far
+   point, which stopped on whatever it met first: at the shape test ground's first terrace the 25° slope's wall beside
+   the path carried Feraligatr 0.83 m in one tick where 0.11 m let the fall go on; and a fast fall onto the log's edge
+   near the axis took 0.28 m in one tick (Extra Large). Two exceptions: where the tick's own planar
    move once more takes the axis over a support higher than the one under it and at or above its feet (a corner cut
    across the corner of a chasm: the tile body falls one tick and lands back up there), the capsule waits on the edge,
    airborne, and lands there next tick; where the shift has no room, it lands on the edge, perched.
@@ -286,7 +298,12 @@ the replay hash (ROADMAP F62). A restored snapshot reuses the capsule colliders 
   3 m walk at 0.5, 3 and 9 m/s: 0 difference; the first cut drifted 0.7 mm), a flat-floor jump flies the tile arc and
   lands on the tile's tick at y === 0, and `jumptiming --physics rapier` taps jump at ticks 12 54 96 as on tiles.
 
-**Checks.** `tests/rockedges.test.ts` (EG, 7 cases: drops beside a wall, the 3D range rock's stand and edge walk, the ledge catch, its let-go, its rule switches and its range repro). `tests/jumplanding.test.ts` (JL, 5 cases: no airborne move ends above its arc; no jump ends on a top past the rise above its arc, and a rise of the step does; the shape test ground's surfaces with the validation set; the jump stations stay reachable; sizes × run speeds × jump speeds × approach angles, with no overlap after a catch). The harnesses: `scripts/jlsweep.ts` (the owner's verification sweep, 25,920 jumps; `--case` one jump), `scripts/jlmeasure.ts` (box faces, every class, by height and run-up; `--trace` one jump), `scripts/jlground.ts` (the shape test ground's faces), `scripts/jltrace.ts` (one jump there, tick by tick). `tests/stepping.test.ts` (11 cases): the capsules; every class climbs 0.3, 0.5, 0.55 and 0.6 m at 0.5–9 m/s
+**Checks.** `tests/grounding.test.ts` (TW1, 4 cases: the roll-off's least shift past a wall beside it; no roll-off tick
+past `step.rollOff`, every class off the log, the terraces, the boulder and the bridge; no supported tick lowers the feet
+past the snap and a tick of gravity, perched or not; the card pull reaches its instance). `scripts/jolts.ts` (TW1) walks
+the validation set over the shape test ground's edges, tops and passages, with and without hits, and counts every tick
+where a body moves more than its own motion explains, by cause and size class (docs/tasks/TW1.md "Record").
+`tests/rockedges.test.ts` (EG, 7 cases: drops beside a wall, the 3D range rock's stand and edge walk, the ledge catch, its let-go, its rule switches and its range repro). `tests/jumplanding.test.ts` (JL, 5 cases: no airborne move ends above its arc; no jump ends on a top past the rise above its arc, and a rise of the step does; the shape test ground's surfaces with the validation set; the jump stations stay reachable; sizes × run speeds × jump speeds × approach angles, with no overlap after a catch). The harnesses: `scripts/jlsweep.ts` (the owner's verification sweep, 25,920 jumps; `--case` one jump), `scripts/jlmeasure.ts` (box faces, every class, by height and run-up; `--trace` one jump), `scripts/jlground.ts` (the shape test ground's faces), `scripts/jltrace.ts` (one jump there, tick by tick). `tests/stepping.test.ts` (11 cases): the capsules; every class climbs 0.3, 0.5, 0.55 and 0.6 m at 0.5–9 m/s
 head-on and at 45° and refuses 0.62, 0.65 and 0.8 m; crease stalls (risk R13) 0 ticks on the climbs and on the range's
 stair flight; the 2.4 m underpass; **the drops (F66):** every class at 0.5–9 m/s from two starts off 0.3, 0.3582,
 0.359, 0.4, 0.5, 0.6 and 0.8 m, grounded per tick from the edge as on tiles (420 walks, 0 differences), coyote time on

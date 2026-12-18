@@ -12,7 +12,8 @@
 // methods here; nothing in src/ changes for the harness): the roll-off (LOCOMOTION rule 5: `clearEdge`), the ledge catch
 // (`rides`), a step-up (`roll`), a walk-down (the support rule's set-down), a landing (airborne to grounded), the
 // collision push (sim/contacts.ts's clipped move, the shoves of sim/bodies.ts), knockback (none of these, the knock
-// speed over its context's 2 m/s), the put-out of a moved object (SH4; sim/objects.ts), else `other`.
+// speed over its context's 2 m/s), the put-out of a moved object and its carry of what stands on it (SH4;
+// sim/objects.ts), else `other`.
 //
 //   npx tsx scripts/jolts.ts [--species a,b] [--site id] [--hits 0|1|both] [--min 0.02] [--json out.json] [--list]
 //     --trace <site>:<heading 0-7>:<species>[:hits]   one walk, tick by tick
@@ -71,7 +72,7 @@ const SITES: Site[] = [
   { id: 'arch-under', what: 'under the root arch, between its legs', x: 13, z: -6, kind: 'ground', heads: [[0, -1]], ticks: 120 },
 ];
 
-const CAUSES = ['rolloff', 'catch', 'stepup', 'walkdown', 'landing', 'push', 'knockback', 'putout', 'other'] as const;
+const CAUSES = ['rolloff', 'catch', 'stepup', 'walkdown', 'landing', 'push', 'knockback', 'putout', 'carry', 'other'] as const;
 type Cause = typeof CAUSES[number];
 const CLASS_OF: Record<string, string> = { pichu: 'Tiny', totodile: 'Small', croconaw: 'Medium', tauros: 'Large', feraligatr: 'Extra Large' };
 
@@ -108,7 +109,7 @@ K.move = function (this: unknown, ...a: unknown[]) {
 interface Jolt { site: string; sp: string; head: number; hits: boolean; tick: number; cause: Cause; kind: 'shift' | 'snap' | 'drop'; size: number; shift: number }
 interface Tick { tick: number; x: number; y: number; z: number; g: boolean; own: [number, number, number]; d: [number, number, number]; knock: number; tags: string; jolt?: Jolt }
 
-function judge(ctx: SimContext, b: { x: number; y: number; z: number; g: boolean; pushed: number }, tick: number, site: string, sp: string, head: number, hits: boolean): Tick {
+function judge(ctx: SimContext, b: { x: number; y: number; z: number; g: boolean; pushed: number; carried: number }, tick: number, site: string, sp: string, head: number, hits: boolean): Tick {
   const P = ctx.player;
   const own = calls.find((c) => c.caller === 'own');
   const ox = own ? own.dx - own.kx : 0, oy = own ? own.dy : 0, oz = own ? own.dz - own.kz : 0;
@@ -120,13 +121,14 @@ function judge(ctx: SimContext, b: { x: number; y: number; z: number; g: boolean
   const tags = new Set<string>();
   for (const c of calls) for (const t of c.tags) tags.add(t);
   const pushed = calls.some((c) => c.caller !== 'own' && Math.hypot(c.x1 - (own?.x1 ?? c.x0), c.z1 - (own?.z1 ?? c.z0)) > 1e-6);
-  const objPushed = (ctx.objects?.stats.pushed ?? 0) > b.pushed;
+  const objPushed = (ctx.objects?.stats.pushed ?? 0) > b.pushed, carried = (ctx.objects?.stats.carried ?? 0) > b.carried;
   const t: Tick = { tick, x: P.x, y: P.y, z: P.z, g: P.grounded, own: [ox, oy, oz], d: [dx, dy, dz], knock, tags: [...tags, pushed ? 'push' : '', objPushed ? 'putout' : ''].filter(Boolean).join(',') };
   const kinds: [Jolt['kind'], number][] = [['shift', shift], ['snap', snap], ['drop', drop]];
   const [kind, size] = kinds.reduce((m, k) => (k[1] > m[1] ? k : m));
   if (size > MIN) {
     let cause: Cause = 'other';
     if (objPushed) cause = 'putout';
+    else if (carried) cause = 'carry';
     else if (tags.has('rolloff')) cause = 'rolloff';
     else if (tags.has('catch')) cause = 'catch';
     else if (pushed) cause = 'push';
@@ -162,7 +164,7 @@ function walk(sp: string, s: Site, head: number, hits: boolean, trace = false): 
     if (!P.grounded) return { jolts: [], ticks: 0, knockOff, knockOffMax };
     const ticks = s.ticks ?? 90;
     for (let k = 0; k < ticks; k++) {
-      const before = { x: P.x, y: P.y, z: P.z, g: P.grounded, pushed: ctx.objects?.stats.pushed ?? 0 };
+      const before = { x: P.x, y: P.y, z: P.z, g: P.grounded, pushed: ctx.objects?.stats.pushed ?? 0, carried: ctx.objects?.stats.carried ?? 0 };
       if (s.change && k === s.change.after) objectChange(ctx, s.change.id, { ...(s.change.at ? { at: s.change.at } : {}), ...(s.change.yaw !== undefined ? { yaw: s.change.yaw } : {}), ...(s.change.state !== undefined ? { state: s.change.state } : {}) });
       let knocked = false;
       if (hits && k % 15 === 5) {

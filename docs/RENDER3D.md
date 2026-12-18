@@ -1019,6 +1019,34 @@ not repeat on `main` itself (two runs of `main` differ), and the branch's matche
 **The sheet:** docs/looksheet/2026-12-02-signals (the owner picks; until then `SIGNAL_LOOK` and the presets ship as
 provisional, F171).
 
+### Cards at the body's front (task TW1)
+
+The owner (2026-12-17, the shape test ground): "A Pokémon appeared to clip through a wall corner, making the corner look
+as though it was splitting the Pokémon in half" and "Larger Pokémon sometimes do not appear to stand correctly on smaller
+environmental objects, such as the log. Parts of their bodies appear to intersect with the object." A card is a flat
+picture through the body's axis, facing the camera, and usually wider than the body (Feraligatr's drawn half-width
+1.77 m against its 0.88 m footprint). A wall the body stands beside meets that picture about one footprint to the side of
+the axis when the camera looks along the wall, and everything past it was hidden; a log under the body cut the rows a
+PMD sprite draws below its anchor (Feraligatr's 0.59 m), so the feet looked sunk into it.
+
+**The rule (`FRAMING.cardDepth`, render/three/billboard.ts `cardNodes`):** each corner of a card moves along its own
+line of sight toward the camera by the same share of its distance: the body's footprint (`pull` × `partnerFootprint` or
+`footprintOf`) over the anchor's distance to the eye, the pull at most `most` (0.5) of that distance (the page's
+`Renderer.cardPull`; the shader clamps the share at 0.9). Every pixel stays where it was on the screen; its depth is the
+front of the body's, so a solid hides the card only where it stands in front of the body. The pull travels in the
+fourth lane of the local-light attribute (`iL.w`, which was 0), in the frame's `ThreeFrame.sprites[].pull` and
+`xray.pull`; a list without pulls draws every card at its axis (the look sheets and benches). The card's shade sample
+reads from where the card stands (`world0`), so shade is unchanged; fog reads a footprint nearer. The x-ray and the own
+silhouette take the same depth. The cast shadow is unchanged (its own position node). A fainting card has no pull. The
+tall grass's sink (`bias` −0.12 m along the camera's forward) is unchanged.
+
+Frames (tools/tw1frames.mjs, a `main` build against the branch's): Tauros 2 cm clear of the slope's south wall, the
+camera looking along the wall: before, the wall's edge cut the card; after, the card's side draws over the wall's face.
+Feraligatr on the log: before, the log's top edge hid its feet; after, the feet draw over the log's near side. On the
+25° slope the ramp rising in front of a body no longer cuts its card's lowest rows (a change a player sees on every
+slope). The player's own card still dissolves when the lens is near a wall (the keep-out fade), which these frames
+could not avoid for the player's card: the same scene with the lens clear needs TW3's camera.
+
 ## Pokémon in the world's light (EA2a)
 
 Task EA2a (the owner's EA1 answer 2, 2026-12-03, docs/ENVIRONMENT_ART.md part 11; ROADMAP F190), made the default by
