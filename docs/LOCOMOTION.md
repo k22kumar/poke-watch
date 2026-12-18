@@ -143,7 +143,8 @@ centre is the capsule's lift above them only for Rapier's calls):
      stand on the support under its axis (within `rest` of it: a block edge it is pressed against is not what it rests
      on); perched higher, the top of the edge under its round bottom where that is a top (an axis box's top, a part's
      top within `rest` of its highest point, or a contact within the climb angle: a wide body climbs a diagonal
-     staircase from block edge to block edge), else its feet (task TW1-R). Top to top, never past the step (S1's
+     staircase from block edge to block edge) no more than the step above its feet (a wide round bottom's side touches
+     tops it does not rest on), else its feet (task TW1-R). Top to top, never past the step (S1's
      over-climb).
      **Up only by a step or a slope (task TW1-R; the owner, 2026-12-17, D55: "walking into an obstacle should not
      automatically lift the Pokémon onto it or cause it to ride up a steep or rounded side").** Before TW1-R the top a

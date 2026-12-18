@@ -1063,7 +1063,8 @@ that high, the row is seen against the top: no lift (open ground: one support as
 front edge between the anchor and that point is bisected (`halvings` 8), and the card rises until the ray through its
 lowest row meets the feet's level at the edge, less `overhang` (0 m: the owner's to tune). The lift is at most the
 clip's reach below the anchor (the lowest row at the feet) and at most the feet's height over the support past the edge
-(a small step down needs a small lift). It joins JL's lift (the larger of the two) and moves with JL's easing
+(a small step down needs a small lift). The supports are read in the drawn frame: after a step down the stair smoothing
+draws the sprite above the body for a moment (`drawnAbove`, the sprite step), and level ground lifts nothing. It joins JL's lift (the larger of the two) and moves with JL's easing
 (`airLift`'s rate). The player's card and every enemy's take it; a hovering enemy keeps JL's rule alone. Presentation
 only: the body, its ring and shadow, the shots and the camera rig stay where they are. The pixels and the card's size
 are unchanged: the card moves up, nothing else.

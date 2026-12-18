@@ -137,9 +137,10 @@ once it ends in a top or a walkable slope within the step. Each lifting tick is 
 slice, 11,277 walks, 0): the roll, every time. Its landing took the height of the contact it landed on, which on the
 side of a rounded part is below the part's top, and a perched body measured its next roll from that contact. So Pichu
 rolled onto the 0.85 m log, 0.45 → 0.63 → 0.83 → 0.85 m (`--trace shapeground:yard-root:2:pichu`); from the boulder's
-0.45 m step it rolled 0.39 m in one tick up the 2.2 m boulder's flank; the big bodies rolled part way up the log's and
-the yard boulder's sides and held there (the roll's rule 1). Rapier's slide lifted nothing over 5 cm in a climb (0.05 m
-in all, against 64.8 m by the roll from the feet and 26.7 m by the chain).
+0.45 m step it rolled 0.39 m in one tick up the 2.2 m boulder's flank. Rapier's slide lifted nothing over 5 cm in a
+climb (0.05 m in all, against 64.8 m by the roll from the feet and 26.7 m by the chain). Head-on walks into the log 2 m
+from its sides and ends lift Tauros and Feraligatr 0.00 m on `main` and on the branch (the review's check): /design's
+"0.35 to 0.41 m up its side" is a walk along the yard slab's flank (F314, below).
 
 **The fix** (src/physics/controller.ts, one shared rule; LOCOMOTION rule 3):
 1. A roll is taken only when it leads onto a top no more than the step above what the body rested on (`leadsOnto`):
@@ -148,12 +149,36 @@ in all, against 64.8 m by the roll from the feet and 26.7 m by the chain).
    walkable slope ends the walk. A ray that starts inside a solid reads its start, and a sideways sample past the limit
    counts as steep (inside the log it read the probe's start, which beside a sample just under the limit looked level).
 2. A perched body measures from its feet unless its round bottom rests on a top: an axis box's top, a part's top
-   within `rest` of its highest point (the stair's turned treads), or a contact within the climb angle.
+   within `rest` of its highest point (the stair's turned treads), or a contact within the climb angle, and that top no
+   more than the step above its feet (review round 1: Feraligatr between the log's west end and the yard box, from
+   (4.15, 15.85) with the wish (−0.707, 0.707), touched the log's 0.85 m edge with its round bottom's side from the
+   ground, measured its roll from there and rolled onto the 1.2 m box: 1.20 m on `main`, 0.05 m now).
 
-**After** (the same harness): the shape test ground 0 climbs, the range and the range slice 0. The obstacles' highest
-rises after: the log 0.00 (Tiny) to 0.45 m (Extra Large) — the yard slab beside it, 0.45 m, is a step; the yard
-boulder 0.45 m (its low skirt and the slab); the boulder 0.45 m (its step). Steps, slopes and the stair are unchanged:
-every class still walks onto the 0.45 m ledge, slab and step, up the 25° slope, the stair and the arch slope.
+**After** (the same harness; the record's numbers re-run after review round 1, `main` c37e8d5 against 127e7ba):
+- The default sweep (8 headings, 3 aims, 1 m from the obstacle; 13,996 walks each side): climbs on the shape test
+  ground 204 → 0, the range 0 → 0, the range slice 0 → 0.
+- The dense sweep of the shape test ground (`--headings 24 --aims 5 --gaps 1,0.3`; 27,442 walks each side): flagged
+  2413 → 23. The 23 after, traced: 22 start on the log (0.85 m) and step 0.30 to 0.35 m onto the yard box (1.2 m), a step
+  the harness's verdict misses where the body has slid off the log's edge before stepping; 1 is Feraligatr walking along
+  the hollow's ramp (about 11°) with its round bottom on the ramp and its axis over the floor beside it (0.24 m in
+  0.6 cm lifts), a walkable slope. Holds part way up 1256 → 939.
+- Holds part way up (feet over 0.1 m above the support under the axis, grounded, 12 ticks in a row; the harness counts
+  them since review round 1): the shape test ground 140 → 106, the range 197 → 197, the range slice 8 → 8. Most are a
+  round bottom on a step's or a box's edge it is rolling onto or riding past (LOCOMOTION "A round bottom rides small
+  lips"); the long ones are F314.
+
+The obstacles' highest rises after: the log 0.00 (Tiny) to 0.45 m (Extra Large) — the yard slab beside it, 0.45 m, is a
+step; the yard boulder 0.45 m (its low skirt and the slab); the boulder 0.45 m (its step). Steps, slopes and the stair
+are unchanged: every class still walks onto the 0.45 m ledge, slab and step, up the 25° slope, the stair and the arch
+slope.
+
+**Not fixed: a body moving along a low step's flank rides part way up it** (F314). Tauros from (2.27, 17.03) with the
+wish (0.966, −0.259) slides along the log's south side, then along the yard slab's flank (0.45 m, a step), held
+0.35 m up it for 19 ticks with the support under its axis on the ground, then slides back down; Feraligatr 0.42 m for
+12 ticks. The same on `main` and the branch: older than TW1-R. Tried and not kept: lifting or holding only while the
+wish points at the edge (a cosine of 0.5 between the wish and the direction to the edge stops it, but refused Extra
+Large's 45° climb of a 0.5 m step at 0.5 m/s and a tick of Tiny's 9 m/s flight, which `tests/stepping.test.ts` asks
+for; 0.3 keeps those and does not stop it).
 
 ### Item 2: feet on the surface
 
@@ -193,11 +218,17 @@ eight; and each species held as an enemy on the log, the yard box and slab, both
 - `npx tsx scripts/jolts.ts` (TW1's table; jolts / over 5 cm / over 10 cm / largest, m), `main` c37e8d5 against the
   branch. No hits: step-up 473 / 202 / 89 / 0.424 → 400 / 151 / 53 / 0.370; walk-down 504 / 116 / 27 / 0.308 →
   493 / 98 / 14 / 0.258; roll-off 173 / 18 / 0 / 0.094 → 174 / 18 / 0 / 0.094; the rest unchanged. With hits: step-up
-  657 / 318 / 125 / 0.610 → 528 / 233 / 87 / 0.408; walk-down 669 / 324 / 85 / 0.322 → 644 / 311 / 76 / 0.284;
-  roll-off 501 / 212 / 42 / 0.124 → 492 / 211 / 42 / 0.124; knocked off a top by a hit: Tiny 137 → 129, Large 154 →
-  153, Extra Large 164 → 161, Small and Medium unchanged.
-- `npx tsx scripts/worldcheck.ts`: every map passes (the gate run in the report).
-- `stuckwatch-mesh`: the gate run in the report.
+  657 / 318 / 125 / 0.610 → 520 / 226 / 84 / 0.408; walk-down 669 / 324 / 85 / 0.322 → 644 / 311 / 76 / 0.284;
+  roll-off 501 / 212 / 42 / 0.124 → 491 / 211 / 42 / 0.124; knocked off a top by a hit: Tiny 137 → 129, Large 154 →
+  153, Extra Large 164 → 164, Small and Medium unchanged. (Re-run on 127e7ba after review round 1; the walks without
+  hits did not change with it.)
+- `npx tsx scripts/worldcheck.ts`: every map passes, `main` c37e8d5 and 127e7ba alike (573 ok lines each; the files
+  differ only in the build timings).
+- `npx tsx scripts/stuckwatch.ts mesh:range 3 120 --known tests/fixtures/stuckwatch-known.json` (`stuckwatch-mesh`):
+  9 player episodes, 9 pinned, 0 TRAPPED, 0 enemy episodes, before and after alike.
+- `npx tsx scripts/stuckwatch.ts mesh:shapeground 3 120 --known tests/fixtures/stuckwatch-known.json`: 10 player
+  episodes, 8 pinned, 0 TRAPPED, 0 enemy episodes before; 12, 10 pinned, 0 TRAPPED, 0 after. Pinned is the crowd pile
+  (F270), TRAPPED the gate.
 - Replays: no hash moved (`npx tsx scripts/checksum.ts all`, `tests/replays.test.ts`).
 
 ### Decided without asking (D10)
@@ -224,6 +255,14 @@ eight; and each species held as an enemy on the log, the yard box and slab, both
    body's own path and one footprint and 0.25 m round it. A straight-line verdict flagged bodies that slid along a wall
    into the stair, and a verdict on every tick flagged a body held 8 cm up a boulder's foot as it came down off the
    step beside it.
+
+7. **A perched body's base is a top only within the step of its feet** (review round 1). Alternatives: a base only
+   from a contact within the climb angle (drops the box and part tops the diagonal staircase and the stair's turned
+   treads use). Criterion: the reviewer's repro (1.20 → 0.05 m), the climb sweeps, `tests/stepping.test.ts` 11 of 11.
+8. **The feet's lift reads supports in the drawn frame** (`edgeLift`'s `drawnAbove`, review round 1): after a step down
+   the stair smoothing draws the sprite above the body, and the supports read at the body's height lifted the card on
+   level ground by that much again. Criterion: `tests/feetsurface.test.ts` "a card drawn above its feet by the stair
+   smoothing lifts nothing on level ground".
 
 ### Not changed, and why
 
