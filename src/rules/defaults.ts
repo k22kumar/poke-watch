@@ -83,6 +83,13 @@ export const defaultRules = {
         margin: 0.04,
         /** [B] m: float slack over the step height (a 0.6 m rise is a step, 0.62 m is not: S1 O4) */
         tolerance: 0.002,
+        /** [B] halvings of the roll-off's reach that find its least shift (task TW1: 14 halve 0.91 m to 0.06 mm) */
+        bisect: 14,
+        /** [B] m: the most a roll-off carries a body in one tick (task TW1; F181: "a cap per tick ... would smooth it").
+         *  Where the least shift that lets the fall go on is more, the body goes this far and its round bottom stays on
+         *  the edge, falling only as far as it fits (its fall speed is then what it fell): it tips off over a few ticks.
+         *  0.05 m a tick is 3 m/s, half the run speed; a first value from TW1's measurements, the owner's to tune */
+        rollOff: 0.05,
       },
     },
   },

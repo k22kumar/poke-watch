@@ -67,7 +67,7 @@ export interface ControllerRules {
   rest: number;
   edge: number;
   backoff: number;
-  step: { margin: number; tolerance: number };
+  step: { margin: number; tolerance: number; bisect: number; rollOff: number };
 }
 
 /** the support under a point (PhysicsWorld's supportBelow over what stops a body): the top of the first solid within
@@ -103,6 +103,9 @@ export interface CharacterMove {
   ceiling: boolean;
   /** out: the roll ran this tick (lifted the body toward a rise, or held it on the edge it is rolling over) */
   stepped: boolean;
+  /** out (task TW1): the roll-off went its most this tick (step.rollOff) and a ledge's edge held the fall: the body fell
+   *  only as far as it fits there */
+  held?: boolean;
   /** the ledge catch (D30; src/rules/traversal.ts LedgeRule): the planar wish (a unit vector, or 0), the highest caught
    *  edge above the feet the body rides onto (m, capped at stepUp; 0 or absent: it never rides, it rolls off) and the
    *  least cosine between the wish and the direction from the axis to the edge */
@@ -324,7 +327,7 @@ export class CharacterKit {
     // a rising move cut by a ceiling: a collision with a surface that faces down (within the climb angle of straight down)
     io.ceiling = false;
     if (this.v.y > 0) for (let i = 0; i < n; i++) { const c = k.computedCollision(i); if (c && c.normal1.y <= -this.cosClimb) { io.ceiling = true; break; } }
-    io.stepped = false;
+    io.stepped = false; io.held = false;
     // the support under the axis at the start of a supported tick (the support rule below, and the roll)
     const s0 = io.supported ? this.under(io.x, io.y + P, io.z, P + io.stepUp + C.snap) : -Infinity;
     // The roll (ROADMAP F69): a supported move the controller cut, and the move of a body resting on an edge ahead of its
@@ -355,10 +358,13 @@ export class CharacterKit {
     // then set down by a shape cast onto what is under it: the floor under the axis, or the edge of the ledge its round
     // bottom rides down (the next ticks carry it off). Deeper, it leaves its support this tick and falls. The contact's own
     // slope does not decide it: a round bottom on a ledge's edge reads as a walkable slope until it has ridden 0.3 × its
-    // radius down, which made Medium to Extra Large walk down 0.5 m and Extra Large 0.6 m (I1b's first cut)
+    // radius down, which made Medium to Extra Large walk down 0.5 m and Extra Large 0.6 m (I1b's first cut). A body
+    // perched above the support under its axis (its round bottom on a rock's shoulder or a ledge's edge) measures from its
+    // own feet (task TW1): from the support under its axis, a Small body perched 0.33 m up the boulder's step was set
+    // down 0.53 m in one tick, past the snap the rule allows
     let falls = !io.supported;
     if (io.dy <= 0 && !io.stepped && io.supported) {
-      const from = (s0 > -Infinity ? s0 : io.y) + io.dy, low = from - C.snap;
+      const from = (s0 > -Infinity ? Math.max(s0, io.y) : io.y) + io.dy, low = from - C.snap;
       const s1 = fy > low ? this.under(nx, fy + P, nz, fy + P - low) : -Infinity;
       if (s1 > -Infinity && from - s1 < C.snap) {
         const d = this.setDown(col, nx, fy + L, nz, Math.max(0, fy - s1) + off);
@@ -411,7 +417,11 @@ export class CharacterKit {
             // roll carries it up onto the top from the next tick while the wish holds (a body resting on an edge ahead
             // of its wish, F69); let go, the support rule drops it and it rolls off. Else it rolls off now
             else if (this.rides(io, nx, nz, fy - d)) { fy -= d; ground = true; this.stats.catches++; }
-            else if (this.clearEdge(col, io.r, nx, fy + L, nz, yt + L)) { nx = this.p.x; fy = yt; nz = this.p.z; ground = f > -Infinity && yt <= f; }
+            else if (this.clearEdge(col, io.r, nx, fy + L, nz, yt + L)) {
+              // (the feet as given where nothing held them: yt + L − L is not yt in floating point)
+              nx = this.p.x; nz = this.p.z; fy = this.heldEdge ? this.p.y - L : yt;
+              if (this.heldEdge) io.held = true; else ground = f > -Infinity && yt <= f;
+            }
             else { fy -= d; ground = true; }
           }
         } else fy = target;
@@ -511,10 +521,14 @@ export class CharacterKit {
     return this.under(ix, from, iz, from - fy + this.rules.snap) - fy <= rise;
   }
 
+  /** the last roll-off went its most and the edge held the fall (clearEdge; task TW1) */
+  private heldEdge = false;
+
   /** Carry a capsule off the ledge edge the last cast met: the least horizontal shift away from the contact (toward and
    *  past its axis, up to footprint r + margin) at which it fits with its centre at height `yt`, the path clear at its
-   *  current height y (no offset kept on the path: it starts resting on the edge). The pose into this.p; false when
-   *  there is no room */
+   *  current height y (no offset kept on the path: it starts resting on the edge). At most `step.rollOff` a tick (task
+   *  TW1): where the least shift is more, it goes that far and its centre falls only as low as fits there (its round
+   *  bottom stays on the edge; `heldEdge`). The pose (centre) into this.p; false when there is no room */
   private clearEdge(col: RCollider, r: number, x: number, y: number, z: number, yt: number): boolean {
     // away from the edge: from the ring of supports 0.9 r round the axis, the samples that stand at the edge's height
     // (within `edge`) point at the ledge; the push is against their sum. A contact's own witness and normal are noisy
@@ -531,9 +545,23 @@ export class CharacterKit {
     ux /= l; uz /= l;
     const far = r + this.rules.step.margin, px = x + ux * far, pz = z + uz * far;
     if (!this.fits(col, px, yt, pz)) return false;
-    const s = far - this.cast(col, px, yt, pz, -ux, 0, -uz, far);
+    // the least shift at which it fits at yt, by bisection on the fit (task TW1). A cast back from the far point toward
+    // the body found it before, and stopped on whatever it met first: a wall beside the path (the 25° slope's wall at
+    // the first terrace's edge) carried an Extra Large body 0.83 m in one tick where 0.11 m let its fall go on
+    let lo = 0, hi = far;
+    for (let i = 0; i < this.rules.step.bisect; i++) { const mid = (lo + hi) / 2; if (this.fits(col, x + ux * mid, yt, z + uz * mid)) hi = mid; else lo = mid; }
+    const s = Math.min(hi, this.rules.step.rollOff);
     if (this.cast(col, x, y, z, ux, 0, uz, s, 0) < s) return false;
-    this.p.x = x + ux * s; this.p.y = yt; this.p.z = z + uz * s;
+    const ex = x + ux * s, ez = z + uz * s;
+    let ey = yt;
+    this.heldEdge = s < hi;
+    if (this.heldEdge) {
+      // the lowest centre between yt and y at which it fits there (it fits at y: the path above is clear at that height)
+      let lo2 = yt, hi2 = y;
+      for (let i = 0; i < this.rules.step.bisect; i++) { const mid = (lo2 + hi2) / 2; if (this.fits(col, ex, mid, ez)) hi2 = mid; else lo2 = mid; }
+      ey = hi2;
+    }
+    this.p.x = ex; this.p.y = ey; this.p.z = ez;
     return true;
   }
 }

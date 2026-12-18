@@ -128,6 +128,9 @@ export interface BodyMove {
   /** supported at the start of the tick and not taking off */
   supported: boolean;
   onGround: boolean; ceiling: boolean; stepped: boolean;
+  /** out (task TW1): a ledge's edge held the falling body this tick, the roll-off at its most per tick
+   *  (rules.physics.controller.step.rollOff): its fall this tick is all it fell */
+  held?: boolean;
   /** the ledge rule (D30, src/rules/traversal.ts LedgeRule) as the controller reads it: the planar wish this tick (a
    *  unit vector, or 0), the highest caught edge above the feet ridden onto (m; 0 or absent: never, the roll-off) and
    *  the least cosine between the wish and the direction to the edge */

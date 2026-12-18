@@ -60,6 +60,13 @@ export const FRAMING = {
    *  parameter `?airfeet=0` draws today's anchoring. Presentation only: the body, the ring and the shots stay where they
    *  are */
   airFeet: { on: true, rate: 8 },
+  /** Task TW1 (D53; the owner, 2026-12-17: "A Pokémon appeared to clip through a wall corner, making the corner look as
+   *  though it was splitting the Pokémon in half"): a card is a flat picture through the body's axis, so a corner beside
+   *  the body crossed the picture while the body was clear of it. Each card is drawn `pull` × its footprint radius
+   *  nearer the camera along every pixel's own line of sight, at most `most` of its distance: the same pixels on the
+   *  screen, the depth of the front of the body, so a solid hides the card only where it stands in front of the body.
+   *  Presentation only (render/three/billboard.ts) */
+  cardDepth: { pull: 1, most: 0.5 },
 };
 export type Framing = typeof FRAMING;
 

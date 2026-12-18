@@ -520,14 +520,14 @@ export const createThreeView: CreateThreeView = async (host) => {
       let s = sheetOf(id);
       if (!s) continue;
       if (l.count > s.batch.cap) s = growSheet(id, s, l.count);
-      s.batch.fill(l.data, l.count);
+      s.batch.fill(l.data, l.count, l.pull);
       s.batch.light(actorLamps ? lampAt : null);
       drawn += s.batch.n;
     }
     for (const s of sheets.values()) s.batch.commit();
     const xs = f.xray ? sheetOf(f.xray.id) : undefined;
     if (xray && (!f.xray || !xs)) { xray.batch.n = 0; xray.batch.commit(); }
-    if (f.xray && xs) { const xb = xrayOf(xs, f.xray.id); xb.n = 0; xb.push(f.xray.data); xb.commit(); }
+    if (f.xray && xs) { const xb = xrayOf(xs, f.xray.id); xb.n = 0; xb.push(f.xray.data, f.xray.pull ?? 0); xb.commit(); }
   };
   const growSheet = (id: string, s: Sheet, n: number): Sheet => {
     let cap = s.batch.cap;
