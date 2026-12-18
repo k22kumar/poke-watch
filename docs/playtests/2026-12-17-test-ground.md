@@ -229,6 +229,95 @@ As given, unchanged.
    > Prioritize resolving shared architectural problems over introducing isolated fixes or workarounds. Test each system
    > before proceeding to the next task.
 
+## The owner's answers for TW2 (2026-12-17)
+
+`/design TW2` asked four questions before writing the TW2 brief, then three more after the owner's correction. The
+answers as given. The owner's answer to the outlines question names attached screenshots; they did not reach
+`/design`, so the identification under 1 is from the code. Recorded as D54.
+
+1. The outlines, asked whether the faint light crease lines go with the dark ones:
+   > I think there has been a misunderstanding about which outlines I was referring to.
+   >
+   > I specifically meant the following visual elements, as shown in the attached screenshots:
+   >
+   > - The thin outline on the ground around my Pokémon, in addition to the blue ring.
+   > - The unusual dark outline around certain projectiles.
+   >
+   > Please identify what produces these visual elements and whether they are intentional.
+   >
+   > My original feedback was not specifically about dark rock outlines or light crease lines on environmental geometry.
+   > I have not identified those as problems.
+   >
+   > Do not remove environmental outlines or crease lines based solely on my previous feedback. Those are a separate
+   > visual design decision.
+   >
+   > The broader goal is still to remove the unwanted Nintendo DS-like rendering aesthetic and achieve a cleaner,
+   > smoother visual presentation.
+
+   What produces them (told to the owner): the thin ground outline is the ground ring's two-tone edge (I2c's keyline:
+   a dark band outside the coloured line, a light band inside, so the ring reads on any ground); the projectiles'
+   outline is the one-pixel dark border the pixel painter gives every 16 × 16 effect picture (`src/render/pixelart.ts`
+   `fxSprite`). Both are intentional, and both came from the top-down game.
+2. The ground ring's edge:
+   > The ring was originally introduced to identify the player's Pokémon in crowds during top-down gameplay. Since
+   > we've moved to a third-person camera, reassess whether the ring is necessary at all during TW7, including its
+   > facing indicator, colour and outline. Remove it entirely if it no longer serves a meaningful gameplay purpose.
+3. Sharpness:
+   > Use full-resolution rendering by default, but make rendering quality configurable to accommodate different
+   > hardware capabilities.
+   >
+   > - Support native display resolution, including high-DPI displays.
+   > - Provide an adjustable render resolution scale.
+   > - Support configurable anti-aliasing to reduce jagged edges.
+   > - Keep the UI and reticle sharp regardless of the 3D render resolution.
+   > - Consider optional dynamic resolution scaling to maintain a configurable target frame rate.
+   >
+   > Lower rendering quality should be a performance option, not an intentional visual aesthetic.
+   >
+   > Remove the unwanted Nintendo DS-style rendering effects independently of the resolution settings. I want clean,
+   > smooth visuals without artificial pixelation, dithering, or unwanted outlines.
+   >
+   > Prioritize stable frame rates and responsive gameplay alongside visual quality. Make these settings accessible so
+   > I can experiment with the balance during gameplay testing.
+4. Props between the camera and the Pokémon:
+   > Use smooth, partial transparency without a frosted-glass blur or distortion effect. Keep the object recognizable.
+   > Make the minimum opacity and fade transition speed configurable for gameplay testing. Transparency must not affect
+   > physical collision or attack obstruction.
+5. Projectiles:
+   > Address the unwanted pixelated appearance and dark borders on projectile visuals as part of the clean-picture
+   > task.
+   >
+   > I want projectile visuals to look clean and smooth rather than like enlarged, low-resolution pixel art.
+   >
+   > - Remove unwanted dark borders from projectile assets.
+   > - Address visible pixelation and blocky edges.
+   > - Preserve the distinct appearance, colors, and visual identity of each attack.
+   > - Ensure projectile visuals remain consistent with the overall visual direction of the game.
+   >
+   > Review whether the existing projectile rendering approach can achieve this quality or whether a different approach
+   > is necessary. Do not assume that all projectiles need to use the same visual representation.
+   >
+   > Keep attack origins, trajectories, movement, collision, hit detection, and ground effects within their respective
+   > future tasks.
+   >
+   > If achieving the intended visual quality requires a substantial redesign of the projectile system, explain the
+   > limitations and proposed approach before proceeding.
+6. The own silhouette's checker:
+   > Replace the checkerboard pattern with a smooth, semi-transparent fill using the existing colors for now.
+   >
+   > Remove visible dots, dithering, pixelation, and jagged edges. Keep the silhouette visually subtle and make its
+   > color and opacity configurable.
+   >
+   > For this task, change only the visual presentation. Review when the silhouette should appear, whether it is
+   > necessary, and how it interacts with environmental transparency during the camera task.
+7. The timing:
+   > Prepare the brief now, but do not begin implementation until I have tested and approved TW1.
+   >
+   > After TW1 is complete, review the brief against the updated codebase. Adjust the implementation plan if necessary
+   > to account for changes made during TW1.
+   >
+   > Keep the tasks separate so I can evaluate each set of changes independently and identify regressions more easily.
+
 ## What the investigation found (2026-12-17, `main` 2262d4b)
 
 Read from the code; nothing was run in a browser and nothing changed. Each point names what a task must confirm.
@@ -277,5 +366,5 @@ Read from the code; nothing was run in a browser and nothing changed. Each point
     ordered dissolve on props between the lens and the Pokémon, `src/render/three/worldmat.ts`; frequent with a close
     lens), the sky's six dithered bands and the vignette's four dithered levels (Bayer 4 × 4, `src/render/three/view.ts`,
     `passes.ts`), the ordered dither of Pokémon shadows (`src/rules/actorlight.ts`), and stippled particle edges
-    (`src/render/three/effects.ts`). The dark outlines are the ink pass (the `lowpoly` profile's ink share 0.35 per role)
+    (`src/render/three/effects.ts`). *Corrected 2026-12-17 (D54): the owner's dark outlines were not the ink pass, see "The owner's answers for TW2" 1.* The dark outlines are the ink pass (the `lowpoly` profile's ink share 0.35 per role)
     and the own silhouette's keyline.
