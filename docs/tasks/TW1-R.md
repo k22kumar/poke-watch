@@ -154,6 +154,12 @@ from its sides and ends lift Tauros and Feraligatr 0.00 m on `main` and on the b
    (4.15, 15.85) with the wish (−0.707, 0.707), touched the log's 0.85 m edge with its round bottom's side from the
    ground, measured its roll from there and rolled onto the 1.2 m box: 1.20 m on `main`, 0.05 m now).
 
+**The rule's test** (`tests/climbrule.test.ts`, review round 2): on the shape test ground with no jump, Pichu,
+Totodile, Tauros and Feraligatr walking into the log from both sides and both ends rise at most 0.5 m; Feraligatr from
+(4.15, 15.85) never reaches the yard box (at most 0.1 m); every class still walks onto the yard slab (0.45 m). Checked
+both ways: on the `git archive` copy of `main` c37e8d5 the first two fail (Pichu rose 0.850 m onto the log, Feraligatr
+1.157 m onto the box) and the third passes; on the branch all three pass.
+
 **After** (the same harness; the record's numbers re-run after review round 1, `main` c37e8d5 against 127e7ba):
 - The default sweep (8 headings, 3 aims, 1 m from the obstacle; 13,996 walks each side): climbs on the shape test
   ground 204 → 0, the range 0 → 0, the range slice 0 → 0.
@@ -235,11 +241,13 @@ eight; and each species held as an enemy on the log, the yard box and slab, both
 
 1. **The roll's probe walks inward from the landing** (`step.lead` 0.04 m), not one point a footprint inward (the ledge
    catch's probe, JL). One point read the slab's height past a low step under a slope, and, from the log's end walked
-   along its flank, a height that is level along the log and 60° across it. Criterion: the climb harness, 204 → 0 on the
-   test ground and 0 → 0 elsewhere, with every step test unchanged (`tests/stepping.test.ts` 11 of 11). Undone by
+   along its flank, a height that is level along the log and 60° across it. Criterion: `tests/climbrule.test.ts` (no
+   body rises past 0.5 m walking into the log from its sides and its end; a step stays a step), and the climb harness,
+   204 → 0 on the test ground and 0 → 0 elsewhere, with every step test unchanged (`tests/stepping.test.ts` 11 of 11). Undone by
    removing `leadsOnto`'s call.
 2. **The cross-check takes one side or the other** (the surface level within the climb angle on at least one side
-   across the walk), so a box's corner, where one side falls off the top, still reads as a top. Same criterion.
+   across the walk), so a box's corner, where one side falls off the top, still reads as a top. Criterion: as item 1
+   (`tests/climbrule.test.ts`, the step tests, the harness).
 3. **A perched body on no top measures from its feet**, not from the support under its axis: a ledge catch perches a
    body at most its `rise` below the top it rides onto, often far above the support under its axis, so measured from
    there the next roll would be refused and the catch would stop carrying it on (D30). Criterion:
@@ -258,7 +266,8 @@ eight; and each species held as an enemy on the log, the yard box and slab, both
 
 7. **A perched body's base is a top only within the step of its feet** (review round 1). Alternatives: a base only
    from a contact within the climb angle (drops the box and part tops the diagonal staircase and the stair's turned
-   treads use). Criterion: the reviewer's repro (1.20 → 0.05 m), the climb sweeps, `tests/stepping.test.ts` 11 of 11.
+   treads use). Criterion: `tests/climbrule.test.ts` "a big body between the log's end and the yard box (1.2 m) never
+   ends on the box" (the reviewer's repro, 1.20 → 0.05 m), the climb sweeps, `tests/stepping.test.ts` 11 of 11.
 8. **The feet's lift reads supports in the drawn frame** (`edgeLift`'s `drawnAbove`, review round 1): after a step down
    the stair smoothing draws the sprite above the body, and the supports read at the body's height lifted the card on
    level ground by that much again. Criterion: `tests/feetsurface.test.ts` "a card drawn above its feet by the stair

@@ -320,7 +320,8 @@ past the snap and a tick of gravity, perched or not; the card pull reaches its i
 the validation set over the shape test ground's edges, tops and passages, with and without hits, and counts every tick
 where a body moves more than its own motion explains, by cause and size class (docs/tasks/TW1.md "Record"). `scripts/climb.ts` (TW1-R) walks the validation set into every
 obstacle of every authored map with no jump and counts each walk whose feet rise past what D55's rule allows (a step
-or a walkable slope), with the mechanism that lifted it (docs/tasks/TW1-R.md "Record").
+or a walkable slope), with the mechanism that lifted it (docs/tasks/TW1-R.md "Record"). `tests/climbrule.test.ts` (TW1-R, 3 cases): no body walks onto
+the log or from beside it onto the yard box without a jump, and the yard slab stays a step.
 `tests/rockedges.test.ts` (EG, 7 cases: drops beside a wall, the 3D range rock's stand and edge walk, the ledge catch, its let-go, its rule switches and its range repro). `tests/jumplanding.test.ts` (JL, 5 cases: no airborne move ends above its arc; no jump ends on a top past the rise above its arc, and a rise of the step does; the shape test ground's surfaces with the validation set; the jump stations stay reachable; sizes × run speeds × jump speeds × approach angles, with no overlap after a catch). The harnesses: `scripts/jlsweep.ts` (the owner's verification sweep, 25,920 jumps; `--case` one jump), `scripts/jlmeasure.ts` (box faces, every class, by height and run-up; `--trace` one jump), `scripts/jlground.ts` (the shape test ground's faces), `scripts/jltrace.ts` (one jump there, tick by tick). `tests/stepping.test.ts` (11 cases): the capsules; every class climbs 0.3, 0.5, 0.55 and 0.6 m at 0.5–9 m/s
 head-on and at 45° and refuses 0.62, 0.65 and 0.8 m; crease stalls (risk R13) 0 ticks on the climbs and on the range's
 stair flight; the 2.4 m underpass; **the drops (F66):** every class at 0.5–9 m/s from two starts off 0.3, 0.3582,
