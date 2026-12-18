@@ -90,6 +90,10 @@ export const defaultRules = {
          *  the edge, falling only as far as it fits (its fall speed is then what it fell): it tips off over a few ticks.
          *  0.05 m a tick is 3 m/s, half the run speed; a first value from TW1's measurements, the owner's to tune */
         rollOff: 0.05,
+        /** [B] m: the spacing of the probe that checks a roll leads onto a top (task TW1-R, D55): from where the round
+         *  bottom lands, inward, the support every this many metres while the surface rises steeper than the climb angle;
+         *  the roll is taken once a top or a walkable slope begins at most the step above what the body rested on */
+        lead: 0.04,
       },
     },
   },

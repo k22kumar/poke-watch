@@ -67,7 +67,7 @@ export interface ControllerRules {
   rest: number;
   edge: number;
   backoff: number;
-  step: { margin: number; tolerance: number; bisect: number; rollOff: number };
+  step: { margin: number; tolerance: number; bisect: number; rollOff: number; lead: number };
 }
 
 /** the support under a point (PhysicsWorld's supportBelow over what stops a body): the top of the first solid within
@@ -129,6 +129,8 @@ export class CharacterKit {
   private readonly kcc: KCC;
   private readonly cols = new Map<string, { col: RCollider; cap: Capsule }>();
   private readonly cosClimb: number;
+  /** the climb angle's tangent (task TW1-R: a rise per metre no steeper than it is a top or a walkable slope) */
+  private readonly tanClimb: number;
   private readonly v = { x: 0, y: 0, z: 0 };
   private readonly p = { x: 0, y: 0, z: 0 };
   /** counters for the perf report and the stepping test: moves resolved, steps climbed, step attempts, casts */
@@ -144,6 +146,7 @@ export class CharacterKit {
     k.setSlideEnabled(true);
     this.kcc = k;
     this.cosClimb = dcos((rules.maxSlopeDeg * Math.PI) / 180);
+    this.tanClimb = Math.sqrt(1 - this.cosClimb * this.cosClimb) / this.cosClimb;
     // a restored snapshot keeps the capsule colliders (by handle): reuse them rather than add new ones
     for (const [key, h] of handles ?? []) {
       const col = W.getCollider(h), [r, hh] = key.split('|').map(Number);
@@ -172,8 +175,9 @@ export class CharacterKit {
   /** what the last cast met: the contact point on the obstacle, the capsule's own outward normal there reversed (the
    *  obstacle's surface normal at the contact; `up` its y: 1 on a flat floor), and the height of what it met (`top`: the
    *  world model's top of the box it touched, exactly, else the contact point's y: a cast's f32 witness is centimetres
-   *  off where a round bottom barely overhangs an edge, ROADMAP F68) */
-  private readonly met = { x: NaN, y: NaN, z: NaN, nx: NaN, up: NaN, nz: NaN, top: NaN };
+   *  off where a round bottom barely overhangs an edge, ROADMAP F68), and the top of the part it met (`part`: an axis
+   *  box's top, a shape object's solid part's highest point, else NaN: terrain and kit meshes; task TW1-R) */
+  private readonly met = { x: NaN, y: NaN, z: NaN, nx: NaN, up: NaN, nz: NaN, top: NaN, part: NaN };
 
   /** a capsule cast from p along unit d up to `max` m (offset kept from what it meets); its distance, or max when clear
    *  (this.met: the contact, NaN when clear) */
@@ -182,12 +186,13 @@ export class CharacterKit {
     this.p.x = px; this.p.y = py; this.p.z = pz; this.v.x = dx; this.v.y = dy; this.v.z = dz;
     const hit = this.W.castShape(this.p, ROT, this.v, col.shape, keep, max, false, undefined, this.groups);
     const M = this.met;
-    if (!hit) { M.x = M.y = M.z = M.nx = M.up = M.nz = M.top = NaN; return max; }
+    if (!hit) { M.x = M.y = M.z = M.nx = M.up = M.nz = M.top = M.part = NaN; return max; }
     // normal2 is the capsule's outward normal at its contact: straight down (−1) on a flat floor
     const w = hit.witness1, n = hit.normal2;
     M.x = w.x; M.y = w.y; M.z = w.z; M.nx = -n.x; M.up = -n.y; M.nz = -n.z;
-    if (this.boxOf(hit.collider.handle, this.bb)) M.top = this.bb[4];
+    if (this.boxOf(hit.collider.handle, this.bb)) M.top = M.part = this.bb[4];
     else {
+      M.part = this.topOf(hit.collider.handle);
       // a generated map's mesh (F70): its triangle's height at the contact in 64-bit, where one covers it near there
       const mesh = this.meshOf(hit.collider.handle), h = mesh ? meshHeight(mesh, w.x, w.z, w.y, Infinity) : NaN;
       M.top = h === h ? h : w.y;
@@ -340,11 +345,15 @@ export class CharacterKit {
       // what it rests on: its feet when they stand on the support under its axis (within `rest` of it, the rest rule's
       // stand: a block edge it is pressed against is not what it rests on, though the controller's slide may have lifted
       // it a hair up the face); when they are higher (perched on an edge, part way up one, on a ramp), the top of what a
-      // short cast down from its start meets under its round bottom's centre: on a diagonal staircase a wide body climbs
-      // from block edge to block edge
+      // short cast down from its start meets under its round bottom's centre, where that is a top: a box's top or a
+      // part's top (within `rest` of its highest point), or a surface within the climb angle (on a diagonal staircase a
+      // wide body climbs from block edge to block edge). Its round bottom on the side of a rounded part (a log, a boulder's
+      // flank) rests on no top: it measures from its feet, so rolls cannot chain up the side (task TW1-R, D55; ROADMAP
+      // F71: the contact's own height there climbed Pichu onto the 0.85 m log, 0.45 → 0.63 → 0.83 → 0.85 m)
       const perched = s0 > -Infinity && io.y > s0 + C.rest;
       this.cast(col, io.x, io.y + L, io.z, 0, -1, 0, C.snap, 0);
-      const M = this.met, base = perched && M.y < io.y + L - cap.half ? M.top : io.y;
+      const M = this.met, onTop = M.up >= this.cosClimb || Math.abs(M.top - M.part) <= C.rest;
+      const base = perched && M.y < io.y + L - cap.half && onTop ? M.top : io.y;
       hold = perched && (M.x - io.x) * io.dx + (M.z - io.z) * io.dz > 0;
       if (n > 0 || hold) rolled = this.roll(col, io, L, base, s0);
     }
@@ -480,10 +489,48 @@ export class CharacterKit {
     // back on its own floor, and that is the controller's answer) no more than the step above what it rested on
     const top = this.met.top;
     if (!(drop < lift + 2 * off) || !(top > s0) || top - base > io.stepUp + tol) return ROLL.none;
+    // and it leads onto a top no more than the step above what it rested on (task TW1-R, D55: up only by a step or a
+    // slope): the support one footprint inward from where its round bottom lands, probed from the highest top the step
+    // allows, so a surface higher there reads as at least that high (a ray that starts inside a solid meets it at once)
+    // and refuses the roll. A contact on the side of something taller than the step is within the step of the feet
+    // while its top is not (the yard root's side at 0.45 m under its 0.85 m top; the ledge catch's probe, task JL)
+    if (!this.leadsOnto(io, tx, tz, base)) return ROLL.none;
     const fy = ly - drop;
     if (!(fy > io.y) || !this.fits(col, tx, fy + L, tz)) return ROLL.none; // a roll lifts the body
     this.p.x = tx; this.p.y = fy; this.p.z = tz;
     return ROLL.up;
+  }
+
+  /** Does the roll's landing (the last cast's contact, the capsule's axis at x, z) lead onto a top no more than the step
+   *  above `base` (task TW1-R, D55)? From the contact, inward (away from the axis), the support every `step.lead` m,
+   *  probed from base + the step (+ `tolerance` and `rest`), so a surface higher there reads as at least that high (a ray
+   *  that starts inside a solid meets it at once) and refuses the roll. While the surface rises steeper than the climb
+   *  angle, along the walk or across it on both sides, the walk goes on; once it is no steeper (a top, a walkable slope,
+   *  or the surface falls away) the roll leads onto it. A contact under the axis is on its top already. The walk is no longer than the steepest climb the step
+   *  allows (the step's height at the climb angle) plus two samples */
+  private leadsOnto(io: CharacterMove, x: number, z: number, base: number): boolean {
+    const M = this.met, cx = M.x - x, cz = M.z - z, cl = Math.sqrt(cx * cx + cz * cz);
+    if (!(cl > 1e-6)) return true;
+    const ux = cx / cl, uz = cz / cl, ds = this.rules.step.lead, rise = ds * this.tanClimb;
+    const lim = base + io.stepUp + this.rules.step.tolerance, from = lim + this.rules.rest, deep = from - base + this.rules.snap;
+    const n = Math.ceil((lim - M.top) / rise) + 2;
+    let prev = M.top;
+    for (let i = 1; i <= n; i++) {
+      const px = M.x + ux * ds * i, pz = M.z + uz * ds * i, h = this.under(px, from, pz, deep);
+      if (h > lim) return false;
+      // no steeper than the climb angle along the walk and, to one side or the other, across it: the flank of a rounded
+      // part is level along it and steep across it (the yard root's side, walked along its length from its end)
+      if (!(h - prev > rise) && (this.level(px - uz * ds, pz + ux * ds, from, deep, h, lim, rise) || this.level(px + uz * ds, pz - ux * ds, from, deep, h, lim, rise))) return true;
+      prev = h;
+    }
+    return false;
+  }
+
+  /** leadsOnto's sample across the walk: the support at (x, z) is within `rise` of h, and not past `lim` (a ray from
+   *  inside a solid reads its start, which beside a sample just under the limit would look level) */
+  private level(x: number, z: number, from: number, deep: number, h: number, lim: number, rise: number): boolean {
+    const s = this.under(x, from, z, deep);
+    return s <= lim && !(Math.abs(s - h) > rise);
   }
 
   /** Set a capsule (centre at x, y, z) down by a shape cast up to `max` m: the distance, backed off by the offset up to
