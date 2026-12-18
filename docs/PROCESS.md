@@ -198,7 +198,8 @@ These rules keep the rounds few (LE, D56; the numbers behind them: docs/LOOP_AUD
   doc or the report, and changes no code, no test and no rule's effect.
 - **Only a blocking item or an OWNER item needs another review.** FIX means at least one blocking item. ACCEPT may
   list record items: the conductor fixes each one, runs the gates and the pre-review check with
-  `--reviewed <the commit the reviewer read>`, and goes on to the merge. That option fails when a path changed since
+  `--reviewed <the commit the reviewer read>` (and the same `--deleted-named` and `--owner-approved` values as before
+  the review), and goes on to the merge. That option fails when a path changed since
   the review is not a record (a file under `docs/`, or a Markdown file). The report lists the record fixes under
   "What landed". Copy numbers from the pre-review check's "facts for the report", never by hand.
 - **A later round checks the fixes.** It checks each earlier item, what changed since the reviewed commit, and what

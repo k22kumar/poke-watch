@@ -144,7 +144,7 @@ The effect on review rounds needs the next tasks: `node tools/loopstats.mjs --si
    instruction to change one, the conductor passes `--owner-approved <path>`; the line is then a note and the
    reviewer checks the recorded approval. A moved file is checked under its old path (`--no-renames`). A deleted file
    is named only by the brief's naming parts, not by "Out of scope", "Records to read", "Stop conditions" or the
-   Record. Other way: read the brief's words as the approval (it fails open). Undo: the three functions
+   Record. Other way: read the brief's words as the approval (it fails open). Undo: the four functions
    `ownerFindings`, `parseNameStatus`, `claimedPaths` and `namingText`. Covered by the tests "an owner's path or a guard
    file in the diff fails whatever the brief says", "the owner check runs the hook's matcher on this repository's
    docs/OWNER_PATHS, as the script does" and "a brief names a file to delete only in its naming parts". Criterion: a
@@ -210,6 +210,13 @@ fault in a rule file falls: it is blocking when it changes what the loop does (b
 Record items: the conductor gives the reviewer each `--owner-approved` and `--deleted-named` value and where it is
 backed, and the reviewer's step 0 says how to use them; `docs/PROCESS.md` check 6 and the reviewer's check 6 say where
 a failed D10 item goes, as the new paragraph does.
+
+### Review round 3 (2026-12-18): ACCEPT, 2 record items
+
+The reviewer read `f06d73f`. Record fixes, made after it under the new rule and checked with
+`npx tsx scripts/prereview.ts LE --reviewed f06d73f`: "the four functions" in choice 5; `/next-task` step 4.3 and
+`docs/PROCESS.md` "Review" say that the check after record fixes takes the same `--deleted-named` and
+`--owner-approved` values as before the review.
 
 ### Found, not fixed
 

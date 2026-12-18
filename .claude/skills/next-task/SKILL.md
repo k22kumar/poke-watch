@@ -111,8 +111,9 @@ Commit nothing, write nothing, create no branch or worktree.
    (`git merge-base main <branch>`), the brief path and the draft report. Give it also each `--deleted-named` and
    `--owner-approved` value you passed, and where the brief or the record names the file or holds the approval.
 3. If the answer is ACCEPT with record items: fix each record item and commit. The commit moves the head: run the gate
-   profile on it, then `npx tsx scripts/prereview.ts <ID> --reviewed <the commit the reviewer read>`. It fails when a
-   path changed since the review is not a record. Then go on to "Step 5: merge". Do not spawn another review for
+   profile on it, then `npx tsx scripts/prereview.ts <ID> --reviewed <the commit the reviewer read>`, with the same
+   `--deleted-named` and `--owner-approved` values as before the review. It fails when a path changed since the review
+   is not a record. Then go on to "Step 5: merge". Do not spawn another review for
    record items. List the record fixes in the report.
 4. If the answer is FIX: apply each blocking item and each record item, rerun the gates, and update the draft report.
 5. Ask the owner each OWNER item with AskUserQuestion, the reviewer's recommendation first. Record the answers.
