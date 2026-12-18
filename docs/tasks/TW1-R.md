@@ -278,3 +278,10 @@ eight; and each species held as an enemy on the log, the yard box and slab, both
 - Rapier's slide ("a round bottom rides small lips") is unchanged: it lifted nothing over 5 cm in a climb.
 - The card's sideways overhang (a card wider than the body past a top's side edge) is not lifted: the lift checks the
   card's centre line (F312).
+
+### Review and merge
+
+Three review rounds (`task-reviewer`): round 1 FIX 1–4 (answered: the perched base, the drawn frame, the before and
+after numbers; the flank ride recorded as F314), round 2 FIX (the climb rule's test, `tests/climbrule.test.ts`), round 3
+FIX on two lines of the draft report only (the base commit, the count of D10 items), corrected; the reviewer found the
+branch itself passing every check. The owner, asked whether to merge after the third round (2026-12-18): "Merge now".
