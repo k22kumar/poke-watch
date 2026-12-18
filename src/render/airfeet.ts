@@ -49,10 +49,13 @@ export function drawnRise(dx: number, dy: number, dz: number, leanFrom: number):
  *  lower, the top's front edge is found between the anchor and that point (bisected), and the card rises until the ray
  *  through its lowest row meets the feet's level at the edge, less `overhang`; at most to the feet, and no more than the
  *  feet stand over the support beyond the edge (a small step down needs a small lift). `support(x, z)`: the support
- *  under (x, z) from about the feet (render: the world's supportAt). `below`: the clip's reach below its anchor at the
- *  drawn scale (belowAnchor), unstretched */
-export function edgeLift(view: { eye: readonly number[]; yaw: number; viewPitch: number }, a: readonly number[], below: number, lean: boolean, support: (x: number, z: number) => number, E = FRAMING.airFeet.edge): number {
+ *  under (x, z) from about the body's feet (render: the world's supportAt). `below`: the clip's reach below its anchor
+ *  at the drawn scale (belowAnchor), unstretched. `drawnAbove`: how far the drawn anchor stands above the body's feet
+ *  (the stair smoothing's sprite step, render/rig3d.ts: after a step down the sprite is drawn above the body for a
+ *  moment); the supports are read in the drawn frame, so level ground lifts nothing whatever the step */
+export function edgeLift(view: { eye: readonly number[]; yaw: number; viewPitch: number }, a: readonly number[], below: number, lean: boolean, support0: (x: number, z: number) => number, E = FRAMING.airFeet.edge, drawnAbove = 0): number {
   if (!(below > 0)) return 0;
+  const support = drawnAbove === 0 ? support0 : (x: number, z: number) => support0(x, z) + drawnAbove;
   const eye = view.eye, feet = a[1], level = feet - E.tol;
   const low = cardPoint(view, a, 0, -below, 0, lean);
   if (!(low[1] < level) || !(eye[1] > level)) return 0;

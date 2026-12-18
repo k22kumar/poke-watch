@@ -70,3 +70,11 @@ test('edgeLift: a body whose axis stands past the edge (perched) lifts its lowes
   const low0 = cardPoint(v, a, 0, -below, 0, true);
   assert.ok(lift > 0 && lift <= a[1] - low0[1] + 1e-9, `lift ${lift}`);
 });
+
+test('edgeLift: a card drawn above its feet by the stair smoothing (the sprite step) lifts nothing on level ground', () => {
+  const feet = 0, flat = () => feet;
+  for (const up of [0.02, 0.05, 0.1, 0.17, 0.3]) for (const below of [0.21, 0.4, 0.59]) for (const deg of [10, 15, 30]) {
+    const a = [0, feet + up, 0];
+    assert.equal(edgeLift(viewOf(a, deg, 2.5), a, below, true, flat, E, up), 0, `drawn ${up} m above the feet, reach ${below}, ${deg}°`);
+  }
+});

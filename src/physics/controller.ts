@@ -353,7 +353,9 @@ export class CharacterKit {
       // F71: the contact's own height there climbed Pichu onto the 0.85 m log, 0.45 → 0.63 → 0.83 → 0.85 m)
       const perched = s0 > -Infinity && io.y > s0 + C.rest;
       this.cast(col, io.x, io.y + L, io.z, 0, -1, 0, C.snap, 0);
-      const M = this.met, onTop = M.up >= this.cosClimb || Math.abs(M.top - M.part) <= C.rest;
+      // (and no more than the step above its feet: a wide round bottom's side touches a top it does not rest on, the log's
+      // 0.85 m edge from feet on the ground, and measured from there the next roll reached the 1.2 m yard box)
+      const M = this.met, onTop = (M.up >= this.cosClimb || Math.abs(M.top - M.part) <= C.rest) && M.top - io.y <= io.stepUp + C.step.tolerance;
       const base = perched && M.y < io.y + L - cap.half && onTop ? M.top : io.y;
       hold = perched && (M.x - io.x) * io.dx + (M.z - io.z) * io.dz > 0;
       if (n > 0 || hold) rolled = this.roll(col, io, L, base, s0);

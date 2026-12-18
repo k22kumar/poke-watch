@@ -823,7 +823,7 @@ export class Renderer {
       const clip = ps.art.clips[state], dir = dirIndex(P.facing - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
       const rise = drawnRise(px - this.eye[0], sy - this.eye[1], pz - this.eye[2], this.leanFrom()), below = belowAnchor(ps.art.silhouette, state, row, ps.size.scale);
       // task TW1-R: standing on a top, it rises so its lowest drawn row ends at the top's front edge (edgeLift)
-      const edge = edgeLift(this.view, [px, sy, pz], below, this.leanFrom() > 0, (qx, qz) => ctx.world.supportAt(qx, py, qz));
+      const edge = edgeLift(this.view, [px, sy, pz], below, this.leanFrom() > 0, (qx, qz) => ctx.world.supportAt(qx, py, qz), FRAMING.airFeet.edge, sy - py);
       this.airLift = airLift(this.airLift, this.airFeetY, py, ctx.world.supportAt(px, py, pz), below * rise, dt, FRAMING.airFeet.rate, edge);
       this.airFeetY = py;
     } else { this.airLift = 0; this.airFeetY = NaN; }
