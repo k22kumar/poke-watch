@@ -8,12 +8,12 @@
 // ground, for "feet on the surface". The validation set and four more body shapes (Eelektross long, Mewtwo tall,
 // Avalugg wide, Magnemite floating), each on open ground, the log, the yard box and slab, both ledges, the first
 // terrace's edge, the 25° slope and the boulder's top (and the log, the yard box and slab and the 0.80 m ledge again
-// held as an enemy and seen from about 3 m: `feet-held-*`), and on the 3D range's highest walkable rock under 1.5 m; in three
+// held as an enemy and seen from about 3 m: `feet-held-*`), and on the 3D range's rock nearest its spawn; in three
 // facing rows (toward the camera, across, away) with the camera across the top, so its near edge is in front of the
 // body. `feet-all-*`: Feraligatr and Tauros on the log in all eight rows. Each frame is named feet-<place>-<species>-<row>.
 // Run it on two builds (a reference build and this one) into two folders and compare the files by name. Exits 1 on a
 // console error.
-// usage: node tools/tw1frames.mjs <build dir>/index.html <out dir> [--backend webgpu|webgl] [--only <prefix>] [--set tw1|feet] [--headed]
+// usage: node tools/tw1frames.mjs <build dir>/index.html <out dir> [--backend webgpu|webgl] [--only <prefix>] [--set tw1|feet] [--place <name>] [--headed]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +21,7 @@ import path from 'node:path';
 const [file0, out] = process.argv.slice(2);
 if (!file0 || !out) { console.log('usage: node tools/tw1frames.mjs <build dir>/index.html <out dir> [--backend webgpu|webgl] [--only <prefix>] [--headed]'); process.exit(2); }
 const opt = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
-const file = path.resolve(file0), backend = opt('--backend', 'webgpu'), only = opt('--only', ''), headed = process.argv.includes('--headed'), set = opt('--set', 'tw1');
+const file = path.resolve(file0), backend = opt('--backend', 'webgpu'), only = opt('--only', ''), headed = process.argv.includes('--headed'), set = opt('--set', 'tw1'), place0 = opt('--place', '');
 fs.mkdirSync(out, { recursive: true });
 
 /** a still: the species, where it stands, the point the camera looks toward, the view's pitch */
@@ -81,7 +81,7 @@ try {
     // card hidden): lower than the player's own close view, as the owner's screenshots of 2026-12-17 look across the tops (and an enemy's card never
     // fades near the lens). The top, and where the player stands
     const HELD = [
-      ['log', [5.0, 16.5], [5.0, 14.0]],
+      ['log', [5.5, 16.5], [8.5, 18.8]],
       ['yardbox', [1.6, 17.5], [1.6, 15.0]],
       ['yardslab', [7, 13], [10.5, 13]],
       ['ledge45', [-4, 8], [-4, 4.5]],
@@ -110,10 +110,11 @@ try {
     for (const sp of SPECIES) {
       if (only && !sp.startsWith(only)) continue;
       const p = await open(sp);
-      for (const [place, at, look, pitch] of PLACES) for (const row of ROWS) await shot(p, `feet-${place}-${sp}-${row}`, at, look, pitch, row);
-      if (sp === 'feraligatr' || sp === 'tauros') for (let row = 0; row < 8; row++) await shot(p, `feet-all-log-${sp}-${row}`, [5.5, 16.5], [5.5, 22], 0.2, row);
+      for (const [place, at, look, pitch] of PLACES) if (!place0 || place === place0) for (const row of ROWS) await shot(p, `feet-${place}-${sp}-${row}`, at, look, pitch, row);
+      if ((sp === 'feraligatr' || sp === 'tauros') && (!place0 || place0 === 'all')) for (let row = 0; row < 8; row++) await shot(p, `feet-all-log-${sp}-${row}`, [5.5, 16.5], [5.5, 22], 0.2, row);
       await p.close();
       for (const [place, top, at] of HELD) {
+        if (place0 && place0 !== `held-${place}`) continue;
         const h = await open(sp);
         await pose(h, at, top, 0.1, 0);
         await h.evaluate(() => { window.pokewatch.renderer.debugHide.player = true; }); // the player's own card out of the way
@@ -134,17 +135,17 @@ try {
         }
         await h.close();
       }
-      // the 3D range: its highest walkable rock under 1.5 m (a convex part of the model), the camera from 6 m south
+      // the 3D range: the rock nearest its spawn (an axis box of the `rock` or `cover` role, 0.3 to 1.6 m high), the
+      // camera from 6 m south
+      if (place0 && place0 !== 'rangerock') continue;
       const q = await open(sp, 'range');
       const rock = await q.evaluate(() => {
         const M = window.pokewatch.ctx.world.model;
         let best = null;
         for (const c of M.colliders) {
-          if (c.shape !== 'hull') continue;
-          const P = c.positions;
-          let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, top = -Infinity;
-          for (let i = 0; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]); top = Math.max(top, P[i + 1]); }
-          if (top < 1.5 && (!best || top > best.top)) best = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, top };
+          if (c.shape !== 'box' || (c.role !== 'rock' && c.role !== 'cover')) continue;
+          const top = c.centre[1] + c.half[1], d = Math.hypot(c.centre[0], c.centre[2]);
+          if (top > 0.3 && top < 1.6 && (!best || d < best.d)) best = { x: c.centre[0], z: c.centre[2], top, d };
         }
         return best;
       });

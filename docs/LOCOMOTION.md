@@ -98,7 +98,7 @@ Numbers: `rules.physics.controller`: `offset` 0.01, `headMargin` 0.001, `maxSlop
 (the support rule's stick), `probe` 0.25 (the support ray starts this far above the feet, inside every capsule), `rest`
 0.015, `edge` 0.02, `backoff` 3, the roll's `step.tolerance` 0.002, `step.margin` 0.04 (the roll-off's reach),
 `step.bisect` 14 (the halvings that find the roll-off's least shift) and `step.rollOff` 0.05 (the most a roll-off carries
-a body in one tick; task TW1). The step height is `LocoTick.stepUp` (`rules.player.stepHeight`, 0.6, or the climb out of a liquid).
+a body in one tick; task TW1), `step.lead` 0.04 (the spacing of the probe that checks a roll leads onto a top; task TW1-R). The step height is `LocoTick.stepUp` (`rules.player.stepHeight`, 0.6, or the climb out of a liquid).
 No other probe distance is a literal.
 
 **Exact unless cut (ROADMAP F70).** A move Rapier's controller reports no collision on is the desired translation
@@ -135,10 +135,25 @@ centre is the capsule's lift above them only for Rapier's calls):
      staircases: the tile footprint glides off the higher block as it steps up). Then lift the capsule by the step
      height plus two offsets (a ceiling cuts it short), carry it over (a slab refuses it), cast it down onto what is under
      it, and take it when what it lands on is a rise (above the support under its axis), its top no more than the step
-     (+ `tolerance`) above what it rested on, the landing lifts it, and it fits. What it rested on: its feet when they
+     (+ `tolerance`) above what it rested on, the landing lifts it, it fits, **and it leads onto a top** (task TW1-R,
+     D55): from where the round bottom lands, inward (away from the axis), the support every `step.lead` m (0.04),
+     probed from the highest top the step allows, stays at most the step above what it rested on until the surface rises
+     no steeper than the climb angle, along the walk and to one side across it (a top or a walkable slope); a surface
+     higher there reads as the probe's start and refuses the roll. What it rested on: its feet when they
      stand on the support under its axis (within `rest` of it: a block edge it is pressed against is not what it rests
-     on); perched higher, the top of the edge under its round bottom (a wide body climbs a diagonal staircase from block
-     edge to block edge). Top to top, never past the step (S1's over-climb).
+     on); perched higher, the top of the edge under its round bottom where that is a top (an axis box's top, a part's
+     top within `rest` of its highest point, or a contact within the climb angle: a wide body climbs a diagonal
+     staircase from block edge to block edge), else its feet (task TW1-R). Top to top, never past the step (S1's
+     over-climb).
+     **Up only by a step or a slope (task TW1-R; the owner, 2026-12-17, D55: "walking into an obstacle should not
+     automatically lift the Pokémon onto it or cause it to ride up a steep or rounded side").** Before TW1-R the top a
+     roll landed on was the height of the contact, which on the side of a rounded part (the yard root, a boulder's
+     flank) is below its top, and a perched body measured the next roll from that contact: Pichu rolled onto the
+     0.85 m log, 0.45 → 0.63 → 0.83 → 0.85 m, one roll a tick (ROADMAP F71's chain), and the big bodies rode part way up
+     its side. `scripts/climb.ts` walks the validation set into every obstacle of every authored map from eight headings
+     at three aims with no jump, and judges each rising tick against the rule (the heights under the body's path, and
+     one footprint round it: a stretch steeper than the climb angle rises at most the step before a top or a walkable
+     slope begins): docs/tasks/TW1-R.md "Record".
    The round bottom rolls up the edge tick by tick at the body's own speed and arrives on the top as its axis crosses
    the edge, as the tile body rises onto it then. Every tick of a roll is grounded (a Jump press there is a ground
    jump). I1b's first cut carried the capsule a hop of up to the step height and radius + 4 cm in one tick (a flight of
@@ -302,7 +317,9 @@ the replay hash (ROADMAP F62). A restored snapshot reuses the capsule colliders 
 past `step.rollOff`, every class off the log, the terraces, the boulder and the bridge; no supported tick lowers the feet
 past the snap and a tick of gravity, perched or not; the card pull reaches its instance). `scripts/jolts.ts` (TW1) walks
 the validation set over the shape test ground's edges, tops and passages, with and without hits, and counts every tick
-where a body moves more than its own motion explains, by cause and size class (docs/tasks/TW1.md "Record").
+where a body moves more than its own motion explains, by cause and size class (docs/tasks/TW1.md "Record"). `scripts/climb.ts` (TW1-R) walks the validation set into every
+obstacle of every authored map with no jump and counts each walk whose feet rise past what D55's rule allows (a step
+or a walkable slope), with the mechanism that lifted it (docs/tasks/TW1-R.md "Record").
 `tests/rockedges.test.ts` (EG, 7 cases: drops beside a wall, the 3D range rock's stand and edge walk, the ledge catch, its let-go, its rule switches and its range repro). `tests/jumplanding.test.ts` (JL, 5 cases: no airborne move ends above its arc; no jump ends on a top past the rise above its arc, and a rise of the step does; the shape test ground's surfaces with the validation set; the jump stations stay reachable; sizes × run speeds × jump speeds × approach angles, with no overlap after a catch). The harnesses: `scripts/jlsweep.ts` (the owner's verification sweep, 25,920 jumps; `--case` one jump), `scripts/jlmeasure.ts` (box faces, every class, by height and run-up; `--trace` one jump), `scripts/jlground.ts` (the shape test ground's faces), `scripts/jltrace.ts` (one jump there, tick by tick). `tests/stepping.test.ts` (11 cases): the capsules; every class climbs 0.3, 0.5, 0.55 and 0.6 m at 0.5–9 m/s
 head-on and at 45° and refuses 0.62, 0.65 and 0.8 m; crease stalls (risk R13) 0 ticks on the climbs and on the range's
 stair flight; the 2.4 m underpass; **the drops (F66):** every class at 0.5–9 m/s from two starts off 0.3, 0.3582,

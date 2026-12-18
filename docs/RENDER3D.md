@@ -662,7 +662,8 @@ angle), at most its feet's height over the support under them (`supportAt`: the 
 below 0. The lift moves as fast as the feet do plus `FRAMING.airFeet.rate` (8 m/s), so it follows a take-off, reaches
 0 on the tick the feet touch down on flat ground, and eases only where the support under the feet jumps (an axis
 crossing onto a top). One rule with no airborne state: on the ground it is today's anchoring. A walker on the ground
-(no fall speed, no hover, no lift left to ease) asks no support (`enemyLift`). A hovering wild Pokémon's lowest drawn row
+(no fall speed, no hover, no lift left to ease) asks no support (`enemyLift`); since TW1-R it asks one for the top's
+edge ("Feet on the surface (task TW1-R)" below). A hovering wild Pokémon's lowest drawn row
 is at its hover height: flyers whose art reaches below its anchor sit higher by that reach than before JL. Presentation only: the body, its ring and shadow, the
 shots and the camera rig stay where they are; the crosshair keep-out counts the lift. The tile game keeps its cards
 (D8). `?airfeet=0` draws today's anchoring for comparison.
@@ -1046,6 +1047,32 @@ Feraligatr on the log: before, the log's top edge hid its feet; after, the feet 
 25° slope the ramp rising in front of a body no longer cuts its card's lowest rows (a change a player sees on every
 slope). The player's own card still dissolves when the lens is near a wall (the keep-out fade), which these frames
 could not avoid for the player's card: the same scene with the lens clear needs TW3's camera.
+
+### Feet on the surface (task TW1-R)
+
+The owner (2026-12-17, after TW1, D55): "The Pokémon should look naturally grounded on the surface it stands on,
+regardless of its elevation. Preserve the original sprite proportions and pixel art. The feet should appear to rest on
+the supporting surface rather than clip through it or hang down its side when the Pokémon is standing fully on top of
+it. If the Pokémon is genuinely standing near an edge, some visual overhang is acceptable." The rows a PMD sprite draws
+below its anchor (JL above) meet the ground in front of the body; on a raised top nothing is in front past its edge, so
+those rows were drawn over the top's side, and since TW1's card pull over its face.
+
+**The rule (render/airfeet.ts `edgeLift`, `FRAMING.airFeet.edge`).** The view ray through the card's lowest drawn row
+(no lift) crosses the feet's level, less `tol` (0.03 m), at a point in front of the anchor. Where the support there is
+that high, the row is seen against the top: no lift (open ground: one support asked). Where it is lower, the top's
+front edge between the anchor and that point is bisected (`halvings` 8), and the card rises until the ray through its
+lowest row meets the feet's level at the edge, less `overhang` (0 m: the owner's to tune). The lift is at most the
+clip's reach below the anchor (the lowest row at the feet) and at most the feet's height over the support past the edge
+(a small step down needs a small lift). It joins JL's lift (the larger of the two) and moves with JL's easing
+(`airLift`'s rate). The player's card and every enemy's take it; a hovering enemy keeps JL's rule alone. Presentation
+only: the body, its ring and shadow, the shots and the camera rig stay where they are. The pixels and the card's size
+are unchanged: the card moves up, nothing else.
+
+**Pass marks (written before the frames, the brief's item 3):** (1) with the footprint wholly on a top, no opaque card
+pixel lies below that top's front edge on the screen; (2) on open ground every frame equals today's; (3) near an edge
+the lowest row ends at the edge's line; (4) the art's size and proportions are unchanged. Marks 1 and 3 are probed on
+the card shader's CPU twin in `tests/feetsurface.test.ts`; mark 2 by `tools/framecheck.mjs` against a `main` build;
+the frames: `node tools/tw1frames.mjs <build>/index.html <out> --set feet` (docs/tasks/TW1-R.md "Record").
 
 ## Pokémon in the world's light (EA2a)
 

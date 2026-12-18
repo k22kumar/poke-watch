@@ -31,8 +31,9 @@
 //     the capsule by the step height plus two offsets (a ceiling cuts it short), carry it over (a slab refuses it), cast
 //     it down onto what is under it, and take it when what it lands on is a rise (above the support under its axis), its
 //     top no more than the step (+ `tolerance`) above what it rested on (its feet on its axis support; perched higher,
-//     the top of the edge under its round bottom), the landing lifts it, and it fits. Top to top: rolling never adds up
-//     past the step (S1's over-climb).
+//     the top of the edge under its round bottom, where that is a top; else its feet), the landing lifts it, it fits, and it
+//     leads onto a top within the step (task TW1-R, D55: `leadsOnto`; a contact on the side of something taller is not a
+//     top). Top to top: rolling never adds up past the step (S1's over-climb), and never up a steep or rounded side.
 // The round bottom rolls up the edge tick by tick at the body's own speed and arrives on the top as its axis crosses the
 // edge, as the tile body rises onto it then: a flight of steps takes the time of flat ground, no tick moves the body
 // further than its own travel, and every tick of a roll is grounded. S1's rule perched and fell back at slow and 45°
