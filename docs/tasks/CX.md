@@ -32,6 +32,7 @@
      `npm test` run on x64 Node 24.
    - The Node Playwright install names its version (`playwright@1.65.0`), as the Python side does.
    - A run of two profiles at once, so the four base gates run once.
+   - F315: the pre-review check's `--reviewed` fails after a clean rebase; compare patches, not ancestry.
    - Gate results keyed by the content of what the gates read, so a docs-only commit keeps them. Measure first how
      often a gate run follows a docs-only commit; build it only if the count is worth it.
 

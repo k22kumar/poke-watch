@@ -174,10 +174,12 @@ export const GATES: Record<string, GateDef> = {
     alone: true, est: 60, note: ['^min of \\d+: .*$', '^gate .*$'],
   },
   'perf-sim-mesh': {
-    id: 'perf-sim-mesh', what: 'sim cost per tick at 500 Pokémon on the shipped 3D range (mesh:range) with the crosshair ray: the scalability benchmark (D49), printed, never judged',
-    from: 'ROADMAP X1a (docs/tasks/X1a.md item 11); D49',
-    run: [...TSX, 'scripts/perf-sim.ts', '500', 'mesh:range', '--aim', '--repeat', '3', '--gate'], script: 'scripts/perf-sim.ts',
-    alone: true, est: 150, note: ['^min of \\d+: .*$', '^benchmark .*$'], benchmark: true,
+    // LE (D56): one raw run, no --repeat. The three repeats took 203.5 s of a 299.5 s movement run for numbers nobody
+    // judges; one run takes about 66 s and prints the same percentiles, a little noisier
+    id: 'perf-sim-mesh', what: 'sim cost per tick at 500 Pokémon on the shipped 3D range (mesh:range) with the crosshair ray: the scalability benchmark (D49), one raw run, printed, never judged',
+    from: 'ROADMAP X1a (docs/tasks/X1a.md item 11); D49; LE (D56)',
+    run: [...TSX, 'scripts/perf-sim.ts', '500', 'mesh:range', '--aim', '--gate'], script: 'scripts/perf-sim.ts',
+    alone: true, est: 70, note: ['^p50 .*$', '^benchmark .*$'], benchmark: true,
   },
 };
 

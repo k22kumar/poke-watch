@@ -96,9 +96,12 @@ Rules:
 
 - Run gates with `npx tsx scripts/gates.ts --profile <name>`. The brief names the profile. Run it once per head commit.
 - The reviewer reuses the implementer's result when all of these hold: `.gates/<head>-<profile>.json` exists, its
-  `commit` is the branch head (no `-dirty`), `ok` and `complete` are true, and no gate in it is in doubt. Then the
-  reviewer reads that file and reruns only `--profile base` as its own check. Otherwise the reviewer reruns the whole
-  profile. (Owner, 2026-12-02; docs/TESTING.md.)
+  `commit` is the branch head (no `-dirty`), `ok` is true, no gate was skipped, every gate that is "not built yet" is
+  one the brief allows, and no gate in it is in doubt. Then the reviewer reads that file and reruns only
+  `--profile base` as its own check. Otherwise the reviewer reruns the whole profile. (Owner, 2026-12-02;
+  docs/TESTING.md.) `npx tsx scripts/prereview.ts <ID>` applies this rule and prints "reusable" or the reason. The
+  summary's `complete` is still false when a gate is not built yet; it no longer blocks the reuse by itself (LE, D56:
+  it made every review of a `full` run repeat the 21 minutes).
 - "GATES PASS, INCOMPLETE" is not a pass. The brief must allow every gate that was skipped or not built yet. Otherwise
   it is a FIX or an owner question.
 - Known-failure gates compare by identity (map, seed, episode, position, tick), never by count.
@@ -161,10 +164,11 @@ says the work is built correctly, never that the gameplay is wanted (D20). It ch
    name, and changes none of the guards.
 4. For an experiment: the flag is off by default, flag-off hashes are identical, a test proves the flagged path ran, no
    new test pins a feel value, no shipped baseline was re-recorded.
-5. Every claim in the draft report holds in the repository. The reviewer reruns the brief's gate profile and names
-   every gate that did not pass, and whether the brief allows it.
+5. Every claim in the draft report holds in the repository. The reviewer reuses the recorded gate result or reruns the
+   brief's profile ("Gates"), and names every gate that did not pass, and whether the brief allows it.
 6. Every "Decided without asking" item meets D10's three conditions and has its record. One that fails becomes an owner
-   question.
+   question when the choice is the owner's to make, and a FIX item when only its test, its criterion or its record is
+   missing.
 7. For a hash-invariant refactor: the whole `-U0` diff of the call sites (argument order).
 8. A flagged scenario whose hashes equal its unflagged twin's has a test that the flagged path ran.
 9. Numbers quoted in records match their source records. Scenario counts come from `tests/fixtures/replays.json`.
@@ -173,6 +177,33 @@ says the work is built correctly, never that the gameplay is wanted (D20). It ch
 
 It returns ACCEPT, FIX (numbered, each with file:line, why and the expected result) or OWNER (questions with options).
 FIX and OWNER may come together. `/next-task` runs at most 3 review rounds.
+
+These rules keep the rounds few (LE, D56; the numbers behind them: docs/LOOP_AUDIT.md):
+- **Check first with the script.** Before the first review, and again after record fixes, the conductor runs
+  `npx tsx scripts/prereview.ts <ID>` in the task's worktree and fixes what it fails. It checks what a script can
+  check: the branch holds `main`'s tip, the worktree is clean, the gate result for the head commit, the owner's paths
+  and the guards, deleted and moved files, the row's end state, the new F-numbers. A changed owner's path or guard file
+  fails it whatever the brief says; when the brief is the owner's instruction to change one, the conductor passes
+  `--owner-approved <path>` and the reviewer checks the recorded approval. A deleted or moved file fails it unless a
+  naming part of the brief holds its path; when the brief names it another way (a folder, a pattern, a path's tail)
+  or the Record names a test retired under D8, the conductor passes `--deleted-named <path | folder/ | pattern>`, and
+  the check lists each file for the reviewer. The conductor gives the reviewer each value it passed and where the
+  brief or the record backs it. The reviewer runs the check first and reads its notes.
+- **Nothing changes after the review except record fixes.** Write the records and set the ROADMAP row to its end state
+  before the last gate run and the review, not after them.
+- **Blocking and record items.** The reviewer marks each item. A **blocking** item is in code, tests, gates, scope, the
+  owner's work, the guards, hashes or baselines; or it is a "Decided without asking" item that fails D10; or it is a
+  claim that would change an owner's decision; or it is a fault in a rule text that agents follow (this file, a
+  skill, an agent file) that changes what the loop does. A **record** item is a wording, a number or a reference in a
+  doc or the report, and changes no code, no test and no rule's effect.
+- **Only a blocking item or an OWNER item needs another review.** FIX means at least one blocking item. ACCEPT may
+  list record items: the conductor fixes each one, runs the gates and the pre-review check with
+  `--reviewed <the commit the reviewer read>` (and the same `--deleted-named` and `--owner-approved` values as before
+  the review), and goes on to the merge. That option fails when a path changed since
+  the review is not a record (a file under `docs/`, or a Markdown file). The report lists the record fixes under
+  "What landed". Copy numbers from the pre-review check's "facts for the report", never by hand.
+- **A later round checks the fixes.** It checks each earlier item, what changed since the reviewed commit, and what
+  that change can break. It reports a new finding in unchanged work only when it is blocking.
 
 ## Merge and push
 
