@@ -4,9 +4,16 @@
 //             before task TW1 the corner crossed the card ("splitting the Pokémon in half")
 //   log-*     a big Pokémon standing on the yard root ("the log"), the camera across it
 //   slide-*   Feraligatr walking off the log's end, a frame every 3 ticks (the roll-off)
+// Task TW1-R adds the `feet` set (`--set feet`; docs/tasks/TW1-R.md item 2): Pokémon standing on raised tops and on open
+// ground, for "feet on the surface". The validation set and four more body shapes (Eelektross long, Mewtwo tall,
+// Avalugg wide, Magnemite floating), each on open ground, the log, the yard box and slab, both ledges, the first
+// terrace's edge, the 25° slope and the boulder's top (and the log, the yard box and slab and the 0.80 m ledge again
+// held as an enemy and seen from about 3 m: `feet-held-*`), and on the 3D range's highest walkable rock under 1.5 m; in three
+// facing rows (toward the camera, across, away) with the camera across the top, so its near edge is in front of the
+// body. `feet-all-*`: Feraligatr and Tauros on the log in all eight rows. Each frame is named feet-<place>-<species>-<row>.
 // Run it on two builds (a reference build and this one) into two folders and compare the files by name. Exits 1 on a
 // console error.
-// usage: node tools/tw1frames.mjs <build dir>/index.html <out dir> [--backend webgpu|webgl] [--only <prefix>] [--headed]
+// usage: node tools/tw1frames.mjs <build dir>/index.html <out dir> [--backend webgpu|webgl] [--only <prefix>] [--set tw1|feet] [--headed]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +21,7 @@ import path from 'node:path';
 const [file0, out] = process.argv.slice(2);
 if (!file0 || !out) { console.log('usage: node tools/tw1frames.mjs <build dir>/index.html <out dir> [--backend webgpu|webgl] [--only <prefix>] [--headed]'); process.exit(2); }
 const opt = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
-const file = path.resolve(file0), backend = opt('--backend', 'webgpu'), only = opt('--only', ''), headed = process.argv.includes('--headed');
+const file = path.resolve(file0), backend = opt('--backend', 'webgpu'), only = opt('--only', ''), headed = process.argv.includes('--headed'), set = opt('--set', 'tw1');
 fs.mkdirSync(out, { recursive: true });
 
 /** a still: the species, where it stands, the point the camera looks toward, the view's pitch */
@@ -39,11 +46,11 @@ const b = await chromium.launch({ headless: !headed, channel: 'chromium', args: 
 let failed = 0;
 try {
   const logs = [];
-  const open = async (species) => {
+  const open = async (species, map = 'shapeground') => {
     const p = await b.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
     p.on('console', (m) => { if (m.type() === 'error') logs.push(m.text()); });
     p.on('pageerror', (e) => logs.push(String(e)));
-    await p.goto(`file://${file}?capture=1&mesh=shapeground&shapes=1&go=1&mode=range&species=${species}&backend=${backend}`);
+    await p.goto(`file://${file}?capture=1&mesh=${map}${map === 'shapeground' ? '&shapes=1' : ''}&go=1&mode=range&species=${species}&backend=${backend}`);
     await p.waitForFunction(() => window.pokewatch?.ready && !window.pokewatch.loading && window.pokewatch.ctx, null, { timeout: 120000 });
     return p;
   };
@@ -55,6 +62,100 @@ try {
   }, { at, look, pitch });
   const advance = (p, s) => p.evaluate((s) => window.pokewatch.advance(s, { frames: Math.round(s * 60) }), s);
   const where = (p) => p.evaluate(() => { const P = window.pokewatch.ctx.player; return [P.x, P.y, P.z].map((v) => v.toFixed(3)).join(' '); });
+  if (set === 'feet') {
+    // the places: where the body stands, the point the camera looks toward (across the top, so its near edge is in
+    // front of the body), the view's pitch
+    const PLACES = [
+      ['open', [0, 2], [10, 2], 0.2],
+      ['log', [5.5, 16.5], [5.5, 22], 0.2],
+      ['yardbox', [2.5, 17.5], [2.5, 22], 0.2],
+      ['yardslab', [7, 13], [7, 20], 0.2],
+      ['ledge45', [-4, 8], [-4, 14], 0.2],
+      ['ledge80', [-4, -3], [-4, 3], 0.2],
+      ['terrace', [-9, 18], [-14, 18], 0.2],
+      ['slope', [-6.7, 14.5], [-12, 14.5], 0.2],
+      ['boulder', [-8, -12], [-8, -5], 0.2],
+      // the camera lower (the owner's screenshots of 2026-12-17 look across the tops from about their height)
+    ];
+    // the same Pokémon held on a top as an enemy, seen by the player about 3 m away on open ground with the camera behind it (the player's own
+    // card hidden): lower than the player's own close view, as the owner's screenshots of 2026-12-17 look across the tops (and an enemy's card never
+    // fades near the lens). The top, and where the player stands
+    const HELD = [
+      ['log', [5.0, 16.5], [5.0, 14.0]],
+      ['yardbox', [1.6, 17.5], [1.6, 15.0]],
+      ['yardslab', [7, 13], [10.5, 13]],
+      ['ledge45', [-4, 8], [-4, 4.5]],
+      ['ledge80', [-4, -3], [-4, -6.5]],
+      ['boulder', [-8, -12], [-8, -8.5]],
+    ];
+    const SPECIES = ['pichu', 'totodile', 'croconaw', 'tauros', 'feraligatr', 'eelektross', 'mewtwo', 'avalugg', 'magnemite'];
+    // rows relative to the camera: 0 toward it, 2 across, 4 away (render/renderer.ts dirIndex of facing − (yaw − π))
+    const ROWS = [0, 2, 4];
+    const pose = (p, at, look, pitch, row) => p.evaluate(({ at, look, pitch, row }) => {
+      const W = window.pokewatch, c = W.ctx, P = c.player;
+      P.x = P.px = at[0]; P.z = P.pz = at[1]; P.y = P.py = c.world.height(at[0], at[1], 40); P.vx = P.vz = P.vy = 0; P.kx = P.kz = 0;
+      W.renderer.resetView(c); // look() is a delta: a reused page starts each pose from the reset view, which looks south (−z)
+      W.renderer.snapCamera(c);
+      W.renderer.look(Math.PI - Math.atan2(look[0] - at[0], look[1] - at[1]), pitch);
+      P.facing = W.renderer.yaw - Math.PI + (row * Math.PI) / 4;
+    }, { at, look, pitch, row });
+    const hold = (p, row) => p.evaluate((row) => { const W = window.pokewatch; W.ctx.player.facing = W.renderer.yaw - Math.PI + (row * Math.PI) / 4; return W.advance(1 / 60, { frames: 1 }); }, row);
+    const shot = async (p, name, at, look, pitch, row) => {
+      await pose(p, at, look, pitch, row);
+      for (let k = 0; k < 60; k++) await hold(p, row); // the lens eases back out after the snap
+      await p.waitForTimeout(60);
+      await p.screenshot({ path: `${out}/${name}.png` });
+      console.log(`${name.padEnd(36)} feet ${await where(p)}`);
+    };
+    for (const sp of SPECIES) {
+      if (only && !sp.startsWith(only)) continue;
+      const p = await open(sp);
+      for (const [place, at, look, pitch] of PLACES) for (const row of ROWS) await shot(p, `feet-${place}-${sp}-${row}`, at, look, pitch, row);
+      if (sp === 'feraligatr' || sp === 'tauros') for (let row = 0; row < 8; row++) await shot(p, `feet-all-log-${sp}-${row}`, [5.5, 16.5], [5.5, 22], 0.2, row);
+      await p.close();
+      for (const [place, top, at] of HELD) {
+        const h = await open(sp);
+        await pose(h, at, top, 0.1, 0);
+        await h.evaluate(() => { window.pokewatch.renderer.debugHide.player = true; }); // the player's own card out of the way
+        for (let k = 0; k < 60; k++) await hold(h, 0);
+        const e = await h.evaluate(({ id, x, z }) => { const W = window.pokewatch, P = W.ctx.player; return W.spawn(id, x - P.x, z - P.z); }, { id: sp, x: top[0], z: top[1] });
+        await h.waitForFunction(() => !window.pokewatch.loading, null, { timeout: 60000 });
+        for (const row of ROWS) {
+          for (let k = 0; k < 40; k++) {
+            await h.evaluate(({ e, x, z, row }) => {
+              const W = window.pokewatch, E = W.ctx.enemies;
+              E.x[e] = E.px[e] = x; E.z[e] = E.pz[e] = z; E.vx[e] = E.vz[e] = 0; E.facing[e] = W.renderer.yaw - Math.PI + (row * Math.PI) / 4;
+            }, { e, x: top[0], z: top[1], row });
+            await hold(h, 0);
+          }
+          await h.waitForTimeout(60);
+          await h.screenshot({ path: `${out}/feet-held-${place}-${sp}-${row}.png` });
+          console.log(`feet-held-${place}-${sp}-${row}`);
+        }
+        await h.close();
+      }
+      // the 3D range: its highest walkable rock under 1.5 m (a convex part of the model), the camera from 6 m south
+      const q = await open(sp, 'range');
+      const rock = await q.evaluate(() => {
+        const M = window.pokewatch.ctx.world.model;
+        let best = null;
+        for (const c of M.colliders) {
+          if (c.shape !== 'hull') continue;
+          const P = c.positions;
+          let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, top = -Infinity;
+          for (let i = 0; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]); top = Math.max(top, P[i + 1]); }
+          if (top < 1.5 && (!best || top > best.top)) best = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, top };
+        }
+        return best;
+      });
+      if (rock) for (const row of ROWS) await shot(q, `feet-rangerock-${sp}-${row}`, [rock.x, rock.z], [rock.x, rock.z + 6], 0.2, row);
+      await q.close();
+    }
+    if (logs.length) { console.log(`console errors:\n  ${logs.join('\n  ')}`); failed++; }
+    await b.close();
+    console.log(failed ? 'tw1frames: console errors' : `tw1frames: frames in ${out}`);
+    process.exit(failed ? 1 : 0);
+  }
   for (const [name, sp, at, look, pitch, subject] of STILLS) {
     if (only && !name.startsWith(only)) continue;
     const p = await open(sp);
