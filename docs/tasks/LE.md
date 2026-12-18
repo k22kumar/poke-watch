@@ -218,7 +218,17 @@ The reviewer read `f06d73f`. Record fixes, made after it under the new rule and 
 `docs/PROCESS.md` "Review" say that the check after record fixes takes the same `--deleted-named` and
 `--owner-approved` values as before the review.
 
+### The merge (2026-12-18)
+
+`main` moved while round 3 ran (TW1-R merged, 8 commits). Before the rebase, on `088af31`,
+`npx tsx scripts/prereview.ts LE --reviewed f06d73f` printed "ok records: 3 path(s) changed since the reviewed commit
+f06d73f, all records" and failed only on "main has moved". The branch was then rebased onto `05beee9` with no conflict
+(`docs/ROADMAP.md` is the one file both changed), the gates ran again on the new head, and the check ran without
+`--reviewed`. After the rebase this commit added records only: F315, one line in `docs/tasks/CX.md`, this section.
+
 ### Found, not fixed
 
-Nothing new. The audit's other findings are the tasks RL, SS and CX (`docs/LOOP_AUDIT.md`). One of them shows here:
-a record fix is a new commit, and the gates then run again on it (CX, its last small item).
+- **F315**: `--reviewed` fails after a clean rebase, because it asks for the reviewed commit to be an ancestor. It
+  fails closed. The row gives the order to use until CX fixes it.
+- The audit's other findings are the tasks RL, SS and CX (`docs/LOOP_AUDIT.md`). One of them shows here: a record fix
+  is a new commit, and the gates then run again on it (CX, its last small item).
