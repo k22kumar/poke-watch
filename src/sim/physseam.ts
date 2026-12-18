@@ -110,7 +110,7 @@ export class PhysicsBridge {
  *  body's capsule is its own height on every map (ROADMAP F72); a body that gives none takes its footprint's size class
  *  height. */
 export class PhysicsMover implements BodyMover {
-  private readonly io = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, r: 0, h: 0, stepUp: 0, supported: false, onGround: false, ceiling: false, stepped: false, wx: 0, wz: 0, catchRise: 0, catchIntent: 0 };
+  private readonly io = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, r: 0, h: 0, stepUp: 0, supported: false, onGround: false, ceiling: false, stepped: false, held: false, wx: 0, wz: 0, catchRise: 0, catchIntent: 0 };
   constructor(private readonly bridge: PhysicsBridge, readonly w: WorldQuery) {}
   move(b: BodyMove): void {
     const io = this.io, B = this.bridge;
@@ -119,6 +119,6 @@ export class PhysicsMover implements BodyMover {
     io.stepUp = b.stepUp; io.supported = b.supported;
     io.wx = b.wx ?? 0; io.wz = b.wz ?? 0; io.catchRise = b.catchRise ?? 0; io.catchIntent = b.catchIntent ?? 0;
     B.worldFor(this.w).moveCharacter(io, B.controller);
-    b.x = io.x; b.y = io.y; b.z = io.z; b.onGround = io.onGround; b.ceiling = io.ceiling; b.stepped = io.stepped;
+    b.x = io.x; b.y = io.y; b.z = io.z; b.onGround = io.onGround; b.ceiling = io.ceiling; b.stepped = io.stepped; b.held = io.held;
   }
 }

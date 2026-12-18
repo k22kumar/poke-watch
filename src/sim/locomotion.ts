@@ -149,7 +149,7 @@ const LAND_CLEAR = 0.3;
 
 const MOVE: [number, number] = [0, 0];
 /** the controller's scratch move (I1b) */
-const BM: BodyMove = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, r: 0, h: 0, stepUp: 0, supported: false, onGround: false, ceiling: false, stepped: false, wx: 0, wz: 0, catchRise: 0, catchIntent: 0 };
+const BM: BodyMove = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, r: 0, h: 0, stepUp: 0, supported: false, onGround: false, ceiling: false, stepped: false, held: false, wx: 0, wz: 0, catchRise: 0, catchIntent: 0 };
 
 /** whole ticks of a duration in seconds (the jump buffer and coyote windows) */
 const ticksOf = (s: number, dt: number) => Math.max(0, Math.round(s / dt));
@@ -318,10 +318,14 @@ function resolveOnController(M: BodyMover, W: WorldQuery, b: LocoBody, it: LocoI
   const ledge = t.ledge;
   m.wx = it.mx; m.wz = it.mz;
   m.catchRise = ledge && ledge.catch === 'intent' ? ledge.rise : 0; m.catchIntent = ledge ? ledge.intent : 0;
+  const y0 = b.y;
   M.move(m);
   const bd = W.bound;
   b.x = clamp(m.x, -bd, bd); b.y = m.y; b.z = clamp(m.z, -bd, bd);
   if (m.ceiling && b.vy > 0) b.vy = 0;
+  // a ledge's edge held the fall (the roll-off at its most per tick, task TW1): the body fell only what it fell, and
+  // falls on from that speed, as a ceiling spends a jump; it tips off the edge rather than hanging on it and dropping
+  if (m.held && b.vy < 0) b.vy = Math.max(b.vy, (b.y - y0) / dt);
   if (m.onGround && b.vy <= 0) { b.vy = 0; b.grounded = true; } else b.grounded = false;
 }
 

@@ -39,10 +39,11 @@ export interface ThreeList { data: Float32Array; count: number }
  *  (events to effects, the player's fades and animation, the decals). Layouts are the page shaders' (render/shaders.ts,
  *  render/pixelfx.ts, render/renderer.ts CREATURE_VS) */
 export interface ThreeFrame {
-  /** creature cards per sheet, 20 floats each: x y z scale | w h ax ay | u0 v0 u1 v1 | flash dissolve dx bias | r g b dy */
-  sprites: Map<string, ThreeList>;
-  /** the player's own card for the x-ray silhouette (null: not drawn this frame) */
-  xray: { id: string; data: Float32Array } | null;
+  /** creature cards per sheet, 20 floats each: x y z scale | w h ax ay | u0 v0 u1 v1 | flash dissolve dx bias | r g b dy;
+   *  `pull`, one float per card: how far nearer the camera its depth is drawn (m; task TW1, FRAMING.cardDepth) */
+  sprites: Map<string, ThreeList & { pull?: Float32Array }>;
+  /** the player's own card for the x-ray silhouette (null: not drawn this frame), with its pull */
+  xray: { id: string; data: Float32Array; pull?: number } | null;
   /** ground decals (shadows, rings, zones, surface states), 12 floats: x y z r | r g b a | kind thickness progress rot */
   decals: ThreeList;
   /** the decals drawn over everything (telegraphs, the guard ring): the same layout */

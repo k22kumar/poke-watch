@@ -7,14 +7,15 @@
 // (render/three/effects.ts) stay only beyond the shadow map's reach (docs/RENDER3D.md "Pokémon in the world's light").
 // `creatureMaterial` draws the x-ray card.
 import { DoubleSide, DynamicDrawUsage, GreaterDepth, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, LightingModel, Mesh, MeshBasicNodeMaterial, Vector3, Vector4, type Texture } from 'three/webgpu';
-import { Discard, Fn, If, abs, atan, attribute, clamp, cos, dFdx, dFdy, diffuseColor, dot, float, floor, length, max, min, mix, mod, positionGeometry, positionWorld, screenCoordinate, select, sign, sin, texture, textureSize, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { Discard, Fn, If, abs, atan, attribute, clamp, cos, dFdx, dFdy, diffuseColor, dot, float, floor, length, max, min, mix, mod, positionGeometry, screenCoordinate, select, sign, sin, texture, textureSize, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { TEXELS_PER_METRE } from '../../assets/art';
 
 type N = any; // TSL node chains are loosely typed in @types/three 0.187 (S2 F42)
 const tsize: N = textureSize, v2: N = vec2, fmax: N = max, fsel: N = select;
 
 /** per instance: iA x y z scale | iB w h ax ay | iUV u0 v0 u1 v1 | iC flash dissolve dx bias | iD rgb dy (the page's 20
- *  floats) | iL the local-light tint (linear rgb, I2b: render/world3d/bake.ts ActorLamps), 0 */
+ *  floats) | iL the local-light tint (linear rgb, I2b: render/world3d/bake.ts ActorLamps), the pull (m, task TW1: how
+ *  far nearer the camera the card's depth is drawn; FRAMING.cardDepth) */
 export const BILLBOARD_ATTRS = ['iA', 'iB', 'iUV', 'iC', 'iD', 'iL'] as const;
 
 /** the uniforms every creature material shares, written once a frame */
@@ -70,7 +71,13 @@ function cardNodes(U: CreatureUniforms) {
     return iA.xyz.add(U.uRight.mul(lx)).add(up.mul(ly.sub(iD.w))).add(vec3(0, iD.w, 0)).sub(U.uFwd.mul(iC.w));
   })();
   const iL: N = attribute('iL', 'vec4');
-  return { vLamp: varying(iL.xyz) as N, worldPos, vUV: varying(vec2(mix(iUV.x, iUV.z, corner.x.add(0.5)), mix(iUV.w, iUV.y, corner.y))) as N, vRect: varying(iUV).setInterpolation('flat') as N, vC: varying(iC) as N, vTint: varying(iD.xyz) as N,
+  // Task TW1 (FRAMING.cardDepth): every corner moves along its own line of sight toward the camera by the same share of
+  // its distance (the pull over the anchor's distance; the page caps the pull at FRAMING.cardDepth.most of that
+  // distance), so each pixel stays where it was on the screen and its depth is the front of the body's: a solid beside
+  // the body no longer crosses the card. The card's shade and the x-ray's rows read the card where it stands (`world0`)
+  const share: N = clamp(iL.w.div(fmax(length(iA.xyz.sub(U.uCam)), 1e-3)), 0, 0.9);
+  const pulled: N = worldPos.add(U.uCam.sub(worldPos).mul(share));
+  return { vLamp: varying(iL.xyz) as N, worldPos: pulled, world0: varying(worldPos) as N, vUV: varying(vec2(mix(iUV.x, iUV.z, corner.x.add(0.5)), mix(iUV.w, iUV.y, corner.y))) as N, vRect: varying(iUV).setInterpolation('flat') as N, vC: varying(iC) as N, vTint: varying(iD.xyz) as N,
     vBelow: varying(iA.y.sub(worldPos.y)) as N };
 }
 
@@ -119,7 +126,7 @@ class LitCardMaterial extends MeshBasicNodeMaterial {
  *  from the sun's shadow map, and casting the shadow of its own pixel silhouette from a copy that faces the sun (so the
  *  shadow does not turn with the camera). The mesh needs `receiveShadow`, and `castShadow` for the cast */
 export function litCreatureMaterial(U: CreatureUniforms, L: CardLightUniforms, tex: Texture): MeshBasicNodeMaterial {
-  const { worldPos, vUV, vRect, vC, vTint, vLamp } = cardNodes(U);
+  const { worldPos, world0, vUV, vRect, vC, vTint, vLamp } = cardNodes(U);
   const iA: N = attribute('iA', 'vec4'), iB: N = attribute('iB', 'vec4'), iC: N = attribute('iC', 'vec4'), iD: N = attribute('iD', 'vec4');
   const m = new LitCardMaterial(() => new CardLighting(L, U.uLight, vLamp.mul(U.uLamp), vC.x));
   m.positionNode = worldPos;
@@ -148,7 +155,8 @@ export function litCreatureMaterial(U: CreatureUniforms, L: CardLightUniforms, t
   (m as N).shadowSide = DoubleSide;
   // the shade sample moves toward the sun past the card's own half-width, so the card never reads its own cast shadow
   const half: N = varying(iB.x.div(TEXELS_PER_METRE).mul(iA.w).mul(0.5));
-  (m as N).receivedShadowPositionNode = positionWorld.add(L.uSunDir.mul(half.add(L.uMargin)));
+  // (from where the card stands, not its pulled depth: task TW1)
+  (m as N).receivedShadowPositionNode = world0.add(L.uSunDir.mul(half.add(L.uMargin)));
   return m;
 }
 
@@ -199,27 +207,32 @@ export class CardBatch {
     this.mesh = new Mesh(this.geo, material);
     this.mesh.frustumCulled = false;
   }
-  /** append one instance (20 floats in the first five attributes' order; no local light) */
-  push(v: ArrayLike<number>) {
+  /** append one instance (20 floats in the first five attributes' order; no local light), with its pull (m) */
+  push(v: ArrayLike<number>, pull = 0) {
     if (this.n >= this.cap) return;
     const k = this.n++ * 4;
     for (let a = 0; a < 5; a++) (this.attrs[a].array as Float32Array).set([v[a * 4], v[a * 4 + 1], v[a * 4 + 2], v[a * 4 + 3]], k);
-    (this.attrs[5].array as Float32Array).fill(0, k, k + 4);
+    (this.attrs[5].array as Float32Array).set([0, 0, 0, pull], k);
   }
-  /** the local-light tint of every instance, from a sampler at its feet (x, z) */
+  /** the local-light tint of every instance, from a sampler at its feet (x, z); the pull (w) is kept */
   light(at: ((x: number, z: number, out: Float32Array, o: number) => void) | null) {
     const A = this.attrs[0].array as Float32Array, L = this.attrs[5].array as Float32Array;
-    if (!at) { L.fill(0, 0, this.n * 4); return; }
-    for (let i = 0; i < this.n; i++) { at(A[i * 4], A[i * 4 + 2], L, i * 4); L[i * 4 + 3] = 0; }
+    for (let i = 0; i < this.n; i++) {
+      const w = L[i * 4 + 3];
+      if (at) at(A[i * 4], A[i * 4 + 2], L, i * 4); else L[i * 4] = L[i * 4 + 1] = L[i * 4 + 2] = 0;
+      L[i * 4 + 3] = w;
+    }
   }
   /** replace this frame's instances with a page list (20 floats each, render/threehost.ts ThreeFrame.sprites), up to the
-   *  capacity */
-  fill(d: Float32Array, count: number) {
+   *  capacity, with each one's pull (m; 0 where the list has none) */
+  fill(d: Float32Array, count: number, pull?: Float32Array) {
     const n = Math.min(count, this.cap);
     for (let a = 0; a < 5; a++) {
       const out = this.attrs[a].array as Float32Array;
       for (let i = 0; i < n; i++) { const s = i * 20 + a * 4, o = i * 4; out[o] = d[s]; out[o + 1] = d[s + 1]; out[o + 2] = d[s + 2]; out[o + 3] = d[s + 3]; }
     }
+    const L = this.attrs[5].array as Float32Array;
+    for (let i = 0; i < n; i++) L[i * 4 + 3] = pull ? pull[i] : 0;
     this.n = n;
   }
   /** upload what was pushed this frame */
