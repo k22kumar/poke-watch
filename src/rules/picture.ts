@@ -69,6 +69,21 @@ export const PICTURE = {
     /** the fill's colour as '#rrggbb', or '' for the own team colour (Settings → Signals) */
     colour: '',
   },
+  /** the picture rule (task TW2-P; D57 item 4, the owner, 2026-12-20: "I choose option b"): a wall or cover hides a
+   *  Pokémon's picture only where it would hide its body (docs/RENDER3D.md "The picture rule (task TW2-P)") */
+  cardRule: {
+    /** on: the rule draws; off: every card as task TW1 drew it (for comparison) */
+    on: true,
+    /** the rows a picture draws below its feet (the nearer feet of a three-quarter view): on, they show wherever the
+     *  body's feet show; off, the ground in front of a far Pokémon still hides them (today's picture). The owner's call */
+    feet: false,
+    /** a picture's part is hidden only where the world stands more than this nearer than the body behind it (m) */
+    tolerance: 0.05,
+    /** a part the rule shows is drawn this far in front of what stands at its pixel (m) */
+    bias: 0.02,
+    /** the body's edge is read this many pixels inside the edge, so a wall the body stands beside is not read */
+    edgePixels: 0.5,
+  },
   /** dynamic resolution (Settings → Display; off by default) */
   dynamic: {
     /** the lowest render scale it goes to */
@@ -102,6 +117,14 @@ export const TESTING_ROWS: TestingRow[] = [
     get: () => PICTURE.silhouette.opacity, set: (v) => { PICTURE.silhouette.opacity = v; } },
   { group: 'Own silhouette', label: 'Colour', help: 'the fill colour (Reset: your team colour)', kind: 'colour',
     get: () => PICTURE.silhouette.colour, set: (v) => { PICTURE.silhouette.colour = v; } },
+  { group: 'Picture rule', label: 'On (1) / off (0)', help: 'a wall hides a Pokémon\'s picture only where it hides its body (0: as before, to compare)', kind: 'number', min: 0, max: 1, step: 1,
+    get: () => (PICTURE.cardRule.on ? 1 : 0), set: (v) => { PICTURE.cardRule.on = v >= 0.5; } },
+  { group: 'Picture rule', label: 'Feet show (1) / ground cuts (0)', help: 'the lowest rows of a far Pokémon\'s picture: shown wherever its feet show (1), or cut by the ground in front as before (0)', kind: 'number', min: 0, max: 1, step: 1,
+    get: () => (PICTURE.cardRule.feet ? 1 : 0), set: (v) => { PICTURE.cardRule.feet = v >= 0.5; } },
+  { group: 'Picture rule', label: 'Edge inset (px)', help: 'how far inside the body\'s edge a wall beside it is looked for', kind: 'number', min: 0, max: 3, step: 0.25,
+    get: () => PICTURE.cardRule.edgePixels, set: (v) => { PICTURE.cardRule.edgePixels = v; } },
+  { group: 'Picture rule', label: 'Tolerance (m)', help: 'how much nearer than the body a wall must stand to hide the picture', kind: 'number', min: 0, max: 0.3, step: 0.01,
+    get: () => PICTURE.cardRule.tolerance, set: (v) => { PICTURE.cardRule.tolerance = v; } },
   { group: 'Dynamic resolution', label: 'Lowest scale', help: 'the lowest render scale dynamic resolution goes to', kind: 'number', min: 0.25, max: 1, step: 0.05,
     get: () => PICTURE.dynamic.floor, set: (v) => { PICTURE.dynamic.floor = v; } },
   { group: 'Dynamic resolution', label: 'Hold (s)', help: 'seconds between two changes of the scale', kind: 'number', min: 0.25, max: 5, step: 0.25,

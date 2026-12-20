@@ -9,7 +9,7 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry,
   ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType,
-  BasicShadowMap, InstancedMesh, Matrix4, Mesh, Vector3, MeshBasicNodeMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, AdditiveBlending, type NodeMaterial,
+  BasicShadowMap, DepthTexture, InstancedMesh, RenderTarget, Vector2, Matrix4, Mesh, Vector3, MeshBasicNodeMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, AdditiveBlending, type NodeMaterial,
 } from 'three/webgpu';
 import { Fn, attribute, clamp, fog, length, mix, positionGeometry, positionView, positionWorldDirection, pow, uniform, vec3, vec4, float, uv } from 'three/tsl';
 import { dirIndex, frameAt, type AnimState, type CreatureArt } from '../../assets/art';
@@ -28,7 +28,7 @@ import { presentationParts, skinParts } from '../world3d/present3d';
 import type { TopField } from '../world3d/topfield';
 import { ActorLamps } from '../world3d/bake';
 import { createBackend, backendPick } from './backend';
-import { CardBatch, CardLightUniforms, CreatureUniforms, creatureMaterial, litCreatureMaterial } from './billboard';
+import { CardBatch, CardLightUniforms, CardRuleUniforms, CreatureUniforms, creatureMaterial, litCreatureMaterial, outOfWorldDepth } from './billboard';
 import { ACTOR_LIGHT, actorLightOf, cardSunTint, shadeTint, sunRight } from '../../rules/actorlight';
 import { contactMaterial, contactQuads } from './actorlight';
 import { blobsFiltered, contactList } from '../world3d/actorlists';
@@ -110,6 +110,16 @@ export const createThreeView: CreateThreeView = async (host) => {
   // Pokémon in the world's light (EA2a, rules/actorlight.ts): the default treatment `shade` (EA2a-P), or the dev
   // comparison ?actorlight=<preset> picks
   const AL = actorLightOf(P0), CL = new CardLightUniforms();
+  /** task TW2-P: the picture rule's uniforms and the world's depth the cards read: a depth-only pre-pass of the world's
+   *  solid meshes, drawn before the scene pass (a copy of the scene pass's own depth breaks that pass: with MSAA it stores
+   *  and reloads every sample, +6.4 ms p95 at the owner's display; docs/tasks/TW2-P.md "Record") */
+  const worldDepthRT = new RenderTarget(1, 1, { depthBuffer: true, type: UnsignedByteType });
+  worldDepthRT.depthTexture = new DepthTexture(1, 1);
+  const CR = new CardRuleUniforms(worldDepthRT.depthTexture);
+  const depthOnly = new MeshBasicNodeMaterial(); depthOnly.colorWrite = false;
+  const dbSize = new Vector2();
+  /** the meshes the pre-pass leaves out: the cards (they are what the rule draws) */
+  const notWorld = new Set<Mesh>();
   CL.uShade.value = AL.shade; CL.uCast.value = AL.castStrength; CL.uMargin.value = ACTOR_LIGHT.selfMargin;
   // props dissolve between the lens and the Pokémon (I2b; the render-side endgrain is a cut trunk top)
   const LD = new LensDissolve(), LENS_PASSES = new Set<string>([...LENS_ROLES, 'endgrain']);
@@ -239,6 +249,30 @@ export const createThreeView: CreateThreeView = async (host) => {
   };
   const dropTwin = (m: Mesh) => { const i = twins.findIndex((t) => t.twin === m || t.mesh === m); if (i >= 0) { scene.remove(twins[i].twin); twins.splice(i, 1); } };
   /** show the twins whose mesh reaches the fade's zones this frame */
+  /** Task TW2-P: the world's depth for the picture rule (CardRuleUniforms): the scene's solid meshes, depth only, at the
+   *  drawing buffer's size, before the scene pass. Left out: the cards, anything transparent or writing no depth (water,
+   *  effects, the fading twins) and a prop whose fading twin shows (a prop fading near the lens never hides a picture by
+   *  the rule; its solid part still hides it by depth in the scene pass) */
+  const worldDepth = () => {
+    R.getDrawingBufferSize(dbSize);
+    if (worldDepthRT.width !== dbSize.x || worldDepthRT.height !== dbSize.y) worldDepthRT.setSize(dbSize.x, dbSize.y);
+    const fading = new Set<Mesh>();
+    for (const t of twins) if (t.twin.visible) fading.add(t.mesh);
+    const hidden: Mesh[] = [];
+    scene.traverseVisible((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      if (outOfWorldDepth(m, notWorld, fading)) hidden.push(m);
+    });
+    for (const m of hidden) m.visible = false;
+    const was = scene.overrideMaterial, bg = scene.background;
+    scene.overrideMaterial = depthOnly; scene.background = null;
+    const rt = R.getRenderTarget();
+    try { R.setRenderTarget(worldDepthRT); R.render(scene, camera); } finally {
+      R.setRenderTarget(rt); scene.overrideMaterial = was; scene.background = bg;
+      for (const m of hidden) m.visible = true;
+    }
+  };
   const showTwins = () => {
     const L = LD.lens, Sb = LD.subject, near = LD.uNear.value as number, edge = (LD.uEdge.value as number) + 1.1;
     const abx = Sb.x - L.x, aby = Sb.y - L.y, abz = Sb.z - L.z, ab2 = abx * abx + aby * aby + abz * abz || 1;
@@ -483,7 +517,7 @@ export const createThreeView: CreateThreeView = async (host) => {
 
   // ---- creatures (S2's port) ----------------------------------------------------------------------------------
   /** a lit card reads the sun's shadow, and casts its silhouette when the treatment says so (EA2a) */
-  const litFlags = (b: CardBatch) => { b.mesh.receiveShadow = !SD.noRecv.has('cards'); b.mesh.castShadow = AL.cast && !SD.noCast.has('cards'); if (b.fadeMesh) b.fadeMesh.receiveShadow = b.mesh.receiveShadow; };
+  const litFlags = (b: CardBatch) => { notWorld.add(b.mesh); b.mesh.receiveShadow = !SD.noRecv.has('cards'); b.mesh.castShadow = AL.cast && !SD.noCast.has('cards'); if (b.fadeMesh) b.fadeMesh.receiveShadow = b.mesh.receiveShadow; };
   const arts = new Map<string, CreatureArt>();
   const sheets = new Map<string, Sheet>();
   const sheetOf = (id: string): Sheet | undefined => {
@@ -493,7 +527,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     if (!art || !info) return undefined;
     const tex = new CanvasTexture(art.atlas);
     tex.magFilter = tex.minFilter = NearestFilter; tex.generateMipmaps = false; tex.flipY = false; tex.colorSpace = SRGBColorSpace;
-    const mat = litCreatureMaterial(CU, CL, tex), fadeMat = litCreatureMaterial(CU, CL, tex, 'fade');
+    const mat = litCreatureMaterial(CU, CL, tex, 'solid', CR), fadeMat = litCreatureMaterial(CU, CL, tex, 'fade', CR);
     // the player's species may also walk as enemies: one batch per atlas, room for the crowd; its fading cards drawn by
     // the batch's twin (task TW2)
     const batch = new CardBatch(256, mat, fadeMat);
@@ -507,7 +541,7 @@ export const createThreeView: CreateThreeView = async (host) => {
   const xrayOf = (s: Sheet, id: string) => {
     if (xray?.id === id) return xray.batch;
     if (xray) { signals.remove(xray.batch.mesh); xray.batch.geo.dispose(); }
-    const m = creatureMaterial(CU, s.tex, true, true);
+    const m = creatureMaterial(CU, s.tex, true, true, CR);
     const b = new CardBatch(1, m);
     b.mesh.renderOrder = -1;
     signals.add(b.mesh);
@@ -611,14 +645,14 @@ export const createThreeView: CreateThreeView = async (host) => {
       let s = sheetOf(id);
       if (!s) continue;
       if (l.count > s.batch.cap) s = growSheet(id, s, l.count);
-      s.batch.fill(l.data, l.count, l.pull);
+      s.batch.fill(l.data, l.count, l.pull, l.body);
       s.batch.light(actorLamps ? lampAt : null);
       drawn += s.batch.n;
     }
     for (const s of sheets.values()) s.batch.commit();
     const xs = f.xray ? sheetOf(f.xray.id) : undefined;
     if (xray && (!f.xray || !xs)) { xray.batch.n = 0; xray.batch.commit(); }
-    if (f.xray && xs) { const xb = xrayOf(xs, f.xray.id); xb.n = 0; xb.push(f.xray.data, f.xray.pull ?? 0); xb.commit(); }
+    if (f.xray && xs) { const xb = xrayOf(xs, f.xray.id); xb.n = 0; xb.push(f.xray.data, f.xray.pull ?? 0, f.xray.body?.[0] ?? 0, f.xray.body?.[1] ?? 0); xb.commit(); }
   };
   const growSheet = (id: string, s: Sheet, n: number): Sheet => {
     let cap = s.batch.cap;
@@ -812,7 +846,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     });
     const t1 = performance.now();
     let t2 = t1;
-    const draw = () => { (R as N)._nodes.nodeFrame.update(); pipeline!.pipe.render(); };
+    const draw = () => { (R as N)._nodes.nodeFrame.update(); worldDepth(); pipeline!.pipe.render(); };
     try {
       for (const p of pipeline!.scenePasses) await p.compileAsync(R);
       // one frame drawn with everything in: it compiles what the scene passes do not hold, the shadow map's materials
@@ -878,6 +912,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       sun.target.position.set(px, py, pz); sun.position.set(px + sunDir[0] * 60, py + sunDir[1] * 60, pz + sunDir[2] * 60);
       CU.right.set(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)); CU.fwd.set(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
       CU.cam.set(cam.eye[0], cam.eye[1], cam.eye[2]); CU.uLean.value = cam.leanFrom;
+      { const K = PIC.cardRule; CR.uOn.value = K.on ? 1 : 0; CR.uFeet.value = K.feet ? 1 : 0; CR.uTol.value = K.tolerance; CR.uBias.value = K.bias; CR.uEdgePx.value = K.edgePixels; }
       LD.set(cam.eye, cam.feet, cam.subject, _dt, PIC.seeThrough);
       showTwins();
       WU.time.value = ctx.time;
@@ -909,6 +944,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       (R as N)._nodes.nodeFrame.update();
       R.info.autoReset = false; R.info.reset();
       sh.n = sh.calls = sh.tris = 0; if (sh.at.length > 64) sh.at.length = 0;
+      worldDepth();
       pipeline!.pipe.render();
       R.info.autoReset = true;
       if (perf) { st.shN.push(sh.n); st.shCalls = sh.calls; st.shTris = sh.tris; }

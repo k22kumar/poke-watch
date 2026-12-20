@@ -210,6 +210,8 @@ grading and the lamp channel's strength — is read from one time-of-day value t
 
 One `RenderPipeline` (S2 decision 2; `passes.ts`):
 
+0. the world's depth pre-pass (task TW2-P, "The picture rule (task TW2-P)"): the world's solid meshes, depth only, read
+   by the cards;
 1. the scene pass (world, actors, sky); an MRT normal target only when a built pass needs it (its alpha is the
    material's ink share, written by world materials through their own `mrtNode`); with MSAA (TW2) it is drawn with 4
    samples a pixel, the normal target and depth included;
@@ -307,6 +309,11 @@ scene (1080p, pixel ratio 1, 54 Pokémon, WebGL 2 p95, three runs): Off 1.9 to 2
 both. At the owner's display (3456 × 2234 at pixel ratio 2), full resolution on WebGPU is 5.7 / 10.7 ms p50 / p95 with
 MSAA 6.1 / 10.7, about 2.7 times the pixel-ratio-1 frame the scene drew before TW2; WebGL 2 is 3.5 / 5.4 (FXAA 3.9 /
 5.8). The see-through's twins and the smooth effect sprites cost nothing measurable (+7 to +10 draw calls).
+
+**The picture rule's rows (TW2-P, 2026-12-20; docs/tasks/TW2-P.md "Record").** The release gate's scene, p95 against
+`main` (Automatic anti-aliasing): WebGL 2 2.20 → 2.38 ms, WebGPU 2.31 → 2.60. At the owner's display (3456 × 2234):
+WebGL 2 5.03 → 5.74, WebGPU 6.90 → 7.19. The page's CPU render time p95 at 1080p: WebGL 2 +0.2 ms, WebGPU +1.0 ms
+(the pre-pass's draw calls).
 
 ## The 3D rig (I2b)
 
@@ -1089,6 +1096,63 @@ pixel lies below that top's front edge on the screen; (2) on open ground every f
 the lowest row ends at the edge's line; (4) the art's size and proportions are unchanged. Marks 1 and 3 are probed on
 the card shader's CPU twin in `tests/feetsurface.test.ts`; mark 2 by `tools/framecheck.mjs` against a `main` build;
 the frames: `node tools/tw1frames.mjs <build>/index.html <out> --set feet` (docs/tasks/TW1-R.md "Record").
+
+### The picture rule (task TW2-P)
+
+The owner (2026-12-19, walking TW1 and TW1-R) reported "widespread clipping issues": a wall beside a Pokémon cut off the
+parts of its picture that reach past its body. Every roster Pokémon's picture is wider than its body (median 2.04×, up
+to 3.80×; ROADMAP F317). Asked to choose between bodies as wide as their pictures and a drawing rule, the owner chose the
+drawing rule (2026-12-20, D57 item 4: "I choose option b"). The research behind it: docs/research/sprite-body-mismatch.md
+(its W1). Drawing only: bodies, movement, navigation, the maps, hit areas and the replays are unchanged.
+
+**The rule (render/three/billboard.ts `pictureRule`).** A texel of a card is hidden by the world exactly when the world
+hides the body point behind it:
+- inside the body's rectangle (within its footprint radius of the axis, from the feet to its class height): the front
+  of the body's cylinder on the texel's own line of sight (the card pulled by √(r² − s²), s the texel's offset);
+- outside it: the body's edge or top at the texel's height and offset (both clamped to the body's), read
+  `edgePixels` inside the edge so a wall the body stands beside is not read at the edge's own pixel.
+
+A texel is hidden only where the world stands more than `tolerance` nearer than that point. A shown texel is drawn at
+TW1's depth ("Cards at the body's front (task TW1)"), or `bias` in front of the world at its pixel where that is nearer:
+a wall beside a body never cuts a wing, and a wall that hides the body's edge hides the wing beyond it. On open ground
+nothing changes: TW1's depth is already in front of the ground, so every card draws as before (the `framecheck`
+scenes, the rule on against off: 10 of 10 frames identical on both backends). The rule runs in the lit card's own depth
+step (`LitCardMaterial.setupDepth`), which three's shadow pass never runs (TW1's reason for no fragment depth: the
+shadow pass copies a material's `depthNode`). Every card with a body takes it: the player's, every enemy, target and
+Raid party member; a fainting card (no body) keeps TW1's depth. The own silhouette's card takes the same depth without
+discarding, so the composite shows the fill exactly where the rule hides the card.
+
+**The rows below the feet** (the nearer feet of a three-quarter view, "Pokémon in the air (task JL)"): with
+`PICTURE.cardRule.feet` off (the default) they keep TW1's depth, so the ground in front of a far Pokémon still cuts them
+as it did before this task (Quilava's lowest rows at 10 m); they are also hidden wherever the rule hides the feet
+(behind cover). With it on they take the rule: they show wherever the body's feet show. The owner's call (ROADMAP
+F323).
+
+**The world's depth.** A depth-only pre-pass of the world's solid meshes into the drawing buffer's size, before the
+scene pass (render/three/view.ts `worldDepth`): the cards, anything transparent or writing no depth (water, effects, the
+fading twins) and a prop whose fading twin shows are left out, so a prop fading near the lens never hides a picture by
+the rule (its solid part still hides it by depth in the scene pass). A copy of the scene pass's own depth, taken as the
+first card draws (three's viewport depth), was tried first: it breaks the scene pass, and with MSAA it stores and
+reloads every sample (WebGPU p95 +1.6 ms at 1080p, +6.4 ms at the owner's display).
+
+**The data:** `PICTURE.cardRule` (src/rules/picture.ts; the testing panel's "Picture rule" rows: on/off for comparison,
+the feet, the edge inset, the tolerance). The per-card body (radius, class height) travels in the lists' `body` and the
+card's seventh instance attribute `iP`; the quad's position and normal share one buffer, so the card stays within
+WebGPU's eight vertex buffers.
+
+**Measured** (the card shader's CPU twin with the physics world's segment query, `npx tsx scripts/cardclip.ts --roster`:
+58 heroes, the shape test ground's slope wall, the range's wall corner nearest the spawn, open ground, cover 0.15, 0.3
+and 0.6 m thick, ceilings at 1.45, 2.05 and 3.70 m; the own camera and a second viewer 8, 10 and 15 m away, a full turn
+in 15° steps, all eight facing rows). Slice (hidden while the body point behind is visible) above the feet: p99 0.0 %
+at every site and distance (max 1.3 %), against TW1's p99 up to 14.4 % (21.1 % looking along a wall). Leak (shown while
+the body point is hidden) behind cover: 0 at every thickness, against TW1's p99 up to 24.9 %. The pass marks are
+`tests/picturerule.test.ts`; the frames: `node tools/tw1frames.mjs <build>/index.html <out> --set tw2p`
+(docs/tasks/TW2-P.md "Record").
+
+**Known limits.** A thin pole in front of a wing but not of the body does not hide the wing (the research's known gap).
+Looking along a wall the body stands beside, the picture past the body draws over the wall's face (the rule's look; the
+owner's check). The rule reads what the world's colliders and meshes hide; a mesh with no depth (water) never hides a
+picture by it.
 
 ## Pokémon in the world's light (EA2a)
 

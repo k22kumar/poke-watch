@@ -109,3 +109,127 @@ Take the next free F- and D-numbers across `main` and the branches in flight whe
 "F-numbers and D-numbers"). On 2026-12-20 the highest on `main` is F320, D57.
 
 Set the row to its end state on the branch.
+
+## Record (task TW2-P, 2026-12-20, `feat/tw2-p-picture-rule`)
+
+The full description of what was built is docs/RENDER3D.md "The picture rule (task TW2-P)". This record holds the
+stages, the measurements, the frames and the choices. Machine: Apple M3 Max, Chrome for Testing in the new headless
+mode on the real GPU.
+
+### Stage 0: the measure
+
+`scripts/cardclip.ts` (its core `scripts/lib/cardclip.ts`): the research's Step 5 harness on the card shader's CPU twin
+(`cardPoint` and the pull), the real sprite alpha (idle frame of each of the eight rows, about 160 opaque texels a card)
+and the physics world's segment query. The reference is the research's (Step 1.1 item 3), its height clamped to the
+body's (5 cm over the feet to the class height). Sites: the slope's south wall on the shape test ground (TW1's
+`corner-wall`), the range's wall corner nearest the spawn, open ground, cover 0.15, 0.3 and 0.6 m thick (test maps,
+the body hugging the far face), ceilings at 1.45, 2.05 and 3.70 m (the body under the lowest it fits). Cameras: the own
+camera (the follow distance, the arm pulled in by the rig's probe) and a second viewer 8, 10 and 15 m away, a full turn
+in 15° steps. 58 heroes (`--roster`), 2 min 48 s.
+
+**The stop line** (slice at grazing angles at 10 m under 5 % of opaque texels): TW1's slice above the feet looking along
+a wall at 10 m (the roster) is p95 12.4 % and p99 18.6 % at the slope wall, p95 13.1 % and p99 20.6 % at the range's
+corner. The model's case A holds in the game: no stop; Stage 1a and 1b.
+
+**A finding the model did not have.** On open ground TW1's depth lets the ground in front of a far Pokémon cut the rows
+its picture draws below its feet (TW1 slice on the roster: p50 2.4 %, p95 14 to 15 %, p99 26 to 27 % at 8 to 15 m;
+Quilava 18 to 24 %, Dugtrio 27 to 33 % at 10 m),
+confirmed in a frame (Quilava at 10 m on the range: its lowest rows cut flat; at 4 m they show). That is today's
+picture, so the shipped default keeps it and a switch shows them (ROADMAP F323, a decision for the owner).
+
+**Stage 1a alone** (the cylinder's front inside the body, TW1's pull outside) does not remove the leak behind thin cover
+(0.15 m at 10 m, the roster: TW1 leak p95 16.2 %, Stage 1a 14.4 %): the leak comes from the texels past the body, which
+only Stage 1b's edge rule hides. Stage 1b was built.
+
+### Stage 1b: the spike and the build
+
+1. **Three's viewport depth copy** (`viewportDepthTexture`, taken as the first card draws, the cards drawn after the
+   world). It worked on both backends and with MSAA (three sizes the copy to the pass's samples), and the frames showed
+   the rule. Its cost: the copy breaks the scene pass, and with MSAA the pass stores and reloads every sample. The
+   release gate's scene: WebGL 2 p95 2.24 → 2.42 ms; WebGPU p95 2.30 → 3.86 ms (MSAA), 3.06 → 3.64 (FXAA). The owner's
+   display: WebGPU p95 6.21 → 12.59 ms. Within `gpu-release` (WebGL 2 is the judged backend), but too costly for the
+   backend the owner plays on.
+2. **A depth-only pre-pass of the world** (built): the world's solid meshes into a single-sample depth target the size of
+   the drawing buffer, before the scene pass; no pass is broken.
+
+| Scene | Backend | `main` p50 / p95 | TW2-P p50 / p95 |
+|---|---|---|---|
+| Release gate (1920 × 1080, 54 Pokémon) | WebGL 2 | 1.54 / 2.20 | 1.92 / 2.38 |
+| Release gate | WebGPU | 1.53 / 2.31 | 1.36 / 2.60 |
+| Owner's display (3456 × 2234) | WebGL 2 | 3.52 / 5.03 | 4.30 / 5.74 |
+| Owner's display | WebGPU | 3.65 / 6.90 | 3.94 / 7.19 |
+
+The page's CPU render time p95: WebGL 2 2.0 → 2.2 ms, WebGPU 1.6 → 2.6 ms at 1080p (one run each; the pre-pass's draw
+calls).
+
+WebGPU allows eight vertex buffers; the body attribute made nine, so the quad's position and normal share one buffer.
+
+### The pass marks (agreed 2026-12-20)
+
+| Mark | Result |
+|---|---|
+| Slice p99 ≤ 2 % at every site and distance | Above the feet: 0.0 % everywhere (max 1.3 %). Every texel with the feet switch on: 0.0 %. Every texel with it off (the default): up to 27.5 % (ceiling 1.45 at 15 m), the ground cutting the rows below the feet as on `main` (F323) |
+| Leak = 0 behind cover ≥ 0.15 m | 0 at 0.15, 0.3 and 0.6 m, every distance (TW1: p99 up to 24.9 %, max 38.8 %) |
+| TW1-R's four feet marks unchanged | `tests/feetsurface.test.ts` passes, unchanged |
+| Open-ground frames pixel-identical to `main` | The rule on against the rule off in one build: 10 of 10 `framecheck` frames identical on both backends. Against a `main` build every frame differs in its effect particles only (F324) |
+| `gpu-release` held | WebGL 2 p95 2.38 ms ≤ 4.0 against `main`'s 2.20 (table above); the gate's own runs on this branch: 2.39 to 2.63 ms (WebGPU 2.56 to 2.72, reported) |
+| `checksum.ts all` as recorded | the gate run (render-only) |
+
+`tests/picturerule.test.ts` pins the marks on five Pokémon (Pichu, Tauros, Feraligatr, Avalugg, Quilava) at the wall,
+on open ground and behind the three covers.
+
+The edge inset: reading the edge 1.5 pixels inside left a slice p99 of 5.4 % at the slope wall at 15 m (the edge just
+visible past the wall's end); 0.5 pixels leaves 0.0 % with no edge artifact in the frames ("Decided without asking" 2).
+
+### Frames
+
+`node tools/tw1frames.mjs <build>/index.html <out> --set tw2p` on a `main` build and this one (WebGPU, MSAA): Pichu,
+Croconaw, Tauros, Feraligatr, Avalugg, Quilava and Togetic held as training targets, the player's own card hidden, its
+camera 4 and 10 m away.
+- `wall-*` (beside the slope wall, 60, 75 and 90° from its normal): `main` cuts the side of the picture where the wall
+  meets it (Avalugg's and Feraligatr's tails, Quilava's back half, at 4 and 10 m); the rule draws them whole, over the
+  wall's face.
+- `cover-*` (behind the 0.4 m wall at 30 and 45°): `main` shows slivers of Avalugg, Feraligatr and Tauros through the
+  wall at 45°; the rule shows nothing.
+- `roof-*` (Croconaw in the tunnel, the camera outside its mouth): the tunnel's side wall cut Croconaw's arm at 4 m on
+  `main`; the rule draws it.
+- `sweep-*` (a full turn at 10 m for Feraligatr, Avalugg, Quilava and Togetic): no texel drawn over a solid that stands
+  in front of the body; `main`'s side cuts and wall slivers gone.
+- The own silhouette (a scratch capture: Feraligatr behind the yard box, and beside the slope wall): the fill shows
+  where the box hides the body; beside the wall no fill, and the picture's spines draw over the wall.
+- Switching the anti-aliasing live (Automatic, FXAA, Off, MSAA, SMAA) on both backends: no console error.
+
+### Decided without asking (D10)
+
+1. **The world's depth from a depth-only pre-pass**, not a copy of the scene pass's depth. Alternatives: the copy
+   (+6.4 ms p95 at the owner's display on WebGPU); the cards in a second pass composed by depth (the cards would lose
+   the ink pass's outline and the effects' order). Criterion: the cost table above; the frames. Undo: the copy (one
+   node in `CardRuleUniforms`).
+2. **The edge read 0.5 pixels inside the body's edge** (`PICTURE.cardRule.edgePixels`). Alternatives: 0 (exact on the
+   CPU, but the GPU then reads the pixel of a wall 2 cm off the body), 1.5 (slice p99 5.4 % at 15 m). Criterion: the
+   slice mark on the roster; the wall frames. Undo: the testing value.
+3. **Tolerance 5 cm, bias 2 cm** (`PICTURE.cardRule`). A solid less than 5 cm nearer than the body point does not hide
+   it (depth precision, and a body 1 cm off a wall by the controller's skin). Criterion: the marks; the frames. Live on
+   the testing panel.
+4. **The rows below the feet keep TW1's ground cut by default** (F323), and are also hidden where the rule hides the
+   feet (behind cover: without it they leaked, max 3.8 %). Alternative: the feet on (it changes every far Pokémon on open
+   ground, which the agreed mark "open-ground frames identical" forbids without the owner's word). Undo: the switch.
+5. **A prop fading near the lens is left out of the world's depth**, so it never hides a picture by the rule. Criterion:
+   the see-through (TW2) keeps showing the own Pokémon through a fading prop; `tests/picturerule.test.ts` pins the
+   pre-pass's choice of meshes (`outOfWorldDepth`: the cards, a prop whose fading twin shows, transparent or depth-less
+   materials left out; a solid wall and a prop with its twin hidden kept). Alternative: draw the props' solid part in
+   the pre-pass with its lens discard.
+6. **The frame tool holds Pokémon as training targets** (pinned) and sets their facing after the last step (an enemy
+   within 20 m turns to the player each step); under the tunnel's roof an ordinary enemy (a target stands on the top
+   surface).
+
+### Deviations from the brief
+
+- Stage 1a's "no new render pass" holds for the cylinder's depth; Stage 1b adds a depth-only pre-pass (the brief's
+  spike allowed a pass: "or the cards in a second pass").
+- The open-ground pixel mark is checked as the rule on against the rule off in one build: a `main` build cannot be
+  pixel-compared after any change to a shader's node graph (F324).
+
+### Found
+
+- F323, F324, F325 (ROADMAP "Found in TW2-P").

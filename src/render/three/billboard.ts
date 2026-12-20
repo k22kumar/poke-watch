@@ -6,8 +6,8 @@
 // `litCreatureMaterial`s, lit by the world and casting their own silhouette; the page's blob decals
 // (render/three/effects.ts) stay only beyond the shadow map's reach (docs/RENDER3D.md "Pokémon in the world's light").
 // `creatureMaterial` draws the x-ray card.
-import { DoubleSide, DynamicDrawUsage, GreaterDepth, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, LightingModel, Mesh, MeshBasicNodeMaterial, Vector3, Vector4, type Texture } from 'three/webgpu';
-import { Discard, Fn, If, abs, atan, attribute, clamp, cos, dFdx, dFdy, diffuseColor, dot, float, floor, length, max, min, mix, mod, positionGeometry, screenCoordinate, select, sign, sin, texture, textureSize, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { DepthTexture, DoubleSide, DynamicDrawUsage, GreaterDepth, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, InterleavedBuffer, InterleavedBufferAttribute, LightingModel, Mesh, MeshBasicNodeMaterial, Vector3, Vector4, type Texture } from 'three/webgpu';
+import { Discard, Fn, If, abs, atan, attribute, cameraFar, cameraNear, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dFdx, dFdy, depth, diffuseColor, dot, float, floor, ivec2, length, max, min, mix, mod, perspectiveDepthToViewZ, positionGeometry, positionView, screenCoordinate, screenSize, select, sign, sin, sqrt, texture, textureSize, uniform, varying, vec2, vec3, vec4, viewZToPerspectiveDepth } from 'three/tsl';
 import { TEXELS_PER_METRE } from '../../assets/art';
 
 type N = any; // TSL node chains are loosely typed in @types/three 0.187 (S2 F42)
@@ -15,8 +15,9 @@ const tsize: N = textureSize, v2: N = vec2, fmax: N = max, fsel: N = select;
 
 /** per instance: iA x y z scale | iB w h ax ay | iUV u0 v0 u1 v1 | iC flash dissolve dx bias | iD rgb dy (the page's 20
  *  floats) | iL the local-light tint (linear rgb, I2b: render/world3d/bake.ts ActorLamps), the pull (m, task TW1: how
- *  far nearer the camera the card's depth is drawn; FRAMING.cardDepth) */
-export const BILLBOARD_ATTRS = ['iA', 'iB', 'iUV', 'iC', 'iD', 'iL'] as const;
+ *  far nearer the camera the card's depth is drawn; FRAMING.cardDepth) | iP the body (task TW2-P: its footprint radius
+ *  and class height, m; 0 radius: no picture rule, the card drawn as TW1 drew it) */
+export const BILLBOARD_ATTRS = ['iA', 'iB', 'iUV', 'iC', 'iD', 'iL', 'iP'] as const;
 
 /** the uniforms every creature material shares, written once a frame */
 export class CreatureUniforms {
@@ -53,6 +54,9 @@ function spriteTex(tex: Texture, uv: N, rect: N): N {
   return out;
 }
 
+/** a corner's distance right of the anchor along the card (m), as the card's vertex stage places it */
+const lxOf = (corner: N, iA: N, iB: N, iC: N): N => corner.x.add(0.5).mul(iB.x).sub(iB.z).div(TEXELS_PER_METRE).mul(iA.w).add(iC.z);
+
 /** the vertex stage and varyings every creature material shares */
 function cardNodes(U: CreatureUniforms) {
   const iA: N = attribute('iA', 'vec4'), iB: N = attribute('iB', 'vec4'), iUV: N = attribute('iUV', 'vec4'), iC: N = attribute('iC', 'vec4'), iD: N = attribute('iD', 'vec4');
@@ -77,7 +81,12 @@ function cardNodes(U: CreatureUniforms) {
   // the body no longer crosses the card. The card's shade and the x-ray's rows read the card where it stands (`world0`)
   const share: N = clamp(iL.w.div(fmax(length(iA.xyz.sub(U.uCam)), 1e-3)), 0, 0.9);
   const pulled: N = worldPos.add(U.uCam.sub(worldPos).mul(share));
-  return { vLamp: varying(iL.xyz) as N, worldPos: pulled, world0: varying(worldPos) as N, vUV: varying(vec2(mix(iUV.x, iUV.z, corner.x.add(0.5)), mix(iUV.w, iUV.y, corner.y))) as N, vRect: varying(iUV).setInterpolation('flat') as N, vC: varying(iC) as N, vTint: varying(iD.xyz) as N,
+  const iP: N = attribute('iP', 'vec4');
+  return { vLamp: varying(iL.xyz) as N, worldPos: pulled, world0: varying(worldPos) as N,
+    // task TW2-P (the picture rule): the texel's place on the card (m right of the anchor's axis, m over the feet), the
+    // anchor (the body's feet) and the body (radius, height)
+    vLx: varying(lxOf(corner, iA, iB, iC)) as N, vHy: varying(worldPos.y.sub(iA.y)) as N,
+    vAnchor: varying(iA.xyz).setInterpolation('flat') as N, vBody: varying(iP.xy).setInterpolation('flat') as N, vUV: varying(vec2(mix(iUV.x, iUV.z, corner.x.add(0.5)), mix(iUV.w, iUV.y, corner.y))) as N, vRect: varying(iUV).setInterpolation('flat') as N, vC: varying(iC) as N, vTint: varying(iD.xyz) as N,
     vBelow: varying(iA.y.sub(worldPos.y)) as N };
 }
 
@@ -120,9 +129,105 @@ class CardLighting extends LightingModel {
   }
 }
 
+/** Task TW2-P (D57 item 4, the owner's pick, 2026-12-20: "I choose option b"): the picture rule's uniforms, written by
+ *  the scene once a frame from the testing values (rules/picture.ts PICTURE.cardRule), and the world's depth: the
+ *  scene's depth-only pre-pass of the world's solid meshes (render/three/view.ts `worldDepth`), drawn before the scene
+ *  pass, so it holds no Pokémon and no prop fading near the lens */
+export class CardRuleUniforms {
+  /** 1: the rule draws; 0: every card as TW1 drew it */
+  readonly uOn: N = uniform(1);
+  /** 1: the rows drawn below the feet take the rule too (they show wherever the body's feet show); 0: they keep TW1's
+   *  depth (the ground in front of a body hides them as before) */
+  readonly uFeet: N = uniform(0);
+  /** a texel is hidden only where the world stands more than this nearer than its reference (m) */
+  readonly uTol: N = uniform(0.05);
+  /** a texel the rule shows is drawn this far in front of the world at its pixel (m) */
+  readonly uBias: N = uniform(0.02);
+  /** the edge's reference is read this many pixels inside the body's edge, so a wall the body stands beside is not
+   *  read at the edge's own pixel */
+  readonly uEdgePx: N = uniform(0.5);
+  /** the reference's lowest point over the feet (m) and the pull's cap (FRAMING.cardDepth.most) */
+  readonly uEps: N = uniform(0.05);
+  readonly uMost: N = uniform(0.5);
+  /** the world's depth (the pre-pass's depth texture, the size of the drawing buffer) */
+  readonly uWorld: N;
+  constructor(readonly worldDepth: DepthTexture) { this.uWorld = texture(worldDepth); }
+}
+
+/** Task TW2-P: whether the world's depth pre-pass (render/three/view.ts `worldDepth`) leaves a mesh out: a card (`cards`:
+ *  the rule draws them), a mesh whose fading twin shows (`fading`: a prop fading near the lens never hides a picture by
+ *  the rule; its solid part still hides it by depth in the scene pass), and anything transparent or writing no depth
+ *  (water, effects, the fading twins themselves) */
+export function outOfWorldDepth(m: Mesh, cards: ReadonlySet<Mesh>, fading: ReadonlySet<Mesh>): boolean {
+  const mat = m.material as { transparent?: boolean; depthWrite?: boolean };
+  return cards.has(m) || fading.has(m) || !!mat.transparent || mat.depthWrite === false;
+}
+
+/** The picture rule (task TW2-P; docs/RENDER3D.md "The picture rule (task TW2-P)"; the research's W1,
+ *  docs/research/sprite-body-mismatch.md): a card texel is hidden by the world exactly when the line from the lens to
+ *  the body point at the texel's height (clamped to the body's), at its sideways offset clamped to the body's width, is
+ *  blocked. Inside the body's rectangle that point is the front of the body's cylinder on the texel's own line of sight;
+ *  outside it, the body's edge or top at the texel's height or offset. Returns the depth to write: TW1's, or just in
+ *  front of the world where the rule shows a texel the world would hide (a wall beside the body); a hidden texel is
+ *  discarded when `discard`, else drawn at TW1's depth (the own silhouette's card: the composite shows it where the world
+ *  is nearer). The rows below the feet, with PICTURE.cardRule.feet off, are hidden where the rule hides them and keep
+ *  TW1's depth (the ground in front of a far body hides them as before). A card with no body (radius 0), or the rule
+ *  off, keeps TW1's depth */
+function pictureRule(U: CreatureUniforms, R: CardRuleUniforms, n: { world0: N; vLx: N; vHy: N; vAnchor: N; vBody: N }, discard: boolean): N {
+  return Fn(() => {
+    const near: N = cameraNear, far: N = cameraFar;
+    const own: N = viewZToPerspectiveDepth(positionView.z, near, far);
+    const out: N = own.toVar();
+    const r: N = n.vBody.x, H: N = n.vBody.y, lx: N = n.vLx, hy: N = n.vHy, A: N = n.vAnchor;
+    const below: N = hy.lessThan(R.uEps);
+    // the rows below the feet, with the feet switch off: hidden where the rule hides them (behind cover) and, as before,
+    // where TW1's depth puts them behind the ground in front of a far body
+    const keepTw1: N = below.and(R.uFeet.lessThan(0.5));
+    If(R.uOn.greaterThan(0.5).and(r.greaterThan(0)), () => {
+      const size: N = screenSize;
+      const worldZ = (px: N): N => perspectiveDepthToViewZ((R.uWorld as N).load(ivec2(clamp(px, vec2(0), size.sub(1)))).r, near, far);
+      const viewZ = (p: N): N => cameraViewMatrix.mul(vec4(p, 1)).z;
+      const here: N = worldZ(floor(screenCoordinate.xy));
+      const hidden: N = float(0).toVar();
+      const inside: N = abs(lx).lessThanEqual(r).and(below.not()).and(hy.lessThanEqual(H));
+      If(inside, () => {
+        // the front of the body's cylinder on this texel's line of sight: the card pulled by sqrt(r² − s²)
+        const dist: N = max(length(A.sub(U.uCam)), 1e-3);
+        const share: N = clamp(min(sqrt(max(r.mul(r).sub(lx.mul(lx)), 0)), R.uMost.mul(dist)).div(dist), 0, 0.9);
+        const C: N = n.world0.add(U.uCam.sub(n.world0).mul(share));
+        hidden.assign(select(here.greaterThan(viewZ(C).add(R.uTol)), float(1), float(0)));
+      }).Else(() => {
+        // the body's edge (or top, or feet) at this texel's height and offset, read a little inside the edge
+        const zA: N = viewZ(A).negate();
+        const pxM: N = zA.mul(2).div(max((cameraProjectionMatrix as N).element(1).element(1), 1e-3)).div(size.y);
+        const lim: N = max(r.sub(pxM.mul(R.uEdgePx)), 0);
+        const cl: N = clamp(lx, lim.negate(), lim);
+        const hc: N = clamp(hy, R.uEps, H);
+        const P: N = A.add(U.uRight.mul(cl)).add(vec3(0, hc, 0));
+        const clip: N = cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(P, 1));
+        const ndc: N = clip.xy.div(clip.w);
+        const px: N = floor(vec2(ndc.x.mul(0.5).add(0.5), float(0.5).sub(ndc.y.mul(0.5))).mul(size));
+        const onScreen: N = px.x.greaterThanEqual(0).and(px.y.greaterThanEqual(0)).and(px.x.lessThan(size.x)).and(px.y.lessThan(size.y)).and(clip.w.greaterThan(0));
+        hidden.assign(select(onScreen.and(worldZ(px).greaterThan(viewZ(P).add(R.uTol))), float(1), float(0)));
+      });
+      if (discard) Discard(hidden.greaterThan(0.5));
+      // shown: never behind the world at this pixel (the rows below the feet with the switch off keep TW1's depth)
+      If(hidden.lessThan(0.5).and(keepTw1.not()), () => { out.assign(min(own, viewZToPerspectiveDepth(here.add(R.uBias), near, far))); });
+    });
+    return out;
+  })();
+}
+
 class LitCardMaterial extends MeshBasicNodeMaterial {
+  /** task TW2-P: the picture rule's depth (pictureRule), written in this material's own depth step: three's shadow pass
+   *  copies a material's `depthNode` (task TW1's reason for no fragment depth), never this step */
+  rule: N = null;
   constructor(private readonly make: () => LightingModel) { super(); }
   setupLightingModel() { return this.make(); }
+  setupDepth(builder: N) {
+    if (!this.rule) { super.setupDepth(builder); return; }
+    (depth as N).assign(this.rule).toStack();
+  }
 }
 
 /** a world card lit by the world (task EA2a): the same card, sampling and fades as `creatureMaterial`'s, taking shade
@@ -131,11 +236,12 @@ class LitCardMaterial extends MeshBasicNodeMaterial {
 /** `part` (task TW2): a card that fades (its dissolve over 0: spawning, fainting, the eye policy, the own card at the
  *  lens) is drawn by the batch's `fade` twin, blended by its share, with no depth and no cast; every other card by the
  *  `solid` material, as before. In place of the 4 × 4 ordered dissolve (D53 item 2) */
-export function litCreatureMaterial(U: CreatureUniforms, L: CardLightUniforms, tex: Texture, part: 'solid' | 'fade' = 'solid'): MeshBasicNodeMaterial {
-  const { worldPos, world0, vUV, vRect, vC, vTint, vLamp } = cardNodes(U);
+export function litCreatureMaterial(U: CreatureUniforms, L: CardLightUniforms, tex: Texture, part: 'solid' | 'fade' = 'solid', R?: CardRuleUniforms): MeshBasicNodeMaterial {
+  const nodes = cardNodes(U), { worldPos, world0, vUV, vRect, vC, vTint, vLamp } = nodes;
   const iA: N = attribute('iA', 'vec4'), iB: N = attribute('iB', 'vec4'), iC: N = attribute('iC', 'vec4'), iD: N = attribute('iD', 'vec4');
   const m = new LitCardMaterial(() => new CardLighting(L, U.uLight, vLamp.mul(U.uLamp), vC.x));
   m.positionNode = worldPos;
+  if (R) m.rule = pictureRule(U, R, nodes, true);
   const sprite: N = Fn(() => spriteTex(tex, vUV, vRect))();
   m.colorNode = Fn(() => {
     const c: N = sprite;
@@ -168,10 +274,13 @@ export function litCreatureMaterial(U: CreatureUniforms, L: CardLightUniforms, t
 
 /** `silhouette` (I2c): the own Pokémon's card in the signal scene (render/three/passes.ts): depth only, ordinary depth
  *  test, no colour; the composite decides where it shows and how it looks */
-export function creatureMaterial(U: CreatureUniforms, tex: Texture, xray: boolean, silhouette = false): MeshBasicNodeMaterial {
-  const { worldPos, vUV, vRect, vC, vTint, vBelow, vLamp } = cardNodes(U);
+/** `R` (task TW2-P): the own silhouette's card takes the picture rule's depth (never discarding), read from the world's
+ *  depth pre-pass, so the composite shows the silhouette exactly where the rule hides the card */
+export function creatureMaterial(U: CreatureUniforms, tex: Texture, xray: boolean, silhouette = false, R?: CardRuleUniforms): MeshBasicNodeMaterial {
+  const nodes = cardNodes(U), { worldPos, vUV, vRect, vC, vTint, vBelow, vLamp } = nodes;
   const m = new MeshBasicNodeMaterial();
   m.positionNode = worldPos;
+  if (silhouette && R) m.depthNode = pictureRule(U, R, nodes, false);
   m.colorNode = Fn(() => {
     const c: N = spriteTex(tex, vUV, vRect);
     Discard(c.a.lessThan(0.5));
@@ -195,8 +304,11 @@ export function creatureMaterial(U: CreatureUniforms, tex: Texture, xray: boolea
   return m;
 }
 
-const QUAD_POS = new BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]), 3);
-const QUAD_NRM = new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3);
+// the quad's position and normal in one buffer (task TW2-P: the body attribute `iP` made nine vertex buffers, and WebGPU
+// allows eight)
+const QUAD = new InterleavedBuffer(new Float32Array([-0.5, 0, 0, 0, 0, 1, 0.5, 0, 0, 0, 0, 1, 0.5, 1, 0, 0, 0, 1, -0.5, 1, 0, 0, 0, 1]), 6);
+const QUAD_POS = new InterleavedBufferAttribute(QUAD, 3, 0);
+const QUAD_NRM = new InterleavedBufferAttribute(QUAD, 3, 3);
 const QUAD_IDX = new BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1);
 
 /** one atlas's instanced card mesh with room for `cap` instances */
@@ -217,12 +329,14 @@ export class CardBatch {
     this.fadeMesh = fadeMaterial ? new Mesh(this.geo, fadeMaterial) : null;
     if (this.fadeMesh) { this.fadeMesh.frustumCulled = false; this.fadeMesh.visible = false; this.fadeMesh.castShadow = false; }
   }
-  /** append one instance (20 floats in the first five attributes' order; no local light), with its pull (m) */
-  push(v: ArrayLike<number>, pull = 0) {
+  /** append one instance (20 floats in the first five attributes' order; no local light), with its pull (m) and its
+   *  body (radius, height; task TW2-P) */
+  push(v: ArrayLike<number>, pull = 0, r = 0, h = 0) {
     if (this.n >= this.cap) return;
     const k = this.n++ * 4;
     for (let a = 0; a < 5; a++) (this.attrs[a].array as Float32Array).set([v[a * 4], v[a * 4 + 1], v[a * 4 + 2], v[a * 4 + 3]], k);
     (this.attrs[5].array as Float32Array).set([0, 0, 0, pull], k);
+    (this.attrs[6].array as Float32Array).set([r, h, 0, 0], k);
   }
   /** the local-light tint of every instance, from a sampler at its feet (x, z); the pull (w) is kept */
   light(at: ((x: number, z: number, out: Float32Array, o: number) => void) | null) {
@@ -234,8 +348,9 @@ export class CardBatch {
     }
   }
   /** replace this frame's instances with a page list (20 floats each, render/threehost.ts ThreeFrame.sprites), up to the
-   *  capacity, with each one's pull (m; 0 where the list has none) */
-  fill(d: Float32Array, count: number, pull?: Float32Array) {
+   *  capacity, with each one's pull (m; 0 where the list has none) and body (two floats each, radius and height; 0 where
+   *  the list has none: task TW2-P) */
+  fill(d: Float32Array, count: number, pull?: Float32Array, body?: Float32Array) {
     const n = Math.min(count, this.cap);
     for (let a = 0; a < 5; a++) {
       const out = this.attrs[a].array as Float32Array;
@@ -243,6 +358,8 @@ export class CardBatch {
     }
     const L = this.attrs[5].array as Float32Array;
     for (let i = 0; i < n; i++) L[i * 4 + 3] = pull ? pull[i] : 0;
+    const B = this.attrs[6].array as Float32Array;
+    for (let i = 0; i < n; i++) { B[i * 4] = body ? body[i * 2] : 0; B[i * 4 + 1] = body ? body[i * 2 + 1] : 0; }
     this.n = n;
   }
   /** upload what was pushed this frame */
