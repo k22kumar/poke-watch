@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status display: look mockups</title>
+<style>
+  :root { --page:#0f1219; --panel:#171c28; --line:#39415a; --text:#e8ebf2; --muted:#9aa3b5; --pick:#ffd36b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header, section, .controls { max-width:1960px; margin:0 auto; padding:0 16px; }
+  h1 { font-size:22px; margin:16px 0 2px; } h2 { font-size:17px; margin:22px 0 6px; }
+  p, li { color:var(--muted); max-width:110ch; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:10px 18px; margin-top:10px; }
+  .ctl { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .ctl b { display:block; font-size:13px; letter-spacing:.04em; text-transform:uppercase; color:#cfd6e6; margin-bottom:4px; }
+  .ctl .opts { display:flex; flex-wrap:wrap; gap:6px; }
+  button { background:#232a3b; color:var(--text); border:1px solid #475273; border-radius:6px; padding:5px 10px; font:inherit; font-size:14px; cursor:pointer; }
+  button[aria-pressed=true] { background:var(--pick); color:#1b1606; border-color:var(--pick); font-weight:700; }
+  .ctl small { display:block; color:var(--muted); font-size:12.5px; margin-top:4px; }
+  .stage { max-width:1960px; margin:12px auto 0; padding:0 16px; }
+  .stage.one { max-width:none; overflow:auto; }
+  svg#f { width:100%; display:block; border-radius:8px; outline:1px solid var(--line); background:#223; }
+  .stage.one svg#f { width:1920px; }
+  svg.gray { filter:grayscale(1); }
+  #picks { width:100%; min-height:5.5em; background:#0b0e14; color:#dfe6f3; border:1px solid var(--line); border-radius:6px; font:13px/1.45 ui-monospace,Menlo,monospace; padding:8px; }
+  table { border-collapse:collapse; font-size:14px; } td, th { text-align:left; padding:3px 14px 3px 0; vertical-align:top; } th { color:#cfd6e6; }
+  .note { font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Status display: look mockups</h1>
+  <p>Mockups for row ST (docs/STATUS.md §3). The background is a capture of today's game (the 3D range, the console HUD,
+  Charmander). Everything over it is drawn by this page. The layout comes from the design. <strong>The look is yours to
+  pick:</strong> one option in each box. Step through the moments to see each state. The icon art is a placeholder: pick
+  the <em>style</em>, not the drawings. Every size and colour stays data after the build.</p>
+</header>
+
+<div class="controls" id="controls"></div>
+
+<div class="stage" id="stage"><svg id="f" viewBox="0 0 1920 1080" role="img" aria-label="Status display mockup"></svg></div>
+
+<section>
+  <p class="note" id="say"></p>
+  <h2>What to judge</h2>
+  <table>
+    <tr><th>Check</th><th>How</th></tr>
+    <tr><td>You can read the control gauge without looking away from the crosshair</td><td>Turn on <b>Corner of the eye</b>: it blurs the frame by distance from the crosshair (about how sharp vision falls off). What still reads there is what you see while aiming.</td></tr>
+    <tr><td>Building, one away, active, draining and protected look different without colour</td><td>Turn on <b>Grayscale</b> and step through the moments.</td></tr>
+    <tr><td>The target strip does not hide the target or the space around its head</td><td>Moments 2, 3 and 8 at <b>Real size</b>.</td></tr>
+    <tr><td>The lanes sit with the console as one family</td><td>Compare each lane style next to the Reflex and health blocks.</td></tr>
+    <tr><td>Nothing reads as "ready to press"</td><td>The console's light tiles mean "press it now". No status state may look like one.</td></tr>
+  </table>
+  <h2>Your picks</h2>
+  <p>This box fills in as you choose. Copy it into the chat when you are done, or just tell me the letters.</p>
+  <textarea id="picks" readonly></textarea>
+  <p class="note">Captures: the game at commit 356ccb4, 1920 × 1080, headless WebGL. The crosshair is drawn by this page (capture mode
+  never draws it), at the game's size. The console HUD in the background is the real one.</p>
+</section>
+
+<script>
+// ---------------------------------------------------------------- options
+const OPT = {
+  moment: { label:'Moment', small:'What is happening to you and to the target', items:[
+    ['1','1 Calm'],['2','2 Building'],['3','3 One away'],['4','4 Fading'],['5','5 Stunned: onset'],
+    ['6','6 Stunned: draining'],['7','7 Safe window'],['8','8 Target stunned'],['9','9 Crowd']]},
+  gauge: { label:'A. Control gauge (under the crosshair)', small:'Shows only your leading major condition', items:[
+    ['A1','A1 Icon + cells'],['A2','A2 Cells only'],['A3','A3 Thin bar + ticks']]},
+  dist: { label:'Gauge distance below the crosshair', small:'A playtest value; 4.5 % is the start', items:[
+    ['3','3 %'],['4.5','4.5 %'],['6','6 %']]},
+  lanes: { label:'B. Lanes style (your status)', small:'Control · Damage · Minor, left to right', items:[
+    ['B1','B1 Tiles'],['B2','B2 Rows with names'],['B3','B3 Icons + dots']]},
+  place: { label:'C. Lanes place', small:'C1 as designed; C2 keeps the space over the console clear', items:[
+    ['C1','C1 Above the console'],['C2','C2 Left of Reflex']]},
+  target: { label:'D. Target strip (over the aimed Pokémon)', small:'At most 3: lock or shield, the leading major, yours', items:[
+    ['D1','D1 Icon + dot row'],['D2','D2 Icon + dot column'],['D3','D3 Round badge']]},
+  palette: { label:'E. Colours', small:'Building, one away, active and protected states', items:[
+    ['E1','E1 Console neutral'],['E2','E2 By group'],['E3','E3 By condition']]},
+  icons: { label:'F. Icon style', small:'Placeholder drawings', items:[['F1','F1 Pixel'],['F2','F2 Line']]},
+  frames: { label:'G. Group shapes', small:'Lanes already tell the group by place', items:[
+    ['G1','G1 Shape per group'],['G2','G2 One shape']]},
+  view: { label:'View', small:'Check tools', multi:true, items:[
+    ['gray','Grayscale'],['eye','Corner of the eye'],['one','Real size'],['labels','Lane labels'],['wide','Wide view']]},
+};
+const pick = { moment:'3', gauge:'A1', dist:'4.5', lanes:'B1', place:'C1', target:'D1', palette:'E1', icons:'F1', frames:'G1',
+  view:new Set(['labels']) };
+
+// ---------------------------------------------------------------- conditions (docs/STATUS.md §2; freeze and paralysis come from later type designs)
+const C = {
+  stun:{name:'Stun',g:'M',col:'#f7d02c',word:'STUNNED'}, sleep:{name:'Sleep',g:'M',col:'#9aa6d8',word:'ASLEEP'},
+  silence:{name:'Silence',g:'M',col:'#d7dcea',word:'SILENCED'}, blind:{name:'Blind',g:'M',col:'#f2f2f2',word:'BLINDED'},
+  freeze:{name:'Freeze',g:'M',col:'#86e3ff',word:'FROZEN'}, para:{name:'Paralysis',g:'M',col:'#ffe25a',word:'PARALYSED'},
+  burn:{name:'Burn',g:'D',col:'#ff7a3d'}, poison:{name:'Poison',g:'D',col:'#c06ae8'},
+  root:{name:'Root',g:'m',col:'#9ccc5e'}, slow:{name:'Slow',g:'m',col:'#6fb6ff'}, confusion:{name:'Confusion',g:'m',col:'#ff8cc3'},
+  wet:{name:'Wet',g:'m',col:'#5aa0ff'},
+};
+const GROUPCOL = { M:'#b994ff', D:'#ff8a4c', m:'#5fd3c6' };
+
+// Pixel glyphs, 10 × 10 ('#' = ink)
+const PX = {
+  stun:['....###...','...###....','..###.....','.#######..','....###...','...###....','..###.....','.###......','.#........','#.........'],
+  sleep:['......####','........#.','.......#..','......####','#######...','.....##...','....##....','...##.....','..##......','#######...'],
+  silence:['.########.','#.......##','#......#.#','#.....#..#','#....#...#','#...#....#','#..#.....#','##.......#','.########.','.##.......'],
+  blind:['..........','..........','#........#','.##....##.','...####...','..#.#..#..','.#..#...#.','..........','..........','..........'],
+  freeze:['....##....','#...##...#','.#..##..#.','..######..','##########','##########','..######..','.#..##..#.','#...##...#','....##....'],
+  para:['.....##...','....##....','...##..#..','..####.##.','.....###..','.###.##...','..####....','....##....','...##.....','..##......'],
+  burn:['....#.....','...##.....','...###.#..','..######..','.########.','.###..###.','.##....##.','.##....##.','..##..##..','...####...'],
+  poison:['....##....','...#..#...','..#....#..','.#......#.','.#.##...#.','.#.##...#.','.#......#.','..#....#..','...####...','..........'],
+  root:['##########','..#..#..#.','..#..#..#.','.#...#...#','.#..#.#..#','#...#.#...','#..#...#..','..#.....#.','..........','..........'],
+  slow:['#........#','.#......#.','..#....#..','...#..#...','....##....','#........#','.#......#.','..#....#..','...#..#...','....##....'],
+  confusion:['..######..','.#......#.','#..####..#','#.#....#.#','#.#.##.#.#','#.#..#.#.#','#..##..#.#','.#....#..#','..####..#.','.......#..'],
+  wet:['....#.....','...###....','..#####...','.#######..','.#######..','.#######..','..#####...','..........','......#...','.....###..'],
+  lock:['...####...','..#....#..','..#....#..','.########.','.###..###.','.###..###.','.########.','.########.','..........','..........'],
+  shield:['.########.','#........#','#........#','#........#','.#......#.','.#......#.','..#....#..','...#..#...','....##....','..........'],
+};
+// Line glyphs, 24 × 24 viewBox (stroke)
+const LN = {
+  stun:'M13 2 L4 14 H11 L9 22 L20 9 H13 Z', sleep:'M3 8H11L3 18H11 M13 3H20L13 11H20',
+  silence:'M4 5H20V15H10L6 19V15H4Z M3 21L21 3', blind:'M2 10Q12 19 22 10 M6 13L4 17 M12 15V19 M18 13L20 17',
+  freeze:'M12 2V22 M3 7L21 17 M3 17L21 7 M9 4L12 7L15 4 M9 20L12 17L15 20', para:'M3 12L8 6L11 12L15 5L21 13 M3 19L8 13L11 19L15 12L21 20',
+  burn:'M12 2C13 7 18 9 18 15A6 6 0 0 1 6 15C6 11 9 10 9 6C11 8 11 10 12 11C13 8 12 5 12 2Z',
+  poison:'M12 3C9 8 6 11 6 15A6 6 0 0 0 18 15C18 11 15 8 12 3Z M10 14h.1', root:'M3 4H21 M7 4V10L5 15 M12 4V12L10 18 M12 12L15 17 M17 4V9L19 14',
+  slow:'M5 5L12 11L19 5 M5 12L12 18L19 12', confusion:'M12 12m-1 0a1.5 1.5 0 1 1 3 0a3.5 3.5 0 1 1 -7 0a5.5 5.5 0 1 1 11 0a7.5 7.5 0 1 1 -15 0',
+  wet:'M12 3C9 8 6 11 6 15A6 6 0 0 0 18 15C18 11 15 8 12 3Z',
+  lock:'M7 11V8a5 5 0 0 1 10 0V11 M5 11H19V21H5Z', shield:'M12 2L20 5V11C20 16 16 20 12 22C8 20 4 16 4 11V5Z',
+};
+
+// ---------------------------------------------------------------- moments
+// self: majors / damage / minors. n = stacks, cap = capacity, fade = stacks now draining (dimmed), act = active left 0..1
+const M = {
+  1:{ self:[], tgt:[], say:'Calm: nothing on you, nothing on the target. Nothing is drawn.' },
+  2:{ self:[{id:'stun',n:2},{id:'sleep',n:1},{id:'burn',n:2},{id:'slow',act:.7}],
+      tgt:[{id:'sleep',n:2},{id:'burn',n:3,mine:1}],
+      say:'Building: a Stun leads your race at 2 of 5; Sleep is behind it. Burn is building; Slow is on. On the target a teammate\'s Sleep leads, and your Burn is at 3 of 5.' },
+  3:{ self:[{id:'stun',n:4},{id:'sleep',n:3},{id:'silence',n:1},{id:'burn',n:4},{id:'poison',act:.6},{id:'slow',act:.5},{id:'confusion',act:.8}],
+      tgt:[{id:'sleep',n:3},{id:'burn',n:4,mine:1}],
+      say:'One away: your Stun needs one more stack. The gauge shows it under the crosshair. Poison is running. The target\'s Burn (yours) is one away.' },
+  4:{ self:[{id:'stun',n:4,fade:1},{id:'sleep',n:3,fade:1},{id:'silence',n:1,fade:1},{id:'burn',n:4,fade:1},{id:'poison',act:.45},{id:'confusion',act:.6}],
+      tgt:[{id:'sleep',n:3,fade:1},{id:'burn',n:4,mine:1,fade:1}],
+      say:'Fading: nobody has hit you for a moment, so the build-up starts to drain. The draining stacks dim first. The same shows on the target if you stop.' },
+  5:{ self:[{id:'stun',act:1,onset:1},{id:'poison',act:.4}], lock:1, tgt:[],
+      say:'Stunned, onset: the Stun won the race. Every other build-up cleared. The gauge inverts, shows a lock and the word for under a second. Poison keeps running. You cannot act, so the target strip is not drawn.' },
+  6:{ self:[{id:'stun',act:.45},{id:'poison',act:.3}], lock:1, tgt:[],
+      say:'Stunned, draining: the same meter empties as the clock. Nothing can fill until it ends.' },
+  7:{ self:[{id:'poison',act:.2}], safe:.7, tgt:[{safe:.6},{id:'burn',n:0,mine:1}], spark:1,
+      say:'Safe window: after a major condition ends, nothing fills for a moment. You see a shield; so does an attacker on you. Here the target is protected too: your hit flashes its shield at the spark, so you know the hit added nothing.' },
+  8:{ self:[{id:'burn',n:1}], tgt:[{id:'stun',act:.6},{id:'burn',n:0,mine:1}],
+      say:'Target stunned: your team won the race on it. The lock and its draining dots show how long the punish window lasts. In the wide view, other stunned or sleeping enemies show only a small icon.' },
+  9:{ self:[{id:'stun',n:3},{id:'sleep',n:3},{id:'silence',n:2},{id:'blind',n:2},{id:'freeze',n:1},{id:'para',n:1},
+            {id:'burn',n:3},{id:'poison',act:.5},{id:'root',act:.4},{id:'slow',act:.6},{id:'confusion',act:.3},{id:'wet',act:.9}],
+      tgt:[{id:'stun',n:3},{id:'sleep',n:3},{id:'burn',n:4,mine:1}],
+      say:'Crowd: six majors are building on you (Freeze and Paralysis stand in for later type designs). The gauge still shows one leader and "+5". The control lane shows the leader and three more, then "+2". Each lane keeps its size.' },
+};
+const CAP = 5;
+
+// ---------------------------------------------------------------- drawing helpers
+const el = (t,a,inner='') => `<${t} ${Object.entries(a).map(([k,v])=>`${k}="${v}"`).join(' ')}>${inner}</${t}>`;
+const PLATE = 'rgba(14,18,30,.78)', LIGHT = 'rgba(244,246,250,.96)', AMBER = '#ffc24a', SAFE = '#7fe3ff';
+function colOf(id){ const c = C[id]; if (!c) return LIGHT; return pick.palette==='E1' ? LIGHT : pick.palette==='E2' ? GROUPCOL[c.g] : c.col; }
+function glyph(id,cx,cy,size,col){
+  if (pick.icons==='F1') {
+    const g = PX[id]; const s = size/10; let r = '';
+    for (let y=0;y<10;y++) for (let x=0;x<10;x++) if (g[y][x]==='#') r += `<rect x="${(cx-size/2+x*s).toFixed(1)}" y="${(cy-size/2+y*s).toFixed(1)}" width="${(s+.3).toFixed(1)}" height="${(s+.3).toFixed(1)}" fill="${col}"/>`;
+    return r;
+  }
+  const k = size/24, fill = id==='stun'||id==='burn' ? 'none' : 'none';
+  return `<path d="${LN[id]}" transform="translate(${cx-size/2} ${cy-size/2}) scale(${k})" fill="${fill}" stroke="${col}" stroke-width="${(2.4/k*0.9).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" style="stroke-width:${Math.max(2,size/10).toFixed(1)}px"/>`;
+}
+// a shape behind an entry: per group (G1) or one shape (G2)
+function frame(g,x,y,w,h,fill,stroke,sw){
+  if (pick.frames==='G2' || g==='D') return el('rect',{x,y,width:w,height:h,rx:Math.min(9,h/4),fill,stroke,'stroke-width':sw});
+  if (g==='m') return el('rect',{x,y,width:w,height:h,rx:Math.min(h/2,w/2),fill,stroke,'stroke-width':sw});
+  const c = Math.min(12,h/4); // major: clipped corners
+  return el('path',{d:`M${x+c} ${y}H${x+w-c}L${x+w} ${y+c}V${y+h-c}L${x+w-c} ${y+h}H${x+c}L${x} ${y+h-c}V${y+c}Z`,fill,stroke,'stroke-width':sw});
+}
+// a row of cells: n filled of cap, the last `fade` filled ones dimmed; `left` for an active meter (0..1 of cap remaining)
+function cells(x,y,w,h,e,col,gap=3){
+  const cw = (w-gap*(CAP-1))/CAP; let s = '';
+  const filled = e.act!=null ? e.act*CAP : e.n;
+  const one = e.act==null && CAP-e.n===1 && !e.fade;
+  for (let i=0;i<CAP;i++){
+    const cx = x+i*(cw+gap); const part = Math.max(0,Math.min(1,filled-i));
+    s += el('rect',{x:cx,y,width:cw,height:h,rx:Math.min(2,h/3),fill:'rgba(8,10,18,.55)',stroke:'rgba(244,246,250,.55)','stroke-width':1.2});
+    if (part>0){
+      const dim = e.fade && i>=Math.ceil(filled)-e.fade;
+      const c = one && pick.palette==='E1' ? AMBER : col;
+      s += el('rect',{x:cx,y,width:cw*part,height:h,rx:Math.min(2,h/3),fill:c,opacity:dim?.38:1});
+    }
+  }
+  return s;
+}
+function dots(x,y,e,col,vertical=false,r=4,gap=4){
+  let s=''; const filled = e.act!=null ? e.act*CAP : e.n;
+  for (let i=0;i<CAP;i++){
+    const cx = vertical ? x : x+i*(2*r+gap), cy = vertical ? y-i*(2*r+gap) : y;
+    const part = Math.max(0,Math.min(1,filled-i));
+    s += el('circle',{cx,cy,r,fill:'rgba(8,10,18,.6)',stroke:'rgba(244,246,250,.7)','stroke-width':1.2});
+    if (part>0){ const dim = e.fade && i>=Math.ceil(filled)-e.fade; s += el('circle',{cx,cy,r:r*(part<1?.62:1),fill:col,opacity:dim?.38:1}); }
+  }
+  return s;
+}
+const txt = (x,y,s,size=18,col=LIGHT,w=700,anchor='start') => `<text x="${x}" y="${y}" fill="${col}" font-size="${size}" font-weight="${w}" text-anchor="${anchor}" font-family="system-ui,-apple-system,Segoe UI,sans-serif" style="font-variant-numeric:tabular-nums;paint-order:stroke" stroke="rgba(10,12,20,.85)" stroke-width="${size>20?4:3}">${s}</text>`;
+
+// ---------------------------------------------------------------- the crosshair (src/ui/reticle.ts: max(30px, 4.6vh), ring r=15 of 60)
+function reticle(){
+  const k = 49.7/60, cx=960, cy=540;
+  return `<g transform="translate(${cx} ${cy}) scale(${k})"><circle r="15" fill="none" stroke="#10141f" stroke-width="5"/><circle r="15" fill="none" stroke="#fff" stroke-width="2.4"/><circle r="2.6" fill="#fff" stroke="#10141f" stroke-width="1.2"/></g>`;
+}
+
+// ---------------------------------------------------------------- A. the control gauge
+function leaderOf(list){
+  const majors = list.filter(e=>C[e.id]?.g==='M' && e.act==null && e.n>0);
+  majors.sort((a,b)=>(CAP-a.n)-(CAP-b.n) || b.n-a.n);
+  return { lead:majors[0], others:majors.length-1 };
+}
+function gauge(m){
+  const top = 540 + 1080*parseFloat(pick.dist)/100;
+  const active = m.self.find(e=>C[e.id]?.g==='M' && e.act!=null);
+  const { lead, others } = leaderOf(m.self);
+  let s = '';
+  if (m.safe!=null){ // safe window: an outline shield that drains
+    const w=120, x=960-w/2, y=top;
+    s += el('rect',{x:x-6,y:y-6,width:w+12,height:30,rx:8,fill:PLATE,stroke:SAFE,'stroke-width':2.5,'stroke-dasharray':'6 4'});
+    s += glyph('shield',x+12,y+9,20,SAFE);
+    s += el('rect',{x:x+28,y:y+5,width:(w-34)*m.safe,height:8,rx:3,fill:SAFE});
+    return s;
+  }
+  const e = active || lead; if (!e) return '';
+  const col = colOf(e.id);
+  if (pick.gauge==='A1'){
+    const w = 128, x = 960-w/2, y = top;
+    if (active){
+      s += el('rect',{x:x-6,y:y-7,width:w+12,height:32,rx:8,fill:PLATE,stroke:LIGHT,'stroke-width':3.5});
+      s += glyph('lock',x+11,y+9,20,LIGHT);
+      s += cells(x+28,y+3,w-34,12,e,col);
+    } else {
+      s += el('rect',{x:x-6,y:y-7,width:w+12,height:32,rx:8,fill:PLATE});
+      s += glyph(e.id,x+11,y+9,20,col);
+      s += cells(x+28,y+3,w-34,12,e,col);
+      if (others>0) s += txt(x+w+12,y+16,'+'+others,17,LIGHT,800);
+    }
+  } else if (pick.gauge==='A2'){
+    const w = 100, x = 960-w/2, y = top;
+    if (active) s += el('rect',{x:x-5,y:y-5,width:w+10,height:20,rx:6,fill:'none',stroke:LIGHT,'stroke-width':3});
+    s += cells(x,y,w,10,e,col);
+    if (!active && others>0) s += txt(x+w+10,y+11,'+'+others,16,LIGHT,800);
+  } else {
+    const w = 150, x = 960-w/2, y = top; const filled = (e.act!=null? e.act*CAP : e.n)/CAP;
+    s += el('rect',{x,y,width:w,height:6,rx:3,fill:'rgba(8,10,18,.6)',stroke:'rgba(244,246,250,.6)','stroke-width':1});
+    const one = e.act==null && CAP-e.n===1 && pick.palette==='E1';
+    s += el('rect',{x,y,width:w*filled,height:6,rx:3,fill:one?AMBER:col,opacity:e.fade?.45:1});
+    for (let i=1;i<CAP;i++) s += el('rect',{x:x+w*i/CAP-1,y:y-3,width:2,height:12,fill:'rgba(10,12,20,.9)'});
+    if (active) s += glyph('lock',x-16,y+3,16,LIGHT); else s += glyph(e.id,x-16,y+3,16,col);
+    if (!active && others>0) s += txt(x+w+8,y+9,'+'+others,15,LIGHT,800);
+  }
+  if (active && e.onset) s += txt(960,top+58,C[e.id].word,26,LIGHT,900,'middle');
+  return s;
+}
+
+// ---------------------------------------------------------------- B/C. the lanes
+function laneEntries(m){
+  const L = { M:[], D:[], m:[] };
+  for (const e of m.self) L[C[e.id].g].push(e);
+  // control lane in race order; active first
+  L.M.sort((a,b)=>(b.act!=null)-(a.act!=null) || (CAP-a.n)-(CAP-b.n) || b.n-a.n);
+  const cut = (arr,max)=> arr.length>max ? { show:arr.slice(0,max), more:arr.length-max } : { show:arr, more:0 };
+  return { M:cut(L.M,4), D:cut(L.D,2), m:cut(L.m,4) };
+}
+function entry(e,g,x,y,lead,lockAll){
+  const col = colOf(e.id), active = e.act!=null; const st = active ? LIGHT : 'rgba(244,246,250,.0)'; const sw = active ? 3 : 0;
+  let s = '', w = 0;
+  if (pick.lanes==='B1'){ // tiles, like the move tiles
+    w = lead ? 92 : 58; const h = 64;
+    s += frame(g,x,y,w,h,PLATE,st,sw);
+    s += glyph(e.id,lead ? x+26 : x+w/2,y+24,lead?28:24,col);
+    if (active && g==='M') s += glyph('lock',x+w-11,y+11,13,LIGHT);
+    s += cells(x+7,y+h-15,w-14,8,e,col,2);
+    if (lead && !active) s += txt(x+w-8,y+32,e.n+'/'+CAP,18,LIGHT,800,'end');
+  } else if (pick.lanes==='B2'){ // rows with names
+    const name = C[e.id].name, tw = Math.ceil(name.length*10.2); const h = 38;
+    w = 38 + tw + 10 + 58 + (lead ? 46 : 10);
+    s += frame(g,x,y,w,h,PLATE,st,sw);
+    s += glyph(e.id,x+19,y+h/2,22,col);
+    s += txt(x+38,y+26,name,18,LIGHT,750);
+    const cx = x+38+tw+10;
+    s += cells(cx,y+14,58,10,e,col,2);
+    if (lead){ if (!active) s += txt(x+w-8,y+26,e.n+'/'+CAP,18,LIGHT,800,'end'); else s += glyph('lock',x+w-18,y+h/2,16,LIGHT); }
+  } else { // icons + dots
+    w = 46; const h = 58;
+    s += frame(g,x,y,w,h,'rgba(14,18,30,.55)',active?LIGHT:'rgba(244,246,250,.25)',active?2.5:1.2);
+    s += glyph(e.id,x+w/2,y+20,24,col);
+    if (active && g==='M') s += glyph('lock',x+w-7,y+7,11,LIGHT);
+    s += dots(x+7,y+h-12,e,col,false,3.3,2.6);
+  }
+  return { s, w };
+}
+function lanes(m){
+  const E = laneEntries(m);
+  const parts = []; const GAP = 6, LGAP = 22;
+  const lockAll = !!m.lock;
+  for (const g of ['M','D','m']){
+    const L = E[g]; if (!L.show.length) continue;
+    const items = L.show.map((e,i)=>({e,lead: g==='M' && i===0 && pick.lanes!=='B3' ? true : g==='M' && i===0}));
+    parts.push({g,items,more:L.more});
+  }
+  if (!parts.length) return '';
+  // measure
+  let total = 0; const built = [];
+  for (const p of parts){
+    let lw = 0; const segs = [];
+    for (const it of p.items){ const r = entry(it.e,p.g,0,0,it.lead,lockAll); segs.push(r.w); lw += r.w + GAP; }
+    if (p.more) lw += 34;
+    built.push({p,segs,lw:lw-GAP}); total += lw - GAP + LGAP;
+  }
+  total -= LGAP;
+  const h = pick.lanes==='B2' ? 38 : pick.lanes==='B1' ? 64 : 58;
+  let right, top;
+  if (pick.place==='C1'){ right = 1888; top = 718 - h; } else { right = 1430; top = 895 - h; }
+  let x = right - total, s = '';
+  if (pick.place==='C2' && pick.lanes!=='B2') top = 895 - h;
+  for (const b of built){
+    if (pick.view.has('labels')) s += txt(x+2, top-8, b.p.g==='M'?'CONTROL':b.p.g==='D'?'DAMAGE':'MINOR', 13, 'rgba(244,246,250,.8)', 800);
+    b.p.items.forEach((it,i)=>{ const r = entry(it.e,b.p.g,x,top,it.lead,lockAll); s += r.s; x += r.w + GAP; });
+    if (b.p.more){ s += txt(x+2, top+h/2+7, '+'+b.p.more, 19, LIGHT, 850); x += 34 + GAP; }
+    x += LGAP - GAP;
+  }
+  if (lockAll) s += glyph('lock', right-total-14, top+h/2, 16, LIGHT);
+  return s;
+}
+
+// ---------------------------------------------------------------- D. the target strip
+function tstrip(m){
+  if (!m.tgt.length) return '';
+  const cx = 977, bottom = 396; // above Snorlax's head in the duel capture
+  const items = [];
+  for (const e of m.tgt){
+    if (e.safe!=null) items.push({kind:'safe',e:{act:e.safe}});
+    else if (e.id && C[e.id].g==='M' && e.act!=null) items.push({kind:'lock',e});
+    else if (e.id && (e.n>0)) items.push({kind:e.mine?'mine':'lead',e});
+  }
+  if (!items.length) return '';
+  const S = pick.target==='D1' ? 40 : pick.target==='D2' ? 40 : 40, GAP = pick.target==='D2'?14:10;
+  const W = pick.target==='D2' ? 30+14 : S; const total = items.length*W + (items.length-1)*GAP;
+  let x = cx - total/2, s = '';
+  for (const it of items){
+    const id = it.kind==='safe' ? 'shield' : it.kind==='lock' ? it.e.id : it.e.id;
+    const col = it.kind==='safe' ? SAFE : colOf(it.e.id);
+    if (pick.target==='D1'){
+      s += el('rect',{x,y:bottom-44,width:S,height:44,rx:7,fill:'rgba(14,18,30,.6)',stroke:it.kind==='lock'?LIGHT:it.kind==='safe'?SAFE:'none','stroke-width':2.5});
+      s += glyph(id,x+S/2,bottom-28,20,col);
+      if (it.kind==='lock') s += glyph('lock',x+S-6,bottom-40,10,LIGHT);
+      s += dots(x+6,bottom-8,it.e,col,false,2.6,1.9);
+    } else if (pick.target==='D2'){
+      s += el('rect',{x,y:bottom-46,width:W,height:46,rx:7,fill:'rgba(14,18,30,.6)',stroke:it.kind==='lock'?LIGHT:it.kind==='safe'?SAFE:'none','stroke-width':2.5});
+      s += glyph(id,x+15,bottom-23,20,col);
+      s += dots(x+W-8,bottom-7,it.e,col,true,2.8,2.2);
+      if (it.kind==='lock') s += glyph('lock',x+15,bottom-38,9,LIGHT);
+    } else { // round badge with a segmented ring
+      const r = 19, cy = bottom-22, ccx = x+S/2; const filled = it.e.act!=null ? it.e.act*CAP : it.e.n;
+      s += el('circle',{cx:ccx,cy,r:r-5,fill:'rgba(14,18,30,.65)'});
+      for (let i=0;i<CAP;i++){
+        const a0 = -Math.PI/2 + i*2*Math.PI/CAP + .12, a1 = -Math.PI/2 + (i+1)*2*Math.PI/CAP - .12;
+        const p = (a)=>`${(ccx+r*Math.cos(a)).toFixed(1)} ${(cy+r*Math.sin(a)).toFixed(1)}`;
+        const on = i < filled, dim = it.e.fade && i>=Math.ceil(filled)-it.e.fade;
+        s += `<path d="M${p(a0)} A${r} ${r} 0 0 1 ${p(a1)}" fill="none" stroke="${on?col:'rgba(244,246,250,.35)'}" stroke-width="5" stroke-linecap="round" opacity="${dim?.38:1}"/>`;
+      }
+      s += glyph(id,ccx,cy,16,col);
+      if (it.kind==='lock') s += glyph('lock',ccx+r-2,cy-r+2,10,LIGHT);
+    }
+    if (it.kind==='mine') s += `<path d="M${x+W/2-6} ${bottom+5}L${x+W/2} ${bottom+11}L${x+W/2+6} ${bottom+5}Z" fill="${LIGHT}" stroke="rgba(10,12,20,.8)" stroke-width="1.2"/>`;
+    x += W + GAP;
+  }
+  if (m.spark){ // a wasted hit: the shield flashes at the spark
+    s += `<g transform="translate(1010 470)"><path d="M0 -16L4 -4L16 0L4 4L0 16L-4 4L-16 0L-4 -4Z" fill="#fff" opacity=".9"/>${glyph('shield',22,-18,22,SAFE)}</g>`;
+  }
+  return s;
+}
+// other enemies under an active major (wide view)
+function others(m){
+  if (!pick.view.has('wide') || !(m===M[8] || m===M[9])) return '';
+  const spots = [[732,352,'sleep'],[846,330,'stun']];
+  return spots.map(([x,y,id])=>el('rect',{x:x-15,y:y-34,width:30,height:30,rx:6,fill:'rgba(14,18,30,.6)'})+glyph(id,x,y-19,18,colOf(id))).join('');
+}
+
+// ---------------------------------------------------------------- the frame, with the corner-of-the-eye check
+function draw(){
+  const m = M[pick.moment];
+  const bg = pick.view.has('wide') ? 'bg/wide.jpg' : 'bg/duel.jpg';
+  const over = (pick.view.has('wide') ? '' : tstrip(m)) + others(m) + lanes(m) + gauge(m) + reticle();
+  let scene = `<g id="scene"><image href="${bg}" x="0" y="0" width="1920" height="1080"/>${over}</g>`;
+  if (pick.view.has('eye')){
+    // acuity falls with distance from the point of gaze (about 37 px per degree at 1080p, a 24-inch screen at 60 cm):
+    // sharp inside about 2.4°, then three steps of blur. An approximation, not a model of the eye.
+    const filters = [2,4.5,8.5].map((b,i)=>`<filter id="b${i}" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${b}"/></filter>`).join('');
+    const masks = [90,260,520].map((r,i)=>`<mask id="m${i}"><rect width="1920" height="1080" fill="black"/><circle cx="960" cy="540" r="${r}" fill="white"/></mask>`).join('');
+    scene = `<defs>${filters}${masks}${scene}</defs>` +
+      `<use href="#scene" filter="url(#b2)"/><use href="#scene" filter="url(#b1)" mask="url(#m2)"/><use href="#scene" filter="url(#b0)" mask="url(#m1)"/><use href="#scene" mask="url(#m0)"/>`;
+  }
+  const f = document.getElementById('f');
+  f.innerHTML = scene;
+  f.classList.toggle('gray', pick.view.has('gray'));
+  document.getElementById('stage').classList.toggle('one', pick.view.has('one'));
+  document.getElementById('say').textContent = 'Moment ' + pick.moment + '. ' + m.say;
+  const names = k => OPT[k].items.find(i=>i[0]===pick[k])[1];
+  document.getElementById('picks').value =
+    `Status display picks (mockups, ${new Date().toISOString().slice(0,10)}):\n` +
+    ['gauge','dist','lanes','place','target','palette','icons','frames'].map(k=>`- ${OPT[k].label.replace(/ \(.*\)/,'')}: ${names(k)}`).join('\n');
+}
+
+// ---------------------------------------------------------------- controls
+const ctl = document.getElementById('controls');
+for (const [key,o] of Object.entries(OPT)){
+  const box = document.createElement('div'); box.className = 'ctl';
+  box.innerHTML = `<b>${o.label}</b><div class="opts"></div><small>${o.small}</small>`;
+  for (const [val,lab] of o.items){
+    const b = document.createElement('button'); b.textContent = lab;
+    const on = () => o.multi ? pick.view.has(val) : pick[key]===val;
+    b.setAttribute('aria-pressed', on());
+    b.onclick = () => {
+      if (o.multi) { pick.view.has(val) ? pick.view.delete(val) : pick.view.add(val); }
+      else pick[key] = val;
+      for (const c of box.querySelectorAll('button')) c.setAttribute('aria-pressed', o.multi ? pick.view.has(o.items.find(i=>i[1]===c.textContent)[0]) : pick[key]===o.items.find(i=>i[1]===c.textContent)[0]);
+      draw();
+    };
+    box.querySelector('.opts').append(b);
+  }
+  ctl.append(box);
+}
+document.addEventListener('keydown', e => {
+  if (e.key==='ArrowRight' || e.key==='ArrowLeft'){
+    const n = Math.max(1, Math.min(9, +pick.moment + (e.key==='ArrowRight'?1:-1))); pick.moment = String(n);
+    for (const c of ctl.children[0].querySelectorAll('button')) c.setAttribute('aria-pressed', c.textContent.startsWith(n+' '));
+    draw();
+  }
+});
+draw();
+</script>
+</body>
+</html>
