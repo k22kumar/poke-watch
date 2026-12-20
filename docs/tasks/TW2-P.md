@@ -172,7 +172,7 @@ WebGPU allows eight vertex buffers; the body attribute made nine, so the quad's 
 | Leak = 0 behind cover ≥ 0.15 m | 0 at 0.15, 0.3 and 0.6 m, every distance (TW1: p99 up to 24.9 %, max 38.8 %) |
 | TW1-R's four feet marks unchanged | `tests/feetsurface.test.ts` passes, unchanged |
 | Open-ground frames pixel-identical to `main` | The rule on against the rule off in one build: 10 of 10 `framecheck` frames identical on both backends. Against a `main` build every frame differs in its effect particles only (F324) |
-| `gpu-release` held | WebGL 2 p95 2.38 ms ≤ 4.0 against `main`'s 2.20 (table above); the gate's own run at the head: 2.63 ms (WebGPU 2.72, reported) |
+| `gpu-release` held | WebGL 2 p95 2.38 ms ≤ 4.0 against `main`'s 2.20 (table above); the gate's own runs on this branch: 2.39 to 2.63 ms (WebGPU 2.56 to 2.72, reported) |
 | `checksum.ts all` as recorded | the gate run (render-only) |
 
 `tests/picturerule.test.ts` pins the marks on five Pokémon (Pichu, Tauros, Feraligatr, Avalugg, Quilava) at the wall,
