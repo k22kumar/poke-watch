@@ -10,6 +10,8 @@ import path from 'node:path';
 import { LensDissolve } from '../src/render/three/worldmat';
 import { SMOOTH_KINDS } from '../src/render/fxsmooth';
 import { ELEMENT_FX } from '../src/render/pixelart';
+import { SIGNALS } from '../src/rules/signals';
+import { execFileSync } from 'node:child_process';
 
 const root = path.join(import.meta.dirname, '..');
 const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
@@ -53,6 +55,44 @@ test('effects: the bodies (boulders, rocks, rubble, cobbles) are queued from the
   assert.match(read('src/render/pixelfx.ts'), /const s = pixel \? undefined : this\.smooth\.map\.get\(kind\)/);
 });
 
+/** every line of `files` ([path, source]) that takes a pixel's screen coordinate modulo a grid: in one step
+ *  (`mod(floor(screenCoordinate…), n)`), or in two (`const q = floor(screenCoordinate…)`, then `mod(q, n)` in the same
+ *  file), or that names a Bayer table */
+function screenPatterns(files: [string, string][]): string[] {
+  const found: string[] = [];
+  for (const [f, src] of files) {
+    const code = src.split('\n').map((l) => l.replace(/\/\/.*$/, ''));
+    const ids = new Set<string>();
+    for (const l of code) for (const m of l.matchAll(/\b(\w+)\s*(?::\s*\w+\s*)?=\s*floor\(\s*screenCoordinate/g)) ids.add(m[1]);
+    code.forEach((l, i) => {
+      const twoStep = [...ids].some((id) => new RegExp(`mod\\(\\s*${id}\\b`).test(l));
+      if (/mod\(\s*floor\(\s*screenCoordinate/.test(l) || twoStep || /\bbayer/i.test(l)) found.push(`${f}:${i + 1}`);
+    });
+  }
+  return found;
+}
+
+test('the pattern scan finds every screen-space pattern TW2 removed, the silhouette\'s two-step checker included', () => {
+  // the shaders as they were before TW2 (main 87b2559), from git: the scan must find the silhouette's checker
+  // (passes.ts: `const px = floor(screenCoordinate.xy)` … `const q: N = mod(px, 2.0)`)
+  let before: [string, string][] = [];
+  try {
+    before = ['src/render/three/passes.ts', 'src/render/three/billboard.ts', 'src/render/three/worldmat.ts', 'src/render/three/effects.ts', 'src/render/three/view.ts']
+      .map((f) => [f, execFileSync('git', ['show', `87b2559:${f}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })]);
+  } catch { return; } // a checkout without that commit (a shallow clone): nothing to compare
+  const found = screenPatterns(before);
+  const at = (f: string, needle: string) => `${f}:${before.find(([p]) => p === f)![1].split('\n').findIndex((l) => l.includes(needle)) + 1}`;
+  for (const site of [at('src/render/three/passes.ts', 'const q: N = mod(px, 2.0)'), at('src/render/three/worldmat.ts', 'const q: N = mod(floor(screenCoordinate.xy), 2.0)'),
+    at('src/render/three/effects.ts', 'a stippled rim'), at('src/render/three/view.ts', 'bayer4(mod(floor(screenCoordinate'), at('src/render/three/billboard.ts', 'const th = g.x.mul(4.0).add(g.y).div(16.0);')]) {
+    const [f, n] = site.split(':');
+    assert.ok(found.some((s) => s.startsWith(f + ':') && Math.abs(Number(s.split(':')[1]) - Number(n)) <= 2), `the scan finds ${site}`);
+  }
+});
+
+test('the own silhouette\'s registry pattern is the smooth fill (D54 item 6)', () => {
+  assert.equal(SIGNALS['own-silhouette'].pattern, 'fill');
+});
+
 test('no screen-space dither, stipple or checker in a scene shader (D53 item 2); the one exception is the shadow mask', () => {
   // a screen-space pattern: the pixel's screen coordinate taken modulo a grid (mod(floor(screenCoordinate.xy), n)), or a
   // Bayer table. The Pokémon's cast-shadow mask (billboard.ts maskShadowNode) keeps its ordered dither: it does nothing at
@@ -60,10 +100,7 @@ test('no screen-space dither, stipple or checker in a scene shader (D53 item 2);
   const files: string[] = [];
   const walk = (d: string) => { for (const e of fs.readdirSync(path.join(root, d), { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.ts')) files.push(p); } };
   walk('src/render');
-  const found: string[] = [];
-  for (const f of files) read(f).split('\n').forEach((l, i) => {
-    if ((/mod\(\s*floor\(\s*screenCoordinate/.test(l)) || /\bbayer/i.test(l.replace(/\/\/.*$/, ''))) found.push(`${f}:${i + 1}`);
-  });
+  const found = screenPatterns(files.map((f) => [f, read(f)]));
   const shadowMask = read('src/render/three/billboard.ts').split('\n').findIndex((l) => l.includes('maskShadowNode = Fn'));
   assert.ok(shadowMask >= 0);
   const allowed = (s: string) => s.startsWith('src/render/three/billboard.ts:') && Math.abs(Number(s.split(':')[1]) - (shadowMask + 1)) <= 3;

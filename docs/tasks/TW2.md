@@ -290,6 +290,14 @@ WebGPU. Looked at: every frame. What they show:
   canvas's `image-rendering: auto`.
 - RENDER3D "Pass order" and "Actors and effects" updated; the MSAA evidence above; a comment's heading reference.
 
+### Found by the review, fixed (round 2)
+
+- The pattern scan missed a two-step pattern (`const px = floor(screenCoordinate.xy)`, then `mod(px, 2.0)`): the way the
+  own silhouette's checker was written. It now also flags a modulo of a name taken from `floor(screenCoordinate…)` in
+  the same file; run on the shaders of `main` 87b2559 (from git) it finds the removed checker (passes.ts), the screen
+  door (worldmat.ts), the stippled rim (effects.ts), the sky's bands (view.ts) and the card dissolve (billboard.ts), and
+  on the branch only the shadow mask's dither. `SIGNALS['own-silhouette'].pattern` is pinned at `fill`.
+
 ### Found by the gates, fixed
 
 - The three.js side file bundles its own copy of `src/rules/picture.ts`, so the testing panel's edits never reached the
