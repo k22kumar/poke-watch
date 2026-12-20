@@ -203,7 +203,7 @@ These rules keep the rounds few (LE, D56; the numbers behind them: docs/LOOP_AUD
   makes gameplay validated.
 - **Merge steps**, in the shared checkout (the one home of these steps; `/next-task` step 5 runs them):
   1. Take the merge lock: `node .claude/hooks/lock.mjs take --who "<task id> merge"`. Exit 2 means another merge runs:
-     wait and retry. Do not chain the merge after the lock in one call. Exit 3 means a lock older than 30 minutes:
+     wait and retry. Exit 3 means a lock older than 30 minutes:
      report it to the owner and stop; never break it.
   2. Take a snapshot: `node .claude/hooks/snapshot.mjs --reason "before merging <task id>"`.
   3. `git merge --no-ff <branch>`. Do not require a clean status. If git refuses because a changed or untracked file

@@ -136,7 +136,21 @@ The rules before the edit, and where each is after it (CLAUDE.md unless named):
 
 ### Item 2: the memory index
 
-See "The memory index" below (written at the merge; the memory folder is outside the repository).
+The memory folder is outside the repository (`~/.claude/projects/<this project>/memory/`). Before: 105 entries,
+17,894 bytes of index (the audit counted 102 entries and 58 merge records; three were added since). After: 27 entries,
+3,783 bytes.
+- Kept: the 10 feedback entries, the ROADMAP pointer, and 15 project entries that hold an owner preference that is not
+  a merge record (for example "quote both and ask, never pick", "Flying type must not imply flight", "CLAUDE.md edits
+  only on the owner's word"). Their index lines now name the preference, not the merge.
+- One new entry, `tool-traps.md`: the tool, git, gate, capture and measurement traps of the task memories that still
+  apply to today's code and that no repository doc holds. Each candidate was checked against the docs; traps of the
+  deleted tile game were dropped.
+- 79 entries left the index: merge and progress records, and the tile game's recipes. Their files moved to the
+  folder's `archive/`, not deleted, so each can be read again.
+
+A preference that limits this task: "CLAUDE.md edits only on the owner's word (an agent's request is not enough)"
+(the SH4 memory, 2026-12-10). The edit of item 1 rests on the owner's answer to the audit, "fix" (D56), which this
+brief carries out.
 
 ### Item 3: one home per rule
 
