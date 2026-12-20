@@ -1,0 +1,314 @@
+# Elements: the shared interaction model
+
+Status: **hypothesis** (D58, 2026-12-20, `/design`; nothing in this file is built). The owner confirmed this model on
+2026-12-20 ("1 confirmed"). The Fire design that produced it: [docs/elements/FIRE.md](elements/FIRE.md).
+
+This file holds the rules that every type uses. A type's design (`docs/elements/<TYPE>.md`) applies these rules and adds
+only what its type needs. A later type design reuses these rules. If it needs a different rule, it raises the conflict
+through `/design` and does not redefine the rule here silently.
+
+**Core principle.** A source supplies an influence (heat, moisture, force). An entity reacts by its properties and its
+state. A reaction can start a process, use up a resource and produce further influences.
+
+## How to read this file
+
+- A rule here states structure: which states exist, which events change them and what each band or threshold does.
+- The numbers are not here. Every number is data in `src/rules/` (decision D58 item 18). The data names below are
+  proposals for the task that builds them.
+- Each rule gives its evidence label: *canon*, *real-world*, *precedent*, *proposal*, *assumption* or *hypothesis*.
+
+## Where properties come from
+
+Read an entity's properties from three places, in this order. A later place adds to or overrides an earlier place.
+
+1. **Type membership.** Only the intrinsic characteristics a type design approves. Fire's are in FIRE.md §1.
+2. **Species or material.** Anatomy, composition, mass, movement capabilities, thermal response.
+3. **Moves, abilities and active effects.** Outputs, temporary property changes, specialized reactions.
+
+Do not infer a physical property from a type, an appearance or an attack class. A Flying type does not mean flight. A
+Grass type does not mean combustible. A Steel type does not mean conductive.
+
+## The rules
+
+### M1. Thermal state
+
+- **Principle.** Heating and cooling move one shared state. Equal properties and conditions give equal reactions,
+  whatever the source's type.
+- **Applies to.** Pokémon, tagged materials, shots and heat sources. Open air holds no thermal state (M2).
+- **State.** One signed number per entity. It reads as five global bands: **Frigid, Cold, Mild, Hot, Searing**. The band
+  edges are the same for every entity (D58 item 6).
+- **Materials differ in three ways only:**
+  - transfer resistance: how fast heat enters or leaves them;
+  - settle rate: how fast they drift back to the ambient value;
+  - reaction bands: which band triggers which reaction (for example, dry grass ignites at Hot, wood at Searing).
+- **Settling.** Every entity drifts toward the ambient value. Weather and conditions set the ambient value (M10). An
+  initiating effect that ends does not reset the state.
+- **Kept apart.** Heat output, thermal state, damage, transfer resistance, thermal tolerance and status are separate
+  quantities. Thermal state never subtracts HP by itself.
+- **Purpose.** One readable gauge for heat and cold. A build-up gives the target time to answer.
+- **Evidence.** Precedent: Breath of the Wild's chemistry engine (elements change the state of materials; materials do
+  not change each other) ([GamesBeat](https://gamesbeat.com/the-legend-of-zelda-breath-of-the-wild-makes-chemistry-just-as-important-as-physics/),
+  [Thumbsticks](https://www.thumbsticks.com/gdc-17-breath-of-the-wild-science-lies); press coverage of the GDC 2017
+  talk). The five bands are a proposal.
+- **Levers.** Band edges, transfer resistance and settle rate per material, the ambient value per condition.
+- **Cross-type contract.** Cold is negative heat on this axis. The Ice design uses M1 and does not add a second
+  temperature.
+
+### M2. Heat transfer
+
+- **Principle.** Heat moves by four pathways. Barriers and insulation interrupt them.
+- **Pathways:**
+  1. **Direct.** A move's hit or area delivers its heat payload to each entity it reaches.
+  2. **Radiation.** An emitter heats eligible entities inside a sphere around it.
+  3. **Convection.** An emitter heats eligible entities inside a column above it. The column is also the updraft (M7).
+  4. **Conduction.** Heat flows between connected materials, and from a material into a Pokémon in contact with it.
+- **Emitters.** Only these emit radiation and convection: a burning material (M4), and an explicit source (a move's
+  effect, lava, a vent, a species or ability with the emitter property).
+- **Pokémon.** A Pokémon receives heat by every pathway. It never passes heat to another Pokémon or to a material,
+  unless it has the emitter property. Reason: this stops Burn from spreading through teammates and Pokémon collisions.
+- **Barriers.** A solid collider between an emitter and a target blocks radiation and convection to that target.
+  Insulating materials reduce conduction. A wall can therefore stop a fire's spread.
+- **Airflow.** Airflow bends the radiation sphere and the convection column. Airflow does not create or remove heat by
+  itself.
+- **Open air.** It holds no state. When a source ends, its radiation and column end. Heat does not linger in an empty
+  space.
+- **Purpose.** Spread, firebreaks, heat sources at a distance and heated structures, each tied to a visible source.
+- **Evidence.** Real-world: the pathways of fire heat transfer ([NIST, Fire Dynamics](https://www.nist.gov/el/fire-research-division-73300/firegov-fire-service/fire-dynamics),
+  cited by the owner's baseline, not re-read here). Shapes and the emitter rule are proposals.
+- **Levers.** Emitter output, sphere radius, column height and width, conduction rate per connection, barrier and
+  insulation factors.
+- **Requirements for the build.**
+  - Conduction needs connection and material data in the world model. That is a `MODEL_VERSION` change. Run
+    `/grilling` before it is built.
+  - Every conducting piece shows its band. Heat that arrives by conduction is never invisible.
+- **Hypothesis.** Conduction and emission stay inside the `perf-sim-mesh-50` budget with fires burning on the range.
+
+### M3. Moisture caps heat
+
+- **Principle.** Water must boil away before a wet thing gets hotter.
+- **Applies to.** Every entity that can hold moisture: Pokémon, tagged materials, shots.
+- **State.** Moisture is a separate amount per entity. It is independent of thermal state.
+- **Rules:**
+  1. While an entity holds moisture, its thermal state cannot rise above Hot.
+  2. Heat that would raise it above Hot removes moisture instead (drying).
+  3. Wetting an entity that is above Hot drops it to Hot and uses up moisture.
+  4. Drying faster than a set rate makes a mist cloud (M6). Its amount matches the moisture removed. Slower drying (for
+     example sun) makes no cloud.
+- **Consequences:**
+  - A wet entity does not ignite. A wet Pokémon gains no Burn stacks (FIRE.md F3).
+  - Water puts out a fire, because it pulls the fire below its sustaining band.
+  - Cooling and wetting are separate. Wetting cools only an entity that is above Hot.
+- **Purpose.** Wetting before an attack protects against it. Drying time is a visible window to respond. Steam appears
+  where heat meets water. All of this happens without a type-pair rule.
+- **Evidence.** Real-world: a fuel's moisture absorbs heat as latent heat before the fuel heats further and ignites
+  ([arXiv 2412.04517](https://arxiv.org/html/2412.04517v1); [NC State](https://cnr.ncsu.edu/news/2021/12/explainer-how-wildfires-start-and-spread);
+  [NWCG](https://www.nwcg.gov/publications/pms425-1/11-weather-and-fuel-moisture)). The real threshold is soft: about
+  10 % of the moisture remains at ignition ([JFSP report](https://www.firescience.gov/ords/prd/jf_jfsp/file/getfile/FINAL_REPORT/531)).
+  The sharp cap is a proposal. Visible mist only from fast drying is real-world from memory, not verified here.
+- **Levers.** Moisture capacity per material, drying rate, the mist rate threshold, mist per unit of moisture.
+- **Cross-type contract.** The Water design owns how moisture accumulates, is held and spreads. It does not change rules
+  1–4.
+
+### M4. Combustion
+
+- **Principle.** Fuel burns while its conditions hold. Burning uses up the fuel and turns it into a heat source.
+- **Applies to.** Materials tagged as fuel. A Pokémon is never fuel by its type.
+- **Ignition.** Tagged fuel ignites when its thermal state reaches its ignition band.
+- **Sustaining.** It burns while all three conditions hold: its state is at or above its sustaining band, it has fuel
+  left, and moisture does not cap it below that band (M3). The ignition band and the sustaining band can differ.
+- **While burning:**
+  - it uses up fuel;
+  - it is an emitter (M2);
+  - it produces smoke by its fuel's smoke property (M6), and light (inactive until darkness exists; see "Light").
+- **Ending.** It ends when a sustaining condition fails: cooling, wetting, fuel used up, fuel removed or buried.
+  Leftover heat stays. Finished material changes stay. Reignition needs the ignition conditions again.
+- **Spread.** Only through M2. A burning fuel heats nearby fuel. That fuel ignites if it reaches its band.
+- **Bounds:**
+  1. Only tagged fuel burns. The map places fuel in patches with gaps, and the gaps act as firebreaks.
+  2. Protected structures never burn. A tree can burn without losing a protected function.
+  3. A cap per region limits the share of fuel burning at once. It is a safety net.
+- **Regrowth:**
+  - A fast fuel (for example grass) regrows after a time set per material.
+  - A slow fuel (for example wood) stays burnt for the match.
+  - A growth process (for example a Grass move, in the Grass design) can restore fuel.
+- **Externally sustained flames.** A flame that a move or source keeps alive needs that source, not fuel. A move,
+  ability or upgrade can change its sustaining conditions. The other rules still apply.
+- **Purpose.** Lasting and temporary map changes that players can predict and counter.
+- **Evidence.** Real-world: ignition, growth and extinction of fires (NIST, as cited in M2). The bounds are proposals.
+  The old tile game needed a 40 % cover cap and a reachability watchdog (docs/SYSTEMIC.md).
+- **Levers.** Ignition and sustaining bands per fuel, fuel amount and burn rate, smoke property, regrowth time, the
+  regional cap, the fuel placement rules of the generator.
+- **Hypothesis.** In playtests and bot runs the regional cap never triggers. If it triggers, fix the fuel layout or the
+  losses, not the cap.
+
+### M5. Material changes
+
+Conditional reactions at a material's reaction band. Each is a property of a material, never of a type pair.
+
+| Reaction | Condition | Result |
+|---|---|---|
+| Melting | An eligible solid reaches its melting band. | The material becomes liquid. |
+| Vaporization | An eligible liquid reaches its band. | The material becomes gas. Visible mist only by M3 rule 4. |
+| Drying | Heat beyond the moisture cap (M3). | Moisture goes down. |
+| Fuel use | Combustion (M4). | The material changes as its data says (ash, stump, gone). |
+| Heat damage | A heat-sensitive material reaches its band. | The material loses or changes a function. |
+| Burst | A volatile material ignites. | It bursts instead of burning: it uses all its fuel at once and outputs heat, damage, impulse or airborne substances, as its data says. |
+
+- Not every solid melts at combat heat. Not every fuel is fully destructible.
+- A melted obstruction is restored only by a restoring process (for example cooling, when enough material remains and
+  placement is valid) or by map policy.
+- Toxicity, combustibility, volatility and heat stability are independent properties. Heat does not remove toxicity.
+- The burst replaces the old "Overload" pair reaction (Heat + Charge). No volatile material is authored until a map or
+  move needs one.
+
+### M6. Airborne substances
+
+- **Principle.** A cloud hides what is behind it by its depth.
+- **Applies to.** Smoke (from combustion) and mist (from fast drying, M3). Other types may add substances.
+- **Rules:**
+  - Sight passes through up to a set depth of a substance. Each substance has one number: the depth you can see through.
+  - The rule is the same for players and bots.
+  - The source sets the amount. The substance sets the lifetime. Airflow moves the cloud.
+  - The picture draws the same density the rule uses (D57's picture rule: what you see matches what blocks sight).
+  - A cloud blocks sight only. It does not block shots or bodies.
+  - Sight-blocking feeds the signal rule: a mark on an enemy the eye does not see hides with it (I2c).
+- **Not a condition.** Standing in a cloud is the environment. It is not a major "cannot see" condition and does not
+  start the grace rule (M8).
+- **Purpose.** Concealment for escapes and approaches, with counterplay by distance, airflow and close fighting.
+- **Evidence.** Real-world: visibility through smoke falls with density times path length (Beer–Lambert law; from
+  memory, not verified here). Depth as the rule is a proposal.
+- **Levers.** See-through depth, amount per source, lifetime, airflow response.
+- **Hypothesis.** Players use clouds on purpose, and fights inside them stay readable.
+
+### M7. Updraft
+
+- **Principle.** Rising air lifts what responds to it, and only inside the column.
+- **Applies to.** Airborne bodies inside a convection column (M2).
+- **Rules:**
+  - Lift is upward acceleration, scaled by the body's airflow responsiveness. Mass alone does not decide
+    responsiveness. A Flying type does not decide it.
+  - A glider (the `glider` capability, LOCOMOTION.md) rises while it holds glide.
+  - Any other airborne body gets a longer, higher jump.
+  - A grounded body gets no lift.
+  - Lift never raises a body above the column's top. The source's size sets the column's height.
+  - Leaving the column ends the lift.
+  - The column lasts as long as its source. Fuel, extinguishing and regrowth bound it.
+  - Both teams use a column.
+- **Flight.** Sustained flight is reserved (LOCOMOTION.md `fly`). It gets its own limit in a column when it is built.
+- **Purpose.** Vertical traversal from fire that both teams can use and counter.
+- **Evidence.** Real-world: gliders gain altitude in rising air ([FAA Glider Flying Handbook](https://www.faa.gov/regulations_policies/handbooks_manuals/aviation/glider_handbook)).
+  Precedent: Tears of the Kingdom's campfire updrafts (the owner's baseline). The column bound is a proposal.
+- **Levers.** Lift strength, responsiveness per species, column height per source size, column width.
+- **Hypothesis.** A rider at the column's top is exposed, and nobody holds a column longer than its fuel lasts.
+
+### M8. Conditions (offered to the status design, row SC)
+
+- **Principle.** A significant condition builds up on a meter before it takes effect.
+- **The owner's words (2026-12-20):** "i want in general alot of significant status conditions or things like hard cc to
+  be accumalted by x stacks i am thinking maybe 5 as the global default max threshold to reach for anything"; "every
+  major condition should be independent"; "once a maojr conditoin is met then only one always being triggered whatever
+  is first and rest stacks get cleared … maybe minor ones that dont do much their own but can combnine with others is ok
+  to stack together".
+- **Meter.** Each condition has its own meter. The default capacity is 5 stacks. A species, ability or upgrade can
+  change it.
+- **Trigger and duration.** The condition triggers when its meter is full. It lasts while the meter drains to 0. Input
+  of the same kind refills the meter (this is the refresh). Removal (a cleanse or a counter) empties it.
+- **Groups:**
+  - **Major:** a condition that removes significant agency. The owner's examples: a stun, "can't see anything on
+    screen", silence ("maybe … need to experiment and playtest to decide").
+  - **Damage:** for example Burn. It removes no agency.
+- **Exclusivity and grace.** While a major condition drains:
+  - no new condition of either group applies;
+  - the other meters do not fill;
+  - the stacks already on the other meters clear when the major condition triggers.
+
+  A damage condition grants no protection. Reason: a self-inflicted Burn must not shield against crowd control.
+- **Minor states.** A state that does little alone and changes other rules can sit alongside anything. Moisture (M3)
+  is one.
+- **Left to the status design:** the full list and group of each condition, the limit on refreshes, any immunity after
+  a condition ends, and how several meters show on screen (the owner: "would need to think and figure out best ux").
+- **Evidence.** Canon: a Pokémon carries one non-volatile status at a time; volatile conditions stack
+  ([Bulbapedia, Status condition](https://bulbapedia.bulbagarden.net/wiki/Status_condition)). The two groups and the
+  grace rule depart from canon for the shooter format.
+- **Levers.** Capacity, fill rate per source, drain rate per condition, refresh limit.
+- **Hypothesis.** Players do not feel a stun followed by Burn as unfair, and attackers cannot sequence conditions to
+  exploit the grace window.
+
+### M9. Shots carry their properties
+
+- **Principle.** A shot is an entity, and the same rules apply to it in the air as on the ground.
+- **Rules:**
+  - A flame shot is a heat source. A water shot carries moisture.
+  - When shots overlap, M1–M5 decide. Enough moisture puts out a flame shot (M3). A flame shot boils away a small water
+    shot, and makes mist by M3 rule 4.
+  - Heat and moisture reactions happen between all shots, teammates included.
+  - Weight cancellation (docs/SYSTEMIC.md "Projectiles as light bodies") applies only between opponents.
+- **The owner's purpose (2026-12-20):** "a fire team mate and water teammate aim together to create enough steam to let
+  their team escape and hide".
+- **Accepted cost.** An ally's water shot can put out your flame shot.
+- **Purpose.** Cooperative plays and skill duels without a type-pair table.
+- **Levers.** Payloads per shot, overlap radius, the per-tick interception budget.
+- **Hypothesis.** Steam combos happen, and accidental interference stays rare.
+
+### M10. Weather acts through properties
+
+- **Principle.** Weather changes the world's properties, not damage, wherever a property already gives the advantage.
+- **Rules:**
+  - Rain is a source of moisture.
+  - Sun raises the ambient value that things settle toward (M1).
+  - Weather changes damage only where no property already gives that advantage (VISION.md §5.2: no double advantage).
+- **For Fire:** the matching-type weather boost goes (today ×1.3 in `src/sim/combat.ts`). Rain applies no damage
+  penalty to Fire. Rain still weakens Fire strongly: no ignition, no Burn, doused fires.
+- **Accepted cost.** It departs from canon's Rain Dance and Sunny Day damage changes. The cue must show the real cause.
+- **Hypothesis.** Players explain "Fire is weak in rain" through wetness.
+
+### M11. Damage is a separate layer
+
+- The type chart stays as it is in the code today (`src/rules/elements.ts`, `rules.damage`). Its numbers are VISION.md
+  H6, an open decision.
+- A direct attack's damage takes its attack's type.
+- Environmental damage takes its classification from the damaging phenomenon, not from the attack that started it. A
+  fire that an Electric attack lit deals Fire damage.
+- Direct attacks hit enemies only. Hazards affect everyone (VISION.md §5.3, experimental).
+- Every phenomenon records who contributed to it: ignition, fuel, sustaining, redirection, suppression. The scoring
+  design decides credit. Attribution never changes a phenomenon's behaviour.
+- Resistance to damage does not prevent a physical or environmental effect.
+
+## Light
+
+Combustion and some sources output light. The game has one fixed time of day (D12) and no darkness. Light does nothing
+until darkness exists (the TD task, or caves). It gets its own round then. It never reveals through solid barriers and
+never removes invisibility.
+
+## Data-driven (D58 item 18)
+
+The owner (2026-12-20): "please ensure the architecture is module data dtiven so i can tweak everything until it feels
+right".
+
+- Every band edge, meter capacity, fill and drain rate, material property, see-through depth, lift strength, column size
+  and cap is data in `src/rules/`.
+- Each condition, each material and each substance is a data record, not code.
+- Each value is reachable from the live testing-values panel (TW2) for tuning in play.
+
+## What this replaces in the code (when I4 builds it)
+
+- The Heat column of the coat pair table, and Overload (`src/rules/reactions.ts`, `src/sim/coats.ts`).
+- `rules.reactions.soakedFire`.
+- The random burn chance (`defaultAilmentChance` and the burn roll in `src/sim/combat.ts`).
+- The matching-type weather boost for Fire (`rules.damage.weatherBoost` in `src/sim/combat.ts`).
+- Burn's fixed timer (`rules.damage.statusTime.burn`).
+
+The Wet, Cold and Charge parts of the coat system wait for the Water, Ice and Electric designs.
+
+## Contracts for later type designs
+
+| Contract | Owner of the detail |
+|---|---|
+| Cold is negative heat on M1's axis. Burn is removed at the Cold band. | Ice design |
+| Moisture caps heat (M3 rules 1–4). | Water design (accumulation and spread) |
+| Freeze, Conduct, Overload are not pair reactions. Any of them returns only as a property rule. | Ice and Electric designs |
+| An Electric effect with heat output heats by M2 and can ignite by M4. | Electric design (whether Electric effects carry heat) |
+| Growth restores fuel (M4). | Grass design |
+| Airflow bends columns and clouds (M2, M6, M7). | Flying and wind designs |
+| Conditions follow M8. | Status design (row SC) |
+| Weather follows M10. | Each type design |
