@@ -7,8 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { GATES, PROFILES, PROFILE_NAMES, REALISTIC_CROWD } from '../scripts/lib/gateprofiles';
 import {
-  FREE_CORES, JUDGES, NICE, checkSummary, defaultJobs, judge, planProfile, recordedScenarios, schedule, summarize,
-  type GateResult, type Job,
+  FREE_CORES, JUDGES, KEEP_BUILDS, NICE, buildsToPrune, checkSummary, defaultJobs, judge, parseProfiles, planProfile, planProfiles, profileSlice,
+  recordedScenarios, schedule, summarize, type GateResult, type Job,
 } from '../scripts/lib/gaterun';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -171,4 +171,30 @@ test('gates: the parallel phase runs niced, the alone phase at normal priority; 
     assert.ok(b1.b <= b2.a || b2.b <= b1.a, 'two browser gates never run at the same time');
     assert.ok(p1.a < p2.b && p2.a < p1.b, 'ungrouped jobs still run in parallel');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('gates: several profiles in one run hold each gate once, and each profile gets its own part (CX)', () => {
+  assert.deepEqual(parseProfiles('movement,render'), ['movement', 'render']);
+  assert.deepEqual(parseProfiles('base, base'), ['base']);
+  assert.equal(parseProfiles('movement,nope'), null);
+  assert.equal(parseProfiles(''), null);
+  assert.equal(parseProfiles(undefined), null);
+  const plan = planProfiles(['movement', 'render']).map((g) => g.id);
+  assert.equal(new Set(plan).size, plan.length, 'a gate twice');
+  for (const id of PROFILES.base) assert.equal(plan.filter((x) => x === id).length, 1, `${id} runs once`);
+  assert.deepEqual(new Set(plan), new Set([...planProfile('movement'), ...planProfile('render')].map((g) => g.id)));
+  for (const g of planProfiles(['movement', 'render'])) for (const n of g.needs ?? []) assert.ok(plan.indexOf(n) < plan.indexOf(g.id), `${g.id} before its need ${n}`);
+  const rows = plan.map((id) => row(id, 'pass', 0));
+  const part = profileSlice('movement', rows, [{ gate: 'three-signal' }, { gate: 'test' }], [{ gate: 'perf-sim-mesh' }]);
+  assert.deepEqual(part.gates.map((g) => g.id), planProfile('movement').map((g) => g.id));
+  assert.deepEqual(part.refs, [{ gate: 'test' }]);
+  assert.deepEqual(part.diagnostics, [{ gate: 'perf-sim-mesh' }]);
+});
+
+test('gates: the builds of the newest runs stay; a run still going keeps its build (CX)', () => {
+  const runs = Array.from({ length: 7 }, (_, i) => ({ dir: `r${i}`, mtimeMs: 1000 + i, finished: i !== 1 }));
+  // newest first: r6 r5 r4 r3 stay; of r2 r1 r0, r1 is still going
+  assert.deepEqual(buildsToPrune(runs, 4).sort(), ['r0', 'r2']);
+  assert.deepEqual(buildsToPrune(runs.slice(0, 3), 4), []);
+  assert.ok(KEEP_BUILDS >= 2, 'keep at least the two runs of a profile pair');
 });

@@ -64,3 +64,9 @@ meaning of any rule. Game code.
 Take the next free F- and D-numbers across `main` and the branches in flight.
 
 Set the row to its end state on the branch.
+
+## The owner's answer (2026-12-19)
+
+Item 4, the skills. Asked which groups Claude is still offered automatically in this project (Blender art; the memory
+tool's extra commands; documents and research; the extra engineering copies). The owner kept one: "Blender art (7)".
+The other groups are hidden from Claude's listing in this project and stay usable when the owner types their command.

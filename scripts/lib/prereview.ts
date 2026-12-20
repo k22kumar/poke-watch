@@ -223,6 +223,14 @@ export function nonRecordPaths(paths: string[]): string[] {
   return paths.filter((f) => f === 'docs/OWNER_PATHS' || !(f.startsWith('docs/') || f.endsWith('.md')));
 }
 
+/** The non-record paths whose patch differs between the reviewed commit and the head (F315, task CX). Each map holds a
+ *  path's patch id (`git patch-id --stable` of the branch's own diff of that path, from its merge base with `main`), or
+ *  '' where the branch does not change it. A clean rebase keeps every patch id, so it passes; a changed code patch, a
+ *  path the review did not see, or a dropped one fails. */
+export function changedPatches(reviewed: Record<string, string>, head: Record<string, string>): string[] {
+  return [...new Set([...Object.keys(reviewed), ...Object.keys(head)])].filter((f) => (reviewed[f] ?? '') !== (head[f] ?? '')).sort();
+}
+
 /** The facts a report quotes, taken from the gate summary so that no number is copied by hand. */
 export function gateFacts(s: Pick<Summary, 'profile' | 'commit' | 'wallSec' | 'gates' | 'counts'>, benchmarks: string[] = []): string[] {
   const w = Math.max(...s.gates.map((g) => g.id.length));

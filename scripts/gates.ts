@@ -1,11 +1,14 @@
 // The gate runner (task GR, docs/tasks/GR.md): runs a profile's gates in parallel processes at a lower priority, capped
 // by the CPU count less four, browser gates one at a time; then the perf gates alone, one at a time, so their timings
 // stay clean.
-//   npx tsx scripts/gates.ts --profile <base|movement|nav|world|render|hazards|full> [--jobs N] [--no-ref] [--base <commit>]
-//                            [--python <path>] [--list]
+//   npx tsx scripts/gates.ts --profile <base|movement|nav|world|render|hazards|full>[,<another>...] [--jobs N] [--no-ref]
+//                            [--base <commit>] [--python <path>] [--list]
 // Prints a table and writes the JSON summary .gates/<commit>-<profile>.json (schema: scripts/lib/gaterun.ts checkSummary;
 // <commit> is HEAD's short hash, with "-dirty" when the checkout has changes), each gate's log under
-// .gates/<commit>-<profile>/logs/. Exits 1 when a gate failed. A gate whose script a later task writes is listed "not built
+// .gates/<commit>-<profile>/logs/. Several profiles (`--profile movement,render`, task CX) run the union of their gates
+// once each (the base gates once), with the logs under .gates/<commit>-movement+render/logs/, and write one summary per
+// profile: each holds its own gates and the run's wall time. At the end the run removes the `build/` folder of every
+// finished run but the newest four (KEEP_BUILDS); summaries and logs stay. Exits 1 when a gate failed. A gate whose script a later task writes is listed "not built
 // yet"; a browser gate with no browser to drive is "skipped": neither is a pass (the summary's `complete` is false).
 // The gates and profiles are data: scripts/lib/gateprofiles.ts.
 //   --jobs N       CPU slots for the parallel phase (default: os.availableParallelism() - 4, at least 1: four cores stay
@@ -23,17 +26,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { GATES, PROFILE_NAMES, type GateDef, type ProfileName } from './lib/gateprofiles';
 import {
-  COMPARES, browserMissing, defaultJobs, judge, checkSummary, fill, git, planProfile, refPaths, schedule, shellLine, snapshot, summarize,
-  type Ctx, type GateResult, type Job, type RefResult, type Summary,
+  COMPARES, KEEP_BUILDS, browserMissing, buildsToPrune, defaultJobs, judge, checkSummary, fill, git, parseProfiles, planProfiles, profileSlice, refPaths,
+  schedule, shellLine, snapshot, summarize, type Ctx, type GateResult, type Job, type RefResult, type Summary,
 } from './lib/gaterun';
 
 const argv = process.argv.slice(2);
 const opt = (k: string) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
-const profile = opt('--profile') as ProfileName | undefined;
-if (!profile || !PROFILE_NAMES.includes(profile)) {
-  console.error(`usage: npx tsx scripts/gates.ts --profile <${PROFILE_NAMES.join('|')}> [--jobs N] [--no-ref] [--base <commit>] [--python <path>] [--list]`);
+const profiles = parseProfiles(opt('--profile'));
+if (!profiles) {
+  console.error(`usage: npx tsx scripts/gates.ts --profile <${PROFILE_NAMES.join('|')}>[,<another>...] [--jobs N] [--no-ref] [--base <commit>] [--python <path>] [--list]`);
   process.exit(2);
 }
+const profile = profiles.join('+');
 const root = path.resolve(import.meta.dirname, '..');
 const cap = Math.max(1, Number(opt('--jobs') ?? defaultJobs(os.availableParallelism())));
 const head = git(root, 'rev-parse', '--short=12', 'HEAD') ?? 'nocommit';
@@ -41,7 +45,7 @@ const dirty = (git(root, 'status', '--porcelain') ?? '') !== '';
 const name = `${head}${dirty ? '-dirty' : ''}-${profile}`;
 const runDir = path.join(root, '.gates', name);
 const ctx: Ctx = { root, run: runDir, build: path.join(runDir, 'build'), python: opt('--python') ?? process.env.GATES_PYTHON ?? path.join(root, '.venv', 'bin', 'python') };
-const plan = planProfile(profile);
+const plan = planProfiles(profiles);
 
 if (argv.includes('--list')) {
   for (const g of plan) console.log(`${g.id.padEnd(18)} ${g.notBuilt ? `(not built yet: ${g.notBuilt}) ` : ''}${g.alone ? '(alone) ' : ''}${shellLine(fill(g.run, ctx))}`);
@@ -143,11 +147,29 @@ for (const r of refs) {
 }
 
 const gates = plan.map((g) => results.get(g.id)!);
-const summary = summarize({ profile, commit: head, dirty, base, startedAt, wallSec: Math.round((performance.now() - t0) / 100) / 10, jobs: cap }, gates, refs, diagnostics);
-const problems = checkSummary(summary);
-if (problems.length) throw new Error(`gates: the summary breaks its own schema: ${problems.join('; ')}`);
-const file = path.join(root, '.gates', `${name}.json`);
-fs.writeFileSync(file, JSON.stringify(summary, null, 1) + '\n');
+const wallSec = Math.round((performance.now() - t0) / 100) / 10;
+const summary = summarize({ profile, commit: head, dirty, base, startedAt, wallSec, jobs: cap }, gates, refs, diagnostics);
+// one summary per profile, named as a run of that profile alone, so the reuse rule and the pre-review check find it
+const files: string[] = [];
+for (const p of profiles) {
+  const part = profiles.length === 1 ? summary : (() => { const sl = profileSlice(p as ProfileName, gates, refs, diagnostics); return summarize({ profile: p, commit: head, dirty, base, startedAt, wallSec, jobs: cap }, sl.gates, sl.refs, sl.diagnostics); })();
+  const problems = checkSummary(part);
+  if (problems.length) throw new Error(`gates: the summary breaks its own schema: ${problems.join('; ')}`);
+  const f = path.join(root, '.gates', `${head}${dirty ? '-dirty' : ''}-${p}.json`);
+  fs.writeFileSync(f, JSON.stringify(part, null, 1) + '\n');
+  files.push(rel(f));
+}
+fs.writeFileSync(path.join(runDir, 'finished'), new Date().toISOString() + '\n');
+
+// ---- keep the builds of the newest runs only (CX); summaries and logs stay
+const gatesDir = path.join(root, '.gates');
+const runs = fs.readdirSync(gatesDir, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== 'ref' && fs.existsSync(path.join(gatesDir, d.name, 'build')))
+  .map((d) => {
+    const dir = path.join(gatesDir, d.name);
+    return { dir, mtimeMs: fs.statSync(path.join(dir, 'build')).mtimeMs, finished: fs.existsSync(path.join(dir, 'finished')) || fs.existsSync(`${dir}.json`) };
+  });
+const pruned = buildsToPrune(runs, KEEP_BUILDS);
+for (const dir of pruned) fs.rmSync(path.join(dir, 'build'), { recursive: true, force: true });
 
 // ---- the table
 const w = Math.max(...gates.map((g) => g.id.length));
@@ -156,6 +178,7 @@ for (const g of gates) console.log(`${g.id.padEnd(w)}  ${(g.status === 'pass' &&
 for (const r of refs) console.log(`reference ${r.id}${r.commit ? ` @ ${r.commit}` : ''}: ${r.status} (${r.note})`);
 for (const d of diagnostics) console.log(`diagnostic ${d.gate}: ${d.text}`);
 const c = summary.counts;
-console.log(`\n${c.pass} pass, ${c.fail} fail, ${c.skipped} skipped, ${c['not built yet']} not built yet; wall ${summary.wallSec.toFixed(1)} s; summary ${rel(file)}`);
+console.log(`\n${c.pass} pass, ${c.fail} fail, ${c.skipped} skipped, ${c['not built yet']} not built yet; wall ${summary.wallSec.toFixed(1)} s; summary ${files.join(', ')}`);
+if (pruned.length) console.log(`removed the builds of ${pruned.length} older run(s) under .gates/ (the newest ${KEEP_BUILDS} keep theirs)`);
 console.log(summary.ok ? (summary.complete ? 'GATES PASS' : 'GATES PASS, INCOMPLETE (skipped or not built yet: not passes)') : 'GATES FAIL');
 process.exitCode = summary.ok ? 0 : 1;

@@ -183,6 +183,37 @@ export function planProfile(profile: ProfileName): GateDef[] {
   return out;
 }
 
+/** The profiles of one run (CX): `--profile movement,render` runs the union of their gates once each, so the four base
+ *  gates run once, and writes one summary per profile. Returns null for an unknown name or an empty list. */
+export function parseProfiles(arg: string | undefined): ProfileName[] | null {
+  if (!arg) return null;
+  const names = [...new Set(arg.split(',').map((s) => s.trim()).filter(Boolean))];
+  if (!names.length || names.some((n) => !(n in PROFILES))) return null;
+  return names as ProfileName[];
+}
+
+/** The gates of several profiles, each once, in the order of the profiles (a need before the gate that needs it). */
+export function planProfiles(profiles: ProfileName[]): GateDef[] {
+  const out: GateDef[] = [], seen = new Set<string>();
+  for (const p of profiles) for (const g of planProfile(p)) if (!seen.has(g.id)) { seen.add(g.id); out.push(g); }
+  return out;
+}
+
+/** One profile's part of a run of several: its gates, and the references and diagnostics of those gates. */
+export function profileSlice<T extends { gate: string }, U extends { gate: string }>(profile: ProfileName, gates: GateResult[], refs: T[], diagnostics: U[]) {
+  const ids = new Set(planProfile(profile).map((g) => g.id));
+  return { gates: gates.filter((g) => ids.has(g.id)), refs: refs.filter((r) => ids.has(r.gate)), diagnostics: diagnostics.filter((d) => ids.has(d.gate)) };
+}
+
+/** How many runs keep their build under .gates/ (CX: `.gates/` held 1.4 GB of builds, about 28 MB a run). */
+export const KEEP_BUILDS = 4;
+
+/** The run folders whose `build/` goes (CX): every finished run (its summary exists) past the newest `keep`, by the
+ *  build's time. A run still going has no summary yet and keeps its build. Summaries and logs always stay. */
+export function buildsToPrune(runs: { dir: string; mtimeMs: number; finished: boolean }[], keep = KEEP_BUILDS): string[] {
+  return [...runs].sort((a, b) => b.mtimeMs - a.mtimeMs).slice(keep).filter((r) => r.finished).map((r) => r.dir);
+}
+
 export interface Ctx { root: string; run: string; build: string; python: string }
 export const fill = (argv: string[], c: Ctx, out = '') => argv.map((a) => a.replace(/\{(root|run|build|python|out)\}/g, (_, k: string) => (k === 'out' ? out : c[k as keyof Ctx])));
 export const shellLine = (argv: string[]) => argv.map((a) => (/^[\w./:=@%+,-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`)).join(' ');

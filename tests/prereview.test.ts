@@ -2,12 +2,15 @@
 // script checks of a task branch before a review round is spent on it. Invariants of the task loop, no game code.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { GATES, PROFILES, PROFILE_NAMES } from '../scripts/lib/gateprofiles';
 import { summarize, type GateResult } from '../scripts/lib/gaterun';
 import {
-  allowedNotBuilt, briefParts, claimedPaths, coveredBy, definedFNumbers, deletedFindings, deletedNotNamed, failed, gateFacts,
+  allowedNotBuilt, briefParts, changedPatches, claimedPaths, coveredBy, definedFNumbers, deletedFindings, deletedNotNamed, failed, gateFacts,
   namingText, newFNumbers, nonRecordPaths, ownerFindings, parseArgs, parseNameStatus, profileOf, profilesNamed, reuseOf,
   rowState, testsWithRemovals, type GuardLib,
 } from '../scripts/lib/prereview';
@@ -226,4 +229,37 @@ test('gates (LE, D56): the 500-Pokémon benchmark runs once; the judged gate kee
   assert.ok(!bench.run.includes('--repeat'), 'one raw run: nobody judges its numbers');
   assert.ok(bench.note?.some((n) => new RegExp(n, 'm').test('p50 1.396 ms  p95 1.795 ms  p99 2.094 ms  max 5.519 ms')), 'its note is the raw percentile line');
   assert.deepEqual(real.run.slice(real.run.indexOf('--repeat'), real.run.indexOf('--repeat') + 2), ['--repeat', '3'], 'the judged gate is the min of 3');
+});
+
+test('prereview: --reviewed compares the branch\'s own patches, so a clean rebase passes and a changed code patch fails (F315, CX)', () => {
+  assert.deepEqual(changedPatches({ 'src/a.ts': 'p1', 'scripts/b.ts': 'p2' }, { 'src/a.ts': 'p1', 'scripts/b.ts': 'p2' }), []);
+  assert.deepEqual(changedPatches({ 'src/a.ts': 'p1' }, { 'src/a.ts': 'p9' }), ['src/a.ts']);
+  assert.deepEqual(changedPatches({ 'src/a.ts': 'p1' }, { 'src/a.ts': 'p1', 'src/new.ts': 'p3' }), ['src/new.ts'], 'a path the review did not see');
+  assert.deepEqual(changedPatches({ 'src/a.ts': 'p1', 'src/gone.ts': 'p4' }, { 'src/a.ts': 'p1', 'src/gone.ts': '' }), ['src/gone.ts'], 'a patch dropped');
+
+  // the whole script on a small repository: review, main moves, a clean rebase, a record fix; then a code change
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prereview-f315-'));
+  try {
+    const git = (...a: string[]) => { const r = spawnSync('git', a, { cwd: dir, encoding: 'utf8' }); assert.equal(r.status, 0, `git ${a.join(' ')}: ${r.stderr}`); return r.stdout.trim(); };
+    const write = (f: string, text: string) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), text); };
+    const commit = (m: string) => { git('add', '-A'); git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', m); return git('rev-parse', 'HEAD'); };
+    git('init', '-q', '-b', 'main');
+    write('src/a.ts', 'export const a = 1;\n'); write('src/c.ts', 'export const c = 1;\n'); write('docs/x.md', 'x\n');
+    // the script reads the guards' matcher and the owner's paths of the repository it runs in
+    fs.cpSync(path.join(root, '.claude/hooks'), path.join(dir, '.claude/hooks'), { recursive: true });
+    write('docs/OWNER_PATHS', fs.readFileSync(path.join(root, 'docs/OWNER_PATHS'), 'utf8'));
+    commit('base');
+    git('checkout', '-q', '-b', 'task');
+    write('src/a.ts', 'export const a = 2;\n'); write('docs/x.md', 'x\ny\n');
+    const reviewed = commit('task');
+    git('checkout', '-q', 'main'); write('src/c.ts', 'export const c = 2;\n'); commit('main moves');
+    git('checkout', '-q', 'task'); git('-c', 'user.name=t', '-c', 'user.email=t@t', 'rebase', '-q', 'main');
+    write('docs/x.md', 'x\ny\nz\n'); commit('record fix');
+    const run = () => spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), path.join(root, 'scripts/prereview.ts'), 'ZZ', '--reviewed', reviewed], { cwd: dir, encoding: 'utf8' });
+    const line = (r: { stdout: string; stderr: string }) => r.stdout.split('\n').find((l) => /\brecords\b/.test(l) && /reviewed|review read/.test(l)) ?? `no records line in:\n${r.stdout}\n${r.stderr}`;
+    const clean = run();
+    assert.match(line(clean), /^ok\b.*patch the review read.*rebased/, 'a clean rebase and a record fix pass');
+    write('src/a.ts', 'export const a = 3;\n'); commit('a code change after the review');
+    assert.match(line(run()), /^FAIL\b.*src\/a\.ts/, 'a changed code patch fails');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
