@@ -400,3 +400,112 @@ Read from the code; nothing was run in a browser and nothing changed. Each point
     `passes.ts`), the ordered dither of Pokémon shadows (`src/rules/actorlight.ts`), and stippled particle edges
     (`src/render/three/effects.ts`). *Corrected 2026-12-17 (D54): the owner's dark outlines were not the ink pass, see "The owner's answers for TW2" 1.* The dark outlines are the ink pass (the `lowpoly` profile's ink share 0.35 per role)
     and the own silhouette's keyline.
+
+## The owner's walk of TW1 and TW1-R (2026-12-19)
+
+On `main` 4aab869, the shape test ground, with two screenshots: a wide pale-blue Pokémon (Avalugg) by the change yard's
+log, its lower body drawn as a flat light-blue shape and its ring on the log's top; the same Pokémon at a brown
+terrace block by the worn stair, its lower body cut by the block's corner the same way. The owner's words, as given:
+
+> There appear to be widespread clipping issues throughout the game. The attached screenshot shows a Pokémon sprite
+> appearing to intersect a boulder. This is another example of the clipping issues I have encountered during gameplay.
+>
+> Review the fundamental logic responsible for collision detection, collision resolution, and visual interactions
+> between Pokémon and environmental geometry. Determine whether these issues originate from a shared underlying problem
+> rather than isolated cases.
+>
+> The goal is to establish a robust, generalized system that:
+>
+> - Works consistently across all Pokémon, regardless of their size, shape, or sprite dimensions.
+> - Handles different environmental objects, terrain shapes, slopes, and elevations correctly.
+> - Prevents unintended physical penetration and visually incorrect intersections.
+> - Maintains consistent behaviour during movement and interactions with environmental geometry.
+> - Supports new Pokémon and environmental assets without requiring individual clipping fixes.
+>
+> Prioritize correcting the underlying logic over applying object-specific or Pokémon-specific workarounds. Verify the
+> system across a representative range of Pokémon and environmental geometry.
+>
+> I am unsure whether these issues originate from collision geometry, sprite rendering, depth handling, or another
+> system. Investigate the actual causes before deciding how to resolve them.
+
+> Whenever I report a gameplay issue involving a specific Pokémon, the fixes tend to focus on that individual Pokémon
+> rather than the fundamental logic responsible for the issue. I noticed that some Pokémon, such as Pichu, appear to be
+> pushed sideways when moving close to wall edges. For example, when a wall edge is close to the Pokémon's right side,
+> the Pokémon sometimes shifts to the right as if the system is forcing it to hug the wall.
+>
+> Movement should remain consistent with the player's directional input. Collision handling should prevent
+> penetration without introducing unintended lateral movement or pulling the Pokémon towards nearby surfaces.
+>
+> Investigate the underlying movement and collision logic across all Pokémon. Do not treat Pichu as an isolated case.
+> Ensure the behaviour is consistent across different Pokémon sizes, collision shapes, and environmental geometry.
+>
+> Treat the Pokémon, object, or scenario in my feedback as an example of the problem, not as the intended scope of the
+> fix.
+>
+> When investigating gameplay issues:
+>
+> - Identify the root cause and determine whether it affects other Pokémon, objects, or gameplay scenarios.
+> - Review the shared systems and underlying logic before modifying individual entities.
+> - Prioritize generalized solutions that work consistently across all applicable entities and scenarios.
+> - Avoid entity-specific fixes, hardcoded exceptions, and temporary workarounds unless the issue is genuinely unique to
+>   that entity.
+> - Verify that the fix resolves the underlying issue across a representative range of applicable scenarios, not just
+>   the example I reported.
+>
+> The goal is to build robust, reusable systems that handle existing and future content correctly by design. I should
+> not need to report the same underlying issue separately for every Pokémon or environmental object.
+>
+> Do not assume that every issue has a universal cause. Investigate the scope first, then implement the fix at the
+> appropriate architectural level.
+
+### What the investigation measured (2026-12-19, `main` 4aab869)
+
+Probes in a scratch folder (not in the repository); nothing in the game changed. No body overlapped a solid in any
+of them: the clipping the owner saw is the picture and the camera, from three causes, and the sideways shift is the
+camera. ROADMAP F316–F319 hold the numbers.
+
+1. **A solid between the camera and the own Pokémon** (F318). Reproduced in Chrome's headless mode with Avalugg,
+   Feraligatr, Tauros and Pichu at ten places (on the log, behind it, beside it, the worn stair by each wall, the
+   terrace's edge, open ground, beside the slope's wall, behind the yard box): the first screenshot is Avalugg standing
+   on the ground behind the log, not on it; the second is Avalugg on the stair's top step with the wall between the
+   lens and its body. A ray from the lens to each sample point of the body's own columns meets the solid before the
+   body's front, so a 3D model would be hidden there too; the own silhouette draws the hidden part in the team colour.
+2. **The own ring is drawn over everything** (F319), so a Pokémon behind the log looks as if it stands on it.
+3. **The picture is wider than the body** (F317): every roster Pokémon, median 2.0×, Avalugg 3.5×. Beside a wall, the
+   body's own columns are never hidden; the picture past the body is.
+4. **The sideways shift** (F316): with a wall close on the right the camera's shoulder comes in, so the Pokémon moves
+   from about 27 % across the screen to 46–50 %; the body walks straight. 2,794 sim walks past every object's faces
+   and corners on the test ground, five size classes: a body is never drawn toward a wall; it slides along a face that
+   blocks it at a slant and is deflected away from a rock it brushes.
+
+### The owner's answers (2026-12-19)
+
+Asked in game terms, the recommended option first (the questions and options in ROADMAP D57):
+
+1. TW1 and TW1-R: "Approve both (Recommended)".
+2. A Pokémon's picture cut by a wall beside it: "Make bodies as wide as art" (offered: hide only where the body is
+   hidden, recommended; make bodies as wide as art; draw the art smaller; leave it).
+3. A solid between the camera and the own Pokémon: "Camera keeps it in view (Recommended)".
+4. The shift near a wall on the right: "Try both live (Recommended)".
+
+### Answer 2: the impact list (`/design`, 2026-12-19, for the owner to confirm)
+
+Bodies as wide as their pictures changes what plays, so it is listed before any brief:
+
+- **What a player feels.** Each Pokémon's body (what walls stop, what it pushes, where it fits) becomes as wide as its
+  picture at its widest: Avalugg from 1.3 m to about 4.6 m across, Dugtrio about 3.5 m, Feraligatr 3.5 m, Tauros and
+  Mewtwo about 3.1–3.3 m, Pichu 1.0 m. A round body is as wide every way, so a long Pokémon is as wide head-on as its
+  side view (Quilava's tail). On the test ground the tunnel is 1.4 m wide inside, the worn stair 2.8 m between its
+  walls and the slope 3.0 m: none of the Large or Extra Large Pokémon would fit them. Bigger bodies are bigger targets
+  if hit areas follow them, and a crowd spreads wider.
+- **Systems.** The size classes, which set every body today (docs/SIZING.md); the movement capsule; Pokémon pushing
+  each other (docs/COLLISION.md); navigation, whose three widths (narrow, large, extra large) are built into each map's
+  routes; the map generator's clearances and its check that every size reaches every place (docs/WORLDGEN3D.md); the
+  hit areas; the crowd's speed (the 50-Pokémon budget, D49).
+- **What stops holding.** Footprints by size class (the size rework, docs/SIZING.md); the three navigation widths
+  (I3); the generator's clearance bands and the test ground's passages (SH3, F309: the log narrower than most bodies
+  would be narrower than all); every replay and stuck-check baseline (re-recorded once, D8).
+- **What it does not fix.** A solid between the camera and the Pokémon (answer 3, TW3) and the ring drawn over
+  everything (TW7).
+- **Size.** Several tasks (sizing, navigation, the maps and their checks, the baselines), with the maps rebuilt to the
+  new widths; G2a's River Gorge would be designed for them.
