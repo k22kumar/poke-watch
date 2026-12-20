@@ -33,6 +33,7 @@ import { registry } from '../assets/registry';
 import { signalSection, type SignalSettings } from './signalsettings';
 import { TYPE_OF, typeBadge, itemIcon, ICON_LICENSE } from './pixicons';
 import { WEIGHT_NAMES } from '../rules/species';
+import { AA_CHOICES, AA_LABEL, DYN_TARGETS, RENDER_SCALES, TESTING_ROWS, type AaChoice } from '../rules/picture';
 
 function outlineText(g: CanvasRenderingContext2D, t: string, x: number, y: number, color: string) {
   for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) drawText(g, t, x + dx, y + dy, '#1b1630');
@@ -56,7 +57,7 @@ function h(tag: string, attrs: Attrs = {}, ...kids: Kid[]): HTMLElement {
 }
 const btn = (label: Kid | Kid[], onclick: () => void, cls = 'btn', extra: Attrs = {}) => h('button', { type: 'button', class: cls, onclick, ...extra }, ...(Array.isArray(label) ? label : [label]));
 
-interface UISettings extends SignalSettings { volume: number; music: number; master: number; cries: number; muted: boolean; quality: number; numbers: boolean; camera: string; shake: number; combat: 'aimed' | 'assist' | 'auto'; sens: number; invertY: boolean; fov: number; keys: KeyBindings; pad: PadBindings; graphics: 'auto' | 'compat' }
+interface UISettings extends SignalSettings { volume: number; music: number; master: number; cries: number; muted: boolean; quality: number; numbers: boolean; camera: string; shake: number; combat: 'aimed' | 'assist' | 'auto'; sens: number; invertY: boolean; fov: number; keys: KeyBindings; pad: PadBindings; graphics: 'auto' | 'compat'; renderScale: number; aa: AaChoice; dynRes: number }
 interface UIHooks {
   start(mode: Mode, species: string, seed: number): void;
   /** `via`: 'click' from the Resume button (a user gesture, so the mouse can be captured in it), 'key' from Esc / Backspace
@@ -99,6 +100,21 @@ function graphicsRow(
 ): HTMLElement[] {
   const [label, group] = seg('Graphics', [['Automatic', 'auto'], ['Compatibility mode (WebGL 2)', 'compat']], () => S.graphics, (v) => { S.graphics = v; });
   return [label, group, h('small', {}, 'Applies when the page reloads')];
+}
+
+/** Settings → Display (task TW2; owner, 2026-12-17, D54 item 3: "Make these settings accessible so I can experiment
+ *  with the balance during gameplay testing"): the render scale, the anti-aliasing and dynamic resolution, applied live */
+function displayRows(
+  S: { renderScale: number; aa: AaChoice; dynRes: number },
+  h: (tag: string, attrs?: Record<string, unknown>, ...kids: (Node | string | null | false | undefined)[]) => HTMLElement,
+  seg: (label: string, opts: [string, string | number][], get: () => string | number, set: (v: any) => void) => HTMLElement[],
+): HTMLElement[] {
+  return [
+    ...seg('Render scale', RENDER_SCALES.map((k) => [`${Math.round(k * 100)}%`, k] as [string, number]), () => S.renderScale, (v) => { S.renderScale = v; }),
+    ...seg('Anti-aliasing', AA_CHOICES.map((k) => [AA_LABEL[k], k] as [string, string]), () => S.aa, (v) => { S.aa = v; }),
+    ...seg('Dynamic resolution', DYN_TARGETS.map((k) => [k ? `Hold ${k} fps` : 'Off', k] as [string, number]), () => S.dynRes, (v) => { S.dynRes = v; }),
+    h('small', {}, 'Lower scale for speed; dynamic resolution lowers it only while frames run slow'),
+  ];
 }
 
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -774,6 +790,7 @@ export class UI {
       h('div', { class: 'settings' },
         // the graphics choice (X1a; owner, 2026-12-07, D50): read once when the page loads
         ...(this.hooks.signals3d ? graphicsRow(S, h, seg) : []),
+        ...(this.hooks.signals3d ? displayRows(S, h, seg) : []),
         ...toggle('Damage numbers', () => S.numbers, (v) => { S.numbers = v; })),
       ...(this.hooks.signals3d ? signalSection(S, h, seg, (l, f, c) => btn(l, f, c), () => this.hooks.applySettings(), rebuild) : []),
       h('div', { class: 'row-btns' },
@@ -956,6 +973,23 @@ export class UI {
     }
     // first under the heading, so it is in view without scrolling the panel
     el.children[1].after(h('h4', {}, 'Play as'), h('div', { class: 'row play-as' }, pick, btn('Restart as', () => { if (this.hooks.become(pick.value)) this.show('tuning', false); else this.hooks.sound('denied'); }, 'btn small')));
+    // task TW2: the testing values (rules/picture.ts TESTING_ROWS), live, not saved; later tasks add rows there
+    el.append(h('h4', {}, 'Testing values'), h('div', { class: 'sub2' }, 'Picture and camera values to try in play. Not saved: a reload brings the defaults back.'));
+    let group = '';
+    for (const r of TESTING_ROWS) {
+      if (r.group !== group) { group = r.group; el.append(h('h4', {}, group)); }
+      if (r.kind === 'number') {
+        const val = h('span', {}, String(r.get()));
+        const inp = h('input', { type: 'range', min: r.min, max: r.max, step: r.step, value: r.get(), 'aria-label': `${group}: ${r.label}`, title: r.help }) as HTMLInputElement;
+        inp.oninput = () => { r.set(Number(inp.value)); val.textContent = inp.value; };
+        el.append(h('div', { class: 'row', title: r.help }, h('span', {}, r.label), inp, val));
+      } else {
+        const inp = h('input', { type: 'color', value: r.get() || '#8cf2ff', 'aria-label': `${group}: ${r.label}`, title: r.help }) as HTMLInputElement;
+        const note = h('span', {}, r.get() ? '' : 'team');
+        inp.oninput = () => { r.set(inp.value); note.textContent = ''; };
+        el.append(h('div', { class: 'row', title: r.help }, h('span', {}, r.label), inp, btn('Reset', () => { r.set(''); note.textContent = 'team'; }, 'btn small'), note));
+      }
+    }
     let god = false;
     el.append(h('div', { class: 'btns' },
       btn('Clear wild', () => T.killAll(), 'btn small'),

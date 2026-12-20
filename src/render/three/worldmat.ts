@@ -8,8 +8,9 @@
 //   - emissive for self-lit liquids.
 // The liquid kind is the same family with transparency (Q18.3). Normal modes are the geometry's (render/world3d/mesh.ts).
 // Every value here comes from a ResolvedStyle (rules/styles) or the LightUniforms of the one time-of-day path.
-import { DoubleSide, FrontSide, LightingModel, NodeMaterial, Vector3, type Texture } from 'three/webgpu';
-import { Discard, Fn, attribute, clamp, diffuseColor, dot, float, floor, fract, length, max, min, mix, mod, mrt, normalView, normalWorld, packNormalToRGB, positionWorld, screenCoordinate, select, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { BlendMode, DoubleSide, FrontSide, LightingModel, MaterialBlending, NodeMaterial, Vector3, type Texture } from 'three/webgpu';
+import { Discard, Fn, attribute, clamp, diffuseColor, dot, float, floor, fract, length, max, min, mix, mrt, normalView, normalWorld, packNormalToRGB, positionWorld, select, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { PICTURE, type Picture } from '../../rules/picture';
 import type { Ramp } from '../../rules/styles/profiles';
 import type { RoleMaterial } from '../../rules/styles/resolve';
 import type { PaintBlock } from '../../rules/styles/profiles';
@@ -34,38 +35,73 @@ export class WorldLight {
   }
 }
 
-/** Props between the lens and the Pokémon dissolve (task I2b): props never stop the 3D rig's lens (render/rigworld.ts,
- *  owner 2026-11-18), so the world material of a prop role (FRAMING.lensPasses) transcribes the old billboard props' two
- *  rules (render/tilestage.ts BB_FS): a 50 % screen door within 1.1 m of the line from the lens to the Pokémon, on the
- *  lens's side of it, and an ordered dissolve near the lens out to where the Pokémon stands (full from 3/8 of that in).
- *  Dressing near a low lens takes the second rule too (owner, D16; F97): G1b's dressing materials pass it. Written once a
- *  frame by the scene */
+/** Props between the lens and the Pokémon fade (task I2b; its look task TW2, D54 item 4): props never stop the 3D rig's
+ *  lens (render/rigworld.ts, owner 2026-11-18), so the world material of a prop role (FRAMING.lensPasses) keeps I2b's two
+ *  rules of where a prop gives way (render/tilestage.ts BB_FS): within 1.1 m of the line from the lens to the Pokémon,
+ *  on the lens's side of it, and near the lens out to where the Pokémon stands (full from 3/8 of that in). Dressing near
+ *  a low lens takes the second rule too (owner, D16; F97): G1b's dressing materials pass it.
+ *  TW2: in place of I2b's 50 % screen door and ordered dissolve, smooth partial transparency (no blur, no distortion):
+ *  inside the line a prop keeps `PICTURE.seeThrough.minOpacity`, at the lens `nearOpacity`, across a soft band of
+ *  `edge` metres at the rules' edges. The line follows the lens and the Pokémon at `fadeSpeed` a second, so a prop coming
+ *  into the way fades out over time and one leaving it fades back. Drawing only: collision, the aim and attack
+ *  obstruction never read it. Written once a frame by the scene */
 export class LensDissolve {
   readonly lens = new Vector3(); readonly subject = new Vector3(); readonly feet = new Vector3(); readonly behind = new Vector3(0, 0, 1);
   readonly uLens: N = uniform(this.lens); readonly uSubject: N = uniform(this.subject); readonly uFeet: N = uniform(this.feet); readonly uBehind: N = uniform(this.behind);
   readonly uNear: N = uniform(4);
-  /** the lens, the Pokémon's feet and its sight point (the 3D rig's origin) */
-  set(lens: readonly number[], feet: readonly number[], subject: readonly number[]) {
-    this.lens.set(lens[0], lens[1], lens[2]); this.feet.set(feet[0], feet[1], feet[2]); this.subject.set(subject[0], subject[1], subject[2]);
-    const bx = lens[0] - feet[0], bz = lens[2] - feet[2], bl = Math.hypot(bx, bz) || 1;
+  /** the line's length (m), for the soft band along it */
+  readonly uLen: N = uniform(1);
+  /** the testing values (rules/picture.ts PICTURE.seeThrough), written by `set` */
+  readonly uMin: N = uniform(PICTURE.seeThrough.minOpacity); readonly uNearMin: N = uniform(PICTURE.seeThrough.nearOpacity); readonly uEdge: N = uniform(PICTURE.seeThrough.edge);
+  private primed = false;
+  /** the lens, the Pokémon's feet and its sight point (the 3D rig's origin), the frame's seconds, and the testing values
+   *  (the page's, through the scene's host: render/threehost.ts): the line follows them at the fade speed (a jump of
+   *  more than 4 m, a respawn or a new map, is taken at once) */
+  set(lens: readonly number[], feet: readonly number[], subject: readonly number[], dt = 0, T: Picture['seeThrough'] = PICTURE.seeThrough) {
+    const jump = Math.hypot(lens[0] - this.lens.x, lens[1] - this.lens.y, lens[2] - this.lens.z) > 4 || Math.hypot(feet[0] - this.feet.x, feet[1] - this.feet.y, feet[2] - this.feet.z) > 4;
+    const k = !this.primed || jump || !(T.fadeSpeed > 0) ? 1 : 1 - Math.exp(-Math.max(0, dt) * T.fadeSpeed);
+    const ease = (v: Vector3, to: readonly number[]) => v.set(v.x + (to[0] - v.x) * k, v.y + (to[1] - v.y) * k, v.z + (to[2] - v.z) * k);
+    ease(this.lens, lens); ease(this.feet, feet); ease(this.subject, subject);
+    this.primed = true;
+    const bx = this.lens.x - this.feet.x, bz = this.lens.z - this.feet.z, bl = Math.hypot(bx, bz) || 1;
     this.behind.set(bx / bl, 0, bz / bl);
     this.uNear.value = Math.max(4, bl + 0.5);
+    this.uLen.value = Math.max(0.1, this.subject.distanceTo(this.lens));
+    this.uMin.value = T.minOpacity; this.uNearMin.value = T.nearOpacity; this.uEdge.value = Math.max(0.01, T.edge);
   }
+  /** the near-lens zone's reach about the lens (m, on the ground plane) and the line's ends, for the scene's culling of
+   *  the fading twins (render/three/view.ts) */
+  reach(): { near: number; edge: number } { return { near: this.uNear.value as number, edge: this.uEdge.value as number }; }
 }
 
-/** a world fragment a prop role draws: discarded where the lens dissolve says so */
-function dissolved(D: LensDissolve, colour: N): N {
+/** a world fragment's opacity under the lens fade (1: solid): the line rule and the near-lens rule, each with soft edges */
+function lensOpacity(D: LensDissolve): N {
+  const vW: N = positionWorld;
+  const ab: N = D.uSubject.sub(D.uLens), ap: N = vW.sub(D.uLens);
+  const t: N = clamp(dot(ap, ab).div(max(dot(ab, ab), 1e-4)), 0, 1);
+  const e: N = D.uEdge;
+  // inside 1.1 m of the line, short of 0.93 of the way to the Pokémon, and 0.2 m or more on the lens's side of its feet
+  const inLine: N = float(1).sub(smoothstep(float(1.1).sub(e), 1.1, length(vW.sub(D.uLens.add(ab.mul(t))))))
+    .mul(float(1).sub(smoothstep(float(0.93).sub(e.div(D.uLen)), 0.93, t)))
+    .mul(smoothstep(0.2, float(0.2).add(e), dot(vW.sub(D.uFeet), D.uBehind)));
+  const nl: N = smoothstep(D.uNear, D.uNear.mul(0.375), length(vW.xz.sub(D.uLens.xz)));
+  return min(mix(float(1), D.uMin, inLine), mix(float(1), D.uNearMin, nl));
+}
+
+/** the two parts of a prop role's material (task TW2): `solid` draws what is solid (opacity 1) with depth; `fade` draws only
+ *  what fades, blended, with no depth and no ink (render/three/view.ts gives each prop mesh a twin with it), so what is
+ *  behind a fading prop shows through it, and the own silhouette never draws over it */
+export type LensPart = 'solid' | 'fade';
+/** an opacity this close to 1 counts as solid */
+const SOLID = 0.999;
+
+/** a world fragment a prop role draws: its part of the lens fade */
+function dissolved(D: LensDissolve, colour: N, part: LensPart): N {
   return Fn(() => {
-    const vW: N = positionWorld;
-    const ab: N = D.uSubject.sub(D.uLens), ap: N = vW.sub(D.uLens);
-    const t: N = clamp(dot(ap, ab).div(max(dot(ab, ab), 1e-4)), 0, 1);
-    const q: N = mod(floor(screenCoordinate.xy), 2.0);
-    Discard(t.lessThan(0.93).and(length(vW.sub(D.uLens.add(ab.mul(t)))).lessThan(1.1)).and(dot(vW.sub(D.uFeet), D.uBehind).greaterThan(0.2)).and(q.x.equal(q.y)));
-    const nl: N = smoothstep(D.uNear, D.uNear.mul(0.375), length(vW.xz.sub(D.uLens.xz)));
-    const g: N = mod(floor(screenCoordinate.xy), 4.0);
-    const bayer: N = mod(g.x.mul(2).add(g.y.mul(5)), 8.0).add(0.5).div(8);
-    Discard(bayer.lessThan(nl));
-    return colour;
+    const o: N = lensOpacity(D);
+    if (part === 'solid') { Discard(o.lessThan(SOLID)); return colour; }
+    Discard(o.greaterThanEqual(SOLID));
+    return vec4(colour.rgb, o);
   })();
 }
 
@@ -287,15 +323,20 @@ function painted(base: [number, number, number], P: PaintBlock, env?: EnvMateria
 export const normalTarget = (ink: number): N => (vec4 as N)(packNormalToRGB(normalView), ink);
 
 /** one role's opaque world material; `normals`: the pipeline has a normal target (a built pass needs it); `lens`: a prop
- *  role, which dissolves between the lens and the Pokémon; `front`: back faces culled (G1b, F148: generated maps, whose
- *  faces `emit` and the builders wind outward) */
-export function worldMaterial(m: RoleMaterial, P: PaintBlock, W: WorldLight, normals = false, lens?: LensDissolve, front = false, env?: EnvMaterial): NodeMaterial {
+ *  role, which fades between the lens and the Pokémon, and `part` which part of the fade this material draws (TW2: the
+ *  `fade` part is blended, with no depth, and leaves the normal target as it is); `front`: back faces culled (G1b,
+ *  F148: generated maps, whose faces `emit` and the builders wind outward) */
+export function worldMaterial(m: RoleMaterial, P: PaintBlock, W: WorldLight, normals = false, lens?: LensDissolve, front = false, env?: EnvMaterial, part: LensPart = 'solid'): NodeMaterial {
   const fn = env?.field && env.terms.field > 0 ? fieldNodes(env.field) : null;
   const ao = occlusion(env, fn);
   const mat = new WorldNodeMaterial(() => new WorldLighting(m.ramp, W, m.shadowTint, ao, env?.terms.aoDirect ?? 0, env?.veg?.wrap ?? 0));
   tile = fn && env?.noise ? env.noise : null;
-  try { mat.colorNode = lens ? dissolved(lens, vec4(painted(m.base, P, env, fn), 1)) : vec4(painted(m.base, P, env, fn), 1); } finally { tile = null; }
-  if (normals) mat.mrtNode = mrt({ normal: normalTarget(m.ink) });
+  try { mat.colorNode = lens ? dissolved(lens, vec4(painted(m.base, P, env, fn), 1), part) : vec4(painted(m.base, P, env, fn), 1); } finally { tile = null; }
+  const fading = !!lens && part === 'fade';
+  // the fading part writes the normal target with alpha 0 under its own (the material's) blending: the target keeps what
+  // is behind the prop, so the ink pass outlines that, not the fading prop
+  if (normals) mat.mrtNode = fading ? mrt({ normal: vec4(0, 0, 0, 0) }).setBlendMode('normal', new BlendMode(MaterialBlending)) : mrt({ normal: normalTarget(m.ink) });
+  if (fading) { mat.transparent = true; mat.depthWrite = false; mat.forceSinglePass = true; }
   // the adapter's side faces are not consistently wound (ROADMAP F104): DoubleSide until X1b deletes it
   mat.side = front ? FrontSide : DoubleSide;
   return mat;

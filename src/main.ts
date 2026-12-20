@@ -8,6 +8,7 @@ import type { Mode } from './mods/types';
 import { BIOMES } from './rules/stages';
 import { withLook } from './rules/styles/looks';
 import { SPECIES_BY_ID } from './rules/species';
+import { PICTURE } from './rules/picture';
 import { Renderer } from './render/renderer';
 import { aimRayOf, lookDelta, runFrame } from './render/hostframe';
 import type { ViewSample } from './render/camera';
@@ -138,6 +139,8 @@ function ui_applySettings() {
   input.setBindings(settings.keys, settings.pad); // R6c: the player's saved bindings (input/bindings.ts)
   if (ctx) ctx.rules.combat.mode = settings.combat;
   if (renderer) { renderer.quality = settings.quality; renderer.fovOffset = settings.fov; resize(); }
+  // task TW2 (Settings → Display): the render scale, the anti-aliasing and dynamic resolution, applied live
+  three?.display?.({ scale: settings.renderScale, aa: settings.aa, dyn: settings.dynRes });
   try { localStorage.setItem('poke-watch.settings', JSON.stringify(settings)); } catch { /* storage unavailable */ }
 }
 const ui = new UI({
@@ -719,6 +722,7 @@ async function boot() {
     const { view, ms, url, world } = booted as Awaited<ReturnType<typeof bootThree>>;
     three = view;
     threeWorld = world;
+    view.display?.({ scale: settings.renderScale, aa: settings.aa, dyn: settings.dynRes });
     // the game's camera (task I2b, render/rig3d.ts; docs/CAMERA.md "The game's camera") frames the three.js scene
     // what the 3D view hides (task VR, D26): natural hiding by default, ?vis=eye for the anti-peek gate
     renderer.visibility = bodyPolicyFrom(params);
@@ -783,7 +787,9 @@ async function boot() {
     // third-person camera tuning, live (docs/THIRD_PERSON.md): e.g. pokewatch.chase.frame.boom = 3.2 (the back distance
     // for a 1.45 m outline), pokewatch.chase.reticle.side = 9 (degrees the Pokémon keeps left of the crosshair),
     // pokewatch.chase.lean = false; pokewatch.renderer.subjectBox() is where its drawn frame lies on screen
-    chase: CHASE_CONFIG };
+    chase: CHASE_CONFIG,
+    // task TW2: the testing values (rules/picture.ts PICTURE), live: e.g. pokewatch.picture.silhouette.opacity = 1
+    picture: PICTURE };
   // the art manifest and the hero sheet (docs/ROADMAP.md "Item 3: A1 plan"); species' art arrives as matches need it
   artLoader.onArt = (id, art) => { renderer.addArt(id, art); three?.addArt(id, art); };
   Object.defineProperty((window as any).pokewatch, 'loading', { get: () => !!artWait || artLoader.loading, enumerable: true });

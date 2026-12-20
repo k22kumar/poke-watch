@@ -3,6 +3,7 @@
 import { CAMERA_DEFAULT } from '../render/camera';
 import { DEFAULT_KEYS, DEFAULT_PAD, restoreUnbound, sanitizeKeyOverrides, sanitizePadOverrides, type KeyBindings, type PadBindings } from '../input/bindings';
 import { PRESETS, PRESET_DEFAULT, PRESET_IDS, isHex, toHex, type PresetId } from '../rules/teamcolours';
+import { DISPLAY_DEFAULT, displayChoice, type AaChoice } from '../rules/picture';
 
 export const SETTINGS_DEFAULT = { volume: 0.8, music: 0.55, master: 0.8, cries: 0.85, muted: false, quality: 1, numbers: true, camera: CAMERA_DEFAULT, shake: 1, combat: 'aimed' as 'aimed' | 'assist' | 'auto', sens: 1, invertY: false, fov: 0, camV: 2,
   /** Settings → Controls → Bindings (R6c, input/bindings.ts): only the actions the player changed, as keyboard codes and
@@ -15,7 +16,11 @@ export const SETTINGS_DEFAULT = { volume: 0.8, music: 0.55, master: 0.8, cries: 
   signalPulse: 'auto' as 'auto' | 'on' | 'off',
   /** Settings → Display → Graphics (task X1a; owner, 2026-12-07, D50): 'auto' is the browser's best backend (WebGPU where
    *  it has it, else WebGL 2), 'compat' the WebGL 2 backend. Read once at page load (graphicsBackend) */
-  graphics: 'auto' as 'auto' | 'compat' };
+  graphics: 'auto' as 'auto' | 'compat',
+  /** Settings → Display (task TW2; owner, 2026-12-17, D54 item 3: "Use full-resolution rendering by default, but make
+   *  rendering quality configurable"): the render scale (1 is the display's own resolution, high-DPI included), the
+   *  anti-aliasing, and dynamic resolution's target frame rate (0 off). Applied live (rules/picture.ts) */
+  renderScale: DISPLAY_DEFAULT.scale as number, aa: DISPLAY_DEFAULT.aa as AaChoice, dynRes: DISPLAY_DEFAULT.dyn as number };
 type Settings = typeof SETTINGS_DEFAULT;
 /** fields of a saved copy that went with the tile game (Settings → World: the regions, the map and its seed; X1b-2) */
 const RETIRED = ['world', 'worldV', 'map', 'mapSeed'];
@@ -40,6 +45,9 @@ export function loadSettings(saved: unknown): Settings {
   if (!['auto', 'on', 'off'].includes(o.signalPulse as string)) s.signalPulse = 'auto';
   // the graphics choice (X1a): anything but the compatibility mode is Automatic
   s.graphics = o.graphics === 'compat' ? 'compat' : 'auto';
+  // the display choices (TW2): a value that is not one of the steps falls back to the default
+  const d = displayChoice({ scale: o.renderScale, aa: o.aa, dyn: o.dynRes });
+  s.renderScale = d.scale; s.aa = d.aa; s.dynRes = d.dyn;
   return s;
 }
 

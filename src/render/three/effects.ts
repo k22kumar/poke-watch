@@ -9,10 +9,10 @@
 // instance colour is linearised (x^2.2) and a blended decal's alpha is mapped to 1 − (1 − a)^2.2, so a dark decal
 // darkens the ground underneath exactly as much on screen as on the page; coloured overlaps differ slightly.
 import {
-  BufferAttribute, CanvasTexture, CustomBlending, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial,
+  BufferAttribute, CanvasTexture, CustomBlending, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicNodeMaterial,
   NearestFilter, OneFactor, OneMinusSrcAlphaFactor, SRGBColorSpace, Vector3,
 } from 'three/webgpu';
-import { Discard, Fn, If, abs, atan, attribute, clamp, cos, cross, float, floor, length, max, mix, mod, normalize, positionGeometry, pow, screenCoordinate, select, sin, smoothstep, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { Discard, Fn, If, abs, atan, attribute, clamp, cos, cross, float, floor, length, max, mix, mod, normalize, positionGeometry, pow, select, sin, smoothstep, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import type { ThreeList } from '../threehost';
 
 type N = any; // TSL node chains are loosely typed in @types/three 0.187 (S2 F42)
@@ -88,9 +88,8 @@ export function decalMaterial(): MeshBasicNodeMaterial {
       const ez = fsel(vC.y.greaterThan(0), fsel(bit(4).greaterThan(0.5), float(0), max(0, vC.y.sub(0.25))), fsel(bit(8).greaterThan(0.5), float(0), max(0, vC.y.negate().sub(0.25))));
       const d = length(v2(ex, ez));
       Discard(d.greaterThan(0.72));
-      const g: N = mod(floor(screenCoordinate.xy), 2.0);
-      Discard(d.greaterThan(0.5).and(g.x.notEqual(g.y))); // a stippled rim instead of a hard square edge
-      out.assign(vec4(lin(vCol.rgb), linA(vCol.a)));
+      // a soft rim instead of a hard square edge (task TW2: in place of the stippled rim, D53 item 2)
+      out.assign(vec4(lin(vCol.rgb), linA(vCol.a.mul(float(1).sub(smoothstep(0.5, 0.72, d))))));
     }).Else(() => {
       const r = length(vC);
       Discard(r.greaterThan(1.0));
@@ -117,8 +116,12 @@ export function decalMaterial(): MeshBasicNodeMaterial {
 }
 export const decalQuads = (m: MeshBasicNodeMaterial, cap: number) => new Quads(['iP', 'iCol', 'iShape'], CENTER, QUAD_IDX, m, cap);
 
-/** FX_VS / FX_FS: crisp camera-facing pixel sprites from the code-painted atlas (12 floats: x y z size | uv | rot a flash 0) */
-export function fxMaterial(U: EffectUniforms, atlas: CanvasTexture): MeshBasicNodeMaterial {
+/** FX_VS / FX_FS: camera-facing effect sprites (12 floats: x y z size | uv | rot a flash atlas). Task TW2 (D54 item 5):
+ *  two kinds on one instance list, each discarding the other's instances by the fourth float of the third vec4:
+ *  `smooth` (1: render/fxsmooth.ts's atlas, projectiles and particles) is filtered, with soft edges, premultiplied over
+ *  the scene and writing no depth; `pixel` (0: the pixel atlas, the bodies and the hit impacts, TW6's) keeps its crisp
+ *  texels, its fade a smooth alpha in place of the stippled fade-out (D53 item 2) */
+export function fxMaterial(U: EffectUniforms, atlas: CanvasTexture, kind: 'pixel' | 'smooth' = 'pixel'): MeshBasicNodeMaterial {
   const iA: N = attribute('iA', 'vec4'), iB: N = attribute('iB', 'vec4'), iC: N = attribute('iC', 'vec4');
   const corner: N = (positionGeometry as N).xy;
   const m = new MeshBasicNodeMaterial();
@@ -129,20 +132,39 @@ export function fxMaterial(U: EffectUniforms, atlas: CanvasTexture): MeshBasicNo
     return iA.xyz.add(U.uRight.mul(q.x)).add(U.uUp.mul(q.y));
   })();
   const t = corner.mul(0.5).add(0.5);
-  const vUV: N = varying(v2(mix(iB.x, iB.z, t.x), mix(iB.w, iB.y, t.y))), vA: N = varying(iC.y), vF: N = varying(iC.z);
+  const vUV: N = varying(v2(mix(iB.x, iB.z, t.x), mix(iB.w, iB.y, t.y))), vA: N = varying(iC.y), vF: N = varying(iC.z), vK: N = varying(iC.w);
+  if (kind === 'smooth') {
+    m.colorNode = Fn(() => {
+      Discard(vK.lessThan(0.5));
+      // the atlas is uploaded premultiplied (smoothAtlasTexture), so filtering never darkens a soft edge
+      const c: N = texture(atlas, vUV);
+      const a: N = c.a.mul(clamp(vA, 0, 1));
+      Discard(a.lessThan(0.004));
+      return vec4(mix(c.rgb, c.a, vF).mul(clamp(vA, 0, 1)), a);
+    })();
+    m.fog = false;
+    premultiplied(m);
+    return m;
+  }
   m.colorNode = Fn(() => {
+    Discard(vK.greaterThan(0.5));
     const c: N = (texture(atlas, vUV) as N).level(0);
     Discard(c.a.lessThan(0.5));
-    // a stippled fade-out keeps the edges crisp (no soft alpha)
-    const g: N = mod(floor(screenCoordinate.xy), 2.0);
-    const th = fsel(g.x.equal(g.y), float(0.5), float(0.25));
-    Discard(vA.lessThan(0.99).and(vA.lessThan(th)));
-    return vec4(mix(c.rgb, vec3(1.0), vF), 1.0);
+    return vec4(mix(c.rgb, vec3(1.0), vF), clamp(vA, 0, 1));
   })();
-  m.fog = false;
+  m.fog = false; m.transparent = true;
   return m;
 }
 export const fxQuads = (m: MeshBasicNodeMaterial, cap: number) => new Quads(['iA', 'iB', 'iC'], CENTER, QUAD_IDX, m, cap);
+
+/** task TW2: the smooth sprites' atlas (render/fxsmooth.ts) as a texture: filtered, mipmapped (no shimmer when small),
+ *  uploaded premultiplied, sRGB */
+export function smoothAtlasTexture(c: HTMLCanvasElement): CanvasTexture {
+  const tex = new CanvasTexture(c);
+  tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.flipY = false;
+  tex.premultiplyAlpha = true; tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
 
 /** the pixel atlas as a texture (nearest, no flip, sRGB, as the page uploads it) */
 export function atlasTexture(c: HTMLCanvasElement): CanvasTexture {

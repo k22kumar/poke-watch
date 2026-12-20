@@ -607,7 +607,7 @@ export class Renderer {
    *  effects' atlas from it before the first frame fills it (task SM-D) */
   threeFrame(): ThreeFrame {
     const L = (b: InstanceBatch) => ({ data: b.data, count: b.count });
-    return this.frame3 ?? (this.frame3 = { sprites: new Map(), xray: null, decals: L(this.decals), decalsTop: L(this.decalsTop), fx: L(this.px.fx), fxAtlas: this.px.fxAtlas.canvas, fxVersion: this.fxVersion, glows: L(this.glows), ribbons: L(this.ribbons), signals: { data: this.sig.data, count: this.sig.count }, signalStyle: this.signalStyle });
+    return this.frame3 ?? (this.frame3 = { sprites: new Map(), xray: null, decals: L(this.decals), decalsTop: L(this.decalsTop), fx: L(this.px.fx), fxAtlas: this.px.fxAtlas.canvas, fxSmooth: this.px.smooth.canvas, fxVersion: this.fxVersion, glows: L(this.glows), ribbons: L(this.ribbons), signals: { data: this.sig.data, count: this.sig.count }, signalStyle: this.signalStyle });
   }
 
   /** fill every instance list (sprites, decals, pixel effects, glows, ribbons, signals) and hand them to the three.js
@@ -657,7 +657,7 @@ export class Renderer {
     if (this.silSheet) for (const [id, s] of this.sheets) if (s === this.silSheet) silId = id;
     f.xray = silId ? { id: silId, data: this.silData, pull: this.silPull } : null;
     f.decals = L(this.decals); f.decalsTop = L(this.decalsTop); f.fx = L(this.px.fx); f.glows = L(this.glows); f.ribbons = L(this.ribbons);
-    f.fxAtlas = this.px.fxAtlas.canvas; f.fxVersion = this.fxVersion;
+    f.fxAtlas = this.px.fxAtlas.canvas; f.fxVersion = this.fxVersion; f.fxSmooth = this.px.smooth.canvas;
     f.signals = { data: this.sig.data, count: this.sig.count }; f.signalStyle = this.signalStyle;
   }
 
@@ -806,7 +806,7 @@ export class Renderer {
     const inGrass = ctx.world.inTallGrass(px, pz);
     this.silSheet = null;
     // third person: with the lens right at the Pokémon's back (a wall or a deck behind it) the sprite would fill the
-    // screen; it dissolves instead (ordered dither, like props near the lens): 75 % by 0.45 m, and nearly all of it as the
+    // screen; it fades instead (a smooth alpha since task TW2, like props near the lens): 75 % by 0.45 m, and nearly all of it as the
     // lens reaches the near plane (a Pokémon backed into a wall, the lens slid in right behind it). The x-ray silhouette
     // is not drawn then: with the sprite at the near plane it filled the screen with cyan stipple
     const gap = this.rig.lensGap;
@@ -1001,7 +1001,8 @@ export class Renderer {
       // location stones: a per-location sprite when there is one; Chargestone's charged stones hover and bob
       const art = artKey(ctx), locSprite = T.sprite + '.' + art, hasLoc = this.px.fxAtlas.has(locSprite);
       const lift = hasLoc && art === 'chargestone' ? 0.35 + Math.sin(this.time * 2.1 + b * 1.7) * 0.1 : 0;
-      this.px.sprite(hasLoc ? locSprite : T.sprite, x, ctx.world.height(x, z, B.y[b]) + T.radius * 0.95 + lift, z, T.scale, rot, fading, hurt + (B.team[b] === 2 ? 0.12 + 0.12 * Math.sin(this.time * 18) : 0));
+      // (the bodies keep the pixel atlas: task TW2 changes the projectiles and particles; the flat rocks are TW8's)
+      this.px.sprite(hasLoc ? locSprite : T.sprite, x, ctx.world.height(x, z, B.y[b]) + T.radius * 0.95 + lift, z, T.scale, rot, fading, hurt + (B.team[b] === 2 ? 0.12 + 0.12 * Math.sin(this.time * 18) : 0), true);
       if (lift && Math.random() < 0.04) this.px.spawn('spark', x + rnd(-0.4, 0.4), ctx.world.height(x, z, B.y[b]) + 0.15, z + rnd(-0.4, 0.4), 0, rnd(0.2, 0.6), 0, 0.3, 1);
       if (sp > 4 && Math.random() < 0.35) this.px.spawn('dust', x, ctx.world.height(x, z, B.y[b]) + 0.2, z, rnd(-0.5, 0.5), rnd(0.3, 0.8), rnd(-0.5, 0.5), 0.4, 1);
     }
