@@ -170,10 +170,14 @@ The owner kept the Blender skills (the answer above). What Claude Code allows, m
 `/skills` menu's rows, 2026-12-19: 101 skills, 11,402 tokens of listing):
 - The 15 document skills synced from claude.ai (3,696 tokens) can be hidden per project:
   `.claude/settings.local.json` sets each to `user-invocable-only` (typed commands still work).
-- The memory tool's 34 commands (3,201 tokens), the extra engineering copies (11, 845 tokens), the 9 research add-ons
-  and caveman are locked by their plugins: a project setting cannot hide one skill of a plugin. The only switch per
-  project is to turn the whole plugin off, which would also stop the memory tool and the typed commands. F320 asks the
-  owner.
+- The memory tool's 34 commands (3,201 tokens), the extra engineering copies (11 listed, 845 tokens), the 8 research
+  add-ons (1,174 tokens) and caveman (7, 842 tokens) are locked by their plugins (`locked_by: plugin` in the list; the
+  engineering copies and the research add-ons are plugins synced from claude.ai). Checked by experiment (review
+  round 1): a scratch project whose `.claude/settings.local.json` set one skill of each group to `user-invocable-only`,
+  then the list again. Only the document skill changed; the engineering, research, memory and caveman skills stayed
+  "on", locked by their plugin. A project setting cannot hide one skill of a plugin. The only switch per project is to
+  turn the whole plugin off, which would also stop the typed commands, and for the memory tool its memory. F320 asks
+  the owner.
 
 ### Item 5: the small items
 
@@ -196,8 +200,10 @@ The owner kept the Blender skills (the answer above). What Claude Code allows, m
   again after the rebase. Test: a small repository with a review, a moved `main`, a clean rebase and a record fix, then
   a code change (`tests/prereview.test.ts`).
 - Found and fixed on the way: the pre-review check counted an F-row that a task closes (its opening line changes) as
-  a new F-number, and failed on it ("F315 is on main"). A number is new now only when the base's ROADMAP does not
-  define it (`addedFNumbers`; test in `tests/prereview.test.ts`).
+  a new F-number, and failed on it ("F315 is on main"). A number is new now when an added line opens it and no removed
+  line opens it (`addedFNumbers`): a closed row passes, and a second row that reuses a number `main` already has still
+  fails. Tests for both in `tests/prereview.test.ts` (review round 1 found that the first form of the fix let the
+  second case through).
 - Gate results keyed by content: measured, not built. Of the 48 clean gate summaries in the main checkout and the
   worktrees (2026-11-29 to 2026-12-18), 7 ran on a commit that differs from an earlier summary's commit of the same
   profile only in records; together 455 s of wall time in 20 days, almost all `base` runs on `main`. LE already moved
@@ -221,5 +227,5 @@ The owner kept the Blender skills (the answer above). What Claude Code allows, m
 6. The 15 document skills set to `user-invocable-only`, not `off`, so the owner's typed commands still work (the
    owner's answer: hidden from Claude, usable when typed).
 7. Content-keyed gate results not built (measured above).
-8. The pre-review check's F-number fix (above). Undo: one line. Test: `tests/prereview.test.ts`. Criterion: a closed
-   F-row passes, a new number taken on `main` still fails.
+8. The pre-review check's F-number fix (above). Undo: a few lines. Test: `tests/prereview.test.ts`. Criterion: a
+   closed F-row passes; a new row that reuses a number on `main` still fails.

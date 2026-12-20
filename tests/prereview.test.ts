@@ -264,9 +264,11 @@ test('prereview: --reviewed compares the branch\'s own patches, so a clean rebas
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('prereview: an F-row the task closes is not a new F-number; a row the base lacks is (CX)', () => {
-  const base = ['- **F315. The check fails** [open, tools; CX]: text', '- **F319. Other** [open]'].join('\n');
-  const added = ['- **F315. The check fails** [done: CX]: text', '- **F320. A new row** [open, owner; CX]: text'];
-  assert.deepEqual(addedFNumbers(added, base), [320]);
-  assert.deepEqual(addedFNumbers([added[0]], base), [], 'closing F315 adds no number');
+test('prereview: an F-row the task closes is not a new F-number; a new row is, also one that reuses a number main has (CX)', () => {
+  const closedBefore = '- **F315. The check fails** [open, tools; CX]: text', closedAfter = '- **F315. The check fails** [done: CX]: text';
+  const fresh = '- **F320. A new row** [open, owner; CX]: text';
+  assert.deepEqual(addedFNumbers([closedAfter, fresh], [closedBefore]), [320]);
+  assert.deepEqual(addedFNumbers([closedAfter], [closedBefore]), [], 'closing F315 adds no number');
+  // another task merged F320 first; this branch, rebased, keeps its own F320 row: still new, so the check fails it on main
+  assert.deepEqual(addedFNumbers(['- **F320. This task takes the same number** [open]'], []), [320]);
 });

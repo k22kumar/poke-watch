@@ -196,7 +196,8 @@ G1b (render side) and "G2" reads G2a (headless) or G2b, by the scopes in the tab
   - X1a retires the fixed views (D4), takes Hold out of `MODES` until G2b (`TITLE_MODES` is already `[RANGE]`), records the new range replay baseline, and sets the mesh-world perf and stuck baselines.
   - X1b follows X1a directly. *(D50, 2026-12-07: SM-D runs between X1a and X1b: X1a → SM-D → X1b.)* Tests whose subject is the Hold or habitat hazards and whose fixtures X1b deletes become named skips on G2b's or I4's gate list, each with an F-row, never silently deleted.
   - I4 and G2b then build on the 3D stack only, with no flags and no tile parity. X1c runs after G2b. River Gorge layer 1 stays G2's scope; layers 2 to 5 stay after X1c.
-- **D10 Engineering choices** (amends CLAUDE.md "Working with the owner", the stop list).
+- **D10 Engineering choices** (amends CLAUDE.md "Working with the owner", the stop list; the stop list lives in
+  docs/PROCESS.md "The stop list" since CX).
   - Claude Code makes an engineering choice itself when all three hold:
     - it can be undone without moving a recorded decision, a contract other systems read, or a shipped baseline;
     - a test or gate covers it;
@@ -1510,8 +1511,9 @@ The owner's report and the measurements: docs/playtests/2026-12-17-test-ground.m
   skills in Claude's listing (CX, 2026-12-19). Claude Code lets a project hide a skill of its own or a skill synced
   from claude.ai (`skillOverrides` in `.claude/settings.local.json`; CX set the 15 document skills to
   `user-invocable-only`), but a plugin's skills are locked by the plugin: the memory tool's 34 commands (3,201 tokens
-  of listing), the extra engineering copies (11, 845 tokens), the 9 research add-ons and caveman (measured with the
-  `/skills` menu's rows: 101 skills, 11,402 tokens). The per-project switch is the whole plugin (`enabledPlugins`
+  of listing), the extra engineering copies (11 listed, 845 tokens), the 8 research add-ons and caveman (measured with
+  the `/skills` menu's rows: 101 skills, 11,402 tokens; an override set on one skill of each group in a scratch project
+  changed only the document skill: docs/tasks/CX.md "Item 4"). The per-project switch is the whole plugin (`enabledPlugins`
   false), which also stops its typed commands, and for the memory tool its memory. The owner decides: keep them, turn
   a whole plugin off in this project, or hide them in the plugin's own settings where it has any.
 

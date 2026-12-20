@@ -142,8 +142,10 @@ if (!row.found) say('fail', 'row', `docs/ROADMAP.md has no task row for ${id}`);
 else say(row.end ? 'ok' : 'fail', 'row', `the ${id} row says "${row.status.slice(0, 60)}"${row.end ? '' : ': set it to done (or ready to play) before the review'}`);
 
 // ---- new F-numbers are free on main and in the other worktrees (their files, so uncommitted rows count too)
-const added = lines(g('diff', '-U0', `${base}..HEAD`, '--', 'docs/ROADMAP.md').out).filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1));
-const mine = addedFNumbers(added, g('show', `${base}:docs/ROADMAP.md`).out);
+const roadmapDiff = lines(g('diff', '-U0', `${base}..HEAD`, '--', 'docs/ROADMAP.md').out);
+const added = roadmapDiff.filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1));
+const removed = roadmapDiff.filter((l) => l.startsWith('-') && !l.startsWith('---')).map((l) => l.slice(1));
+const mine = addedFNumbers(added, removed);
 if (mine.length) {
   const onMain = definedFNumbers(g('show', 'main:docs/ROADMAP.md').out);
   const clash: string[] = mine.filter((n) => onMain.has(n)).map((n) => `F${n} is on main`);

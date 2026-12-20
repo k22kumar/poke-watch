@@ -87,11 +87,12 @@ export function newFNumbers(addedLines: string[]): number[] {
   return [...out].sort((a, b) => a - b);
 }
 
-/** The F-numbers a branch adds: rows its added lines open, less the rows the base's ROADMAP already defines. A changed
- *  row (an F-row closed by the task, whose opening line changes) is not new (CX). */
-export function addedFNumbers(addedLines: string[], baseRoadmap: string): number[] {
-  const before = definedFNumbers(baseRoadmap);
-  return newFNumbers(addedLines).filter((n) => !before.has(n));
+/** The F-numbers a branch adds: rows its added lines open, less the rows its removed lines open. A changed row (an
+ *  F-row the task closes: its opening line is a removed and an added line) is not new; a second row that takes a number
+ *  the base already uses is new, so the check still reports it (CX). */
+export function addedFNumbers(addedLines: string[], removedLines: string[]): number[] {
+  const changed = new Set(newFNumbers(removedLines));
+  return newFNumbers(addedLines).filter((n) => !changed.has(n));
 }
 
 /** F-numbers a ROADMAP text defines (the same form as newFNumbers). */
