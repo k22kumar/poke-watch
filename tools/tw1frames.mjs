@@ -13,7 +13,7 @@
 // body. `feet-all-*`: Feraligatr and Tauros on the log in all eight rows. Each frame is named feet-<place>-<species>-<row>.
 // Run it on two builds (a reference build and this one) into two folders and compare the files by name. Exits 1 on a
 // console error.
-// usage: node tools/tw1frames.mjs <build dir>/index.html <out dir> [--backend webgpu|webgl] [--only <prefix>] [--set tw1|feet] [--place <name>] [--headed]
+// usage: node tools/tw1frames.mjs <build dir>/index.html <out dir> [--backend webgpu|webgl] [--only <prefix>] [--set tw1|feet|tw2p] [--place <name>] [--headed]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -62,6 +62,70 @@ try {
   }, { at, look, pitch });
   const advance = (p, s) => p.evaluate((s) => window.pokewatch.advance(s, { frames: Math.round(s * 60) }), s);
   const where = (p) => p.evaluate(() => { const P = window.pokewatch.ctx.player; return [P.x, P.y, P.z].map((v) => v.toFixed(3)).join(' '); });
+  if (set === 'tw2p') {
+    // Task TW2-P (docs/tasks/TW2-P.md; the research's "Visual tests", docs/research/sprite-body-mismatch.md Step 5): a
+    // Pokémon held as an enemy where a wall, cover or a roof meets its picture, seen by the player from about `D` m with
+    // the player's own card hidden (its camera stands behind it). Each frame is named tw2p-<place>-<species>-<angle>.
+    //   wall-*   beside the slope's south wall (face z 12.4), 2 cm clear, the camera east of it at 60, 75 and 90 degrees
+    //            from the wall's normal (90: looking along the wall)
+    //   cover-*  behind the 0.4 m wall at x -21.4 (west of it, hugging its far face), the camera east at 30 and 45 degrees
+    //   roof-*   inside the tunnel (1.45 m clear), the camera outside its east mouth
+    //   sweep-*  beside the slope's wall, the camera 10 m away every 15 degrees round it (the extremes)
+    const hold = (p, row) => p.evaluate((row) => { const W = window.pokewatch; return W.advance(1 / 60, { frames: 1 }); }, row);
+    // a training target (ROLE.target): pinned, it keeps the facing given, but it stands on the top surface; under a roof an
+    // ordinary enemy (role 0), held in place each step, stays on the floor
+    const page = async (sp, role = 4096) => {
+      const p = await open('pichu');
+      await p.evaluate(() => { window.pokewatch.renderer.debugHide.player = true; });
+      const e = await p.evaluate(({ id, role }) => window.pokewatch.spawn(id, 0, 6, role), { id: sp, role });
+      await p.waitForFunction(() => !window.pokewatch.loading, null, { timeout: 60000 });
+      return { p, e };
+    };
+    /** the enemy at (x, z) (z less its footprint and 2 cm when `clear` is a face's z: the body south of it), facing `row` relative to
+     *  the camera; the player `D` m away along the bearing `deg` (0 = +x, 90 = −z), looking at it */
+    const pose = async ({ p, e }, name, x, z, D, deg, row = 0, clearZ = null, clearX = null, steps = 40, ref = 3) => {
+      for (let k = 0; k < steps; k++) {
+        await p.evaluate(({ e, x, z, D, deg, row, clearZ, clearX, k, ref }) => {
+          const W = window.pokewatch, c = W.ctx, E = c.enemies, P = c.player, f = E.foot[e];
+          const ex = clearX === null ? x : clearX - f - 0.02, ez = clearZ === null ? z : clearZ - f - 0.02;
+          const a = (deg * Math.PI) / 180, px = ex + Math.cos(a) * D, pz = ez - Math.sin(a) * D;
+          E.x[e] = E.px[e] = ex; E.z[e] = E.pz[e] = ez; if (ref !== null) E.y[e] = E.py[e] = c.world.height(ex, ez, ref); E.vx[e] = E.vz[e] = 0;
+          if (k === 0) {
+            P.x = P.px = px; P.z = P.pz = pz; P.y = P.py = c.world.height(px, pz, 40); P.vx = P.vz = P.vy = 0; P.kx = P.kz = 0;
+            W.renderer.resetView(c); W.renderer.snapCamera(c);
+            W.renderer.look(Math.PI - Math.atan2(ex - px, ez - pz), 0.05);
+          }
+          E.facing[e] = W.renderer.yaw - Math.PI + (row * Math.PI) / 4;
+        }, { e, x, z, D, deg, row, clearZ, clearX, k, ref });
+        await hold(p, row);
+      }
+      // an enemy within 20 m of the player turns to face it each step: set the row after the last step, then draw one
+      // frame with no step (advance runs round(seconds × 60) steps: none here)
+      await p.evaluate(({ e, row }) => { const W = window.pokewatch; W.ctx.enemies.facing[e] = W.renderer.yaw - Math.PI + (row * Math.PI) / 4; W.advance(0.001, { frames: 1 }); }, { e, row });
+      await p.waitForTimeout(60);
+      await p.screenshot({ path: `${out}/${name}.png` });
+      console.log(name);
+    };
+    const SPECIES = only ? [only] : ['pichu', 'croconaw', 'tauros', 'feraligatr', 'avalugg', 'quilava', 'togetic'];
+    for (const sp of SPECIES) {
+      const h = await page(sp);
+      if (!place0 || place0 === 'wall') for (const deg of [60, 75, 90]) for (const D of [10, 4]) await pose(h, `tw2p-wall-${sp}-${deg}-${D}m`, -6.4, 0, D, 90 - deg, 2, 12.4);
+      if (!place0 || place0 === 'cover') for (const deg of [30, 45]) await pose(h, `tw2p-cover-${sp}-${deg}`, 0, 11, 10, deg, 2, null, -21.6);
+      if ((!place0 || place0 === 'roof') && (sp === 'pichu' || sp === 'croconaw')) {
+        // inside the tunnel (x 5 to 11, z -16.7 to -15.3, its roof's underside 1.45 m up), the camera east of its mouth
+        const r = await page(sp, 0);
+        await r.p.evaluate((e) => { const W = window.pokewatch, E = W.ctx.enemies; E.x[e] = E.px[e] = 8; E.z[e] = E.pz[e] = -16; E.y[e] = E.py[e] = 0.05; }, r.e);
+        for (const D of [4, 6]) await pose(r, `tw2p-roof-${sp}-${D}m`, 8, -16, D, 0, 2, null, null, 40, null);
+        await r.p.close();
+      }
+      if ((!place0 || place0 === 'sweep') && ['feraligatr', 'avalugg', 'quilava', 'togetic'].includes(sp)) for (let deg = 0; deg < 360; deg += 15) await pose(h, `tw2p-sweep-${sp}-${String(deg).padStart(3, '0')}`, -6.4, 0, 10, deg, 2, 12.4, null, 20);
+      await h.p.close();
+    }
+    if (logs.length) { console.log(`console errors:\n  ${logs.join('\n  ')}`); failed++; }
+    await b.close();
+    console.log(failed ? 'tw1frames: console errors' : `tw1frames: frames in ${out}`);
+    process.exit(failed ? 1 : 0);
+  }
   if (set === 'feet') {
     // the places: where the body stands, the point the camera looks toward (across the top, so its near edge is in
     // front of the body), the view's pitch

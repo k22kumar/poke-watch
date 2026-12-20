@@ -6,7 +6,7 @@
 import { ELEMENTS, ELEMENT_DEFS, type Element } from '../rules/elements';
 import { SPECIES, SPECIES_BY_ID } from '../rules/species';
 import { BIOMES } from '../rules/stages';
-import { footprintOf, partnerFootprint, speciesSizing, type SizeRules, type SpeciesSizing } from '../rules/sizing';
+import { footprintOf, partnerFootprint, partnerHeight, speciesSizing, type SizeRules, type SpeciesSizing } from '../rules/sizing';
 import { defaultRules } from '../rules/defaults';
 import { BODY_KINDS, BODY_TEMPLATES } from '../rules/materials';
 import { PK, ZK } from '../sim/pools';
@@ -56,6 +56,9 @@ interface SpriteSet {
   /** per instance of `batch`: how far toward the camera its card's depth is drawn (m; task TW1: the body's footprint, so
    *  a solid hides the card only where it stands in front of the body: render/three/billboard.ts) */
   pull: Float32Array;
+  /** per instance of `batch`, two floats: its body's radius and height (m; task TW2-P, the picture rule; 0 for a card
+   *  with no body, a fainting one) */
+  body: Float32Array;
   /** drawn with the shared placeholder while the species' art loads (assets/loader.ts placeholderArt) */
   placeholder?: boolean;
   /** the sprite's measured outline at its drawn scale: what the third-person rig frames (render/framing.ts); absent when
@@ -239,7 +242,7 @@ export class Renderer {
     // walk cadence: 1.6 frames per metre travelled, whatever the source's frame count
     const walk = art.clips.walk;
     const walkRate = (clipLength(walk) / Math.max(1, walk.durations.length)) * 1.6;
-    this.sheets.set(id, { art, batch, tw: art.atlas.width, th: art.atlas.height, walkRate, placeholder, pull: new Float32Array(batch.cap), ...this.sizedArt(id, art) });
+    this.sheets.set(id, { art, batch, tw: art.atlas.width, th: art.atlas.height, walkRate, placeholder, pull: new Float32Array(batch.cap), body: new Float32Array(batch.cap * 2), ...this.sizedArt(id, art) });
   }
 
   /** visible size (rules/sizing.ts) under the current size rules: one multiplier per species, from its size class's
@@ -652,10 +655,10 @@ export class Renderer {
     const L = (b: InstanceBatch) => ({ data: b.data, count: b.count });
     const f = this.threeFrame();
     f.sprites.clear();
-    for (const [id, s] of this.sheets) if (s.batch.count && !s.placeholder) f.sprites.set(id, { ...L(s.batch), pull: s.pull });
+    for (const [id, s] of this.sheets) if (s.batch.count && !s.placeholder) f.sprites.set(id, { ...L(s.batch), pull: s.pull, body: s.body });
     let silId = '';
     if (this.silSheet) for (const [id, s] of this.sheets) if (s === this.silSheet) silId = id;
-    f.xray = silId ? { id: silId, data: this.silData, pull: this.silPull } : null;
+    f.xray = silId ? { id: silId, data: this.silData, pull: this.silPull, body: this.silBody } : null;
     f.decals = L(this.decals); f.decalsTop = L(this.decalsTop); f.fx = L(this.px.fx); f.glows = L(this.glows); f.ribbons = L(this.ribbons);
     f.fxAtlas = this.px.fxAtlas.canvas; f.fxVersion = this.fxVersion; f.fxSmooth = this.px.smooth.canvas;
     f.signals = { data: this.sig.data, count: this.sig.count }; f.signalStyle = this.signalStyle;
@@ -695,7 +698,7 @@ export class Renderer {
     const right = this.right;
     // the frame the last push() drew (row, frame, scale, procedural offset): read back for the player's own sprite
     let lastRow = 0, lastFrame = 0, lastScale = 1, lastDx = 0, lastDy = 0;
-    const push = (id: string, x: number, y: number, z: number, scale: number, facing: number, state: AnimState, t: number, flash: number, dissolve: number, tint: number[], bias = 0, lift = 0, pull = 0) => {
+    const push = (id: string, x: number, y: number, z: number, scale: number, facing: number, state: AnimState, t: number, flash: number, dissolve: number, tint: number[], bias = 0, lift = 0, pull = 0, tall = 0) => {
       const set = this.sheetOf(id);
       if (!set) return;
       scale *= set.size.scale;
@@ -720,6 +723,8 @@ export class Renderer {
       set.batch.data.set([x, y, z, scale, f.w, f.h, f.ax, f.ay, f.x / set.tw, f.y / set.th, (f.x + f.w) / set.tw, (f.y + f.h) / set.th, flash, dissolve, dx, bias, tint[0], tint[1], tint[2], dy], o);
       if (set.pull.length < set.batch.cap) { const g = new Float32Array(set.batch.cap); g.set(set.pull); set.pull = g; }
       set.pull[set.batch.count - 1] = this.cardPull(pull, x, y, z);
+      if (set.body.length < set.batch.cap * 2) { const g = new Float32Array(set.batch.cap * 2); g.set(set.body); set.body = g; }
+      set.body[(set.batch.count - 1) * 2] = pull; set.body[(set.batch.count - 1) * 2 + 1] = tall;
     };
     const leanFrom = this.leanFrom();
     for (let i = 0; i < E.hi; i++) {
@@ -764,7 +769,7 @@ export class Renderer {
       const lift = !this.airFeet ? 0 : enemyLift(this.airLifts, i, E.vy[i], E.hover[i], E.spawnT[i] < 0.05, y, () => ctx.world.supportAt(x, y, z),
         () => below() * drawnRise(x - this.eye[0], y - this.eye[1], z - this.eye[2], leanFrom), dt,
         () => edgeLift(this.view, [x, y, z], below(), leanFrom > 0, (qx, qz) => ctx.world.supportAt(qx, y, qz)));
-      push(sp.id, x, y, z, E.size[i] * (sp.scale ?? 1), E.facing[i], state, t, flash, seen < 1 ? spawnFade : spawnFade * 0.9, tint, inGrass ? -0.12 : 0, lift, footprintOf(sp, E.size[i], ctx.rules));
+      push(sp.id, x, y, z, E.size[i] * (sp.scale ?? 1), E.facing[i], state, t, flash, seen < 1 ? spawnFade : spawnFade * 0.9, tint, inGrass ? -0.12 : 0, lift, footprintOf(sp, E.size[i], ctx.rules), E.tall[i]);
     }
     // fainting enemies: faint clip, then dissolve
     for (let k = this.dying.length - 1; k >= 0 && !this.debugHide.actors; k--) {
@@ -841,9 +846,9 @@ export class Renderer {
     const close = Math.max(near, this.keepFade);
     this.drawn = null;
     if (!blink && !this.debugHide.actors && !this.debugHide.player) {
-      const foot = partnerFootprint(P.species, ctx.rules);
-      push(id, px, sy, pz, 1, P.facing, state, t, flash, close, [1, 1, 1], inGrass ? -0.12 : 0, this.airLift, foot);
-      if (ps && ps.batch.count && close <= 0) { this.silSheet = ps; this.silData.set(ps.batch.data.subarray((ps.batch.count - 1) * 20, ps.batch.count * 20)); this.silPull = this.cardPull(foot, px, sy, pz); }
+      const foot = partnerFootprint(P.species, ctx.rules), tall = partnerHeight(P.species, ctx.rules);
+      push(id, px, sy, pz, 1, P.facing, state, t, flash, close, [1, 1, 1], inGrass ? -0.12 : 0, this.airLift, foot, tall);
+      if (ps && ps.batch.count && close <= 0) { this.silSheet = ps; this.silData.set(ps.batch.data.subarray((ps.batch.count - 1) * 20, ps.batch.count * 20)); this.silPull = this.cardPull(foot, px, sy, pz); this.silBody = [foot, tall]; }
       // the frame just drawn, for subjectBox(): its measured outline at the drawn scale, with its procedural offset
       const fb = ps?.art.silhouette?.frames[state]?.[lastRow]?.[lastFrame];
       if (fb) this.drawn = { anchor: [px, sy, pz], card: cardOf(fb, lastScale, lastDx, lastDy), state, row: lastRow, frame: lastFrame, fade: close };
@@ -882,6 +887,7 @@ export class Renderer {
   private silSheet: SpriteSet | null = null;
   private silData = new Float32Array(20);
   private silPull = 0;
+  private silBody: [number, number] = [0, 0];
   /** how far nearer the camera a card's depth is drawn (task TW1, FRAMING.cardDepth): its footprint by `pull`, at most
    *  `most` of its distance from the eye */
   private cardPull(foot: number, x: number, y: number, z: number): number {

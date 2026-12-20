@@ -34,6 +34,20 @@ export interface SpriteOutline {
   outline: Outline;
 }
 const cache = new Map<string, SpriteOutline | null>();
+/** each measured species' decoded atlas (frameAlpha reads it) */
+const atlases = new Map<string, { w: number; data: Uint8Array }>();
+
+/** A drawn frame's alpha, row-major from its top-left (`w` × `h` texels), with its anchor (texels from the top-left): the
+ *  texels the card shader samples for that frame (render/three/billboard.ts). Null when the species has no art or the
+ *  clip has no such frame (task TW2-P, scripts/cardclip.ts) */
+export function frameAlpha(id: string, clip: AnimState, row: number, frame = 0): { w: number; h: number; ax: number; ay: number; alpha: Uint8Array } | null {
+  const o = spriteOutline(id), A = atlases.get(id);
+  const f = o && A ? o.clips[clip].frames[row]?.[frame] : undefined;
+  if (!f || !A) return null;
+  const alpha = new Uint8Array(f.w * f.h);
+  for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) alpha[y * f.w + x] = A.data[((f.y + y) * A.w + f.x + x) * 4 + 3];
+  return { w: f.w, h: f.h, ax: f.ax, ay: f.ay, alpha };
+}
 
 /** the species that have art and a size class (no authored encounter scale): the roster the framing is checked on */
 export function framedSpecies(): string[] {
@@ -54,6 +68,7 @@ export function spriteOutline(id: string): SpriteOutline | null {
   }
   const { clips } = resolveClips(src);
   const png = decodePng(Buffer.from(a.atlas.slice(a.atlas.indexOf(',') + 1), 'base64')), pw = png.width, pd = png.data;
+  atlases.set(id, { w: pw, data: pd });
   const silhouette = silhouetteOf(clips, (x, y) => pd[(y * pw + x) * 4 + 3]);
   // the same pixels assets/pack.ts reads with getImageData(f.x, f.y, f.w, f.h)
   const f = clips.idle.frames[0][0], rgba = new Uint8Array(f.w * f.h * 4);
