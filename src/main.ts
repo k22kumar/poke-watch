@@ -37,6 +37,7 @@ import type { ThreeView } from './render/threehost';
 import type { InputFrame, SimContext, SimEvent } from './sim/types';
 import { UI } from './ui/ui';
 import { PerfHud } from './ui/perfhud';
+import { FpsMeter, fpsText } from './ui/fpscounter';
 import { CamLab, type LabStation } from './ui/camlab';
 import { ObjectPanel } from './ui/objectpanel';
 import { objectChange } from './sim/objects';
@@ -102,6 +103,9 @@ let acc = 0;
 let hitstop = 0;
 let lastFrame = performance.now();
 let fps = 60, fpsAcc = 0, fpsN = 0;
+/** the players' frame-rate counter (task FPS, Settings → Display → Show FPS): drawn frames per second, ~0.5 s windows */
+const fpsMeter = new FpsMeter();
+let fpsShown = 0;
 let god = false;
 const perf = { sim: 0, render: 0 };
 // ?perf=1: the dev frame-time overlay (ui/perfhud.ts). Without the query it is never built and frame() skips it
@@ -553,6 +557,9 @@ function frame(now: number) {
   lastFrame = now;
   fpsAcc += real; fpsN++;
   if (fpsAcc > 0.5) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
+  // the frame-rate counter (task FPS): during a run, never over a menu or the title (capture mode returned above)
+  { const f = fpsMeter.push(rawMs); if (f !== null) fpsShown = f; }
+  ui.fpsCounter(settings.showFps && ctx && fpsShown > 0 && !ui.menuOpen() ? fpsText(fpsShown) : null);
   audioTick(real);
   if (!ctx) {
     renderer.aim.on = false;

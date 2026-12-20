@@ -180,6 +180,9 @@ input[type=text]:focus-visible { box-shadow: 0 0 0 2px var(--frame), 0 0 0 5px v
 #plaque.show { transform: translateY(0); visibility: visible; transition: transform .35s; }
 #plaque small { font-size: 11px; font-weight: 600; margin-left: 10px; color: var(--ink-soft); }
 #plaque.plaque-meadow { --pl: #58a840; } #plaque.plaque-badlands { --pl: #d09848; } #plaque.plaque-frost { --pl: #78b8e8; } #plaque.plaque-dusk { --pl: #2c4a78; }
+/* the frame-rate counter (task FPS): top-right, under the map name plaque (its box, rings and drop shadow end near 111 px),
+   so the plaque never covers it; small, the console HUD's font, a dark pill so it reads on any ground */
+#fps { position: absolute; top: 118px; right: 12px; padding: 1px 6px 2px; border-radius: 4px; background: rgba(14, 18, 30, .6); color: #f4f6fa; font: 600 12px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; z-index: 2; }
 .vignette { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px rgba(255,0,40,0); transition: box-shadow .2s; }
 .vignette.hurt { box-shadow: inset 0 0 140px rgba(255,0,40,.45); }
 
@@ -257,6 +260,7 @@ input[type=text]:focus-visible { box-shadow: 0 0 0 2px var(--frame), 0 0 0 5px v
 }
 @media (max-width: 560px) {
   #plaque { top: 82px; right: 8px; max-width: calc(100vw - 16px); padding: 5px 8px; font-size: 13px; }
+  #fps { top: 122px; right: 8px; }
   .roster, .roster.dev, .roster.heroes { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { #overlay-evolve .rays, .fill.lo, .st.pinch { animation: none; } }

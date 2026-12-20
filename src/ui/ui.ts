@@ -57,7 +57,7 @@ function h(tag: string, attrs: Attrs = {}, ...kids: Kid[]): HTMLElement {
 }
 const btn = (label: Kid | Kid[], onclick: () => void, cls = 'btn', extra: Attrs = {}) => h('button', { type: 'button', class: cls, onclick, ...extra }, ...(Array.isArray(label) ? label : [label]));
 
-interface UISettings extends SignalSettings { volume: number; music: number; master: number; cries: number; muted: boolean; quality: number; numbers: boolean; camera: string; shake: number; combat: 'aimed' | 'assist' | 'auto'; sens: number; invertY: boolean; fov: number; keys: KeyBindings; pad: PadBindings; graphics: 'auto' | 'compat'; renderScale: number; aa: AaChoice; dynRes: number }
+interface UISettings extends SignalSettings { volume: number; music: number; master: number; cries: number; muted: boolean; quality: number; numbers: boolean; camera: string; shake: number; combat: 'aimed' | 'assist' | 'auto'; sens: number; invertY: boolean; fov: number; keys: KeyBindings; pad: PadBindings; graphics: 'auto' | 'compat'; renderScale: number; aa: AaChoice; dynRes: number; showFps: boolean }
 interface UIHooks {
   start(mode: Mode, species: string, seed: number): void;
   /** `via`: 'click' from the Resume button (a user gesture, so the mouse can be captured in it), 'key' from Esc / Backspace
@@ -341,7 +341,9 @@ export class UI {
       h('button', { type: 'button', class: 'touch-btn descend hidden', 'data-touch-action': 'descend', 'aria-label': 'Descend' }, 'Down'),
     );
     this.root.append(touchControls);
-    this.root.append(h('div', { id: 'banner', role: 'status', 'aria-live': 'polite' }), h('div', { id: 'plaque' }));
+    this.root.append(h('div', { id: 'banner', role: 'status', 'aria-live': 'polite' }), h('div', { id: 'plaque' }),
+      // the frame-rate counter (task FPS): top-right, under the map name plaque; hidden until main.ts gives it a number
+      h('div', { id: 'fps', class: 'hidden', 'aria-hidden': 'true' }));
     // a match waits for its art (docs/ROADMAP.md "Item 3: A1 plan"): the sim does not step until it has arrived
     this.root.append(h('div', { id: 'match-loading', class: 'box hidden', role: 'status', 'aria-live': 'polite' }, 'Loading Pokémon…'));
     this.add('overlay-evolve', h('div', { class: 'screen' }, h('div', { class: 'rays' }), h('div', { class: 'box txt', id: 'evotxt' })));
@@ -571,6 +573,20 @@ export class UI {
   }
   private plaqueT = 0;
 
+  /** the frame-rate counter (task FPS): `text` shows it with that text, null hides it. main.ts calls it every frame; the
+   *  page is touched only when the text or the visibility changes (about twice a second while it shows) */
+  fpsCounter(text: string | null) {
+    const on = text !== null;
+    if (on === this.fpsOn && (!on || text === this.fpsShown)) return;
+    const el = this.fpsEl ??= document.getElementById('fps');
+    if (!el) return;
+    if (on !== this.fpsOn) { el.classList.toggle('hidden', !on); this.fpsOn = on; }
+    if (on && text !== this.fpsShown) { el.textContent = text; this.fpsShown = text; }
+  }
+  private fpsEl: HTMLElement | null = null;
+  private fpsOn = false;
+  private fpsShown = '';
+
   banner(text: string, sub = '', dur = 2) {
     const el = document.getElementById('banner')!;
     el.innerHTML = '';
@@ -791,7 +807,9 @@ export class UI {
         // the graphics choice (X1a; owner, 2026-12-07, D50): read once when the page loads
         ...(this.hooks.signals3d ? graphicsRow(S, h, seg) : []),
         ...(this.hooks.signals3d ? displayRows(S, h, seg) : []),
-        ...toggle('Damage numbers', () => S.numbers, (v) => { S.numbers = v; })),
+        ...toggle('Damage numbers', () => S.numbers, (v) => { S.numbers = v; }),
+        // task FPS (owner, 2026-12-20: "keep on by default"): the frame-rate counter in the top-right corner
+        ...toggle('Show FPS', () => S.showFps, (v) => { S.showFps = v; })),
       ...(this.hooks.signals3d ? signalSection(S, h, seg, (l, f, c) => btn(l, f, c), () => this.hooks.applySettings(), rebuild) : []),
       h('div', { class: 'row-btns' },
         btn('Reset to defaults', () => { this.hooks.resetSettings(); this.hooks.sound('back'); this.refreshKeys(); rebuild(); }, 'btn small'),

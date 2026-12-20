@@ -1584,6 +1584,12 @@ and the signals' keyline and stroke minimums (`keyPx`, `strokePx`). The ink line
   the square root of the miss, at most a fifth), and probes back up by 0.05 while every frame of the window is within
   5 % of it, with `PICTURE.dynamic.hold` seconds between changes; a probe that misses within two holds doubles the wait
   before the next probe (up to 8×). Floor: `PICTURE.dynamic.floor`.
+- **Show FPS:** On (the default) or Off (task FPS; owner, 2026-12-20: "keep on by default"; "FPS only", "Top-right
+  corner"). A small counter in the top-right corner, under the map name plaque, shows the frames drawn per second as a
+  whole number (`60 fps`): the intervals between the page's animation frames, averaged over 0.5 s windows
+  (`ui/fpscounter.ts`; an interval over 1 s is a paused page and is dropped). It shows during a run only: never on the
+  title, over a menu, or in capture mode. It is a page element, not part of the 3D scene. The `?perf=1` graph is
+  separate.
 
 **Props between the camera and the Pokémon** (D54 item 4; `worldmat.ts LensDissolve`). I2b's rules of where a prop gives
 way stay (the prop roles, the 1.1 m line, the near-lens zone; TW3 revisits them). In place of the 50 % screen door and
