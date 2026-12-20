@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status display: health and status layouts</title>
+<style>
+  :root { --page:#0f1219; --panel:#171c28; --line:#39415a; --text:#e8ebf2; --muted:#9aa3b5; --pick:#ffd36b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header, section, .controls { max-width:1960px; margin:0 auto; padding:0 16px; }
+  h1 { font-size:22px; margin:16px 0 2px; } h2 { font-size:17px; margin:22px 0 6px; }
+  p, li { color:var(--muted); max-width:115ch; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:10px 18px; margin-top:10px; }
+  .ctl { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .ctl b { display:block; font-size:13px; letter-spacing:.04em; text-transform:uppercase; color:#cfd6e6; margin-bottom:4px; }
+  .ctl .opts { display:flex; flex-wrap:wrap; gap:6px; }
+  button { background:#232a3b; color:var(--text); border:1px solid #475273; border-radius:6px; padding:5px 10px; font:inherit; font-size:14px; cursor:pointer; }
+  button[aria-pressed=true] { background:var(--pick); color:#1b1606; border-color:var(--pick); font-weight:700; }
+  .ctl small { display:block; color:var(--muted); font-size:12.5px; margin-top:4px; }
+  .stage { max-width:1960px; margin:12px auto 0; padding:0 16px; }
+  .stage.one { max-width:none; overflow:auto; }
+  svg#f { width:100%; display:block; border-radius:8px; outline:1px solid var(--line); background:#223; }
+  .stage.one svg#f { width:1920px; }
+  svg.gray { filter:grayscale(1); }
+  #picks { width:100%; min-height:5.5em; background:#0b0e14; color:#dfe6f3; border:1px solid var(--line); border-radius:6px; font:13px/1.45 ui-monospace,Menlo,monospace; padding:8px; }
+  table { border-collapse:collapse; font-size:14px; } td, th { text-align:left; padding:3px 14px 3px 0; vertical-align:top; } th { color:#cfd6e6; }
+  .note { font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Status display: where health and status live</h1>
+  <p>Exploration for row ST, after the owner's notes of 2026-12-20. Fixed from the first mockups: the control gauge
+  A1 at 4.5 %, round badges (D3), console-neutral colours (E1), line icons (F2), one shape (G2). The status rules shown
+  here are the owner's <strong>proposal under discussion</strong> (agency axes, a capacity of 5 with the oldest pushed out,
+  Poison that persists). They are not decided. Every number is a placeholder. The icon drawings are placeholders.</p>
+  <p>One idea runs through every layout: <strong>status sits with the health of the Pokémon it is on</strong>, and the same
+  "plate" (a health bar with its badges) is used for you and for every other Pokémon. The layouts differ in where your
+  own plate goes.</p>
+</header>
+
+<div class="controls" id="controls"></div>
+
+<div class="stage" id="stage"><svg id="f" viewBox="0 0 1920 1080" role="img" aria-label="Status layout mockup"></svg></div>
+
+<section>
+  <p class="note" id="say"></p>
+  <h2>What to judge</h2>
+  <table>
+    <tr><th>Check</th><th>How</th></tr>
+    <tr><td>Your health and your status read as one thing, and fast</td><td>Step through the moments in each layout. Then turn on <b>Corner of the eye</b>: what still reads is what you see while aiming.</td></tr>
+    <tr><td>You can tell what will be pushed out next</td><td>Moments 3 and 4. The oldest status sits at the left of your row; when the row is full it carries the "next out" mark.</td></tr>
+    <tr><td>You can name every status without learning the icons</td><td>Try each <b>Names</b> option at <b>Real size</b>.</td></tr>
+    <tr><td>Your plate never hides an enemy or the ground you fight on</td><td>Moments 7 and 8, and <b>Wide view</b>.</td></tr>
+    <tr><td>Enemy plates do not crowd the target</td><td>Moment 8 in <b>Wide view</b>.</td></tr>
+  </table>
+  <h2>Your picks</h2>
+  <p>This box fills in as you choose. Copy it into the chat, or give the letters.</p>
+  <textarea id="picks" readonly></textarea>
+  <p class="note">Backgrounds: the same captures as mockups.html (commit 356ccb4, 1920 × 1080). Where a layout moves a
+  piece of today's console (the Evolve prompt, the health block), this page paints grass from nearby over it and redraws
+  the piece. The crosshair is drawn by this page at the game's size.</p>
+</section>
+
+<script>
+// ---------------------------------------------------------------- options
+const OPT = {
+  moment: { label:'Moment', small:'Arrow keys step through them', items:[
+    ['1','1 Calm'],['2','2 Building'],['3','3 Full, one away'],['4','4 Pushed out'],['5','5 Two axes at once'],
+    ['6','6 Stunned'],['7','7 Target silenced'],['8','8 Crowd']]},
+  layout: { label:'L. Where your plate goes', small:'Your health with your status, as one plate', items:[
+    ['L1','L1 Console sockets'],['L2','L2 Over your Pokémon'],['L3','L3 Under the gauge'],['L4','L4 Ground ring']]},
+  names: { label:'T. Names', small:'How a status names itself', items:[
+    ['T1','T1 Short tags'],['T2','T2 Name on arrival'],['T3','T3 Tags + name on arrival'],['T4','T4 Full names']]},
+  hp: { label:'H. Console health', small:'L2, L3 and L4 only', items:[['H1','H1 Keep it'],['H2','H2 Remove it']]},
+  sockets: { label:'S. Empty sockets', small:'Show how much room is left', items:[['S1','S1 Show'],['S2','S2 Hide']]},
+  view: { label:'View', small:'Check tools', multi:true, items:[
+    ['gray','Grayscale'],['eye','Corner of the eye'],['one','Real size'],['wide','Wide view']]},
+};
+const pick = { moment:'3', layout:'L1', names:'T3', hp:'H1', sockets:'S1', view:new Set() };
+
+// ---------------------------------------------------------------- conditions (docs/STATUS.md §2), with the agency axes of the proposal
+// kind: 'agency' counts toward the capacity; 'damage' sits outside it (a proposal, see the chat)
+const C = {
+  stun:{name:'Stun',tag:'STN',kind:'agency',word:'STUNNED'}, sleep:{name:'Sleep',tag:'SLP',kind:'agency',word:'ASLEEP'},
+  silence:{name:'Silence',tag:'SIL',kind:'agency',word:'SILENCED'}, blind:{name:'Blind',tag:'BLD',kind:'agency',word:'BLINDED'},
+  root:{name:'Root',tag:'RT',kind:'agency',word:'ROOTED'}, slow:{name:'Slow',tag:'SLW',kind:'agency'},
+  confusion:{name:'Confusion',tag:'CNF',kind:'agency'},
+  burn:{name:'Burn',tag:'BRN',kind:'damage'}, poison:{name:'Poison',tag:'PSN',kind:'damage'},
+};
+const CAP = 5, ROOM = 5; // CAP: stacks per meter; ROOM: the combined capacity of the proposal
+
+const LN = {
+  stun:'M13 2 L4 14 H11 L9 22 L20 9 H13 Z', sleep:'M3 8H11L3 18H11 M13 3H20L13 11H20',
+  silence:'M4 5H20V15H10L6 19V15H4Z M3 21L21 3', blind:'M2 10Q12 19 22 10 M6 13L4 17 M12 15V19 M18 13L20 17',
+  burn:'M12 2C13 7 18 9 18 15A6 6 0 0 1 6 15C6 11 9 10 9 6C11 8 11 10 12 11C13 8 12 5 12 2Z',
+  poison:'M12 3C9 8 6 11 6 15A6 6 0 0 0 18 15C18 11 15 8 12 3Z M10 14h.1', root:'M3 4H21 M7 4V10L5 15 M12 4V12L10 18 M12 12L15 17 M17 4V9L19 14',
+  slow:'M5 5L12 11L19 5 M5 12L12 18L19 12', confusion:'M12 12m-1 0a1.5 1.5 0 1 1 3 0a3.5 3.5 0 1 1 -7 0a5.5 5.5 0 1 1 11 0a7.5 7.5 0 1 1 -15 0',
+  lock:'M7 11V8a5 5 0 0 1 10 0V11 M5 11H19V21H5Z', shield:'M12 2L20 5V11C20 16 16 20 12 22C8 20 4 16 4 11V5Z',
+  block:'M5 5L19 19 M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0',
+};
+
+// ---------------------------------------------------------------- moments
+// self.list is in age order, oldest first. n = stacks; act = active, part of the meter left; pers = persistent;
+// fresh = just added (its name shows in T2/T3); ghost = just pushed out; hp = health left (0..1)
+const M = {
+  1:{ hp:1, self:[], tgt:{hp:1,list:[]},
+      say:'Calm. Your plate shows only health. Nothing else is drawn.' },
+  2:{ hp:.82, self:[{id:'stun',n:2},{id:'silence',n:1},{id:'slow',act:.7},{id:'poison',pers:1}],
+      tgt:{hp:.7,list:[{id:'sleep',n:2},{id:'burn',n:3,mine:1}]},
+      say:'Building. Stun (2 of 5) is your oldest status, then Silence, then Slow (on). Poison persists and sits apart: in this proposal damage conditions do not take room. The target shows a teammate\'s Sleep and your Burn.' },
+  3:{ hp:.64, self:[{id:'stun',n:4},{id:'silence',n:2},{id:'slow',act:.5},{id:'confusion',n:1},{id:'root',n:1},{id:'poison',pers:1}],
+      tgt:{hp:.55,list:[{id:'sleep',n:3},{id:'burn',n:4,mine:1}]},
+      say:'Full, one away. Five statuses fill your room. Stun is one stack from landing, and it is the oldest, so it carries the "next out" mark: any new status that hits you now pushes the Stun out. That is the counterplay the owner described.' },
+  4:{ hp:.58, self:[{id:'stun',n:4,ghost:1},{id:'silence',n:2},{id:'slow',act:.45},{id:'confusion',n:1},{id:'root',n:1},{id:'blind',n:1,fresh:1},{id:'poison',pers:1}],
+      tgt:{hp:.5,list:[{id:'sleep',n:3},{id:'burn',n:4,mine:1}]},
+      say:'Pushed out. A Blind stack arrived. The Stun, oldest, leaves on the left with its build-up; Blind enters on the right with fresh build-up. Silence is now the oldest. The gauge under the crosshair now leads with Silence.' },
+  5:{ hp:.5, self:[{id:'silence',act:.7},{id:'root',act:.5},{id:'slow',act:.3},{id:'poison',pers:1}],
+      tgt:{hp:.5,list:[{id:'burn',n:2,mine:1}]},
+      say:'Two axes at once. Silence has taken your moves and Root has taken your movement: different axes, so both run. A Stun cannot land while either runs, because Stun takes both axes. Slow only limits movement; whether it stays beside Root is an open question.' },
+  6:{ hp:.44, self:[{id:'stun',act:.6,onset:1},{id:'slow',act:.25},{id:'poison',pers:1}],
+      tgt:{hp:.5,list:[]},
+      say:'Stunned. The Stun took movement and moves, so it cleared Silence and Root (same axes). Slow (a limit, not a removal) and Poison (no axis) continue. The gauge inverts and shows the word for under a second.' },
+  7:{ hp:.7, self:[{id:'burn',n:1}],
+      tgt:{hp:.45,list:[{id:'silence',act:.55},{id:'burn',n:3,mine:1}],blocked:'stun'},
+      say:'Target silenced. Your Stun hit lands no stacks: Silence holds the moves axis, and Stun needs it. The spark shows a blocked Stun badge, so you know the hit was wasted for status (it still dealt damage).' },
+  8:{ hp:.6, self:[{id:'sleep',n:3},{id:'confusion',act:.6},{id:'root',n:2},{id:'slow',n:3},{id:'silence',n:1},{id:'burn',act:.5},{id:'poison',pers:1}],
+      tgt:{hp:.35,list:[{id:'stun',n:3},{id:'root',act:.4},{id:'burn',n:4,mine:1}]},
+      say:'Crowd. Your room is full (5) and two damage conditions run beside it. Compare with the first mockups\' crowd: the capacity puts a hard limit on what the plate ever shows.' },
+};
+
+// ---------------------------------------------------------------- helpers
+const el = (t,a,inner='') => `<${t} ${Object.entries(a).map(([k,v])=>`${k}="${v}"`).join(' ')}>${inner}</${t}>`;
+const PLATE = 'rgba(14,18,30,.78)', LIGHT = 'rgba(244,246,250,.96)', DIM = 'rgba(244,246,250,.35)', AMBER = '#ffc24a', HPC = '#5fd35a';
+const glyph = (id,cx,cy,size,col) => { const k = size/24;
+  return `<path d="${LN[id]}" transform="translate(${cx-size/2} ${cy-size/2}) scale(${k})" fill="none" stroke="${col}" vector-effect="non-scaling-stroke" style="stroke-width:${Math.max(1.6,size/10).toFixed(1)}px" stroke-linecap="round" stroke-linejoin="round"/>`; };
+const txt = (x,y,s,size=16,col=LIGHT,w=750,anchor='middle') => `<text x="${x}" y="${y}" fill="${col}" font-size="${size}" font-weight="${w}" text-anchor="${anchor}" font-family="system-ui,-apple-system,Segoe UI,sans-serif" style="paint-order:stroke;font-variant-numeric:tabular-nums" stroke="rgba(10,12,20,.88)" stroke-width="${size>18?4:3.2}">${s}</text>`;
+const nameW = (s,size) => s.length*size*0.6;
+let clipN = 0;
+// paint grass from dy pixels away over a box (hides a piece of today's console)
+function patch(x,y,w,h,dy,bg){ const id = 'cp'+(clipN++);
+  return `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><image href="${bg}" x="0" y="${-dy}" width="1920" height="1080" clip-path="url(#${id})"/>`; }
+
+// the round badge (D3): a ring of CAP segments around a line icon
+function badge(e,cx,cy,r,opt={}){
+  const id = e.id, filled = e.pers ? CAP : e.act!=null ? e.act*CAP : e.n;
+  const one = e.act==null && !e.pers && CAP-e.n===1;
+  let s = `<g opacity="${e.ghost?.32:1}">`;
+  s += el('circle',{cx,cy,r:r-r*.22,fill:'rgba(14,18,30,.72)'});
+  if (e.pers){
+    s += el('circle',{cx,cy,r,fill:'none',stroke:LIGHT,'stroke-width':r*.2});
+    s += el('circle',{cx,cy,r:r*1.2,fill:'none',stroke:LIGHT,'stroke-width':1.3,'stroke-dasharray':'2 3'});
+  } else for (let i=0;i<CAP;i++){
+    const a0 = -Math.PI/2 + i*2*Math.PI/CAP + .13, a1 = -Math.PI/2 + (i+1)*2*Math.PI/CAP - .13;
+    const p = a => `${(cx+r*Math.cos(a)).toFixed(1)} ${(cy+r*Math.sin(a)).toFixed(1)}`;
+    const part = Math.max(0,Math.min(1,filled-i));
+    s += `<path d="M${p(a0)} A${r} ${r} 0 0 1 ${p(a1)}" fill="none" stroke="${DIM}" stroke-width="${(r*.24).toFixed(1)}" stroke-linecap="round"/>`;
+    if (part>0){ const a2 = a0 + (a1-a0)*part;
+      s += `<path d="M${p(a0)} A${r} ${r} 0 0 1 ${p(a2)}" fill="none" stroke="${one?AMBER:LIGHT}" stroke-width="${(r*.24).toFixed(1)}" stroke-linecap="round"/>`; }
+  }
+  if (e.act!=null && C[id].kind==='agency' && ['stun','sleep','silence','blind','root'].includes(id)){
+    s += el('circle',{cx,cy,r:r*1.28,fill:'none',stroke:LIGHT,'stroke-width':r*.12});
+    s += el('circle',{cx:cx+r*.82,cy:cy-r*.82,r:r*.42,fill:'rgba(14,18,30,.95)'}) + glyph('lock',cx+r*.82,cy-r*.82,r*.56,LIGHT);
+  }
+  s += glyph(id,cx,cy,r*1.02,LIGHT);
+  if (e.ghost) s += `<path d="M${cx-r*1.5} ${cy}h${-r*.7}m${r*.3} ${-r*.3}l${-r*.3} ${r*.3}l${r*.3} ${r*.3}" stroke="${LIGHT}" stroke-width="2.2" fill="none"/>`;
+  if (opt.next) s += `<path d="M${cx-r*1.22} ${cy-r*.42}v${r*.84}l${-r*.5} ${-r*.42}Z" fill="${AMBER}" stroke="rgba(10,12,20,.9)" stroke-width="1.2"/>`;
+  if (e.mine) s += `<path d="M${cx-5} ${cy+r+6}L${cx} ${cy+r+11}L${cx+5} ${cy+r+6}Z" fill="${LIGHT}" stroke="rgba(10,12,20,.8)" stroke-width="1.2"/>`;
+  return s + '</g>';
+}
+const emptySocket = (cx,cy,r) => el('circle',{cx,cy,r,fill:'rgba(14,18,30,.28)',stroke:'rgba(244,246,250,.4)','stroke-width':1.4,'stroke-dasharray':'3 4'});
+
+// which status a new one would push out: the oldest one that is not active, when the room is full
+function nextOut(list){
+  const room = list.filter(e=>C[e.id].kind==='agency' && !e.ghost);
+  if (room.length < ROOM) return null;
+  return room.find(e=>e.act==null) || null;
+}
+
+// a row of badges with their names. Returns {s, w}. dir: 'center' | 'right' (x is the right edge) | 'left'
+function row(list,x,cy,r,dir,o={}){
+  const mode = o.names || pick.names, tagSize = o.tagSize || Math.round(r*.78), nameSize = Math.round(r*.9);
+  const agency = list.filter(e=>C[e.id].kind==='agency'), damage = list.filter(e=>C[e.id].kind==='damage');
+  const nx = o.self ? nextOut(list) : null;
+  const items = [];
+  for (const e of agency) items.push({e});
+  if (o.self && pick.sockets==='S1') for (let i=agency.filter(e=>!e.ghost).length;i<ROOM;i++) items.push({empty:1});
+  if (damage.length) items.push({gap:1});
+  for (const e of damage) items.push({e});
+  const slot = it => it.gap ? r*.9 : mode==='T4' && it.e ? Math.max(2*r+10, nameW(C[it.e.id].name,tagSize)+12) : 2*r+10;
+  const w = items.reduce((a,it)=>a+slot(it),0);
+  let x0 = dir==='center' ? x-w/2 : dir==='right' ? x-w : x, s = '';
+  const labelBelow = o.labelPos!=='above';
+  for (const it of items){
+    const sw = slot(it), cx = x0 + sw/2;
+    if (it.gap){ s += el('line',{x1:cx,y1:cy-r,x2:cx,y2:cy+r,stroke:'rgba(244,246,250,.45)','stroke-width':1.5}); }
+    else if (it.empty){ s += emptySocket(cx,cy,r*.8); }
+    else {
+      const e = it.e; s += badge(e,cx,cy,r,{next:e===nx});
+      const ly = labelBelow ? cy + r + tagSize + 3 : cy - r - 7;
+      const showTag = mode==='T1' || mode==='T3';
+      if (mode==='T4') s += txt(cx,ly,C[e.id].name,tagSize,LIGHT,700);
+      else if (showTag && !e.fresh) s += txt(cx,ly,C[e.id].tag,tagSize,LIGHT,800);
+      if ((mode==='T2' || mode==='T3') && (e.fresh || e.onset)){ // the name pill, shown for about two seconds
+        const label = C[e.id].name + (e.onset ? '' : ' +1'), pw = nameW(label,nameSize)+20, ph = nameSize+12;
+        const px = Math.min(Math.max(cx-pw/2, 8), 1912-pw), py = labelBelow ? cy - r - ph - 8 : cy - r - ph - 26;
+        s += el('rect',{x:px,y:py,width:pw,height:ph,rx:ph/2,fill:'rgba(244,246,250,.94)'});
+        s += `<text x="${px+pw/2}" y="${py+ph/2+nameSize*.36}" fill="#141826" font-size="${nameSize}" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">${label}</text>`;
+      }
+    }
+    x0 += sw;
+  }
+  return { s, w };
+}
+function hpBar(cx,y,w,h,f,num){
+  let s = el('rect',{x:cx-w/2-2,y:y-2,width:w+4,height:h+4,rx:(h+4)/2,fill:'rgba(10,12,20,.82)'});
+  s += el('rect',{x:cx-w/2,y,width:w*f,height:h,rx:h/2,fill:f<.3?'#ff5a4a':HPC});
+  for (let i=1;i<8;i++) s += el('rect',{x:cx-w/2+w*i/8-1,y,width:2,height:h,fill:'rgba(10,12,20,.55)'});
+  if (num) s += txt(cx+w/2+8,y+h-1,num,Math.max(14,h+6),LIGHT,800,'start');
+  return s;
+}
+
+// ---------------------------------------------------------------- the crosshair and the gauge (A1, 4.5 %)
+function reticle(){ const k = 49.7/60;
+  return `<g transform="translate(960 540) scale(${k})"><circle r="15" fill="none" stroke="#10141f" stroke-width="5"/><circle r="15" fill="none" stroke="#fff" stroke-width="2.4"/><circle r="2.6" fill="#fff" stroke="#10141f" stroke-width="1.2"/></g>`; }
+const REMOVES = ['stun','sleep','silence','blind','root'];
+function gauge(m){
+  const top = 540 + 1080*.045, live = m.self.filter(e=>!e.ghost);
+  const active = live.filter(e=>REMOVES.includes(e.id) && e.act!=null).sort((a,b)=>b.act-a.act);
+  const building = live.filter(e=>REMOVES.includes(e.id) && e.act==null && e.n>0).sort((a,b)=>(CAP-a.n)-(CAP-b.n));
+  const e = active[0] || building[0]; if (!e) return '';
+  const more = active.length ? active.length-1 : building.length-1;
+  const w = 128, x = 960-w/2, y = top; let s = '';
+  s += el('rect',{x:x-6,y:y-7,width:w+12,height:32,rx:8,fill:PLATE,stroke:active.length?LIGHT:'none','stroke-width':3.5});
+  s += glyph(active.length?'lock':e.id,x+11,y+9,20,LIGHT);
+  const filled = e.act!=null ? e.act*CAP : e.n, one = e.act==null && CAP-e.n===1, cw = (w-34-12)/CAP;
+  for (let i=0;i<CAP;i++){ const cx = x+28+i*(cw+3), part = Math.max(0,Math.min(1,filled-i));
+    s += el('rect',{x:cx,y:y+3,width:cw,height:12,rx:2,fill:'rgba(8,10,18,.55)',stroke:'rgba(244,246,250,.55)','stroke-width':1.2});
+    if (part>0) s += el('rect',{x:cx,y:y+3,width:cw*part,height:12,rx:2,fill:one?AMBER:LIGHT}); }
+  if (more>0) s += txt(x+w+12,y+16,'+'+more,17,LIGHT,800,'start');
+  if (e.onset) s += txt(960,top+58,C[e.id].word,26,LIGHT,900);
+  return s;
+}
+
+// ---------------------------------------------------------------- your plate, by layout
+function selfPlate(m,bg){
+  const L = pick.layout; let s = '';
+  const hide = pick.hp==='H2' && L!=='L1';
+  if (hide) s += patch(1698,790,194,110,-215,bg); // paint over the console health block
+  const num = `${Math.round(208*m.hp)}`;
+  if (L==='L1'){ // sockets on top of the console's health block; the Evolve prompt moves left of them
+    s += patch(1684,722,208,48,52,bg);
+    const r = 19, cy = 742; const R = row(m.self,1888,cy,r,'right',{self:1});
+    s += R.s;
+    const px = 1888 - R.w - 16 - 196; s += prompt(px, 728);
+    s += hpOverlay(m.hp);
+  } else if (L==='L2'){ // over your Pokémon's head
+    const W = bg.includes('wide'), cx = W ? 545 : 570, barY = W ? 205 : 398, r = 17; // the head of your Pokémon in each capture
+    s += hpBar(cx,barY,190,11,m.hp,hide?num:'');
+    s += row(m.self,cx,barY-30,r,'center',{self:1,labelPos:'above'}).s;
+    if (!hide) s += hpOverlay(m.hp);
+  } else if (L==='L3'){ // a fixed plate under the gauge, between you and the target
+    const cx = 960, barY = 708, r = 17;
+    s += row(m.self,cx,662,r,'center',{self:1}).s;
+    s += hpBar(cx,barY,240,10,m.hp,hide?num:'');
+    if (!hide) s += hpOverlay(m.hp);
+  } else { // L4: the ground ring is your health; the badges ride its right side
+    const W = bg.includes('wide'), ex = W ? 553 : 537, ey = W ? 768 : 904, rx = W ? 338 : 348, ry = W ? 112 : 120, tilt = W ? -7 : -9; // the ground ring in each capture
+    const per = Math.PI*(3*(rx+ry)-Math.sqrt((3*rx+ry)*(rx+3*ry)));
+    s += el('ellipse',{cx:ex,cy:ey,rx,ry,fill:'none',stroke:'rgba(10,12,20,.75)','stroke-width':16,transform:`rotate(${tilt} ${ex} ${ey})`});
+    s += el('ellipse',{cx:ex,cy:ey,rx,ry,fill:'none',stroke:m.hp<.3?'#ff5a4a':HPC,'stroke-width':10,'stroke-dasharray':`${per*m.hp} ${per}`,transform:`rotate(${180+tilt} ${ex} ${ey})`});
+    const list = m.self, r = 17; const nx = nextOut(list);
+    // place badges along the ring's right arc, oldest highest
+    const angles = [-62,-40,-18,4,26,48,70];
+    let i = 0, s2 = '';
+    const ag = list.filter(e=>C[e.id].kind==='agency'), dm = list.filter(e=>C[e.id].kind==='damage');
+    const seq = [...ag, ...(pick.sockets==='S1' ? Array(Math.max(0,ROOM-ag.filter(e=>!e.ghost).length)).fill(null) : []), ...dm];
+    for (const e of seq){ const a = angles[Math.min(i,angles.length-1)]*Math.PI/180; i++;
+      const ux = (rx+30)*Math.cos(a), uy = (ry+24)*Math.sin(a), t = tilt*Math.PI/180;
+      const bx = ex + ux*Math.cos(t) - uy*Math.sin(t), by = ey + ux*Math.sin(t) + uy*Math.cos(t);
+      if (!e){ s2 += emptySocket(bx,by,r*.8); continue; }
+      s2 += badge(e,bx,by,r,{next:e===nx});
+      const mode = pick.names;
+      if (mode==='T4') s2 += txt(bx+r+8,by+5,C[e.id].name,14,LIGHT,700,'start');
+      else if ((mode==='T1'||mode==='T3') && !e.fresh) s2 += txt(bx+r+8,by+5,C[e.id].tag,14,LIGHT,800,'start');
+      if ((mode==='T2'||mode==='T3') && (e.fresh||e.onset)){ const label = C[e.id].name+(e.onset?'':' +1'), pw = nameW(label,16)+20;
+        s2 += el('rect',{x:bx+r+6,y:by-14,width:pw,height:28,rx:14,fill:'rgba(244,246,250,.94)'}) + `<text x="${bx+r+6+pw/2}" y="${by+6}" fill="#141826" font-size="16" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">${label}</text>`; }
+    }
+    s += s2;
+    if (hide) s += txt(ex,ey+ry+5,num,20,LIGHT,850);
+    else s += hpOverlay(m.hp);
+  }
+  return s;
+}
+// the console's health block shows full health in the capture; draw the moment's health over its bar and numeral
+function hpOverlay(f){
+  if (f>=1) return '';
+  let s = el('rect',{x:1714,y:860,width:162,height:24,rx:4,fill:'#1d2b22'});
+  for (let i=0;i<8;i++) s += el('rect',{x:1716+i*20,y:862,width:18,height:20,rx:2,fill:i<Math.round(f*8)?(f<.3?'#ff5a4a':'#46c94a'):'#33403a'});
+  s += el('rect',{x:1712,y:806,width:96,height:48,fill:'#2b3a31'}) + txt(1760,846,Math.round(208*f),44,'#fff',800);
+  return s;
+}
+function prompt(x,y){
+  return el('rect',{x,y,width:196,height:34,rx:8,fill:'rgba(46,62,52,.92)',stroke:'rgba(255,255,255,.5)','stroke-width':1.2}) +
+    el('circle',{cx:x+20,cy:y+17,r:8,fill:'none',stroke:'#cfd6e6','stroke-width':2}) +
+    txt(x+38,y+24,'Hold',18,'#fff',800,'start') + el('rect',{x:x+86,y:y+6,width:22,height:22,rx:4,fill:'#fff'}) +
+    `<text x="${x+97}" y="${y+23}" fill="#1a2030" font-size="16" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">F</text>` +
+    txt(x+116,y+24,'Evolve',18,'#fff',800,'start');
+}
+
+// ---------------------------------------------------------------- the target's plate, and others in the wide view
+function targetPlate(m){
+  const T = m.tgt; if (!T) return '';
+  const cx = 977, barY = 384; let s = '';
+  if (T.hp>=1 && !T.list.length) return '';
+  s += hpBar(cx,barY,120,7,T.hp,'');
+  if (T.list.length) s += row(T.list,cx,barY-24,14,'center',{labelPos:'above',names:pick.names==='T4'?'T4':'T1',tagSize:13}).s;
+  if (T.blocked){
+    s += `<g transform="translate(1010 470)"><path d="M0 -16L4 -4L16 0L4 4L0 16L-4 4L-16 0L-4 -4Z" fill="#fff" opacity=".9"/></g>`;
+    s += badge({id:T.blocked,n:0},1040,446,14) + glyph('block',1040,446,30,'#fff');
+  }
+  return s;
+}
+function others(){
+  const spots = [[732,352,.6,[{id:'sleep',act:.5}]],[846,330,.9,[{id:'stun',n:2},{id:'burn',n:1}]],[1120,346,.4,[]]];
+  return spots.map(([x,y,hp,list])=>hpBar(x,y-6,52,5,hp,'') + (list.length ? row(list,x,y-22,9,'center',{names:'T0'}).s : '')).join('');
+}
+
+// ---------------------------------------------------------------- the frame
+function draw(){
+  clipN = 0;
+  const m = M[pick.moment]; const wide = pick.view.has('wide');
+  const bg = wide ? 'bg/wide.jpg' : 'bg/duel.jpg';
+  const over = selfPlate(m,bg) + (wide ? others() : targetPlate(m)) + gauge(m) + reticle();
+  let scene = `<g id="scene"><image href="${bg}" x="0" y="0" width="1920" height="1080"/>${over}</g>`;
+  if (pick.view.has('eye')){
+    const filters = [2,4.5,8.5].map((b,i)=>`<filter id="b${i}" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${b}"/></filter>`).join('');
+    const masks = [90,260,520].map((r,i)=>`<mask id="m${i}"><rect width="1920" height="1080" fill="black"/><circle cx="960" cy="540" r="${r}" fill="white"/></mask>`).join('');
+    scene = `<defs>${filters}${masks}${scene}</defs>` +
+      `<use href="#scene" filter="url(#b2)"/><use href="#scene" filter="url(#b1)" mask="url(#m2)"/><use href="#scene" filter="url(#b0)" mask="url(#m1)"/><use href="#scene" mask="url(#m0)"/>`;
+  }
+  const f = document.getElementById('f'); f.innerHTML = scene;
+  f.classList.toggle('gray', pick.view.has('gray'));
+  document.getElementById('stage').classList.toggle('one', pick.view.has('one'));
+  document.getElementById('say').textContent = 'Moment ' + pick.moment + '. ' + m.say;
+  const names = k => OPT[k].items.find(i=>i[0]===pick[k])[1];
+  document.getElementById('picks').value = `Status layout picks (${new Date().toISOString().slice(0,10)}):\n` +
+    ['layout','names','hp','sockets'].map(k=>`- ${OPT[k].label}: ${names(k)}`).join('\n');
+}
+
+const ctl = document.getElementById('controls');
+for (const [key,o] of Object.entries(OPT)){
+  const box = document.createElement('div'); box.className = 'ctl';
+  box.innerHTML = `<b>${o.label}</b><div class="opts"></div><small>${o.small}</small>`;
+  for (const [val,lab] of o.items){
+    const b = document.createElement('button'); b.textContent = lab; b.dataset.v = val;
+    b.setAttribute('aria-pressed', o.multi ? pick.view.has(val) : pick[key]===val);
+    b.onclick = () => {
+      if (o.multi) { pick.view.has(val) ? pick.view.delete(val) : pick.view.add(val); } else pick[key] = val;
+      for (const c of box.querySelectorAll('button')) c.setAttribute('aria-pressed', o.multi ? pick.view.has(c.dataset.v) : pick[key]===c.dataset.v);
+      draw();
+    };
+    box.querySelector('.opts').append(b);
+  }
+  ctl.append(box);
+}
+document.addEventListener('keydown', e => {
+  if (e.key!=='ArrowRight' && e.key!=='ArrowLeft') return;
+  const n = Math.max(1, Math.min(8, +pick.moment + (e.key==='ArrowRight'?1:-1))); pick.moment = String(n);
+  for (const c of ctl.children[0].querySelectorAll('button')) c.setAttribute('aria-pressed', c.dataset.v===String(n));
+  draw();
+});
+draw();
+</script>
+</body>
+</html>
