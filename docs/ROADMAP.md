@@ -908,7 +908,7 @@ docs/reference/range-concept).
     SS takes (4) as a trial and is a bet. CX takes (5).
   - What does not change: the benchmark stays in its profiles as a benchmark (D49); a merge still needs the reviewer's
     ACCEPT, every gate and no open owner question (D17); ACCEPT stays technical (D20); the limit of 3 review rounds.
-- **D57 TW1 and TW1-R approved; the camera keeps the Pokémon in view; bodies as wide as their pictures, to confirm**
+- **D57 TW1 and TW1-R approved; the camera keeps the Pokémon in view; the picture rule, not wider bodies (2026-12-20)**
   (2026-12-19, `/design`, after the owner walked the shape test ground; the owner's words, the screenshots and what the
   investigation measured: docs/playtests/2026-12-17-test-ground.md "The owner's walk of TW1 and TW1-R (2026-12-19)").
   The owner's standing rule, given with the report: "Treat the Pokémon, object, or scenario in my feedback as an
@@ -930,6 +930,12 @@ docs/reference/range-concept).
      picture rule over wider bodies (a Large body about 2.8 m wide against 3.0–3.7 m doors; the picture rule removed
      every slice and leak in its model). Asked again: "Read the research first". **Open: the owner decides after
      reading the research;** nothing is superseded, no row is held and no brief is written until then.
+     *2026-12-20: decided.* After `/design` compared the two fixes against the research, the owner: "I choose option
+     b": the picture rule. Bodies, movement, the passages a Pokémon fits, navigation, the maps and the replays stay as
+     they are; only how the picture is drawn changes (the research's stage 1, render-only). "Make bodies as wide as
+     art" (2026-12-19) is replaced; it was never built, so no row is held and nothing else is superseded. Shots still
+     hit today's body until the owner chooses otherwise (the research's hit-shape step, stage 2). The timing, the
+     research record and the pass marks are asked before a brief is written.
   - Found: the own Pokémon's sideways shift near a wall is the camera's, not the body's (F316); a solid between the
     lens and the body hides it correctly by depth (F318); the own ring, drawn over everything, makes a Pokémon behind
     an object look as if it stands on it (F319, TW7's ring review).
@@ -1492,7 +1498,7 @@ The owner's report and the measurements: docs/playtests/2026-12-17-test-ground.m
   corners with a clear path never moves toward them (2,794 walks, five classes, the shape test ground); a body blocked
   by a slightly turned face slides along it (1.7° steps of the worn stair: 4 % of its speed), and one that brushes a rock
   is deflected away from it and keeps its new line.
-- **F317. Every Pokémon's picture is wider than its body** [D57 item 4, to confirm]: the widest drawn half-width
+- **F317. Every Pokémon's picture is wider than its body** [D57 item 4: the picture rule, 2026-12-20]: the widest drawn half-width
   (`scripts/lib/silhouette.ts spriteOutline`) over the footprint (`partnerFootprint`), 58 roster Pokémon: all over 1.1×,
   median 2.04×, 34 over 2×; Dugtrio 3.80×, Avalugg 3.51× (2.32 m on a 0.66 m footprint), Quilava 3.48×, Feraligatr
   2.02×. Beside a wall 2 cm clear the body's own columns are never hidden (0 of 208 sample points: TW1's `cardDepth`),

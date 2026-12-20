@@ -518,3 +518,11 @@ same day on the same question (branch `research/sprite-body-mismatch`, docs/rese
 on `main`), which recommends the picture rule and finds a Large body about 2.8 m wide against 3.0–3.7 m doors. Asked
 whether to read it first: "Read the research first (Recommended)". The decision is open until the owner has read it
 (ROADMAP D57 item 4).
+
+### The owner's decision on answer 2 (2026-12-20)
+
+`/design` compared the two fixes against the research: bodies as wide as their pictures (option A), or the picture
+rule (option B: a part of the picture is hidden only where the body itself would be hidden). The owner: "I choose
+option b". Bodies, movement, the passages a Pokémon fits, navigation, the maps and the replays stay as they are; only
+how the picture is drawn changes. "Make bodies as wide as art" (2026-12-19) is replaced and was never built. Shots
+still hit today's body unless the owner later chooses the research's hit-shape step (ROADMAP D57 item 4).
