@@ -109,7 +109,7 @@ TW9, each ending with the owner's check).
 |---|---|---|
 | The clean picture | "otherwise I think looks good and approve" | TW2 approved; TW2-P is eligible |
 | The attacks' look | "I think the attacks look more clean but still not happy with the visual aesthietic / design of the visual effects i think will come back to it to redo when im happy weith other core gameplay stuff." | F322, later |
-| A frame-rate counter | "if possible can you make permeant option for players to turn on fps count so i can see as i gameplay? (keep on by default)" | `/design` (idea, 2026-12-20) |
+| A frame-rate counter | "if possible can you make permeant option for players to turn on fps count so i can see as i gameplay? (keep on by default)" | Answers (2026-12-20): "FPS only", "Top-right corner". Task FPS (docs/tasks/FPS.md) |
 
 ## Systems
 
