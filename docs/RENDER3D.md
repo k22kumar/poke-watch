@@ -297,6 +297,14 @@ that on WebGPU (F108). Glow never depends on it (Q23.5).
 
 These numbers bind the shipped profile; dev-only experiment layers are exempt (Q20.5).
 
+**The clean picture's rows (TW2, 2026-12-20; the method and every run: docs/tasks/TW2.md "Record").** The release gate's
+scene (1080p, pixel ratio 1, 54 Pokémon, WebGL 2 p95, three runs): Off 1.9 to 2.1 ms, FXAA 2.2 to 2.3, SMAA 2.7, MSAA
+3.5 to 3.6 (4.2 in one earlier run: too close to the 4.0 ms rule to ship on WebGL 2). WebGPU p95 (never judged): Off
+2.0 to 2.2, FXAA 3.1 to 3.3, SMAA 6.3 to 6.5, MSAA 2.3. Automatic (MSAA on WebGPU, FXAA on WebGL 2) holds the rule on
+both. At the owner's display (3456 × 2234 at pixel ratio 2), full resolution on WebGPU is 5.7 / 10.7 ms p50 / p95 with
+MSAA 6.1 / 10.7, about 2.7 times the pixel-ratio-1 frame the scene drew before TW2; WebGL 2 is 3.5 / 5.4 (FXAA 3.9 /
+5.8). The see-through's twins and the smooth effect sprites cost nothing measurable (+7 to +10 draw calls).
+
 ## The 3D rig (I2b)
 
 `src/render/rig3d.ts` (pure, Node-tested: `tests/rig3d.test.ts`, `tests/rig3d-aim.test.ts`) frames the scene with the
@@ -608,10 +616,11 @@ today's rule until I2c (F122). Measured with the 240-actor crowd: p95 0.1 ms a f
 the top field, as a face turned to each emitter would take it (`render/world3d/bake.ts ActorLamps`,
 `tests/actorlamps.test.ts`), read at each card's feet and scaled by the time-of-day lamp strength.
 
-**Props dissolve around the lens** (props never stop it): a prop role's world material transcribes the old billboard
-props' two rules (`render/three/worldmat.ts LensDissolve`): a 50 % screen door within 1.1 m of the line from the lens to
-the Pokémon's sight point, on the lens's side, and an ordered dissolve near the lens out to where the Pokémon stands.
-Dressing near a low lens takes the second rule (owner, D16; F97): G1b's dressing materials pass it.
+**Props fade around the lens** (props never stop it): a prop role's world material keeps the old billboard props' two
+rules of where a prop gives way (`render/three/worldmat.ts LensDissolve`): within 1.1 m of the line from the lens to
+the Pokémon's sight point, on the lens's side, and near the lens out to where the Pokémon stands. Dressing near a low
+lens takes the second rule (owner, D16; F97): G1b's dressing materials pass it. How it looks: a 50 % screen door and an
+ordered dissolve until task TW2; smooth partial transparency since ("The clean picture (TW2)").
 
 ### The drawn shot (task AC)
 
@@ -890,7 +899,7 @@ environment cue, listed in `ENV_CUES` with the reserved traits it uses.
 | Kind | Side | Shape | Icon | Pattern | Pulse | Occlusion | Was (I2b, today's rule) |
 |---|---|---|---|---|---|---|---|
 | `own-marker` | own | ring + facing pip | you (the pip) | solid | none | always | a cyan ring and pip, world scene |
-| `own-silhouette` | own | silhouette | none (its shape) | checker | none | silhouette | the x-ray, world scene, `GreaterDepth` |
+| `own-silhouette` | own | silhouette | none (its shape) | fill (checker until TW2) | none | silhouette | the x-ray, world scene, `GreaterDepth` |
 | `own-coat` | own | ring | flame, drop, flake, bolt (per coat) | dots | none | always | a ring by colour per coat |
 | `guard` | own | ring | shield; deflect: spark, larger, solid | stripe | none | always | bright white, cyan while bracing |
 | `own-telegraph` | own | area | burst | dots | none | always | yellow |
@@ -952,12 +961,13 @@ nothing (`Renderer.numsShown`, `hitFeedbackShown`, `latchShare`, `reactionShown`
 reaction or ring near the player, or on ground with no enemy in it, always shows. A hostile shot's muzzle puff stays: the shot it starts is an attack
 aimed at the player, never gated (CL-Q7), and shows where it came from in any case.
 "Silhouette through cover" is the own Pokémon: its card is drawn first in the signal scene, depth only (ordinary depth
-test, no colour), and the composite lays a checker of the own colour and the light keyline tone over the graded frame
-where the scene's depth is nearer than the card's (passes.ts). Where a prop dissolves in front of it (its screen
-door, or its near-lens dissolve) the scene still holds the prop's kept pixels, so a 4 × 4 block with 4 or more pixels
-that the scene does not hide counts as "seen through" and draws no silhouette (F125; this also ends F160's stipple with
-nothing in front). A two-pixel dark keyline rings the drawn silhouette; the sprite's own outline pixels are no longer
-drawn inside it (the card writes depth only). Atmosphere and dressing never hide a signal.
+test, no colour), and the composite lays a smooth semi-transparent fill of the own colour over the graded frame where
+the scene's depth is nearer than the card's (passes.ts; task TW2, D54 item 6: in place of I2c's checker of the own
+colour and the light keyline tone; its opacity and colour are testing values, "The clean picture (TW2)"). A fading
+prop writes no depth where it fades (TW2), so the silhouette never draws over one; I2c's 4 × 4 block test (F125: "seen
+through" at 4 or more of 16 pixels the scene does not hide) went with the screen door. A soft dark keyline two CSS
+pixels wide rings the drawn silhouette; the sprite's own outline pixels are no longer drawn inside it (the card writes
+depth only). Atmosphere and dressing never hide a signal.
 
 **Team colours** (`src/rules/teamcolours.ts`; owner, answer 3): presets Standard (own `#8cf2ff` / white, hostile
 `#ff3838` / `#ff9a26`), red-green protanopia and deuteranopia (light blue against dark orange), blue-yellow tritanopia
@@ -1537,6 +1547,83 @@ player; the cascades' depth less 2 m about the eye).
 the noise); the batches' draw order (nothing). **Not built** (the owner, 2026-12-10): shadow-only caster proxies per
 family; the class switches put their ceiling at about 0.17 ms.
 
+## The clean picture (TW2)
+
+Task TW2 (docs/tasks/TW2.md; D53 item 2 as corrected by D54; the owner's answers: docs/playtests/2026-12-17-test-ground.md
+"The owner's answers for TW2"). The owner (2026-12-17): "I want the environment to look clean and smooth without this
+visible dot pattern." The data: `src/rules/picture.ts`. Drawing only: nothing here reaches the sim, collision, the aim or
+attack obstruction (`tests/picture.test.ts` checks that no sim, world, physics or navigation file reads it).
+
+**Full resolution.** The scene draws at the device's pixel ratio times the render scale (`pixelRatioOf`; it drew at 1
+before, half resolution on a Retina display). The page UI, the HUD and the reticle are page elements, apart from the
+scene's canvas, so they stay sharp at every scale. A scale under 100 % is filtered up to the screen (`canvas#scene3d`:
+the page's `image-rendering: pixelated` rule for canvases would have drawn it in pixel steps). Every size the passes give
+in pixels is in CSS pixels times the pixel ratio (`PixelScale`): the ink pass's neighbours, the silhouette's keyline,
+and the signals' keyline and stroke minimums (`keyPx`, `strokePx`). The ink lines and the crease light are unchanged
+(D54 item 1); they are sharper.
+
+**Settings → Display** (saved with the settings, applied live: `ThreeView.display`):
+- **Render scale:** 50 %, 67 %, 75 %, 85 %, 100 % (`RENDER_SCALES`; 100 % is native).
+- **Anti-aliasing:** Automatic (the default), Off, FXAA, SMAA (three's `FXAANode`, `SMAANode`, over the finished
+  frame, signals included), MSAA (the scene pass with 4 samples). Automatic draws MSAA on WebGPU and FXAA on WebGL 2:
+  the best smoothing that holds the budget on each ("Budgets", the TW2 rows). Changing it builds the pipeline again (a
+  short stall in the menu).
+- **Dynamic resolution:** Off (the default), or hold 60 or 120 frames a second (`render/dynres.ts`). The signal is the
+  frame interval, the one both backends give at no cost (GPU timestamps run only with `?perf=1`, and miss a CPU-bound
+  frame, F304). It tells a miss reliably and cannot tell the room left under the target (vsync holds the interval at the
+  refresh), so the controller cuts the scale on a window of 30 frames whose 75th percentile runs 15 % over the budget (by
+  the square root of the miss, at most a fifth), and probes back up by 0.05 while every frame of the window is within
+  5 % of it, with `PICTURE.dynamic.hold` seconds between changes; a probe that misses within two holds doubles the wait
+  before the next probe (up to 8×). Floor: `PICTURE.dynamic.floor`.
+
+**Props between the camera and the Pokémon** (D54 item 4; `worldmat.ts LensDissolve`). I2b's rules of where a prop gives
+way stay (the prop roles, the 1.1 m line, the near-lens zone; TW3 revisits them). In place of the 50 % screen door and
+the ordered dissolve, smooth partial transparency: inside the line a prop keeps `minOpacity`, near the lens
+`nearOpacity` (the near-lens zone reaches out to where the Pokémon stands, so at today's close camera it covers most of
+what stands between them), across a soft band of `edge` metres at the rules' edges. The line follows the lens and the
+Pokémon at `fadeSpeed` a second (a jump over 4 m is taken at once), so a prop coming into the way fades out over about
+1 / `fadeSpeed` seconds and fades back the same way. Each prop mesh is drawn twice: its own material draws what is
+solid, with depth, and discards what fades; a twin on the same geometry (the `fade` part) draws only what fades,
+blended, with no depth, and leaves the normal target as it is (its normal output has alpha 0 under its own blending). So
+what is behind a fading prop shows through it, the ink pass outlines that and not the prop, and the own silhouette
+never draws over it. The scene shows a twin only while its mesh's bounds reach the near-lens zone or the line
+(`showTwins`); the range's dressing is merged into map-wide meshes, so its twins are always shown (their fragments are
+discarded at once where nothing fades; the cost is in "Budgets").
+
+**Pokémon that fade** (spawning, fainting, the eye policy, the own card at the lens and at the crosshair's keep-out:
+F310's dither): a card whose dissolve is over 0 is drawn by its batch's twin (`CardBatch.fadeMesh`,
+`litCreatureMaterial(…, 'fade')`), blended by its share, with no depth; the twin is shown only on a frame where one of
+its cards fades. Fading cards still cast their shadow as before (the shadow mask reads no fade).
+
+**The sky and the vignette:** smooth, with the same colours, curve and strength (the six dithered bands and the four
+dithered levels went; F113's subject). No banding was visible in the frames.
+
+**Particles and ground overlays:** a joined ground overlay's rim fades over 0.5 to 0.72 of its reach (no stipple); a
+pixel sprite's fade is its alpha (no stippled fade-out).
+
+**The own silhouette** (D54 item 6; "Signals (I2c)"): a smooth fill of the own colour (or the testing colour) at the
+testing opacity, its edge smoothed over the 3 × 3 pixels around each pixel, and a soft dark keyline two CSS pixels wide
+(the keyline stays until TW7). The registry's pattern is `fill`. The 4 × 4 block test of F125 went with the screen door:
+a fading prop writes no depth where it fades. When it shows and whether it is needed are TW3's.
+
+**Projectiles (D54 item 5).** Investigated first, per kind. Every projectile and trail particle was a 16 × 16 picture
+painted in code with a one-texel dark border, drawn as a crisp card. Kept: the cards and their instance list, the
+sizes, the trails and the timing; changed: the pictures. `render/fxsmooth.ts` redraws each kind with Canvas 2D paths at
+64 × 64 (the same 1 m quad): the same shapes, positions and colour ramps, shaded by smooth gradients from the same
+top-left light, with no border; the energy kinds (fire, lightning, psychic, ghost) take a soft glow of their own colour.
+The atlas is filtered, mipmapped and uploaded premultiplied; the smooth sprites blend over the scene and write no depth
+(`fxMaterial(…, 'smooth')`). Shader-drawn shapes and small meshes were weighed and not needed: every kind is an orb, a
+burst, a ribbon or a flat shape, which a filtered picture draws as well at this size, at no new cost; a kind that
+needs motion of its own (a crackling bolt) is a later choice. Brawl's projectile drew the hit impact's burst; it has
+its own kind (`blow`) so the hit impacts (`impact`, `impactBig`: TW6's) keep their pictures. The bodies (boulders,
+rocks, rubble and the range's cobbles: `rockChunk` at 1.4×) keep the pixel atlas: they are TW8's flat rocks (F321).
+
+**The sweep** (every screen-space pattern left): the Pokémon's cast-shadow mask (`billboard.ts maskShadowNode`), an
+ordered dither in the shadow map's pixels that does nothing at the shipped cast strength 1 (every `ACTOR_LIGHT`
+preset): left as it is. The signal patterns (`signals.ts`: dots, stripes, chevrons, dashes and the checker on marks;
+I2c's signal language) are in a mark's own space, not the screen's, and are TW7's. The water's streaks and rings
+(`watermat.ts`) and the world's noise are in world space. Nothing else.
+
 ## Dev parameters
 
 `tiles=1`, `render=three`, `physics=rapier`, `nav=navmesh` and the tile-only parameters (`loc`, `map`, `world`,
@@ -1552,6 +1639,9 @@ saved graphics choice), `profile=lowpoly`, `tod=<hour>`,
 Signals (I2c): `sigkey=<keyline share>`, `sigunder=<underlay opacity>`, `sigpat=<a pattern>` (the hostile telegraph's
 area), `team=<preset>`, `sigkinds=1` (one mark of every scene kind, no pulse), `sigbg=rrggbb` (a flat ground behind
 the signals), `sigwall=wall|prop` (a slab between the lens and the Pokémon).
+The clean picture (TW2): `aa=off|fxaa|smaa|msaa` and `rscale=<a render scale step>` win over the saved Display choice
+(for measuring); `window.pokewatch.picture` holds the testing values live (`src/rules/picture.ts PICTURE`), and the
+report's `display` field gives the pixel ratio, the scale as drawn, the anti-aliasing and the see-through twins shown.
 With `?mesh=range` (G1b): `chamfer=<m>`, `irr=<0..1>`, `strokes=<per m²>` (the shape block, through the dev layer).
 With `?mesh=range` (G1c): `art=<binding>`, `shapes=<block|concept>`, `look=concept` (a preset), `wopacity=<0..1>` (the
 liquids' opacity), `worn=0` (no worn ground), `canopyshadow=0` ("The range's concept look" above).
@@ -1629,7 +1719,9 @@ WebGPU backend.
 - **Derived keyframes** (night, dawn, dusk): accepted as provisional until TD.
 - **Liquids:** opacity 0.78 and flow 0 until G1b.
 - **Lamps on the tile maps:** intensity 1.2 and reach 1.5 × the pool radius, accepted; they go at X1b, so no tuning.
-- **Resolution:** the scene draws at the window's size with a pixel ratio of 1, the basis the budget was measured on.
+- **Resolution:** *superseded by TW2 (D54 item 3): the scene draws at the device's pixel ratio times the player's
+  render scale ("The clean picture (TW2)"); the budget's basis stays 1080p at pixel ratio 1.* Was: the scene draws at
+  the window's size with a pixel ratio of 1, the basis the budget was measured on.
   The pixel-step upscale belongs to the sprite and tile look. Measured at native 2560 × 1440 (2026-11-27, same
   scene and method as "Budgets"): the range 1.22 / 1.34 ms (WebGL 2) and 1.39 / 1.64 (WebGPU), River Gorge 1.26 / 1.42
   and 1.35 / 1.65, all inside 4.0. The live crowd on the player is 1.92 / 2.59 on WebGL 2, the budget's baseline, but
@@ -1659,7 +1751,7 @@ WebGPU backend.
   side tone (`paint.facetJitter`, 0.03) on top of the locked facet tone. Mark 1 keeps its line (ΔL\* ≥ 12); confirmed on
   Chargestone Cave and the dusk lagoon only. No variant is applied until the owner picks. The cave (0.4) and night
   (0.45) splits stay as they are until then.
-- **F113 parked:** the dithers and the vignette stay.
+- **F113 parked:** the dithers and the vignette stay. *Closed by TW2 (D53 item 2): the sky and the vignette are smooth.*
 
 **Owner decisions (2026-11-27, after the cave and night sweep):**
 
@@ -1841,7 +1933,8 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
     a weak near-lens dissolve (under 50 % of a block) draw the stipple again. 4 of 16 (a quarter) sits between: a block at
     a wall's edge keeps its silhouette with up to 3 seen pixels, and a dissolve of 25 % or more turns it off. Covered by
     `tools/three-signal.mjs` (the `three-signal` gate): a wall shows the silhouette, a dissolving prop does not. The block
-    test runs only on and near the card (measured cost above).
+    test runs only on and near the card (measured cost above). *Superseded by TW2: a fading prop writes no depth where it fades, so no
+    block test is needed ("The clean picture (TW2)").*
 29. **(I2c) Settings → Signals shows only in the 3D view**, so the page without `?render=three` is unchanged (the brief's
     stop). The preset switch to Custom starts from the colours on screen.
 30. **(I2c) "Always visible" marks are not dimmed behind cover**: dimming would let dressing weaken a signal (Q23.4(c):
