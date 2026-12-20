@@ -81,6 +81,9 @@ function cardNodes(U: CreatureUniforms) {
     vBelow: varying(iA.y.sub(worldPos.y)) as N };
 }
 
+/** a card's dissolve over this counts as fading (task TW2: drawn by the batch's `fade` twin) */
+const FADING = 0.001;
+
 /** the uniforms of the lit cards (task EA2a, rules/actorlight.ts), written by the scene's `apply` and once a frame */
 export class CardLightUniforms {
   readonly tint = new Vector3(1, 1, 1); readonly sunCol = new Vector3(1, 1, 1); readonly sunDir = new Vector3(0, 1, 0); readonly sunRight = new Vector3(1, 0, 0);
@@ -125,7 +128,10 @@ class LitCardMaterial extends MeshBasicNodeMaterial {
 /** a world card lit by the world (task EA2a): the same card, sampling and fades as `creatureMaterial`'s, taking shade
  *  from the sun's shadow map, and casting the shadow of its own pixel silhouette from a copy that faces the sun (so the
  *  shadow does not turn with the camera). The mesh needs `receiveShadow`, and `castShadow` for the cast */
-export function litCreatureMaterial(U: CreatureUniforms, L: CardLightUniforms, tex: Texture): MeshBasicNodeMaterial {
+/** `part` (task TW2): a card that fades (its dissolve over 0: spawning, fainting, the eye policy, the own card at the
+ *  lens) is drawn by the batch's `fade` twin, blended by its share, with no depth and no cast; every other card by the
+ *  `solid` material, as before. In place of the 4 × 4 ordered dissolve (D53 item 2) */
+export function litCreatureMaterial(U: CreatureUniforms, L: CardLightUniforms, tex: Texture, part: 'solid' | 'fade' = 'solid'): MeshBasicNodeMaterial {
   const { worldPos, world0, vUV, vRect, vC, vTint, vLamp } = cardNodes(U);
   const iA: N = attribute('iA', 'vec4'), iB: N = attribute('iB', 'vec4'), iC: N = attribute('iC', 'vec4'), iD: N = attribute('iD', 'vec4');
   const m = new LitCardMaterial(() => new CardLighting(L, U.uLight, vLamp.mul(U.uLamp), vC.x));
@@ -134,11 +140,11 @@ export function litCreatureMaterial(U: CreatureUniforms, L: CardLightUniforms, t
   m.colorNode = Fn(() => {
     const c: N = sprite;
     Discard(c.a.lessThan(0.5));
-    const g: N = mod(floor(screenCoordinate.xy), 4.0);
-    const th = g.x.mul(4.0).add(g.y).div(16.0);
-    Discard(vC.y.greaterThan(0).and(th.lessThan(vC.y)));
-    return vec4(c.rgb.mul(vTint), 1.0);
+    if (part === 'solid') { Discard(vC.y.greaterThan(FADING)); return vec4(c.rgb.mul(vTint), 1.0); }
+    Discard(vC.y.lessThanEqual(FADING));
+    return vec4(c.rgb.mul(vTint), float(1).sub(clamp(vC.y, 0, 1)));
   })();
+  if (part === 'fade') { m.transparent = true; m.depthWrite = false; }
   // the cast: the card upright, facing the sun, at the same anchor and size (no camera stretch, lean or depth bias)
   const corner: N = positionGeometry.xy;
   (m as N).castShadowPositionNode = Fn(() => {
@@ -174,13 +180,12 @@ export function creatureMaterial(U: CreatureUniforms, tex: Texture, xray: boolea
       // only what stands over its feet, so the ground under it never draws them through
       Discard(vBelow.greaterThan(0.02));
       if (silhouette) return vec4(c.rgb, 1.0);
-      const q: N = mod(floor(screenCoordinate.xy), 2.0);
-      const chk = select(q.x.equal(q.y), U.uSil.rgb, vec3(0.92, 1.0, 1.0));
-      return vec4(select(dot(c.rgb, vec3(0.299, 0.587, 0.114)).lessThan(0.04), vec3(0.04, 0.1, 0.16), chk), 1.0);
+      // task TW2: a smooth fill of the own colour in place of the checker (the 3D game draws the silhouette in the
+      // composite, render/three/passes.ts; this path is the plain x-ray card)
+      return vec4(select(dot(c.rgb, vec3(0.299, 0.587, 0.114)).lessThan(0.04), vec3(0.04, 0.1, 0.16), U.uSil.rgb), 1.0);
     }
-    const g: N = mod(floor(screenCoordinate.xy), 4.0);
-    const th = g.x.mul(4.0).add(g.y).div(16.0);
-    Discard(vC.y.greaterThan(0).and(th.lessThan(vC.y)));
+    // task TW2: a fading card is not dithered; the unlit card (no game path draws it since EA2a) is solid until it is gone
+    Discard(vC.y.greaterThanEqual(0.999));
     // the actor's own key light, plus the local light where it stands (I2b; Q18.9 as superseded by Q23)
     const col = min(c.rgb.mul(vTint).mul(U.uLight.add(vLamp.mul(U.uLamp))), vec3(1.0));
     return vec4(mix(col, vec3(1.0), vC.x), 1.0);
@@ -199,13 +204,18 @@ export class CardBatch {
   readonly geo = new InstancedBufferGeometry();
   readonly attrs: InstancedBufferAttribute[];
   readonly mesh: Mesh;
+  /** task TW2: the twin that draws this batch's fading cards (the same instances, `litCreatureMaterial`'s `fade` part),
+   *  shown only on a frame where one of them fades */
+  readonly fadeMesh: Mesh | null;
   n = 0;
-  constructor(readonly cap: number, material: MeshBasicNodeMaterial) {
+  constructor(readonly cap: number, material: MeshBasicNodeMaterial, fadeMaterial?: MeshBasicNodeMaterial) {
     this.geo.setAttribute('position', QUAD_POS); this.geo.setAttribute('normal', QUAD_NRM); this.geo.setIndex(QUAD_IDX);
     this.attrs = BILLBOARD_ATTRS.map((name) => { const a = new InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(DynamicDrawUsage); this.geo.setAttribute(name, a); return a; });
     this.geo.instanceCount = 0;
     this.mesh = new Mesh(this.geo, material);
     this.mesh.frustumCulled = false;
+    this.fadeMesh = fadeMaterial ? new Mesh(this.geo, fadeMaterial) : null;
+    if (this.fadeMesh) { this.fadeMesh.frustumCulled = false; this.fadeMesh.visible = false; this.fadeMesh.castShadow = false; }
   }
   /** append one instance (20 floats in the first five attributes' order; no local light), with its pull (m) */
   push(v: ArrayLike<number>, pull = 0) {
@@ -238,6 +248,13 @@ export class CardBatch {
   /** upload what was pushed this frame */
   commit() {
     this.geo.instanceCount = this.n; this.mesh.visible = this.n > 0;
+    if (this.fadeMesh) {
+      // the dissolve is the second float of iC (the fourth attribute)
+      const C = this.attrs[3].array as Float32Array;
+      let fading = false;
+      for (let i = 0; i < this.n && !fading; i++) fading = C[i * 4 + 1] > FADING;
+      this.fadeMesh.visible = fading;
+    }
     if (this.n) for (const a of this.attrs) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; }
   }
 }

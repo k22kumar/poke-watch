@@ -32,7 +32,9 @@ export type Occlusion = 'always' | 'silhouette' | 'world';
  *  `cross` and `blocked` icons have no kind since AR removed the aim preview (2026-12-02); they keep their ids */
 export const SHAPES = ['ring', 'reticle', 'area', 'strip', 'bracket', 'tag', 'silhouette', 'text', 'pointer'] as const;
 export type Shape = (typeof SHAPES)[number];
-export const PATTERNS = ['solid', 'dash', 'chevron', 'dots', 'checker', 'stripe'] as const;
+/** `fill` (task TW2, D54 item 6): a smooth, semi-transparent fill, the own silhouette's since TW2 (in place of `checker`;
+ *  render/three/passes.ts draws it, at the testing panel's opacity and colour) */
+export const PATTERNS = ['solid', 'dash', 'chevron', 'dots', 'checker', 'stripe', 'fill'] as const;
 export type Pattern = (typeof PATTERNS)[number];
 export const PULSES = ['none', 'slow', 'fast', 'beat'] as const;
 export type Pulse = (typeof PULSES)[number];
@@ -96,7 +98,7 @@ export const SIGNALS: Record<SignalKind, SignalDef> = {
   },
   'own-silhouette': {
     means: 'your Pokémon behind cover', side: 'own', shape: 'silhouette', icon: 'none',
-    keyline: true, underlay: false, pattern: 'checker', pulse: 'none', occlusion: 'silhouette', face: 'screen',
+    keyline: true, underlay: false, pattern: 'fill', pulse: 'none', occlusion: 'silhouette', face: 'screen',
   },
   'own-coat': {
     means: 'the coat on your Pokémon (scorched, soaked, chilled, charged)', side: 'own', shape: 'ring', icon: 'none',

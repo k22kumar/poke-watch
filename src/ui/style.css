@@ -46,6 +46,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #182030; fon
   .touch-controls { display: block; }
 }
 img.pix, canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+/* the 3D scene (task TW2): a render scale under 100 % is filtered up to the screen, never in pixel steps (D54 item 3:
+   "Lower rendering quality should be a performance option, not an intentional visual aesthetic") */
+canvas#scene3d { image-rendering: auto; }
 img.pix { display: inline-block; vertical-align: middle; }
 kbd { display: inline-block; min-width: 18px; padding: 0 4px; border-radius: 4px; background: var(--paper); color: var(--ink); font: inherit; font-size: 11px; font-weight: 700; text-align: center; box-shadow: 0 0 0 1px var(--frame), 0 2px 0 1px var(--frame); line-height: 16px; }
 

@@ -15,14 +15,17 @@
 // its card's depth into the signal pass and is laid over the graded frame where the world hides it ("the own silhouette"
 // below).
 import { NoToneMapping, RenderPipeline, SRGBColorSpace, Vector3, type Camera, type Scene, type WebGPURenderer } from 'three/webgpu';
-import { Fn, If, abs, convertToTexture, getViewPosition, floor, ivec2, step, mod, reference, screenCoordinate, clamp, dot, float, length, max, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, pow, renderOutput, screenUV, smoothstep, textureSize, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, If, abs, convertToTexture, getViewPosition, floor, ivec2, step, reference, screenCoordinate, clamp, dot, float, length, max, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, pow, renderOutput, round, screenUV, smoothstep, textureSize, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
+import { smaa } from 'three/addons/tsl/display/SMAANode.js';
+import { MSAA_SAMPLES, type AaMode } from '../../rules/picture';
 import { PASS_NEEDS, type PostPassId } from '../../rules/styles/passes';
 import type { ResolvedStyle } from '../../rules/styles/resolve';
 import { srgbToLinear, type LightUniforms } from '../world3d/lighting';
 
 type N = any; // TSL node chains are loosely typed in @types/three 0.187 (S2 F42)
-const tsize: N = textureSize, v2: N = vec2, v4: N = vec4;
+const tsize: N = textureSize, v2: N = vec2, v4: N = vec4, iv2: N = ivec2;
 
 /** grading's uniforms, written only by `apply` from the one time-of-day path */
 export class Grade {
@@ -36,12 +39,12 @@ export class Grade {
  *  (view.ts) */
 export interface FogCurve { at: (dist: N) => N; colour: N }
 
-interface PassInput { col: N; scene: N; S: ResolvedStyle; fog: FogCurve; camera: Camera }
+interface PassInput { col: N; scene: N; S: ResolvedStyle; fog: FogCurve; camera: Camera; px: N }
 type PassImpl = (p: PassInput) => N;
 
 /** the ink pass (S2's edge pass over depth and normals): darkens depth and normal edges by the ink weight × the role's
  *  ink share (the normal target's alpha), and lightens normal creases by the paint block's edge light */
-const ink: PassImpl = ({ col: input, scene, S, fog, camera }) => {
+const ink: PassImpl = ({ col: input, scene, S, fog, camera, px }) => {
   // a pass before this one hands over a node, not a texture: sample it through one
   const col: N = input.isTextureNode ? input : (convertToTexture as N)(input);
   const nrm: N = scene.getTextureNode('normal'), dtex: N = scene.getTextureNode('depth');
@@ -50,7 +53,8 @@ const ink: PassImpl = ({ col: input, scene, S, fog, camera }) => {
   const lin = (uv: N): N => (perspectiveDepthToViewZ as N)(dtex.sample(uv).r, near, far).negate();
   const I = S.ink, edgeLight = S.paint.edgeLight;
   return Fn(() => {
-    const texel = v2(1).div(v2(tsize(col, 0)));
+    // the line's reach is one CSS pixel at every pixel ratio (task TW2): the neighbours sit `px` device pixels away
+    const texel = v2(1).div(v2(tsize(col, 0))).mul(px);
     const d = lin(screenUV);
     const n0: N = nrm.sample(screenUV);
     const n = n0.xyz.mul(2).sub(1);
@@ -84,16 +88,6 @@ const bloomPass: PassImpl = ({ col, S }) => {
 /** the closed registry's implementations (rules/styles/passes.ts ids) */
 export const PASS_IMPLS: Record<PostPassId, PassImpl> = { ink, bloom: bloomPass };
 
-/** the 4 × 4 Bayer threshold (render/renderer.ts VIG_FS's table) at a pixel's (x mod 4, y mod 4), in (0, 1) */
-export function bayer4(g: N): N {
-  // b[y * 4 + x] = 0 8 2 10 / 12 4 14 6 / 3 11 1 9 / 15 7 13 5, as bit maths: the classic recursive construction
-  const x: N = g.x, y: N = g.y;
-  const x0 = mod(x, 2), y0 = mod(y, 2), x1 = floor(x.div(2)), y1 = floor(y.div(2));
-  const lo = x0.mul(2).add(y0.mul(3)).sub(x0.mul(y0).mul(4)); // 0 2 / 3 1 at the fine level
-  const hi = x1.mul(2).add(y1.mul(3)).sub(x1.mul(y1).mul(4));
-  return lo.mul(4).add(hi).add(0.5).div(16);
-}
-
 /** display-space grading: lift, gain, gamma per channel, then saturation around luminance */
 function grade(c: N, G: Grade): N {
   let x: N = c.add(G.uLift.mul(float(1).sub(c))).mul(G.uGain);
@@ -108,93 +102,97 @@ export interface Pipeline {
   built: PostPassId[];
   normals: boolean;
   signals: boolean;
+  /** the anti-aliasing it was built with (task TW2) */
+  aa: AaMode;
   /** the scene passes (the scene, then the signal scene when there is one): what `ThreeView.prepare` compiles before a
    *  match (task SM-D), each in its own target and its MRT, so the pipelines match the ones the frame draws with */
   scenePasses: { compileAsync(renderer: WebGPURenderer): Promise<void> }[];
 }
 
-/** the own silhouette's tones (sRGB 0..1), written once a frame: the own team colour, the light and the dark keyline */
+/** the own silhouette's tones (sRGB 0..1), written once a frame: the fill colour (the own team colour, or the testing
+ *  value's), the light and the dark keyline tones, and the fill's opacity (task TW2: a smooth semi-transparent fill,
+ *  D54 item 6) */
 export class SilhouetteTones {
   readonly own = new Vector3(0.55, 0.95, 1); readonly light = new Vector3(0.96, 0.97, 1); readonly dark = new Vector3(0.04, 0.05, 0.09);
   readonly uOwn: N = uniform(this.own); readonly uLight: N = uniform(this.light); readonly uDark: N = uniform(this.dark);
+  readonly uOpacity: N = uniform(0.55);
 }
 
-/** the share of a 4 × 4 block's silhouette pixels that may still see through before the block counts as "seen through":
- *  below it the world hides the Pokémon there; at or over it something in front is dissolving (F125). A prop's screen
- *  door keeps half its pixels and its near-lens dissolve a growing share, so a block in front of one always has seen
- *  pixels; a wall, a cliff or the ground has none. 4 of 16 (decided without asking, docs/RENDER3D.md "Signals (I2c)") */
-export const SEEN_THROUGH = 4;
+/** the frame's pixel ratio (device pixels per CSS pixel; task TW2), written by the scene: every size the passes give in
+ *  pixels is in CSS pixels, scaled by it, so it keeps its size on screen at every pixel ratio and render scale */
+export class PixelScale {
+  readonly uPx: N = uniform(1);
+}
 
 /** assemble the frame. `signals`: the signal scene, or null when nothing draws there (no pass is built for it).
  *  `silhouette`: the signal scene holds the own Pokémon's card, drawn first with ordinary depth and no colour, so the
  *  signal pass's depth is the card's depth where it covers (no pass of its own: a pass costs about 1 ms on WebGPU at
  *  1080p, measured 2026-12-02) */
 /** `ground` (the signal sheet, ?sigbg=rrggbb): a flat display colour in place of the graded scene, so the signals are
- *  seen against exactly the ground the lint names */
-export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: Scene | null, camera: Camera, S: ResolvedStyle, G: Grade, fog: FogCurve, silhouette = false, sil: SilhouetteTones = new SilhouetteTones(), ground: [number, number, number] | null = null): Pipeline {
+ *  seen against exactly the ground the lint names. `aa` (task TW2; Settings → Display): MSAA draws the scene pass with
+ *  MSAA_SAMPLES samples a pixel; FXAA and SMAA run over the finished frame, signals included */
+export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: Scene | null, camera: Camera, S: ResolvedStyle, G: Grade, fog: FogCurve, silhouette = false, sil: SilhouetteTones = new SilhouetteTones(), ground: [number, number, number] | null = null, aa: AaMode = 'off', PS: PixelScale = new PixelScale()): Pipeline {
   const built = S.passes;
   const normals = built.some((id) => PASS_NEEDS[id].normals);
-  const sp: N = pass(scene, camera);
+  const sp: N = aa === 'msaa' ? pass(scene, camera, { samples: MSAA_SAMPLES }) : pass(scene, camera);
   // the normal target's alpha is the material's ink share: 0 here (sky, actors, liquids), a role's share where a world
   // material sets its own (worldmat.ts normalTarget)
   if (normals) sp.setMRT(mrt({ output, normal: v4(packNormalToRGB(normalView), 0) }));
   let col: N = sp.getTextureNode('output');
-  for (const id of built) col = PASS_IMPLS[id]({ col, scene: sp, S, fog, camera });
+  for (const id of built) col = PASS_IMPLS[id]({ col, scene: sp, S, fog, camera, px: PS.uPx });
   // the output step: tone mapping and the colour transform, then grading and the vignette in display space
   let disp: N = grade((renderOutput as N)(col, NoToneMapping, SRGBColorSpace).rgb, G);
   const V = S.vignette;
   if (V.amount > 0) {
-    // today's vignette (render/renderer.ts VIG_FS): an ellipse following the screen (r 1 in the corners), four flat
-    // levels dithered between them on a 4 × 4 Bayer grid
+    // the vignette (render/renderer.ts VIG_FS's ellipse and strength): an ellipse following the screen (r 1 in the
+    // corners), a smooth falloff (task TW2: the four dithered levels went, D53 item 2; the same strength and colour)
     const r = length(screenUV.sub(0.5).mul(Math.SQRT2));
-    const g: N = mod(floor(screenCoordinate.xy), 4.0);
-    const th = bayer4(g);
-    const a = floor(smoothstep(0.55, 1.0, r).mul(V.amount * 4).add(th)).div(4);
-    disp = mix(disp, vec3(...V.colour), a);
+    disp = mix(disp, vec3(...V.colour), smoothstep(0.55, 1.0, r).mul(V.amount));
   }
   if (ground) disp = vec3(...ground);
   const sg: N = signals ? pass(signals, camera) : null;
   if (silhouette && sg) {
-    // the own silhouette (I2c; F125): the own card's depth from the signal pass, shown where the scene's depth is nearer
-    // (the world hides it), except where its 4 × 4 block has SEEN_THROUGH or more pixels that the scene does not hide:
-    // there a dissolving prop stands in front and the Pokémon already shows through it. A two-pixel dark keyline rings
-    // the drawn silhouette. Laid over the graded frame, so neither grade, fog nor bloom changes it (Q23 point 6)
+    // the own silhouette (I2c; task TW2): the own card's depth from the signal pass, shown where the scene's depth is
+    // nearer (the world hides it). A prop fading between the camera and the Pokémon writes no depth where it fades
+    // (worldmat.ts: its fading part is drawn by a twin without depth), so the silhouette never draws over it (F125's
+    // block test went with the screen door). A smooth fill of the own colour at the testing opacity, its edge smoothed
+    // over the 3 × 3 pixels around each pixel, and a soft dark keyline two CSS pixels wide. Laid over the graded frame,
+    // so neither grade, fog nor bloom changes it (Q23 point 6)
     const xd: N = sg.getTextureNode('depth'), sd: N = sp.getTextureNode('depth');
     const near: N = reference('near', 'float', camera), far: N = reference('far', 'float', camera);
-    const vz = (t: N, at: N): N => (perspectiveDepthToViewZ as N)(t.load(at).r, near, far).negate();
-    // the card covers a pixel where the signal pass's depth is nearer than its clear value
-    const covered = (at: N): N => step(xd.load(at).r, float(0.999999));
-    const hidden = (at: N): N => covered(at).mul(step(vz(sd, at).add(0.05), vz(xd, at)));
+    const vz = (z: N): N => (perspectiveDepthToViewZ as N)(z, near, far).negate();
+    const hidden = (at: N): N => {
+      const zc: N = xd.load(at).r;
+      // the card covers a pixel where the signal pass's depth is nearer than its clear value, and the world hides it
+      // there where the scene's depth is nearer than the card's by more than 5 cm
+      return step(zc, float(0.999999)).mul(step(vz(sd.load(at).r).add(0.05), vz(zc)));
+    };
     const sil0 = Fn(() => {
       const px = floor(screenCoordinate.xy);
-      const here: N = ivec2(px);
       const out: N = v4(0).toVar();
-      // only pixels on or next to the card do the block test (five loads elsewhere): it is the frame's costliest step
-      // the keyline's reach: two pixels out (the card carries no outline of its own: depth only)
+      // only pixels on or near the card do the work (one load elsewhere): the keyline reaches two CSS pixels out
+      const k: N = max(float(1), round(PS.uPx));
       const RING = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-      let near: N = covered(here);
-      for (const [dx, dy] of RING) near = max(near, covered(ivec2(px.add(vec2(dx, dy)))));
-      If(near.greaterThan(0.5), () => {
-        const base = floor(px.div(4)).mul(4);
-        let seen: N = float(0);
-        for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
-          const at: N = ivec2(base.add(vec2(i, j)));
-          seen = seen.add(covered(at).sub(hidden(at)));
-        }
-        const draw = hidden(here).mul(step(seen, float(SEEN_THROUGH - 0.5)));
-        // the keyline: a pixel next to a hidden silhouette pixel that is not one itself
+      let nearCard: N = step(xd.load(iv2(px)).r, float(0.999999));
+      for (const [dx, dy] of RING) nearCard = max(nearCard, step(xd.load(iv2(px.add(vec2(dx, dy).mul(k)))).r, float(0.999999)));
+      If(nearCard.greaterThan(0.5), () => {
+        // the fill's coverage: the share of the 3 × 3 device pixels around this one that are hidden silhouette pixels
+        let cov: N = float(0);
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) cov = cov.add(hidden(iv2(px.add(vec2(i, j)))));
+        cov = cov.div(9);
+        // the keyline: around the hidden silhouette, softened by how many of its ring's samples are hidden
         let ring: N = float(0);
-        for (const [dx, dy] of RING) ring = max(ring, hidden(ivec2(px.add(vec2(dx, dy)))));
-        const edge = ring.mul(float(1).sub(hidden(here))).mul(step(seen, float(SEEN_THROUGH - 0.5)));
-        // today's checker of the own colour and white (billboard.ts), now the team colour and the light keyline tone
-        const q: N = mod(px, 2.0);
-        const chk = mix(sil.uLight, sil.uOwn, step(abs(q.x.sub(q.y)), float(0.5)));
-        const c = chk;
-        out.assign(v4(c, max(draw, edge.mul(0.9))).add(v4(sil.uDark.sub(c).mul(edge.mul(float(1).sub(draw))), 0)));
+        for (const [dx, dy] of RING) ring = ring.add(hidden(iv2(px.add(vec2(dx, dy).mul(k)))));
+        const edge: N = clamp(ring.div(4), 0, 1).mul(float(1).sub(cov));
+        const fillA: N = cov.mul(sil.uOpacity), keyA: N = edge.mul(0.9);
+        // over the frame: the fill, then the keyline (premultiplied: rgb already weighted, a the total cover)
+        const a: N = fillA.add(keyA.mul(float(1).sub(fillA)));
+        const rgb: N = sil.uOwn.mul(fillA).mul(float(1).sub(keyA)).add(sil.uDark.mul(keyA));
+        out.assign(v4(rgb, a));
       });
       return out;
     })();
-    disp = mix(disp, sil0.rgb, sil0.a);
+    disp = disp.mul(float(1).sub(sil0.a)).add(sil0.rgb);
   }
   let final: N = v4(disp, 1);
   if (signals) {
@@ -205,7 +203,10 @@ export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: S
     const enc: N = (renderOutput as N)(v4(s.rgb.div(a.max(1e-4)), 1), NoToneMapping, SRGBColorSpace);
     final = v4(mix(disp, enc.rgb, a), 1);
   }
+  // task TW2: FXAA and SMAA smooth the finished frame (in display space, as both expect)
+  if (aa === 'fxaa') final = (fxaa as N)(final);
+  else if (aa === 'smaa') final = (smaa as N)(final);
   const pipe = new RenderPipeline(renderer, final);
   pipe.outputColorTransform = false;
-  return { pipe, built, normals, signals: !!signals, scenePasses: sg ? [sp, sg] : [sp] };
+  return { pipe, built, normals, signals: !!signals, aa, scenePasses: sg ? [sp, sg] : [sp] };
 }

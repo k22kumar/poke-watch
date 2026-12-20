@@ -181,10 +181,11 @@ export function fxSprite(kind: string): ImageData {
 
 export const FX_KINDS = ['fireball', 'flame', 'ember', 'bubble', 'drop', 'leaf', 'petal', 'spark', 'voltball', 'shard', 'snow', 'psi', 'star', 'goo', 'gooDrop', 'rockChunk', 'dust', 'wind', 'feather', 'shadow', 'wisp', 'metal', 'impact', 'impactBig', 'heart', 'oran', 'xp'];
 
-/** element -> [projectile, particle, secondary particle] */
+/** element -> [projectile, particle, secondary particle]. Task TW2: brawl's projectile is `blow` (render/fxsmooth.ts, the
+ *  impact burst drawn smooth), so the hit impact (`impact`, TW6's) keeps its own sprite */
 export const ELEMENT_FX: Record<string, [string, string, string]> = {
   plain: ['star', 'star', 'dust'], blaze: ['fireball', 'flame', 'ember'], tide: ['bubble', 'drop', 'bubble'], bloom: ['leaf', 'leaf', 'petal'],
-  volt: ['voltball', 'spark', 'spark'], frost: ['shard', 'snow', 'shard'], brawl: ['impact', 'dust', 'star'], venom: ['goo', 'gooDrop', 'goo'],
+  volt: ['voltball', 'spark', 'spark'], frost: ['shard', 'snow', 'shard'], brawl: ['blow', 'dust', 'star'], venom: ['goo', 'gooDrop', 'goo'],
   quake: ['rockChunk', 'dust', 'rockChunk'], gale: ['wind', 'feather', 'wind'], mind: ['psi', 'star', 'psi'], hive: ['shard', 'leaf', 'dust'],
   stone: ['rockChunk', 'dust', 'rockChunk'], wisp: ['wisp', 'wisp', 'shadow'], wyrm: ['shadow', 'wisp', 'flame'], gloom: ['shadow', 'wisp', 'dust'],
   alloy: ['metal', 'star', 'metal'], fae: ['star', 'heart', 'petal'],

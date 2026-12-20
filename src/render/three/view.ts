@@ -9,9 +9,9 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry,
   ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType,
-  BasicShadowMap, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, AdditiveBlending, type NodeMaterial,
+  BasicShadowMap, InstancedMesh, Matrix4, Mesh, Vector3, MeshBasicNodeMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, AdditiveBlending, type NodeMaterial,
 } from 'three/webgpu';
-import { Fn, attribute, clamp, floor, fog, length, mix, mod, positionGeometry, positionView, positionWorldDirection, pow, screenCoordinate, uniform, vec3, vec4, float, uv } from 'three/tsl';
+import { Fn, attribute, clamp, fog, length, mix, positionGeometry, positionView, positionWorldDirection, pow, uniform, vec3, vec4, float, uv } from 'three/tsl';
 import { dirIndex, frameAt, type AnimState, type CreatureArt } from '../../assets/art';
 import type { SimContext } from '../../sim/types';
 import type { Skin as SkinT } from '../../world/presentation';
@@ -32,7 +32,9 @@ import { CardBatch, CardLightUniforms, CreatureUniforms, creatureMaterial, litCr
 import { ACTOR_LIGHT, actorLightOf, cardSunTint, shadeTint, sunRight } from '../../rules/actorlight';
 import { contactMaterial, contactQuads } from './actorlight';
 import { blobsFiltered, contactList } from '../world3d/actorlists';
-import { Grade, SilhouetteTones, bayer4, buildPipeline, type FogCurve, type Pipeline } from './passes';
+import { Grade, PixelScale, SilhouetteTones, buildPipeline, type FogCurve, type Pipeline } from './passes';
+import { DISPLAY_DEFAULT, PICTURE, aaFor, displayChoice, pixelRatioOf, type DisplayChoice } from '../../rules/picture';
+import { DynamicResolution } from '../dynres';
 import { SignalQuads, SignalUniforms, iconAtlas, signalMaterial } from './signals';
 import { LensDissolve, WorldLight, liquidMaterial, worldMaterial, type EnvFieldTextures, type EnvMaterial } from './worldmat';
 import type { EnvField } from '../world3d/envfield';
@@ -44,7 +46,7 @@ import { buildProps, type PropStats } from './envassets';
 import { shadowClassOf, shadowDevOf, shadowReachOf, sunShadowOf, vegBatchingOf } from '../../rules/shadows';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { LENS_PASSES as LENS_ROLES } from '../../rules/lenspasses';
-import { EffectUniforms, atlasTexture, decalMaterial, decalQuads, fxMaterial, fxQuads, glowMaterial, glowQuads, ribbonMaterial, ribbonQuads, type Quads } from './effects';
+import { EffectUniforms, atlasTexture, decalMaterial, decalQuads, fxMaterial, fxQuads, glowMaterial, glowQuads, ribbonMaterial, ribbonQuads, smoothAtlasTexture, type Quads } from './effects';
 import { WaterUniforms, waterFieldTexture, waterMistMaterial, waterSheetMaterial, waterSplashMaterial, waterSurfaceMaterial } from './watermat';
 import { buildWater, type Geometry as WaterGeometry, type WaterBuild } from '../world3d/water';
 import { envWaterOf, type WaterLook } from '../../rules/envwater';
@@ -89,6 +91,15 @@ export const createThreeView: CreateThreeView = async (host) => {
   // render/three/signals.ts), the decals the page still draws over everything, and the signal check's cards with
   // ?signalcheck=1. The own silhouette's card is drawn there first, depth only (passes.ts)
   const signals = new Scene(), SIL = new SilhouetteTones();
+  // task TW2 (rules/picture.ts; Settings → Display): the display choice, the pixel ratio the scene draws at (the device's
+  // times the render scale, or dynamic resolution's scale), and the dev overrides for measuring (?aa=off|fxaa|smaa|msaa,
+  // ?rscale=<a render scale step>), which win over the saved choice
+  const devDisplay: Partial<DisplayChoice> = {
+    ...(P0.has('aa') ? { aa: P0.get('aa') as DisplayChoice['aa'] } : {}),
+    ...(P0.has('rscale') ? { scale: Number(P0.get('rscale')) } : {}),
+  };
+  let disp: DisplayChoice = displayChoice({ ...DISPLAY_DEFAULT, ...devDisplay }), pr = 1, drawScale = disp.scale;
+  const PS = new PixelScale(), DR = new DynamicResolution();
   const camera = new PerspectiveCamera(64, 1, 0.3, 240);
   camera.rotation.order = 'YXZ';
 
@@ -141,12 +152,11 @@ export const createThreeView: CreateThreeView = async (host) => {
     return f.mul(f).mul(uFogK).add(float(1).sub(uFogK).mul(veil));
   };
   scene.fogNode = (fog as N)(uFog, fogAt(length(positionView)));
-  // today's sky (render/renderer.ts SKY_FS): horizon to zenith in six dithered bands, the fog colour below the horizon
+  // the sky (render/renderer.ts SKY_FS's colours and curve): horizon to zenith in a smooth gradient (task TW2: the six
+  // dithered bands went, D53 item 2), the fog colour below the horizon
   scene.backgroundNode = Fn(() => {
     const t = clamp(positionWorldDirection.y.div(0.75), 0, 1);
-    const th = bayer4(mod(floor(screenCoordinate.xy), 4.0));
-    const qn = floor(pow(t, 0.7).mul(6).add(th)).div(6);
-    return (vec4 as N)(mix(uHor, uZen, qn), 1);
+    return (vec4 as N)(mix(uHor, uZen, pow(t, 0.7)), 1);
   })();
 
   const sun = new DirectionalLight(0xffffff, 1);
@@ -197,6 +207,50 @@ export const createThreeView: CreateThreeView = async (host) => {
     (uHor.value as Color).setRGB(...L.skyHor); (uZen.value as Color).setRGB(...L.skyZen);
   };
 
+  // ---- the see-through twins (task TW2; worldmat.ts LensDissolve) -----------------------------------------------
+  // A prop mesh draws its solid part; its twin, the same geometry with the `fade` part of its material, draws what fades,
+  // blended, with no depth. A twin is shown only while its mesh's bounds reach the fade's zones (the near-lens zone, the
+  // line to the Pokémon), so a frame pays for the twins near the camera only
+  const fadeOf = new WeakMap<object, NodeMaterial>();
+  const twins: { mesh: Mesh; twin: Mesh; c: Vector3; r: number }[] = [];
+  const twinOf = (mesh: Mesh): Mesh | null => {
+    const fm = fadeOf.get(mesh.material as object);
+    if (!fm) return null;
+    let twin: Mesh;
+    if ((mesh as InstancedMesh).isInstancedMesh) {
+      const im = mesh as InstancedMesh, t = new InstancedMesh(im.geometry, fm, im.count);
+      t.instanceMatrix = im.instanceMatrix; if (im.instanceColor) t.instanceColor = im.instanceColor;
+      im.computeBoundingSphere(); t.boundingSphere = im.boundingSphere;
+      twin = t;
+    } else {
+      twin = new Mesh(mesh.geometry, fm);
+      if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+    }
+    twin.castShadow = false; twin.receiveShadow = mesh.receiveShadow; twin.frustumCulled = mesh.frustumCulled;
+    twin.position.copy(mesh.position); twin.quaternion.copy(mesh.quaternion); twin.scale.copy(mesh.scale);
+    twin.renderOrder = mesh.renderOrder; twin.visible = false;
+    mesh.updateMatrixWorld();
+    const bs = (mesh as InstancedMesh).isInstancedMesh ? (mesh as InstancedMesh).boundingSphere! : mesh.geometry.boundingSphere!;
+    const c = bs.center.clone().applyMatrix4(mesh.matrixWorld), r = bs.radius * mesh.matrixWorld.getMaxScaleOnAxis();
+    scene.add(twin); twins.push({ mesh, twin, c, r });
+    return twin;
+  };
+  const dropTwin = (m: Mesh) => { const i = twins.findIndex((t) => t.twin === m || t.mesh === m); if (i >= 0) { scene.remove(twins[i].twin); twins.splice(i, 1); } };
+  /** show the twins whose mesh reaches the fade's zones this frame */
+  const showTwins = () => {
+    const L = LD.lens, Sb = LD.subject, near = LD.uNear.value as number, edge = (LD.uEdge.value as number) + 1.1;
+    const abx = Sb.x - L.x, aby = Sb.y - L.y, abz = Sb.z - L.z, ab2 = abx * abx + aby * aby + abz * abz || 1;
+    for (const t of twins) {
+      const { c, r } = t;
+      let on = Math.hypot(c.x - L.x, c.z - L.z) < near + r;
+      if (!on) {
+        const k = Math.min(1, Math.max(0, ((c.x - L.x) * abx + (c.y - L.y) * aby + (c.z - L.z) * abz) / ab2));
+        on = Math.hypot(c.x - L.x - abx * k, c.y - L.y - aby * k, c.z - L.z - abz * k) < edge + r;
+      }
+      t.twin.visible = on && t.mesh.visible;
+    }
+  };
+
   // ---- the world ----------------------------------------------------------------------------------------------
   let map: unknown = null, style: ResolvedStyle | null = null, built: WorldBuild | null = null, pipeline: Pipeline | null = null, hour = 0;
   /** the actors' local-light tint (I2b), null on a map with no emitters */
@@ -212,7 +266,7 @@ export const createThreeView: CreateThreeView = async (host) => {
   /** SH4: the objects redrawn, and the ms the last redraw took (the report) */
   const objectStats = { redraws: 0, lastMs: 0, worldRebuilds: 0 };
   const clearObjects = () => {
-    for (const d of objDrawn.values()) for (const m of d.meshes) { scene.remove(m); m.geometry.dispose(); }
+    for (const d of objDrawn.values()) for (const m of d.meshes) { scene.remove(m); m.geometry.dispose(); dropTwin(m); }
     objDrawn.clear();
   };
   /** draw each object in its own node whose drawn revision is not the run's (all of them after a world build) */
@@ -224,7 +278,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       const rec = recs?.get(id), rev = rec?.revision ?? 0, d = objDrawn.get(id);
       if (d && d.rev === rev) continue;
       const t0 = performance.now();
-      if (d) for (const m of d.meshes) { scene.remove(m); m.geometry.dispose(); }
+      if (d) for (const m of d.meshes) { scene.remove(m); m.geometry.dispose(); dropTwin(m); }
       const skins = rec && rec.revision > 0 ? rec.geo?.skins ?? [] : N.skins(id), meshes: Mesh[] = [];
       if (skins.length) N.addChunks(N.build(skins), meshes);
       objDrawn.set(id, { rev, meshes });
@@ -243,9 +297,23 @@ export const createThreeView: CreateThreeView = async (host) => {
   /** the builders' triangle counts for the last world build (G1b; the report) */
   let builders: GeoSink | null = null, worldSource = '';
   const mats: NodeMaterial[] = [];
+  /** the signal sheet's flat ground (?sigbg=), read at each world build */
+  let bg: [number, number, number] | null = null;
+  /** the frame's pipeline for a style, with the display choice's anti-aliasing (task TW2) */
+  const aaNow = () => aaFor(disp.aa, B.actual === 'WebGPU');
+  const makePipeline = (S: ResolvedStyle): Pipeline => buildPipeline(R, scene, signals, camera, S, G, { at: fogAt, colour: uFog } satisfies FogCurve, true, SIL, bg, aaNow(), PS);
+  /** draw at a render scale: the canvas's pixel ratio is the device's times the scale (task TW2; D54 item 3) */
+  const drawAt = (scale: number) => {
+    drawScale = scale;
+    const next = pixelRatioOf(window.devicePixelRatio || 1, scale);
+    if (Math.abs(next - pr) < 1e-4 && R.getPixelRatio() === next) return;
+    pr = next; PS.uPx.value = pr;
+    R.setPixelRatio(pr); R.setSize(w0, h0, true);
+  };
   const setWorld = (ctx: SimContext) => {
     const t0 = performance.now();
     for (const m of worldMeshes) { scene.remove(m); m.geometry.dispose(); }
+    twins.length = 0;
     for (const m of mats) m.dispose();
     for (const t of envTex) t.dispose();
     envTex = [];
@@ -317,9 +385,11 @@ export const createThreeView: CreateThreeView = async (host) => {
           mat = liquidMaterial(hexToRgb(L.colour), L.emissive, S.liquid.opacity, S.liquid.ramp, W, L.shallow ? { colour: hexToRgb(L.shallow.colour), depth: L.shallow.depth } : undefined);
         } else {
           const R0 = S.roles[c.role!], R = c.variant === 'base' ? R0 : { ...R0, base: variantColour(R0.base, c.variant) };
-          // props and dressing dissolve between the lens and the Pokémon (F97, D16)
+          // props and dressing fade between the lens and the Pokémon (F97, D16): the solid part here, the fading part on
+          // each mesh's twin (task TW2, below)
           const lens = LENS_PASSES.has(c.role!) || c.layer === 'dressing' ? LD : undefined;
           mat = worldMaterial(R, S.paint, W, normalsNeeded, lens, gen, envFor(c.role!));
+          if (lens) { const fm = worldMaterial(R, S.paint, W, normalsNeeded, lens, gen, envFor(c.role!), 'fade'); fadeOf.set(mat, fm); mats.push(fm); }
           // strokes lie on their face's plane: drawn over it by a depth offset, never lifted off it (G1b); so do
           // decals (G1c: a moss cap, worn ground, a foam line), under any stroke on the same face
           if (c.variant === 'stroke') { mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -4; }
@@ -332,6 +402,9 @@ export const createThreeView: CreateThreeView = async (host) => {
       // `cast` (a tree's canopy in the concept language) casts too, unless ?canopyshadow=0; a decal casts nothing
       mesh.castShadow = !SD.noCast.has('world') && c.kind !== 'liquid' && c.variant !== 'decal' && (c.layer === 'world' || (!!c.cast && canopyShadows)); mesh.receiveShadow = !SD.noRecv.has('world') && c.layer !== 'backdrop';
       scene.add(mesh); out.push(mesh);
+      if (c.variant === 'stroke' || c.variant === 'decal') { const fm = fadeOf.get(mat); if (fm) { fm.polygonOffset = mat.polygonOffset; fm.polygonOffsetFactor = mat.polygonOffsetFactor; fm.polygonOffsetUnits = mat.polygonOffsetUnits; } }
+      const tw = twinOf(mesh);
+      if (tw) out.push(tw);
     } };
     addChunks(built.chunks, worldMeshes);
     // SH4: every shape object that may change (interactive, or changed already this run) in its own node, left out of
@@ -364,6 +437,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     if (E?.skip.size) { plants = plants.filter((q) => !E.skip.has(q.family)); for (let i = places.length - 1; i >= 0; i--) if (E.skip.has(places[i].family)) places.splice(i, 1); }
     if (E && places.length) {
       const pm = worldMaterial(S.roles.cover, S.paint, W, normalsNeeded, LD, true, envFor('cover')); mats.push(pm);
+      { const fm = worldMaterial(S.roles.cover, S.paint, W, normalsNeeded, LD, true, envFor('cover'), 'fade'); fadeOf.set(pm, fm); mats.push(fm); }
       // EA2c: a plant part's material by its colour slot (src/rules/envart.ts ENV_SLOTS): its role's shading, its own
       // colour, the painted shade and the leaf wrap; no strata (a plant is not a layered face); both sides
       const slotMats = new Map<string, NodeMaterial>(), roles = S.roles as Record<string, RoleMaterial>;
@@ -377,6 +451,7 @@ export const createThreeView: CreateThreeView = async (host) => {
           const vegEnv: EnvMaterial = { terms: env.terms, ...(st.field && env.field ? { field: env.field, noise: env.noise, ground: false } : {}), veg: { shade: st.shade, wrap: st.wrap } };
           m = worldMaterial({ ...role, base: st.colour ?? role.base }, vegPaint, W, normalsNeeded, LD, false, vegEnv);
           slotMats.set(slot, m); mats.push(m);
+          const fm = worldMaterial({ ...role, base: st.colour ?? role.base }, vegPaint, W, normalsNeeded, LD, false, vegEnv, 'fade'); fadeOf.set(m, fm); mats.push(fm);
         }
         return m;
       };
@@ -386,7 +461,7 @@ export const createThreeView: CreateThreeView = async (host) => {
         ...(VB.matrices === 'attribute' ? { uniformLimit: uniformLimit() } : {}),
       }).then((r) => {
         if (serial !== worldSerial) return;
-        for (const m of r.meshes) { scene.add(m); worldMeshes.push(m); }
+        for (const m of r.meshes) { scene.add(m); worldMeshes.push(m); const tw = twinOf(m); if (tw) worldMeshes.push(tw); }
         envProps = r.stats;
       }).catch((e) => console.warn('[three] environment props:', e instanceof Error ? e.message : e));
     }
@@ -395,8 +470,8 @@ export const createThreeView: CreateThreeView = async (host) => {
     hour = hourFromParam(P0.get('tod'), E?.atmosphere.hour ?? S.time.hour);
     mapTime = E?.light.override ? { ...S.time, light: E.light.override } : S.time;
     apply(lightAt(mapTime, hour));
-    const bg = /^[0-9a-f]{6}$/i.test(P0.get('sigbg') ?? '') ? hexToRgb('#' + P0.get('sigbg')) : null;
-    pipeline = buildPipeline(R, scene, signals, camera, S, G, { at: fogAt, colour: uFog } satisfies FogCurve, true, SIL, bg);
+    bg = /^[0-9a-f]{6}$/i.test(P0.get('sigbg') ?? '') ? hexToRgb('#' + P0.get('sigbg')) : null;
+    pipeline = makePipeline(S);
     map = ctx.world;
     T.world = performance.now() - t0;
     if (S.log.length) console.info('[three] style clamps:', S.log.join('; '));
@@ -404,7 +479,7 @@ export const createThreeView: CreateThreeView = async (host) => {
 
   // ---- creatures (S2's port) ----------------------------------------------------------------------------------
   /** a lit card reads the sun's shadow, and casts its silhouette when the treatment says so (EA2a) */
-  const litFlags = (b: CardBatch) => { b.mesh.receiveShadow = !SD.noRecv.has('cards'); b.mesh.castShadow = AL.cast && !SD.noCast.has('cards'); };
+  const litFlags = (b: CardBatch) => { b.mesh.receiveShadow = !SD.noRecv.has('cards'); b.mesh.castShadow = AL.cast && !SD.noCast.has('cards'); if (b.fadeMesh) b.fadeMesh.receiveShadow = b.mesh.receiveShadow; };
   const arts = new Map<string, CreatureArt>();
   const sheets = new Map<string, Sheet>();
   const sheetOf = (id: string): Sheet | undefined => {
@@ -414,11 +489,12 @@ export const createThreeView: CreateThreeView = async (host) => {
     if (!art || !info) return undefined;
     const tex = new CanvasTexture(art.atlas);
     tex.magFilter = tex.minFilter = NearestFilter; tex.generateMipmaps = false; tex.flipY = false; tex.colorSpace = SRGBColorSpace;
-    const mat = litCreatureMaterial(CU, CL, tex);
-    // the player's species may also walk as enemies: one batch per atlas, room for the crowd
-    const batch = new CardBatch(256, mat);
+    const mat = litCreatureMaterial(CU, CL, tex), fadeMat = litCreatureMaterial(CU, CL, tex, 'fade');
+    // the player's species may also walk as enemies: one batch per atlas, room for the crowd; its fading cards drawn by
+    // the batch's twin (task TW2)
+    const batch = new CardBatch(256, mat, fadeMat);
     litFlags(batch);
-    scene.add(batch.mesh);
+    scene.add(batch.mesh, batch.fadeMesh!);
     s = { art, tex, batch, info };
     sheets.set(id, s);
     return s;
@@ -486,13 +562,18 @@ export const createThreeView: CreateThreeView = async (host) => {
   // EA2a: the contact darkening under the feet, and the decal list without the ovals the shadow map now draws
   const contact = AL.contact > 0 ? (() => { const c = contactMaterial(); c.uStrength.value = AL.contact; const q = contactQuads(c.material, 256); q.mesh.renderOrder = 1; scene.add(q.mesh); return q; })() : null;
   const contactBuf = { data: new Float32Array(64), count: 0 }, decalBuf = { data: new Float32Array(0), count: 0 };
-  let fx: { q: Quads; version: number; canvas: HTMLCanvasElement } | null = null;
-  /** the pixel effects' quads for the frame's atlas (a new material when the atlas changes) */
+  let fx: { q: Quads; smooth: Mesh | null; version: number; canvas: HTMLCanvasElement; smoothCanvas?: HTMLCanvasElement } | null = null;
+  /** the effects' quads for the frame's atlases (a new material when an atlas changes). Task TW2: one instance list, two
+   *  meshes on its geometry: the pixel sprites (the pixel atlas: the bodies, the hit impacts) and the smooth sprites
+   *  (render/fxsmooth.ts: projectiles and particles), each discarding the other's instances */
   const fxFor = (f: ThreeFrame): Quads => {
-    if (!fx || fx.version !== f.fxVersion || fx.canvas !== f.fxAtlas) {
-      if (fx) { scene.remove(fx.q.mesh); fx.q.geo.dispose(); }
-      fx = { q: fxQuads(fxMaterial(EU, atlasTexture(f.fxAtlas)), 4096), version: f.fxVersion, canvas: f.fxAtlas };
-      scene.add(fx.q.mesh);
+    if (!fx || fx.version !== f.fxVersion || fx.canvas !== f.fxAtlas || fx.smoothCanvas !== f.fxSmooth) {
+      if (fx) { scene.remove(fx.q.mesh); if (fx.smooth) scene.remove(fx.smooth); fx.q.geo.dispose(); }
+      const q = fxQuads(fxMaterial(EU, atlasTexture(f.fxAtlas), 'pixel'), 4096);
+      const smooth = f.fxSmooth ? new Mesh(q.geo, fxMaterial(EU, smoothAtlasTexture(f.fxSmooth), 'smooth')) : null;
+      if (smooth) { smooth.frustumCulled = false; smooth.visible = false; smooth.renderOrder = 2; }
+      fx = { q, smooth, version: f.fxVersion, canvas: f.fxAtlas, smoothCanvas: f.fxSmooth };
+      scene.add(q.mesh); if (smooth) scene.add(smooth);
     }
     return fx.q;
   };
@@ -503,13 +584,19 @@ export const createThreeView: CreateThreeView = async (host) => {
     decals.fill(blobsFiltered(AL, shadows, rx, rz, f.decals, decalBuf, REACH.reach));
     if (contact) contact.fill(contactList(AL, shadows, rx, rz, f.sprites.values(), contactBuf, REACH.reach));
     decalsTop.fill(f.decalsTop); fxq.fill(f.fx); glows.fill(f.glows); ribbons.fill(f.ribbons);
+    if (fx?.smooth) fx.smooth.visible = fxq.mesh.visible;
     sigQ.fill(f.signals);
   };
   /** the signals' look this frame: the team colours and the pulse (Settings), the look block, the clock, the lens yaw */
   const styleSignals = (f: ThreeFrame, time: number, yaw: number) => {
     const st = f.signalStyle;
     SU.set(st.look, st.palettes, st.pulse, time, yaw);
-    SIL.own.set(...st.palettes.own.main); SIL.light.set(...st.look.keyLight); SIL.dark.set(...st.look.keyDark);
+    // task TW2: the signals' pixel minimums are CSS pixels (scaled by the pixel ratio, so a keyline keeps its width on
+    // screen); the silhouette's fill colour and opacity are testing values (rules/picture.ts; '' = the own team colour)
+    SU.uKeyPx.value = st.look.keyPx * pr; SU.uStrokePx.value = st.look.strokePx * pr;
+    const sc = PICTURE.silhouette.colour, hex = /^#[0-9a-f]{6}$/i.test(sc) ? hexToRgb(sc) : null;
+    SIL.own.set(...(hex ?? st.palettes.own.main)); SIL.light.set(...st.look.keyLight); SIL.dark.set(...st.look.keyDark);
+    SIL.uOpacity.value = Math.min(1, Math.max(0, PICTURE.silhouette.opacity));
   };
   const lampAt = (x: number, z: number, out: Float32Array, o: number) => actorLamps?.at(x, z, out, o);
   /** the creature cards from the page's lists: enemies, the fainting, the player (its fades and stair offset in) */
@@ -532,10 +619,10 @@ export const createThreeView: CreateThreeView = async (host) => {
   const growSheet = (id: string, s: Sheet, n: number): Sheet => {
     let cap = s.batch.cap;
     while (cap < n) cap *= 2;
-    scene.remove(s.batch.mesh); s.batch.geo.dispose();
-    const batch = new CardBatch(cap, s.batch.mesh.material as MeshBasicNodeMaterial);
+    scene.remove(s.batch.mesh); if (s.batch.fadeMesh) scene.remove(s.batch.fadeMesh); s.batch.geo.dispose();
+    const batch = new CardBatch(cap, s.batch.mesh.material as MeshBasicNodeMaterial, s.batch.fadeMesh?.material as MeshBasicNodeMaterial | undefined);
     litFlags(batch);
-    scene.add(batch.mesh);
+    scene.add(batch.mesh); if (batch.fadeMesh) scene.add(batch.fadeMesh);
     const t = { ...s, batch };
     sheets.set(id, t);
     return t;
@@ -610,7 +697,7 @@ export const createThreeView: CreateThreeView = async (host) => {
   };
 
   // ---- dev: a slab between the lens and the Pokémon (?sigwall=wall|prop, the silhouette's frames, I2c) -------------
-  let slab: Mesh | null = null;
+  let slab: Mesh | null = null, slabTwin: Mesh | null = null;
   const placeSlab = (cam: ThreeCamera) => {
     const kind = P0.get('sigwall');
     if (!kind || !style) return;
@@ -621,14 +708,18 @@ export const createThreeView: CreateThreeView = async (host) => {
       g.setAttribute('aFacet', new BufferAttribute(new Float32Array(g.attributes.position.count), 1));
       g.setAttribute('aDepth', new BufferAttribute(new Float32Array(g.attributes.position.count), 1));
       const prop = kind === 'prop';
+      const normals = style.passes.some((id) => PASS_NEEDS[id].normals);
       const m = worldMaterial(style.roles[prop ? 'cover' : 'cliff'], style.paint, W, false, prop ? LD : undefined);
       slab = new Mesh(g, m); scene.add(slab);
+      // a fading prop's twin (task TW2): it moves with the slab, so it is shown every frame, not culled by `showTwins`
+      if (prop) { slabTwin = new Mesh(g, worldMaterial(style.roles.cover, style.paint, W, normals, LD, false, undefined, 'fade')); scene.add(slabTwin); }
     }
     // a wall stands 0.8 m in front of the Pokémon, a prop 1.2 m from the lens (where the near-lens dissolve works)
     const s = cam.subject, e = cam.eye, dx = e[0] - s[0], dz = e[2] - s[2], L = Math.hypot(dx, dz) || 1;
     const d = P0.get('sigwall') === 'prop' ? L - 1.2 : 0.8;
     slab.position.set(s[0] + (dx / L) * d, cam.feet[1] + 0.8, s[2] + (dz / L) * d);
     slab.rotation.set(0, Math.atan2(dx, dz), 0);
+    if (slabTwin) { slabTwin.position.copy(slab.position); slabTwin.rotation.copy(slab.rotation); }
   };
 
   // ---- the frame ------------------------------------------------------------------------------------------------
@@ -656,6 +747,9 @@ export const createThreeView: CreateThreeView = async (host) => {
   const report = (iv = st.iv, cpu = st.cpu, gpu = st.gpu): ThreeReport => ({
     backend: B.actual, pick: B.pick, profile, passes: pipeline?.built ?? [], normals: pipeline?.normals ?? false, signals: pipeline?.signals ?? false,
     res: `${host.canvas.width}x${host.canvas.height}`, shadows, hour, binding: style?.binding,
+    // task TW2: the display as drawn: the pixel ratio, the render scale (dynamic resolution's when it is on), the
+    // anti-aliasing, and the see-through twins shown this frame
+    display: { pixelRatio: r2(pr), scale: r2(drawScale), aa: pipeline?.aa ?? aaNow(), aaChoice: disp.aa, dynamic: disp.dyn, twins: twins.length, twinsShown: twins.filter((t) => t.twin.visible).length },
     actorLight: AL,
     // VS: the sun's shadow and the vegetation's batching as drawn
     sunShadow: { filter: SS.filter, ...(SS.mode === 'csm' ? { mode: 'csm', ...SS.csm } : { mode: 'box', ...SS.box }) }, vegBatching: VB,
@@ -745,10 +839,26 @@ export const createThreeView: CreateThreeView = async (host) => {
       preparing = preparing.then(() => prepareNow(ctx, frame)).catch((e) => console.warn('[three] prepare:', e instanceof Error ? e.message : e));
       return preparing;
     },
-    resize(w, h) { w0 = Math.max(1, Math.floor(w)); h0 = Math.max(1, Math.floor(h)); R.setSize(w0, h0, true); camera.aspect = w0 / h0; camera.updateProjectionMatrix(); },
+    resize(w, h) {
+      w0 = Math.max(1, Math.floor(w)); h0 = Math.max(1, Math.floor(h));
+      pr = pixelRatioOf(window.devicePixelRatio || 1, drawScale); PS.uPx.value = pr; R.setPixelRatio(pr);
+      R.setSize(w0, h0, true); camera.aspect = w0 / h0; camera.updateProjectionMatrix();
+    },
+    display(choice) {
+      disp = displayChoice({ ...choice, ...devDisplay });
+      if (pipeline && style && pipeline.aa !== aaNow()) { pipeline.pipe.dispose(); pipeline = makePipeline(style); }
+      drawAt(disp.dyn > 0 ? Math.min(disp.scale, DR.scale) : disp.scale);
+    },
     render(ctx, alpha, cam, _dt, frame) {
       const now = performance.now();
-      if (last >= 0) st.iv.push(now - last);
+      if (last >= 0) {
+        st.iv.push(now - last);
+        // task TW2: dynamic resolution follows the frame interval (render/dynres.ts), within the player's render scale
+        if (disp.dyn > 0) {
+          const k = DR.frame(now - last, { target: disp.dyn, ceiling: disp.scale, floor: PICTURE.dynamic.floor, hold: PICTURE.dynamic.hold });
+          if (Math.abs(k - drawScale) > 1e-3) drawAt(k);
+        } else if (drawScale !== disp.scale) drawAt(disp.scale);
+      }
       last = now;
       if (ctx.world !== map) setWorld(ctx);
       // SH4: an object whose revision moved is drawn again; a static one that changed rebuilds the world once
@@ -764,7 +874,8 @@ export const createThreeView: CreateThreeView = async (host) => {
       sun.target.position.set(px, py, pz); sun.position.set(px + sunDir[0] * 60, py + sunDir[1] * 60, pz + sunDir[2] * 60);
       CU.right.set(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)); CU.fwd.set(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
       CU.cam.set(cam.eye[0], cam.eye[1], cam.eye[2]); CU.uLean.value = cam.leanFrom;
-      LD.set(cam.eye, cam.feet, cam.subject);
+      LD.set(cam.eye, cam.feet, cam.subject, _dt);
+      showTwins();
       WU.time.value = ctx.time;
       placeSlab(cam);
       if (benchCards) {

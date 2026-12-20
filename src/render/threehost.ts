@@ -11,6 +11,7 @@ import type { Emitter } from '../world/gen/dress';
 import type { CuePlace } from './world3d/present3d';
 import type { Side, SignalLook } from '../rules/signals';
 import type { TeamPalette } from '../rules/teamcolours';
+import type { DisplayChoice } from '../rules/picture';
 
 /** the lens the page's camera rig set this frame (render/renderer.ts `cam3`); the scene draws from it */
 export interface ThreeCamera {
@@ -52,6 +53,9 @@ export interface ThreeFrame {
   fx: ThreeList;
   /** the pixel effects' atlas (code-painted, render/pixelart.ts) and a counter that moves when it changes */
   fxAtlas: HTMLCanvasElement; fxVersion: number;
+  /** task TW2: the smooth effect sprites (render/fxsmooth.ts), drawn filtered with soft edges; an effect instance whose
+   *  fourth float of its third vec4 is 1 reads this atlas, 0 the pixel atlas above */
+  fxSmooth?: HTMLCanvasElement;
   /** additive halos (projectiles, sparks), 8 floats: x y z size | r g b a */
   glows: ThreeList;
   /** beams and chains, 12 floats: ax ay az width | bx by bz alpha | r g b a */
@@ -102,6 +106,9 @@ export interface ThreeView {
   prepare(ctx: SimContext, frame: ThreeFrame | null): Promise<void>;
   /** CSS pixels */
   resize(w: number, h: number): void;
+  /** task TW2: the player's display choices (Settings → Display: render scale, anti-aliasing, dynamic resolution),
+   *  applied live */
+  display?(choice: DisplayChoice): void;
   /** draw one frame of `ctx` from the page's lens, with the page's instance lists (null: the world and creatures only) */
   render(ctx: SimContext, alpha: number, cam: ThreeCamera, dt: number, frame?: ThreeFrame | null): void;
   /** measurements: the last frames' percentiles, draw calls, triangles, the world build's stats */

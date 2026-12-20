@@ -3,6 +3,7 @@
 // Everything is drawn at PIXEL_DENSITY texels per metre so it matches the creature sprites.
 import { InstanceBatch } from './batches';
 import * as A from './pixelart';
+import { smoothAtlas } from './fxsmooth';
 
 const D = A.PIXEL_DENSITY;
 
@@ -41,6 +42,8 @@ const AMBIENT_KINDS = new Set(['petal', 'ember', 'snow', 'wisp', 'drop', 'spark'
 export class PixelLayer {
   fx: InstanceBatch;
   fxAtlas = new Atlas(512);
+  /** task TW2: the smooth effect sprites (render/fxsmooth.ts): a kind drawn there is queued from this atlas */
+  smooth = smoothAtlas();
   parts: FxP[] = [];
 
   constructor() {
@@ -82,12 +85,15 @@ export class PixelLayer {
   }
 
   beginFx() { this.fx.begin(); }
-  /** queue one effect sprite (scale is an integer pixel multiple for crisp pixels) */
-  sprite(kind: string, x: number, y: number, z: number, scale = 1, rot = 0, alpha = 1, flash = 0) {
-    const e = this.fxAtlas.map.get(kind);
+  /** queue one effect sprite: from the smooth atlas when the kind is drawn there (task TW2; the instance's last float is
+   *  1), else from the pixel atlas (the hit impacts), the same 1 m quad either way. `pixel`: always the pixel atlas (the
+   *  bodies: boulders, rocks, rubble, cobbles; their look is TW8's) */
+  sprite(kind: string, x: number, y: number, z: number, scale = 1, rot = 0, alpha = 1, flash = 0, pixel = false) {
+    const s = pixel ? undefined : this.smooth.map.get(kind);
+    const e = s ?? this.fxAtlas.map.get(kind);
     if (!e) return;
     const o = this.fx.push();
-    this.fx.data.set([x, y, z, (16 / D) * scale, e[0], e[1], e[2], e[3], rot, alpha, flash, 0], o);
+    this.fx.data.set([x, y, z, (16 / D) * scale, e[0], e[1], e[2], e[3], rot, alpha, flash, s ? 1 : 0], o);
   }
   /** `ambient` scales the weather and air particles (petals, embers, snow, wisps, rain): a camera a few metres away
    *  would otherwise show them far larger than the fixed view ever did */

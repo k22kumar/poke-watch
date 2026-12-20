@@ -7,9 +7,10 @@
 // on each one's coloured stroke must read its side's team colour (the standard preset) within ±STROKE_TOL in the plain
 // run, and the plain run's value within ±2 in every other variant.
 // The own silhouette (I2c, F125): with a wall between the lens and the Pokémon (?sigwall=wall), the 60 × 60 px box
-// around its sight point holds at least SIL_MIN pixels of the own colour or the light keyline tone (the silhouette's
-// checker), in every variant, within ±20 % of the plain run's count; with a dissolving prop instead (?sigwall=prop) it
-// holds fewer than SIL_MAX_PROP (no stipple).
+// around its sight point holds at least SIL_MIN pixels of the own colour or the light keyline tone, in every variant,
+// within ±20 % of the plain run's count; with a fading prop instead (?sigwall=prop) it holds fewer than SIL_MAX_PROP.
+// Task TW2 (D54 item 6): the silhouette is a smooth semi-transparent fill (its opacity a testing value), so the check
+// sets the fill's opacity to 1 (pokewatch.picture.silhouette.opacity) and counts the fill's own colour.
 // usage: node tools/three-signal.mjs <build dir>/index.html [--query 'k=v&…'] [--headed]   (Chrome's new headless mode on
 // the real GPU: no window; --headed shows it; exits 1 on a failure). --query adds parameters to every run (a look-sheet
 // variant, docs/looksheet).
@@ -70,7 +71,7 @@ for (const backend of ['webgpu', 'webgl']) for (const [name, q] of VARIANTS) {
     const s = await b.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
     await s.goto(`file://${file}?capture=1&sigwall=${w}&go=1&mode=range&species=charmander&backend=${backend}${extra}${q}`);
     await s.waitForFunction(() => window.pokewatch?.ready && !window.pokewatch.loading, null, { timeout: 90000 });
-    await s.evaluate(() => { window.pokewatch.advance(0.5, { frames: 30 }); for (const el of document.querySelectorAll('body *')) el.style.visibility = el.id === 'scene3d' ? 'visible' : 'hidden'; });
+    await s.evaluate(() => { if (window.pokewatch.picture) window.pokewatch.picture.silhouette.opacity = 1; window.pokewatch.advance(0.5, { frames: 30 }); for (const el of document.querySelectorAll('body *')) el.style.visibility = el.id === 'scene3d' ? 'visible' : 'hidden'; });
     await s.waitForTimeout(100);
     const at = await s.evaluate(() => window.pokewatch.renderer.subjectProbe());
     const n = at ? silCount(decodePng(await s.screenshot()), at) : -1, key = backend + w;
