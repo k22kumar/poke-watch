@@ -203,6 +203,11 @@ Conditional reactions at a material's reaction band. Each is a property of a mat
 
 ### M8. Conditions (offered to the status design, row SC)
 
+*Refined by D59 (2026-12-20): [docs/STATUS.md](STATUS.md) is the status design and wins where it differs. A major
+condition cannot be extended (S7). Damage conditions are their own group (S5). Build-up fades after a pause (S4). A
+safe window follows a major condition (S8). Hits add set stacks, with no random rolls (S2). The text below is kept as
+D58 wrote it.*
+
 - **Principle.** A significant condition builds up on a meter before it takes effect.
 - **The owner's words (2026-12-20):** "i want in general alot of significant status conditions or things like hard cc to
   be accumalted by x stacks i am thinking maybe 5 as the global default max threshold to reach for anything"; "every
