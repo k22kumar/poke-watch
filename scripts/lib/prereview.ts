@@ -87,6 +87,14 @@ export function newFNumbers(addedLines: string[]): number[] {
   return [...out].sort((a, b) => a - b);
 }
 
+/** The F-numbers a branch adds: rows its added lines open, less the rows its removed lines open. A changed row (an
+ *  F-row the task closes: its opening line is a removed and an added line) is not new; a second row that takes a number
+ *  the base already uses is new, so the check still reports it (CX). */
+export function addedFNumbers(addedLines: string[], removedLines: string[]): number[] {
+  const changed = new Set(newFNumbers(removedLines));
+  return newFNumbers(addedLines).filter((n) => !changed.has(n));
+}
+
 /** F-numbers a ROADMAP text defines (the same form as newFNumbers). */
 export function definedFNumbers(roadmap: string): Set<number> {
   return new Set(newFNumbers(roadmap.split('\n')));
@@ -221,6 +229,14 @@ export function parseArgs(argv: string[]): { id: string | null; one: Record<stri
  *  commit that are not records. A record is a file under docs/ (except the owner's path list) or a Markdown file. */
 export function nonRecordPaths(paths: string[]): string[] {
   return paths.filter((f) => f === 'docs/OWNER_PATHS' || !(f.startsWith('docs/') || f.endsWith('.md')));
+}
+
+/** The non-record paths whose patch differs between the reviewed commit and the head (F315, task CX). Each map holds a
+ *  path's patch id (`git patch-id --stable` of the branch's own diff of that path, from its merge base with `main`), or
+ *  '' where the branch does not change it. A clean rebase keeps every patch id, so it passes; a changed code patch, a
+ *  path the review did not see, or a dropped one fails. */
+export function changedPatches(reviewed: Record<string, string>, head: Record<string, string>): string[] {
+  return [...new Set([...Object.keys(reviewed), ...Object.keys(head)])].filter((f) => (reviewed[f] ?? '') !== (head[f] ?? '')).sort();
 }
 
 /** The facts a report quotes, taken from the gate summary so that no number is copied by hand. */

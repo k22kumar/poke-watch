@@ -12,8 +12,9 @@
 //                            name without its extension, or a test retired under D8 that the Record names: the file's
 //                            path, a folder ending in /, or a pattern with * or **. The line becomes a note that lists
 //                            each file, and the reviewer reads where the brief names it (repeat for more)
-//   --reviewed <commit>      after an ACCEPT with record items: fail when a path changed since that commit is not a
-//                            record (a file under docs/, or a Markdown file)
+//   --reviewed <commit>      after an ACCEPT with record items: fail when a path that is not a record (a file under
+//                            docs/, or a Markdown file) carries another patch than at that commit. The patches are the
+//                            branch's own (from its merge base with main), so a clean rebase passes (F315)
 // An option without a value is an error (exit 2): it never skips its check.
 // The rules are in scripts/lib/prereview.ts (tests: tests/prereview.test.ts).
 import fs from 'node:fs';
@@ -23,7 +24,7 @@ import { pathToFileURL } from 'node:url';
 import { GATES, PROFILE_NAMES } from './lib/gateprofiles';
 import { checkSummary, type Summary } from './lib/gaterun';
 import {
-  allowedNotBuilt, claimedPaths, definedFNumbers, deletedFindings, failed, gateFacts, newFNumbers, nonRecordPaths,
+  addedFNumbers, allowedNotBuilt, changedPatches, claimedPaths, definedFNumbers, deletedFindings, failed, gateFacts, nonRecordPaths,
   ownerFindings, parseArgs, parseNameStatus, profilesNamed, reuseOf, rowState, testsWithRemovals, type Finding, type GuardLib,
 } from './lib/prereview';
 
@@ -111,14 +112,27 @@ for (const f of changed.filter((p) => /^tests\/fixtures\/[^/]+\.json$/.test(p)))
   say('note', 'baseline', `${f} changed in: ${lines(g('log', '--format=%h %s', `${base}..HEAD`, '--', f).out).join(' | ')}`);
 }
 
-// ---- after an ACCEPT with record items: only records changed since the reviewed commit
+// ---- after an ACCEPT with record items: only records changed since the reviewed commit. The branch's own patch of each
+// non-record path is compared (patch ids, F315), so a clean rebase onto a moved main passes and a changed code patch fails.
 const reviewed = opt('--reviewed');
 if (reviewed) {
-  const since = parseNameStatus(g('diff', '--name-status', '--no-renames', '-z', `${reviewed}..HEAD`).out).changed;
-  const code = nonRecordPaths(since);
-  if (!g('merge-base', '--is-ancestor', reviewed, 'HEAD').ok) say('fail', 'records', `${reviewed} is not an ancestor of the head: the branch was rewritten since the review, so it needs a review`);
-  else if (code.length) say('fail', 'records', `changed since the reviewed commit ${reviewed} and not a record: ${code.join(', ')}: this needs a review`);
-  else say('ok', 'records', `${since.length} path(s) changed since the reviewed commit ${reviewed}, all records`);
+  const own = (from: string, to: string) => parseNameStatus(g('diff', '--name-status', '--no-renames', '-z', `${from}..${to}`).out).changed;
+  const patchId = (from: string, to: string, f: string) => {
+    const d = g('diff', '--no-renames', '--no-color', from, to, '--', f).out;
+    if (!d) return '';
+    const r = spawnSync('git', ['patch-id', '--stable'], { cwd: root, input: d + '\n', encoding: 'utf8' });
+    return (r.stdout ?? '').split(' ')[0] || `unreadable:${f}`;
+  };
+  const mbReviewed = g('merge-base', 'main', reviewed).out, mbHead = g('merge-base', 'main', 'HEAD').out;
+  if (!mbReviewed || !mbHead) say('fail', 'records', `no merge base of main with ${mbReviewed ? 'the head' : reviewed}: this needs a review`);
+  else {
+    const paths = nonRecordPaths([...new Set([...own(mbReviewed, reviewed), ...own(mbHead, 'HEAD')])]);
+    const ids = (from: string, to: string) => Object.fromEntries(paths.map((f) => [f, patchId(from, to, f)]));
+    const code = changedPatches(ids(mbReviewed, reviewed), ids(mbHead, 'HEAD'));
+    const rebased = !g('merge-base', '--is-ancestor', reviewed, 'HEAD').ok;
+    if (code.length) say('fail', 'records', `changed since the reviewed commit ${reviewed} and not a record: ${code.join(', ')}: this needs a review`);
+    else say('ok', 'records', `the ${paths.length} non-record path(s) carry the patch the review read${rebased ? ` (the branch was rebased since ${reviewed}: patches compared)` : ''}; ${rebased ? 'only' : `${own(reviewed, 'HEAD').length} path(s) changed since, all`} records`);
+  }
 }
 
 // ---- the ROADMAP row is in its end state on the reviewed commit, so the commit that is reviewed is the one that merges
@@ -128,8 +142,10 @@ if (!row.found) say('fail', 'row', `docs/ROADMAP.md has no task row for ${id}`);
 else say(row.end ? 'ok' : 'fail', 'row', `the ${id} row says "${row.status.slice(0, 60)}"${row.end ? '' : ': set it to done (or ready to play) before the review'}`);
 
 // ---- new F-numbers are free on main and in the other worktrees (their files, so uncommitted rows count too)
-const added = lines(g('diff', '-U0', `${base}..HEAD`, '--', 'docs/ROADMAP.md').out).filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1));
-const mine = newFNumbers(added);
+const roadmapDiff = lines(g('diff', '-U0', `${base}..HEAD`, '--', 'docs/ROADMAP.md').out);
+const added = roadmapDiff.filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1));
+const removed = roadmapDiff.filter((l) => l.startsWith('-') && !l.startsWith('---')).map((l) => l.slice(1));
+const mine = addedFNumbers(added, removed);
 if (mine.length) {
   const onMain = definedFNumbers(g('show', 'main:docs/ROADMAP.md').out);
   const clash: string[] = mine.filter((n) => onMain.has(n)).map((n) => `F${n} is on main`);

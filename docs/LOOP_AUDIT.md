@@ -93,3 +93,15 @@ The other numbers were measured once, on 2026-12-17, on the owner's machine (App
 
 Measure the effect after the next tasks with `node tools/loopstats.mjs --since 2026-12-18T05:00:00Z`: look at the
 rounds a task, the round 1 verdicts, and the profiles that reviewers ran.
+
+## What CX changed (2026-12-19)
+
+- `CLAUDE.md` holds rules and commands only: 21.1 KB to 18.5 KB. The history stays in the records it came from.
+- The memory index keeps the owner's preferences and feedback and one entry of tool traps; the merge records left it.
+- Each of the four rule lists has one home (docs/tasks/CX.md "Record", item 3).
+- The skill listing: the 15 document skills are hidden in this project (3,696 of 11,402 tokens). The plugins' skills
+  are locked by their plugins (F320).
+- The small items of finding 8: `.gates/` keeps the builds of the newest four runs; `test:quick` is gone; `checksum`
+  stays beside `tests/replays.test.ts` (it costs no wall time); `.nvmrc` holds Node 24 for CI; the Node Playwright
+  install names its version; `--profile a,b` runs each gate once; gate results stay keyed by commit (a docs-only commit
+  repeated 7 of 48 runs, 455 s in 20 days).

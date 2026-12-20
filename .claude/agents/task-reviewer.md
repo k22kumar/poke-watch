@@ -71,13 +71,11 @@ Do every check. Note each result, with the command or file:line that shows it.
    state only the flag reaches). No new test pins a feel value. No shipped baseline was re-recorded. The row ends
    "ready to play".
 5. **Claims.** Check every claim in the draft report against the repository: counts, numbers, file names, "unchanged",
-   "identical". Gates: reuse the recorded result when the pre-review check prints "reusable" for it: the file
-   `.gates/<branch head>-<profile>.json` is for the branch head (no `-dirty`), `ok` is true, no gate was skipped, and
-   every gate that is "not built yet" is one the brief allows. Then read it and rerun only
-   `npx tsx scripts/gates.ts --profile base` yourself. A `complete: false` that comes only from an allowed "not built
-   yet" gate does not stop the reuse. Otherwise, or when a gate in it is in doubt, rerun
-   `npx tsx scripts/gates.ts --profile <the brief's profile>`. Read the JSON summary under `.gates/`. Name every gate that did not pass (fail, skipped, not built yet), and say whether
-   the brief allows it. "GATES PASS, INCOMPLETE" is not a pass unless the brief allows each missing gate.
+   "identical". Gates: reuse the recorded result when the pre-review check prints "reusable" for it (the rule:
+   docs/PROCESS.md "Gates"). Then read it and rerun only `npx tsx scripts/gates.ts --profile base` yourself. Otherwise,
+   or when a gate in it is in doubt, rerun `npx tsx scripts/gates.ts --profile <the brief's profile>`. Read the JSON
+   summary under `.gates/`. Name every gate that did not pass (fail, skipped, not built yet), and say whether the brief
+   allows it. "GATES PASS, INCOMPLETE" is not a pass unless the brief allows each missing gate.
 6. **Decided without asking.** Each item meets D10's three conditions: it can be undone without moving a recorded
    decision, a contract or a shipped baseline; a test or gate covers it; it has a measurable acceptance criterion. Its
    record exists where the task's records go. An item that fails a condition goes under OWNER when the choice is the
@@ -94,17 +92,8 @@ Do every check. Note each result, with the command or file:line that shows it.
 
 ## Blocking and record items
 
-Mark every item you raise as one of these (docs/PROCESS.md "Review"):
-- **blocking**: it is in code, tests, gates, scope, the owner's work, the guards, hashes or baselines; or it is a
-  "Decided without asking" item that fails D10; or it is a claim that would change an owner's decision; or it is a
-  fault in a rule text that agents follow (docs/PROCESS.md, a skill, an agent file) that changes what the loop does.
-- **record**: a wording, a number or a reference in a doc or the report. It changes no code, no test and no rule's
-  effect.
-
-A "Decided without asking" item that fails D10 goes under OWNER when the choice is the owner's to make, and under FIX
-when only its test, its criterion or its record is missing. It needs another review either way.
-
-Only a blocking item or an OWNER item needs another review. Report the faults that affect correctness. Do not raise style.
+Mark every item you raise as **blocking** or **record**, by the definitions in docs/PROCESS.md "Review". Only a blocking
+item or an OWNER item needs another review. Report the faults that affect correctness. Do not raise style.
 
 ## Output
 

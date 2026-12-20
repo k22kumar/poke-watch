@@ -21,7 +21,8 @@ cannot read.
 
 ## The stop list
 
-Stop and ask the owner for any of these (D10; CLAUDE.md "Working with the owner"):
+This is the one home of the stop list; CLAUDE.md, the skills and the reviewer point here. It applies in every chat,
+not only in tasks. Stop and ask the owner for any of these (D10):
 - a design, feel, look or scope question that is not recorded, or anything a player experiences as a rule;
 - anything costly to undo: a contract other systems read, a version bump that regenerates baselines, the renderer or
   shading language, removing something no task names;
@@ -137,8 +138,11 @@ Put steps the owner must do under `## For you to do` (CLAUDE.md).
 
 ## Asking the owner
 
-Ask the owner only for decisions (D18): design, feel, look, scope and anything costly to undo (the stop list). Do not ask
-about the push ("Merge and push").
+This is the one home of these rules; CLAUDE.md, the skills and the reviewer point here. They apply to every question to
+the owner, in every chat. The owner is not a programmer.
+
+Ask the owner only for decisions (D18): what a player would notice (design, feel, look, scope) and anything costly to
+undo (the stop list). Do not ask about the push ("Merge and push").
 - Ask in game terms: what a player sees or feels, with one concrete in-game example. Use no file names, code names, flag
   names, F-numbers or decision codes in the question. Put any of those after the question, under "For the record".
 - Explain any unavoidable term in one short sentence.
@@ -150,30 +154,16 @@ about the push ("Merge and push").
 - Do not ask a question that only play can answer. It becomes a "what to look for" line.
 - A design question found during the work waits for the next checkpoint, in one batch. Work that does not depend on it
   goes on.
-- Decide engineering-only questions yourself (D10) and list them under "Decided without asking".
+- Decide engineering-only questions yourself (D10) and list them under "Decided without asking", in one plain
+  sentence each.
 - Put the technical detail for reviewers in the report, after the owner's questions.
 
 ## Review
 
 `.claude/agents/task-reviewer.md` reviews every task before it merges, with fresh context. Its ACCEPT is technical: it
-says the work is built correctly, never that the gameplay is wanted (D20). It checks:
-1. The brief is current (its Assumes ids are in force; no newer decision contradicts it).
-2. The diff stays in the brief's scope. `tests/` changes are additive unless the brief names the assertions.
-   `tests/fixtures/replays.json` moves only where the brief or a named reason says so.
-3. The diff touches no path in `docs/OWNER_PATHS` without a recorded approval, deletes no file the brief does not
-   name, and changes none of the guards.
-4. For an experiment: the flag is off by default, flag-off hashes are identical, a test proves the flagged path ran, no
-   new test pins a feel value, no shipped baseline was re-recorded.
-5. Every claim in the draft report holds in the repository. The reviewer reuses the recorded gate result or reruns the
-   brief's profile ("Gates"), and names every gate that did not pass, and whether the brief allows it.
-6. Every "Decided without asking" item meets D10's three conditions and has its record. One that fails becomes an owner
-   question when the choice is the owner's to make, and a FIX item when only its test, its criterion or its record is
-   missing.
-7. For a hash-invariant refactor: the whole `-U0` diff of the call sites (argument order).
-8. A flagged scenario whose hashes equal its unflagged twin's has a test that the flagged path ran.
-9. Numbers quoted in records match their source records. Scenario counts come from `tests/fixtures/replays.json`.
-10. New behaviour is judged on its own gates, not tile parity (D8).
-11. The ROADMAP row's end state and the new F-rows.
+says the work is built correctly, never that the gameplay is wanted (D20). Its checks (the brief is current, scope,
+the owner's work and the guards, experiments, claims and gates, "Decided without asking", hash-invariant refactors,
+flagged twins, numbers, own gates, records) are written once, in that file's "Checks".
 
 It returns ACCEPT, FIX (numbered, each with file:line, why and the expected result) or OWNER (questions with options).
 FIX and OWNER may come together. `/next-task` runs at most 3 review rounds.
@@ -211,16 +201,19 @@ These rules keep the rounds few (LE, D56; the numbers behind them: docs/LOOP_AUD
   no owner question is open. A gameplay experiment merges behind its default-off flag and ends "ready to play" (D20).
 - **Two acceptances (D20).** ACCEPT means built correctly and allows the merge. Only the owner's verdict after playing
   makes gameplay validated.
-- **Merge steps**, in the shared checkout:
+- **Merge steps**, in the shared checkout (the one home of these steps; `/next-task` step 5 runs them):
   1. Take the merge lock: `node .claude/hooks/lock.mjs take --who "<task id> merge"`. Exit 2 means another merge runs:
-     wait. Exit 3 means a lock older than 30 minutes: report it to the owner; never break it.
+     wait and retry. Exit 3 means a lock older than 30 minutes:
+     report it to the owner and stop; never break it.
   2. Take a snapshot: `node .claude/hooks/snapshot.mjs --reason "before merging <task id>"`.
   3. `git merge --no-ff <branch>`. Do not require a clean status. If git refuses because a changed or untracked file
-     would be overwritten, stop, name the files and ask the owner.
-  4. Run `npx tsx scripts/gates.ts --profile base` on `main` (its build is private).
+     would be overwritten, stop, release the lock, name the files and ask the owner.
+  4. Run `npx tsx scripts/gates.ts --profile base` on `main` (its build is private). If it fails, stop and report; do
+     not push.
   5. Release the lock: `node .claude/hooks/lock.mjs release --who "<task id> merge"`.
 - Docs commits on `main` (briefs, DESIGN entries, check-ins) take the same lock.
-- **Push.** Pushing `main` is the owner's step, always. Never push `main`, and do not ask "Push now?": the owner
+- **Push.** Pushing `main` deploys the live site. It is the owner's step, always, also after a merge Claude Code made
+  (D17). Never push `main`, and do not ask "Push now?": the owner
   pushes when they choose (owner, 2026-12-06: "I would like any future task to not have to ask me about pushing just
   merge if its done all good and I will push myself main when I feel like it"). End the report with how many commits
   `main` is ahead of `origin/main`. The permission prompt for `git push` stays as the guard. When the owner says they

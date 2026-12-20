@@ -2,7 +2,7 @@
 // "compare the result in Node and Chromium" before the first golden is recorded). Every authored map is generated in
 // both engines and its gameplayHash compared; --check also compares them with the golden record
 // (tests/fixtures/worldhashes.json); --record writes the golden record, only when both engines agree. Run by hand (it needs
-// `npm i --no-save playwright` and its Chromium), like tests/browser/range.py.
+// `npm i --no-save playwright@1.65.0` and its Chromium), like tests/browser/range.py.
 // Task X1a (docs/tasks/X1a.md item 15): it also runs one replay scenario on the shipped 3D range
 // (`range-charmander`, or --scenario <id>; `range-charmander-mesh` until X1b-1 dropped the suffix) in both engines and compares its 10 s checkpoints and its end hash: the
 // whole sim on Rapier and recast, the browser loading their wasm as the page does (scripts/lib/scenario-entry.ts).
@@ -26,7 +26,7 @@ import { MODEL_VERSION } from '../src/world/model';
 const GOLDEN = 'tests/fixtures/worldhashes.json';
 const node = Object.fromEntries(Object.entries(AUTHORED_MAPS).map(([id, m]) => [id, gameplayHash(generateAuthored(m, defaultRules).model)]));
 const out = await build({ entryPoints: ['scripts/lib/worldhash-entry.ts'], bundle: true, format: 'iife', write: false, platform: 'browser', target: 'es2022', logLevel: 'silent' });
-// playwright is not a dependency (CLAUDE.md "Browser checks": `npm i --no-save playwright`): imported by a name the
+// playwright is not a dependency (CLAUDE.md "Browser checks": `npm i --no-save playwright@1.65.0`): imported by a name the
 // typecheck does not resolve, so `npm run typecheck` passes without it
 const PLAYWRIGHT = 'playwright';
 type Page = { setContent(h: string): Promise<void>; goto(u: string): Promise<unknown>; addScriptTag(o: { content: string }): Promise<unknown>; evaluate<T, A = unknown>(f: (a: A) => T, a?: A): Promise<T> };

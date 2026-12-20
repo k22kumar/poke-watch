@@ -14,7 +14,7 @@ not guard it as well.
 
 | When | Run | Why |
 |---|---|---|
-| While coding | `npm run typecheck` and the suites of the code you touch (`npx tsx --test tests/<name>.test.ts`); `npm run test:quick` after a broad edit | Fast feedback. `test:quick` skips the frozen tile suites (below) |
+| While coding | `npm run typecheck` and the suites of the code you touch (`npx tsx --test tests/<name>.test.ts`); `npm test` after a broad edit | Fast feedback |
 | A sim, movement or navigation change | Add `npx tsx scripts/checksum.ts <scenario>` for the scenarios the change reaches | Replays catch behaviour drift that unit tests miss |
 | Before a commit | `npm test` | The deploy workflow runs it; a red test blocks the deploy |
 | Before calling a task done | The brief's gate profile (`npx tsx scripts/gates.ts --profile <name>`), once per head commit | The profile includes typecheck, `npm test` and a build, so it is the done gate. Do not run `npm run check` again after it |
@@ -56,20 +56,17 @@ not guard it as well.
 - Several sessions can run gates at once. Nothing shares CPU between them; the lower priority is what keeps the computer
   usable. Do not run a heavy profile (`movement`, `nav`, `world`, `full`) when the brief does not name it.
 
-## The frozen tile suites
-
-The tile game's habitat and location suites (`habitat`, `habaudit`, `habsanct`, `habstate`, `habtide`, `lagoon`, `graves`,
-`locations`) went with their code at X1b-3. `npm run test:quick` now runs every suite (`TILE_SUITES` in
-`scripts/testquick.ts` is empty).
-
 ## Rules for tests
 
 - **Create** a test for a behaviour a player or a contract depends on, or for a fixed bug (the test reproduces it). Prefer
   a headless sim test to a browser test. Use a browser test only for what only a browser shows: the page loads, the
   renderer draws, the menus work.
 - **Update** a test only when a recorded decision changes its contract (docs/PROCESS.md "Tests").
-- **Consolidate** two tests when they always fail together for the same cause. Today `scripts/checksum.ts all` and
-  `tests/replays.test.ts` overlap; keep both until X1b, since the script prints a readable per-scenario diff.
+- **Consolidate** two tests when they always fail together for the same cause. `scripts/checksum.ts all` and
+  `tests/replays.test.ts` overlap, and both stay (CX, 2026-12-19): the test is the assertion that `npm test` and CI run;
+  the script is the replay baseline's only writer (`--update`) and prints a readable per-scenario diff in the `checksum`
+  gate's log. The gate costs no wall time: it took 8 to 12 s beside `npm test`'s 39 to 77 s in the last eight `base`
+  runs, so it is never the critical path.
 - **Remove** a test only with the code it guards, never because it is slow.
 - **Screenshots** use one size, 1280 × 720, unless the subject is laid out in pixels (a HUD scene may add 640 × 360).
 - A slow test is a cost to report, not to hide: name it in the task report when it adds more than a few seconds.

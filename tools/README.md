@@ -1,6 +1,6 @@
 # Verification tools
 
-Headless-Chromium scripts used to check the build. None opens a window by default: the GPU tools (`three-signal`, `three-actors`, `range3d`, `vischeck`, `looksheet`, `signalsheet`, `framecheck`, `s2perf`, `stutter`, `smooth`, `smoothstart`) run Chrome's new headless mode on the real GPU, and take `--headed` for a visible window (docs/TESTING.md "Browsers"). Each takes the path to `dist/index.html` (or a private build: CLAUDE.md; it needs its `art/` and `music/` beside it); they import `playwright`, which is not a project dependency: run `npm i --no-save playwright` first (the Python scripts in `tests/browser/` need Python's `playwright` package at the same version).
+Headless-Chromium scripts used to check the build. None opens a window by default: the GPU tools (`three-signal`, `three-actors`, `range3d`, `vischeck`, `looksheet`, `signalsheet`, `framecheck`, `s2perf`, `stutter`, `smooth`, `smoothstart`) run Chrome's new headless mode on the real GPU, and take `--headed` for a visible window (docs/TESTING.md "Browsers"). Each takes the path to `dist/index.html` (or a private build: CLAUDE.md; it needs its `art/` and `music/` beside it); they import `playwright`, which is not a project dependency: run `npm i --no-save playwright@1.65.0` first (the Python scripts in `tests/browser/` need Python's `playwright` package at the same version).
 
 The page fetches its Pokémon art and music (docs/ROADMAP.md "Item 3: A1 plan"), so the scripts that open it from `file://` launch Chromium with `--allow-file-access-from-files`. `pokewatch.ready` waits for a `?go=1` match's art; `pokewatch.loading` is true while art is in flight (a match started from the menus, or a species `pokewatch.spawn` asked for), and `pokewatch.advance` steps nothing while a match's art is loading: `cap.mjs`, `framecheck.mjs` and `range.py` wait for it.
 
@@ -11,7 +11,7 @@ The page fetches its Pokémon art and music (docs/ROADMAP.md "Item 3: A1 plan"),
 `tests/browser/*.py` need Python's `playwright` at the Node package's version, pinned in `tests/browser/requirements.txt`. Once, from the repo root:
 
 ```bash
-npm i --no-save playwright                                  # the Node tools (tools/*.mjs)
+npm i --no-save playwright@1.65.0                                  # the Node tools (tools/*.mjs)
 python3 -m venv .venv                                       # .venv/ is gitignored
 .venv/bin/pip install -r tests/browser/requirements.txt
 npx playwright install chromium                             # only if the Chromium build is not downloaded yet (both share it)
