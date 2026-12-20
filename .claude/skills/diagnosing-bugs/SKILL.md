@@ -33,7 +33,7 @@ Reach for these before writing anything new. Each one is already deterministic, 
 | Tactical Hold through the real sim, one seed | `npx tsx scripts/habtac.ts <map> <seed> [--runs 1,2] [--horde on\|off\|both] [--route direct\|flank] -v` |
 | Other per-subsystem harnesses | `scripts/habgeom.ts`, `habcam.ts`, `habvent.ts`, `habtide.ts`, `camstats.ts`, `locsurvival.ts` |
 | Performance | `npx tsx scripts/perf-sim.ts 500 --repeat 3 --gate` |
-| Anything on screen | `node tools/cap.mjs <built html> <scenes.json> <outdir> [filter]` (see `tools/README.md`; needs `npm i --no-save playwright`, and build to a private dir, not `dist/`) |
+| Anything on screen | `node tools/cap.mjs <built html> <scenes.json> <outdir> [filter]` (see `tools/README.md`; needs `npm i --no-save playwright@1.65.0`, and build to a private dir, not `dist/`) |
 
 Three of the generic constructions below are already native here: **replay a captured trace** is `scripts/checksum.ts`; a **property / fuzz loop** is a seed sweep (`<map> 1:20`); a **differential loop** is a feature flag off (`checksum.ts off` must reproduce the older layer's hashes exactly).
 

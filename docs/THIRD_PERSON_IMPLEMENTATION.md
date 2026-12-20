@@ -624,7 +624,7 @@ adds `aim.poleSafe: false`; every other set is byte-identical to before.
 | Every stage | `npm run check` (typecheck, tests, build; writes `dist/`. In a shared checkout, build screenshots into a private directory, see `CLAUDE.md`) |
 | Sim stages | `npx tsx scripts/checksum.ts` (all sets, diff before and after) |
 | Sim stages | `npx tsx scripts/perf-sim.ts 500 --repeat 3 --gate` |
-| Camera stages (2A, 6A) | `npx tsx scripts/camstats.ts` and `--fps 30,144`; `node tools/cap.mjs <html> tools/chasecheck.json <out>` (needs `npm i --no-save playwright`) |
+| Camera stages (2A, 6A) | `npx tsx scripts/camstats.ts` and `--fps 30,144`; `node tools/cap.mjs <html> tools/chasecheck.json <out>` (needs `npm i --no-save playwright@1.65.0`) |
 | Movement and collision (6B, 6C) | `npx tsx scripts/navwalk.ts all 5`, `npx tsx scripts/stuckwatch.ts all 3` |
 | Decks, habitats (4B, 5x, 6C) | `npx tsx scripts/habstate.ts`, `npx tsx scripts/habplay.ts all 6 1 --raid`, `npx tsx scripts/hazplay.ts` |
 | One suite | `npx tsx --test tests/thirdperson.test.ts` (from Stage 1) |

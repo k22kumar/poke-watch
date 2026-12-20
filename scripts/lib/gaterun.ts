@@ -220,11 +220,15 @@ export const shellLine = (argv: string[]) => argv.map((a) => (/^[\w./:=@%+,-]+$/
 
 // ---------------------------------------------------------------- browsers
 
+/** The Playwright version both sides install (CX): the Node tools (`npm i --no-save playwright@<this>`) and the Python
+ *  checks (tests/browser/requirements.txt), so both drive the same Chromium build. tests/gates.test.ts keeps them equal. */
+export const PLAYWRIGHT = '1.65.0';
+
 /** Can this checkout drive a browser for a gate? Returns why not, or null. */
 export function browserMissing(kind: 'node' | 'python', root: string, python: string): string | null {
   if (kind === 'node') {
     let pw: string;
-    try { pw = createRequire(path.join(root, 'package.json')).resolve('playwright'); } catch { return 'the Node playwright package is not installed (npm i --no-save playwright)'; }
+    try { pw = createRequire(path.join(root, 'package.json')).resolve('playwright'); } catch { return `the Node playwright package is not installed (npm i --no-save playwright@${PLAYWRIGHT})`; }
     const r = spawnSync(process.execPath, ['-e', `const p=require(${JSON.stringify(pw)});process.stdout.write(p.chromium.executablePath())`], { encoding: 'utf8' });
     if (r.status !== 0 || !r.stdout || !fs.existsSync(r.stdout)) return 'playwright\'s Chromium is not downloaded (npx playwright install chromium)';
     return null;

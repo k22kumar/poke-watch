@@ -126,17 +126,14 @@ Commit nothing, write nothing, create no branch or worktree.
 
 1. Check that the task's ROADMAP row is in its end state on the branch (step 3.7 set it). If it is not, set it,
    commit and rerun the gates.
-2. If `main` moved, rebase onto it and rerun the gates (`docs/PROCESS.md` "Rebase").
+2. If `main` moved, rebase onto it and rerun the gates (`docs/PROCESS.md` "Rebase"). After an ACCEPT with record
+   items, run `npx tsx scripts/prereview.ts <ID> --reviewed <the commit the reviewer read>` again after the rebase: it
+   compares the branch's own patches, so a clean rebase passes it (F315).
 3. Repeat step 1's currency check. Read the row's state on `main`: if it is on hold, stop without merging.
 4. Leave the worktree with ExitWorktree (`action: "keep"`).
-5. In the shared checkout:
-   1. Take the merge lock: `node .claude/hooks/lock.mjs take --who "<ID> merge"`. Exit 2: wait and retry. Exit 3: a lock
-      older than 30 minutes; report it to the owner and stop. Never break a lock.
-   2. Take a snapshot: `node .claude/hooks/snapshot.mjs --reason "before merging <ID>"`.
-   3. `git merge --no-ff <branch>`. Do not require a clean status. If git refuses because a changed or untracked file
-      would be overwritten, stop, release the lock, name the files and ask the owner.
-   4. Run `npx tsx scripts/gates.ts --profile base` on `main`. If it fails, stop and report; do not push.
-   5. Release the lock: `node .claude/hooks/lock.mjs release --who "<ID> merge"`.
+5. In the shared checkout, run the merge steps of `docs/PROCESS.md` "Merge and push" (the lock, the snapshot,
+   `git merge --no-ff <branch>`, the `base` profile on `main`, the lock's release), with `<ID> merge` as the lock's
+   name.
 6. Remove the worktree only if its `git status --porcelain` is empty: `git worktree remove ../poke-watch-<id>` (never
    `--force`). Delete the branch with `git branch -d <branch>`.
 

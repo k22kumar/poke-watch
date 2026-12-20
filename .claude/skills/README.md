@@ -22,6 +22,14 @@ The rules they follow are in `docs/PROCESS.md`. The guards they rely on are `.cl
 `tests/guards.test.ts`). They replace the `project-knowledge` and `done-gate` skills of the unmerged
 `chore/pk-done-gate-skills`, which were never committed.
 
+## Skills hidden in this project (task CX, 2026-12-19)
+
+The owner keeps the Blender skills in Claude's listing. `.claude/settings.local.json` (in the shared checkout, not
+committed) sets the 15 document skills synced from claude.ai (`anthropic-skills:*`) to `user-invocable-only`: Claude
+does not see them, and the owner's typed commands still work. `threejs-skills` stays `off`. The plugins' own skills
+(the memory tool, caveman, the extra engineering copies, the research add-ons) are locked by their plugins and stay
+listed (docs/ROADMAP.md F320).
+
 ## Provenance
 
 Copied from [mattpocock/skills](https://github.com/mattpocock/skills) at commit

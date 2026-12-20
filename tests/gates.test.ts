@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { GATES, PROFILES, PROFILE_NAMES, REALISTIC_CROWD } from '../scripts/lib/gateprofiles';
 import {
-  FREE_CORES, JUDGES, KEEP_BUILDS, NICE, buildsToPrune, checkSummary, defaultJobs, judge, parseProfiles, planProfile, planProfiles, profileSlice,
+  FREE_CORES, JUDGES, KEEP_BUILDS, NICE, PLAYWRIGHT, buildsToPrune, checkSummary, defaultJobs, judge, parseProfiles, planProfile, planProfiles, profileSlice,
   recordedScenarios, schedule, summarize, type GateResult, type Job,
 } from '../scripts/lib/gaterun';
 
@@ -197,4 +197,14 @@ test('gates: the builds of the newest runs stay; a run still going keeps its bui
   assert.deepEqual(buildsToPrune(runs, 4).sort(), ['r0', 'r2']);
   assert.deepEqual(buildsToPrune(runs.slice(0, 3), 4), []);
   assert.ok(KEEP_BUILDS >= 2, 'keep at least the two runs of a profile pair');
+});
+
+test('gates: the Node and the Python Playwright installs name one version (CX)', () => {
+  const req = fs.readFileSync(path.join(root, 'tests/browser/requirements.txt'), 'utf8');
+  assert.match(req, new RegExp(`^playwright==${PLAYWRIGHT.replaceAll('.', '\\.')}$`, 'm'));
+  // every install line the docs and tools give names the version
+  for (const f of ['tools/README.md', 'CLAUDE.md', 'tests/browser/requirements.txt']) {
+    const text = fs.readFileSync(path.join(root, f), 'utf8');
+    for (const m of text.matchAll(/npm i --no-save playwright(\S*)/g)) assert.equal(m[1].replace(/[`'),.]+$/, ''), `@${PLAYWRIGHT}`, `${f}: ${m[0]}`);
+  }
 });
