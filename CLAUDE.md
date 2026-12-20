@@ -147,7 +147,7 @@ technical detail, exact constraints and important nuance.
   `HERO_KITS`, the hero pick from `PROTOTYPE` / `FEATURED` (`src/rules/heroes.ts`, docs/HEROES.md). A `KIT_TUNING` test
   refuses a new unlogged power-0 damaging move in a kit.
 - Each subsystem has a doc in `docs/` (HEROES, RANGE, SQUAD, SYSTEMIC, SPAWNING, SIZING, LOCOMOTION, CONTROLS, HAZARDS,
-  HABITATS, LOCATIONS, THIRD_PERSON, CAMERA, AUDIO, …). Read the matching doc before changing a subsystem, and update it
+  HABITATS, LOCATIONS, THIRD_PERSON, CAMERA, AUDIO, STATUS, …). Read the matching doc before changing a subsystem, and update it
   when its rules or numbers change. `docs/HABITATS.md`, `docs/LOCATIONS.md` and the other habitat docs still describe
   the tile game, until X1c rewrites or removes them. `docs/CUSTOMISING.md` is the how-to for roster, size, map and
   target changes.
