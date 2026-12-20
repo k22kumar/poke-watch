@@ -103,6 +103,14 @@ TW9, each ending with the owner's check).
 | TW1's check (2026-12-17) | Not approved. "The Pokémon should not automatically climb onto obstacles that would normally require a jump"; "The Pokémon sprite should remain visually above the surface it stands or moves on"; answers: "Up only by step or slope", "The Pokémon should look naturally grounded on the surface it stands on, regardless of its elevation" | TW1-R (D55), before TW2 |
 | TW1 and TW1-R's check (2026-12-19) | "Approve both". The walk's report: "widespread clipping issues"; Pichu "pushed sideways when moving close to wall edges"; "Treat the Pokémon, object, or scenario in my feedback as an example of the problem, not as the intended scope of the fix." Found: the camera and the picture, not collision (F316–F319). Answers: "Camera keeps it in view"; "Try both live"; "Make bodies as wide as art", to confirm against its impact list | TW2 next; the camera answers to TW3; bodies as wide as their pictures waits for the owner's confirmation (D57). *2026-12-20:* the owner chose the picture rule instead ("I choose option b"): TW2-P, after TW2; shots stay on the body until TW4 (D57 item 4) |
 
+## The owner's look at TW2 (2026-12-20)
+
+| Note | The owner's words (2026-12-20) | Went to |
+|---|---|---|
+| The clean picture | "otherwise I think looks good and approve" | TW2 approved; TW2-P is eligible |
+| The attacks' look | "I think the attacks look more clean but still not happy with the visual aesthietic / design of the visual effects i think will come back to it to redo when im happy weith other core gameplay stuff." | F322, later |
+| A frame-rate counter | "if possible can you make permeant option for players to turn on fps count so i can see as i gameplay? (keep on by default)" | `/design` (idea, 2026-12-20) |
+
 ## Systems
 
 | System | Status | Rests on | Code | Pinned by | Decided in | Open questions |
