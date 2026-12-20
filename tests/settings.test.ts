@@ -74,3 +74,14 @@ test('the graphics setting (X1a, D50): Automatic by default, saved and loaded, ?
   assert.equal(graphicsBackend('compat', 'nonsense'), 'webgl');
   assert.equal(graphicsBackend('auto', ''), 'auto');
 });
+
+test('Show FPS (task FPS; owner, 2026-12-20: "keep on by default"): On for a new player and for an older save without it; Off is kept', () => {
+  assert.equal(SETTINGS_DEFAULT.showFps, true);
+  for (const saved of [{}, null, undefined, 'garbage', { volume: 0.3, renderScale: 1 }]) assert.equal(loadSettings(saved).showFps, true);
+  assert.equal(loadSettings({ showFps: false }).showFps, false);
+  assert.equal(loadSettings({ showFps: true }).showFps, true);
+  // a value that is not a choice reads as the default
+  assert.equal(loadSettings({ showFps: 'off' }).showFps, true);
+  // the older save keeps its other choices
+  assert.equal(loadSettings({ volume: 0.3 }).volume, 0.3);
+});

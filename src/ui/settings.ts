@@ -20,7 +20,10 @@ export const SETTINGS_DEFAULT = { volume: 0.8, music: 0.55, master: 0.8, cries: 
   /** Settings → Display (task TW2; owner, 2026-12-17, D54 item 3: "Use full-resolution rendering by default, but make
    *  rendering quality configurable"): the render scale (1 is the display's own resolution, high-DPI included), the
    *  anti-aliasing, and dynamic resolution's target frame rate (0 off). Applied live (rules/picture.ts) */
-  renderScale: DISPLAY_DEFAULT.scale as number, aa: DISPLAY_DEFAULT.aa as AaChoice, dynRes: DISPLAY_DEFAULT.dyn as number };
+  renderScale: DISPLAY_DEFAULT.scale as number, aa: DISPLAY_DEFAULT.aa as AaChoice, dynRes: DISPLAY_DEFAULT.dyn as number,
+  /** Settings → Display → Show FPS (task FPS; owner, 2026-12-20: "make permeant option for players to turn on fps count
+   *  so i can see as i gameplay? (keep on by default)"): the frame-rate counter in the top-right corner (ui/fpscounter.ts) */
+  showFps: true };
 type Settings = typeof SETTINGS_DEFAULT;
 /** fields of a saved copy that went with the tile game (Settings → World: the regions, the map and its seed; X1b-2) */
 const RETIRED = ['world', 'worldV', 'map', 'mapSeed'];
@@ -48,6 +51,8 @@ export function loadSettings(saved: unknown): Settings {
   // the display choices (TW2): a value that is not one of the steps falls back to the default
   const d = displayChoice({ scale: o.renderScale, aa: o.aa, dyn: o.dynRes });
   s.renderScale = d.scale; s.aa = d.aa; s.dynRes = d.dyn;
+  // the frame-rate counter (task FPS): On unless the save turned it off (an older save has no field, so it gets On)
+  s.showFps = o.showFps !== false;
   return s;
 }
 
