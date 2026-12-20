@@ -211,7 +211,8 @@ grading and the lamp channel's strength — is read from one time-of-day value t
 One `RenderPipeline` (S2 decision 2; `passes.ts`):
 
 1. the scene pass (world, actors, sky); an MRT normal target only when a built pass needs it (its alpha is the
-   material's ink share, written by world materials through their own `mrtNode`);
+   material's ink share, written by world materials through their own `mrtNode`); with MSAA (TW2) it is drawn with 4
+   samples a pixel, the normal target and depth included;
 2. the profile's registry passes in its order: `ink` (S2's edge pass: depth and normal edges darkened by weight ×
    role share, normal creases lightened by the paint block's edge light; its weight is the larger of the ink weight
    and the edge light, so edge light alone builds it; both take the fog of the surface they outline, since the
@@ -219,8 +220,10 @@ One `RenderPipeline` (S2 decision 2; `passes.ts`):
    distance, and edge light fades by the same amount), `bloom` (three's BloomNode, added over the scene). A pass at
    weight 0 is not built;
 3. `renderOutput` (no tone mapping; the sRGB transform);
-4. grading (lift, gain, gamma per channel, saturation) and the vignette, in display space;
-5. **the signal composite:** the signal scene's own pass, sRGB-encoded, over the graded frame.
+4. grading (lift, gain, gamma per channel, saturation) and the vignette (smooth since TW2), in display space;
+5. the own silhouette's composite (I2c; a smooth fill since TW2: "Signals (I2c)");
+6. FXAA or SMAA when the display choice asks (TW2: "The clean picture (TW2)");
+7. **the signal composite:** the signal scene's own pass, sRGB-encoded, over the graded frame.
 
 Signals never see the map's fog (their scene has none), bloom (scene pass only) or grading (after it), so a signal's
 colour and luminance on screen are the map's grade-, fog- and bloom-free value (Q23 confirmed point 6). The signal pass
@@ -600,8 +603,10 @@ So every effect keeps today's look and timing (ROADMAP F106, closed):
 - **Ground decals** (blob shadows, rings, zones, surface states, the own-Pokémon ring and pip; S2 decision 4's blob
   decals, F44 closed) in the world scene; **the decals the page draws over everything** (telegraphs, the aim marker until AR
   removed it, the guard ring) in the signal scene, composited after grading (today's rule until I2c gives each signal kind its own).
-- **Pixel effects** (projectiles, bodies, particles, from the page's code-painted atlas), **halos** and **ribbons**
-  (beams, chains): TSL transcriptions of the page shaders (`render/three/effects.ts`).
+- **Effect sprites** (projectiles, bodies, particles), **halos** and **ribbons** (beams, chains): TSL transcriptions of
+  the page shaders (`render/three/effects.ts`). Since TW2 the projectiles and particles come from the smooth atlas
+  (`render/fxsmooth.ts`), and the bodies and the hit impacts stay on the page's code-painted pixel atlas ("The clean
+  picture (TW2)").
 - **The x-ray** (the player's pixels hidden behind the world, today's colours) leaves out the rows under its feet: the
   ground it stands on never draws them through (F41, closed).
 

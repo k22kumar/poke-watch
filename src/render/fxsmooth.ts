@@ -1,5 +1,5 @@
 // The smooth effect sprites (task TW2; owner, 2026-12-17, D54 item 5: "I want projectile visuals to look clean and smooth
-// rather than like enlarged, low-resolution pixel art"; docs/RENDER3D.md "Actors and effects", "Projectiles (TW2)").
+// rather than like enlarged, low-resolution pixel art"; docs/RENDER3D.md "The clean picture (TW2)", "Actors and effects").
 // Each projectile and particle kind of render/pixelart.ts fxSprite, redrawn with Canvas 2D paths at 64 × 64 (four times the
 // pixel design, the same 1 m quad on screen): the same shapes, positions and colour ramps, shaded by smooth gradients from
 // the same top-left light, with no dark outline and no pixels. Energy kinds (fire, lightning, psychic, ghost) add a soft

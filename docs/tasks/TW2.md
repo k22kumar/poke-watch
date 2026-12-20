@@ -274,8 +274,21 @@ WebGPU. Looked at: every frame. What they show:
 - **fx-ember:** the own card fading at the lens's keep-out, a smooth alpha (F310's dither gone).
 - **aa-off, aa-fxaa, aa-smaa, aa-msaa:** at pixel ratio 2 the pixel Pokémon stay crisp under all four; FXAA and SMAA
   soften a card's texel edges by about one device pixel (visible only zoomed in); MSAA leaves them alone.
+- **MSAA with the ink pass's normal target and the silhouette's depth reads** (brief item 2): the `aa-msaa` frames on
+  both backends (`--backend webgl` and the default WebGPU) draw the ink lines and the crease light on the terraces and
+  walls as `aa-off` does, with no missing or doubled line; `tools/three-signal.mjs --query aa=msaa` passes 32 of 32 on
+  both backends (the silhouette behind a wall 3600 pixels, behind a fading prop 0), as Automatic does on WebGPU.
 - The sprite atlas, the frames before and after, and the measurement scripts are local (scratchpad); the frames are
   not committed (the sprite licence, as the HUD mock-ups).
+
+### Found by the review, fixed (round 1)
+
+- Tests for the D10 choices that had none: `tests/cleanpicture.test.ts` pins the see-through's easing (one frame moves
+  `1 − exp(−dt·fadeSpeed)` of the way; the first frame, a jump over 4 m and fade speed 0 land at once; the testing
+  values reach the uniforms), which atlas each effect draws from (every `ELEMENT_FX` kind smooth, the hit impacts and
+  the bodies pixel art), no screen-space dither, stipple or checker in `src/render/` but the shadow mask's, and the scene
+  canvas's `image-rendering: auto`.
+- RENDER3D "Pass order" and "Actors and effects" updated; the MSAA evidence above; a comment's heading reference.
 
 ### Found by the gates, fixed
 
