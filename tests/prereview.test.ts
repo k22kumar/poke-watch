@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { GATES, PROFILES, PROFILE_NAMES } from '../scripts/lib/gateprofiles';
 import { summarize, type GateResult } from '../scripts/lib/gaterun';
 import {
-  allowedNotBuilt, briefParts, changedPatches, claimedPaths, coveredBy, definedFNumbers, deletedFindings, deletedNotNamed, failed, gateFacts,
+  addedFNumbers, allowedNotBuilt, briefParts, changedPatches, claimedPaths, coveredBy, definedFNumbers, deletedFindings, deletedNotNamed, failed, gateFacts,
   namingText, newFNumbers, nonRecordPaths, ownerFindings, parseArgs, parseNameStatus, profileOf, profilesNamed, reuseOf,
   rowState, testsWithRemovals, type GuardLib,
 } from '../scripts/lib/prereview';
@@ -262,4 +262,11 @@ test('prereview: --reviewed compares the branch\'s own patches, so a clean rebas
     write('src/a.ts', 'export const a = 3;\n'); commit('a code change after the review');
     assert.match(line(run()), /^FAIL\b.*src\/a\.ts/, 'a changed code patch fails');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('prereview: an F-row the task closes is not a new F-number; a row the base lacks is (CX)', () => {
+  const base = ['- **F315. The check fails** [open, tools; CX]: text', '- **F319. Other** [open]'].join('\n');
+  const added = ['- **F315. The check fails** [done: CX]: text', '- **F320. A new row** [open, owner; CX]: text'];
+  assert.deepEqual(addedFNumbers(added, base), [320]);
+  assert.deepEqual(addedFNumbers([added[0]], base), [], 'closing F315 adds no number');
 });

@@ -24,7 +24,7 @@ import { pathToFileURL } from 'node:url';
 import { GATES, PROFILE_NAMES } from './lib/gateprofiles';
 import { checkSummary, type Summary } from './lib/gaterun';
 import {
-  allowedNotBuilt, changedPatches, claimedPaths, definedFNumbers, deletedFindings, failed, gateFacts, newFNumbers, nonRecordPaths,
+  addedFNumbers, allowedNotBuilt, changedPatches, claimedPaths, definedFNumbers, deletedFindings, failed, gateFacts, nonRecordPaths,
   ownerFindings, parseArgs, parseNameStatus, profilesNamed, reuseOf, rowState, testsWithRemovals, type Finding, type GuardLib,
 } from './lib/prereview';
 
@@ -143,7 +143,7 @@ else say(row.end ? 'ok' : 'fail', 'row', `the ${id} row says "${row.status.slice
 
 // ---- new F-numbers are free on main and in the other worktrees (their files, so uncommitted rows count too)
 const added = lines(g('diff', '-U0', `${base}..HEAD`, '--', 'docs/ROADMAP.md').out).filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1));
-const mine = newFNumbers(added);
+const mine = addedFNumbers(added, g('show', `${base}:docs/ROADMAP.md`).out);
 if (mine.length) {
   const onMain = definedFNumbers(g('show', 'main:docs/ROADMAP.md').out);
   const clash: string[] = mine.filter((n) => onMain.has(n)).map((n) => `F${n} is on main`);

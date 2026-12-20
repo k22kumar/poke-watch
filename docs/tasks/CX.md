@@ -195,6 +195,9 @@ The owner kept the Blender skills (the answer above). What Claude Code allows, m
   its merge base with `main`). A clean rebase passes; a changed code patch fails. `/next-task` step 5.2 says to run it
   again after the rebase. Test: a small repository with a review, a moved `main`, a clean rebase and a record fix, then
   a code change (`tests/prereview.test.ts`).
+- Found and fixed on the way: the pre-review check counted an F-row that a task closes (its opening line changes) as
+  a new F-number, and failed on it ("F315 is on main"). A number is new now only when the base's ROADMAP does not
+  define it (`addedFNumbers`; test in `tests/prereview.test.ts`).
 - Gate results keyed by content: measured, not built. Of the 48 clean gate summaries in the main checkout and the
   worktrees (2026-11-29 to 2026-12-18), 7 ran on a commit that differs from an earlier summary's commit of the same
   profile only in records; together 455 s of wall time in 20 days, almost all `base` runs on `main`. LE already moved
@@ -218,3 +221,5 @@ The owner kept the Blender skills (the answer above). What Claude Code allows, m
 6. The 15 document skills set to `user-invocable-only`, not `off`, so the owner's typed commands still work (the
    owner's answer: hidden from Claude, usable when typed).
 7. Content-keyed gate results not built (measured above).
+8. The pre-review check's F-number fix (above). Undo: one line. Test: `tests/prereview.test.ts`. Criterion: a closed
+   F-row passes, a new number taken on `main` still fails.
