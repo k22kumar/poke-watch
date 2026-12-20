@@ -312,7 +312,8 @@ MSAA 6.1 / 10.7, about 2.7 times the pixel-ratio-1 frame the scene drew before T
 
 **The picture rule's rows (TW2-P, 2026-12-20; docs/tasks/TW2-P.md "Record").** The release gate's scene, p95 against
 `main` (Automatic anti-aliasing): WebGL 2 2.20 → 2.38 ms, WebGPU 2.31 → 2.60. At the owner's display (3456 × 2234):
-WebGL 2 5.03 → 5.74, WebGPU 6.90 → 7.19. The page's CPU render time p95 +0.2 ms (the pre-pass's draw calls).
+WebGL 2 5.03 → 5.74, WebGPU 6.90 → 7.19. The page's CPU render time p95 at 1080p: WebGL 2 +0.2 ms, WebGPU +1.0 ms
+(the pre-pass's draw calls).
 
 ## The 3D rig (I2b)
 

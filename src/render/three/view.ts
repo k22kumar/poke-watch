@@ -28,7 +28,7 @@ import { presentationParts, skinParts } from '../world3d/present3d';
 import type { TopField } from '../world3d/topfield';
 import { ActorLamps } from '../world3d/bake';
 import { createBackend, backendPick } from './backend';
-import { CardBatch, CardLightUniforms, CardRuleUniforms, CreatureUniforms, creatureMaterial, litCreatureMaterial } from './billboard';
+import { CardBatch, CardLightUniforms, CardRuleUniforms, CreatureUniforms, creatureMaterial, litCreatureMaterial, outOfWorldDepth } from './billboard';
 import { ACTOR_LIGHT, actorLightOf, cardSunTint, shadeTint, sunRight } from '../../rules/actorlight';
 import { contactMaterial, contactQuads } from './actorlight';
 import { blobsFiltered, contactList } from '../world3d/actorlists';
@@ -262,8 +262,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     scene.traverseVisible((o) => {
       const m = o as Mesh;
       if (!m.isMesh) return;
-      const mat = m.material as NodeMaterial;
-      if (notWorld.has(m) || fading.has(m) || mat.transparent || mat.depthWrite === false) hidden.push(m);
+      if (outOfWorldDepth(m, notWorld, fading)) hidden.push(m);
     });
     for (const m of hidden) m.visible = false;
     const was = scene.overrideMaterial, bg = scene.background;

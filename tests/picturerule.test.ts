@@ -8,9 +8,9 @@ import './setup/physics';
 import './setup/nav';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DepthTexture, MeshBasicNodeMaterial } from 'three/webgpu';
+import { BoxGeometry, DepthTexture, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
 import { measureCards, quantile, type Tally } from '../scripts/lib/cardclip';
-import { CardBatch, CardRuleUniforms } from '../src/render/three/billboard';
+import { CardBatch, CardRuleUniforms, outOfWorldDepth } from '../src/render/three/billboard';
 import { PICTURE } from '../src/rules/picture';
 import { FRAMING } from '../src/rules/framing';
 
@@ -53,4 +53,18 @@ test('the card batch: each card\'s body (radius, height) reaches its instance\'s
   assert.deepEqual([B[0], B[1], B[4], B[5]], [0, 0, 0, 0], 'no bodies: every card keeps TW1\'s depth');
   b.n = 0; b.push(new Float32Array(20), 0.45, 0.46, 1.2);
   assert.deepEqual([B[0], B[1]].map((v) => +v.toFixed(3)), [0.46, 1.2], 'push carries the own silhouette card\'s body');
+});
+
+test('the world\'s depth pre-pass leaves out the cards, a prop fading near the lens, and what is transparent or writes no depth', () => {
+  const g = new BoxGeometry(1, 1, 1), solid = () => new Mesh(g, new MeshBasicNodeMaterial());
+  const card = new CardBatch(1, new MeshBasicNodeMaterial()).mesh, prop = solid(), wall = solid();
+  const glass = solid(); (glass.material as MeshBasicNodeMaterial).transparent = true;
+  const twin = solid(); (twin.material as MeshBasicNodeMaterial).depthWrite = false;
+  const cards = new Set([card]), fading = new Set([prop]);
+  assert.equal(outOfWorldDepth(card, cards, fading), true, 'a card: the rule draws it');
+  assert.equal(outOfWorldDepth(prop, cards, fading), true, 'a prop whose fading twin shows: it never hides a picture by the rule (the see-through, TW2)');
+  assert.equal(outOfWorldDepth(glass, cards, fading), true, 'a transparent material');
+  assert.equal(outOfWorldDepth(twin, cards, fading), true, 'a material that writes no depth (a fading twin, water, effects)');
+  assert.equal(outOfWorldDepth(prop, cards, new Set()), false, 'the same prop with its twin hidden hides by the rule');
+  assert.equal(outOfWorldDepth(wall, cards, fading), false, 'a solid wall hides by the rule');
 });

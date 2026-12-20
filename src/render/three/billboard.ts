@@ -154,6 +154,15 @@ export class CardRuleUniforms {
   constructor(readonly worldDepth: DepthTexture) { this.uWorld = texture(worldDepth); }
 }
 
+/** Task TW2-P: whether the world's depth pre-pass (render/three/view.ts `worldDepth`) leaves a mesh out: a card (`cards`:
+ *  the rule draws them), a mesh whose fading twin shows (`fading`: a prop fading near the lens never hides a picture by
+ *  the rule; its solid part still hides it by depth in the scene pass), and anything transparent or writing no depth
+ *  (water, effects, the fading twins themselves) */
+export function outOfWorldDepth(m: Mesh, cards: ReadonlySet<Mesh>, fading: ReadonlySet<Mesh>): boolean {
+  const mat = m.material as { transparent?: boolean; depthWrite?: boolean };
+  return cards.has(m) || fading.has(m) || !!mat.transparent || mat.depthWrite === false;
+}
+
 /** The picture rule (task TW2-P; docs/RENDER3D.md "The picture rule (task TW2-P)"; the research's W1,
  *  docs/research/sprite-body-mismatch.md): a card texel is hidden by the world exactly when the line from the lens to
  *  the body point at the texel's height (clamped to the body's), at its sideways offset clamped to the body's width, is
