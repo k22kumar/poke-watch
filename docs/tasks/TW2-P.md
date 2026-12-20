@@ -172,7 +172,7 @@ WebGPU allows eight vertex buffers; the body attribute made nine, so the quad's 
 | Leak = 0 behind cover ≥ 0.15 m | 0 at 0.15, 0.3 and 0.6 m, every distance (TW1: p99 up to 24.9 %, max 38.8 %) |
 | TW1-R's four feet marks unchanged | `tests/feetsurface.test.ts` passes, unchanged |
 | Open-ground frames pixel-identical to `main` | The rule on against the rule off in one build: 10 of 10 `framecheck` frames identical on both backends. Against a `main` build every frame differs in its effect particles only (F324) |
-| `gpu-release` held | WebGL 2 p95 2.38 ms ≤ 4.0 (table above); WebGPU reported |
+| `gpu-release` held | WebGL 2 p95 2.38 ms ≤ 4.0 against `main`'s 2.20 (table above); the gate's own run at the head: 2.63 ms (WebGPU 2.72, reported) |
 | `checksum.ts all` as recorded | the gate run (render-only) |
 
 `tests/picturerule.test.ts` pins the marks on five Pokémon (Pichu, Tauros, Feraligatr, Avalugg, Quilava) at the wall,
@@ -215,7 +215,10 @@ camera 4 and 10 m away.
    feet (behind cover: without it they leaked, max 3.8 %). Alternative: the feet on (it changes every far Pokémon on open
    ground, which the agreed mark "open-ground frames identical" forbids without the owner's word). Undo: the switch.
 5. **A prop fading near the lens is left out of the world's depth**, so it never hides a picture by the rule. Criterion:
-   the see-through (TW2) keeps showing the own Pokémon through a fading prop.
+   the see-through (TW2) keeps showing the own Pokémon through a fading prop; `tests/picturerule.test.ts` pins the
+   pre-pass's choice of meshes (`outOfWorldDepth`: the cards, a prop whose fading twin shows, transparent or depth-less
+   materials left out; a solid wall and a prop with its twin hidden kept). Alternative: draw the props' solid part in
+   the pre-pass with its lens discard.
 6. **The frame tool holds Pokémon as training targets** (pinned) and sets their facing after the last step (an enemy
    within 20 m turns to the player each step); under the tunnel's roof an ordinary enemy (a target stands on the top
    surface).
