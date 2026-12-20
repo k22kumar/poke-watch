@@ -78,6 +78,9 @@ export const PICTURE = {
   },
 };
 
+/** the testing values' shape (the three.js side file reads the page's object through its host: render/threehost.ts) */
+export type Picture = typeof PICTURE;
+
 /** one row of the testing panel: a number on a slider, or a colour ('' = the default) */
 export type TestingRow = {
   group: string; label: string; help: string;

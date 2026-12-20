@@ -99,6 +99,8 @@ export const createThreeView: CreateThreeView = async (host) => {
     ...(P0.has('rscale') ? { scale: Number(P0.get('rscale')) } : {}),
   };
   let disp: DisplayChoice = displayChoice({ ...DISPLAY_DEFAULT, ...devDisplay }), pr = 1, drawScale = disp.scale;
+  // the testing values: the page's object (the testing panel edits it live); this bundle's own copy only without a host's
+  const PIC = host.picture ?? PICTURE;
   const PS = new PixelScale(), DR = new DynamicResolution();
   const camera = new PerspectiveCamera(64, 1, 0.3, 240);
   camera.rotation.order = 'YXZ';
@@ -308,7 +310,9 @@ export const createThreeView: CreateThreeView = async (host) => {
     const next = pixelRatioOf(window.devicePixelRatio || 1, scale);
     if (Math.abs(next - pr) < 1e-4 && R.getPixelRatio() === next) return;
     pr = next; PS.uPx.value = pr;
-    R.setPixelRatio(pr); R.setSize(w0, h0, true);
+    R.setPixelRatio(pr);
+    // (before the page's first resize the size is not known yet: `resize` sizes the canvas at this ratio)
+    if (sized) R.setSize(w0, h0, true);
   };
   const setWorld = (ctx: SimContext) => {
     const t0 = performance.now();
@@ -594,9 +598,9 @@ export const createThreeView: CreateThreeView = async (host) => {
     // task TW2: the signals' pixel minimums are CSS pixels (scaled by the pixel ratio, so a keyline keeps its width on
     // screen); the silhouette's fill colour and opacity are testing values (rules/picture.ts; '' = the own team colour)
     SU.uKeyPx.value = st.look.keyPx * pr; SU.uStrokePx.value = st.look.strokePx * pr;
-    const sc = PICTURE.silhouette.colour, hex = /^#[0-9a-f]{6}$/i.test(sc) ? hexToRgb(sc) : null;
+    const sc = PIC.silhouette.colour, hex = /^#[0-9a-f]{6}$/i.test(sc) ? hexToRgb(sc) : null;
     SIL.own.set(...(hex ?? st.palettes.own.main)); SIL.light.set(...st.look.keyLight); SIL.dark.set(...st.look.keyDark);
-    SIL.uOpacity.value = Math.min(1, Math.max(0, PICTURE.silhouette.opacity));
+    SIL.uOpacity.value = Math.min(1, Math.max(0, PIC.silhouette.opacity));
   };
   const lampAt = (x: number, z: number, out: Float32Array, o: number) => actorLamps?.at(x, z, out, o);
   /** the creature cards from the page's lists: enemies, the fainting, the player (its fades and stair offset in) */
@@ -740,7 +744,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       return r;
     };
   }
-  let last = -1, w0 = 1, h0 = 1, benched = false;
+  let last = -1, w0 = 1, h0 = 1, benched = false, sized = false;
   const overlay = P0.has('perf') ? document.createElement('pre') : null;
   if (overlay) { overlay.style.cssText = 'position:fixed;right:8px;top:8px;margin:0;z-index:9;background:rgba(10,14,24,.84);color:#e8eefc;font:12px/1.4 ui-monospace,Menlo,monospace;padding:8px 10px;border-radius:6px;pointer-events:none'; document.body.appendChild(overlay); }
   let textT = 0;
@@ -840,7 +844,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       return preparing;
     },
     resize(w, h) {
-      w0 = Math.max(1, Math.floor(w)); h0 = Math.max(1, Math.floor(h));
+      w0 = Math.max(1, Math.floor(w)); h0 = Math.max(1, Math.floor(h)); sized = true;
       pr = pixelRatioOf(window.devicePixelRatio || 1, drawScale); PS.uPx.value = pr; R.setPixelRatio(pr);
       R.setSize(w0, h0, true); camera.aspect = w0 / h0; camera.updateProjectionMatrix();
     },
@@ -855,7 +859,7 @@ export const createThreeView: CreateThreeView = async (host) => {
         st.iv.push(now - last);
         // task TW2: dynamic resolution follows the frame interval (render/dynres.ts), within the player's render scale
         if (disp.dyn > 0) {
-          const k = DR.frame(now - last, { target: disp.dyn, ceiling: disp.scale, floor: PICTURE.dynamic.floor, hold: PICTURE.dynamic.hold });
+          const k = DR.frame(now - last, { target: disp.dyn, ceiling: disp.scale, floor: PIC.dynamic.floor, hold: PIC.dynamic.hold });
           if (Math.abs(k - drawScale) > 1e-3) drawAt(k);
         } else if (drawScale !== disp.scale) drawAt(disp.scale);
       }
@@ -874,7 +878,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       sun.target.position.set(px, py, pz); sun.position.set(px + sunDir[0] * 60, py + sunDir[1] * 60, pz + sunDir[2] * 60);
       CU.right.set(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)); CU.fwd.set(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
       CU.cam.set(cam.eye[0], cam.eye[1], cam.eye[2]); CU.uLean.value = cam.leanFrom;
-      LD.set(cam.eye, cam.feet, cam.subject, _dt);
+      LD.set(cam.eye, cam.feet, cam.subject, _dt, PIC.seeThrough);
       showTwins();
       WU.time.value = ctx.time;
       placeSlab(cam);

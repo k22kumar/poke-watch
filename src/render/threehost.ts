@@ -11,7 +11,7 @@ import type { Emitter } from '../world/gen/dress';
 import type { CuePlace } from './world3d/present3d';
 import type { Side, SignalLook } from '../rules/signals';
 import type { TeamPalette } from '../rules/teamcolours';
-import type { DisplayChoice } from '../rules/picture';
+import type { DisplayChoice, Picture } from '../rules/picture';
 
 /** the lens the page's camera rig set this frame (render/renderer.ts `cam3`); the scene draws from it */
 export interface ThreeCamera {
@@ -93,6 +93,9 @@ export interface ThreeHost {
   /** the run's map as a ThreeWorld; the page caches it per map */
   world(ctx: SimContext): ThreeWorld;
   sheet(id: string): ThreeSheet | undefined;
+  /** task TW2: the page's testing values (rules/picture.ts PICTURE), by reference: the side file bundles its own copy of
+   *  the module, so it reads the page's object, which the testing panel edits live */
+  picture?: Picture;
 }
 
 export interface ThreeReport { [k: string]: unknown }

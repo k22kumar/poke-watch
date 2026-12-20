@@ -17,6 +17,7 @@ import { isArtKey } from '../rules/styles/bindings';
 import { isProfileId } from '../rules/styles/profiles';
 import { resolve } from '../rules/styles/resolve';
 import { envelope } from '../rules/envelope';
+import { PICTURE } from '../rules/picture';
 
 /** a mesh world's map for the scene (task G1b, ROADMAP F147): the generated model the run plays, its style binding, its
  *  presentation record, its halo emitters as lamps and its other atmosphere emitters */
@@ -64,7 +65,7 @@ export async function bootThree(under: HTMLCanvasElement, params: URLSearchParam
   under.insertAdjacentElement('afterend', canvas);
   const cache = new WeakMap<object, ThreeWorld>();
   const host: ThreeHost = {
-    canvas, params, sheet,
+    canvas, params, sheet, picture: PICTURE,
     world(ctx: SimContext) {
       const m = ctx.world;
       let w = cache.get(m);

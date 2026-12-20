@@ -10,7 +10,7 @@
 // Every value here comes from a ResolvedStyle (rules/styles) or the LightUniforms of the one time-of-day path.
 import { BlendMode, DoubleSide, FrontSide, LightingModel, MaterialBlending, NodeMaterial, Vector3, type Texture } from 'three/webgpu';
 import { Discard, Fn, attribute, clamp, diffuseColor, dot, float, floor, fract, length, max, min, mix, mrt, normalView, normalWorld, packNormalToRGB, positionWorld, select, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
-import { PICTURE } from '../../rules/picture';
+import { PICTURE, type Picture } from '../../rules/picture';
 import type { Ramp } from '../../rules/styles/profiles';
 import type { RoleMaterial } from '../../rules/styles/resolve';
 import type { PaintBlock } from '../../rules/styles/profiles';
@@ -54,10 +54,10 @@ export class LensDissolve {
   /** the testing values (rules/picture.ts PICTURE.seeThrough), written by `set` */
   readonly uMin: N = uniform(PICTURE.seeThrough.minOpacity); readonly uNearMin: N = uniform(PICTURE.seeThrough.nearOpacity); readonly uEdge: N = uniform(PICTURE.seeThrough.edge);
   private primed = false;
-  /** the lens, the Pokémon's feet and its sight point (the 3D rig's origin), and the frame's seconds: the line follows
-   *  them at the fade speed (a jump of more than 4 m, a respawn or a new map, is taken at once) */
-  set(lens: readonly number[], feet: readonly number[], subject: readonly number[], dt = 0) {
-    const T = PICTURE.seeThrough;
+  /** the lens, the Pokémon's feet and its sight point (the 3D rig's origin), the frame's seconds, and the testing values
+   *  (the page's, through the scene's host: render/threehost.ts): the line follows them at the fade speed (a jump of
+   *  more than 4 m, a respawn or a new map, is taken at once) */
+  set(lens: readonly number[], feet: readonly number[], subject: readonly number[], dt = 0, T: Picture['seeThrough'] = PICTURE.seeThrough) {
     const jump = Math.hypot(lens[0] - this.lens.x, lens[1] - this.lens.y, lens[2] - this.lens.z) > 4 || Math.hypot(feet[0] - this.feet.x, feet[1] - this.feet.y, feet[2] - this.feet.z) > 4;
     const k = !this.primed || jump || !(T.fadeSpeed > 0) ? 1 : 1 - Math.exp(-Math.max(0, dt) * T.fadeSpeed);
     const ease = (v: Vector3, to: readonly number[]) => v.set(v.x + (to[0] - v.x) * k, v.y + (to[1] - v.y) * k, v.z + (to[2] - v.z) * k);

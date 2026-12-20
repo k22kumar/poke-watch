@@ -1554,6 +1554,9 @@ Task TW2 (docs/tasks/TW2.md; D53 item 2 as corrected by D54; the owner's answers
 visible dot pattern." The data: `src/rules/picture.ts`. Drawing only: nothing here reaches the sim, collision, the aim or
 attack obstruction (`tests/picture.test.ts` checks that no sim, world, physics or navigation file reads it).
 
+**The testing values reach the scene through its host** (`ThreeHost.picture`): the side file bundles its own copy of
+`src/rules/picture.ts`, so it reads the page's object, the one the testing panel edits.
+
 **Full resolution.** The scene draws at the device's pixel ratio times the render scale (`pixelRatioOf`; it drew at 1
 before, half resolution on a Retina display). The page UI, the HUD and the reticle are page elements, apart from the
 scene's canvas, so they stay sharp at every scale. A scale under 100 % is filtered up to the screen (`canvas#scene3d`:
@@ -1564,8 +1567,9 @@ and the signals' keyline and stroke minimums (`keyPx`, `strokePx`). The ink line
 
 **Settings → Display** (saved with the settings, applied live: `ThreeView.display`):
 - **Render scale:** 50 %, 67 %, 75 %, 85 %, 100 % (`RENDER_SCALES`; 100 % is native).
-- **Anti-aliasing:** Automatic (the default), Off, FXAA, SMAA (three's `FXAANode`, `SMAANode`, over the finished
-  frame, signals included), MSAA (the scene pass with 4 samples). Automatic draws MSAA on WebGPU and FXAA on WebGL 2:
+- **Anti-aliasing:** Automatic (the default), Off, FXAA, SMAA (three's `FXAANode`, `SMAANode`, over the graded frame
+  and the own silhouette, before the signals are laid over it: a signal smooths its own edges and keeps its colours
+  exactly, Q23 point 6), MSAA (the scene pass with 4 samples). Automatic draws MSAA on WebGPU and FXAA on WebGL 2:
   the best smoothing that holds the budget on each ("Budgets", the TW2 rows). Changing it builds the pipeline again (a
   short stall in the menu).
 - **Dynamic resolution:** Off (the default), or hold 60 or 120 frames a second (`render/dynres.ts`). The signal is the

@@ -130,7 +130,7 @@ export class PixelScale {
  *  1080p, measured 2026-12-02) */
 /** `ground` (the signal sheet, ?sigbg=rrggbb): a flat display colour in place of the graded scene, so the signals are
  *  seen against exactly the ground the lint names. `aa` (task TW2; Settings → Display): MSAA draws the scene pass with
- *  MSAA_SAMPLES samples a pixel; FXAA and SMAA run over the finished frame, signals included */
+ *  MSAA_SAMPLES samples a pixel; FXAA and SMAA run over the graded frame and the silhouette, before the signals */
 export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: Scene | null, camera: Camera, S: ResolvedStyle, G: Grade, fog: FogCurve, silhouette = false, sil: SilhouetteTones = new SilhouetteTones(), ground: [number, number, number] | null = null, aa: AaMode = 'off', PS: PixelScale = new PixelScale()): Pipeline {
   const built = S.passes;
   const normals = built.some((id) => PASS_NEEDS[id].normals);
@@ -194,6 +194,10 @@ export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: S
     })();
     disp = disp.mul(float(1).sub(sil0.a)).add(sil0.rgb);
   }
+  // task TW2: FXAA and SMAA smooth the graded frame (in display space, as both expect), before the signals are laid over
+  // it: a signal smooths its own edges (signals.ts) and keeps its colours exactly (Q23 point 6; `three-signal`)
+  if (aa === 'fxaa') disp = (fxaa as N)(v4(disp, 1)).rgb;
+  else if (aa === 'smaa') disp = (smaa as N)(v4(disp, 1)).rgb;
   let final: N = v4(disp, 1);
   if (signals) {
     // the signal pass is drawn over a clear target, so its colour is premultiplied by its alpha: unpremultiply before the
@@ -203,9 +207,6 @@ export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: S
     const enc: N = (renderOutput as N)(v4(s.rgb.div(a.max(1e-4)), 1), NoToneMapping, SRGBColorSpace);
     final = v4(mix(disp, enc.rgb, a), 1);
   }
-  // task TW2: FXAA and SMAA smooth the finished frame (in display space, as both expect)
-  if (aa === 'fxaa') final = (fxaa as N)(final);
-  else if (aa === 'smaa') final = (smaa as N)(final);
   const pipe = new RenderPipeline(renderer, final);
   pipe.outputColorTransform = false;
   return { pipe, built, normals, signals: !!signals, aa, scenePasses: sg ? [sp, sg] : [sp] };
