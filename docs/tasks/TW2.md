@@ -225,8 +225,8 @@ turning 20°/s), WebGL 2 p95, three runs each (WebGPU p95 beside it, never judge
 | SMAA | 2.70, 2.69, 2.71 | 6.38, 6.33, 6.46 |
 | MSAA 4× | 3.57, 3.48, 3.55 (and 3.73, 4.21 in two earlier runs) | 2.28, 2.33, 2.35 |
 
-The default, Automatic, draws MSAA on WebGPU and FXAA on WebGL 2 ("Decided without asking" 1). The gate run on the
-branch's head is in the report.
+The default, Automatic, draws MSAA on WebGPU and FXAA on WebGL 2 ("Decided without asking" 1). The `render` profile on
+`0644e69`: `gpu-release` WebGL 2 p95 2.27 ms (FXAA), WebGPU 2.33 ms (MSAA).
 
 **The owner's display** (3456 × 2234 at pixel ratio 2: a 1728 × 1117 page at device scale 2; the same crowd and turn,
 the player standing in the range's tall grass at (−12, 19.2) so the grass fades in front of the lens; never judged), GPU
@@ -277,6 +277,15 @@ WebGPU. Looked at: every frame. What they show:
 - The sprite atlas, the frames before and after, and the measurement scripts are local (scratchpad); the frames are
   not committed (the sprite licence, as the HUD mock-ups).
 
+### Found by the gates, fixed
+
+- The three.js side file bundles its own copy of `src/rules/picture.ts`, so the testing panel's edits never reached the
+  scene (`three-signal` set the silhouette's opacity on the page and found no change). The host now hands the page's
+  object to the scene (`ThreeHost.picture`).
+- FXAA and SMAA ran over the finished frame and moved two signals' stroke colours (`three-signal`, WebGL 2: the
+  objective and hazard marks). They now run over the graded frame and the silhouette, before the signal composite; a
+  signal smooths its own edges (Q23 point 6).
+
 ### Decided without asking (D10)
 
 1. **The anti-aliasing default is Automatic: MSAA on WebGPU, FXAA on WebGL 2.** Alternatives: one method for both
@@ -317,6 +326,8 @@ WebGPU. Looked at: every frame. What they show:
     `TESTING_ROWS` (a number on a slider or a colour), not saved; TW3 adds its dials there.
 11. **The scene's canvas is filtered up, not in pixel steps**, at a render scale under 100 % (`canvas#scene3d`
     `image-rendering: auto`; the page's rule for every other canvas stays `pixelated`).
+12. **FXAA and SMAA run before the signals**, not over the finished frame: the signals keep their exact colours (the
+    signal check) and smooth their own edges; the brief's "the UI and reticle sharp" holds the same way.
 
 ### Not changed, and why
 
