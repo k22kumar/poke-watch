@@ -526,3 +526,12 @@ rule (option B: a part of the picture is hidden only where the body itself would
 option b". Bodies, movement, the passages a Pokémon fits, navigation, the maps and the replays stay as they are; only
 how the picture is drawn changes. "Make bodies as wide as art" (2026-12-19) is replaced and was never built. Shots
 still hit today's body unless the owner later chooses the research's hit-shape step (ROADMAP D57 item 4).
+
+Asked next in game terms, the recommended option first; each answer the recommended one:
+
+1. When to build it: "After clean picture (Recommended)": its own task, TW2-P, between TW2 and TW3.
+2. Whether shots hit the picture's width too: "Decide at aiming task (Recommended)": hits stay on the body until TW4.
+3. The research report: "Yes, add to records (Recommended)": docs/research/sprite-body-mismatch.md.
+4. How to start: "Measure first, then fix (Recommended)": stop after the cheap part if walls cut under 5 in 100
+   picture dots at fighting range; pass marks of at most 2 in 100 dots wrongly cut and nothing through cover 15 cm or
+   thicker.
