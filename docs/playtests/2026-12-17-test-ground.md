@@ -509,3 +509,12 @@ Bodies as wide as their pictures changes what plays, so it is listed before any 
   everything (TW7).
 - **Size.** Several tasks (sizing, navigation, the maps and their checks, the baselines), with the maps rebuilt to the
   new widths; G2a's River Gorge would be designed for them.
+
+### The owner's confirmation of answer 2 (2026-12-19)
+
+Asked against the impact list (offered: try it first on the test ground, recommended; go ahead fully; switch to
+"hide only where the body is hidden"; decide later): "Go ahead fully". `/design` then found the owner's research of the
+same day on the same question (branch `research/sprite-body-mismatch`, docs/research/sprite-body-mismatch.md, not yet
+on `main`), which recommends the picture rule and finds a Large body about 2.8 m wide against 3.0–3.7 m doors. Asked
+whether to read it first: "Read the research first (Recommended)". The decision is open until the owner has read it
+(ROADMAP D57 item 4).

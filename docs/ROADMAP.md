@@ -922,7 +922,13 @@ docs/reference/range-concept).
      "make bodies as wide as their pictures", "draw the art smaller" and "leave it"; the answer: "Make bodies as wide
      as art". **Not yet a task**: it changes what plays (movement, the passages a Pokémon fits, hit areas, pushing,
      navigation, the maps' clearances, every replay), so `/design` gave the impact list first (the playtest record) and
-     asks the owner to confirm it before a brief is written. Until then nothing changes.
+     asks the owner to confirm it before a brief is written. Until then nothing changes. Asked to confirm against the
+     impact list (offered "try it first", recommended; "go ahead fully"; "switch to 'hide where body is'"; "decide
+     later"): "Go ahead fully". Then `/design` found the owner's research of the same day, on branch
+     `research/sprite-body-mismatch` (docs/research/sprite-body-mismatch.md, not yet on `main`), which recommends the
+     picture rule over wider bodies (a Large body about 2.8 m wide against 3.0–3.7 m doors; the picture rule removed
+     every slice and leak in its model). Asked again: "Read the research first". **Open: the owner decides after
+     reading the research;** nothing is superseded, no row is held and no brief is written until then.
   - Found: the own Pokémon's sideways shift near a wall is the camera's, not the body's (F316); a solid between the
     lens and the body hides it correctly by depth (F318); the own ring, drawn over everything, makes a Pokémon behind
     an object look as if it stands on it (F319, TW7's ring review).
