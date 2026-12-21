@@ -147,8 +147,8 @@ The Blind look round must settle two points:
 
 ## 3. The display (direction)
 
-The design of the review's §7. The look is the owner's to pick through mockups: icon art, colours, frames, the shield
-shape and sizes. Every size below is a starting value for the playtests.
+The design of the review's §7. *The look was picked on 2026-12-21: R44b.* The look is the owner's to pick through
+mockups: icon art, colours, frames, the shield shape and sizes. Every size below is a starting value for the playtests.
 
 ### 3.1 The control gauge under the crosshair (yourself)
 
@@ -522,6 +522,24 @@ places. Reason: protection can continue after a Major has left its place.
   number in both layouts; the crosshair gauge stays; the badges are round and labelled; empty places show subtly; label
   text is at least 18 px at 1080p.
 
+**R44b. The look** (owner, 2026-12-21, on [docs/tasks/status-display/look.html](tasks/status-display/look.html)):
+"Icon art: I2 Solid", "Colours: K4 Status colour on the icon only", "Frames: F1 One frame", "Protected axis: S1
+Shield", "Size: Z2 34 px". The analysis and the evidence: [docs/research/status-look.md](research/status-look.md).
+- **Icons.** Solid icons: heavy strokes, closed shapes filled, a dark keyline round each icon. The page's drawings are
+  placeholders. The build draws original icons in this style (docs/ICONS.md "Rules for adding icons").
+- **Colour.** Each status has its own colour, on its icon only. The rings, the cells, the lock chip and the marks stay
+  neutral: white, grey and the amber of "one away" and "next out". A state never rests on colour alone.
+- **Frames.** One round frame for every rank. A badge does not mark its rank. The order of the places (R39) and the
+  crosshair gauge (R41, Majors only) tell the rank.
+- **The protected axis.** The shield indicator of R42: a shield with the axis's icon and a draining bar under it.
+- **Size.** The badge is 34 px across at 1080p, on your plate and on teammates' plates; the page draws the focused
+  target's badge at 30 px and a reduced plate's at 20 px. Labels stay at least 18 px (R44a).
+- Every colour and size is data on the testing panel (D58 item 18).
+- **Differences from the recommendation.** The recommendation was F3 (ring style by rank) and S3 (an open lock). The
+  owner picked F1 and S1. The first playtest checks the two risks the recommendation named (section 7.11): players
+  tell a building Major from a Damage or Minor status without a rank mark, and players do not read the shield as
+  extra health or as the Reflex guard (the `guard` signal also shows a shield, docs/RENDER3D.md "Signals (I2c)").
+
 **R45. The first playtest build.** Build L2 and L1 as switches. Judge them on real game states, especially overlapping
 locks, protected axes and shadowed atoms. The moments to judge are the proposal's R45 (14 moments) and the layouts
 page.
@@ -571,6 +589,8 @@ These replace §6's "Fairness of the race" and "Reading the race" (there is no r
 | Wasted moves | With the "blocked" mark shown, attackers spend fewer moves on rejected or refused status effects than without it. |
 | Fading | §6's pass mark: players break contact to shed their meters. |
 | Rest | Where and when players rest, how often a resting Pokémon is hit, and how often it faints while resting. |
+| Rank without a frame (R44b) | Players say whether a building status on them or on the target can lock them, before it triggers. Count the wrong answers. |
+| The shield (R44b) | Players say what the shield indicator means. Count the answers "extra health" and "my guard". |
 
 ### 7.12 Open questions
 
@@ -583,6 +603,11 @@ These replace §6's "Fairness of the race" and "Reading the race" (there is no r
 - Diminishing returns, after the first combat playtests (R17).
 - What the dream shop offers (the growth design).
 - The numbers (§5), now with the room's size, the safe window per axis and the late-input buffer.
+- The icon size inside a Z2 badge (R44b): the page draws it 17 px tall. XAG 101 asks for at least 18 px at 1080p on PC
+  for content inside icons. Ask the owner in the ST brief whether the icon grows to 18 px inside the same 34 px badge.
+- Status colours against the team colours (R44b): the page's placeholder colours fall under ΔE 20 from a reserved
+  colour for some statuses (look.html, "Reserved colours"). The build picks the final colours with the owner and lints
+  them against every team-colour preset, as the signal lint does for the teams.
 - Enemy information in human matches (§5): unchanged.
 
 ## 8. Rest (D62)

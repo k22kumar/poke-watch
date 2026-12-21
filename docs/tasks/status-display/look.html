@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status display: the look</title>
+<style>
+  :root { --page:#0f1219; --panel:#171c28; --line:#39415a; --text:#e8ebf2; --muted:#9aa3b5; --pick:#ffd36b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header, section, .controls { max-width:1960px; margin:0 auto; padding:0 16px; }
+  h1 { font-size:22px; margin:16px 0 2px; } h2 { font-size:17px; margin:22px 0 6px; }
+  p, li { color:var(--muted); max-width:118ch; }
+  blockquote { margin:6px 0 6px 0; padding:4px 12px; border-left:3px solid var(--line); color:#c4cbda; max-width:115ch; font-size:14px; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:10px 18px; margin-top:10px; }
+  .ctl { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .ctl.wide { grid-column:1/-1; }
+  .ctl b { display:block; font-size:13px; letter-spacing:.04em; text-transform:uppercase; color:#cfd6e6; margin-bottom:4px; }
+  .ctl .opts { display:flex; flex-wrap:wrap; gap:6px; }
+  button { background:#232a3b; color:var(--text); border:1px solid #475273; border-radius:6px; padding:5px 10px; font:inherit; font-size:14px; cursor:pointer; }
+  button[aria-pressed=true] { background:var(--pick); color:#1b1606; border-color:var(--pick); font-weight:700; }
+  button:disabled { opacity:.35; cursor:default; }
+  .ctl small { display:block; color:var(--muted); font-size:12.5px; margin-top:4px; }
+  .stage { max-width:1960px; margin:12px auto 0; padding:0 16px; }
+  .stage.one { max-width:none; overflow:auto; }
+  svg#f { width:100%; display:block; border-radius:8px; outline:1px solid var(--line); background:#223; }
+  .stage.one svg#f { width:1920px; }
+  svg.gray { filter:grayscale(1); }
+  #say { color:#dfe6f3; font-size:15px; max-width:150ch; }
+  #say b { color:#fff; }
+  #picks { width:100%; min-height:6em; background:#0b0e14; color:#dfe6f3; border:1px solid var(--line); border-radius:6px; font:13px/1.45 ui-monospace,Menlo,monospace; padding:8px; }
+  table { border-collapse:collapse; font-size:14px; } td, th { text-align:left; padding:3px 14px 3px 0; vertical-align:top; } th { color:#cfd6e6; }
+  .note { font-size:13px; }
+  #legend { display:flex; flex-wrap:wrap; gap:8px 14px; }
+  #legend div { display:flex; align-items:center; gap:6px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:2px 10px 2px 2px; font-size:13.5px; color:#cfd6e6; }
+  #legend svg { width:56px; height:56px; background:#2a3a2c; border-radius:6px; }
+  .pulse { animation:pulse 3.2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity:.5; } 18% { opacity:1; } 45% { opacity:.62; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Status display: the look</h1>
+  <p>Row ST, docs/STATUS.md section 7.9. The plate, the room and the names are picked (R44a, 2026-12-21: L2 over your
+  Pokémon, T2 name on arrival, 3 places by rank in a row). This page fixes those picks and asks the last open part:
+  <strong>the look</strong>. The owner named its parts: icon art, colours, frames, the shield and sizes.</p>
+  <p>Pick one option in each look box. <strong>Pick the style, not the drawings</strong>: every icon is a placeholder drawn for
+  this page, and the build draws original icons in the style you pick. Every colour and size stays data on the testing
+  panel after the build (D58 item 18).</p>
+  <p>Fixed by earlier answers, so not asked here: the badges are round and labelled (R44); empty places show subtly;
+  label text is at least 18 px at 1080p; the console keeps its HP number; the crosshair gauge stays (R41).</p>
+  <p><strong>Two tools for the look:</strong> <b>Sheet</b> (in View) shows every status in every state at once, on the
+  game's grass. <b>Colour blindness</b> simulates the three deficiencies (Machado et al. 2009, full severity). The table
+  under the frame lists each status colour's distance from the colours the game already reserves.</p>
+  <p><strong>The owner's picks, 2026-12-21</strong> (docs/STATUS.md R44b): "Icon art: I2 Solid", "Colours: K4 Status colour
+  on the icon only", "Frames: F1 One frame", "Protected axis: S1 Shield", "Size: Z2 34 px". This page opens on those
+  picks; the other options stay for comparison. The analysis and the evidence: docs/research/status-look.md.</p>
+</header>
+
+<div class="controls" id="controls"></div>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <filter id="cvd-p" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.152286 1.052583 -0.204868 0 0 0.114503 0.786281 0.099216 0 0 -0.003882 -0.048116 1.051998 0 0 0 0 0 1 0"/></filter>
+  <filter id="cvd-d" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.367322 0.860646 -0.227968 0 0 0.280085 0.672501 0.047413 0 0 -0.011820 0.042940 0.968881 0 0 0 0 0 1 0"/></filter>
+  <filter id="cvd-t" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="1.255528 -0.076749 -0.178779 0 0 -0.078411 0.930809 0.147602 0 0 0.004733 0.691367 0.303900 0 0 0 0 0 1 0"/></filter>
+</defs></svg>
+<div class="stage" id="stage"><svg id="f" viewBox="0 0 1920 1080" role="img" aria-label="Status layout mockup"></svg></div>
+
+<section>
+  <p id="say"></p>
+  <h2>The marks</h2>
+  <div id="legend"></div>
+  <h2>Reserved colours</h2>
+  <p class="note">Each status colour of the chosen <b>Colours</b> option against the colours the game already uses for
+  something else: the team colours of the Standard preset (docs/RENDER3D.md "Team colours"; the player can change them),
+  the health bar, and the amber of "one away" and "next out". ΔE is the CIE 1976 distance in Lab. The signal lint keeps
+  the two teams at ΔE ≥ 20 apart, so this page flags a status colour nearer than 20 to a reserved colour.</p>
+  <div id="de"></div>
+  <h2>What to judge</h2>
+  <table>
+    <tr><th>Check</th><th>How</th></tr>
+    <tr><td>You can name each status from its icon after the name has gone</td><td><b>Sheet</b>, then each <b>Icon art</b> option at <b>Real size</b>.</td></tr>
+    <tr><td>Building, one away, running, lasting and leaving look different without colour</td><td><b>Sheet</b> with <b>Grayscale</b>, then each <b>Colour blindness</b> option.</td></tr>
+    <tr><td>You can tell a lock (Major) from a Burn or a Slow before it triggers</td><td><b>Sheet</b>, each <b>Frames</b> option; then moments 2 and 3.</td></tr>
+    <tr><td>A protected axis does not read as extra health, as your Reflex guard, or as a status place</td><td>Moments 7, 8 and 12, each <b>Protected axis</b> option.</td></tr>
+    <tr><td>The gauge still reads while you aim</td><td>Moments 6 and 8 with <b>Corner of the eye</b>, each <b>Size</b>.</td></tr>
+    <tr><td>The plates sit with the console as one family, and nothing looks like a light console tile ("press it now")</td><td>Any moment at <b>Real size</b>.</td></tr>
+    <tr><td>The plates do not crowd the target</td><td>Moment 13 (the crowd) at each <b>Size</b>.</td></tr>
+  </table>
+  <h2>Your picks</h2>
+  <p>This box fills in as you choose. Copy it into the chat, or give the letters.</p>
+  <textarea id="picks" readonly></textarea>
+  <p class="note">What this page fakes: the dream view is an edge filter on the capture with a slow pulse; the keys in
+  the Rest panels are placeholders (Rest's input is open); the dream shop panel is an empty stand-in (the growth design owns
+  it); "No Attack" is a placeholder status for moment 8 (no such status exists yet; it stands in for a later type design); the ripple at the Snorlax's feet stands
+  in for a disturbance, not a sensory model (R34, R37). Teammates have full plates too (R40); the captures hold no
+  teammate.</p>
+  <p class="note">Backgrounds: the same captures as mockups.html (commit 356ccb4, 1920 × 1080). Where L1 moves the Evolve
+  prompt, this page paints grass from nearby over it and redraws the prompt. The crosshair is drawn by this page at the
+  game's size.</p>
+</section>
+
+<script>
+// ---------------------------------------------------------------- statuses (status-d60.md section 10)
+const AX = { M:{name:'Movement',tag:'MOV',g:'axM'}, A:{name:'Action',tag:'ACT',g:'axA'}, S:{name:'Sight',tag:'SGT',g:'axS'} };
+const C = {
+  stun:{name:'Stun',tag:'STN',grp:'major',word:'STUNNED'}, sleep:{name:'Sleep',tag:'SLP',grp:'major',word:'ASLEEP'},
+  silence:{name:'Silence',tag:'SIL',grp:'major',word:'SILENCED'}, root:{name:'Root',tag:'RT',grp:'major',word:'ROOTED'},
+  blind:{name:'Blind',tag:'BLD',grp:'major',word:'BLINDED'}, noatk:{name:'No Attack',tag:'NAT',grp:'major',word:'NO ATTACK'},
+  slow:{name:'Slow',tag:'SLW',grp:'minor'}, confusion:{name:'Confusion',tag:'CNF',grp:'minor'},
+  burn:{name:'Burn',tag:'BRN',grp:'damage'}, poison:{name:'Poison',tag:'PSN',grp:'damage'},
+  rest:{name:'Rest',tag:'RST',grp:'self'},
+};
+const CAP = 5;      // stacks per meter (placeholder)
+const LBL = 18;     // label text size at 1080p (the owner's answer: at least 18 px)
+const HPMAX = 208;
+
+const LN = {
+  stun:'M13 2 L4 14 H11 L9 22 L20 9 H13 Z', sleep:'M3 8H11L3 18H11 M13 3H20L13 11H20',
+  silence:'M4 5H20V15H10L6 19V15H4Z M3 21L21 3', blind:'M2 10Q12 19 22 10 M6 13L4 17 M12 15V19 M18 13L20 17',
+  burn:'M12 2C13 7 18 9 18 15A6 6 0 0 1 6 15C6 11 9 10 9 6C11 8 11 10 12 11C13 8 12 5 12 2Z',
+  poison:'M12 3C9 8 6 11 6 15A6 6 0 0 0 18 15C18 11 15 8 12 3Z M10 14h.1', root:'M3 4H21 M7 4V10L5 15 M12 4V12L10 18 M12 12L15 17 M17 4V9L19 14',
+  slow:'M5 5L12 11L19 5 M5 12L12 18L19 12', confusion:'M12 12m-1 0a1.5 1.5 0 1 1 3 0a3.5 3.5 0 1 1 -7 0a5.5 5.5 0 1 1 11 0a7.5 7.5 0 1 1 -15 0',
+  noatk:'M7 4L10 14 M12 3L14 14 M17 4L17 14 M5 17H19 M3 21L21 3', rest:'M16 3A9 9 0 1 0 21 15A7 7 0 0 1 16 3Z',
+  lock:'M7 11V8a5 5 0 0 1 10 0V11 M5 11H19V21H5Z', open:'M7 11V8a5 5 0 0 1 9.6 -1.6 M5 11H19V21H5Z', diamond:'M12 1L23 12L12 23L1 12Z', shield:'M12 2L20 5V11C20 16 16 20 12 22C8 20 4 16 4 11V5Z',
+  block:'M5 5L19 19 M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0', pause:'M8 5V19 M16 5V19',
+  axM:'M3 12H16 M12 7L17 12L12 17 M3 7L6 12L3 17', axA:'M12 3L14 10L21 12L14 14L12 21L10 14L3 12L10 10Z',
+  axS:'M2 12Q12 3 22 12Q12 21 2 12Z M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+};
+
+// ---------------------------------------------------------------- the look (this page's question)
+// Pixel glyphs, 10 x 10 ('#' = ink). Drawn at whole-pixel cells.
+const PX = {
+  stun:['....###...','...###....','..###.....','.#######..','....###...','...###....','..###.....','.###......','.#........','#.........'],
+  sleep:['......####','........#.','.......#..','......####','#######...','.....##...','....##....','...##.....','..##......','#######...'],
+  silence:['.########.','#.......##','#......#.#','#.....#..#','#....#...#','#...#....#','#..#.....#','##.......#','.########.','.##.......'],
+  blind:['..........','..........','#........#','.##....##.','...####...','..#.#..#..','.#..#...#.','..........','..........','..........'],
+  burn:['....#.....','...##.....','...###.#..','..######..','.########.','.###..###.','.##....##.','.##....##.','..##..##..','...####...'],
+  poison:['....##....','...#..#...','..#....#..','.#......#.','.#.##...#.','.#.##...#.','.#......#.','..#....#..','...####...','..........'],
+  root:['##########','..#..#..#.','..#..#..#.','.#...#...#','.#..#.#..#','#...#.#...','#..#...#..','..#.....#.','..........','..........'],
+  slow:['#........#','.#......#.','..#....#..','...#..#...','....##....','#........#','.#......#.','..#....#..','...#..#...','....##....'],
+  confusion:['..######..','.#......#.','#..####..#','#.#....#.#','#.#.##.#.#','#.#..#.#.#','#..##..#.#','.#....#..#','..####..#.','.......#..'],
+  noatk:['#..#.#.#..','.#.#.#.#..','..##.#.#..','..#####...','..####....','..####....','..#####...','..##.##...','.......#..','........#.'],
+  rest:['...####...','.###......','.##.......','##........','##........','##........','.##.......','.###....#.','...######.','..........'],
+  lock:['...####...','..#....#..','..#....#..','.########.','.###..###.','.###..###.','.########.','.########.','..........','..........'],
+  shield:['.########.','#........#','#........#','#........#','.#......#.','.#......#.','..#....#..','...#..#...','....##....','..........'],
+  axM:['..........','.....#....','.....##...','##.######.','##.#######','##.######.','.....##...','.....#....','..........','..........'],
+  axA:['....##....','....##....','...####...','##########','.########.','..######..','..##..##..','.##....##.','.#......#.','..........'],
+  axS:['..........','...####...','.##....##.','#...##...#','#..####..#','#...##...#','.##....##.','...####...','..........','..........'],
+  block:['..######..','.#.....##.','#.....#..#','#....#...#','#...#....#','#..#.....#','#.#......#','.##.....#.','..######..','..........'],
+  pause:['..........','.##...##..','.##...##..','.##...##..','.##...##..','.##...##..','.##...##..','.##...##..','..........','..........'],
+  open:['...####...','..#....#..','..#.......','..#.......','.########.','.###..###.','.###..###.','.########.','.########.','..........'],
+};
+// Closed shapes the solid style fills.
+const FILL = new Set(['stun','burn','poison','rest','axA','shield']);
+// A status's own colour (K3, K4): mainline conventions where they exist (Sleep grey, Poison purple, Burn orange-red,
+// Paralysis yellow), the rest spread round the hue circle. Placeholders: the build reads them from data.
+const SCOL = { stun:'#ffd84a', sleep:'#aab4de', silence:'#d9def0', root:'#9fd36a', blind:'#8b909e', noatk:'#d1a77c',
+  burn:'#ff7a3d', poison:'#c77dff', slow:'#6fa8ff', confusion:'#ff8cc8', rest:'#9df58a' };
+// A rank's colour (K2).
+const RCOL = { major:'#c49bff', damage:'#ff7fae', minor:'#7fb8ff', self:'#9df58a' };
+// The colours the game already uses for something else (docs/RENDER3D.md "Team colours", src/rules/teamcolours.ts,
+// src/rules/signals.ts, the health bar, this plate's amber).
+const RESERVED = [
+  ['Own team (Standard)','#8cf2ff'],['Own team, second (all presets)','#ffffff'],['Hostile (Standard)','#ff3838'],['Hostile, second (Standard)','#ff9a26'],
+  ['Hostile (protanopia preset)','#c86a00'],['Hostile, second (protanopia preset)','#ffb000'],['Own team (protanopia preset)','#9fd4ff'],
+  ['Hostile (deuteranopia preset)','#b85c00'],['Hostile, second (deuteranopia preset)','#f0a000'],['Own team (deuteranopia preset)','#a6ccff'],
+  ['Hostile (tritanopia preset)','#d8004e'],['Hostile, second (tritanopia preset)','#ff6f9a'],['Own team (tritanopia preset)','#8ff7ec'],
+  ['Objective (neutral signal)','#ffd23a'],['Health bar, high','#5fd35a'],['Health bar, low','#ff5a4a'],['Healing','#9df58a'],
+  ['One away and next out (this plate)','#ffc24a'],['Critical hit number','#ffe14a'],
+];
+const ZK = { Z1:14/17, Z2:1, Z3:21/17 };     // badge size, as a share of today's mockup (r 17 px: 34 px across)
+const zk = () => ZK[pick.size];
+const ringCol = e => { const c = C[e.id]; if (!c) return LIGHT;
+  return pick.colour==='K2' ? RCOL[c.grp] : pick.colour==='K3' ? SCOL[e.id] : LIGHT; };
+const glyphCol = e => pick.colour==='K3' || pick.colour==='K4' ? (SCOL[e.id]||LIGHT) : LIGHT;
+const statusHues = () => pick.colour==='K1' ? [] : pick.colour==='K2'
+  ? [['Major','#c49bff'],['Damage','#ff7fae'],['Minor','#7fb8ff']]
+  : Object.entries(SCOL).filter(([k])=>k!=='noatk').map(([k,v])=>[C[k].name,v]);
+// CIE 1976 Lab distance
+function lab(hex){ const n = parseInt(hex.slice(1),16), c = [n>>16&255,n>>8&255,n&255].map(v=>{ v/=255; return v<=.04045?v/12.92:((v+.055)/1.055)**2.4; });
+  const X = (c[0]*.4124+c[1]*.3576+c[2]*.1805)/.95047, Y = c[0]*.2126+c[1]*.7152+c[2]*.0722, Z = (c[0]*.0193+c[1]*.1192+c[2]*.9505)/1.08883;
+  const f = t => t>.008856 ? Math.cbrt(t) : 7.787*t+16/116; return [116*f(Y)-16, 500*(f(X)-f(Y)), 200*(f(Y)-f(Z))]; }
+const dE = (a,b) => { const p = lab(a), q = lab(b); return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]); };
+
+// ---------------------------------------------------------------- the moments (status-d60.md R45)
+// A plate: hp (0..1); maj and sh: the two Major places and the two shared places, each an entry or null; shields:
+// [axis, part of the window left, fresh?]; refused: a status refused at this plate; endAt, lost, gain: health marks;
+// rest: {phase, p, left, shop}.
+// An entry: id; n = stacks while building; run = part of the meter left while running; pers = persistent;
+// next = next out; dmg = open only to Damage; holds = the axes a lock holds when it holds only some of them;
+// comb = part of a combined lock; paused; fresh = just arrived (named in T2 and T3); onset = just triggered;
+// ghost = leaving; out = the status this one pushed out; mine = your kit filled it.
+const E = (id,o={}) => Object.assign({id},o);
+const M = [
+ { t:'Calm', steps:[{
+   self:{hp:1}, tgt:{hp:1},
+   say:'Calm. Your plate shows only your health. The four places show as faint sockets. Nothing shows at the crosshair.' }]},
+ { t:'Building, next out', steps:[{
+   self:{hp:.86, maj:[E('stun',{n:2,next:1}),E('root',{n:3})], sh:[E('slow',{n:1,next:1}),E('confusion',{n:2})]},
+   tgt:{hp:.7, maj:[E('sleep',{n:2}),null], sh:[E('burn',{n:3,mine:1}),null]},
+   r3:{ self:{list:[E('stun',{n:2,fed:3}),E('root',{n:3,fed:1}),E('slow',{n:1,fed:2})]},
+     say:'<b>Building, room full.</b> Three statuses fill the 3 places, sorted by rank. Majors hold 2 places at most, so a new Major pushes out a building Major: the Stun, the least recently fed. Any other new status pushes out the lowest-ranked building status: the Slow. Both carry the next-out mark. The Confusion of the 2+2 version has no place here. The gauge shows the Majors in the room.' },
+   say:'<b>Building in both rooms.</b> Both rooms are full, so each shows its <b>next out</b>: the least recently fed building status (R21, R22). In the Major room the Stun was fed 3 s ago and the Root 1 s ago, so a new Major would push out the Stun. In the shared room the Slow goes first. Both Major places show at the crosshair (R41); Minor and Damage statuses never do. The target shows a teammate\'s Sleep and your Burn (the small bar under a badge marks your own).' }]},
+ { t:'Major room full', steps:[{
+   self:{hp:.7, maj:[E('stun',{n:4,next:1}),E('root',{n:2})], sh:[E('slow',{run:.6}),null]},
+   tgt:{hp:.6, maj:[E('stun',{n:4,mine:1}),null]},
+   r3:{ self:{list:[E('stun',{n:4,fed:3}),E('root',{n:2,fed:1}),E('slow',{run:.6,fed:2})]},
+     say:'<b>The room is full.</b> The Stun is one stack from triggering (amber). Two Majors are in the room, so a new Major can push out only a building Major: the Stun, the least recently fed. A new Burn or Poison finds no building status of its rank or lower, so it pushes out the running Slow (hollow mark). A new Minor is refused.' },
+   say:'<b>The Major room is full.</b> The Stun is one stack from triggering (amber) and it is the least recently fed, so it carries the next-out mark. Any new Major status that hits you now pushes the Stun out (R21).' },{
+   self:{hp:.66, maj:[E('blind',{n:1,fresh:1,out:E('stun',{n:4})}),E('root',{n:2,next:1})], sh:[E('slow',{run:.55}),null]},
+   tgt:{hp:.6, maj:[E('stun',{n:4,mine:1}),null]},
+   r3:{ self:{list:[E('blind',{n:1,fresh:1,fed:0,out:E('stun',{n:4})}),E('root',{n:2,fed:1}),E('slow',{run:.55,fed:2})]},
+     say:'<b>A Blind stack arrives.</b> It pushes out the Stun and its build-up. The Root is now the least recently fed Major, so it is next out for a new Major. The Slow still carries the hollow mark.' },
+   say:'<b>A Blind stack arrives.</b> The Stun leaves its place and loses its build-up; the Blind takes the place with fresh build-up (R21). The Root is now the least recently fed, so it carries next out. The gauge at the crosshair changes the same way.' }]},
+ { t:'Shared room: Damage in, Minor refused', steps:[{
+   self:{hp:.8, maj:[null,null], sh:[E('slow',{n:2,next:1}),E('confusion',{run:.7})]},
+   r3:{ self:{list:[E('root',{run:.6,fed:4}),E('slow',{n:2,fed:2}),E('confusion',{run:.7,fed:3})]},
+     say:'<b>The room is full:</b> a running Root, a building Slow and a running Confusion. The Slow is the only building status, so it is next out for any new status.' },
+   say:'<b>The shared room</b> holds a building Slow and a running Confusion. A running status keeps its place (R20), so the Slow is next out.' },{
+   self:{hp:.77, maj:[null,null], sh:[E('burn',{run:.95,fresh:1,out:E('slow',{n:2})}),E('confusion',{run:.62,dmg:1})]},
+   r3:{ self:{list:[E('root',{run:.55,fed:4}),E('burn',{run:.95,fresh:1,fed:0,out:E('slow',{n:2})}),E('confusion',{run:.62,fed:3})]},
+     say:'<b>Heat overflow applies a Burn.</b> It pushes out the building Slow. Nothing in the room is building now. The Confusion carries the hollow mark: only a new Major or Damage status can push it out. The Root and the Burn are never pushed out.' },
+   say:'<b>Heat overflow applies a Burn.</b> Damage outranks Minor: it pushes out the building Slow (R23, step 1). The room now holds a running Minor and a Damage status. The Confusion carries the <b>Damage-only mark</b> (hollow arrow): only a new Damage status can push it out. The Burn carries no mark: nothing pushes out a Damage status.' },{
+   self:{hp:.72, maj:[null,null], sh:[E('burn',{run:.8}),E('confusion',{run:.5,dmg:1})], refused:'slow'},
+   r3:{ self:{list:[E('root',{run:.5,fed:4}),E('burn',{run:.8,fed:1}),E('confusion',{run:.5,fed:3})], refused:'slow'},
+     say:'<b>A Slow stack hits.</b> A Minor can push out only a building status of its rank or lower, and there is none, so it is refused. The blocked mark shows beside your plate.' },
+   say:'<b>A Slow stack hits.</b> A Minor can push out only a building Minor, and there is none, so the Slow is <b>refused</b> (R24). The blocked mark shows beside your plate; the attacker sees it at the hit (moment 14).' }]},
+ { t:'Damage pushes a running Minor', steps:[{
+   self:{hp:.75, maj:[null,null], sh:[E('slow',{run:.45,dmg:1}),E('confusion',{run:.8})]},
+   r3:{ self:{list:[E('root',{run:.5,fed:5}),E('slow',{run:.45,fed:4}),E('confusion',{run:.8,fed:2})]},
+     say:'<b>The room holds a running Root and two running Minors.</b> The Slow started running first, so it carries the hollow mark: a new Major or Damage status would push it out. No Minor can enter.' },
+   say:'<b>Both shared places hold running Minors.</b> The Slow started running first, so it carries the Damage-only mark before anything happens: a new Damage status would push it out (R23, step 2). No Minor can enter.' },{
+   self:{hp:.71, maj:[null,null], sh:[E('poison',{pers:1,fresh:1,out:E('slow',{run:.42})}),E('confusion',{run:.74,dmg:1})]},
+   r3:{ self:{list:[E('root',{run:.45,fed:5}),E('poison',{pers:1,fresh:1,fed:0,out:E('slow',{run:.42})}),E('confusion',{run:.74,fed:2})]},
+     say:'<b>A Poison lands</b> and pushes out the running Slow. The Confusion now carries the hollow mark.' },
+   say:'<b>A Poison lands</b> and pushes out the running Slow. The Confusion now carries the Damage-only mark. The Poison\'s double ring means it does not wear off (R26). The playtest counts how often a running Minor is lost this way (section 12).' }]},
+ { t:'Rooted, then Sleep', steps:[{
+   self:{hp:.8, maj:[E('root',{run:.7}),E('sleep',{n:4,next:1})], sh:[null,null]},
+   say:'<b>The Root holds your Movement.</b> A Sleep is building; its meter fills because Action is still free (R10). The gauge shows both Major places: the Root\'s lock and its time, the Sleep\'s cells. The Sleep is the only building Major, so it is next out.' },{
+   self:{hp:.8, maj:[E('root',{run:.55}),E('sleep',{run:1,holds:['A'],onset:1})], sh:[null,null]}, dream:1, word:'ASLEEP',
+   say:'<b>The Sleep triggers.</b> Movement is taken by the Root, so the Sleep takes Action only and its Movement part is dropped (R8). The chip on its lock shows the axis it holds. The view becomes the dream view (rough stand-in).' }]},
+ { t:'Root ends: shield', steps:[{
+   self:{hp:.84, maj:[E('root',{run:0,ghost:1}),E('sleep',{run:.62,holds:['A']})], sh:[null,null], shields:[['M',.9,1]]}, dream:1,
+   say:'<b>The Root ends.</b> Movement is protected for 2 s (R15). The shield shows the axis\'s icon, apart from the Major places (R42), on the plate and beside the gauge. The Sleep still holds Action only, so the sleeper can walk. No Movement lock can build until the shield drains.' }]},
+ { t:'Protected axis: rejected', steps:[{
+   self:{hp:.72, maj:[E('stun',{run:.12}),E('silence',{run:.85})], sh:[null,null]},
+   say:'<b>A Stun holds Movement and Action.</b> A Silence landed under it. The Silence blocks moves only, which is a partial block, so it does not compete and keeps running underneath (R7).' },{
+   self:{hp:.7, maj:[E('stun',{run:0,ghost:1}),E('silence',{run:.78})], sh:[null,null], shields:[['M',.95,1],['A',.95,1]]},
+   say:'<b>The Stun ends.</b> Movement and Action are protected for 2 s (R15). The Silence keeps running: it does not take Action alone.' },{
+   self:{hp:.68, maj:[null,E('silence',{run:.7})], sh:[null,null], shields:[['M',.7],['A',.7]], refused:'noatk'},
+   say:'<b>A placeholder "No Attack" status hits.</b> With the running Silence it would complete a full lock on Action, which is protected, so it is <b>rejected</b> and its build-up does not fill (R15, the owner\'s correction of 2026-12-20). The blocked mark shows beside your plate. A <b>paused part</b> (R16) applies only to partial blocks that were already running when the window started. With 2 Major places that cannot happen in the starter set: two running partial blocks and the lock that just ended would need 3 places. The legend shows the paused mark.' }]},
+ { t:'Rest', steps:[{
+   self:{hp:.38, endAt:1, maj:[E('root',{n:3,ghost:1}),null], sh:[E('poison',{pers:1,ghost:1}),E('slow',{run:.5,ghost:1})], rest:{phase:'rec',p:0,left:'4.8 s'}}, dream:1, word:'CLEANSED',
+   say:'<b>You start a Rest.</b> It passes every block (section 7). On entry it clears your harmful statuses once: the building Root, the Poison and the Slow leave. It sets the healing and the time now: the missing health at the shared base rate, never shorter than the minimum. The tick on the health bar shows where the recovery ends.' },{
+   self:{hp:.66, endAt:1, rest:{phase:'rec',p:.55,left:'2.2 s',shop:1}}, dream:1, ripple:1,
+   say:'<b>Recovery.</b> You cannot wake. The dream shop is available throughout; opening it is optional (R32). The panel is an empty stand-in: the growth design owns what it offers.' },{
+   self:{hp:1, rest:{phase:'dream'}}, dream:1,
+   say:'<b>The dream phase.</b> The recovery is done, and you may now wake. Stay asleep, or wake: waking takes 0.75 s. Movement and combat actions stay blocked until the wake-up ends (the owner\'s correction of 2026-12-20). The keys are placeholders: Rest\'s input is open.' }]},
+ { t:'Damage during Rest', steps:[{
+   self:{hp:.42, lost:.15, endAt:.85, rest:{phase:'rec',p:.45,left:'2.6 s'}}, dream:1, ripple:1,
+   say:'<b>A hit lands during the recovery.</b> It does not end the Rest and does not lengthen it: the healing was set on entry. The end tick moves down by the damage, so this recovery ends at 177, not 208.' },{
+   self:{hp:.85, rest:{phase:'dream'}}, dream:1,
+   say:'<b>The recovery ends on time, with lower health</b> (177 of 208). A harmful status that landed during the Rest would still be on the plate.' }]},
+ { t:'Sleep + Poison', steps:[{
+   self:{hp:.52, gain:.05, float:[['+4','heal'],['−3','poison']], maj:[E('sleep',{run:.55}),null], sh:[E('poison',{pers:1}),null]}, dream:1, ripple:1, shopHint:1,
+   say:'<b>A forced Sleep with Poison running.</b> The sleeper heals at the shared base rate (R30) and the Poison keeps ticking into it (R31): the bar shows the gain, the numbers show both. A tick never wakes you (R29). The Sleep\'s lock and its draining time show at the crosshair; the drain time is its maximum duration. The dream shop can open (R32).' }]},
+ { t:'Woken by a hit', steps:[{
+   self:{hp:.5, gain:.05, float:[['+4','heal'],['−3','poison']], maj:[E('sleep',{run:.42}),null], sh:[E('poison',{pers:1}),null]}, dream:1, ripple:2, shopHint:1,
+   say:'<b>Asleep, Poison ticking.</b> Something moves near the Snorlax (stand-in disturbance).' },{
+   self:{hp:.41, lost:.09, maj:[E('sleep',{run:.42,ghost:1}),null], sh:[E('poison',{pers:1}),null], shields:[['M',1,1],['A',1,1]]}, word:'WOKEN',
+   say:'<b>A direct hit wakes you at once</b> (R29). The view returns. The Sleep held Movement and Action, so both axes get a 2 s shield (R15). The Poison keeps ticking.' }]},
+ { t:'Crowd', wide:1, steps:[{
+   self:{hp:.7, maj:[E('root',{run:.5}),null], sh:[E('slow',{run:.6}),null]},
+   tgt:{hp:.45, maj:[E('stun',{n:3,mine:1}),E('root',{run:.4})], sh:[E('burn',{n:4,mine:1}),null]},
+   others:[{hp:.6,run:E('sleep',{run:.5})},{hp:.9}],
+   r3:{ tgt:{list:[E('stun',{n:3,mine:1,fed:2}),E('root',{run:.4}),E('burn',{n:4,mine:1,fed:1})]},
+     say:'<b>A crowd.</b> Full plates for you, your teammates and your focused target, the Snorlax. Its room is full: a new Major would push out its building Stun, and a new Damage status its building Burn (both next out); a new Minor is refused. Every other visible enemy gets a <b>reduced plate</b>: its health, and a badge only for a running Major (R40). The small purple enemy shows its running Sleep; the grey one has a building Stun, which a reduced plate does not show. This moment always uses the wide capture.' },
+   say:'<b>A crowd.</b> Full plates for you, your teammates and your focused target, the Snorlax. Every other visible enemy gets a <b>reduced plate</b>: its health, and a badge only for a running Major (R40). The small purple enemy shows its running Sleep. The grey one has a building Stun, which a reduced plate does not show. The distances are data. This moment always uses the wide capture.' }]},
+ { t:'Attacker\'s view', steps:[{
+   self:{hp:.9},
+   tgt:{hp:.6, maj:[E('root',{run:.6}),E('sleep',{run:1,holds:['A'],onset:1,mine:1})], sh:[E('burn',{n:3,mine:1}),null]},
+   say:'<b>Your Sleep lands on a rooted target.</b> Movement is already taken, so the Sleep holds Action only (R8): the chip says so, and in T2 and T3 the name says so too.' },{
+   self:{hp:.9},
+   tgt:{hp:.58, maj:[E('root',{run:.5}),E('sleep',{run:.86,holds:['A'],mine:1})], sh:[E('burn',{n:3,mine:1}),null]}, blocked:'stun',
+   say:'<b>Your Stun hits next.</b> Both of its axes are taken, so it is <b>rejected</b> and adds no stacks (R9). The blocked mark shows at the hit. The hit still deals damage.' }]},
+];
+
+// ---------------------------------------------------------------- options
+const OPT = {
+  icons: { label:'A. Icon art', small:'The style, not the drawings: every icon here is a placeholder', items:[
+    ['I1','I1 Line'],['I2','I2 Solid'],['I3','I3 Pixel']]},
+  colour: { label:'B. Colours', small:'Where colour goes. States (building, one away, running) never rest on colour alone', items:[
+    ['K1','K1 Neutral'],['K2','K2 By rank'],['K3','K3 By status'],['K4','K4 Status colour on the icon only']]},
+  frame: { label:'C. Frames', small:'How a round badge tells Major, Damage and Minor apart (R44: badges stay round)', items:[
+    ['F1','F1 One frame'],['F2','F2 Majors larger'],['F3','F3 Ring style by rank']]},
+  guard: { label:'D. Protected axis', small:'The mark for an axis no lock can take for 2 s (R42)', items:[
+    ['S1','S1 Shield'],['S2','S2 Diamond'],['S3','S3 Open lock']]},
+  size: { label:'E. Size', small:'The badge across, at 1080p. Labels stay 18 px', items:[
+    ['Z1','Z1 28 px'],['Z2','Z2 34 px'],['Z3','Z3 42 px']]},
+  view: { label:'View', small:'Check tools', multi:true, items:[
+    ['sheet','Sheet'],['gray','Grayscale'],['eye','Corner of the eye'],['one','Real size'],['wide','Wide view'],['still','No pulse']]},
+  cvd: { label:'Colour blindness', small:'Simulated, full severity (Machado et al. 2009)', items:[
+    ['none','Off'],['p','Protanopia'],['d','Deuteranopia'],['t','Tritanopia']]},
+};
+const pick = { moment:1, step:0, layout:'L2', names:'T2', room:'R3', shape:'row', icons:'I2', colour:'K4', frame:'F1', guard:'S1', size:'Z2', cvd:'none', view:new Set() };
+
+// ---------------------------------------------------------------- drawing helpers
+const el = (t,a,inner='') => `<${t} ${Object.entries(a).map(([k,v])=>`${k}="${v}"`).join(' ')}>${inner}</${t}>`;
+const PLATE = 'rgba(14,18,30,.78)', LIGHT = 'rgba(244,246,250,.96)', DIM = 'rgba(244,246,250,.32)', AMBER = '#ffc24a', HPC = '#5fd35a';
+const HEAL = '#9df58a', PSN = '#d59bff', INK = 'rgba(10,12,20,.88)';
+const FONT = 'system-ui,-apple-system,Segoe UI,sans-serif';
+function glyph(id,cx,cy,size,col,w){
+  if (pick.icons==='I3' && PX[id]){ // pixel: whole-pixel cells, a 1-cell dark outline
+    const g = PX[id], c = Math.max(1,Math.round(size/10)), x0 = Math.round(cx-5*c), y0 = Math.round(cy-5*c); let ink = '', out = '';
+    const on = (x,y) => y>=0 && y<10 && x>=0 && x<10 && g[y][x]==='#';
+    for (let y=-1;y<=10;y++) for (let x=-1;x<=10;x++){
+      if (on(x,y)) ink += `M${x0+x*c} ${y0+y*c}h${c}v${c}h${-c}Z`;
+      else if (on(x-1,y)||on(x+1,y)||on(x,y-1)||on(x,y+1)) out += `M${x0+x*c} ${y0+y*c}h${c}v${c}h${-c}Z`; }
+    return `<path d="${out}" fill="${INK}" shape-rendering="crispEdges"/><path d="${ink}" fill="${col}" shape-rendering="crispEdges"/>`;
+  }
+  const k = size/24, tr = `translate(${(cx-size/2).toFixed(1)} ${(cy-size/2).toFixed(1)}) scale(${k.toFixed(3)})`;
+  if (pick.icons==='I2'){ // solid: heavy strokes, closed shapes filled, a dark keyline round all of it
+    const sw = Math.max(2.4,size/7.5), fill = FILL.has(id) ? col : 'none', fk = FILL.has(id) ? INK : 'none';
+    return `<path d="${LN[id]}" transform="${tr}" fill="${fk}" stroke="${INK}" vector-effect="non-scaling-stroke" style="stroke-width:${(sw+3).toFixed(1)}px" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<path d="${LN[id]}" transform="${tr}" fill="${fill}" stroke="${col}" vector-effect="non-scaling-stroke" style="stroke-width:${sw.toFixed(1)}px" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  return `<path d="${LN[id]}" transform="${tr}" fill="none" stroke="${col}" vector-effect="non-scaling-stroke" style="stroke-width:${(w||Math.max(1.6,size/10)).toFixed(1)}px" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+const txt = (x,y,s,size=16,col=LIGHT,w=750,anchor='middle') => `<text x="${x.toFixed?x.toFixed(1):x}" y="${y.toFixed?y.toFixed(1):y}" fill="${col}" font-size="${size}" font-weight="${w}" text-anchor="${anchor}" font-family="${FONT}" style="paint-order:stroke;font-variant-numeric:tabular-nums" stroke="${INK}" stroke-width="${size>18?4:3.4}">${s}</text>`;
+const nameW = (s,size) => s.length*size*0.58;
+const P = (cx,cy,r,a) => `${(cx+r*Math.cos(a)).toFixed(1)} ${(cy+r*Math.sin(a)).toFixed(1)}`;
+function arc(cx,cy,r,f,col,w){ // a clockwise arc from the top, f of the circle
+  if (f<=0) return ''; if (f>=.999) return el('circle',{cx,cy,r,fill:'none',stroke:col,'stroke-width':w});
+  const a0 = -Math.PI/2, a1 = a0 + f*2*Math.PI;
+  return `<path d="M${P(cx,cy,r,a0)} A${r} ${r} 0 ${f>.5?1:0} 1 ${P(cx,cy,r,a1)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`; }
+let clipN = 0;
+function patch(x,y,w,h,dy,bg){ const id = 'cp'+(clipN++);
+  return `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><image href="${bg}" x="0" y="${-dy}" width="1920" height="1080" clip-path="url(#${id})"/>`; }
+
+const nm = id => C[id].name, tg = id => C[id].tag;
+const isLock = e => C[e.id].grp==='major' && e.run!=null && !e.ghost;
+
+// The round badge. Building: a ring of CAP cells. Running: a solid ring that drains clockwise. Persistent: a double ring.
+function badge(e,cx,cy,r,o={}){
+  const one = e.n!=null && CAP-e.n===1, grp = C[e.id] ? C[e.id].grp : 'self';
+  if (pick.frame==='F2' && grp==='major') r *= 1.18;
+  let s = `<g opacity="${o.op || (e.ghost?.3:e.paused?.45:1)}">`;
+  s += el('circle',{cx,cy,r:r*.8,fill:'rgba(14,18,30,.74)'});
+  let wk = .24, cap = 'round';
+  if (pick.frame==='F2' && grp==='major') wk = .3;
+  if (pick.frame==='F3'){ if (grp==='major'){ wk = .36; cap = 'butt'; } else if (grp==='minor') wk = .15; }
+  const w = (r*wk).toFixed(1), RC = ringCol(e);
+  if (e.pers){
+    s += el('circle',{cx,cy,r,fill:'none',stroke:RC,'stroke-width':w});
+    s += el('circle',{cx,cy,r:r*1.22,fill:'none',stroke:RC,'stroke-width':1.4,'stroke-dasharray':'2 3'});
+  } else if (e.run!=null){
+    s += el('circle',{cx,cy,r,fill:'none',stroke:DIM,'stroke-width':w});
+    s += arc(cx,cy,r,e.run,RC,w).replace('stroke-linecap="round"',`stroke-linecap="${cap}"`);
+  } else for (let i=0;i<CAP;i++){
+    const gapA = cap==='butt' ? .2 : .14;
+    const a0 = -Math.PI/2 + i*2*Math.PI/CAP + gapA, a1 = -Math.PI/2 + (i+1)*2*Math.PI/CAP - gapA;
+    const lit = i < (e.n||0);
+    s += `<path d="M${P(cx,cy,r,a0)} A${r} ${r} 0 0 1 ${P(cx,cy,r,a1)}" fill="none" stroke="${lit?(one?AMBER:RC):DIM}" stroke-width="${w}" stroke-linecap="${cap}"/>`;
+  }
+  s += glyph(e.id,cx,cy,r*1.02,glyphCol(e));
+  if (isLock(e) || (e.ghost && C[e.id].grp==='major' && e.run!=null)){ // the lock chip, with the axes it holds when only some
+    const ax = e.holds||[], cw = r*.86 + ax.length*r*.74, x0 = cx + r*.34, y0 = cy - r*1.22;
+    s += el('rect',{x:x0,y:y0,width:cw,height:r*.86,rx:r*.43,fill:'rgba(14,18,30,.96)',stroke:ax.length?AMBER:LIGHT,'stroke-width':ax.length?1.6:1});
+    s += glyph('lock',x0+r*.43,y0+r*.43,r*.56,LIGHT);
+    ax.forEach((a,i)=>{ s += glyph(AX[a].g,x0+r*.86+r*.37+i*r*.74,y0+r*.43,r*.6,AMBER); });
+  }
+  s += '</g>';
+  if (e.paused){ // the pause chip stays bright
+    s += el('circle',{cx:cx+r*.86,cy:cy+r*.78,r:r*.44,fill:'rgba(14,18,30,.96)',stroke:LIGHT,'stroke-width':1.2}) + glyph('pause',cx+r*.86,cy+r*.78,r*.5,LIGHT,2);
+  }
+  if (e.next) s += `<path d="M${cx-r*1.42} ${cy-r*.44}v${r*.88}l${r*.52} ${-r*.44}Z" fill="${AMBER}" stroke="${INK}" stroke-width="1.2"/>`;
+  if (e.dmg) s += `<path d="M${cx-r*1.42} ${cy-r*.44}v${r*.88}l${r*.52} ${-r*.44}Z" fill="rgba(14,18,30,.8)" stroke="${AMBER}" stroke-width="1.8" stroke-linejoin="round"/>` +
+    `<path d="${dropPath(cx-r*1.62,cy+r*.72,r*.34)}" fill="${AMBER}" stroke="${INK}" stroke-width="1"/>`;
+  if (e.mine) s += el('rect',{x:cx-r*.5,y:cy+r+3,width:r,height:3.2,rx:1.6,fill:LIGHT,stroke:INK,'stroke-width':.8});
+  if (e.ghost) s += `<path d="M${cx-r*1.25} ${cy+r*.95}l${-r*.6} ${r*.6}m0 ${-r*.45}v${r*.45}h${r*.45}" stroke="${LIGHT}" stroke-width="2" fill="none" opacity=".7"/>`;
+  return s;
+}
+const dropPath = (cx,cy,k) => `M${cx} ${cy-k*1.3}C${cx+k*.4} ${cy-k*.5} ${cx+k} ${cy} ${cx+k} ${cy+k*.4}A${k} ${k} 0 0 1 ${cx-k} ${cy+k*.4}C${cx-k} ${cy} ${cx-k*.4} ${cy-k*.5} ${cx} ${cy-k*1.3}Z`;
+const socket = (cx,cy,r) => el('circle',{cx,cy,r:r*.78,fill:'rgba(14,18,30,.18)',stroke:'rgba(244,246,250,.28)','stroke-width':1.2,'stroke-dasharray':'3 4'});
+function shieldMark(ax,left,cx,cy,r){
+  let s = '';
+  if (pick.guard==='S2'){ // a diamond: not round, so never a place
+    s += `<path d="M${cx} ${cy-r*1.15}L${cx+r*1.15} ${cy}L${cx} ${cy+r*1.15}L${cx-r*1.15} ${cy}Z" fill="rgba(14,18,30,.9)" stroke="${LIGHT}" stroke-width="1.8" stroke-linejoin="round"/>`;
+    s += glyph(AX[ax].g,cx,cy,r*1.0,LIGHT);
+  } else if (pick.guard==='S3'){ // an open lock: this axis cannot be locked now
+    const S = r*2.3, k = S/24, X = cx-S/2, Y = cy-S/2-r*.1;
+    s += `<path d="M${X+7*k} ${Y+11*k}V${Y+8*k}a${5*k} ${5*k} 0 0 1 ${9.6*k} ${-1.6*k}" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`;
+    s += `<path d="M${X+7*k} ${Y+11*k}V${Y+8*k}a${5*k} ${5*k} 0 0 1 ${9.6*k} ${-1.6*k}" fill="none" stroke="${LIGHT}" stroke-width="2.2" stroke-linecap="round"/>`;
+    s += el('rect',{x:X+4*k,y:Y+11*k,width:16*k,height:12*k,rx:2.5*k,fill:'rgba(14,18,30,.92)',stroke:LIGHT,'stroke-width':1.8});
+    s += glyph(AX[ax].g,cx,Y+17*k,9.5*k,LIGHT);
+  } else {
+    s += `<path d="${LN.shield}" transform="translate(${cx-r} ${cy-r*1.08}) scale(${(2*r/24).toFixed(3)})" fill="rgba(14,18,30,.9)" stroke="${LIGHT}" stroke-width="${(1.8*24/(2*r)).toFixed(2)}" stroke-linejoin="round"/>`;
+    s += glyph(AX[ax].g,cx,cy-r*.06,r*1.0,LIGHT);
+  }
+  const bw = r*1.7; s += el('rect',{x:cx-bw/2,y:cy+r*1.2,width:bw,height:4,rx:2,fill:DIM}) + el('rect',{x:cx-bw/2,y:cy+r*1.2,width:bw*left,height:4,rx:2,fill:LIGHT});
+  return s;
+}
+function blockedMark(id,cx,cy,r){
+  return `<g transform="translate(${cx-r*1.4} ${cy+r*1.2})"><path d="M0 -12L3 -3L12 0L3 3L0 12L-3 3L-12 0L-3 -3Z" fill="#fff" opacity=".9"/></g>` +
+    badge({id,n:0},cx,cy,r) + glyph('block',cx,cy,r*2.1,'#fff',2.6);
+}
+function pillAt(cx,y,label,size){ const pw = nameW(label,size)+22, ph = size+12, px = Math.min(Math.max(cx-pw/2,8),1912-pw);
+  return el('rect',{x:px,y,width:pw,height:ph,rx:ph/2,fill:'rgba(244,246,250,.95)',stroke:INK,'stroke-width':1}) +
+    `<text x="${(px+pw/2).toFixed(1)}" y="${(y+ph/2+size*.36).toFixed(1)}" fill="#141826" font-size="${size}" font-weight="800" text-anchor="middle" font-family="${FONT}">${label}</text>`; }
+function pillLabel(e){
+  if (e.shield) return AX[e.ax].name+' protected';
+  let s = nm(e.id);
+  if (e.holds) s += ' · ' + e.holds.map(a=>AX[a].name).join(', ') + (e.comb?' (combined)':' only');
+  if (e.paused) s += ' · paused';
+  if (e.n!=null && !e.onset) s += ' +1';
+  return s;
+}
+
+// The plate's badge row. Returns {s, w, top, bottom}: the row's own extent around cy.
+// side: 'below' or 'above' for the labels. mode: T1..T4, or 'none'.
+function plateRow(p,x,cy,r,align,side,mode,draw=true){
+  const items = [];
+  if (p.rest) items.push({rest:1});
+  for (const sh of p.shields||[]) items.push({sh});
+  if (items.length) items.push({gap:.5});
+  (p.maj||[null,null]).forEach(e=>items.push({e,room:'maj'}));
+  items.push({div:1});
+  (p.sh||[null,null]).forEach(e=>items.push({e,room:'sh'}));
+  const labelOf = it => {
+    if (mode==='none' || mode==='T2') return '';
+    if (it.rest) return mode==='T4' ? 'Rest' : 'RST';
+    if (it.sh) return mode==='T4' ? AX[it.sh[0]].name : AX[it.sh[0]].tag;
+    if (it.e) return mode==='T4' ? nm(it.e.id) : tg(it.e.id);
+    return '';
+  };
+  const slot = it => it.gap ? r*it.gap : it.div ? r*1.1 : Math.max(2*r+18, nameW(labelOf(it),LBL)+10);
+  const w = items.reduce((a,it)=>a+slot(it),0);
+  let x0 = align==='center' ? x-w/2 : align==='right' ? x-w : x, s = '';
+  const ly = side==='below' ? cy + r + LBL + 6 : cy - r - 9;
+  let pillTop = Infinity;
+  for (const it of items){
+    const sw = slot(it), cx = x0 + sw/2;
+    if (it.div) s += el('line',{x1:cx,y1:cy-r*.95,x2:cx,y2:cy+r*.95,stroke:'rgba(244,246,250,.55)','stroke-width':2});
+    else if (it.rest) s += restBadge(p.rest,cx,cy,r);
+    else if (it.sh){ s += shieldMark(it.sh[0],it.sh[1],cx,cy,r*.78);
+      const fresh = (p.shields||[]).filter(x=>x[2]);
+      if (it.sh[2] && it.sh===fresh[0] && (mode==='T2'||mode==='T3')){ const label = fresh.map(x=>AX[x[0]].name).join(', ')+' protected', y = side==='below' ? cy-r-LBL-30 : ly-LBL-30; s += pillAt(cx+(fresh.length-1)*sw/2,y,label,LBL); pillTop = Math.min(pillTop,y); } }
+    else if (it.e==null && !it.gap) s += socket(cx,cy,r);
+    if (it.e){
+      const e = it.e;
+      if (e.out){ const g = Object.assign({},e.out,{ghost:1}); s += badge(g,cx-r*1.55,cy,r*.55,{op:.6}); }
+      s += badge(e,cx,cy,r);
+      if ((e.fresh || e.onset) && (mode==='T2'||mode==='T3')){
+        const y = side==='below' ? cy - r - LBL - 30 : ly - LBL - 30; s += pillAt(cx,y,pillLabel(e),LBL); pillTop = Math.min(pillTop,y);
+      } }
+    const lab = labelOf(it);
+    if (lab && !(it.e && (it.e.fresh||it.e.onset) && mode==='T3')) s += txt(cx,ly,lab,LBL,it.e&&it.e.ghost?DIM:LIGHT,mode==='T4'?700:800);
+    x0 += sw;
+  }
+  if (p.refused){ // right of the row; above its last place when the row ends at the screen's edge
+    if (align==='right') s += blockedMark(p.refused,x-r*1.4,cy-r*2.7,r*.85);
+    else s += blockedMark(p.refused,(align==='center'?x+w/2:x+w)+r*1.6,cy,r*.85); }
+  const labelTop = side==='above' ? ly - LBL : cy - r;
+  const top = Math.min(cy - r*1.3, labelTop, pillTop), bottom = side==='below' ? ly + 6 : cy + r + 8;
+  return { s, w, top, bottom };
+}
+
+// ---------------------------------------------------------------- the 3-place room (status-d60.md R19-R25, 2026-12-21)
+// One room of 3 places, ranked Major > Damage > Minor; Majors hold 2 places at most. When the room is full, a new
+// status pushes out the least recently fed building status of the same or lower rank (lowest rank first); if there is
+// none, a new Major or Damage pushes out the oldest running Minor. A running Major or Damage is never pushed out.
+// fed = seconds since the status last received a stack (for a running Minor: since it started running).
+const RANK = { major:0, damage:1, minor:2 };
+const rk = e => RANK[C[e.id].grp];
+function victim(live,a){
+  const majors = live.filter(e=>rk(e)===0).length, building = e => e.run==null && !e.pers;
+  const byAge = (x,y) => (y.fed||0)-(x.fed||0);
+  if (a===0 && majors>=2) return live.filter(e=>rk(e)===0 && building(e)).sort(byAge)[0] || null;
+  if (live.length < 3) return null;
+  const c = live.filter(e=>building(e) && rk(e)>=a).sort((x,y)=>rk(y)-rk(x) || byAge(x,y));
+  if (c.length) return c[0];
+  if (a<2) return live.filter(e=>rk(e)===2).sort(byAge)[0] || null;
+  return null;
+}
+function asR3(p,ov){
+  if (!p) return p;
+  const q = Object.assign({}, p, ov||{});
+  const src = q.list || [...(q.maj||[]),...(q.sh||[])].filter(Boolean);
+  const list = src.map(e=>Object.assign({},e,{next:0,dmg:0})).sort((x,y)=>rk(x)-rk(y));
+  const live = list.filter(e=>!e.ghost);
+  for (const a of [0,1,2]){ const v = victim(live,a); if (!v) continue;
+    if (rk(v)===a){ v.next = 1; v.dmg = 0; } else if (!v.next) v.dmg = 1; }
+  q.list = list; delete q.maj; delete q.sh; return q;
+}
+const row = (p,...a) => p.list ? plateRow3(p,...a) : plateRow(p,...a);
+function restBadge(R,cx,cy,r){
+  return el('circle',{cx,cy,r:r*.8,fill:'rgba(14,18,30,.8)'}) + el('circle',{cx,cy,r,fill:'none',stroke:DIM,'stroke-width':r*.24}) +
+    (R.phase==='dream' ? el('circle',{cx,cy,r,fill:'none',stroke:LIGHT,'stroke-width':r*.24,'stroke-dasharray':'4 4'}) : arc(cx,cy,r,R.p,HEAL,r*.24)) +
+    glyph('rest',cx,cy,r*1.02,LIGHT);
+}
+// The 3 places as a row (sorted by rank) or as a triangle (the highest rank at the top).
+function plateRow3(p,x,cy,r,align,side,mode){
+  const tri = pick.shape==='tri', slots = [0,1,2].map(i=>p.list[i]||null);
+  const quiet = mode==='none' || mode==='T2';
+  const labelOf = e => quiet ? '' : mode==='T4' ? nm(e.id) : tg(e.id);
+  const preLab = it => quiet ? '' : it.rest ? (mode==='T4'?'Rest':'RST') : (mode==='T4'?AX[it.sh[0]].name:AX[it.sh[0]].tag);
+  const pre = []; if (p.rest) pre.push({rest:1}); for (const sh of p.shields||[]) pre.push({sh});
+  const preSlot = it => Math.max(2*r+18, nameW(preLab(it),LBL)+10);
+  const preW = pre.reduce((a,it)=>a+preSlot(it),0) + (pre.length ? r*.6 : 0);
+  const APEX = 1.9*r;
+  let roomW, pos;
+  if (!tri){
+    const ws = slots.map(e=>Math.max(2*r+18, e ? nameW(labelOf(e),LBL)+10 : 0));
+    roomW = ws.reduce((a,b)=>a+b,0); let xx = 0;
+    pos = ws.map(sw=>{ const c = xx+sw/2; xx += sw; return {dx:c,dy:0,lab:side}; });
+  } else {
+    const lw = Math.max(0, ...slots.slice(1).map(e=>e?nameW(labelOf(e),LBL):0));
+    const half = r + 12, out = half + r + r*.9 + 10 + lw;
+    roomW = 2*out;
+    pos = [{dx:out,dy:-APEX,lab:'above'},{dx:out-half,dy:0,lab:'left'},{dx:out+half,dy:0,lab:'right'}];
+  }
+  const w = preW + roomW, x0 = align==='center' ? x-w/2 : align==='right' ? x-w : x;
+  const ly = side==='below' ? cy + r + LBL + 6 : cy - r - 9;
+  let s = '', labTop = side==='above' ? ly - LBL : cy - r, pillTop = Infinity;
+  let px = x0;
+  for (const it of pre){ const sw = preSlot(it), cx = px + sw/2;
+    if (it.rest) s += restBadge(p.rest,cx,cy,r);
+    else { s += shieldMark(it.sh[0],it.sh[1],cx,cy,r*.78);
+      const fresh = (p.shields||[]).filter(z=>z[2]);
+      if (it.sh[2] && it.sh===fresh[0] && (mode==='T2'||mode==='T3')){ const y = (tri ? cy - APEX - r - 9 - LBL : side==='below' ? cy-r : ly-LBL) - 30;
+        s += pillAt(cx+(fresh.length-1)*sw/2,y,fresh.map(z=>AX[z[0]].name).join(', ')+' protected',LBL); pillTop = Math.min(pillTop,y); } }
+    const lab = preLab(it); if (lab) s += txt(cx,ly,lab,LBL,LIGHT,mode==='T4'?700:800);
+    px += sw; }
+  const rx0 = x0 + preW;
+  slots.forEach((e,i)=>{ const P_ = pos[i], cx = rx0 + P_.dx, by = cy + P_.dy;
+    if (!e){ s += socket(cx,by,r); return; }
+    if (e.out) s += badge(Object.assign({},e.out,{ghost:1}), cx - r*1.5, by - (tri ? r*1.25 : 0), r*.55, {op:.6});
+    s += badge(e,cx,by,r);
+    const lab = labelOf(e);
+    if (lab && !((e.fresh||e.onset) && mode==='T3')){
+      let lx = cx, lyy, anchor = 'middle';
+      if (P_.lab==='above') lyy = by - r - 9;
+      else if (P_.lab==='below') lyy = by + r + LBL + 6;
+      else if (P_.lab==='left'){ lx = cx - r - ((e.next||e.dmg) ? r*.9 : 0) - 8; lyy = by + LBL*.36; anchor = 'end'; }
+      else { lx = cx + r + 8; lyy = by + LBL*.36; anchor = 'start'; }
+      s += txt(lx,lyy,lab,LBL,e.ghost?DIM:LIGHT,mode==='T4'?700:800,anchor);
+      labTop = Math.min(labTop, lyy - LBL);
+    } });
+  slots.forEach((e,i)=>{ if (!e || !(e.fresh||e.onset) || !(mode==='T2'||mode==='T3')) return;
+    const y = (tri ? cy - APEX - r - 9 - LBL : side==='below' ? cy - r : ly - LBL) - 30;
+    s += pillAt(rx0 + pos[i].dx, y, pillLabel(e), LBL); pillTop = Math.min(pillTop,y); });
+  if (p.refused){
+    if (align==='right') s += blockedMark(p.refused,x-r*1.4,cy-(tri?APEX:0)-r*2.7,r*.85);
+    else s += blockedMark(p.refused,(align==='center'?x+w/2:x+w)+r*1.6,cy,r*.85); }
+  const top = Math.min(cy - (tri?APEX:0) - r*1.3, labTop, pillTop), bottom = side==='below' ? ly + 6 : cy + r + 8;
+  return { s, w, top, bottom };
+}
+
+function hpBar(cx,y,w,h,p,num){
+  const f = p.hp;
+  let s = el('rect',{x:cx-w/2-2,y:y-2,width:w+4,height:h+4,rx:(h+4)/2,fill:'rgba(10,12,20,.82)'});
+  if (p.endAt){ s += el('rect',{x:cx-w/2+w*f,y,width:w*(p.endAt-f),height:h,fill:'rgba(157,245,138,.28)'});
+    s += el('rect',{x:cx-w/2+w*p.endAt-1.5,y:y-6,width:3,height:h+12,rx:1.5,fill:HEAL,stroke:INK,'stroke-width':.8}); }
+  s += el('rect',{x:cx-w/2,y,width:w*f,height:h,rx:h/2,fill:f<.3?'#ff5a4a':HPC});
+  if (p.gain) s += el('rect',{x:cx-w/2+w*(f-p.gain),y,width:w*p.gain,height:h,fill:HEAL});
+  if (p.lost) s += el('rect',{x:cx-w/2+w*f,y,width:w*p.lost,height:h,fill:'#fff'});
+  for (let i=1;i<8;i++) s += el('rect',{x:cx-w/2+w*i/8-1,y,width:2,height:h,fill:'rgba(10,12,20,.5)'});
+  if (num) s += txt(cx+w/2+8,y+h-1,num,Math.max(14,h+6),LIGHT,800,'start');
+  return s;
+}
+function floats(p,x,y){ if (!p.float) return '';
+  return p.float.map(([v,k],i)=>txt(x+i*46,y,v,22,k==='heal'?HEAL:PSN,900,'start')).join(''); }
+
+// ---------------------------------------------------------------- the crosshair and the gauge (R41, R42)
+function reticle(){ const k = 49.7/60;
+  return `<g transform="translate(960 540) scale(${k})"><circle r="15" fill="none" stroke="#10141f" stroke-width="5"/><circle r="15" fill="none" stroke="#fff" stroke-width="2.4"/><circle r="2.6" fill="#fff" stroke="#10141f" stroke-width="1.2"/></g>`; }
+function gauge(st){
+  const p = st.self, shields = p.shields||[];
+  const maj = p.list ? p.list.filter(e=>rk(e)===0 && !(e.ghost&&e.run===0)) : (p.maj||[null,null]).map(e=>e&&e.ghost&&e.run===0?null:e);
+  const top = 540 + 1080*.045; let s = '';
+  if (!maj.some(Boolean) && !shields.length && !st.word) return '';
+  const cw = 132, gap = 12, n = Math.max(1,maj.length), x0 = 960 - (n*cw + (n-1)*gap)/2;
+  if (maj.some(Boolean)) maj.forEach((e,i)=>{
+    const x = x0 + i*(cw+gap), y = top;
+    if (!e){ s += el('rect',{x,y:y-7,width:cw,height:32,rx:8,fill:'none',stroke:'rgba(244,246,250,.35)','stroke-width':1.3,'stroke-dasharray':'4 4'}); return; }
+    const running = e.run!=null, one = e.n!=null && CAP-e.n===1;
+    s += `<g opacity="${e.ghost?.3:e.paused?.45:1}">`;
+    s += el('rect',{x,y:y-7,width:cw,height:32,rx:8,fill:PLATE,stroke:running&&!e.paused?LIGHT:'rgba(244,246,250,.25)','stroke-width':running?3:1});
+    let cx = x+14;
+    if (running){ s += glyph('lock',cx,y+9,18,LIGHT); cx += 20; }
+    s += glyph(e.id,cx,y+9,18,glyphCol(e)); cx += 14;
+    for (const a of e.holds||[]){ cx += 6; s += glyph(AX[a].g,cx,y+9,15,AMBER); cx += 10; }
+    const bx = cx + 8, bw = x + cw - 8 - bx;
+    if (running){ s += el('rect',{x:bx,y:y+3,width:bw,height:12,rx:3,fill:'rgba(8,10,18,.55)',stroke:'rgba(244,246,250,.55)','stroke-width':1.2});
+      s += el('rect',{x:bx,y:y+3,width:bw*e.run,height:12,rx:3,fill:ringCol(e)}); }
+    else { const c = (bw - 3*(CAP-1))/CAP; for (let k=0;k<CAP;k++){ const xx = bx + k*(c+3);
+      s += el('rect',{x:xx,y:y+3,width:c,height:12,rx:2,fill:'rgba(8,10,18,.55)',stroke:'rgba(244,246,250,.55)','stroke-width':1.2});
+      if (k < e.n) s += el('rect',{x:xx,y:y+3,width:c,height:12,rx:2,fill:one?AMBER:ringCol(e)}); } }
+    s += '</g>';
+    if (e.paused) s += el('circle',{cx:x+cw-4,cy:y+20,r:9,fill:'rgba(14,18,30,.96)',stroke:LIGHT,'stroke-width':1.2}) + glyph('pause',x+cw-4,y+20,10,LIGHT,2);
+    if (e.next) s += `<path d="M${x-12} ${y+2}v14l9 -7Z" fill="${AMBER}" stroke="${INK}" stroke-width="1.2"/>`;
+  });
+  const sx = maj.some(Boolean) ? x0 + n*cw + (n-1)*gap + 26 : 960 - (shields.length-1)*17;
+  shields.forEach(([a,left],i)=>{ s += shieldMark(a,left,sx+i*34,top+8,13); });
+  if (st.word) s += txt(960,top+62,st.word,26,LIGHT,900);
+  return `<g transform="translate(960 ${top}) scale(${zk()}) translate(-960 ${-top})">${s}</g>`;
+}
+
+// ---------------------------------------------------------------- your plate, by layout
+function selfPlate(st,bg,wide){
+  const p = st.self, L = pick.layout; let s = '';
+  if (L==='L1'){ // the console plate: the badges sit on the console's health block; the Evolve prompt moves left of them
+    s += st.dream ? el('rect',{x:1684,y:722,width:210,height:48,fill:'#000'}) : patch(1684,722,208,48,-60,bg); // grass from above the old prompt
+    const R = row(p,1888,724,19,'right','below',pick.names);
+    s += R.s + prompt(1888 - R.w - 22 - 196, 708);
+    s += hpOverlay(p) + floats(p,1716,790);
+  } else { // L2: over your Pokémon's head, adaptive
+    let ax = wide ? 545 : 570, ay = wide ? 205 : 398; // the head of your Pokémon in each capture
+    const top = pick.view.has('top'); if (top) ay = 40;  // a tall Pokémon: the head at the top edge
+    const r = 17*zk(), rowDy = -32*zk();
+    const probe = row(p,ax,ay+rowDy,r,'center','above',pick.names);
+    let dy = 0; const MIN = 108;  // below the portrait card
+    if (probe.top < MIN) dy = MIN - probe.top;
+    const halfW = Math.max(probe.w,190)/2 + 10; const cx = Math.min(Math.max(ax,halfW+12),1908-halfW);
+    const barY = ay + dy;
+    s += hpBar(cx,barY,190,11,p,'');
+    s += row(p,cx,barY+rowDy,r,'center','above',pick.names).s;
+    s += floats(p,cx+105,barY+12);
+    if (dy>0 && ay < 100){ const ty = probe.top + dy - 8; s += `<path d="M${cx-10} ${ty}l10 -10l10 10" fill="none" stroke="${LIGHT}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="paint-order:stroke"/>` + txt(cx+18,ty-2,'head above the screen',14,LIGHT,700,'start'); }
+    s += hpOverlay(p);
+  }
+  return s;
+}
+// the console's health block shows full health in the capture; draw the moment's health over its bar and numeral
+function hpOverlay(p){
+  const f = p.hp; if (f>=1 && !p.endAt && !p.lost) return '';
+  let s = el('rect',{x:1714,y:860,width:162,height:24,rx:4,fill:'#1d2b22'});
+  for (let i=0;i<8;i++){ const lit = i < Math.round(f*8), lost = p.lost && !lit && i < Math.round((f+p.lost)*8);
+    s += el('rect',{x:1716+i*20,y:862,width:18,height:20,rx:2,fill:lost?'#fff':lit?(f<.3?'#ff5a4a':'#46c94a'):'#33403a'}); }
+  if (p.endAt) s += el('rect',{x:1716+160*p.endAt-2,y:855,width:3,height:34,rx:1.5,fill:HEAL,stroke:INK,'stroke-width':.8});
+  s += el('rect',{x:1712,y:806,width:96,height:48,fill:'#2b3a31'}) + txt(1760,846,Math.round(HPMAX*f),44,'#fff',800);
+  return s;
+}
+function prompt(x,y){
+  return el('rect',{x,y,width:196,height:34,rx:8,fill:'rgba(46,62,52,.92)',stroke:'rgba(255,255,255,.5)','stroke-width':1.2}) +
+    el('circle',{cx:x+20,cy:y+17,r:8,fill:'none',stroke:'#cfd6e6','stroke-width':2}) +
+    txt(x+38,y+24,'Hold',18,'#fff',800,'start') + el('rect',{x:x+86,y:y+6,width:22,height:22,rx:4,fill:'#fff'}) +
+    `<text x="${x+97}" y="${y+23}" fill="#1a2030" font-size="16" font-weight="800" text-anchor="middle" font-family="${FONT}">F</text>` +
+    txt(x+116,y+24,'Evolve',18,'#fff',800,'start');
+}
+
+// ---------------------------------------------------------------- the target's plate, and the reduced plates
+const TGT = { duel:[977,392], wide:[1278,248] };   // above the Snorlax's head in each capture
+const OTHERS = [[734,372],[846,356]];               // the small purple and the grey enemy in the wide capture
+function targetPlate(st,wide){
+  const T = st.tgt; if (!T) return '';
+  const empty = T.hp>=1 && !(T.maj||[]).some(Boolean) && !(T.sh||[]).some(Boolean) && !(T.list||[]).length;
+  if (empty) return '';
+  const [cx,barY] = wide ? TGT.wide : TGT.duel; let s = '';
+  s += hpBar(cx,barY,130,8,T,'');
+  s += row(T,cx,barY-26*zk(),15*zk(),'center','above',pick.names).s;
+  if (st.blocked) s += blockedMark(st.blocked,cx+90,barY+62,15);
+  return s;
+}
+function reducedPlates(st){
+  return (st.others||[]).map((o,i)=>{ const [x,y] = OTHERS[i];
+    return hpBar(x,y,56,6,{hp:o.hp},'') + (o.run ? badge(o.run,x,y-18*zk(),10*zk()) : ''); }).join('');
+}
+
+// ---------------------------------------------------------------- Rest and the dream view stand-in
+function restPanel(st){
+  const R = st.self.rest; if (!R) return st.shopHint ? hintLine(960,700,[['?','Dream shop (optional)']]) : '';
+  const w = 380, x = 960 - w/2, y = 650; let s = '';
+  s += el('rect',{x,y,width:w,height:R.phase==='rec'?70:62,rx:10,fill:'rgba(14,18,30,.82)',stroke:'rgba(244,246,250,.5)','stroke-width':1.2});
+  if (R.phase==='rec'){
+    s += txt(x+16,y+26,'REST · RECOVERY',17,LIGHT,850,'start') + txt(x+w-16,y+26,R.left,17,LIGHT,800,'end');
+    s += el('rect',{x:x+16,y:y+38,width:w-32,height:10,rx:5,fill:'rgba(244,246,250,.18)'}) + el('rect',{x:x+16,y:y+38,width:(w-32)*R.p,height:10,rx:5,fill:HEAL});
+    s += txt(x+16,y+64,'You cannot wake yet',14,DIM,700,'start');
+    s += hintLine(x+w-16,y+64,[['?','Dream shop']],'end',14);
+  } else {
+    s += txt(x+16,y+26,'REST · DREAM',17,LIGHT,850,'start');
+    s += hintLine(x+16,y+50,[['?','Hold: wake (0.75 s)'],['?','Dream shop']],'start',15);
+  }
+  if (R.shop) s += shopPanel();
+  return s;
+}
+function hintLine(x,y,pairs,anchor='middle',size=16){
+  const parts = pairs.map(([k,l])=>({k,l,w:22+6+nameW(l,size)+14})); const tw = parts.reduce((a,p)=>a+p.w,0);
+  let cx = anchor==='middle' ? x-tw/2 : anchor==='end' ? x-tw : x, s = '';
+  for (const p of parts){ s += el('rect',{x:cx,y:y-size+1,width:20,height:size+4,rx:4,fill:'rgba(244,246,250,.9)'}) +
+    `<text x="${cx+10}" y="${y}" fill="#1a2030" font-size="${size-2}" font-weight="800" text-anchor="middle" font-family="${FONT}">${p.k}</text>` +
+    txt(cx+26,y,p.l,size,LIGHT,750,'start'); cx += p.w; }
+  return s;
+}
+function shopPanel(){
+  const x = 1250, y = 250, w = 380, h = 380; let s = '';
+  s += el('rect',{x,y,width:w,height:h,rx:12,fill:'rgba(14,18,30,.86)',stroke:'rgba(244,246,250,.55)','stroke-width':1.4});
+  s += txt(x+20,y+36,'DREAM SHOP',20,LIGHT,900,'start') + txt(x+20,y+60,'Stand-in. The growth design owns it.',14,DIM,700,'start');
+  for (let i=0;i<3;i++) s += el('rect',{x:x+20,y:y+82+i*94,width:w-40,height:80,rx:8,fill:'rgba(244,246,250,.06)',stroke:'rgba(244,246,250,.25)','stroke-width':1,'stroke-dasharray':'5 5'});
+  return s;
+}
+function ripple(kind,wide){
+  const [x,y] = wide ? [1290,420] : [975,548];
+  const n = kind===2 ? 3 : 2; let s = '';
+  for (let i=0;i<n;i++) s += el('ellipse',{cx:x,cy:y,rx:40+i*34,ry:9+i*8,fill:'none',stroke:'rgba(235,240,255,'+(.55-i*.15)+')','stroke-width':2.2-i*.5});
+  return s;
+}
+// the console and the top cards stay drawn normally in the dream view
+// the portrait card, the map label, the Evolve prompt, Reflex, the health block, the moves
+// ---------------------------------------------------------------- the sheet: every status in every state
+function sheet(){
+  const r = 17*zk(), ids = ['stun','sleep','silence','root','blind','burn','poison','slow','confusion'];
+  let s = `<image href="bg/duel.jpg" x="0" y="0" width="1920" height="1080"/><rect width="1920" height="1080" fill="rgba(0,0,0,.08)"/>`;
+  const cols = [['Building 2 of 5',e=>E(e,{n:2})],['One away',e=>E(e,{n:4})],['Running',e=>E(e,{run:.6})],
+    ['Running, holds some axes',e=>C[e].grp==='major'?E(e,{run:.6,holds:['A']}):null],['Lasting (no drain)',e=>e==='poison'?E(e,{pers:1}):null],
+    ['Leaving',e=>E(e,{n:2,ghost:1})],['Yours, next out',e=>E(e,{n:3,mine:1,next:1})]];
+  const X0 = 300, DX = 205, Y0 = 130, DY = 86;
+  const plate = (x,y,w,h) => el('rect',{x,y,width:w,height:h,rx:10,fill:'rgba(10,12,20,.55)'});
+  s += plate(40,Y0-78,1840,DY*ids.length+60);
+  cols.forEach(([t],j)=>{ s += txt(X0+j*DX,Y0-42,t,16,LIGHT,800); });
+  ids.forEach((id,i)=>{ const y = Y0 + i*DY;
+    s += txt(70,y+7,C[id].name,LBL,LIGHT,800,'start') + txt(200,y+7,{major:'Major',damage:'Damage',minor:'Minor'}[C[id].grp],15,DIM,700,'start');
+    cols.forEach(([,f],j)=>{ const e = f(id); if (e) s += badge(e,X0+j*DX,y,r); }); });
+  const yS = Y0 + ids.length*DY + 30;
+  s += plate(40,yS-48,1840,110) + txt(70,yS+7,'Protected',LBL,LIGHT,800,'start');
+  [['M','Movement'],['A','Action'],['S','Sight']].forEach(([a,n],j)=>{ s += shieldMark(a,.7,X0+j*DX,yS,r*.78) + txt(X0+j*DX,yS+r*1.2+30,n,15,LIGHT,700); });
+  s += txt(X0+3*DX+40,yS+7,'Blocked',LBL,LIGHT,800,'start') + blockedMark('stun',X0+4*DX+40,yS,r*.85);
+  s += txt(X0+5*DX,yS+7,'Paused part',LBL,LIGHT,800,'start') + badge(E('silence',{run:.6,paused:1}),X0+6*DX+20,yS,r);
+  return s;
+}
+const HUD_CLIPS = [[8,6,324,92],[1606,14,310,52],[1686,726,206,40],[1444,778,246,120],[1700,794,192,104],[1624,904,282,150]];
+
+// ---------------------------------------------------------------- the frame
+function draw(){
+  clipN = 0;
+  const mo = M[pick.moment], raw = mo.steps[pick.step], r3 = pick.room==='R3', o3 = raw.r3 || {};
+  const st = r3 ? Object.assign({}, raw, { self:asR3(raw.self,o3.self), tgt:raw.tgt && asR3(raw.tgt,o3.tgt), say:o3.say || raw.say }) : raw;
+  const wide = mo.wide || pick.view.has('wide');
+  const bg = wide ? 'bg/wide.jpg' : 'bg/duel.jpg';
+  let base;
+  if (st.dream){
+    const clips = HUD_CLIPS.filter((c,i)=>!(i===2 && pick.layout==='L1')).map(([x,y,w,h],i)=>`<clipPath id="hud${i}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><image href="${bg}" width="1920" height="1080" clip-path="url(#hud${i})"/>`).join('');
+    base = `<rect width="1920" height="1080" fill="#000"/><g class="${pick.view.has('still')?'':'pulse'}" opacity=".8"><image href="${bg}" width="1920" height="1080" filter="url(#dream)"/></g>` +
+      (st.ripple ? ripple(st.ripple,wide) : '') + clips;
+  } else base = `<image href="${bg}" x="0" y="0" width="1920" height="1080"/>`;
+  const over = selfPlate(st,bg,wide) + targetPlate(st,wide) + (wide ? reducedPlates(st) : '') + gauge(st) + reticle() + restPanel(st);
+  const isSheet = pick.view.has('sheet');
+  const defs = `<defs><filter id="dream" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values=".33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 0 0 0 1 0"/>
+    <feConvolveMatrix order="3" kernelMatrix="-1 -1 -1 -1 8 -1 -1 -1 -1" preserveAlpha="true" edgeMode="duplicate"/>
+    <feComponentTransfer><feFuncR type="linear" slope="2.4" intercept="-.04"/><feFuncG type="linear" slope="2.4" intercept="-.04"/><feFuncB type="linear" slope="2.6" intercept="-.02"/></feComponentTransfer>
+    <feGaussianBlur stdDeviation="1" result="e"/><feGaussianBlur in="e" stdDeviation="6" result="g"/>
+    <feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="e"/></feMerge></filter></defs>`;
+  let scene = isSheet ? `<g id="scene">${sheet()}</g>` : `<g id="scene">${base}${over}</g>`;
+  if (pick.view.has('eye')){
+    const filters = [2,4.5,8.5].map((b,i)=>`<filter id="b${i}" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${b}"/></filter>`).join('');
+    const masks = [90,260,520].map((r,i)=>`<mask id="m${i}"><rect width="1920" height="1080" fill="black"/><circle cx="960" cy="540" r="${r}" fill="white"/></mask>`).join('');
+    scene = `<defs>${filters}${masks}${scene}</defs>` +
+      `<use href="#scene" filter="url(#b2)"/><use href="#scene" filter="url(#b1)" mask="url(#m2)"/><use href="#scene" filter="url(#b0)" mask="url(#m1)"/><use href="#scene" mask="url(#m0)"/>`;
+  }
+  const f = document.getElementById('f'); f.innerHTML = defs + scene;
+  f.classList.toggle('gray', pick.view.has('gray'));
+  f.style.filter = pick.cvd==='none' ? '' : `url(#cvd-${pick.cvd})`;
+  document.getElementById('stage').classList.toggle('one', pick.view.has('one'));
+  const stepTxt = mo.steps.length>1 ? ` Step ${'abc'[pick.step]} of ${mo.steps.length}.` : '';
+  document.getElementById('say').innerHTML = `<b>Moment ${pick.moment+1}: ${mo.t}.</b>${stepTxt} ` + st.say;
+  const lab = k => OPT[k].items.find(i=>i[0]===pick[k])[1];
+  if (isSheet) document.getElementById('say').innerHTML = '<b>Sheet.</b> Every starter status in every state, at the chosen size, on the game\'s grass. Rows are statuses, columns are states. "Holds some axes" shows only for Majors; "Lasting" only for Poison.';
+  document.getElementById('picks').value = `Status look picks (${new Date().toISOString().slice(0,10)}):\n- Icon art: ${lab('icons')}\n- Colours: ${lab('colour')}\n- Frames: ${lab('frame')}\n- Protected axis: ${lab('guard')}\n- Size: ${lab('size')}\n- Notes: `;
+  const hues = statusHues();
+  document.getElementById('de').innerHTML = !hues.length ? '<p class="note">K1 uses no status colours: white, grey and the amber marks only.</p>' :
+    '<table><tr><th>Colour</th><th>Nearest reserved colour</th><th>ΔE</th></tr>' + hues.map(([n,h])=>{
+      const near = RESERVED.map(([rn,rh])=>[rn,rh,dE(h,rh)]).sort((x,y)=>x[2]-y[2])[0];
+      const sw = c => `<span style="display:inline-block;width:14px;height:14px;border-radius:7px;background:${c};vertical-align:-2px;margin-right:6px;outline:1px solid #000"></span>`;
+      return `<tr><td>${sw(h)}${n}</td><td>${sw(near[1])}${near[0]}</td><td style="color:${near[2]<20?'#ff9a8a':'#cfd6e6'}">${near[2].toFixed(1)}${near[2]<20?' (under 20)':''}</td></tr>`; }).join('') + '</table>';
+  syncButtons();
+}
+
+// ---------------------------------------------------------------- controls
+const ctl = document.getElementById('controls');
+function group(label,small,cls){ const box = document.createElement('div'); box.className = 'ctl'+(cls?' '+cls:'');
+  box.innerHTML = `<b>${label}</b><div class="opts"></div><small>${small}</small>`; ctl.append(box); return box.querySelector('.opts'); }
+const momentBox = group('Moment','Arrow keys step through the steps, then the moments (status-d60.md R45)','wide');
+M.forEach((m,i)=>{ const b = document.createElement('button'); b.textContent = `${i+1} ${m.t}`; b.dataset.k='moment'; b.dataset.v=i;
+  b.onclick = () => { pick.moment = i; pick.step = 0; draw(); }; momentBox.append(b); });
+const stepBox = group('Step','Some moments happen in steps');
+['a','b','c'].forEach((n,i)=>{ const b = document.createElement('button'); b.textContent = 'Step '+n; b.dataset.k='step'; b.dataset.v=i;
+  b.onclick = () => { if (i < M[pick.moment].steps.length){ pick.step = i; draw(); } }; stepBox.append(b); });
+for (const [key,o] of Object.entries(OPT)){
+  const box = group(o.label,o.small);
+  for (const [val,lab] of o.items){
+    const b = document.createElement('button'); b.textContent = lab; b.dataset.k = key; b.dataset.v = val;
+    b.onclick = () => { if (o.multi) { pick.view.has(val) ? pick.view.delete(val) : pick.view.add(val); } else pick[key] = val; draw(); };
+    box.append(b);
+  }
+}
+function syncButtons(){
+  for (const b of ctl.querySelectorAll('button')){
+    const k = b.dataset.k, v = b.dataset.v;
+    if (k==='moment') b.setAttribute('aria-pressed', +v===pick.moment);
+    else if (k==='step'){ b.setAttribute('aria-pressed', +v===pick.step); b.disabled = +v >= M[pick.moment].steps.length; }
+    else if (k==='view') b.setAttribute('aria-pressed', pick.view.has(v));
+    else b.setAttribute('aria-pressed', pick[k]===v);
+  }
+}
+document.addEventListener('keydown', e => {
+  if (e.key!=='ArrowRight' && e.key!=='ArrowLeft') return;
+  const fwd = e.key==='ArrowRight', n = M[pick.moment].steps.length;
+  if (fwd){ if (pick.step < n-1) pick.step++; else if (pick.moment < M.length-1){ pick.moment++; pick.step = 0; } }
+  else { if (pick.step > 0) pick.step--; else if (pick.moment > 0){ pick.moment--; pick.step = M[pick.moment].steps.length-1; } }
+  draw();
+});
+
+// ---------------------------------------------------------------- the legend
+const LEG = [
+  ['Building: cells fill per stack', s=>badge(E('stun',{n:2}),28,28,15)],
+  ['One stack from triggering', s=>badge(E('stun',{n:4}),28,28,15)],
+  ['Running lock: the ring drains', s=>badge(E('root',{run:.6}),28,30,15)],
+  ['Lock holding only some axes (here Action)', s=>badge(E('sleep',{run:.7,holds:['A']}),24,31,14)],
+  ['Paused part: dimmed, clock running', s=>badge(E('noatk',{run:.6,paused:1}),26,28,15)],
+  ['Next out for a new status of its rank', s=>badge(E('slow',{n:1,next:1}),34,28,14)],
+  ['Open only to a higher rank (2+2: only to Damage)', s=>badge(E('confusion',{run:.6,dmg:1}),34,26,14)],
+  ['Does not wear off', s=>badge(E('poison',{pers:1}),28,28,14)],
+  ['Your kit filled it', s=>badge(E('burn',{n:3,mine:1}),28,25,14)],
+  ['Pushed out, leaving', s=>badge(E('slow',{n:2,ghost:1}),32,24,14)],
+  ['Protected axis (here Movement)', s=>shieldMark('M',.7,28,26,13)],
+  ['Blocked: rejected or refused', s=>blockedMark('stun',32,26,13)],
+  ['Resting: the ring is the recovery', s=>plateRow({rest:{phase:'rec',p:.5},maj:[],sh:[]},6,28,14,'left','below','none').s.split('<line')[0]],
+];
+document.getElementById('legend').innerHTML = LEG.map(([t,f])=>`<div><svg viewBox="0 0 56 56">${f()}</svg>${t}</div>`).join('');
+draw();
+</script>
+</body>
+</html>
