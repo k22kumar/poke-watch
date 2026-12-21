@@ -277,3 +277,81 @@ the new headless mode on the real GPU.
   (`conceal --never`), the pixels today's fade shows through the tall grass that a grass that never fades hides: 8,683
   over 15 places behind the grass, 1,544,134 over 12 places with the Pokémon inside it (the near-lens fade): F328 is real
   for the tall grass with the flag off, and the row turns it off.
+- **Enclosed places** (F263, F265; `npx tsx scripts/camtight.ts --enclosed [--camx] [--camx-set …]`, 300 runs: ten
+  places, five ways of walking, six bodies; a move over 0.5 m in one frame against the same rig with nothing in the way):
+
+  | Run | Runs with such a move | Frames | The largest | Frames behind a solid | Frames faded over half |
+  |---|---|---|---|---|---|
+  | Today (flag off) | 66 | 135 | 3.22 m | 0 | 940 |
+  | The experiment, starting values (move in) | 94 | 268 | 4.64 m | 0 | 800 |
+  | The experiment, swap | 94 | 268 | 4.64 m | 0 | 813 |
+  | The experiment at today's distance (0.6) | 69 | 142 | 3.26 m | 0 | 879 |
+  | The experiment at 0.8, the four movement dials off | 90 | 247 | 4.64 m | 0 | 895 |
+
+  The added abrupt moves come from the longer starting distance, not from the smoothing: a longer arm is cut by a
+  corner faster than the lens may follow (F263's limit, the obstacle dial's 15 m/s), mostly the biggest bodies dashing
+  and flicking. At today's distance the dials add 3 runs. The body fades over half less often (940 to 800 frames). The
+  first run of the experiment had 1 frame with the lens behind the wall of the slope (Croconaw dashing down it): the
+  offset's cut tested the eye as the sim has it, and the stair offset lifted the drawn eye; both are tested now.
+
+### Decided without asking (D10)
+
+Each can be undone in code or by a row, without moving a recorded decision, a contract or a shipped baseline; each is
+covered by a test or a gate; each has a measured result above.
+
+1. **The flag is a page-wide object** (`CAMX.on`), set by `?camx=1` or the panel's row, read by the rig by reference.
+   Alternative: a rule in `ctx.rules` (hashed: it would reach the replays). Test: `tests/camx.test.ts` (the panel; the
+   flag off by default); gate: the frame check and every replay as recorded.
+2. **The camera's rows are five groups** ("Camera", "Camera: smoothing dials", "Camera: near a wall", "Camera: keep your
+   Pokémon in view", "Camera: silhouette") instead of one group of 33 rows, so the panel stays readable. Test: every row
+   is a row of `TESTING_ROWS` under a group starting "Camera".
+3. **Starting values the brief did not give** (rows, so the owner sets them): the swap at under 40 % of the right
+   shoulder's room and back at 80 %, held 0.3 s, crossing in 0.35 s; keep in view at 35 % of the body hidden, held
+   0.1 s, back at 20 %, rising at most 1.2 m; the silhouette from 5 % hidden, gone at 1 %, at 6 a second; the landing's
+   catch for up to 4 × its time; nine sample points on the body's front. Measured: F316's and F318's tables.
+4. **The horizontal dial is a plain critically damped spring**, so it trails a moving body by its speed × its time
+   (0.36 m at a 6 m/s run at 0.06 s); the follow-through is a second, slower spring held within its most. Alternative:
+   a spring that predicts the body's move (no steady trail, but it overshoots a jolt). Test: the jolt probe (the
+   experiment's lens moves under half of a 0.3 m jolt in its first frame).
+5. **Every offset is applied after the arm and cut by halving** until the lens keeps its clearance and both the eye and
+   the eye as drawn (the stair offset on it) see it; the keep-in-view rise is part of the offset. Alternative: smoothing
+   the arm's shares (the world's limits would then have to be searched again). Gates: `rigstats-camx` (0 frames within
+   the clearance on every replay track), `camtight --enclosed --camx` (0 frames behind a solid; one before the second
+   origin was added).
+6. **Keep in view picks the nearest of three candidates** (in along the arm, never nearer the body than where it starts
+   to fade; up; toward the middle), by the lens's move; the arm is tried first on a tie. Test: the log scene (hidden
+   share under the threshold with the rule, over it without), no back-and-forth over 2 s.
+7. **The swap measures each shoulder's room by the eye's reach along it** (`RigProbe.reach`), and the side crosses with
+   a sine ease. Test: the wall scene (one swap at 5 cm, back past the wall's end, at most two crossings).
+8. **Concealment fades as the flag-off camera fades it** (the row's 1): the brief's measure of "effective" (an enemy it
+   hides with the flag off stays hidden), and a row (0) that never fades it. Gate: `camx-conceal` (0 pixels).
+9. **The fade's class is a vertex attribute written once per mesh**, and the experiment's materials are built only
+   when the flag is first on (F324: a flag-off page builds the same objects as `main`). Alternative: split the world's
+   chunks by class at build (more meshes for every page). Gate: the frame check, 10 of 10 identical.
+10. **A face with no collider of its own takes the collider it is part of** (a cut trunk's top), else the concealment
+    volume it stands in, else clear. Test: the class table in `tests/camx.test.ts`.
+11. **The aim follows the experiment's lens through the ray** (`AimRay.lensPass: 0`, optional, absent with the flag
+    off) rather than per-collider lens flags in the physics world (rebuilt on every toggle). Test: the cover-prop aim
+    test; every replay as recorded.
+12. **The brief's extra gates join the `render` profile** (`rigstats`, `rigstats-camx`, `camx-conceal`,
+    `gpu-release-camx`) for as long as the flag lives; its promotion or removal brief retires the flagged three.
+
+### What to look for in play
+
+1. Drops, walls, the tunnel: does the camera move smoothly, with no jerk and no bounce back and forth? The longer
+   starting distance hops more in tight places for the biggest bodies (above); the Distance row brings it back.
+2. Aiming: does the view turn and the crosshair land at once and exactly where you point? The turn dial starts at 0
+   (instant).
+3. Your Pokémon: is it always in view without the camera fighting you, and does the outline show only when nothing
+   else helps? Behind the log the feet stay hidden under the threshold, so the outline shows the feet.
+4. Running: the camera trails a little (the horizontal spring and the follow-through, up to about 0.6 m at a run). Is it
+   expressive or does it drag?
+5. Near a wall on the right: "move in" (your Pokémon near the middle) against "swap" (your Pokémon right of the
+   crosshair).
+6. Cover rocks and trunks no longer go see-through: the camera stops in front of them. Railings now fade. Tall grass
+   fades as today; its row at 0 keeps it solid (then you see through leaves at the lens: F331).
+
+### Found not fixed
+
+F329 (the materials compile when the flag turns on in play), F330 (the aim reads the experiment's lens rule, TW4),
+F331 (with concealment never fading, a lens inside it looks through leaves). F328 measured (its row in ROADMAP).
