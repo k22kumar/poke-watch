@@ -44,6 +44,18 @@ test('the picture rule\'s uniforms start at the testing values and the card pull
   assert.equal(R.uMost.value, FRAMING.cardDepth.most);
 });
 
+// F326 (the TW2-P follow-up), measured on WebGPU with tools/tw1frames.mjs --set tw2p --tolerance <m>:
+// - over 2 cm a hovering Pokémon inside cover shows through it (hovering bodies have no wall test, docs/LOCOMOTION.md):
+//   Togetic in the 0.4 m cover, 136 pixels at 5 cm, 1 at 3 cm, none at 2 cm or less;
+// - under 2 cm a ground body pressed against a slanted face loses a column of its picture (the wild Rattata at the
+//   yard's slab in sweep-feraligatr-345: 88 pixels at 0, 18 at 1 cm, none at 2 cm or more).
+// The roster's CPU measure (square walls only) gives the same numbers at 0 and at 5 cm, so it cannot pin this
+test('the picture rule\'s tolerance sits between a body inside cover and a body against a slanted face (F326)', () => {
+  const t = PICTURE.cardRule.tolerance;
+  assert.ok(t <= 0.02, `tolerance ${t} m: a hovering body inside cover showed through it over 2 cm`);
+  assert.ok(t >= 0.02, `tolerance ${t} m: a body against a slanted face lost a column of its picture under 2 cm`);
+});
+
 test('the card batch: each card\'s body (radius, height) reaches its instance\'s body lane; a list without bodies has none', () => {
   const b = new CardBatch(4, new MeshBasicNodeMaterial());
   const B = b.attrs[6].array as Float32Array;

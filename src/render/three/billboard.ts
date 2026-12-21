@@ -140,7 +140,7 @@ export class CardRuleUniforms {
    *  depth (the ground in front of a body hides them as before) */
   readonly uFeet: N = uniform(0);
   /** a texel is hidden only where the world stands more than this nearer than its reference (m) */
-  readonly uTol: N = uniform(0.05);
+  readonly uTol: N = uniform(0.02);
   /** a texel the rule shows is drawn this far in front of the world at its pixel (m) */
   readonly uBias: N = uniform(0.02);
   /** the edge's reference is read this many pixels inside the body's edge, so a wall the body stands beside is not
