@@ -89,6 +89,8 @@ const DEFAULT_SPECIES = 'charmander';
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const audio = new Audio();
 const input = new Input(canvas);
+// task TW3: the experiment camera's raw mouse, asked at the next pointer lock (rules/camx.ts CAMX.rawMouse)
+input.rawMouse = () => CAMX.on && CAMX.rawMouse;
 
 // defaults and the migration of a saved copy (third person for new players; a camera the player picked is kept): ui/settings.ts
 let savedSettings: unknown = {};

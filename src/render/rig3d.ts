@@ -35,10 +35,10 @@
 // probe starts from the feet as the sim has them, and the offset never takes the lens into a solid's clearance or the
 // origin under the feet (task CT); the eye and every sim query ride the feet 1:1 (CL-Q3). The lens is locked to the body: no lag, no follow-through (owner, 2026-11-28). Nothing depends on
 // enemies, combat, speed or the direction the Pokémon moves in.
-import { FRAMING, followDistance, type LawShape } from '../rules/framing';
+import { FRAMING, cameraDistance, followDistance, type LawShape } from '../rules/framing';
 import { CHASE_CONFIG, RETICLE_Y, boomElevation, lookPitchRange, smoothDamp, type ChaseSettings, type ViewSample } from './camera';
 import { shoulderFor, type IdealArm, type Outline } from './framing';
-import { CAMX, type CamX } from '../rules/camx';
+import { CAMX, HEIGHT_MAX, type CamX } from '../rules/camx';
 
 /** the 3D rig's own numbers (the law's are FRAMING.law; the orbit, step and look band are CHASE_CONFIG's, as today) */
 export const RIG3D = {
@@ -174,7 +174,7 @@ class LensShare {
    *  and the arm's lengths); `pt(a, b)` the lens there; `bad(a, b)`: is the lens there blocked or hidden? */
   set(ta: number, tb: number, wa: number, wb: number, dt: number, snap: boolean, ms: number, ml: number,
     pt: (a: number, b: number) => [number, number, number], bad: ((a: number, b: number) => boolean) | null,
-    gap: (p: readonly number[]) => number = () => Infinity, OB: { in: number; hold: number; out: number } = RIG3D) {
+    gap: (p: readonly number[]) => number = () => Infinity, OB: { in: number; hold: number; out: number; instant?: boolean } = RIG3D) {
     this.did = 0;
     if (snap) { this.a = wa; this.b = wb; this.va = this.vb = 0; this.roomA = this.roomB = 0; return; }
     const inA = ta < this.a - 1e-9, inB = tb < this.b - 1e-9;
@@ -182,7 +182,7 @@ class LensShare {
     if (inA || inB) {
       // coming in: the shares that come in move together, along a straight line of lens, at a capped speed
       const da = inA ? ta - this.a : 0, db = inB ? tb - this.b : 0, m = Math.hypot(da * ms, db * ml);
-      const f = m > 1e-9 ? Math.min(1, (OB.in * dt) / m) : 1;
+      const f = m > 1e-9 && !OB.instant ? Math.min(1, (OB.in * dt) / m) : 1;
       na = this.a + da * f; nb = this.b + db * f;
       this.did |= RIG_MOVE.glide;
     }
@@ -290,7 +290,11 @@ export class Rig3D {
   private bodyR = 0.3;
 
   /** the stair offset the sprite is drawn with: all of it up to step.sprite × the outline's top (as today) */
-  get spriteStep() { const m = Math.min(CFG.step.max, CFG.step.sprite * this.cornerTop); return clamp(this.stepY, -m, m); }
+  get spriteStep() {
+    // TW3: with the vertical dial on at 0 s (no step smoothing) the Pokémon's picture rides its feet too
+    if (this.x.on && this.x.vertical.on && this.x.vertical.time === 0) return 0;
+    const m = Math.min(CFG.step.max, CFG.step.sprite * this.cornerTop); return clamp(this.stepY, -m, m);
+  }
   get stepOffset() { return this.stepY; }
 
   snapTo(x: number, y: number, z: number, yaw = this.yaw) {
@@ -373,7 +377,8 @@ export class Rig3D {
     } else this.sizeL = false;
     this.px = f.x; this.py = f.y + this.stepY; this.pz = f.z; this.fy = f.y;
     this.probe = f.probe;
-    this.fov = clamp(CFG.fov + this.fovOffset, CFG.fovRange[0], CFG.fovRange[1]) * D2R;
+    // TW3: the experiment's field of view row (0: the game's)
+    this.fov = clamp((this.x.on && this.x.fov > 0 ? this.x.fov : CFG.fov) + this.fovOffset, CFG.fovRange[0], CFG.fovRange[1]) * D2R;
     this.compose(dt);
     this.fresh = false;
   }
@@ -438,7 +443,7 @@ export class Rig3D {
     // RIG3D.ahead s, the lens wanted there; the lens comes in toward the less of the two, so a corner the arm turns or
     // runs into is met by a lens already on its way in, at its capped speed, instead of by a hop
     let ta = wa, tb = wb;
-    const T = RIG3D.ahead, dyaw = clamp(this.yawRate * T, -RIG3D.aheadTurn, RIG3D.aheadTurn);
+    const T = xon && !X.ahead ? 0 : RIG3D.ahead, dyaw = clamp(this.yawRate * T, -RIG3D.aheadTurn, RIG3D.aheadTurn);
     let mx = this.vx * T, my = this.vy * T, mz = this.vz * T;
     const mL = Math.hypot(mx, my, mz);
     if (P && mL > RIG3D.aheadMinMove) {
@@ -509,7 +514,7 @@ export class Rig3D {
       // world's limits after the smoothing, every frame")
       const OB = X.obstacle.on ? X.obstacle : RIG3D;
       if (dt > 0) {
-        if (this.liftWant > this.lift) this.lift = Math.min(this.liftWant, this.lift + OB.in * dt);
+        if (this.liftWant > this.lift) this.lift = 'instant' in OB && OB.instant ? this.liftWant : Math.min(this.liftWant, this.lift + OB.in * dt);
         else [this.lift, this.liftV] = smoothDamp(this.lift, this.liftWant, this.liftV, Math.max(0.05, OB.out), dt);
       }
       const o = [this.offset[0], this.offset[1] + this.lift, this.offset[2]];
@@ -619,7 +624,11 @@ export class Rig3D {
     const A = armOf(this.backWant, e, e0, yaw);
     if (A[1] < 0) A[1] = 0;
     // TW3: the height row, the lens's offset from the eye (down to half the eye's height, up to 0.3 m)
-    if (this.x.on) A[1] += clamp(this.x.height, -this.eyeH / 2, 0.3);
+    if (this.x.on) {
+      // with "Height grows with size" the row is for the reference body and scales with the size law
+      const Z = this.x.size, k = Z.height ? Math.pow(this.bodyH / Z.reference, Z.exponent) : 1;
+      A[1] += clamp(this.x.height, -this.eyeH / 2, HEIGHT_MAX) * k;
+    }
     return A;
   }
 
@@ -628,7 +637,11 @@ export class Rig3D {
     if (!this.x.on) return rigLaw(f.outline, f.height, f.law);
     // TW3: the distance row is the law's share (followDistance never goes past the far bound); the left shoulder frames
     // the outline mirrored, so its left edge stands the keep-out's side right of the crosshair
-    const L = { ...(f.law ?? FRAMING.law), share: clamp(this.x.distance, 0, 1) };
+    // the size law (CAMX.size): `distance` × the far bound of a body `reference` m tall × (height / reference)^exponent,
+    // as a share of this body's own far bound, never past it (exponent 1: today's proportional law)
+    const Z = this.x.size, p = Z.exponent;
+    const share = p === 1 ? this.x.distance : (this.x.distance * cameraDistance(Z.reference) * Math.pow(f.height / Z.reference, p)) / cameraDistance(f.height);
+    const L = { ...(f.law ?? FRAMING.law), share: clamp(share, 0, 1) };
     const o = mirror ? { ...f.outline, left: f.outline.right, right: f.outline.left } : f.outline;
     return rigLaw(o, f.height, L);
   }

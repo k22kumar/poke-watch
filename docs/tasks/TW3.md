@@ -420,3 +420,110 @@ come from `npx tsx scripts/camxframing.ts static` and `scenes` (the rig in Node,
   2. A preset is picked with the panel's "Preset" row (the panel draws its rows again when it is let go, so every row
      shows the preset's values) or `?campreset=<index>`. Alternative: a button per preset. Test: the same test's row
      check.
+
+### The rigid camera (2026-12-21)
+
+The owner (2026-12-21): "I want a tight, responsive third-person shooter camera. The current camera feels floaty, making
+movement, aiming and firing feel delayed." "Investigate the underlying architecture before making changes. Measure
+input-to-camera latency, camera tracking error and crosshair-to-shot alignment. Propose fixes based on the evidence." And
+"Update the GW2 tight preset" with the decisions: distance toward 0.57–0.75 for about 55 % of the screen for a medium
+body; a higher height cap, the lens 1.2–1.5 m over the eye; 28–33 % across accepted; size exponent 0.7; 70° vertical; no
+movement, rotation, jump, fall or landing smoothing; no camera inertia or velocity-based offsets.
+
+**The frame as built** (`src/render/hostframe.ts` runFrame, `src/main.ts`, `src/render/renderer.ts`): each display
+frame applies the mouse to the camera first (`Rig3D.look`, composed at once), takes one view sample, runs the sim ticks
+due (each aims with that sample's crosshair ray), then draws: the renderer interpolates every body between the last two
+ticks and the rig follows the drawn feet. The mouse has no smoothing in code; the pointer lock asked for no raw input, so
+the operating system's acceleration applied. Smoothing left in the rig with every dial off: the step smoothing on stairs
+(`CHASE_CONFIG.step`, the lens and the picture), the pull-in's 15 m/s glide and 0.45 s recovery, the look ahead (0.08 s
+along the turn and the move).
+
+**Measured** (`npx tsx scripts/camxlatency.ts [--hz 60,144] [--species id]`: real runs on test maps through that frame
+order; Charmander, then Tynamo, Hariyama and Wailord at 144 Hz):
+
+| | Today (flag off) | Starting values | "GW2 tight" as first given | "GW2 tight" now |
+|---|---|---|---|---|
+| Mouse to the drawn view | same frame | same frame | same frame | same frame |
+| Key to the drawn lens moving | 1 frame | 1 frame | 1 frame (3 at 144 Hz) | same frame |
+| The drawn body against where it is at the frame's moment, running | 0.098 m (one tick) | 0.098 m | 0.098 m | 0 m (by construction: the latest tick carried forward) |
+| Lens against the drawn body, running (most) | 0 m | 0.55 m | 0.13 m (3 % of the screen) | 0 m |
+| A jump (most; the body on screen) | 0 m | 0.61 m (18 %) | 0.46 m (23 %) | 0 m |
+| Backing off a 2.0 m ledge | 0 m | 0.85 m (26 %) | 0.50 m (30 %) | 0 m |
+| Up three 0.15 m steps | 0 m (lens and picture smoothed together) | 0.58 m | 0.16 m | 0 m |
+| Shot against the crosshair seen when firing (10 m) | 0 m | 0 m | 0 m | 0 m |
+
+So today's camera (flag off) is locked to the drawn body and turns in the same frame: what floats is the experiment's
+springs (the starting values and the first "GW2 tight"), and, for every camera, the drawn frame showing the state of one
+tick ago (F333). A shot always flies along the crosshair the player saw when firing; the crosshair drawn after the tick
+has moved with the body by its own move since then (0.098 m at 60 Hz, 0.041 m at 144 Hz, strafing at full speed), as it
+does in any shooter. Carrying the ray's origin along with the body was tried and made that gap larger (0.106 m at
+144 Hz): reverted.
+
+**Built** (each a row; with the flag off nothing changes: `tools/framecheck.mjs` against `main`'s build, 10 of 10 frames
+identical on both backends): the field of view row; the size law (exponent and reference) and "Height grows with size";
+the height cap raised to 2 m; "Pull in at once"; "Look ahead" (off: none); "Draw at the frame's moment" (the own Pokémon
+and the camera at the latest tick carried forward by its velocity; a fall carried forward never goes under the ground: a
+landing frame dipped 8 cm into the floor and the instant pull-in snapped the lens to the eye before the clamp); "Raw
+mouse"; and the vertical dial at 0 s also stops the picture's step smoothing.
+
+**The calibration** (`npx tsx scripts/camxframing.ts calibrate`: 70°, exponent 0.7, the height growing with size;
+Chikorita, 1.21 m, the medium body; height on screen % / head top % down / centre % across):
+
+| Share | +1.20 m | +1.35 m | +1.50 m |
+|---|---|---|---|
+| 0.55 | 55 / 45 / 32 | 50 / 50 / 32 | 46 / 54 / 32 |
+| 0.60 | 54 / 44 / 33 | 51 / 49 / 33 | 47 / 53 / 33 |
+| 0.65 | 50 / 44 / 34 | 49 / 48 / 34 | 48 / 51 / 34 |
+| 0.70 | 47 / 43 / 34 | 46 / 47 / 35 | 46 / 50 / 35 |
+| 0.75 | 45 / 43 / 35 | 44 / 46 / 35 | 43 / 50 / 35 |
+
+About 55 % within the owner's ranges is at their low end: **share 0.57, +1.2 m** ("GW2 tight"). The higher lens
+shrinks the picture (it looks down on it more), so 1.35–1.5 m would need a share under 0.55 for 55 %. Every size class
+with the preset: Joltik 45 % / 55 / 28, Squirtle 42 / 58 / 31, Chikorita 55 / 45 / 32, Bayleef 44 / 56 / 31,
+Eternatus 54 / 46 / 25; the right edge at 45 % for all, none covers the crosshair. **Outside the owner's accepted 28–33 %
+across:** Eternatus at 25 % (its drawn width, 6.98 m, holds its centre left of the 7° keep-out); Joltik at the edge,
+28 %. Without "Height grows with size" the
+same 1.2 m over every eye put Joltik at 22 % of the screen, its head 78 % down.
+
+**The checks across sizes with "GW2 tight":**
+- `npx tsx scripts/rigstats.ts --gate --campreset 1`: clip 0 of 24,007 frames; fade while moving 1.6 % (today 1.9 %),
+  pulled in 11.7 % (16.5 %), hops 10 (9).
+- `tests/rig3d-aim.test.ts`: the crosshair's truths with the preset, Tynamo to Wailord, near and far, from the muzzle and
+  the eye.
+- `npx tsx scripts/camtight.ts --enclosed --campreset 1` (300 runs; runs with a move over 0.5 m in a frame / frames /
+  the largest / frames faded over half; walking: runs, faded): today 66 / 135 / 3.22 m / 940; 3, 0. "GW2 tight"
+  125 / 336 / 5.33 m / 1,338; 15, 81. With the glide (pull-in not at once) 74 / 163 / 3.46 m / 989; 8, 81. With the
+  lens at +0.3 m 130 / 313 / 4.81 m / 1,212; 16, 0. The pull-in at once makes the snaps; the high lens, meeting the
+  tunnel's and the stairs' ceilings, makes the fades (F334). 0 frames behind a solid in every run.
+
+**Decided without asking (D10):**
+1. "GW2 tight"'s distance 0.57 and height 1.2 m: the pair in the owner's ranges nearest 55 % for the medium body
+   (table above). Alternative: a share of 0.6–0.65 at +1.35 m (49–51 %). Measure: `camxframing.ts calibrate`.
+2. "Height grows with size", on in "GW2 tight": a height in metres for every body breaks "consistent framing" across
+   sizes (Joltik 22 % of the screen from above, against 45 % with it); the row turns it off. Alternative: the same
+   metres over every eye. Test: `tests/camx.test.ts` "the flagged paths of the rigid rows" (the lift scales by
+   (height / reference)^exponent with it on, is the same metres with it off).
+3. "Movement smoothing: disable" is the vertical and air dials on at 0 s (1:1, no step smoothing, the picture included),
+   because their "off" is today's step smoothing. Alternative: the dials off (today's step smoothing on stairs). Test:
+   the same test (the picture's step offset 0 with the dial at 0 s, today's with it off).
+4. "Camera inertia and velocity-based offsets: disable" is the follow-through off and the look ahead off; the recovery
+   after a pull-in (0.25 s hold, 0.45 s out) is kept, as the owner's decision names only the pull-in. Alternative: an
+   instant recovery too (a lens that jumps back out each time a wall ends). Test: "the rigid rows" (no look ahead; the
+   lens never farther than the arm the world leaves).
+5. "Draw at the frame's moment" and "Raw mouse" are on in "GW2 tight": the measured delays the owner asked to remove.
+   Alternatives: interpolated (one tick late); the operating system's mouse acceleration. Tests: "the drawn feet"
+   (render/drawnfeet.ts: interpolated off, carried forward on, the landing and the fall clamp) and
+   `tests/pointerlock.test.ts` "raw mouse" (the option asked, a refused option asked again plainly with no refusal
+   counted, today's call with the row off).
+6. "GW2 soft" keeps the first "GW2 tight" as its base (its comparison is unchanged); "GW2 tight + swap" follows the new
+   one. Test: the preset test (each preset is the starting values with its own over them).
+7. The aim's ray is not carried along with the body (measured worse, reverted). Measure: `camxlatency.ts`.
+
+**The drawn position** is one function, `src/render/drawnfeet.ts`: the renderer draws the own Pokémon's picture, shadow,
+ring and signals and composes the camera from it, the three.js scene's fallback list and its sun read the same point
+(`ThreeCamera.feet`), and `scripts/camxlatency.ts` measures with it. (The review of `feat/tw3-rigid` found the scene's
+fallback and sun still interpolating on their own; the page's own card already came from the renderer's list.)
+
+**Not measured:** the browser's own delays (input events to the frame on screen); the raw mouse in a browser (a headless
+browser has no pointer lock: only the stubbed tests run); and "0 m behind" with "Draw at the frame's moment" is the latest
+tick carried forward by construction, not a measured agreement with a real clock.

@@ -35,6 +35,13 @@ export class Input {
    *  player leaves it with Esc, and a request made from an Esc keydown has no user activation, so a single refusal is
    *  usually transient and the next click should capture, not attack */
   private lockFailed = false;
+  /** task TW3: whether the next pointer lock asks for raw movement (the experiment camera's row; main.ts sets it) */
+  rawMouse: () => boolean = () => false;
+  /** task TW3: a request made with the raw option. A browser that refuses the option answers it with an error event, a
+   *  rejected promise or both, in either order; none of them is a refusal of the lock: the first asks again without the
+   *  option (the same request, still pending), and the raw attempt's other signal is dropped. Only the plain retry's
+   *  answer counts */
+  private raw: { id: number; retried: boolean; event: boolean } | null = null;
   /** consecutive refused lock requests, and whether this page has held the lock at all */
   private refusals = 0;
   private everLocked = false;
@@ -125,6 +132,8 @@ export class Input {
     window.addEventListener('mouseup', (e) => { if (!this.locked) mouseUp(e); });
     window.addEventListener('blur', () => this.clearButtons());
     document.addEventListener('pointerlockerror', () => {
+      // the raw attempt's own error event (task TW3): ask again without the option, never a refusal
+      if (this.raw && !this.raw.event) { this.raw.event = true; this.retryPlain(); return; }
       if (this.pendingReq) { this.answeredReq = this.pendingReq; this.pendingReq = 0; this.lockRefused(); return; }
       // no live request: the event half of a request its promise already refused, or of a cancelled one
       if (this.answeredReq || this.cancelledReq) { this.answeredReq = this.cancelledReq = 0; return; }
@@ -142,7 +151,7 @@ export class Input {
       // a grant for a request the host withdrew (pause, menus) is handed back at once: the menu keeps the cursor
       if (mine && !was && this.cancelledReq && !this.pendingReq) { this.cancelledReq = 0; document.exitPointerLock(); return; }
       this.locked = mine;
-      if (this.locked) { this.pendingReq = this.answeredReq = this.cancelledReq = 0; this.lockFailed = false; this.refusals = 0; this.everLocked = true; if (!was) this.onLockGained?.(); }
+      if (this.locked) { this.raw = null; this.pendingReq = this.answeredReq = this.cancelledReq = 0; this.lockFailed = false; this.refusals = 0; this.everLocked = true; if (!was) this.onLockGained?.(); }
       if (was && !this.locked) {
         this.clearButtons(); // nothing keeps firing once the mouse is let go (menus, pause, Esc)
         // a release the host asked for (menus, pause) is not a pause request; the browser's own Esc release is
@@ -260,6 +269,19 @@ export class Input {
     this.lockRefused();
   }
 
+  /** task TW3: the raw attempt was refused: ask once more without the option, as the same request (its answer is the one
+   *  that counts) */
+  private retryPlain() {
+    const R = this.raw;
+    if (!R || R.retried) return;
+    R.retried = true;
+    const id = R.id;
+    if (id !== this.pendingReq) { this.raw = null; return; } // withdrawn or superseded meanwhile
+    let q: unknown;
+    try { q = this.el.requestPointerLock(); } catch { this.raw = null; this.requestRefused(id); return; }
+    if (q && typeof (q as Promise<void>).then === 'function') (q as Promise<void>).then(undefined, () => this.requestRefused(id));
+  }
+
   /** the pointer lock cannot be had here: the host stops waiting for it (mouse look falls back to right-drag) */
   get lockUnavailable() { return this.lockFailed || typeof (this.el as { requestPointerLock?: unknown }).requestPointerLock !== 'function'; }
 
@@ -273,6 +295,15 @@ export class Input {
     const id = ++this.reqSeq;
     this.pendingReq = id; this.pendingAt = now; this.answeredReq = this.cancelledReq = 0;
     let r: unknown;
+    // task TW3: the experiment camera's "Raw mouse" asks for the mouse's raw movement (no operating-system acceleration);
+    // a browser that refuses the option is asked again without it (`raw`, retryPlain)
+    this.raw = null;
+    if (this.rawMouse()) {
+      this.raw = { id, retried: false, event: false };
+      try { r = (this.el.requestPointerLock as (o?: unknown) => unknown).call(this.el, { unadjustedMovement: true }); } catch { this.retryPlain(); return; }
+      if (r && typeof (r as Promise<void>).then === 'function') (r as Promise<void>).then(undefined, () => this.retryPlain());
+      return;
+    }
     try { r = this.el.requestPointerLock(); } catch { this.requestRefused(id); return; } // throwing or missing API
     // a rejection reports the refusal even where no pointerlockerror event comes with it
     if (r && typeof (r as Promise<void>).then === 'function') (r as Promise<void>).then(undefined, () => this.requestRefused(id));

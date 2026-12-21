@@ -1738,6 +1738,10 @@ scene draws today's rule ("The clean picture (TW2)" above): the frame check agai
 - **The check** (`node tools/vischeck.mjs <build>/index.html <out> conceal`, gate `camx-conceal`): Snorlax at 32 places
   in and behind the tall grass and behind the cover rungs, the same lens with the flag off and on, one fresh page per mode
   so both draw at the same sim time, the ambient petals off (F324); the pixels drawn only with the flag on are 0.
+- **Drawn at the frame's moment** (the row "Draw at the frame's moment", on in "GW2 tight"; 2026-12-21): the renderer
+  draws the own Pokémon (its picture, shadow, ring and signals) and the camera at the latest sim tick carried forward
+  by its velocity, instead of between the last two ticks; a fall carried forward never goes under the ground. Every other
+  body stays interpolated (F333).
 - **The own silhouette** (D61 item 3): its fill keeps TW2's look and is drawn where the world hides the own card, as
   before; with the flag on its opacity is TW2's row times a strength the rig eases in and out (`Rig3D.silhouette`): on
   once more than the row's threshold of the body's sample points stay hidden after the camera has moved, off once no more

@@ -244,3 +244,49 @@ test('pointer lock: while locked, game clicks stop at the window capture phase; 
   down(0); up(0);
   assert.equal(seen, 2, 'after the lock is lost, clicks reach page-level listeners again');
 });
+
+test('raw mouse (task TW3): the request asks for raw movement; a refused option is asked again plainly, and only that answer counts', async () => {
+  // the experiment camera's "Raw mouse" (rules/camx.ts CAMX.rawMouse; main.ts sets input.rawMouse)
+  const s = await stub();
+  const calls: unknown[] = [];
+  let reject: (() => void) | null = null;
+  (s.el as unknown as { requestPointerLock: (o?: unknown) => unknown }).requestPointerLock = (o?: unknown) => {
+    calls.push(o);
+    if (o) return new Promise<void>((_, rej) => { reject = () => rej(new Error('NotSupportedError')); });
+    return undefined;
+  };
+  s.input.rawMouse = () => true;
+  // 1. the event first, then the promise: no refusal counted, the plain retry takes the lock
+  s.input.capture(true);
+  assert.deepEqual(calls[0], { unadjustedMovement: true }, 'asks for raw movement');
+  s.refuse();
+  reject!(); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(calls.length, 2, 'asked again');
+  assert.equal(calls[1], undefined, 'without the option');
+  assert.equal(s.ev.error, 0, 'the raw refusal is no refusal');
+  s.grant();
+  assert.equal(s.ev.gained, 1, 'the plain retry took the lock');
+  // 2. the promise first, then the event
+  s.browserRelease();
+  calls.length = 0;
+  s.input.capture(true);
+  reject!(); await new Promise((r) => setTimeout(r, 0));
+  s.refuse();
+  assert.equal(calls.length, 2);
+  assert.equal(s.ev.error, 0, 'neither signal of the raw attempt counts');
+  s.grant();
+  assert.equal(s.ev.gained, 2);
+  // 3. the plain retry refused: that one counts, once
+  s.browserRelease();
+  calls.length = 0;
+  s.input.capture(true);
+  s.refuse(); reject!(); await new Promise((r) => setTimeout(r, 0));
+  s.refuse();
+  assert.equal(s.ev.error, 1, 'the plain retry\'s refusal is the one counted');
+  // 4. the row off: today's call, no option
+  s.input.rawMouse = () => false;
+  calls.length = 0;
+  s.input.capture(true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0], undefined, 'no option');
+});

@@ -45,7 +45,25 @@ export const CAMX = {
   air: { on: true, air: 0.08, landing: 0.15 },
   /** "Camera displacement and recovery near obstacles": how fast the lens comes in (m/s), how long it holds once there is
    *  room (s), and how long it takes to go back out (s). Off: today's (RIG3D.in, hold, out) */
-  obstacle: { on: true, in: 15, hold: 0.25, out: 0.45 },
+  obstacle: { on: true, in: 15, hold: 0.25, out: 0.45, instant: false },
+  /** the look ahead (task CE): the lens starts coming in where the view's turn and the body's move will cut the arm in
+   *  RIG3D.ahead s, a move by velocity. Off: the lens answers only to where the body and the view are (owner, 2026-12-21:
+   *  "Camera inertia and velocity-based offsets: Disable them") */
+  ahead: true,
+  /** the vertical field of view (degrees); 0 is the game's (64°). The player's Settings offset adds to either */
+  fov: 0,
+  /** the size law: the follow distance as `distance` × the far bound of a body `reference` m tall × (height /
+   *  reference) ^ `exponent`, never past the body's own far bound. Exponent 1 is today's law (every body the same share
+   *  of the screen); under 1, big bodies fill a little more and small ones a little less (the owner's GW2 reading).
+   *  `height`: the height row is for the reference body and grows with the same law, so the camera looks down on every
+   *  body at the same angle (off: the same metres over every eye) */
+  size: { exponent: 1, reference: 1.21, height: false },
+  /** draw the own Pokémon and the camera at the frame's moment: the latest sim tick carried forward by its velocity,
+   *  instead of between the last two ticks (which shows them up to one tick, 16.7 ms, late). Off: today's */
+  predict: false,
+  /** ask the browser for the mouse's raw movement (pointer lock's unadjustedMovement: no operating-system acceleration),
+   *  from the next time the game takes the mouse. Off: today's */
+  rawMouse: false,
   /** "Positional follow-through during normal movement": the lens trails the body in its direction of travel by at most
    *  `most` m, then settles over about `settle` s. Off: none (today) */
   follow: { on: true, most: 0.25, settle: 0.3 },
@@ -55,7 +73,9 @@ export const CAMX = {
   /** the follow distance as a share of the far bound (today FRAMING.law.share 0.6; Pichu about 1.1 m, at 0.8 about
    *  1.4 m). Never past the far bound (rules/framing.ts followDistance) */
   distance: 0.8,
-  /** the lens's height offset from the eye (m): reaches down to half the eye's height and up to 0.3 m above it */
+  /** the lens's height offset from the eye (m): reaches down to half the eye's height and up to `HEIGHT_MAX` above it
+   *  (0.3 m until the owner raised it, 2026-12-21: "Raise the height cap and test a camera position 1.2–1.5 m above eye
+   *  level") */
   height: 0,
   /** near a wall on the right (D57 item 3, "Try both live"): 0 moves the lens in smoothly and steadily (today's pull-in,
    *  at the obstacle dial's speed); 1 swaps to the left shoulder */
@@ -88,7 +108,11 @@ export const CAMX = {
   samples: [[0, 0.5], [0, 0.9], [0, 0.15], [-0.8, 0.5], [0.8, 0.5], [-0.6, 0.85], [0.6, 0.85], [-0.6, 0.15], [0.6, 0.15]] as readonly (readonly [number, number])[],
 };
 export type CamX = typeof CAMX;
+/** the most the height row lifts the lens over the eye (m) */
+export const HEIGHT_MAX = 2;
 
+/** "GW2 tight"'s distance share and lens height (calibrated: docs/tasks/TW3.md "The rigid camera") */
+const GW2_DISTANCE = 0.57, GW2_HEIGHT = 1.2;
 /** a preset's values: any of CAMX's, nested as CAMX is */
 type Deep<T> = { [K in keyof T]?: T[K] extends readonly unknown[] ? T[K] : T[K] extends object ? Deep<T[K]> : T[K] };
 /** the starting values, kept to put back before a preset applies (a preset is the starting values plus its own) */
@@ -97,16 +121,29 @@ const START: CamX = structuredClone(CAMX);
 /** The camera presets (the owner, 2026-12-21, from measurements of Plants vs. Zombies: Garden Warfare 2's camera; the
  *  values as the owner gave them, unchanged). Each applies over the starting values; the flag stays as it is. Testing
  *  values: picked from the panel's "Preset" row or `?campreset=<index>`, never the default */
-const GW2_TIGHT: Deep<CamX> = {
+/** "GW2 tight" as the owner first gave it (2026-12-21); "GW2 soft" keeps it as its base */
+const GW2_TIGHT_FIRST: Deep<CamX> = {
   distance: 0.4, height: 0.3,
   horizontal: { on: true, time: 0.03 }, vertical: { on: true, time: 0.05 }, air: { on: true, air: 0.06, landing: 0.15 },
   follow: { on: false }, rotation: { on: true, time: 0 },
   obstacle: { on: true, in: 15, hold: 0.25, out: 0.45 }, wall: { swap: 0 },
 };
+/** "GW2 tight" as the owner decided it after the measurements (2026-12-21): a rigid shoulder camera. No smoothing on any
+ *  axis (the vertical and air dials on at 0 s: 1:1, no step smoothing), no follow-through, no turn smoothing, no look
+ *  ahead, the lens pulled in at once; 70° vertical; the size law's exponent 0.7; drawn at the frame's moment; raw mouse.
+ *  The distance and height are the calibration of docs/tasks/TW3.md "The rigid camera" (about 55 % of the screen's height
+ *  for a medium body, the lens 1.2–1.5 m over the eye) */
+const GW2_TIGHT: Deep<CamX> = {
+  distance: GW2_DISTANCE, height: GW2_HEIGHT, fov: 70, size: { exponent: 0.7, reference: 1.21, height: true },
+  horizontal: { on: false }, vertical: { on: true, time: 0 }, air: { on: true, air: 0, landing: 0 },
+  follow: { on: false }, rotation: { on: false, time: 0 }, ahead: false,
+  obstacle: { on: true, in: 15, hold: 0.25, out: 0.45, instant: true }, wall: { swap: 0 },
+  predict: true, rawMouse: true,
+};
 export const CAMX_PRESETS: readonly { name: string; values: Deep<CamX> }[] = [
   { name: 'Starting values', values: {} },
   { name: 'GW2 tight', values: GW2_TIGHT },
-  { name: 'GW2 soft', values: { ...GW2_TIGHT, horizontal: { on: true, time: 0.06 }, air: { on: true, air: 0.1, landing: 0.2 }, follow: { on: true, most: 0.15, settle: 0.25 } } },
+  { name: 'GW2 soft', values: { ...GW2_TIGHT_FIRST, horizontal: { on: true, time: 0.06 }, air: { on: true, air: 0.1, landing: 0.2 }, follow: { on: true, most: 0.15, settle: 0.25 } } },
   { name: 'GW2 tight + swap', values: { ...GW2_TIGHT, wall: { swap: 1 } } },
 ];
 let preset = 0;
@@ -147,7 +184,13 @@ export const CAMX_ROWS: Row[] = [
   sw(C, 'Experiment camera on (1) / off (0)', 'the experiment camera (TW3); off is today\'s camera', () => CAMX.on, (v) => { CAMX.on = v; }),
   { ...num(C, 'Preset', `the camera's values at once: ${CAMX_PRESETS.map((p, i) => `${i} ${p.name}`).join(', ')}`, 0, CAMX_PRESETS.length - 1, 1, camxPreset, (v) => applyCamxPreset(v)), refresh: true },
   num(C, 'Distance (share of far)', 'how far behind your Pokémon the camera follows, as a share of the farthest it may go (today 0.6)', 0.3, 1, 0.05, () => CAMX.distance, (v) => { CAMX.distance = v; }),
-  num(C, 'Height (m)', 'the camera\'s height over your Pokémon\'s eye (down to half the eye\'s height, up to 0.3 m)', -1, 0.3, 0.05, () => CAMX.height, (v) => { CAMX.height = v; }),
+  num(C, 'Height (m)', `the camera's height over your Pokémon's eye (down to half the eye's height, up to ${HEIGHT_MAX} m)`, -1, HEIGHT_MAX, 0.05, () => CAMX.height, (v) => { CAMX.height = v; }),
+  num(C, 'Field of view (°, 0 = game\'s)', 'the camera\'s vertical field of view; 0 keeps the game\'s 64° (your Settings offset adds to either)', 0, 90, 1, () => CAMX.fov, (v) => { CAMX.fov = v; }),
+  num(C, 'Size exponent', 'how the distance grows with size: 1 keeps every Pokémon the same size on screen; under 1 big ones fill a little more', 0.3, 1, 0.05, () => CAMX.size.exponent, (v) => { CAMX.size.exponent = v; }),
+  sw(C, 'Height grows with size', 'the height row is for a medium Pokémon and grows with size as the distance does (same view angle for every Pokémon)', () => CAMX.size.height, (v) => { CAMX.size.height = v; }),
+  num(C, 'Size reference (m)', 'the height the distance share is set for (1.21 m: a medium Pokémon)', 0.5, 3, 0.01, () => CAMX.size.reference, (v) => { CAMX.size.reference = v; }),
+  sw(C, 'Draw at the frame\'s moment', 'your Pokémon and the camera drawn where they are now, not up to one tick behind', () => CAMX.predict, (v) => { CAMX.predict = v; }),
+  sw(C, 'Raw mouse', 'no operating-system mouse acceleration (from the next time the game takes the mouse)', () => CAMX.rawMouse, (v) => { CAMX.rawMouse = v; }),
   sw(S, 'Horizontal smoothing on', 'the camera follows your Pokémon across the ground through a soft spring', () => CAMX.horizontal.on, (v) => { CAMX.horizontal.on = v; }),
   num(S, 'Horizontal smoothing (s)', 'the spring\'s time: more is softer, and trails more', 0, 0.3, 0.01, () => CAMX.horizontal.time, (v) => { CAMX.horizontal.time = v; }),
   sw(S, 'Vertical smoothing on', 'the camera follows steps and slopes up and down softly (off: today\'s step smoothing)', () => CAMX.vertical.on, (v) => { CAMX.vertical.on = v; }),
@@ -159,6 +202,8 @@ export const CAMX_ROWS: Row[] = [
   num(S, 'Coming in (m/s)', 'how fast the camera moves in when something is in the way', 2, 40, 1, () => CAMX.obstacle.in, (v) => { CAMX.obstacle.in = v; }),
   num(S, 'Hold (s)', 'how long there must be room before the camera goes back out', 0, 1.5, 0.05, () => CAMX.obstacle.hold, (v) => { CAMX.obstacle.hold = v; }),
   num(S, 'Going out (s)', 'how long the camera takes to go back out', 0.05, 2, 0.05, () => CAMX.obstacle.out, (v) => { CAMX.obstacle.out = v; }),
+  sw(S, 'Pull in at once', 'when something is in the way the camera moves in at once, not at the speed above', () => CAMX.obstacle.instant, (v) => { CAMX.obstacle.instant = v; }),
+  sw(S, 'Look ahead', 'the camera starts coming in where your turn or move is about to cut it (a move by velocity)', () => CAMX.ahead, (v) => { CAMX.ahead = v; }),
   sw(S, 'Follow-through on', 'the camera trails your Pokémon a little as it moves, then settles', () => CAMX.follow.on, (v) => { CAMX.follow.on = v; }),
   num(S, 'Follow-through most (m)', 'the farthest the camera trails behind', 0, 0.8, 0.05, () => CAMX.follow.most, (v) => { CAMX.follow.most = v; }),
   num(S, 'Follow-through settle (s)', 'how long it takes to settle', 0.05, 1, 0.05, () => CAMX.follow.settle, (v) => { CAMX.follow.settle = v; }),

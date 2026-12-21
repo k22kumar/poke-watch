@@ -83,9 +83,29 @@ that dial.
   moved, goes once no more than `threshold − release` (0.01) is, and fades in and out at `speed` (6 a second). Its colour
   and opacity are TW2's "Own silhouette" rows.
 
+**The rigid rows** (the owner, 2026-12-21: "I want a rigid shoulder camera with a stable offset relative to the player";
+docs/tasks/TW3.md "The rigid camera"):
+
+| Row | What it does | Off or 0 (today) |
+|---|---|---|
+| Field of view (°, 0 = game's) | the vertical field of view; the player's Settings offset adds to it | 0: the game's 64° |
+| Size exponent, Size reference (m) | the follow distance is `distance` × the far bound of a body `reference` m tall × (height / reference)^exponent, never past the body's own far bound | exponent 1: today's proportional law |
+| Height grows with size | the height row is for the reference body and grows by the same law, so the camera looks down on every body at the same angle | off: the same metres over every eye |
+| Height (m) | now reaches up to 2 m over the eye (`HEIGHT_MAX`; it stopped at 0.3 m) | 0 |
+| Pull in at once | the lens moves in at once when something is in the way, not at "Coming in (m/s)" | off |
+| Look ahead | the lens starts coming in where the view's turn or the body's move is about to cut the arm (a move by velocity) | on (today's) |
+| Draw at the frame's moment | the own Pokémon and the camera drawn at the latest sim tick carried forward by its velocity, not between the last two ticks; a fall carried forward never goes under the ground | off |
+| Raw mouse | the next pointer lock asks for the mouse's raw movement (no operating-system acceleration) | off |
+
+With the vertical dial on at 0 s the Pokémon's picture rides its feet on steps too (no step smoothing of the picture).
+
 **Presets** (the owner, 2026-12-21, from measurements of Plants vs. Zombies: Garden Warfare 2's camera; values as
 given): the panel's row "Preset" or `?campreset=<index>` sets every value at once: 0 the starting values, 1 "GW2
-tight", 2 "GW2 soft", 3 "GW2 tight + swap" (`CAMX_PRESETS`). Each applies over the starting values and leaves the flag
+tight", 2 "GW2 soft", 3 "GW2 tight + swap" (`CAMX_PRESETS`). "GW2 tight" is the rigid camera the owner decided after
+the measurements (2026-12-21): no smoothing on any axis, no follow-through, no turn smoothing, no look ahead, pulled in at
+once, 70°, the size exponent 0.7 with the height growing by it, distance 0.57 and height 1.2 m (the calibration in
+docs/tasks/TW3.md "The rigid camera"), drawn at the frame's moment, raw mouse. "GW2 soft" keeps the first "GW2 tight" as
+its base; "GW2 tight + swap" follows the new one. Each applies over the starting values and leaves the flag
 as it is; the panel draws its rows again when the preset row is let go. What they give at our lens and framing law:
 docs/tasks/TW3.md "Presets and the GW2 measurements" (`npx tsx scripts/camxframing.ts static|scenes`).
 
