@@ -83,6 +83,12 @@ that dial.
   moved, goes once no more than `threshold − release` (0.01) is, and fades in and out at `speed` (6 a second). Its colour
   and opacity are TW2's "Own silhouette" rows.
 
+**Presets** (the owner, 2026-12-21, from measurements of Plants vs. Zombies: Garden Warfare 2's camera; values as
+given): the panel's row "Preset" or `?campreset=<index>` sets every value at once: 0 the starting values, 1 "GW2
+tight", 2 "GW2 soft", 3 "GW2 tight + swap" (`CAMX_PRESETS`). Each applies over the starting values and leaves the flag
+as it is; the panel draws its rows again when the preset row is let go. What they give at our lens and framing law:
+docs/tasks/TW3.md "Presets and the GW2 measurements" (`npx tsx scripts/camxframing.ts static|scenes`).
+
 **What smoothing never does** (the brief's rules, each tested in `tests/camx.test.ts` and `tests/rig3d-aim.test.ts`):
 the view's yaw and pitch are exactly the player's input unless the rotation dial is above 0, and nothing else turns the
 view; the crosshair's ray is the drawn view (the sample's lens and direction); every offset (the springs, the

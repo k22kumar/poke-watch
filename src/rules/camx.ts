@@ -89,10 +89,53 @@ export const CAMX = {
 };
 export type CamX = typeof CAMX;
 
+/** a preset's values: any of CAMX's, nested as CAMX is */
+type Deep<T> = { [K in keyof T]?: T[K] extends readonly unknown[] ? T[K] : T[K] extends object ? Deep<T[K]> : T[K] };
+/** the starting values, kept to put back before a preset applies (a preset is the starting values plus its own) */
+const START: CamX = structuredClone(CAMX);
+
+/** The camera presets (the owner, 2026-12-21, from measurements of Plants vs. Zombies: Garden Warfare 2's camera; the
+ *  values as the owner gave them, unchanged). Each applies over the starting values; the flag stays as it is. Testing
+ *  values: picked from the panel's "Preset" row or `?campreset=<index>`, never the default */
+const GW2_TIGHT: Deep<CamX> = {
+  distance: 0.4, height: 0.3,
+  horizontal: { on: true, time: 0.03 }, vertical: { on: true, time: 0.05 }, air: { on: true, air: 0.06, landing: 0.15 },
+  follow: { on: false }, rotation: { on: true, time: 0 },
+  obstacle: { on: true, in: 15, hold: 0.25, out: 0.45 }, wall: { swap: 0 },
+};
+export const CAMX_PRESETS: readonly { name: string; values: Deep<CamX> }[] = [
+  { name: 'Starting values', values: {} },
+  { name: 'GW2 tight', values: GW2_TIGHT },
+  { name: 'GW2 soft', values: { ...GW2_TIGHT, horizontal: { on: true, time: 0.06 }, air: { on: true, air: 0.1, landing: 0.2 }, follow: { on: true, most: 0.15, settle: 0.25 } } },
+  { name: 'GW2 tight + swap', values: { ...GW2_TIGHT, wall: { swap: 1 } } },
+];
+let preset = 0;
+/** the preset applied last (its index in CAMX_PRESETS) */
+export const camxPreset = (): number => preset;
+/** put the starting values back, then the preset's own (the flag `on` stays as it is); `x`: the values to change */
+export function applyCamxPreset(index: number, x: CamX = CAMX): void {
+  const i = Math.max(0, Math.min(CAMX_PRESETS.length - 1, Math.round(index)));
+  const assign = (to: Record<string, unknown>, from: Record<string, unknown>) => {
+    for (const [k, v] of Object.entries(from)) {
+      if (k === 'on' && to === (x as unknown)) continue;
+      if (v && typeof v === 'object' && !Array.isArray(v)) assign(to[k] as Record<string, unknown>, v as Record<string, unknown>);
+      else to[k] = Array.isArray(v) ? v.slice() : v;
+    }
+  };
+  assign(x as never, structuredClone(START) as never);
+  assign(x as never, CAMX_PRESETS[i].values as never);
+  if (x === CAMX) preset = i;
+}
+/** the preset a page asks for (`?campreset=<index>`), or null */
+export const camxPresetFrom = (params: { get(k: string): string | null }): number | null => {
+  const v = params.get('campreset');
+  return v !== null && /^\d+$/.test(v) && Number(v) < CAMX_PRESETS.length ? Number(v) : null;
+};
+
 /** the flag a page asks for (`?camx=1`); anything else leaves it off */
 export const camxFrom = (params: { get(k: string): string | null }): boolean => params.get('camx') === '1';
 
-type Row = { group: string; label: string; help: string; kind: 'number'; min: number; max: number; step: number; get(): number; set(v: number): void };
+type Row = { group: string; label: string; help: string; kind: 'number'; min: number; max: number; step: number; get(): number; set(v: number): void; refresh?: boolean };
 const sw = (group: string, label: string, help: string, get: () => boolean, set: (v: boolean) => void): Row =>
   ({ group, label, help, kind: 'number', min: 0, max: 1, step: 1, get: () => (get() ? 1 : 0), set: (v) => set(v >= 0.5) });
 const num = (group: string, label: string, help: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void): Row =>
@@ -102,6 +145,7 @@ const C = 'Camera', S = 'Camera: smoothing dials', W = 'Camera: near a wall', K 
 /** the testing panel's camera rows (rules/picture.ts TESTING_ROWS takes them, after the picture's rows) */
 export const CAMX_ROWS: Row[] = [
   sw(C, 'Experiment camera on (1) / off (0)', 'the experiment camera (TW3); off is today\'s camera', () => CAMX.on, (v) => { CAMX.on = v; }),
+  { ...num(C, 'Preset', `the camera's values at once: ${CAMX_PRESETS.map((p, i) => `${i} ${p.name}`).join(', ')}`, 0, CAMX_PRESETS.length - 1, 1, camxPreset, (v) => applyCamxPreset(v)), refresh: true },
   num(C, 'Distance (share of far)', 'how far behind your Pokémon the camera follows, as a share of the farthest it may go (today 0.6)', 0.3, 1, 0.05, () => CAMX.distance, (v) => { CAMX.distance = v; }),
   num(C, 'Height (m)', 'the camera\'s height over your Pokémon\'s eye (down to half the eye\'s height, up to 0.3 m)', -1, 0.3, 0.05, () => CAMX.height, (v) => { CAMX.height = v; }),
   sw(S, 'Horizontal smoothing on', 'the camera follows your Pokémon across the ground through a soft spring', () => CAMX.horizontal.on, (v) => { CAMX.horizontal.on = v; }),

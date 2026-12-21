@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
-import { CAMX, CAMX_ROWS, OBSTRUCTION_CODE, obstructionOf, type CamX } from '../src/rules/camx';
+import { CAMX, CAMX_PRESETS, CAMX_ROWS, OBSTRUCTION_CODE, applyCamxPreset, obstructionOf, type CamX } from '../src/rules/camx';
 import { TESTING_ROWS } from '../src/rules/picture';
 import { ObstructionIndex } from '../src/render/world3d/tactical';
 import { Rig3D, type Rig3DFrame } from '../src/render/rig3d';
@@ -213,4 +213,33 @@ test('the aim follows the lens rule (D61): with the experiment\'s ray a cover pr
     assert.ok(today.tz > -1.1, `today: the crosshair passes the prop (rests at z ${today.tz.toFixed(2)})`);
     assert.ok(exp.tz <= -1.1 + 1e-3 && exp.tz >= -1.45, `experiment: the crosshair rests on the prop (z ${exp.tz.toFixed(2)})`);
   } finally { disposeRun(ctx); }
+});
+
+test('presets (the owner, 2026-12-21): preset 0 is the starting values, a preset changes only its own values over them, and never the flag', () => {
+  const x = camx();
+  const start = structuredClone(CAMX) as CamX; start.on = true;
+  for (let i = 0; i < CAMX_PRESETS.length; i++) {
+    applyCamxPreset(i, x);
+    assert.equal(x.on, true, `${CAMX_PRESETS[i].name}: the flag stays`);
+  }
+  applyCamxPreset(0, x);
+  assert.deepEqual(x, start, 'preset 0 puts every starting value back');
+  // each preset is the starting values with its own values over them, and nothing else (no feel value is named here:
+  // they live in CAMX_PRESETS alone, D22)
+  const merge = (to: Record<string, unknown>, from: Record<string, unknown>) => {
+    for (const [k, v] of Object.entries(from)) {
+      if (v && typeof v === 'object' && !Array.isArray(v)) merge(to[k] as Record<string, unknown>, v as Record<string, unknown>);
+      else to[k] = v;
+    }
+  };
+  for (let i = 0; i < CAMX_PRESETS.length; i++) {
+    const want = structuredClone(start) as unknown as Record<string, unknown>;
+    merge(want, structuredClone(CAMX_PRESETS[i].values) as Record<string, unknown>);
+    want.on = true;
+    applyCamxPreset(i, x);
+    assert.deepEqual(x, want, `${CAMX_PRESETS[i].name}: the starting values with its own over them`);
+  }
+  // the page's values are untouched by a preset applied to a copy, and the panel has the row
+  assert.equal(CAMX.distance, start.distance);
+  assert.ok(CAMX_ROWS.some((r) => r.label === 'Preset' && r.max === CAMX_PRESETS.length - 1 && r.refresh));
 });

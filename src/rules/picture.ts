@@ -110,6 +110,8 @@ export type Picture = typeof PICTURE;
 /** one row of the testing panel: a number on a slider, or a colour ('' = the default) */
 export type TestingRow = {
   group: string; label: string; help: string;
+  /** the panel draws its rows again after this one changes (a preset that sets other rows) */
+  refresh?: boolean;
 } & ({ kind: 'number'; min: number; max: number; step: number; get(): number; set(v: number): void }
   | { kind: 'colour'; get(): string; set(v: string): void });
 

@@ -1000,6 +1000,8 @@ export class UI {
         const val = h('span', {}, String(r.get()));
         const inp = h('input', { type: 'range', min: r.min, max: r.max, step: r.step, value: r.get(), 'aria-label': `${group}: ${r.label}`, title: r.help }) as HTMLInputElement;
         inp.oninput = () => { r.set(Number(inp.value)); val.textContent = inp.value; };
+        // a row that sets other rows (task TW3's camera presets): draw the panel again when it is let go, where it was
+        if (r.refresh) inp.onchange = () => { const top = el.scrollTop; this.buildTuning(); el.scrollTop = top; };
         el.append(h('div', { class: 'row', title: r.help }, h('span', {}, r.label), inp, val));
       } else {
         const inp = h('input', { type: 'color', value: r.get() || '#8cf2ff', 'aria-label': `${group}: ${r.label}`, title: r.help }) as HTMLInputElement;
