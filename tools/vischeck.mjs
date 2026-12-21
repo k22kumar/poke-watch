@@ -11,7 +11,9 @@
 //   same    --ref <other index.html>: the frames of the sweep under ?vis=eye on this build against the same frames with
 //           no parameter on the other build (today's game before VR): every pixel equal.
 //   conceal (task TW3) the experiment camera against concealment: Snorlax in and behind the tall grass and behind the cover
-//           ladder's rungs, the same lens with the flag off and on; the pixels drawn only with the flag on must be 0
+//           ladder's rungs, the same lens with the flag off and on; the pixels drawn only with the flag on must be 0.
+//           --never sets the experiment's concealment row to 0 (leaves and grass never fade), so the pixels drawn only
+//           with the flag off are what today's fade shows through concealment (ROADMAP F328)
 // usage: node tools/vischeck.mjs <build dir>/index.html <out dir> [check|same|wall|conceal] [--ref <index.html>] [--eye] [--backend webgpu|webgl] [--query 'k=v&…'] [--headed]
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -20,7 +22,7 @@ import { decodePng, encodePng } from '../scripts/lib/png.mjs';
 const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[1] : d);
 const flag = (k) => argv.includes(k) && argv.splice(argv.indexOf(k), 1).length > 0;
-const headed = flag('--headed'), withEye = flag('--eye');
+const headed = flag('--headed'), withEye = flag('--eye'), never = flag('--never');
 const backend = opt('--backend', 'webgpu'), ref = opt('--ref', '');
 const extra = opt('--query', '');
 const [file, out, what = 'check'] = argv;
@@ -216,13 +218,14 @@ if (what === 'check') {
     await p.evaluate(() => { const b = window.pokewatch.ctx.world.biome; try { b.particles = null; } catch { /* frozen */ } });
     await p.evaluate('window.pokewatch.advance(6, { frames: 360 })');
     for (const C of cases) {
-      await p.evaluate(({ at, look }) => {
+      await p.evaluate(({ at, look, never }) => {
         const W = window.pokewatch, c = W.ctx, P = c.player;
         W.renderer.rig.x.distance = 0.6;
+        if (never) W.renderer.rig.x.conceal = 0;
         P.x = P.px = at[0]; P.z = P.pz = at[1]; P.y = P.py = c.world.height(at[0], at[1], 40); P.vx = P.vz = P.vy = 0;
         W.renderer.snapCamera(c);
         W.renderer.look(W.renderer.rig.yaw - Math.atan2(look[0] - at[0], look[1] - at[1]), 0);
-      }, { at: C.at, look: C.look });
+      }, { at: C.at, look: C.look, never });
       const empty = (await frame(p, slot, AWAY[0] - 9, AWAY[1])).img;
       eyes[mode].push(await p.evaluate(() => [...window.pokewatch.renderer.eye]));
       const list = [];
@@ -238,10 +241,12 @@ if (what === 'check') {
       const o = shots.off[ci][i].k.m, m = r.k.m;
       let extra = 0;
       const e = new Uint8Array(m.length);
-      for (let j = 0; j < m.length; j++) if (m[j] && !o[j]) { extra++; e[j] = 1; }
-      return { ...r, off: shots.off[ci][i].k.n, on: r.k.n, extra, e };
+      let less = 0;
+      for (let j = 0; j < m.length; j++) { if (m[j] && !o[j]) { extra++; e[j] = 1; } else if (o[j] && !m[j]) less++; }
+      return { ...r, off: shots.off[ci][i].k.n, on: r.k.n, extra, less, e };
     });
     const n = rows.reduce((q, r) => q + r.extra, 0);
+    console.log(`  ${C.id}: pixels drawn only with the flag off (what the flag-off fade shows that the experiment hides): ${rows.reduce((q, r) => q + r.less, 0)}`);
     total += n; worst = Math.max(worst, ...rows.map((r) => r.extra));
     const w = rows.reduce((q, r) => (r.extra > q.extra ? r : q), rows[0]);
     if (w.extra) save(w.img, w.e, `conceal-${C.id}-extra`);

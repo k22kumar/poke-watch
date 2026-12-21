@@ -515,7 +515,9 @@ export class Rig3D {
       const o = [this.offset[0], this.offset[1] + this.lift, this.offset[2]];
       let q = 1;
       if (P) {
-        const offBad = (k: number) => { const x = lx + o[0] * k, y = ly + o[1] * k, z = lz + o[2] * k; return P.near(x, y, z) || (!!P.sees && !P.sees(ox, oyw, oz, x, y, z)); };
+        // seen from the eye as the sim has it and as drawn (the stair offset on it): both must see the lens
+        const oy2 = oyw + this.stepY;
+        const offBad = (k: number) => { const x = lx + o[0] * k, y = ly + o[1] * k, z = lz + o[2] * k; return P.near(x, y, z) || (!!P.sees && (!P.sees(ox, oyw, oz, x, y, z) || !P.sees(ox, oy2, oz, x, y, z))); };
         if ((o[0] || o[1] || o[2]) && offBad(1)) {
           let lo = 0, hi = 1;
           for (let i = 0; i < RIG3D.seeSteps; i++) { const k = (lo + hi) / 2; if (offBad(k)) hi = k; else lo = k; }

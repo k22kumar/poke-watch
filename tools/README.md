@@ -4,7 +4,7 @@ Headless-Chromium scripts used to check the build. None opens a window by defaul
 
 The page fetches its Pokémon art and music (docs/ROADMAP.md "Item 3: A1 plan"), so the scripts that open it from `file://` launch Chromium with `--allow-file-access-from-files`. `pokewatch.ready` waits for a `?go=1` match's art; `pokewatch.loading` is true while art is in flight (a match started from the menus, or a species `pokewatch.spawn` asked for), and `pokewatch.advance` steps nothing while a match's art is loading: `cap.mjs`, `framecheck.mjs` and `range.py` wait for it.
 
-`vischeck.mjs` (task VR, docs/VISIBILITY.md) checks natural hiding on the 3D range: `node tools/vischeck.mjs <index.html> <out dir> check [--eye]` slides the range's Snorlax out from behind a wall and prints `ok`/`FAIL` lines (the `vis-3d` gate); `same --ref <other index.html>` compares the `?vis=eye` frames with another build's; `wall` captures Snorlax's card against a wall.
+`vischeck.mjs` (task VR, docs/VISIBILITY.md) checks natural hiding on the 3D range: `node tools/vischeck.mjs <index.html> <out dir> check [--eye]` slides the range's Snorlax out from behind a wall and prints `ok`/`FAIL` lines (the `vis-3d` gate); `same --ref <other index.html>` compares the `?vis=eye` frames with another build's; `wall` captures Snorlax's card against a wall. `conceal` (task TW3, the `camx-conceal` gate) places Snorlax in and behind the tall grass and behind the cover rungs and counts the pixels the experiment camera (`?camx=1`) draws that the flag-off camera hides (0 passes). `tools/gpugate.mjs <index.html> --query 'camx=1'` runs the GPU release gate with page parameters added (the `gpu-release-camx` gate).
 
 ### Python checks
 

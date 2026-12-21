@@ -147,7 +147,7 @@ function sceneRig(species: string, boxes: Box[], over: (c: CamX) => void, ticks 
       // the world's limits hold every frame: the lens never within its clearance, never behind a solid from the eye
       const e = rig.eye, o = rig.origin;
       assert.ok(!probe.near(e[0], e[1], e[2]) || Math.hypot(e[0] - o[0], e[2] - o[2]) < 0.05, `t ${t}: the lens keeps its clearance`);
-      assert.ok(probe.sees(o[0], o[1] - rig.stepOffset, o[2], e[0], e[1], e[2]), `t ${t}: the eye sees the lens`);
+      assert.ok(probe.sees(o[0], o[1] - rig.stepOffset, o[2], e[0], e[1], e[2]) && probe.sees(o[0], o[1], o[2], e[0], e[1], e[2]), `t ${t}: the eye sees the lens`);
     }
     return { rig, trace };
   } finally { disposeRun(ctx); }

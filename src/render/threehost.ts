@@ -101,6 +101,9 @@ export interface ThreeHost {
   /** task TW2: the page's testing values (rules/picture.ts PICTURE), by reference: the side file bundles its own copy of
    *  the module, so it reads the page's object, which the testing panel edits live */
   picture?: Picture;
+  /** task TW3: the page's experiment camera flag (rules/camx.ts CAMX), by reference: the pipelines' preparation builds the
+   *  experiment's materials when it is on, so they compile before the first frame */
+  camx?: { readonly on: boolean };
 }
 
 export interface ThreeReport { [k: string]: unknown }

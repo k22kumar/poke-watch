@@ -886,6 +886,8 @@ export const createThreeView: CreateThreeView = async (host) => {
     const t0 = performance.now(), n0 = pipelineCount();
     if (ctx.world !== map) setWorld(ctx);
     await propsReady;
+    // task TW3: with the experiment camera on, its materials join the scene now, so they compile with the rest
+    applyTac(!!host.camx?.on);
     // the creature cards of every sheet whose art has arrived (the match's art), the own silhouette, the effects' atlas
     for (const id of arts.keys()) sheetOf(id);
     const own = sheetOf(ctx.player.species.id);

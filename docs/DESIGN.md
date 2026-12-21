@@ -150,9 +150,9 @@ TW9, each ending with the owner's check).
 
 | Id | Flag | Hypothesis (owner's words) | What to look for | Decide-by | Feedback (dated) | Verdict |
 |---|---|---|---|---|---|---|
-| TW3 (camera as dials; status: experiment, brief written 2026-12-20, not built) | `?camx=1` and the testing panel's switch; off by default | "smooth, natural, and expressive camera movement without excessive trailing, swinging, or input delay"; "slightly farther away than our current camera" and low; the camera "keeps it in view" (D53 item 4, D57 item 2, D61) | Drops, walls, the tunnel: smooth, no jerk, no bounce. Aiming: the view and crosshair respond at once and exactly. Your Pokémon always in view without the camera fighting you; the outline only when nothing else helps | Two play sessions or 14 days after it is ready to play | | |
+| TW3 (camera as dials; status: experiment, built 2026-12-20, ready to play: docs/CAMERA.md "The experiment camera (TW3)") | `?camx=1` and the testing panel's "Camera" rows; off by default | "smooth, natural, and expressive camera movement without excessive trailing, swinging, or input delay"; "slightly farther away than our current camera" and low; the camera "keeps it in view" (D53 item 4, D57 item 2, D61) | Drops, walls, the tunnel: smooth, no jerk, no bounce. Aiming: the view and crosshair respond at once and exactly. Your Pokémon always in view without the camera fighting you; the outline only when nothing else helps | Two play sessions or 14 days after it is ready to play (2027-01-03) | | |
 
-No flag live yet (TW3 is written, not built). PC (Pokémon collision) left this table at its promotion (PC-P, 2026-12-07): the Systems row "Pokémon collision".
+One flag live: TW3's `?camx=1` (ready to play, 2026-12-20). PC (Pokémon collision) left this table at its promotion (PC-P, 2026-12-07): the Systems row "Pokémon collision".
 
 ## Parked ideas
 

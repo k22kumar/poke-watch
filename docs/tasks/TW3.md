@@ -215,3 +215,65 @@ The next free numbers at writing, across `main` and the branches in flight: F329
 this brief's records; D60 is the status proposal on its own branch).
 
 Set the row to its end state on the branch.
+
+## Record (task TW3, 2026-12-20, `feat/tw3-camera-dials`)
+
+What was built is described in docs/CAMERA.md "The experiment camera (TW3)" (the dials, the rows, the starting values,
+what stops the lens, the aim) and docs/RENDER3D.md "The experiment camera's fade (TW3)" (the fade by gameplay class, the
+silhouette). This record holds the measurements and the choices. Machine: Apple M3 Max; browsers: Chrome for Testing in
+the new headless mode on the real GPU.
+
+### What changed where
+
+- `src/rules/camx.ts` (new): the flag, the dials and rows (`CAMX`, `CAMX_ROWS`, spread into `TESTING_ROWS`), the one
+  obstruction function (`obstructionOf`). `?camx=1` turns the flag on (`src/main.ts`).
+- `src/render/rig3d.ts`: every experiment branch reads `this.x.on`; with it off each expression is today's. The lens's
+  move numbers became a parameter of `LensShare.set` (today's `RIG3D` when the flag is off).
+- `src/render/rigworld.ts`: `PropIndex(model, 'tactical')`, the probe by gameplay properties.
+- `src/render/world3d/tactical.ts` (new), `src/render/three/worldmat.ts` (`TacFade`), `src/render/three/view.ts`: the fade
+  by gameplay class, built only once the flag is first on; the silhouette's strength.
+- `src/sim/types.ts`, `src/sim/aim.ts`, `src/render/hostframe.ts`, `src/render/camera.ts`: the crosshair ray's
+  `lensPass: 0` (the aim follows the experiment's lens rule; absent with the flag off, so every replay is as recorded).
+- Tools: `scripts/rigstats.ts --camx`, `scripts/camtight.ts --camx [--camx-set k=v,…]`, `scripts/camxprobe.ts`
+  (F316, F318), `tools/vischeck.mjs conceal [--never]`, `tools/gpugate.mjs --query`.
+
+### Flag off: today's camera
+
+- `node tools/framecheck.mjs <this build> <out> --ref <main's build> --backend both`: 10 of 10 frames pixel-identical
+  (title, backdrop, spawn, a shot, a crowd; WebGL 2 and WebGPU).
+- `npx tsx scripts/checksum.ts all`: every scenario as recorded (the gates' run below).
+- `npx tsx scripts/rigstats.ts --gate`: clip 0 of 24,007 frames; fade moving 1.9 %, stationary 0.1 %, pulled 16.5 %, hops 9.
+
+### Flag on: the measurements (diagnostics; the owner judges by play)
+
+- **Every replay track** (`npx tsx scripts/rigstats.ts --gate --camx`): clip 0 of 24,007 frames; fade moving 1.3 %
+  (today 1.9 %), stationary 0.0 % (0.1 %); pulled in 20.0 % (16.5 %: the longer arm, and cover that now stops the lens);
+  hops 12 (9); 48–64 rays and 35–52 µs a frame in Node (today 28 rays, 21 µs on Mewtwo's track).
+- **Beside a wall on the right** (F316; `npx tsx scripts/camxprobe.ts f316`; a 2.0 m wall on a test map, the body
+  walking north along it; the body's centre across the screen, % from the left, at rest / the largest move in a frame):
+
+  | Body | Open: today / move in / swap | 0.60 m clear | 0.02 m clear |
+  |---|---|---|---|
+  | Pichu | 26.5 / 33.7 / 33.7 | 32.4 / 37.8 / 37.8 | 50.0 / 50.0 / 66.3 (crossing 1.2 % a frame) |
+  | Charmander | 27.8 / 33.7 / 33.7 | 38.9 / 43.0 / 43.0 | 50.0 / 50.0 / 66.3 (0.5 %) |
+  | Croconaw | 27.0 / 32.7 / 32.7 | 41.9 / 44.4 / 44.4 | 48.3 / 48.8 / 67.3 (0.6 %) |
+  | Tauros | 27.1 / 32.5 / 32.5 | 38.6 / 41.9 / 41.9 | 46.0 / 47.2 / 67.5 (0.7 %) |
+  | Feraligatr | 27.3 / 32.3 / 32.3 | 40.0 / 42.8 / 42.8 | 46.2 / 47.3 / 67.7 (0.7 %) |
+  | Mewtwo | 27.2 / 32.4 / 32.4 | 39.7 / 42.7 / 42.7 | 46.4 / 47.4 / 67.6 (0.7 %) |
+
+  On open ground the experiment's longer distance puts the Pokémon about 6 points nearer the middle (its right edge
+  keeps the 7° keep-out, and a farther body is smaller). "Move in" behaves as today beside the wall; "swap" crosses to
+  the mirrored place (about 67 %) at 2 cm and does not swap at 0.6 m (the right shoulder keeps over 40 % of its room).
+  No run moved the Pokémon more than 1.2 % of the screen in a frame (today's largest in this probe: 0 % walking straight;
+  F316's 4.3–15 % were measured passing a wall's end).
+- **The own body hidden by solids** (F318; `npx tsx scripts/camxprobe.ts f318`; ten places on the shape test ground,
+  Avalugg, Feraligatr, Tauros, Pichu, at rest; today / move in / swap): mean 12.8 % / 10.0 % / 8.6 %; places over the
+  keep-in-view threshold (35 %): 3 / 0 / 0 of 40. Behind the yard box Avalugg and Tauros go from 67 % hidden to 22 %;
+  on the stair's top step by the right wall Tauros from 56 % to 22 %. Behind the log the feet row stays hidden (33 %,
+  under the threshold: the silhouette shows the feet).
+- **Concealment** (F328; gate `camx-conceal`): Snorlax at 32 places in and behind the tall grass and behind the cover
+  rungs, the same lens: pixels drawn with the flag on and not with it off: 0. Behind the rungs the experiment draws
+  fewer (5,284 against 5,339 at one place: the rung no longer fades). With the concealment row at 0
+  (`conceal --never`), the pixels today's fade shows through the tall grass that a grass that never fades hides: 8,683
+  over 15 places behind the grass, 1,544,134 over 12 places with the Pokémon inside it (the near-lens fade): F328 is real
+  for the tall grass with the flag off, and the row turns it off.

@@ -6,6 +6,8 @@
 // map edge. Props never stop it (owner, 2026-11-18): a ray that meets one is continued past it, and the scene dissolves
 // props between the lens and the Pokémon instead (render/three/worldmat.ts). A prop is a collider whose role is in
 // FRAMING.lensPasses. The lens keeps FRAMING.lensClear from every solid along the six axes, as today's P1 test does.
+// Task TW3's experiment camera (?camx=1, rules/camx.ts) builds its index by gameplay properties instead (PropIndex
+// 'tactical'): it passes only colliders that do not stop shots, so solid cover, logs and trunks stop its lens (D61).
 import { FRAMING } from '../rules/framing';
 import type { SimContext } from '../sim/types';
 import { worldOf, type WorldQuery } from '../sim/worldquery';
