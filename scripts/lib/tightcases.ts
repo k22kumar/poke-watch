@@ -19,7 +19,8 @@ import type { MeshWorld } from '../../src/sim/meshworld';
 import { anatomyOf } from '../../src/rules/anatomy';
 import { SPECIES_BY_ID } from '../../src/rules/species';
 import { lawFor } from '../../src/rules/framing';
-import { bodyOf } from '../../src/rules/sizing';
+import { bodyOf, partnerFootprint } from '../../src/rules/sizing';
+import { CAMX } from '../../src/rules/camx';
 import { classOutline } from '../../src/render/framing';
 import { Rig3D, RIG_MOVE, gapFade } from '../../src/render/rig3d';
 import { rigWorldFor } from '../../src/render/rigworld';
@@ -186,7 +187,7 @@ export function measure(c: TightCase, species: string): TightRow[] {
     const P = ctx.player, W = worldOf(ctx), M = ctx.world as unknown as MeshWorld;
     c.place(ctx);
     const def = SPECIES_BY_ID[species], an = anatomyOf(def, ctx.rules), out = classOutline(bodyOf(def, ctx.rules.size).visualM);
-    const rig = new Rig3D(), probe = rigWorldFor(ctx, M.model);
+    const rig = new Rig3D(), probe = rigWorldFor(ctx, M.model, null, CAMX.on);
     // the same rig with nothing in the way: the camera the law asks for (task CE: `rel` is the lens's move against it)
     const ideal = new Rig3D();
     rig.snapTo(P.x, P.y, P.z, c.yaw); ideal.snapTo(P.x, P.y, P.z, c.yaw);
@@ -201,7 +202,7 @@ export function measure(c: TightCase, species: string): TightRow[] {
       if (lk && t > 0) { rig.look(lk[0], lk[1]); ideal.look(lk[0], lk[1]); }
       const lookMoves = rig.moves;
       rig.moves = 0;
-      const fr = { dt: 1 / 60, x: P.x, y: cy, z: P.z, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: out, law: lawFor(species), lookYaw: 0, lookPitch: 0 };
+      const fr = { dt: 1 / 60, x: P.x, y: cy, z: P.z, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: out, law: lawFor(species), lookYaw: 0, lookPitch: 0, ...(CAMX.on ? { radius: partnerFootprint(def, ctx.rules) || an.height / 3 } : {}) };
       rig.update({ ...fr, probe });
       ideal.update({ ...fr, probe: null });
       const o = rig.origin, e = rig.eye, dx = e[0] - o[0], dy = e[1] - o[1], dz = e[2] - o[2], d = Math.hypot(dx, dy, dz);

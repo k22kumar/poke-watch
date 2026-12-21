@@ -45,7 +45,14 @@ export interface InputFrame {
 }
 /** a ray in world space: origin and direction (the direction need not be exactly unit after quantisation; the sim
  *  normalises it) */
-export interface AimRay { ox: number; oy: number; oz: number; dx: number; dy: number; dz: number }
+export interface AimRay {
+  ox: number; oy: number; oz: number; dx: number; dy: number; dz: number;
+  /** task TW3: 0 when the camera that sent the ray passes no solid a shot meets (the experiment camera, rules/camx.ts):
+   *  the aim then passes no prop between the lens and the eye's plane (sim/aim.ts lensSideSolid), so the crosshair rests
+   *  on what the frame draws. Absent: the props the lens passes today (physics' lensPasses). The coupling of the aim to
+   *  the camera's lens rule is TW4's to remove (D61) */
+  lensPass?: 0;
+}
 
 /** The spatial aim the sim resolved this tick (sim/aim.ts), for the HUD and the in-world marker to show. Presentation
  *  only reads it: it is derived from the input and the state, never hashed, and nothing in the sim reads it back.

@@ -30,6 +30,10 @@ export interface ThreeCamera {
    *  dissolve between the lens and the Pokémon reads them (render/three/worldmat.ts LensDissolve) */
   feet: [number, number, number];
   subject: [number, number, number];
+  /** task TW3: the experiment camera (rules/camx.ts): `tac` 1 when it draws (props fade by their gameplay properties:
+   *  render/three/view.ts), `conceal` its concealment row (1 fades as today, 0 never), `sil` the own silhouette's
+   *  strength 0..1 (1 with the flag off). Absent: today's camera */
+  tac?: number; conceal?: number; sil?: number;
 }
 
 /** one instance list the page filled this frame: `count` instances of the list's stride in `data` */

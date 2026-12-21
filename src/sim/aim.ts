@@ -142,7 +142,7 @@ function lensSideSolid(ctx: SimContext, ox: number, oy: number, oz: number, dx: 
   for (let k = 0; k <= LENS_PROPS; k++) {
     if (!W.raycast(ox + dx * t0, oy + dy * t0, oz + dz * t0, dx, dy, dz, len - t0, LINE_WORLD, LENSHIT, 0, 0, flags)) return false;
     LENSHIT.t += t0;
-    if (!phys || k === LENS_PROPS || !phys.lensPasses(LENSHIT.id)) return true;
+    if (!phys || k === LENS_PROPS || ctx.input.aim?.lensPass === 0 || !phys.lensPasses(LENSHIT.id)) return true;
     // a prop the camera dissolves: go on from just inside it, skipping what contains that point
     t0 = LENSHIT.t + 1e-3; flags = cf | QF.skipInitialWorld;
     if (t0 >= len) return false;

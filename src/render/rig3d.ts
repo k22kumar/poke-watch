@@ -38,6 +38,7 @@
 import { FRAMING, followDistance, type LawShape } from '../rules/framing';
 import { CHASE_CONFIG, RETICLE_Y, boomElevation, lookPitchRange, smoothDamp, type ChaseSettings, type ViewSample } from './camera';
 import { shoulderFor, type IdealArm, type Outline } from './framing';
+import { CAMX, type CamX } from '../rules/camx';
 
 /** the 3D rig's own numbers (the law's are FRAMING.law; the orbit, step and look band are CHASE_CONFIG's, as today) */
 export const RIG3D = {
@@ -107,6 +108,9 @@ export interface Rig3DFrame {
   outline: Outline;
   /** the law's shape for this body (rules/framing.ts lawFor: a Pokémon's own row); absent: FRAMING.law */
   law?: LawShape;
+  /** the body's footprint radius (m): the experiment camera's sample points on its front (TW3); absent: a third of its
+   *  height */
+  radius?: number;
   /** look input this frame (rad; + yaw turns right, + pitch looks down) */
   lookYaw: number; lookPitch: number;
   /** the world; null composes the ideal arm (nothing in the way) */
@@ -170,7 +174,7 @@ class LensShare {
    *  and the arm's lengths); `pt(a, b)` the lens there; `bad(a, b)`: is the lens there blocked or hidden? */
   set(ta: number, tb: number, wa: number, wb: number, dt: number, snap: boolean, ms: number, ml: number,
     pt: (a: number, b: number) => [number, number, number], bad: ((a: number, b: number) => boolean) | null,
-    gap: (p: readonly number[]) => number = () => Infinity) {
+    gap: (p: readonly number[]) => number = () => Infinity, OB: { in: number; hold: number; out: number } = RIG3D) {
     this.did = 0;
     if (snap) { this.a = wa; this.b = wb; this.va = this.vb = 0; this.roomA = this.roomB = 0; return; }
     const inA = ta < this.a - 1e-9, inB = tb < this.b - 1e-9;
@@ -178,13 +182,13 @@ class LensShare {
     if (inA || inB) {
       // coming in: the shares that come in move together, along a straight line of lens, at a capped speed
       const da = inA ? ta - this.a : 0, db = inB ? tb - this.b : 0, m = Math.hypot(da * ms, db * ml);
-      const f = m > 1e-9 ? Math.min(1, (RIG3D.in * dt) / m) : 1;
+      const f = m > 1e-9 ? Math.min(1, (OB.in * dt) / m) : 1;
       na = this.a + da * f; nb = this.b + db * f;
       this.did |= RIG_MOVE.glide;
     }
     // going out: a share with room eases back out after its hold
-    if (inA) { this.va = 0; this.roomA = 0; } else if (dt > 0) { this.roomA += dt; if (this.roomA >= RIG3D.hold) [na, this.va] = smoothDamp(this.a, ta, this.va, RIG3D.out, dt); }
-    if (inB) { this.vb = 0; this.roomB = 0; } else if (dt > 0) { this.roomB += dt; if (this.roomB >= RIG3D.hold) [nb, this.vb] = smoothDamp(this.b, tb, this.vb, RIG3D.out, dt); }
+    if (inA) { this.va = 0; this.roomA = 0; } else if (dt > 0) { this.roomA += dt; if (this.roomA >= OB.hold) [na, this.va] = smoothDamp(this.a, ta, this.va, OB.out, dt); }
+    if (inB) { this.vb = 0; this.roomB = 0; } else if (dt > 0) { this.roomB += dt; if (this.roomB >= OB.hold) [nb, this.vb] = smoothDamp(this.b, tb, this.vb, OB.out, dt); }
     if (bad && bad(na, nb)) {
       const aheadOnly = ta !== wa || tb !== wb;
       if (aheadOnly && (na !== this.a || nb !== this.b) && !bad(this.a, this.b)) {
@@ -261,6 +265,29 @@ export class Rig3D {
   private probe: RigProbe | null = null;
   private ready = false; private fresh = false; private sizeSet = false;
   private sizeV = [0, 0, 0, 0];
+  /** Task TW3: the experiment camera's testing values (rules/camx.ts CAMX, by reference; a test may give its own). With
+   *  `x.on` false nothing below is read and every number the rig composes is today's */
+  x: CamX = CAMX;
+  /** TW3: the view's turn as the input asks it (the view follows it through the rotation dial) and the follow's speeds */
+  private yawIn = Math.PI; private pitchIn = 0; private yawV = 0; private pitchV = 0;
+  /** TW3: the anchors the lens follows (the horizontal spring, the follow-through, the height) and their speeds; the
+   *  landing catch's time left */
+  private ah = [0, 0]; private ahV = [0, 0]; private af = [0, 0]; private afV = [0, 0]; private ay = 0; private ayV = 0; private landT = 0;
+  /** TW3: the lens's offset from its place on the arm this frame (m), before the world's cut (a diagnostic) */
+  offset: [number, number, number] = [0, 0, 0];
+  /** TW3: the share of the offset the world left (1: all of it; a diagnostic) */
+  offsetKept = 1;
+  /** TW3: the left shoulder's law (m), the side (+1 right, −1 left, moving between at the swap's speed), the swap */
+  shoulderWantL = 1; side = 1; swapped = false; private swapT = 0; private sizeL = false; private vL = 0;
+  /** TW3: keeping the own Pokémon in view (D57 item 2): on, its timer, the rise (m) wanted and in use */
+  keeping = false; private keepT = 0; private liftWant = 0; lift = 0; private liftV = 0;
+  /** TW3: the share of the own body's sample points hidden from the lens by geometry that stops the lens, after the
+   *  camera has moved (the silhouette's threshold reads it) */
+  ownHidden = 0;
+  /** TW3: the own silhouette's strength 0..1 (D61 item 3). 1 with the flag off: today's silhouette */
+  silhouette = 1; private silOn = false;
+  /** TW3: the body's footprint radius (m), for its sample points */
+  private bodyR = 0.3;
 
   /** the stair offset the sprite is drawn with: all of it up to step.sprite × the outline's top (as today) */
   get spriteStep() { const m = Math.min(CFG.step.max, CFG.step.sprite * this.cornerTop); return clamp(this.stepY, -m, m); }
@@ -268,19 +295,46 @@ export class Rig3D {
 
   snapTo(x: number, y: number, z: number, yaw = this.yaw) {
     this.px = x; this.py = y; this.pz = z; this.fy = y; this.yaw = yaw; this.ready = true;
-    this.stepY = 0; this.ly = y; this.lGround = false; this.fresh = true; this.sizeSet = false; this.sizeV = [0, 0, 0, 0];
+    this.stepY = 0; this.ly = y; this.lGround = false; this.fresh = true; this.sizeSet = false; this.sizeV = [0, 0, 0, 0]; this.sizeL = false;
     this.yawRate = this.vx = this.vy = this.vz = this.turned = 0; this.lastX = x; this.lastY = y; this.lastZ = z;
+    this.yawIn = yaw; this.pitchIn = this.userPitch; this.yawV = this.pitchV = 0;
+    this.syncAnchors(x, y, z); this.side = 1; this.swapped = false; this.swapT = 0;
+    this.keeping = false; this.keepT = 0; this.liftWant = this.lift = this.liftV = 0; this.silOn = false; this.silhouette = this.x.on ? 0 : 1;
   }
 
-  resetLook() { this.userPitch = 0; }
+  resetLook() { this.userPitch = 0; this.pitchIn = 0; this.pitchV = 0; }
+
+  /** TW3: the anchors on the feet, at rest */
+  private syncAnchors(x: number, y: number, z: number) {
+    this.ah[0] = this.af[0] = x; this.ah[1] = this.af[1] = z; this.ay = y + this.stepY;
+    this.ahV[0] = this.ahV[1] = this.afV[0] = this.afV[1] = this.ayV = 0; this.landT = 0;
+    this.offset[0] = this.offset[2] = 0; this.offset[1] = this.stepY;
+  }
+
+  /** TW3: is the rotation dial smoothing the view's turn? */
+  private get turnSmooth() { const X = this.x; return X.on && X.rotation.on && X.rotation.time > 0; }
 
   /** one drawn frame */
   update(f: Rig3DFrame, opt: ChaseSettings = { pitchRange: lookPitchRange(), fovOffset: this.fovOffset }) {
     if (!this.ready) this.snapTo(f.x, f.y, f.z);
     const dt = clamp(f.dt, 0, 0.25);
-    this.yaw = wrap(this.yaw - f.lookYaw);
     this.fovOffset = clamp(opt.fovOffset, -10, 12);
-    this.userPitch = clamp(this.userPitch + f.lookPitch / D2R, opt.pitchRange[0], opt.pitchRange[1]);
+    if (this.turnSmooth) {
+      // TW3, the rotation dial: the input moves the view wanted; the view follows it through a spring (never the other way:
+      // the aim reads the view as drawn, so the crosshair aims from the camera the player sees)
+      const T = this.x.rotation.time;
+      this.yawIn = wrap(this.yawIn - f.lookYaw);
+      this.pitchIn = clamp(this.pitchIn + f.lookPitch / D2R, opt.pitchRange[0], opt.pitchRange[1]);
+      let ny: number;
+      [ny, this.yawV] = smoothDamp(this.yaw, this.yaw + wrap(this.yawIn - this.yaw), this.yawV, T, dt);
+      this.yaw = wrap(ny);
+      [this.userPitch, this.pitchV] = smoothDamp(this.userPitch, this.pitchIn, this.pitchV, T, dt);
+      this.userPitch = clamp(this.userPitch, opt.pitchRange[0], opt.pitchRange[1]);
+    } else {
+      this.yaw = wrap(this.yaw - f.lookYaw);
+      this.userPitch = clamp(this.userPitch + f.lookPitch / D2R, opt.pitchRange[0], opt.pitchRange[1]);
+      this.yawIn = this.yaw; this.pitchIn = this.userPitch; this.yawV = this.pitchV = 0;
+    }
     // the grounded step (CHASE_CONFIG.step): followed at a capped rate on the ground, 1:1 in the air
     const S = CFG.step;
     if (dt > 0 && !this.fresh) {
@@ -290,6 +344,9 @@ export class Rig3D {
     }
     const grounded0 = this.lGround;
     this.ly = f.y; this.lGround = f.grounded;
+    // TW3: the anchors the experiment camera's lens follows (with the flag off they rest on the feet, so turning it on
+    // starts from today's lens)
+    if (this.x.on) this.follow(f, dt, grounded0); else { this.syncAnchors(f.x, f.y, f.z); this.side = 1; this.swapped = false; this.keeping = false; this.lift = this.liftWant = 0; this.silhouette = 1; }
     // the view's turn and the feet's move, for the look ahead (RIG3D.ahead), smoothed over aheadSmooth s. The move
     // up and down counts on the ground only (stairs and slopes; a jump's arc is not a path to look ahead along)
     this.turned -= f.lookYaw;
@@ -308,6 +365,12 @@ export class Rig3D {
       [this.eyeH, V[2]] = smoothDamp(this.eyeH, f.eye, V[2], st, dt); [this.bodyH, V[3]] = smoothDamp(this.bodyH, f.height, V[3], st, dt);
     }
     this.cornerTop = sh.top;
+    if (this.x.on) {
+      // TW3: the left shoulder's law (the outline mirrored), for the swap near a wall on the right
+      const shL = this.law(f, true).shoulder;
+      if (!this.sizeL) { this.shoulderWantL = shL; this.vL = 0; this.sizeL = true; } else [this.shoulderWantL, this.vL] = smoothDamp(this.shoulderWantL, shL, this.vL, st, dt);
+      this.bodyR = f.radius ?? f.height / 3;
+    } else this.sizeL = false;
     this.px = f.x; this.py = f.y + this.stepY; this.pz = f.z; this.fy = f.y;
     this.probe = f.probe;
     this.fov = clamp(CFG.fov + this.fovOffset, CFG.fovRange[0], CFG.fovRange[1]) * D2R;
@@ -317,9 +380,17 @@ export class Rig3D {
 
   /** turn the view between frames (dyaw > 0 turns right, dpitch > 0 looks down; rad); the lens is recomposed at once */
   look(dyaw: number, dpitch: number, range: [number, number] = lookPitchRange()) {
+    if (this.turnSmooth) {
+      // TW3: the view wanted moves; the drawn view follows it on the next frame
+      this.yawIn = wrap(this.yawIn - dyaw);
+      this.pitchIn = clamp(this.pitchIn + dpitch / D2R, range[0], range[1]);
+      this.turned -= dyaw;
+      return;
+    }
     this.yaw = wrap(this.yaw - dyaw);
     this.turned -= dyaw;
     this.userPitch = clamp(this.userPitch + dpitch / D2R, range[0], range[1]);
+    this.yawIn = this.yaw; this.pitchIn = this.userPitch;
     if (this.ready) this.compose(0);
   }
 
@@ -344,7 +415,15 @@ export class Rig3D {
     }
     if (dt === 0 && !this.fresh) this.moves |= RIG_MOVE.look;
     const ox = this.px, oyw = fy + oy, oz = this.pz;
-    const s = this.shoulderWant;
+    // TW3: the hand's side: the right shoulder, or the left after a swap near a wall (moving across at the swap's speed)
+    const X = this.x, xon = X.on;
+    let s = this.shoulderWant, hsg = 1;
+    if (xon) {
+      this.swap(P, ox, oyw, oz, rx, rz, dt);
+      const sg = Math.sin((this.side * Math.PI) / 2);
+      if (sg < 0) { s = -sg * this.shoulderWantL; hsg = -1; } else s = sg * this.shoulderWant;
+    }
+    const hx = rx * hsg, hz = rz * hsg;
     const e = boomElevation(this.userPitch) * D2R, e0 = boomElevation(0) * D2R;
     const A = this.armFor(e, e0), L = Math.hypot(A[0], A[1], A[2]);
     const ax = L > 1e-6 ? A[0] / L : 0, ay = L > 1e-6 ? A[1] / L : 0, az = L > 1e-6 ? A[2] / L : 0;
@@ -352,7 +431,7 @@ export class Rig3D {
     // is not a lens; only the lens keeps the clearance). Of the shoulders from there in to none, the one that leaves the
     // lens farthest from the eye is wanted: with the full shoulder first, so in the open nothing changes
     let sWant = 1, bWant = L;
-    if (P && s > 1e-6) [sWant, bWant] = this.bestShoulder(P, ox, oyw, oz, rx, rz, s, ax, ay, az, L);
+    if (P && s > 1e-6) [sWant, bWant] = this.bestShoulder(P, ox, oyw, oz, hx, hz, s, ax, ay, az, L);
     else if (P && L > 1e-6) bWant = P.free(ox, oyw, oz, ax, ay, az, L); // no shoulder: the arm from the origin
     const wa = sWant, wb = L > 1e-6 ? clamp(bWant / L, 0, 1) : 1;
     // The look ahead (task CE): where the view's turn and the body's move (up and down only on the ground) will have taken the arm in
@@ -375,7 +454,7 @@ export class Rig3D {
       mx = ux * r; my = uy * r; mz = uz * r;
     } else mx = my = mz = 0;
     if (P && T > 0 && !this.fresh && (Math.abs(dyaw) > RIG3D.aheadMinTurn || Math.hypot(mx, my, mz) > RIG3D.aheadMinMove)) {
-      const yP = wrap(this.yaw + dyaw), rxP = -Math.cos(yP), rzP = Math.sin(yP), AP = this.armFor(e, e0, yP);
+      const yP = wrap(this.yaw + dyaw), rxP = -Math.cos(yP) * hsg, rzP = Math.sin(yP) * hsg, AP = this.armFor(e, e0, yP);
       const LP = Math.hypot(AP[0], AP[1], AP[2]), oxP = ox + mx, oyP = oyw + my, ozP = oz + mz;
       if (LP > 1e-6) {
         const [pa, pb] = s > 1e-6 ? this.bestShoulder(P, oxP, oyP, ozP, rxP, rzP, s, AP[0] / LP, AP[1] / LP, AP[2] / LP, LP) : [1, P.free(oxP, oyP, ozP, AP[0] / LP, AP[1] / LP, AP[2] / LP, LP)];
@@ -387,7 +466,7 @@ export class Rig3D {
     // that point is blocked or hidden from the eye; a point is good when its near plane is clear and the eye sees it
     // (F188: judged by the lens, not by its hand, so a wall's face beginning beside the body no longer hops the shoulder
     // while the eye still sees the lens; and a lens never glides along behind a solid that cut its arm)
-    const pt = (a: number, b: number): [number, number, number] => [ox + rx * s * a + A[0] * b, oyw + A[1] * b, oz + rz * s * a + A[2] * b];
+    const pt = (a: number, b: number): [number, number, number] => [ox + hx * s * a + A[0] * b, oyw + A[1] * b, oz + hz * s * a + A[2] * b];
     const bad = P ? (a: number, b: number) => { const q = pt(a, b); return P.near(q[0], q[1], q[2]) || (!!P.sees && !P.sees(ox, oyw, oz, q[0], q[1], q[2])); } : null;
     this.wanted = [wa, wb, ta, tb];
     // the lens's distance to the body: to the nearest point of its axis, feet to top (as lensGap below)
@@ -402,7 +481,9 @@ export class Rig3D {
         ta = wa + (ta - wa) * lo; tb = wb + (tb - wb) * lo;
       }
     }
-    this.lens.set(ta, tb, wa, wb, dt, this.fresh, s, L, pt, bad, gapOf);
+    // TW3 (D57 item 2): the camera keeps the own Pokémon in view; it may ask for less arm or shoulder, or a rise
+    if (xon && P) [ta, tb] = this.keepInView(P, pt, bad, gapOf, wa, wb, ta, tb, dt, ox, oyw, fy, oz, rx, rz);
+    this.lens.set(ta, tb, wa, wb, dt, this.fresh, s, L, pt, bad, gapOf, xon && X.obstacle.on ? X.obstacle : RIG3D);
     this.moves |= this.lens.did;
     const ka = this.lens.a, k = this.lens.b, hs = s * ka;
     // the stair offset, as presentation: never into the clearance of a solid. The lens keeps what is clear of it, and
@@ -421,7 +502,29 @@ export class Rig3D {
     }
     this.py = fy + this.stepY;
     this.origin = [ox, oyw + this.stepY, oz];
-    this.eye = [lx, ly + this.stepY, lz];
+    if (!xon) this.eye = [lx, ly + this.stepY, lz];
+    else {
+      // TW3: the lens's offset (the anchors' smoothing, the follow-through, the keep-in-view rise), applied last and cut
+      // so that it never takes the lens into the clearance of a solid or behind one as the eye sees it ("Apply the
+      // world's limits after the smoothing, every frame")
+      const OB = X.obstacle.on ? X.obstacle : RIG3D;
+      if (dt > 0) {
+        if (this.liftWant > this.lift) this.lift = Math.min(this.liftWant, this.lift + OB.in * dt);
+        else [this.lift, this.liftV] = smoothDamp(this.lift, this.liftWant, this.liftV, Math.max(0.05, OB.out), dt);
+      }
+      const o = [this.offset[0], this.offset[1] + this.lift, this.offset[2]];
+      let q = 1;
+      if (P) {
+        const offBad = (k: number) => { const x = lx + o[0] * k, y = ly + o[1] * k, z = lz + o[2] * k; return P.near(x, y, z) || (!!P.sees && !P.sees(ox, oyw, oz, x, y, z)); };
+        if ((o[0] || o[1] || o[2]) && offBad(1)) {
+          let lo = 0, hi = 1;
+          for (let i = 0; i < RIG3D.seeSteps; i++) { const k = (lo + hi) / 2; if (offBad(k)) hi = k; else lo = k; }
+          q = lo;
+        }
+      }
+      this.offsetKept = q;
+      this.eye = [lx + o[0] * q, ly + o[1] * q, lz + o[2] * q];
+    }
     this.boomUsed = this.backWant * k; this.shoulderUsed = hs;
     this.pulled = k < 0.999 || ka < 0.999;
     // the lens's distance to the body: to the nearest point of its axis, feet to top
@@ -430,6 +533,57 @@ export class Rig3D {
     this.viewPitch = (CFG.aimPitch.neutral + this.userPitch) * D2R;
     const vc = Math.cos(this.viewPitch), vs = Math.sin(this.viewPitch);
     this.target = [this.eye[0] + sy * vc * 20, this.eye[1] - vs * 20, this.eye[2] + cy * vc * 20];
+    // TW3: what stays hidden from the lens now, and the silhouette's strength (D61 item 3: a fallback for what the camera
+    // and the fade leave hidden, in and out smoothly, with hysteresis so it does not flicker)
+    if (xon) {
+      this.ownHidden = P ? this.hiddenFrom(P, this.eye, ox, fy, oz, rx, rz) : 0;
+      const SL = X.silhouette;
+      if (this.ownHidden > SL.threshold) this.silOn = true;
+      else if (this.ownHidden <= Math.max(0, SL.threshold - SL.release)) this.silOn = false;
+      if (dt > 0) { const step = Math.max(0, SL.speed) * dt; this.silhouette = this.silOn ? Math.min(1, this.silhouette + step) : Math.max(0, this.silhouette - step); }
+    } else { this.ownHidden = 0; this.silhouette = 1; }
+  }
+
+  /** TW3 (D57 item 2: "Camera keeps it in view"): when geometry the lens does not pass hides more than `keep.threshold` of
+   *  the own body's sample points from the wanted lens for `keep.hold` s, the lens is sent to the nearest point that sees
+   *  the body: in along the arm (no nearer the body than where it starts to fade), then up (at most `keep.up` m), then
+   *  toward the middle. It moves there at the obstacle dial's speed, never turns the view, and comes back once no more
+   *  than `threshold − release` is hidden for `hold` s. Returns the arm and shoulder shares to come in toward */
+  private keepInView(P: RigProbe, pt: (a: number, b: number) => [number, number, number], bad: ((a: number, b: number) => boolean) | null,
+    gapOf: (q: readonly number[]) => number, wa: number, wb: number, ta: number, tb: number, dt: number, ox: number, oy: number, fy: number, oz: number, rx: number, rz: number): [number, number] {
+    const K = this.x.keep;
+    if (!K.on || !P.sees) { this.keeping = false; this.keepT = 0; this.liftWant = 0; return [ta, tb]; }
+    const W0 = pt(wa, wb), h = this.hiddenFrom(P, W0, ox, fy, oz, rx, rz);
+    const flip = this.keeping ? h <= Math.max(0, K.threshold - K.release) : h > K.threshold;
+    if (!flip) this.keepT = 0;
+    else if (dt > 0 && (this.keepT += dt) >= K.hold) { this.keeping = !this.keeping; this.keepT = 0; }
+    if (!this.keeping) { this.liftWant = 0; return [ta, tb]; }
+    const seen = (q: readonly number[], l: number) => {
+      const x = q[0], y = q[1] + l, z = q[2];
+      if (P.near(x, y, z) || !P.sees!(ox, oy, oz, x, y, z)) return false;
+      return this.hiddenFrom(P, [x, y, z], ox, fy, oz, rx, rz) <= K.threshold;
+    };
+    const d = (q: readonly number[], l: number) => Math.hypot(q[0] - W0[0], q[1] + l - W0[1], q[2] - W0[2]);
+    let best: [number, number, number, number] | null = null; // a, b, lift, displacement
+    const floor = Math.min(gapOf(W0), RIG3D.fadeFrom);
+    for (let i = 1; i <= 8; i++) {
+      const b = wb * (1 - i / 8), q = pt(wa, b);
+      if (gapOf(q) < floor - 1e-6) break;
+      if ((!bad || !bad(wa, b)) && seen(q, 0)) { best = [wa, b, 0, d(q, 0)]; break; }
+    }
+    for (let i = 1; i <= 6; i++) {
+      const l = (Math.max(0, K.up) * i) / 6;
+      if (best && l >= best[3]) break;
+      if (seen(W0, l)) { best = [wa, wb, l, l]; break; }
+    }
+    for (let i = 1; i <= 4; i++) {
+      const a = wa * (1 - i / 4), q = pt(a, wb), dd = d(q, 0);
+      if (best && dd >= best[3]) break;
+      if ((!bad || !bad(a, wb)) && seen(q, 0)) { best = [a, wb, 0, dd]; break; }
+    }
+    if (!best) { this.liftWant = 0; return [ta, tb]; }
+    this.liftWant = best[2];
+    return [Math.min(ta, best[0]), Math.min(tb, best[1])];
   }
 
   /** The shoulder share wanted (task CT): of RIG3D.sideTries shares of the share the eye reaches along the shoulder
@@ -462,11 +616,82 @@ export class Rig3D {
   private armFor(e: number, e0: number, yaw = this.yaw): [number, number, number] {
     const A = armOf(this.backWant, e, e0, yaw);
     if (A[1] < 0) A[1] = 0;
+    // TW3: the height row, the lens's offset from the eye (down to half the eye's height, up to 0.3 m)
+    if (this.x.on) A[1] += clamp(this.x.height, -this.eyeH / 2, 0.3);
     return A;
   }
 
   /** the law for the body framed (rigLaw) */
-  private law(f: Rig3DFrame): IdealArm { return rigLaw(f.outline, f.height, f.law); }
+  private law(f: Rig3DFrame, mirror = false): IdealArm {
+    if (!this.x.on) return rigLaw(f.outline, f.height, f.law);
+    // TW3: the distance row is the law's share (followDistance never goes past the far bound); the left shoulder frames
+    // the outline mirrored, so its left edge stands the keep-out's side right of the crosshair
+    const L = { ...(f.law ?? FRAMING.law), share: clamp(this.x.distance, 0, 1) };
+    const o = mirror ? { ...f.outline, left: f.outline.right, right: f.outline.left } : f.outline;
+    return rigLaw(o, f.height, L);
+  }
+
+  /** TW3: the anchors the experiment camera's lens follows (rules/camx.ts): the horizontal spring, the follow-through
+   *  (a slower spring held within `follow.most` of the feet) and the height (on the ground, in the air, the landing's
+   *  catch). Their offset from the feet is the lens's offset, applied in compose after the arm, cut by the world there.
+   *  A dial off follows today's rule: 1:1 across the ground and in the air, today's step smoothing up and down */
+  private follow(f: Rig3DFrame, dt: number, grounded0: boolean) {
+    const X = this.x;
+    if (this.fresh || Math.hypot(f.x - this.ah[0], f.z - this.ah[1]) > 4 || Math.abs(f.y - this.ay) > 4) { this.syncAnchors(f.x, f.y, f.z); return; }
+    const feet = [f.x, f.z];
+    for (let i = 0; i < 2; i++) {
+      if (X.horizontal.on && X.horizontal.time > 0) [this.ah[i], this.ahV[i]] = smoothDamp(this.ah[i], feet[i], this.ahV[i], X.horizontal.time, dt);
+      else { this.ah[i] = feet[i]; this.ahV[i] = 0; }
+      if (X.follow.on && X.follow.most > 0) [this.af[i], this.afV[i]] = smoothDamp(this.af[i], feet[i], this.afV[i], Math.max(0.01, X.follow.settle), dt);
+      else { this.af[i] = feet[i]; this.afV[i] = 0; }
+    }
+    // the follow-through trails at most `most` m
+    const tx = this.af[0] - f.x, tz = this.af[1] - f.z, tl = Math.hypot(tx, tz), most = Math.max(0, X.follow.most);
+    if (tl > most) { const k = most / tl; this.af[0] = f.x + tx * k; this.af[1] = f.z + tz * k; this.afV[0] *= k; this.afV[1] *= k; }
+    // the height: the landing's catch for a while after touching down, then the ground's spring; in the air the air's
+    if (f.grounded && !grounded0) this.landT = 4 * Math.max(0, X.air.landing);
+    const air = !f.grounded;
+    const T = air ? (X.air.on ? X.air.air : -1) : this.landT > 0 && X.air.on ? X.air.landing : X.vertical.on ? X.vertical.time : -1;
+    if (T > 0) [this.ay, this.ayV] = smoothDamp(this.ay, f.y, this.ayV, T, dt);
+    else if (T === 0) { this.ay = f.y; this.ayV = 0; }
+    else { this.ay = f.y + this.stepY; this.ayV = 0; }
+    if (!air) { this.landT -= dt; if (Math.abs(this.ay - f.y) < 0.01) this.landT = 0; }
+    this.offset[0] = this.ah[0] - f.x + this.af[0] - f.x; this.offset[1] = this.ay - f.y; this.offset[2] = this.ah[1] - f.z + this.af[1] - f.z;
+  }
+
+  /** TW3 (D57 item 3, "Try both live"): near a wall on the right, the swap to the left shoulder. The room each shoulder
+   *  has is the share of it the eye reaches (RigProbe.reach); a swap waits for the room to hold `wall.hold` s, and the
+   *  side then moves across over `wall.transition` s. With the switch at "move in", the right shoulder comes in as today */
+  private swap(P: RigProbe | null, ox: number, oy: number, oz: number, rx: number, rz: number, dt: number) {
+    const W = this.x.wall, on = W.swap >= 0.5 && !!P;
+    let want = false;
+    if (on) {
+      const room = (dx: number, dz: number, len: number) => (len > 1e-6 ? clamp((P!.reach ? P!.reach(ox, oy, oz, dx, 0, dz, len) : P!.free(ox, oy, oz, dx, 0, dz, len)) / len, 0, 1) : 1);
+      const r = room(rx, rz, this.shoulderWant), l = room(-rx, -rz, this.shoulderWantL);
+      want = this.swapped ? !(r >= W.backRoom) : r < W.swapRoom && l > r;
+    }
+    if (!on) { this.swapped = false; this.swapT = 0; }
+    else if (want !== this.swapped) { if (dt > 0 && (this.swapT += dt) >= W.hold) { this.swapped = want; this.swapT = 0; } }
+    else this.swapT = 0;
+    const goal = this.swapped ? -1 : 1, step = (2 / Math.max(0.01, W.transition)) * dt;
+    this.side = goal > this.side ? Math.min(goal, this.side + step) : Math.max(goal, this.side - step);
+  }
+
+  /** TW3: the share of the own body's sample points (CAMX.samples, on its front toward the lens, as TW1's card depth puts
+   *  the picture) that a solid the lens does not pass hides from the lens at L */
+  private hiddenFrom(P: RigProbe, L: readonly number[], ox: number, fy: number, oz: number, rx: number, rz: number): number {
+    if (!P.sees) return 0;
+    const S = this.x.samples, R = this.bodyR, H = this.bodyH;
+    let tx = L[0] - ox, tz = L[2] - oz;
+    const tl = Math.hypot(tx, tz);
+    if (tl > 1e-6) { tx /= tl; tz /= tl; } else { tx = 0; tz = 0; }
+    let n = 0;
+    for (const [a, u] of S) {
+      const x = ox + rx * R * a + tx * R, y = fy + u * H, z = oz + rz * R * a + tz * R;
+      if (!P.sees(L[0], L[1], L[2], x, y, z)) n++;
+    }
+    return S.length ? n / S.length : 0;
+  }
 
   /** the view direction along the yaw (x, z) */
   forward(): [number, number] { return [Math.sin(this.yaw), Math.cos(this.yaw)]; }
@@ -479,6 +704,7 @@ export class Rig3D {
       dir: Object.freeze([Math.sin(this.yaw) * vc, -Math.sin(this.viewPitch), Math.cos(this.yaw) * vc] as [number, number, number]),
       yaw: this.yaw, viewPitch: this.viewPitch, userPitch: this.userPitch, fov: this.fov,
       width, height, aspect: width / Math.max(1, height), reticleY: RETICLE_Y,
+      ...(this.x.on ? { lensPass: 0 as const } : {}),
     });
   }
 }

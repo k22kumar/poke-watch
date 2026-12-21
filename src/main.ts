@@ -51,6 +51,7 @@ import { deepMerge, type DeepPartial } from './core/util';
 import type { Rules } from './rules/defaults';
 import { signalLookFrom } from './rules/signals';
 import { bodyPolicyFrom } from './rules/visibility';
+import { CAMX, camxFrom } from './rules/camx';
 import { teamPalettes, toHex } from './rules/teamcolours';
 import { cries } from './assets/cries';
 import { artLoader } from './assets/loader';
@@ -113,6 +114,8 @@ const perfHud = params.has('perf') ? new PerfHud() : null;
 // the camera lab (?camlab; docs/RENDER3D.md "Camera lab"): a readout of the game's camera and
 // keys that restart the exercise as another Pokémon or from another start point. Absent without the parameter
 const camlab = params.has('camlab');
+// task TW3: the experiment camera (?camx=1, or the testing panel's "Camera" switch; rules/camx.ts), off by default
+if (camxFrom(params)) CAMX.on = true;
 let lab: CamLab | null = null;
 /** mouse look consumed this frame (|dx| + |dy|), for the overlay */
 let lookMoved = 0;
