@@ -105,8 +105,8 @@ if (what === 'static') {
   }
   // the lens raised past the row's cap (+0.3 m): the view's direction is the same, so the picture is projected from the
   // lens moved up (open ground, no world)
-  console.log('\nthe lens over the eye past the row\'s cap (projected; the share that gives 55 % high at +0.3)');
-  for (const [med, share] of [[B[1], 0.6], [B[2], 0.57]] as const) {
+  console.log('\nthe lens over the eye past the row\'s cap (projected), each body at the share that gives it about 55 % high at +0.3');
+  for (const [med, share] of [[B[1], 0.75], [B[2], 0.57]] as const) {
     const x = structuredClone(CAMX) as CamX; applyCamxPreset(1, x); x.on = true; x.distance = share; x.height = 0;
     const rig = new Rig3D(); rig.x = x; rig.snapTo(0, 0, 0, 0);
     for (let t = 0; t < 120; t++) rig.update(frameOf(med, 0, 0, 0, null));

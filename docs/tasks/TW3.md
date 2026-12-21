@@ -386,10 +386,11 @@ come from `npx tsx scripts/camxframing.ts static` and `scenes` (the rig in Node,
   | Eternatus 3.55 m | 10 / 19 / 77 | 13 / 22 / 68 | 15 / 20 / 75 |
 
   Share 0.4 is too close for GW2's 55 %: Bayleef reaches 55 % at a share of about 0.57 (camera 3.4 m behind, centre
-  28 %), Chikorita about 0.72 (3.2 m, centre 32 %).
+  28 %), Chikorita about 0.75 (3.35 m, centre 32 %).
 - **The head's height on screen is the lens's height, not the distance.** GW2's head top at about 49 % down needs the lens
-  above the head: about 1.0–1.4 m over the eye at those distances (Bayleef 44 % at +1.0 m, 54 % at +1.4 m). The row
-  stops at +0.3 m (the brief's range), which gives 25 % for Bayleef.
+  above the head: about 1.2–1.5 m over the eye, each body at its 55 % share (Bayleef 44 % at +1.0 m, 54 % at +1.4 m;
+  Chikorita 36 % at +1.0 m, 47 % at +1.4 m). The row stops at +0.3 m (the brief's range), which gives 25 % for Bayleef
+  and 17 % for Chikorita.
 - **The centre across is the sprite's width.** With the right edge held at 44–45 %, a wide sprite's centre stands
   further left: our sprites are wider for their height than GW2's characters (Bayleef 2.19 m wide, 1.92 m tall), so the
   centre reaches 28–33 %, not 35 %, unless the picture comes nearer the crosshair.
@@ -412,3 +413,10 @@ come from `npx tsx scripts/camxframing.ts static` and `scenes` (the rig in Node,
     ("GW2 tight") and 0.19 m ("GW2 soft", with follow-through).
   - Standing in the tall grass: Tynamo's lens (0.63 m up, 0.9 m back) is inside the grass with every camera, so the
     near-lens fade clears the grass as today; Bayleef's lens is outside it.
+- **Decided without asking (D10):**
+  1. A preset applies over the starting values, not over the values in use, and never changes the flag, so a preset is
+     the same camera every time it is picked. Alternative: over the values in use (a preset would then depend on what
+     was set before). Test: `tests/camx.test.ts`, each preset equals the starting values with its own over them.
+  2. A preset is picked with the panel's "Preset" row (the panel draws its rows again when it is let go, so every row
+     shows the preset's values) or `?campreset=<index>`. Alternative: a button per preset. Test: the same test's row
+     check.

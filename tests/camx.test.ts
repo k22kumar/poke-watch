@@ -224,12 +224,21 @@ test('presets (the owner, 2026-12-21): preset 0 is the starting values, a preset
   }
   applyCamxPreset(0, x);
   assert.deepEqual(x, start, 'preset 0 puts every starting value back');
-  // the owner's values, as given
-  applyCamxPreset(1, x);
-  assert.equal(x.distance, 0.4); assert.equal(x.height, 0.3); assert.equal(x.horizontal.time, 0.03); assert.equal(x.follow.on, false); assert.equal(x.wall.swap, 0);
-  assert.equal(x.keep.threshold, start.keep.threshold, 'keep in view: the starting values');
-  applyCamxPreset(3, x);
-  assert.equal(x.wall.swap, 1); assert.equal(x.distance, 0.4);
+  // each preset is the starting values with its own values over them, and nothing else (no feel value is named here:
+  // they live in CAMX_PRESETS alone, D22)
+  const merge = (to: Record<string, unknown>, from: Record<string, unknown>) => {
+    for (const [k, v] of Object.entries(from)) {
+      if (v && typeof v === 'object' && !Array.isArray(v)) merge(to[k] as Record<string, unknown>, v as Record<string, unknown>);
+      else to[k] = v;
+    }
+  };
+  for (let i = 0; i < CAMX_PRESETS.length; i++) {
+    const want = structuredClone(start) as unknown as Record<string, unknown>;
+    merge(want, structuredClone(CAMX_PRESETS[i].values) as Record<string, unknown>);
+    want.on = true;
+    applyCamxPreset(i, x);
+    assert.deepEqual(x, want, `${CAMX_PRESETS[i].name}: the starting values with its own over them`);
+  }
   // the page's values are untouched by a preset applied to a copy, and the panel has the row
   assert.equal(CAMX.distance, start.distance);
   assert.ok(CAMX_ROWS.some((r) => r.label === 'Preset' && r.max === CAMX_PRESETS.length - 1 && r.refresh));
