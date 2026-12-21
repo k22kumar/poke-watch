@@ -23,13 +23,27 @@ proposal for documentation and move on to the mockups."
 
 ## Terms
 
-This file uses **status** for what D59 calls a condition.
+This file uses **status** for what D59 calls a condition. The project terminology is
+[docs/status-effects/CONTEXT.md](../status-effects/CONTEXT.md) (the owner's, added 2026-12-20). This file's words map
+to it as follows; `/design` uses the CONTEXT words when it records D60:
+
+| This file | CONTEXT.md |
+|---|---|
+| status | status effect |
+| part | atom |
+| paused part (R16) | shadowed atom, held by a shadow gate |
+| dropped part (R8) | an atom a reject gate drops at application |
+| room, place | exclusivity group, with an eviction order (section 14, V7) |
+| meter, build-up | the accumulated value of a threshold rule |
+| Major, Minor, Damage | not in CONTEXT.md; its "Major status" is the mainline games' group of size 1 (section 14, V8) |
+
 
 | Term | Meaning |
 |---|---|
 | Part | One modification that a status makes. The taxonomy calls it an atom. |
 | Dimension | The kind of property a part changes (taxonomy §3: Quantity, Flow, Access, Capability, Control, Tempo, Position, Information, Identity, Effect Set, Evaluation). |
-| Cause | What applied the status: a move, heat overflow, a substance in the world. A separate field, not a dimension. |
+| Cause | The in-fiction origin of a status: thermal, electric, poison, restraint. Heat overflow is thermal. A separate field, not a dimension. |
+| Source | The entity or rule that applied a status: a move, a teammate, the world. |
 | Axis | One kind of player agency: **Movement**, **Action** or **Sight**. |
 | Blocking part | A part that removes something: Block, Allow-only, a rate set to 0, or a Control takeover. |
 | Weakening part | A part that reduces or distorts something but removes nothing: Scale, Add, Randomize. |
@@ -53,7 +67,8 @@ This file uses **status** for what D59 calls a condition.
 part has a mechanism (continuous, instant, periodic, triggered, delayed, aura). The status has a lifecycle: duration,
 removal conditions, stacking, dispel tier. Every value is data.
 
-**R2. Cause.** The dimension says what kind of property changes. The cause is a separate field.
+**R2. Cause.** The dimension says what kind of property changes. The cause is a separate field, and so is the
+source.
 
 **R3. Axes.** There are three axes:
 - **Movement:** walking, dashing, jumping.
@@ -129,6 +144,27 @@ that. A paused part has no effect, and its clock keeps running. It resumes after
 
 **R18. Finite locks.** Every full lock has a finite maximum duration.
 
+## 3a. Inputs and actions in progress (round 9)
+
+**R46. Inputs during a block.** For an input to an action that a Capability block stops:
+- A button pressed and released during the block is discarded (`intent: reject`).
+- An input still held when the block ends follows its normal control behaviour.
+- A late-input buffer can let a press in the last moments of a block run when the block ends. It is a number on the
+  testing panel and starts at 0. The game already buffers the jump (`jumpBuffer`, 0.12 s) and the basic attack
+  (`fireBuffer`, 0.15 s) in `src/rules/defaults.ts`.
+
+**R47. Actions in progress.** A Capability block stops new actions and actions in progress (`phase: both`), for the
+capability it blocks:
+
+| Status | Interrupts |
+|---|---|
+| Stun | Movement and combat actions |
+| Silence | Charging and channelling moves |
+| Root | Voluntary movement, including a dash in progress |
+| A future "no basic attack" status | Basic attacks |
+
+Projectiles already launched, gravity and knockback from outside continue.
+
 ## 4. The room
 
 **R19. Places.** A Pokémon has four places:
@@ -168,8 +204,23 @@ persistent status that blocks nothing, for example Poison. Every full lock is fi
 **R27. Endings.** A status ends when its meter drains, or by a cure, by evolving, by fainting, or by Rest's cleanse
 (section 7). Each type design adds its own cures: moves, abilities, items, places in the world.
 
-**R28. No extension of a Major.** D59 S7 stays: a Major's meter cannot be refilled while it runs. A Damage status
-refills while its target stays in its cause.
+**R28. No extension of a Major.** D59 S7 stays: a Major's meter cannot be refilled while it runs. Damage and Minor
+statuses refresh only under R48.
+
+**R48. Refresh by exposure** (round 9). A status refreshes while it runs only if continuous exposure applies it, and
+only while the host stays exposed (`refresh: reset`). The origin does not matter, the world or a move:
+
+| Applied by | Refreshes while running |
+|---|---|
+| Mud terrain | Yes |
+| Fire in the world | Yes |
+| A toxic cloud a Pokémon created | Yes |
+| A slowing field a move created | Yes |
+| One slowing projectile | No |
+| One poisoning attack | No |
+| Any Major status | No |
+
+When the exposure ends, the status drains normally. Who a field affects stays D59 S9.
 
 ## 6. Sleep
 
@@ -191,11 +242,15 @@ and the dream shop. Opening the dream shop is optional.
 - A persistent status (R26) needs a sure way out. Nothing in the game cures a status today, except evolving.
 - The earlier Rest (`docs/STATS_GROWTH_TARGET.md`, "Rest and the dream shop", direction since 2026-12-01): "Resting is
   sleep: slow heal, dark screen, audio and damage cues stay, about 0.75 s to wake", with the dream shop.
-- The taxonomy's default: a Block wins over a Grant (as the owner stated it; check against sections 5 to 11).
+- The taxonomy's default (§8.2): a Block wins over a Grant on the same selector, unless the Grant has a higher
+  priority. "Allowed despite the block" is written as Allow-only, not as a Grant.
 
 **Decision.**
-1. Every Pokémon can always start a Rest. Rest passes every Capability block. This is an explicit exception to "Block
-   wins over Grant". It makes Rest a universal emergency cleanse, paid for through mandatory vulnerability.
+1. Every Pokémon can always start a Rest, during every Capability block. Rest is a universal emergency cleanse, paid
+   for through mandatory vulnerability. How it is written (round 9, V1 A): Rest has its own action selector,
+   `Capability.Action.Rest`. Its registration lists no Block operator. The load-time check refuses any status that
+   would block Rest, also through a broader selector such as `Capability.Action`. Full locks block the combat
+   selectors (locomotion, moves, basic attack). No exception to "Block wins over Grant" (taxonomy §8.2) is needed.
 2. **Entry.** Rest clears harmful statuses once, on entry. Helpful statuses stay.
 3. **The recovery phase.**
    - Rest calculates the healing amount and the duration on entry: the missing resources, restored at the shared base
@@ -226,9 +281,11 @@ and the dream shop. Opening the dream shop is optional.
 - Wake at any time, with the reset and the cleanse only at the end (round 3, Q10 B).
 - Two actions, a quick Rest and a deep Rest (Q10 C).
 - Recovery always ends at full health (Q13 B); damage lengthens the recovery (Q13 C).
+- Rest as a Grant with a priority above every Block, or as an explicit exception to "Block wins over Grant" (V1 b
+  and c).
 
 **Open.** The input. Resources other than health (stamina). The numbers: the minimum duration and the base healing
-rate. What the dream shop offers (the growth design). How Rest is written in atoms (section 14, V1).
+rate. What the dream shop offers (the growth design).
 
 ## 8. The dream view
 
@@ -365,7 +422,8 @@ Freeze (the Ice design) and Paralysis (the Electric design) come with their type
 - The taxonomy's sections 5 to 11: check this proposal against them (see the top of this file).
 - Rest: the input, resources other than health, the minimum duration and the base healing rate.
 - Whether forced Sleep restores resources other than health (the growth design; R30).
-- Can a running Minor be refilled (fed) while it runs? D59 S7 covers only Majors.
+- The changes to the taxonomy file that V2, V6 and V7 need (section 14).
+- The name of the Major group against CONTEXT.md's "Major status" (section 14, V8).
 - The dream view: the technique, the pulse, the radius and the sensory model (R37). The research lists 20 open
   questions ([dream-view.md](dream-view.md) §7). The sleeper's sensing model would be the game's first sensing model
   (F192), and bots read it too: it is a contract other systems read, so it goes through `/grilling` before it is built.
@@ -380,7 +438,8 @@ Freeze (the Ice design) and Paralysis (the Electric design) come with their type
 Checked against the complete file. Section numbers below are the file's. It has eleven dimensions: Evaluation is new
 since the first paste (Appendix B).
 
-**Missing:** the taxonomy says "Terms follow `CONTEXT.md`. Read that file first." No `CONTEXT.md` exists in the repo.
+**Missing at first:** the taxonomy says "Terms follow `CONTEXT.md`. Read that file first." The owner supplied it in
+round 9.
 
 ### 14.1 Where D60 agrees
 
@@ -402,7 +461,11 @@ since the first paste (Appendix B).
 | Rest as its own decision in ADR form | §8.2: "Record any per-dimension exception as an ADR" |
 | D59 S2: no status is applied by a random roll | §6.1 allows a probability on an atom. D60 uses it only inside a status's effect (Confusion's sway), never for whether a status applies |
 
-### 14.2 Findings to settle
+### 14.2 Findings
+
+Settled in round 9: V1 (A: Rest's own selector, section 7), V3 (R46), V4 (R47), V5 (R48). `CONTEXT.md` now exists
+([docs/status-effects/CONTEXT.md](../status-effects/CONTEXT.md)), and the taxonomy links to it. Still open: V2, V6, V7
+and V8.
 
 **V1. Rest and "Block wins over Grant" (§8.2).** Rest passes every Capability block. The taxonomy allows three ways to
 write this:
@@ -443,6 +506,10 @@ on the derived "taken" state (§8.2).
 
 V2, V6 and V7 change the owner's taxonomy file (§7, §11) and need the owner's approval for that file.
 
+**V8. "Major" in two meanings.** CONTEXT.md defines "Major status" as the mainline games' major-status exclusivity
+group (size 1, it persists through switching). D60's Major is a group by kind of atom (R5) with 2 places (R19). The
+same word means two things.
+
 **For the build brief (no owner decision):** register the axis table as selector prefixes, for example
 `Capability.Action.Locomotion` (Movement), `Capability.Action.Move` and `Capability.Action.Attack` (Action) and
 `Information.In.Sight` (Sight). The dream shop is a Grant on `Capability.Action.DreamShop` that Sleep and Rest both
@@ -450,7 +517,7 @@ carry, so no rule branches on a status's name (§1). The taxonomy's required tes
 
 ## Decision record (the grilling session, 2026-12-20)
 
-Eight rounds. Each row gives the question, the recommendation offered, the owner's answer in short, and the rule it
+Nine rounds. Each row gives the question, the recommendation offered, the owner's answer in short, and the rule it
 became. Appendix A has the answers verbatim.
 
 | Round | Question | Offered | Answer | Rule |
@@ -490,6 +557,11 @@ became. Appendix A has the answers verbatim.
 | 7 | The summary | Confirm | Approved, with clarifications: building with one free axis; protection holds when a meter fills; combined locks; expiry from the forming parts; zero drain only for non-blocking statuses; finite locks; Rest details; the Damage-only mark; the agency share | R10, R12, R13, R15, R18, R26, section 7, R43, section 12 |
 | 8 | Three corrections | none | R15: reject new build-up that would complete a full lock on a protected axis; R16: pausing applies only to partial blocks already running; R30: health only, other resources open; Rest: movement and combat actions blocked through the recovery, the dream phase and the wake-up, with permission to wake after the recovery | R15, R16, R30, section 7, section 10 |
 | 8 | The complete taxonomy | none | Added at `docs/status-effects/taxonomy.md` | Section 14 |
+| 9 | V1: how Rest is written | A: its own selector | A; the check covers broader selectors | Section 7 |
+| 9 | Buttons pressed during a block | Dropped; late-press number at 0 | A; a held input follows normal control | R46 |
+| 9 | Actions in progress | Blocks stop them | A, by the capability blocked | R47 |
+| 9 | Refresh of running Minor and Damage statuses | Only in a world cause | Modified A: by continuous exposure, world or move; never Majors | R28, R48 |
+| 9 | Taxonomy changes and CONTEXT.md | A | The owner supplied CONTEXT.md; the taxonomy links to it. V2, V6, V7 not answered | Section 14 |
 
 ## Appendix A. The owner's answers, verbatim
 
@@ -809,6 +881,72 @@ Also, in the owner's own words:
 > mockup scenarios.
 
 The owner then wrote "here is taxonomy" and pasted the complete file, now at `docs/status-effects/taxonomy.md`.
+
+### Round 9
+
+The owner pasted a terminology file, now [docs/status-effects/CONTEXT.md](../status-effects/CONTEXT.md), then wrote:
+
+> recommend Option A for all four decisions, with a clarification to Q30.
+>
+> These choices are consistent with your goals for player agency, environmental interaction and intentional
+> counterplay.
+> Decision	Recommendation	Reason
+> V1 – Rest	A	Cleaner and more maintainable architecture
+> Q28 – Blocked inputs	A	Predictable player control
+> Q29 – Action interruption	A	Meaningful combat counterplay
+> Q30 – Status refresh	Modified A	Consistent environmental interactions
+> V1 — Rest
+> Choose A.
+>
+> Rest should have its own action selector that remains available during crowd control.
+>
+> This preserves its intended function as a universal emergency cleanse and allows the taxonomy's normal resolution
+> rules to remain consistent. Validation should cover broader selectors that could indirectly block Rest.
+> Q28 — Buttons pressed during a block
+> Choose A, with a configurable late-input buffer initially set to zero.
+>
+> Your game already supports input buffering for jumps (120 ms) and basic attacks (150 ms). Extending that concept to
+> the end of crowd control would be worth testing.
+>
+> Distinguish between two cases.
+> - A button pressed and released during Stun is discarded.
+> - An input still being held when Stun ends follows its normal control behavior.
+> This avoids unexpected attacks while preserving responsive movement and controls.
+> Q29 — Actions already in progress
+> Choose A. Interrupt actions according to which capability the status blocks.
+> Status	Interrupts
+> Stun	Movement and combat actions
+> Silence	Charging and channelling moves
+> Root	Voluntary movement, including ongoing dashes
+> Disarm (future)	Basic attacks
+> Already launched projectiles, gravity and externally applied knockback continue independently.
+>
+> This creates tactical opportunities to interrupt powerful moves. League of Legends employs similar
+> capability-specific channel interruption rules. Channel interruption mechanics
+> Q30 — Refreshing statuses
+> Choose A, refined around continuous exposure.
+>
+> I would base refresh behavior on how the effect is delivered, regardless of whether its origin is the environment
+> or a Pokémon's move.
+> Cause	Refresh while running?
+> Mud terrain	Yes
+> Environmental fire	Yes
+> Toxic cloud created by a Pokémon	Yes
+> Slowing field created by a move	Yes
+> Individual slowing projectile	No
+> Individual poisoning attack	No
+> Major status	No
+> This maintains the importance of positioning and area denial. Valorant's Slow Orb is an example of a move creating
+> an ongoing environmental restriction. Riot developer notes
+>
+> Once continuous exposure ends, the status drains normally.V1: A.
+> Q28: A. Start the configurable late-input buffer at zero.
+> Q29: A. Interrupt ongoing actions according to their blocked capabilities.
+> Q30: Modified A. Determine refresh eligibility through continuous exposure, including persistent fields created by
+> moves. Discrete applications and all Major statuses cannot refresh while running.
+>
+> Update the taxonomy's missing CONTEXT.md reference to point to the applicable project terminology documentation.
+> Record these decisions in D60.
 
 ## Appendix B. The taxonomy, sections 1 to 4, as pasted
 

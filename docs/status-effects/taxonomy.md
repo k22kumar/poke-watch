@@ -1,6 +1,6 @@
 # Status-effect taxonomy
 
-This document defines how the codebase models status effects. Terms follow `CONTEXT.md`. Read that file first.
+This document defines how the codebase models status effects. Terms follow [CONTEXT.md](CONTEXT.md). Read that file first.
 
 ## 0. Evidence status
 
