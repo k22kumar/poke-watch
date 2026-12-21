@@ -1,7 +1,8 @@
 # Status redesign: agency axes, capacity and the health-and-status plate
 
 Status: **research** (2026-12-20, `/design`). Nothing in this file is decided. D59 (`docs/STATUS.md`) stays in force
-until a later decision replaces it. The owner sent this redesign to a separate grilling session (section 6).
+until a later decision replaces it. The owner sent this redesign to a separate grilling session (section 6). Its
+result is the D60 proposal: [status-d60.md](status-d60.md).
 
 This file keeps the owner's proposal, the analysis of it, the evidence gathered and the owner's provisional answers,
 so that the grilling session starts from them.
