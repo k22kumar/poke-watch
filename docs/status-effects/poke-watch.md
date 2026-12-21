@@ -146,8 +146,16 @@ In play:
 - No exception to "Block wins over Grant" (taxonomy §8.2) is needed.
 - The dream shop is a Grant on `Capability.Action.DreamShop` that Sleep and Rest both carry, so no rule branches on a
   status effect's name (taxonomy §1).
-- **Open (Q34).** A Control takeover (an atom that hands the host's choices to another agent) would also stop the
-  player choosing Rest. No status effect in the starter set has one: Confusion randomizes aim and movement and leaves
+- **Control (Q34 A, owner, 2026-12-21).** Rest and the decision to wake stay under the original controller's exclusive
+  control, also during a hostile Control takeover (an atom that hands the host's choices to another agent).
+  - A takeover never chooses Rest or the wake for the host.
+  - A takeover never stops the original controller's Rest input or wake input.
+  - The mandatory recovery and the wake-up rules still apply (Rest decisions 3 to 5): the wake is allowed only after
+    the recovery phase, and the wake-up takes 0.75 s.
+  - The wake is Rest's own removal condition: the original controller's wake input after the recovery phase.
+  - Future takeover mechanics must keep these guarantees.
+- **Validation rule.** The loader refuses a Control atom that would choose, substitute or stop Rest or the wake for
+  another agent. No status effect in the starter set has a takeover: Confusion randomizes aim and movement and leaves
   the choices with the player.
 
 ## 8. Other settings
@@ -167,10 +175,10 @@ In play:
 1. `Capability.Action.Rest` is unblockable (section 7).
 2. A status effect with a blocking atom has a finite duration, except a self-applied one that its host can end at will
    (section 6).
+3. No Control atom takes Rest or the wake from the original controller (section 7).
 
 The built-in rules (taxonomy §2.1) also apply.
 
 ## 10. Open
 
-- Q34: a Control takeover and Rest (section 7).
-- The other open questions of the proposal: D60 section 13.
+- The open questions of the proposal: D60 section 13.

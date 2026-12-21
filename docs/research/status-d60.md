@@ -303,6 +303,11 @@ and the dream shop. Opening the dream shop is optional.
 7. A Rest cannot start again while the Pokémon is already resting.
 8. Rest's lock counts toward neither competition nor protection (R14).
 9. The presentation is the dream view, shared with Sleep (section 8).
+10. **Control** (round 12, Q34 A). Rest and the decision to wake stay under the original controller's exclusive
+    control, also during a hostile Control takeover. A takeover never chooses Rest or the wake, and never stops the
+    original controller's Rest or wake input. The mandatory recovery and the wake-up rules (items 3 to 5) still apply.
+    Future takeover mechanics must keep these guarantees. The load-time check refuses a Control atom that breaks them
+    (poke-watch.md sections 7 and 9).
 
 **Consequences.**
 - A persistent Poison always has a way out.
@@ -467,8 +472,6 @@ Freeze (the Ice design) and Paralysis (the Electric design) come with their type
 
 - Rest: the input, resources other than health, the minimum duration and the base healing rate.
 - Whether forced Sleep restores resources other than health (the growth design; R30).
-- Q34: a Control takeover (an atom that hands the host's choices to another agent) would also stop the player choosing
-  Rest. No status in the starter set has one (poke-watch.md section 7).
 - The dream view: the technique, the pulse, the radius and the sensory model (R37). The research lists 20 open
   questions ([dream-view.md](dream-view.md) §7). The sleeper's sensing model would be the game's first sensing model
   (F192), and bots read it too: it is a contract other systems read, so it goes through `/grilling` before it is built.
@@ -581,7 +584,7 @@ atom."
 
 ## Decision record (the grilling session, 2026-12-20)
 
-Eleven rounds. Each row gives the question, the recommendation offered, the owner's answer in short, and the rule it
+Twelve rounds. Each row gives the question, the recommendation offered, the owner's answer in short, and the rule it
 became. Appendix A has the answers verbatim.
 
 | Round | Question | Offered | Answer | Rule |
@@ -636,6 +639,7 @@ became. Appendix A has the answers verbatim.
 | 11 | V2, V6, V7: changes to the taxonomy file | A: general parts in the taxonomy, this game's parts in a new file | Modified A: the limit on indefinite statuses goes in this game's file | Section 14.3; poke-watch.md |
 | 11 | V8: "Major" in two meanings | A: keep Major, Damage, Minor; mark the mainline terms | A | Section 14.3; poke-watch.md section 4 |
 | 11 | The game file and the room | none | Capture the room of 6d14d18: 3 shared places, 2 Majors at most, Major > Damage > Minor | poke-watch.md section 5 |
+| 12 | Q34: a Control takeover and Rest | A: the player keeps the Rest choice; the check refuses a takeover that takes it | A: Rest and the wake decision stay with the original controller; the recovery and wake-up rules still apply; future takeovers must respect this | Section 7, item 10; poke-watch.md sections 7, 9 |
 
 ## Appendix A. The owner's answers, verbatim
 
@@ -1077,6 +1081,14 @@ The owner's message, pasted whole:
 > - Maximum two Major statuses.
 > - Priority order of Major > Damage > Minor.
 > The new game-specific specification should capture these latest decisions.
+
+### Round 12 (2026-12-21)
+
+> Q34: A. Rest and the decision to wake remain under the original controller's exclusive control, including during
+> hostile Control takeovers. Existing mandatory recovery and wake-up rules still apply. Future takeover mechanics must
+> respect these guarantees.
+>
+> Record this rule and proceed with finalizing D60.
 
 ## Appendix B. The taxonomy, sections 1 to 4, as pasted
 
