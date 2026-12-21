@@ -36,7 +36,8 @@ import { Grade, PixelScale, SilhouetteTones, buildPipeline, type FogCurve, type 
 import { DISPLAY_DEFAULT, PICTURE, aaFor, displayChoice, pixelRatioOf, type DisplayChoice } from '../../rules/picture';
 import { DynamicResolution } from '../dynres';
 import { SignalQuads, SignalUniforms, iconAtlas, signalMaterial } from './signals';
-import { LensDissolve, WorldLight, liquidMaterial, worldMaterial, type EnvFieldTextures, type EnvMaterial } from './worldmat';
+import { LensDissolve, WorldLight, liquidMaterial, worldMaterial, type EnvFieldTextures, type EnvMaterial, type LensPart, type TacFade } from './worldmat';
+import { ObstructionIndex } from '../world3d/tactical';
 import type { EnvField } from '../world3d/envfield';
 import { noiseTile } from '../world3d/envbake';
 import type { MapTime } from '../../rules/styles/timeofday';
@@ -224,9 +225,10 @@ export const createThreeView: CreateThreeView = async (host) => {
   // blended, with no depth. A twin is shown only while its mesh's bounds reach the fade's zones (the near-lens zone, the
   // line to the Pokémon), so a frame pays for the twins near the camera only
   const fadeOf = new WeakMap<object, NodeMaterial>();
-  const twins: { mesh: Mesh; twin: Mesh; c: Vector3; r: number }[] = [];
-  const twinOf = (mesh: Mesh): Mesh | null => {
-    const fm = fadeOf.get(mesh.material as object);
+  /** `today`: the twin draws with the experiment camera off; `tac`: with it on (task TW3: by the gameplay class of what its
+   *  mesh is drawn for; a twin made for the experiment alone has `today` false) */
+  const twins: { mesh: Mesh; twin: Mesh; c: Vector3; r: number; today: boolean; tac: boolean }[] = [];
+  const twinOf = (mesh: Mesh, fm: NodeMaterial | undefined = fadeOf.get(mesh.material as object), today = true): Mesh | null => {
     if (!fm) return null;
     let twin: Mesh;
     if ((mesh as InstancedMesh).isInstancedMesh) {
@@ -244,7 +246,7 @@ export const createThreeView: CreateThreeView = async (host) => {
     mesh.updateMatrixWorld();
     const bs = (mesh as InstancedMesh).isInstancedMesh ? (mesh as InstancedMesh).boundingSphere! : mesh.geometry.boundingSphere!;
     const c = bs.center.clone().applyMatrix4(mesh.matrixWorld), r = bs.radius * mesh.matrixWorld.getMaxScaleOnAxis();
-    scene.add(twin); twins.push({ mesh, twin, c, r });
+    scene.add(twin); twins.push({ mesh, twin, c, r, today, tac: today });
     return twin;
   };
   const dropTwin = (m: Mesh) => { const i = twins.findIndex((t) => t.twin === m || t.mesh === m); if (i >= 0) { scene.remove(twins[i].twin); twins.splice(i, 1); } };
@@ -278,12 +280,60 @@ export const createThreeView: CreateThreeView = async (host) => {
     const abx = Sb.x - L.x, aby = Sb.y - L.y, abz = Sb.z - L.z, ab2 = abx * abx + aby * aby + abz * abz || 1;
     for (const t of twins) {
       const { c, r } = t;
+      if (!(tacOn ? t.tac : t.today)) { t.twin.visible = false; continue; }
       let on = Math.hypot(c.x - L.x, c.z - L.z) < near + r;
       if (!on) {
         const k = Math.min(1, Math.max(0, ((c.x - L.x) * abx + (c.y - L.y) * aby + (c.z - L.z) * abz) / ab2));
         on = Math.hypot(c.x - L.x - abx * k, c.y - L.y - aby * k, c.z - L.z - abz * k) < edge + r;
       }
       t.twin.visible = on && t.mesh.visible;
+    }
+  };
+
+  // ---- the experiment camera's fade (task TW3; worldmat.ts TacFade, world3d/tactical.ts) ----------------------------
+  // With the flag on, a world mesh that may fade is drawn with materials that fade each fragment by the gameplay class
+  // of the collider it is drawn for (D61 item 2), and its twin with their fading part. They are built the first time the
+  // flag is on and kept for the world; with the flag off the scene draws today's materials, and a page that never turns
+  // it on builds nothing more than today (F324: every object made shifts the capture's particles)
+  type ChunkInfo = {
+    role: string; dressing: boolean; lensRole: boolean; key: string; base: NodeMaterial;
+    make: (part: LensPart, tac: TacFade) => NodeMaterial;
+    /** set up: the experiment's solid material (null: the mesh never fades, it keeps its own) and fading material */
+    alt?: NodeMaterial | null; altFade?: NodeMaterial; baseFade?: NodeMaterial; twin?: (typeof twins)[number];
+  };
+  const chunkInfo = new Map<Mesh, ChunkInfo>();
+  const altCache = new Map<string, { solid: NodeMaterial; fade: NodeMaterial }>();
+  let tacOn = false, tacIndex: ObstructionIndex | null = null, tacModel: Parameters<typeof buildWorld>[0] | null = null;
+  const setupTac = (mesh: Mesh, ci: ChunkInfo) => {
+    tacIndex ??= new ObstructionIndex(tacModel!);
+    if (!(ci.lensRole || ci.dressing || tacIndex.roleMayFade(ci.role))) { ci.alt = null; return; }
+    mesh.updateMatrixWorld();
+    const cls = tacIndex.classify(mesh.geometry.getAttribute('position').array, ci.role, ci.dressing, mesh.matrixWorld.elements);
+    mesh.geometry.setAttribute('aTac', new BufferAttribute(cls, 1));
+    let fadeable = false;
+    for (const v of cls) if (v < 0.5 || (v < 1.5 && ci.lensRole)) { fadeable = true; break; }
+    let A = altCache.get(ci.key);
+    if (!A) {
+      const T: TacFade = { today: ci.lensRole }, solid = ci.make('solid', T), fade = ci.make('fade', T);
+      for (const m of [solid, fade]) { m.polygonOffset = ci.base.polygonOffset; m.polygonOffsetFactor = ci.base.polygonOffsetFactor; m.polygonOffsetUnits = ci.base.polygonOffsetUnits; mats.push(m); }
+      altCache.set(ci.key, (A = { solid, fade }));
+    }
+    ci.alt = A.solid; ci.altFade = A.fade;
+    let t = twins.find((q) => q.mesh === mesh);
+    if (!t && fadeable) { const tw = twinOf(mesh, A.fade, false); if (tw) { worldMeshes.push(tw); t = twins[twins.length - 1]; } }
+    if (t) { t.tac = fadeable; ci.twin = t; ci.baseFade = t.today ? (t.twin.material as NodeMaterial) : undefined; }
+  };
+  /** the scene's materials for the experiment camera on or off (only the meshes that may fade change) */
+  const applyTac = (on: boolean) => {
+    if (!on && !tacOn) return;
+    tacOn = on;
+    for (const [mesh, ci] of chunkInfo) {
+      if (!mesh.parent) { chunkInfo.delete(mesh); continue; }
+      if (on && ci.alt === undefined) setupTac(mesh, ci);
+      const want = on && ci.alt ? ci.alt : ci.base;
+      if (mesh.material !== want) mesh.material = want;
+      const t = ci.twin;
+      if (t) { const fm = on && ci.altFade ? ci.altFade : ci.baseFade; if (fm && t.twin.material !== fm) t.twin.material = fm; }
     }
   };
 
@@ -352,12 +402,14 @@ export const createThreeView: CreateThreeView = async (host) => {
     const t0 = performance.now();
     for (const m of worldMeshes) { scene.remove(m); m.geometry.dispose(); }
     twins.length = 0;
+    chunkInfo.clear(); altCache.clear(); tacIndex = null; tacOn = false;
     for (const m of mats) m.dispose();
     for (const t of envTex) t.dispose();
     envTex = [];
     worldMeshes = []; mats.length = 0;
     pipeline?.pipe.dispose();
     const w = host.world(ctx);
+    tacModel = w.model;
     const stagings = w.model.markers.filter((m) => m.kind === 'staging').map((m) => [m.position[0], m.position[2]] as [number, number]);
     style = resolve(profile, w.artKey, { overlay: dev, stagings });
     const S = style;
@@ -436,6 +488,12 @@ export const createThreeView: CreateThreeView = async (host) => {
         byRole.set(id, mat); mats.push(mat);
       }
       const mesh = new Mesh(g, mat);
+      // task TW3: what the experiment camera's fade needs to build this mesh's materials, should the flag turn on
+      if (c.kind !== 'liquid') {
+        const role = c.role!, R1 = S.roles[role], Rv = c.variant === 'base' ? R1 : { ...R1, base: variantColour(R1.base, c.variant) };
+        chunkInfo.set(mesh, { role, dressing: c.layer === 'dressing', lensRole: LENS_PASSES.has(role) || c.layer === 'dressing', key: id, base: mat,
+          make: (part, tac) => worldMaterial(Rv, S.paint, W, normalsNeeded, LD, gen, envFor(role), part, tac) });
+      }
       // the world casts shadows; dressing and cues only receive them; the backdrop neither (Q17.8). G1c: a part marked
       // `cast` (a tree's canopy in the concept language) casts too, unless ?canopyshadow=0; a decal casts nothing
       mesh.castShadow = !SD.noCast.has('world') && c.kind !== 'liquid' && c.variant !== 'decal' && (c.layer === 'world' || (!!c.cast && canopyShadows)); mesh.receiveShadow = !SD.noRecv.has('world') && c.layer !== 'backdrop';
@@ -788,6 +846,8 @@ export const createThreeView: CreateThreeView = async (host) => {
     // task TW2: the display as drawn: the pixel ratio, the render scale (dynamic resolution's when it is on), the
     // anti-aliasing, and the see-through twins shown this frame
     display: { pixelRatio: r2(pr), scale: r2(drawScale), aa: pipeline?.aa ?? aaNow(), aaChoice: disp.aa, dynamic: disp.dyn, twins: twins.length, twinsShown: twins.filter((t) => t.twin.visible).length },
+    // task TW3: the experiment camera's fade: on, and the world meshes drawn with its materials now
+    camx: { on: tacOn, meshes: [...chunkInfo].filter(([m, c]) => !!c.alt && m.material === c.alt).length },
     actorLight: AL,
     // VS: the sun's shadow and the vegetation's batching as drawn
     sunShadow: { filter: SS.filter, ...(SS.mode === 'csm' ? { mode: 'csm', ...SS.csm } : { mode: 'box', ...SS.box }) }, vegBatching: VB,
@@ -828,6 +888,8 @@ export const createThreeView: CreateThreeView = async (host) => {
     const t0 = performance.now(), n0 = pipelineCount();
     if (ctx.world !== map) setWorld(ctx);
     await propsReady;
+    // task TW3: with the experiment camera on, its materials join the scene now, so they compile with the rest
+    applyTac(!!host.camx?.on);
     // the creature cards of every sheet whose art has arrived (the match's art), the own silhouette, the effects' atlas
     for (const id of arts.keys()) sheetOf(id);
     const own = sheetOf(ctx.player.species.id);
@@ -914,6 +976,9 @@ export const createThreeView: CreateThreeView = async (host) => {
       CU.cam.set(cam.eye[0], cam.eye[1], cam.eye[2]); CU.uLean.value = cam.leanFrom;
       { const K = PIC.cardRule; CR.uOn.value = K.on ? 1 : 0; CR.uFeet.value = K.feet ? 1 : 0; CR.uTol.value = K.tolerance; CR.uBias.value = K.bias; CR.uEdgePx.value = K.edgePixels; CR.uSlope.value = K.slopePixels; CR.uSlopeMost.value = K.slopeMost; }
       LD.set(cam.eye, cam.feet, cam.subject, _dt, PIC.seeThrough);
+      // task TW3: the experiment camera's fade (by gameplay class) and its concealment row
+      applyTac(cam.tac === 1);
+      LD.uConceal.value = cam.conceal ?? 1;
       showTwins();
       WU.time.value = ctx.time;
       placeSlab(cam);
@@ -938,6 +1003,8 @@ export const createThreeView: CreateThreeView = async (host) => {
       camera.updateMatrixWorld();
       { const e = camera.matrixWorld.elements; EU.right.set(e[0], e[1], e[2]); EU.up.set(e[4], e[5], e[6]); EU.cam.set(cam.eye[0], cam.eye[1], cam.eye[2]); }
       if (frame) { fillFromFrame(frame); fillEffects(frame, px, pz); styleSignals(frame, ctx.time, cam.yaw); } else fillCreatures(ctx, alpha, cam);
+      // task TW3: the own silhouette as the experiment camera's fallback (its strength eases in and out: render/rig3d.ts)
+      if (cam.sil !== undefined) SIL.uOpacity.value = Math.min(1, Math.max(0, PIC.silhouette.opacity)) * Math.min(1, Math.max(0, cam.sil));
       const t0 = performance.now();
       // one node frame per drawn frame: PassNode renders once per frame id, and three advances the id only on its own
       // rAF tick, so capture mode (many frames in one task, pokewatch.advance) would redraw a stale scene pass

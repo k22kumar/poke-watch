@@ -575,8 +575,10 @@ export class Renderer {
     const rig = this.rig;
     const outline = this.sheets.get(P.species.id)?.outline;
     const an = anatomyOf(P.species, ctx.rules), model = this.modelOf?.(ctx);
-    this.rigWorld = model ? rigWorldFor(ctx, model, this.rigWorld) : null;
-    rig.update({ dt, x: px, y: cy, z: pz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: outline ?? classOutline(chaseSubject(ctx).visual), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe: this.rigWorld }, { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
+    // task TW3: the experiment camera (rules/camx.ts) probes the world by gameplay properties, and reads the body's radius
+    const camx = rig.x.on;
+    this.rigWorld = model ? rigWorldFor(ctx, model, this.rigWorld, camx) : null;
+    rig.update({ dt, x: px, y: cy, z: pz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: outline ?? classOutline(chaseSubject(ctx).visual), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe: this.rigWorld, ...(camx ? { radius: partnerFootprint(P.species, ctx.rules) || an.height / 3 } : {}) }, { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
     // the drawn sprite's height (idle frame x the species' visible-size scale), for the off-frame cue's points
     const pSet = this.sheets.get(P.species.id), f0 = pSet?.art.clips.idle?.frames[0]?.[0];
     this.yaw = rig.yaw; this.pitch = rig.viewPitch; this.dist = rig.boomUsed;
@@ -602,6 +604,8 @@ export class Renderer {
     c3.spriteStep = this.rig.spriteStep; c3.leanFrom = this.leanFrom();
     c3.feet[0] = px; c3.feet[1] = py; c3.feet[2] = pz;
     { const o = this.rig.origin; c3.subject[0] = o[0]; c3.subject[1] = o[1]; c3.subject[2] = o[2]; }
+    // task TW3: the experiment camera's fade rule and the silhouette's strength (absent with the flag off: today's)
+    if (this.rig.x.on) { c3.tac = 1; c3.conceal = this.rig.x.conceal; c3.sil = this.rig.silhouette; } else { delete c3.tac; delete c3.conceal; delete c3.sil; }
     this.fill3(ctx, alpha, dt, simDt, px, py, pz, fx, fz);
     this.ageNums(dt);
   }

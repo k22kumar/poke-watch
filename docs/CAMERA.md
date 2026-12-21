@@ -41,6 +41,69 @@ be smaller is a map rule for G1a, approved separately (ROADMAP F138).
 (F121); a very wide sprite stands close to the frame's left edge (F136); nothing nearer than the side offset can be
 under the crosshair (F132).
 
+## The experiment camera (TW3)
+
+An experiment behind one flag, off by default (task TW3; D53 item 4, D57 items 2 and 3, D61; brief docs/tasks/TW3.md).
+With the flag off the game draws "The game's camera" above exactly. Turn it on with `?camx=1`, or live with the testing
+panel's row "Camera: Experiment camera on (1) / off (0)" (the tuning panel, `` ` ``, "Testing values"). Every value is a
+starting value in `src/rules/camx.ts` (`CAMX`) and a row of the panel; the panel's values are live and not saved. The
+verdict on it decides whether the 2026-11-28 "no follow-through" and lock, and the 2026-11-18 "props never stop the
+lens", are superseded (D61).
+
+**The six dials** (the owner's names, D53 item 4). Each has an on/off row and a strength row. Off is today's behaviour for
+that dial.
+
+| Dial | What it does | Off (today) | Starting value |
+|---|---|---|---|
+| Horizontal movement smoothing | the lens's anchor follows the feet across the ground through a critically damped spring | 1:1 | 0.06 s |
+| Vertical movement smoothing | the anchor follows the feet up and down on the ground | today's step smoothing (`CHASE_CONFIG.step`) | 0.10 s |
+| Smoothing during jumps, falls and landings | the anchor's height in the air, and the catch after landing (for up to 4 × its time) | 1:1 in the air | air 0.08 s, landing 0.15 s |
+| Camera displacement and recovery near obstacles | how fast the lens comes in, how long it holds once there is room, how long it takes to go back out | `RIG3D.in`, `hold`, `out` | 15 m/s, 0.25 s, 0.45 s (today's) |
+| Positional follow-through during normal movement | a slower spring the lens trails behind the body by, held within its most | none | at most 0.25 m, settling over 0.3 s |
+| Camera rotation and aiming responsiveness | the view's turn follows the mouse or stick through a spring | instant | 0 s (instant) |
+
+**The other rows.**
+
+- **Distance:** the follow distance as a share of the far bound (today 0.6). Starting value 0.8: Pichu about 1.4 m,
+  Charmander about 2.7 m. `followDistance` never goes past the far bound, so no map changes.
+- **Height:** the lens's offset from the eye, from half the eye's height down to 0.3 m up. Starting value 0.
+- **Near a wall on the right** (D57 item 3, "Try both live"): "move in" (0, the starting value) brings the right shoulder
+  in smoothly at the obstacle dial's speed, as today; "swap" (1) crosses to the left shoulder (its outline mirrored, so
+  the Pokémon stands right of the crosshair) when the right shoulder has less than `swapRoom` (0.4) of its room and the
+  left more, and back once the right has `backRoom` (0.8); each swap waits for the room to hold `hold` (0.3 s) and
+  crosses over `transition` (0.35 s).
+- **Keep your Pokémon in view** (D57 item 2): the share of the body's nine sample points (`CAMX.samples`, on its front
+  toward the lens) that a solid hides from the wanted lens. Over `threshold` (0.35) for `hold` (0.1 s), the lens goes to
+  the nearest point that sees the body: in along the arm (never nearer the body than where it starts to fade), then up
+  (at most `up`, 1.2 m), then toward the middle. It moves at the obstacle dial's speed and never turns the view. It comes
+  back once no more than `threshold − release` (0.2) is hidden for `hold`.
+- **Leaves and grass fade (1) / never (0):** concealment (geometry that stops sight but not shots) fades as today (1,
+  the starting value) or never (0, and the silhouette shows the own Pokémon).
+- **Silhouette:** it shows once more than `threshold` (0.05) of the body's sample points stay hidden after the camera has
+  moved, goes once no more than `threshold − release` (0.01) is, and fades in and out at `speed` (6 a second). Its colour
+  and opacity are TW2's "Own silhouette" rows.
+
+**What smoothing never does** (the brief's rules, each tested in `tests/camx.test.ts` and `tests/rig3d-aim.test.ts`):
+the view's yaw and pitch are exactly the player's input unless the rotation dial is above 0, and nothing else turns the
+view; the crosshair's ray is the drawn view (the sample's lens and direction); every offset (the springs, the
+follow-through, the keep-in-view rise) is applied after the arm and cut, every frame, so the lens never comes within its
+clearance of a solid nor stands behind one as the eye sees it; the springs act on the lens, never on the input.
+
+**What stops the lens** (D61 item 2): the probe passes a collider by its gameplay properties alone
+(`rules/camx.ts obstructionOf`; `render/rigworld.ts` `PropIndex(model, 'tactical')`): geometry that stops shots stops
+the lens (walls, terrain, solid cover, logs, trunks: on the range today the cover rungs and the trunks, which today's
+camera passes); concealment and geometry that stops neither are passed and fade. The fade by the same rule is in
+docs/RENDER3D.md "The experiment camera's fade (TW3)".
+
+**The aim.** The experiment's crosshair ray carries `lensPass: 0` (`src/sim/types.ts` AimRay), and the aim then passes
+no prop on the lens's side (`src/sim/aim.ts` `lensSideSolid`): its lens passes no solid a shot meets, so the crosshair
+rests on what the frame draws. This keeps the aim's coupling to the camera's lens rule (D61's "Coupling found"); TW4
+removes it with D51's launch.
+
+**Measuring** (diagnostics, never gates): `npx tsx scripts/rigstats.ts --camx`, `npx tsx scripts/camtight.ts --enclosed
+--camx [--camx-set wall.swap=1]`, `npx tsx scripts/camxprobe.ts f316|f318`. The numbers of the first build:
+docs/tasks/TW3.md "Record".
+
 ## Direction for the 3D camera (owner, 2026-11-25)
 
 > Amended on 2026-11-28 in two places, marked below: the lens height when aiming level (CL-Q4) and the distance

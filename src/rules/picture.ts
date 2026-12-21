@@ -3,7 +3,10 @@
 // tunes live from the testing panel (the see-through of props between the camera and the Pokémon, the own silhouette's
 // fill, the dynamic resolution's floor and hold). Drawing only: nothing here reaches the sim, collision, the aim or
 // attack obstruction (D54 item 4: "Transparency must not affect physical collision or attack obstruction").
-// Its own module with no imports, so the three.js side file reads it without bundling the rules.
+// Its own module, importing only rules/camx.ts (itself import-free: the camera's rows, TW3), so the three.js side file
+// reads it without bundling the rules.
+
+import { CAMX_ROWS } from './camx';
 
 /** the anti-aliasing methods (D54 item 3: "Support configurable anti-aliasing"): none, FXAA and SMAA (post passes over
  *  the finished frame), MSAA (the scene pass drawn with 4 samples a pixel) */
@@ -137,4 +140,6 @@ export const TESTING_ROWS: TestingRow[] = [
     get: () => PICTURE.dynamic.floor, set: (v) => { PICTURE.dynamic.floor = v; } },
   { group: 'Dynamic resolution', label: 'Hold (s)', help: 'seconds between two changes of the scale', kind: 'number', min: 0.25, max: 5, step: 0.25,
     get: () => PICTURE.dynamic.hold, set: (v) => { PICTURE.dynamic.hold = v; } },
+  // task TW3: the experiment camera's flag and dials (rules/camx.ts)
+  ...CAMX_ROWS,
 ];

@@ -91,6 +91,9 @@ export interface ViewSample {
   readonly fov: number;
   /** viewport (CSS px) and its aspect, and where the crosshair sits (fraction of height from the top) */
   readonly width: number; readonly height: number; readonly aspect: number; readonly reticleY: number;
+  /** task TW3: 0 when the experiment camera draws: its lens passes no solid a shot meets, so the aim passes none either
+   *  (sim/types.ts AimRay.lensPass). Absent: today's camera */
+  readonly lensPass?: 0;
 }
 /** what chaseAim reads: a ViewSample, or the rig itself (its public fields are its composed view) */
 export interface AimView { readonly eye: readonly [number, number, number]; readonly yaw: number; readonly viewPitch: number; readonly fov: number }

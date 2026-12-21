@@ -1714,6 +1714,35 @@ preset): left as it is. The signal patterns (`signals.ts`: dots, stripes, chevro
 I2c's signal language) are in a mark's own space, not the screen's, and are TW7's. The water's streaks and rings
 (`watermat.ts`) and the world's noise are in world space. Nothing else.
 
+## The experiment camera's fade (TW3)
+
+With the experiment camera on (`?camx=1`; docs/CAMERA.md "The experiment camera (TW3)"), what fades between the lens and
+the own Pokémon follows what the geometry does in play, not its material role (D61 item 2). With the flag off the
+scene draws today's rule ("The clean picture (TW2)" above): the frame check against `main` stays pixel-identical (10 of
+10 frames, both backends), because the experiment builds nothing until its flag is first on.
+
+- **The class of each drawn vertex** (`src/render/world3d/tactical.ts` `ObstructionIndex`): the collider of its own role
+  that holds it (within 5 cm) gives it `obstructionOf(blocksShots, blocksSight)` (`src/rules/camx.ts`): retract (stops
+  shots), conceal (stops sight only), clear (stops neither); a role with an open triangle collider (terrain) is retract;
+  a role drawn only (a cut trunk's top) takes the collider it is part of; a face with no collider (dressing, a part the
+  small-part rule dropped) is conceal inside a concealment volume, else clear. Written once per mesh as the attribute
+  `aTac` the first time the flag is on.
+- **The fade** (`worldmat.ts` `TacFade`): the experiment's materials fade a fragment by its class: clear fades by TW2's
+  rule and values; retract never fades (the camera moves instead); conceal fades only as far as the flag-off camera fades
+  it (the roles that fade today, times the row "Leaves and grass fade (1) / never (0)"), so an enemy that concealment
+  hides with the flag off stays hidden. A mesh that may fade (a role that fades today, dressing, or a role with a
+  collider that does not stop shots) gets the experiment's solid and fading materials; a mesh whose vertices are all
+  retract keeps no twin. On the range today: the cover rungs and the trunks stop shots, so they never fade (the camera
+  stops in front of them); the railings by the lethal edge (role `trim`, the grate kind) now fade where they stand in the
+  way; the tall grass is concealment and fades as today.
+- **The check** (`node tools/vischeck.mjs <build>/index.html <out> conceal`, gate `camx-conceal`): Snorlax at 32 places
+  in and behind the tall grass and behind the cover rungs, the same lens with the flag off and on, one fresh page per mode
+  so both draw at the same sim time, the ambient petals off (F324); the pixels drawn only with the flag on are 0.
+- **The own silhouette** (D61 item 3): its fill keeps TW2's look and is drawn where the world hides the own card, as
+  before; with the flag on its opacity is TW2's row times a strength the rig eases in and out (`Rig3D.silhouette`): on
+  once more than the row's threshold of the body's sample points stay hidden after the camera has moved, off once no more
+  than the threshold less the margin is. No other Pokémon is drawn through geometry.
+
 ## Dev parameters
 
 `tiles=1`, `render=three`, `physics=rapier`, `nav=navmesh` and the tile-only parameters (`loc`, `map`, `world`,
@@ -1746,6 +1775,8 @@ classes `low`, `tall`, `gt`, `world`, `cards` stop casting into, or reading, the
 (the vegetation's batches keep their matrices in a uniform buffer: the draw before VS), `shadowtype=pcf|basic`, `shadowsize=<texels>`, and the cascades, off by default: `shadowmode=box|csm`, `cascades=<1..4>`,
 `shadowfar=<m>`, `csmsplit=practical|uniform|logarithmic`, `csmfade=0|1`. `passes=1` reports per-pass GPU times on the
 WebGPU backend.
+The experiment camera (TW3): `camx=1` turns it on; `window.pokewatch.renderer.rig.x` holds its values live
+(`src/rules/camx.ts CAMX`).
 `window.pokewatchThree` has `report()` (its `mesh` field: the map's source, the builders' triangles, the layers), `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.
 
 ## Measuring

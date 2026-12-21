@@ -3,7 +3,7 @@
 // stays at or under 4.0 ms p95 (docs/RENDER3D.md "Budgets": the rule on its baseline backend). The WebGPU backend's number
 // is printed beside it and never judged (F123). Method: tools/s2perf.mjs's (S2's crowd frozen on its ring after half a
 // second, the camera turning at 20°/s; warm 3 s, then 8 s of frames), on the shipped page with no 3D flag.
-//   node tools/gpugate.mjs <build dir>/index.html [--crowd 50] [--seconds 8] [--warm 3]
+//   node tools/gpugate.mjs <build dir>/index.html [--crowd 50] [--seconds 8] [--warm 3] [--query 'k=v&…']
 // Prints one `ok` or `FAIL` line for the WebGL 2 budget and one JSON line per backend; exits 1 on a FAIL (and when the
 // WebGL 2 backend gives no GPU times: a gate that cannot measure is not a pass).
 import { chromium } from 'playwright';
@@ -13,6 +13,8 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? Number(argv[argv.indexOf(k) + 1]) : d);
 const file = path.resolve(argv.find((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--')) ?? '');
 const CROWD_N = opt('--crowd', 50), SECS = opt('--seconds', 8), WARM = opt('--warm', 3);
+// --query 'k=v&…': page parameters added to the shipped page's (task TW3: camx=1, the experiment camera)
+const QUERY = argv.includes('--query') ? argv[argv.indexOf('--query') + 1] : '';
 const BUDGET = 4.0;
 /** S2's crowd (tools/s2perf.mjs): chase walkers across the size classes */
 const CROWD = ['rattata', 'sandshrew', 'sentret', 'ekans', 'poliwag', 'gengar', 'geodude', 'zubat', 'cetoddle', 'centiskorch'];
@@ -26,7 +28,7 @@ async function measure(backend) {
   p.on('pageerror', (e) => logs.push('pageerror: ' + String(e).slice(0, 300)));
   try {
     // the shipped page (no 3D flag): the range on the 3D stack; perf=1 turns on the GPU timestamps; speed=0 freezes the sim
-    await p.goto(`file://${file}?perf=1&go=1&mode=range&species=charmander&speed=0&backend=${backend}`);
+    await p.goto(`file://${file}?perf=1&go=1&mode=range&species=charmander&speed=0&backend=${backend}${QUERY ? '&' + QUERY : ''}`);
     await p.waitForFunction(() => window.pokewatch?.ready && window.pokewatchThree, null, { timeout: 120000 });
     await p.evaluate(([n, crowd]) => { const G = Math.PI * (3 - Math.sqrt(5)); for (let k = 0; k < n; k++) { const a = k * G, r = 6 + 24 * ((k * 0.618034) % 1); window.pokewatch.spawn(crowd[k % crowd.length], Math.cos(a) * r, Math.sin(a) * r); } }, [CROWD_N, CROWD]);
     await p.waitForFunction(() => !window.pokewatch.loading, null, { timeout: 60000 });

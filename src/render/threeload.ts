@@ -7,6 +7,7 @@ import type { SimContext } from '../sim/types';
 import { THREE_GLOBAL, type CreateThreeView, type ThreeHost, type ThreeSheet, type ThreeView, type ThreeWorld } from './threehost';
 import type { MeshWorld } from '../sim/meshworld';
 import { mapById } from '../rules/maps';
+import { CAMX } from '../rules/camx';
 import { authoredModel } from '../world/gen';
 import { presentAuthored } from '../world/gen/present';
 import { HALO } from '../rules/styles/builders';
@@ -65,7 +66,7 @@ export async function bootThree(under: HTMLCanvasElement, params: URLSearchParam
   under.insertAdjacentElement('afterend', canvas);
   const cache = new WeakMap<object, ThreeWorld>();
   const host: ThreeHost = {
-    canvas, params, sheet, picture: PICTURE,
+    canvas, params, sheet, picture: PICTURE, camx: CAMX,
     world(ctx: SimContext) {
       const m = ctx.world;
       let w = cache.get(m);

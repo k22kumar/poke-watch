@@ -53,6 +53,9 @@ export class LensDissolve {
   readonly uLen: N = uniform(1);
   /** the testing values (rules/picture.ts PICTURE.seeThrough), written by `set` */
   readonly uMin: N = uniform(PICTURE.seeThrough.minOpacity); readonly uNearMin: N = uniform(PICTURE.seeThrough.nearOpacity); readonly uEdge: N = uniform(PICTURE.seeThrough.edge);
+  /** task TW3: the experiment camera's concealment row (rules/camx.ts CAMX.conceal: 1 fades as today, 0 never), read only
+   *  by the experiment's materials (TacFade) */
+  readonly uConceal: N = uniform(1);
   private primed = false;
   /** the lens, the Pokémon's feet and its sight point (the 3D rig's origin), the frame's seconds, and the testing values
    *  (the page's, through the scene's host: render/threehost.ts): the line follows them at the fade speed (a jump of
@@ -95,10 +98,22 @@ export type LensPart = 'solid' | 'fade';
 /** an opacity this close to 1 counts as solid */
 const SOLID = 0.999;
 
+/** Task TW3: the experiment camera's fade (D61 item 2): a material built with it fades a fragment by the gameplay class of
+ *  the collider it is drawn for (the vertex attribute `aTac`, render/world3d/tactical.ts: 0 clear, 1 conceal, 2 retract),
+ *  never by its role. Clear fades; retract never does (the camera moves instead); conceal fades as the camera with the
+ *  flag off would (`today`: the role fades today) times the concealment row. Built only once the flag is first on
+ *  (render/three/view.ts), so the page with the flag off builds exactly today's materials */
+export interface TacFade { today: boolean }
+function tacWeight(D: LensDissolve, T: TacFade): N {
+  const cls: N = attribute('aTac', 'float');
+  return select(cls.lessThan(0.5), float(1), select(cls.lessThan(1.5), D.uConceal.mul(T.today ? 1 : 0), float(0)));
+}
+
 /** a world fragment a prop role draws: its part of the lens fade */
-function dissolved(D: LensDissolve, colour: N, part: LensPart): N {
+function dissolved(D: LensDissolve, colour: N, part: LensPart, tac?: TacFade): N {
   return Fn(() => {
-    const o: N = lensOpacity(D);
+    let o: N = lensOpacity(D);
+    if (tac) o = mix(float(1), o, tacWeight(D, tac));
     if (part === 'solid') { Discard(o.lessThan(SOLID)); return colour; }
     Discard(o.greaterThanEqual(SOLID));
     return vec4(colour.rgb, o);
@@ -326,12 +341,12 @@ export const normalTarget = (ink: number): N => (vec4 as N)(packNormalToRGB(norm
  *  role, which fades between the lens and the Pokémon, and `part` which part of the fade this material draws (TW2: the
  *  `fade` part is blended, with no depth, and leaves the normal target as it is); `front`: back faces culled (G1b,
  *  F148: generated maps, whose faces `emit` and the builders wind outward) */
-export function worldMaterial(m: RoleMaterial, P: PaintBlock, W: WorldLight, normals = false, lens?: LensDissolve, front = false, env?: EnvMaterial, part: LensPart = 'solid'): NodeMaterial {
+export function worldMaterial(m: RoleMaterial, P: PaintBlock, W: WorldLight, normals = false, lens?: LensDissolve, front = false, env?: EnvMaterial, part: LensPart = 'solid', tac?: TacFade): NodeMaterial {
   const fn = env?.field && env.terms.field > 0 ? fieldNodes(env.field) : null;
   const ao = occlusion(env, fn);
   const mat = new WorldNodeMaterial(() => new WorldLighting(m.ramp, W, m.shadowTint, ao, env?.terms.aoDirect ?? 0, env?.veg?.wrap ?? 0));
   tile = fn && env?.noise ? env.noise : null;
-  try { mat.colorNode = lens ? dissolved(lens, vec4(painted(m.base, P, env, fn), 1), part) : vec4(painted(m.base, P, env, fn), 1); } finally { tile = null; }
+  try { mat.colorNode = lens ? dissolved(lens, vec4(painted(m.base, P, env, fn), 1), part, tac) : vec4(painted(m.base, P, env, fn), 1); } finally { tile = null; }
   const fading = !!lens && part === 'fade';
   // the fading part writes the normal target with alpha 0 under its own (the material's) blending: the target keeps what
   // is behind the prop, so the ink pass outlines that, not the fading prop

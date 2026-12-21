@@ -6,6 +6,8 @@
 // map edge. Props never stop it (owner, 2026-11-18): a ray that meets one is continued past it, and the scene dissolves
 // props between the lens and the Pokémon instead (render/three/worldmat.ts). A prop is a collider whose role is in
 // FRAMING.lensPasses. The lens keeps FRAMING.lensClear from every solid along the six axes, as today's P1 test does.
+// Task TW3's experiment camera (?camx=1, rules/camx.ts) builds its index by gameplay properties instead (PropIndex
+// 'tactical'): it passes only colliders that do not stop shots, so solid cover, logs and trunks stop its lens (D61).
 import { FRAMING } from '../rules/framing';
 import type { SimContext } from '../sim/types';
 import { worldOf, type WorldQuery } from '../sim/worldquery';
@@ -13,6 +15,7 @@ import { QF, RayHit, SK } from '../world/sight';
 import type { Collider, WorldModel } from '../world/model';
 import type { RigProbe } from './rig3d';
 import { insideRuns } from '../world/shapes/mesh';
+import { obstructionOf } from '../rules/camx';
 
 /** the world kinds that stop the lens */
 const LENS_MASK = SK.bounds | SK.wall | SK.deck | SK.terrain | SK.liquid;
@@ -30,11 +33,15 @@ type Prop = { kind: 'box'; c: [number, number, number]; h: [number, number, numb
 export class PropIndex {
   private readonly cells = new Map<number, number[]>();
   private readonly props: (Prop | null)[] = [];
-  private readonly pass: Set<string>;
+  private readonly passes: (c: Collider) => boolean;
   /** SH4: each shape object's props (indices into props) and the revision they show */
   private readonly owned = new Map<string, { rev: number; ids: number[] }>();
-  constructor(model: WorldModel, roles: readonly string[] = FRAMING.lensPasses) {
-    this.pass = new Set(roles);
+  /** `roles`: the material roles the lens passes (today's rule, FRAMING.lensPasses), or 'tactical': task TW3's experiment
+   *  camera, which passes a collider by its gameplay properties alone (rules/camx.ts obstructionOf): everything that does
+   *  not stop shots, so walls, terrain, solid cover, logs and trunks stop the lens (D61 item 2) */
+  constructor(model: WorldModel, roles: readonly string[] | 'tactical' = FRAMING.lensPasses) {
+    if (roles === 'tactical') this.passes = (c) => obstructionOf(c.blocksShots, c.blocksSight) !== 'retract';
+    else { const pass = new Set(roles); this.passes = (c) => pass.has(c.role); }
     for (const c of model.colliders) this.add(c);
   }
   private index(id: number, x0: number, z0: number, x1: number, z1: number) {
@@ -46,7 +53,7 @@ export class PropIndex {
   }
   /** index a collider whose role the lens passes; its prop's index, or -1 */
   private add(c: Collider): number {
-    if (!this.pass.has(c.role)) return -1;
+    if (!this.passes(c)) return -1;
     const id = this.props.length;
     if (c.shape === 'box') {
       const r = Math.hypot(c.half[0], c.half[2]);
@@ -186,18 +193,20 @@ export class RigWorld implements RigProbe {
 }
 
 /** a probe for this run's world (cached per model), or null while there is none */
-const byModel = new WeakMap<WorldModel, PropIndex>();
+const byModel = [new WeakMap<WorldModel, PropIndex>(), new WeakMap<WorldModel, PropIndex>()];
 /** SH4: a run whose shape objects can change has its own index (the model's is shared by every run of the map) */
-const byRun = new WeakMap<object, PropIndex>();
-export function rigWorldFor(ctx: SimContext, model: WorldModel, reuse?: RigWorld | null): RigWorld {
+const byRun = [new WeakMap<object, PropIndex>(), new WeakMap<object, PropIndex>()];
+/** `tactical`: task TW3's experiment camera (the lens passes by gameplay properties: PropIndex) */
+export function rigWorldFor(ctx: SimContext, model: WorldModel, reuse?: RigWorld | null, tactical = false): RigWorld {
   let p: PropIndex | undefined;
+  const k = tactical ? 1 : 0, make = () => new PropIndex(model, tactical ? 'tactical' : FRAMING.lensPasses);
   if (ctx.objects) {
-    p = byRun.get(ctx.objects);
-    if (!p) byRun.set(ctx.objects, (p = new PropIndex(model)));
+    p = byRun[k].get(ctx.objects);
+    if (!p) byRun[k].set(ctx.objects, (p = make()));
     p.sync(ctx.objects);
   } else {
-    p = byModel.get(model);
-    if (!p) byModel.set(model, (p = new PropIndex(model)));
+    p = byModel[k].get(model);
+    if (!p) byModel[k].set(model, (p = make()));
   }
   if (reuse && reuse.props === p) { reuse.setWorld(worldOf(ctx)); return reuse; }
   return new RigWorld(worldOf(ctx), p);

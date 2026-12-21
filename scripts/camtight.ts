@@ -22,6 +22,7 @@
 // usage: npx tsx scripts/camtight.ts [case,...] [--species id[,id…]] [--sweep] [--trace] [--enclosed] [--json file] [--set k=v,…]
 import { writeFileSync } from 'node:fs';
 import { RIG3D } from '../src/render/rig3d';
+import { CAMX } from '../src/rules/camx';
 import { CE_SPECIES, CE_VARIANTS, JERK, ceVariant, enclosedCases, measure, movesOf, rockSweeps, summarise, tightCases } from './lib/tightcases';
 
 const argv = process.argv.slice(2);
@@ -29,6 +30,18 @@ const flag = (k: string) => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[
 const bool = (k: string) => (argv.includes(k) ? (argv.splice(argv.indexOf(k), 1), true) : false);
 const spArg = flag('--species');
 const sets = flag('--set');
+// --camx: task TW3's experiment camera (rules/camx.ts) at its starting values; --camx-set k=v,… sets its values
+// (dotted paths: wall.swap=1, horizontal.on=0)
+if (bool('--camx')) CAMX.on = true;
+const csets = flag('--camx-set');
+if (csets) for (const kv of csets.split(',')) {
+  const [k, v] = kv.split('='), path = k.split('.');
+  let o: Record<string, unknown> = CAMX as never;
+  for (const p of path.slice(0, -1)) o = o[p] as Record<string, unknown>;
+  const last = path[path.length - 1];
+  if (typeof o?.[last] !== 'number' && typeof o?.[last] !== 'boolean') throw new Error(`--camx-set: CAMX has no value ${k}`);
+  o[last] = typeof o[last] === 'boolean' ? v === '1' || v === 'true' : Number(v);
+}
 for (const kv of sets ? sets.split(',') : []) {
   const [k, v] = kv.split('=');
   if (!(k in RIG3D) || typeof (RIG3D as Record<string, unknown>)[k] !== 'number') throw new Error(`--set: RIG3D has no number ${k}`);
