@@ -75,14 +75,20 @@ export const PICTURE = {
     /** on: the rule draws; off: every card as task TW1 drew it (for comparison) */
     on: true,
     /** the rows a picture draws below its feet (the nearer feet of a three-quarter view): on, they show wherever the
-     *  body's feet show; off, the ground in front of a far Pokémon still hides them (today's picture). The owner's call */
-    feet: false,
+     *  body's feet show; off, the ground in front of a far Pokémon cuts them (the picture before TW2-P). On: the owner's
+     *  choice at TW2-P's look (2026-12-20, F323: "Show the feet (1)") */
+    feet: true,
     /** a picture's part is hidden only where the world stands more than this nearer than the body behind it (m). 2 cm since
      *  the TW2-P follow-up (F326): at 5 cm a hovering Pokémon inside cover showed a strip through it; at 1 cm or less a
      *  ground body pressed against a slanted face lost a column of its picture */
     tolerance: 0.02,
     /** a part the rule shows is drawn this far in front of what stands at its pixel (m) */
     bias: 0.02,
+    /** and further in front by this many pixels of the world's depth change at its pixel, at most `slopeMost` m: under
+     *  MSAA a margin smaller than the ground's depth change across a pixel (ground seen at a grazing angle) let the
+     *  shown feet blend half with the ground (the TW2-P follow-up) */
+    slopePixels: 1,
+    slopeMost: 1,
     /** the body's edge is read this many pixels inside the edge, so a wall the body stands beside is not read */
     edgePixels: 0.5,
   },

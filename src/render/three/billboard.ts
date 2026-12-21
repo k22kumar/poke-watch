@@ -138,11 +138,17 @@ export class CardRuleUniforms {
   readonly uOn: N = uniform(1);
   /** 1: the rows drawn below the feet take the rule too (they show wherever the body's feet show); 0: they keep TW1's
    *  depth (the ground in front of a body hides them as before) */
-  readonly uFeet: N = uniform(0);
+  readonly uFeet: N = uniform(1);
   /** a texel is hidden only where the world stands more than this nearer than its reference (m) */
   readonly uTol: N = uniform(0.02);
   /** a texel the rule shows is drawn this far in front of the world at its pixel (m) */
   readonly uBias: N = uniform(0.02);
+  /** and in front by this many pixels of the world's own depth change at its pixel (the smaller of the two sides, each
+   *  way), at most `uSlopeMost` m: with MSAA each sample tests the one depth the texel writes, so on ground seen at a
+   *  grazing angle a margin under the ground's depth change across the pixel covered only some samples and the feet drew
+   *  half blended with the ground (F323's feet, the TW2-P follow-up) */
+  readonly uSlope: N = uniform(1);
+  readonly uSlopeMost: N = uniform(1);
   /** the edge's reference is read this many pixels inside the body's edge, so a wall the body stands beside is not
    *  read at the edge's own pixel */
   readonly uEdgePx: N = uniform(0.5);
@@ -212,7 +218,15 @@ function pictureRule(U: CreatureUniforms, R: CardRuleUniforms, n: { world0: N; v
       });
       if (discard) Discard(hidden.greaterThan(0.5));
       // shown: never behind the world at this pixel (the rows below the feet with the switch off keep TW1's depth)
-      If(hidden.lessThan(0.5).and(keepTw1.not()), () => { out.assign(min(own, viewZToPerspectiveDepth(here.add(R.uBias), near, far))); });
+      If(hidden.lessThan(0.5).and(keepTw1.not()), () => {
+        // the world's depth change over one pixel at this pixel: on each axis the smaller of the two sides, so the edge of
+        // a solid (a step to the sky or to a far face) does not count; the larger axis
+        const at: N = floor(screenCoordinate.xy);
+        const dx: N = min(abs(worldZ(at.add(vec2(1, 0))).sub(here)), abs(here.sub(worldZ(at.sub(vec2(1, 0))))));
+        const dy: N = min(abs(worldZ(at.add(vec2(0, 1))).sub(here)), abs(here.sub(worldZ(at.sub(vec2(0, 1))))));
+        const margin: N = R.uBias.add(min(max(dx, dy).mul(R.uSlope), R.uSlopeMost));
+        out.assign(min(own, viewZToPerspectiveDepth(here.add(margin), near, far)));
+      });
     });
     return out;
   })();
