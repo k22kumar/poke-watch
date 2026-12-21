@@ -10,7 +10,7 @@ import './setup/nav';
 import { CAMX, CAMX_PRESETS, CAMX_ROWS, OBSTRUCTION_CODE, applyCamxPreset, obstructionOf, type CamX } from '../src/rules/camx';
 import { TESTING_ROWS } from '../src/rules/picture';
 import { ObstructionIndex } from '../src/render/world3d/tactical';
-import { Rig3D, type Rig3DFrame } from '../src/render/rig3d';
+import { RIG_MOVE, Rig3D, type Rig3DFrame } from '../src/render/rig3d';
 import { rigWorldFor } from '../src/render/rigworld';
 import { classOutline } from '../src/render/framing';
 import { aimRayOf } from '../src/render/hostframe';
@@ -139,11 +139,11 @@ function sceneRig(species: string, boxes: Box[], over: (c: CamX) => void, ticks 
     rig.x = camx(over);
     rig.snapTo(0, 0, 0, 0);
     const probe = rigWorldFor(ctx, M.model, null, true);
-    const trace: { side: number; hidden: number; sil: number; eye: number[] }[] = [];
+    const trace: { side: number; hidden: number; sil: number; eye: number[]; arm: number; target: number }[] = [];
     for (let t = 0; t < ticks; t++) {
       const [x, z] = move ? move(t) : [0, 0];
       rig.update({ dt: 1 / 60, x, y: 0, z, grounded: true, eye: an.eye.up, height: an.height, outline: classOutline(bodyOf(P.species, ctx.rules.size).visualM), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe, radius: partnerFootprint(P.species, ctx.rules) });
-      trace.push({ side: rig.side, hidden: rig.ownHidden, sil: rig.silhouette, eye: [...rig.eye] });
+      trace.push({ side: rig.side, hidden: rig.ownHidden, sil: rig.silhouette, eye: [...rig.eye], arm: rig.boomUsed / rig.backWant, target: rig.wanted[3] });
       // the world's limits hold every frame: the lens never within its clearance, never behind a solid from the eye
       const e = rig.eye, o = rig.origin;
       assert.ok(!probe.near(e[0], e[1], e[2]) || Math.hypot(e[0] - o[0], e[2] - o[2]) < 0.05, `t ${t}: the lens keeps its clearance`);
@@ -242,4 +242,28 @@ test('presets (the owner, 2026-12-21): preset 0 is the starting values, a preset
   // the page's values are untouched by a preset applied to a copy, and the panel has the row
   assert.equal(CAMX.distance, start.distance);
   assert.ok(CAMX_ROWS.some((r) => r.label === 'Preset' && r.max === CAMX_PRESETS.length - 1 && r.refresh));
+});
+
+test('the rigid rows (owner, 2026-12-21): the field of view row, the size law, the pull-in at once, the look ahead off', () => {
+  // the field of view: the row's value in degrees (0 keeps the game's)
+  const r0 = new Rig3D(); r0.x = camx((c) => { c.fov = 70; }); r0.snapTo(0, 0, 0, 0); r0.update(frameOf('charmander', 0, 0, 0));
+  assert.ok(Math.abs(r0.fov * 180 / Math.PI - 70) < 1e-9, `fov ${r0.fov * 180 / Math.PI}`);
+  const r1 = new Rig3D(); r1.x = camx(); r1.snapTo(0, 0, 0, 0); r1.update(frameOf('charmander', 0, 0, 0));
+  assert.ok(Math.abs(r1.fov * 180 / Math.PI - 64) < 1e-9, 'row at 0: the game\'s');
+  // the size law: under exponent 1 the follow distance grows less than in proportion to the height (bodies of one outline,
+  // so the drawn width holds none of them back)
+  const back = (exponent: number, height: number) => {
+    const r = new Rig3D(); r.x = camx((c) => { c.size.exponent = exponent; c.distance = 0.5; });
+    r.snapTo(0, 0, 0, 0); r.update({ ...frameOf('charmander', 0, 0, 0), height, eye: height * 0.8, outline: classOutline(0.3) });
+    return r.backWant;
+  };
+  const p1 = back(1, 2.4) / back(1, 1.2), p7 = back(0.7, 2.4) / back(0.7, 1.2);
+  assert.ok(Math.abs(p1 - 2) < 1e-6, `exponent 1: proportional (${p1})`);
+  assert.ok(p7 < p1 - 0.2 && p7 > 1, `exponent 0.7: less than proportional (${p7})`);
+  // the pull-in at once and the look ahead off: backing toward a wall, the lens is never farther than the arm the world
+  // leaves (no glide), and the look ahead never moves it
+  const { rig, trace } = sceneRig('charmander', [{ x0: -3, x1: 3, z0: -3.4, z1: -3, top: 2 }], (c) => { c.obstacle.instant = true; c.ahead = false; c.keep.on = false; }, 120, (t) => [0, Math.max(-2.2, 1 - t * 0.04)]);
+  assert.equal(rig.moves & RIG_MOVE.ahead, 0, 'no look ahead');
+  assert.ok(trace.some((r) => r.target < 0.99), 'the wall cut the arm');
+  for (const [t, r] of trace.entries()) assert.ok(r.arm <= r.target + 1e-6, `t ${t}: the lens is in at once (arm ${r.arm.toFixed(3)}, the world's ${r.target.toFixed(3)})`);
 });

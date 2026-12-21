@@ -18,7 +18,7 @@ import { lawFor } from '../src/rules/framing';
 import { PropIndex, RigWorld } from '../src/render/rigworld';
 import { classOutline } from '../src/render/framing';
 import { bodyOf, partnerFootprint } from '../src/rules/sizing';
-import { CAMX } from '../src/rules/camx';
+import { CAMX, applyCamxPreset } from '../src/rules/camx';
 import { worldOf } from '../src/sim/worldquery';
 import type { SimContext } from '../src/sim/types';
 
@@ -30,6 +30,8 @@ const gate = argv.includes('--gate');
 if (gate) argv.splice(argv.indexOf('--gate'), 1);
 // --camx: task TW3's experiment camera (rules/camx.ts) at its starting values, with its probe by gameplay properties
 if (argv.includes('--camx')) { argv.splice(argv.indexOf('--camx'), 1); CAMX.on = true; }
+// --campreset <index>: a camera preset (rules/camx.ts CAMX_PRESETS), the experiment on
+if (argv.includes('--campreset')) { const i = argv.indexOf('--campreset'); applyCamxPreset(Number(argv[i + 1])); argv.splice(i, 2); CAMX.on = true; }
 const filter = argv[0];
 
 const pct = (a: number, b: number) => (b ? ((100 * a) / b).toFixed(1) : '-').padStart(5);

@@ -563,7 +563,16 @@ export class Renderer {
     this.shotDraw.frame(ctx);
     this.useSizeRules(ctx.rules.size);
     const P = ctx.player;
-    const px = P.px + (P.x - P.px) * alpha, py = P.py + (P.y - P.py) * alpha, pz = P.pz + (P.z - P.pz) * alpha;
+    let px = P.px + (P.x - P.px) * alpha, py = P.py + (P.y - P.py) * alpha, pz = P.pz + (P.z - P.pz) * alpha;
+    // task TW3, the experiment camera's "Draw at the frame's moment" (rules/camx.ts CAMX.predict): the own Pokémon and the
+    // camera at the latest tick carried forward by its velocity, not between the last two ticks (up to one tick late).
+    // On the ground across a landing the height is the latest tick's, and a fall carried forward never goes under the ground
+    // beneath it (the last tick of a fall would put the feet in the floor for a frame)
+    if (this.rig.x.on && this.rig.x.predict) {
+      px = P.x + (P.x - P.px) * alpha; pz = P.z + (P.z - P.pz) * alpha;
+      py = P.grounded && !P.pgrounded ? P.y : P.y + (P.y - P.py) * alpha;
+      if (py < P.y) { const g = ctx.world.support(px, pz, P.y + 0.05); if (g > -Infinity && py < g) py = Math.min(P.y, g); }
+    }
     // over open air (a chasm: sim/hazards.ts) the camera stays at the height of the last safe ground and watches the fall,
     // instead of diving into the chasm after the Pokémon
     const overVoid = ctx.rules.hazards.enabled && ctx.world.support(px, pz, py) === -Infinity;

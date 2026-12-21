@@ -35,6 +35,8 @@ export class Input {
    *  player leaves it with Esc, and a request made from an Esc keydown has no user activation, so a single refusal is
    *  usually transient and the next click should capture, not attack */
   private lockFailed = false;
+  /** task TW3: whether the next pointer lock asks for raw movement (the experiment camera's row; main.ts sets it) */
+  rawMouse: () => boolean = () => false;
   /** consecutive refused lock requests, and whether this page has held the lock at all */
   private refusals = 0;
   private everLocked = false;
@@ -273,7 +275,14 @@ export class Input {
     const id = ++this.reqSeq;
     this.pendingReq = id; this.pendingAt = now; this.answeredReq = this.cancelledReq = 0;
     let r: unknown;
-    try { r = this.el.requestPointerLock(); } catch { this.requestRefused(id); return; } // throwing or missing API
+    // task TW3: the experiment camera's "Raw mouse" asks for the mouse's raw movement (no operating-system acceleration);
+    // a browser that refuses the option is asked again without it
+    const raw = this.rawMouse();
+    try { r = raw ? (this.el.requestPointerLock as (o?: unknown) => unknown).call(this.el, { unadjustedMovement: true }) : this.el.requestPointerLock(); } catch { this.requestRefused(id); return; } // throwing or missing API
+    if (raw && r && typeof (r as Promise<void>).then === 'function') {
+      (r as Promise<void>).then(undefined, () => { try { const q = this.el.requestPointerLock() as unknown; if (q && typeof (q as Promise<void>).then === 'function') (q as Promise<void>).then(undefined, () => this.requestRefused(id)); } catch { this.requestRefused(id); } });
+      return;
+    }
     // a rejection reports the refusal even where no pointerlockerror event comes with it
     if (r && typeof (r as Promise<void>).then === 'function') (r as Promise<void>).then(undefined, () => this.requestRefused(id));
   }

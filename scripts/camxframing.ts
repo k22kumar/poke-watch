@@ -5,7 +5,7 @@
 //              share that gives the median body 55 % of the screen's height; a softer size law (exponents 0.7, 0.5)
 //   scenes     the owner's checks per preset: a Tiny body's lens over the ground and the tall grass; Eternatus and the
 //              crosshair; a jump and a drop; backing into a wall; a narrow corridor; standing in the tall grass
-// usage: npx tsx scripts/camxframing.ts <static|scenes>
+// usage: npx tsx scripts/camxframing.ts <static|scenes|calibrate>
 import '../tests/setup/physics';
 import '../tests/setup/nav';
 import { CAMX, CAMX_PRESETS, applyCamxPreset, type CamX } from '../src/rules/camx';
@@ -133,6 +133,29 @@ if (what === 'static') {
     });
     console.log(`  exponent ${p.toFixed(1)}: ${cells.join('; ')}`);
   }
+} else if (what === 'calibrate') {
+  // "GW2 tight"'s distance and height (the owner, 2026-12-21: "Calibrate toward 0.57–0.75, targeting approximately 55 %
+  // screen coverage for medium-sized Pokémon"; "test a camera position 1.2–1.5 m above eye level"): the preset's other
+  // values, every pair, each size class's body
+  const ids = framedSpecies().filter((id) => SPECIES_BY_ID[id] && !bodyOf(SPECIES_BY_ID[id], defaultRules.size).authored);
+  const B = [0.52, 0.9, 1.21, 1.58, 3.8].map((h) => bodyFor(nearest(h, ids)));
+  const med = B[2];
+  console.log(`${med.id} (medium): height on screen % / head top % down / centre % across, at each distance share × height over the eye`);
+  for (const share of [0.55, 0.6, 0.65, 0.7, 0.75, 0.8]) {
+    const cells: string[] = [];
+    for (const h of [1.2, 1.35, 1.5]) {
+      const x = structuredClone(CAMX) as CamX; applyCamxPreset(1, x); x.on = true; x.distance = share; x.height = h;
+      const r = atRest(med, x);
+      cells.push(`+${h.toFixed(2)} m: ${pct(r.visible)} / ${pct(r.top)} / ${pct(r.centre)} (${r.dist.toFixed(2)} m)`);
+    }
+    console.log(`  share ${share.toFixed(2)}: ${cells.join('   ')}`);
+  }
+  const x = structuredClone(CAMX) as CamX; applyCamxPreset(1, x); x.on = true;
+  console.log(`\nthe preset as set (share ${x.distance}, +${x.height} m, ${x.fov}°, exponent ${x.size.exponent}), every size class: height % / head top % / centre % / right edge % / camera m / covers the crosshair`);
+  for (const b of B) {
+    const r = atRest(b, x);
+    console.log(`  ${b.id.padEnd(11)} ${b.height.toFixed(2)} m: ${pct(r.visible)} / ${pct(r.top)} / ${pct(r.centre)} / ${pct(r.right)} / ${r.dist.toFixed(2)} m${r.covers ? ' / COVERS' : ''}`);
+  }
 } else if (what === 'scenes') {
   const presets = CAMS.slice(1);
   const ids = framedSpecies().filter((id) => SPECIES_BY_ID[id] && !bodyOf(SPECIES_BY_ID[id], defaultRules.size).authored);
@@ -220,4 +243,4 @@ if (what === 'static') {
       console.log(`   ${b.id.padEnd(11)} ${c.name.padEnd(18)} lens ${(e[1] - y).toFixed(2)} m over the ground, ${Math.hypot(e[0] + 12, e[2] - 17.5).toFixed(2)} m behind: ${inside ? 'inside the grass (the near-lens fade clears it, as today; the row at 0 keeps it solid)' : 'outside the grass'}`);
     } finally { disposeRun(ctx); }
   }
-} else { console.error('usage: npx tsx scripts/camxframing.ts <static|scenes>'); process.exit(2); }
+} else { console.error('usage: npx tsx scripts/camxframing.ts <static|scenes|calibrate>'); process.exit(2); }
