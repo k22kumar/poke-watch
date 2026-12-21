@@ -43,6 +43,10 @@ wins. That includes the rest-gated evolution in `docs/CONTROL_SCHEME_TARGET.md`.
 ## Rest and the dream shop
 
 - Resting is sleep: slow heal, dark screen, audio and damage cues stay, about 0.75 s to wake.
+- *D62 (2026-12-21) changes the wake: a Rest has a recovery phase with no waking, then a dream phase in which the
+  player may wake (0.75 s). Rest also removes harmful status effects on entry and is always available. The dark screen
+  becomes the dream view, shared with forced Sleep, which also opens the dream shop. docs/STATUS.md section 8 (Rest)
+  and section 7.8 (the dream view).*
 - Three offers: the next learnset move, a PP Up for an owned move, a stat boost. A reroll costs Candy.
 
 ## Kit and gating

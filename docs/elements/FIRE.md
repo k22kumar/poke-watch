@@ -175,6 +175,8 @@ Each scenario comes from the rules above. None is a scripted interaction.
 - Fire attackers may Burn every target in a long fight. Levers: F3's levers and transfer resistance.
 - Smoke may deny too much area. Levers: see-through depth, lifetime, smoke per fuel.
 - The grace rule may let an attacker shield a target from an ally's condition. Lever: which conditions are major (SC).
+  *D60 (2026-12-21) replaces the grace rule (docs/STATUS.md section 7): locks no longer clear Burn. The risk becomes
+  the room: 2 running Majors and a running Damage status effect refuse a new Burn (R25). Lever: the room's size.*
 
 **Playtest hypotheses and pass marks:**
 
@@ -188,7 +190,7 @@ Each scenario comes from the rules above. None is a scripted interaction.
 | Wetness | It counters Fire without making Fire unplayable. |
 | Weather | Players explain "Fire is weak in rain" through wetness. |
 | Teammate shots | Steam combos happen; accidental interference stays rare. |
-| Grace | Stun followed by Burn does not feel unfair; attackers cannot sequence conditions to exploit the grace window. |
+| Grace | Stun followed by Burn does not feel unfair; attackers cannot sequence conditions to exploit the grace window. *D60 (2026-12-21): no grace; the "Burn refused" count replaces it (docs/STATUS.md section 7.11).* |
 | Transfer of knowledge | A player predicts a Fire outcome in a situation they have not seen (VISION.md H13). |
 
 **Deferred to other designs:**

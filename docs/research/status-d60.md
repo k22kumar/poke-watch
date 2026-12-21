@@ -1,19 +1,20 @@
 # D60 proposal: status axes, the room, Sleep, Rest and the dream view
 
-Status: **proposal** (research, 2026-12-20, grilling session). Nothing in this file is decided or built. D59
-([docs/STATUS.md](../STATUS.md)) stays in force until `/design` records D60.
+Status: **recorded** (2026-12-21, `/design`): D60 is [docs/STATUS.md](../STATUS.md) section 7, and Rest is D62,
+section 8. This file is the grilling record: the proposal as approved, the check against the taxonomy, the decision
+record and the owner's answers verbatim. Where it differs from docs/STATUS.md, docs/STATUS.md wins. Nothing is built.
 
 The owner approved this proposal for documentation on 2026-12-20: "With these clarifications, I would approve the D60
 proposal for documentation and move on to the mockups."
 
-**Before `/design` records D60:**
+**Done when `/design` recorded D60 (2026-12-21):**
 1. The complete taxonomy is at [docs/status-effects/taxonomy.md](../status-effects/taxonomy.md) (the owner's text,
    added 2026-12-20). Its Pokémon mapping (§12) is reference, not this game's design.
 2. The check of this file against the taxonomy is section 14. Its findings V1 to V8 are settled (rounds 9 and 11). This
    game's rules on the taxonomy are in [docs/status-effects/poke-watch.md](../status-effects/poke-watch.md).
-3. Record the result through `/design`: D60 in `docs/STATUS.md`, `docs/ROADMAP.md` (the decision and row ST), the D59
-   note at M8 in `docs/ELEMENTS.md` and the "Status conditions" row in `docs/DESIGN.md`. Record Rest (section 7) as its
-   own numbered decision in ADR form, and reference it from `docs/STATUS.md`.
+3. Recorded through `/design`: D60 in `docs/STATUS.md` section 7, `docs/ROADMAP.md` (D60, D62 and row ST), the D60
+   note at M8 in `docs/ELEMENTS.md` and the "Status conditions" row in `docs/DESIGN.md`. Rest is D62, in ADR form, in
+   `docs/STATUS.md` section 8. Section 11's other notes are made.
 
 **Sources:**
 - The owner's proposal, the first analysis and the evidence: [status-axes.md](status-axes.md).

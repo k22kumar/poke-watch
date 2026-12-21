@@ -87,6 +87,14 @@ rays start from the partner, not from the lens, and still meet the rung. That is
 - **F193.** Under the `eye` policy, rendering uses the shot's sight test (`eyeSeesPoint`: `MASK.los` under
   `combatFlags`), as CL-Q7 designed it. With `rules.aim.foliageCover` on, foliage would hide a body as it stops a shot.
 
+## Status plates and the dream view (D60, 2026-12-21)
+
+- Status plates and their badges hide with the body (docs/STATUS.md R40).
+- The dream view of a sleeping or resting Pokémon shows a disturbance only with a valid sensory basis. It is not a
+  wallhack, and a bot receives the same information as a player (R34, R36).
+- The sleeper's sensing model would be the game's first sensing model (F192). It goes through `/grilling` before it is
+  built (R37).
+
 ## Decided without asking (D10)
 
 Each is undoable without moving a recorded decision, a contract or a shipped baseline, is covered by a test or gate,

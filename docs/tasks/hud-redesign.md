@@ -262,6 +262,10 @@ the mockup page from each piece's box.
 
 ## 6. Recommended first layout: 2, Right console
 
+*D60 (2026-12-21): status effects show on one plate per Pokémon (docs/STATUS.md section 7.9). Your own plate shows
+over your Pokémon (layout L2, adaptive), and the console keeps a persistent HP number. The console plate (L1) is a
+switch in the first playtest build. The mockups: docs/tasks/status-display/layouts.html.*
+
 ![Layout 2 across bodies, cameras and detail levels](hud-redesign/img/sheet-recommended.jpg)
 
 **Why this one first [recommend]:**

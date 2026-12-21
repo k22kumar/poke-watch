@@ -1,12 +1,12 @@
 # Poke Watch's rules on the status-effect taxonomy
 
-Status: **proposal**. The rules come from the D60 proposal ([docs/research/status-d60.md](../research/status-d60.md)),
-with the room as revised on 2026-12-21 (commit 6d14d18). D59 ([docs/STATUS.md](../STATUS.md)) stays in force until
-`/design` records D60. When D60 is recorded, this file follows the recorded decision.
+Status: **recorded** (D60 and D62, 2026-12-21, `/design`). Nothing is built. The rules are in
+[docs/STATUS.md](../STATUS.md): D60 in section 7, Rest (D62) in section 8. This file maps them onto the taxonomy. The
+grilling record is [docs/research/status-d60.md](../research/status-d60.md).
 
 Terms follow [CONTEXT.md](CONTEXT.md). The general model is [taxonomy.md](taxonomy.md). This file holds only the rules
 that apply to this game. The taxonomy's §12 maps the mainline games: it is reference, not this game's design. "R"
-numbers are the rules of the D60 proposal.
+numbers are D60's rules (STATUS.md section 7).
 
 Where each part lives (owner, 2026-12-21, round 11):
 
@@ -67,10 +67,10 @@ group(status)      = Major | Damage | Minor                       # section 4
 - HardCC and ActionDenial replace the taxonomy's `HardCC_state` and `ActionDenial` in this game. Rest is always
   available, so `HardCC_state` is never true here (taxonomy §11.1).
 - HardCC and ActionDenial read harmful atoms only (resolved polarity, taxonomy §7.2), like `HardCC_hostile`. Rest is
-  voluntary. The playtest counts Rest on its own row (D60 section 12).
+  voluntary. The playtest counts Rest on its own row (STATUS.md section 7.11).
 - Competition and protection read `taken` over atoms that the host did not apply to itself (R14).
-- The agency share (D60 section 12) reports the time with Movement taken, with Action taken, with both (HardCC) and with
-  either.
+- The agency share (STATUS.md section 7.11) reports the time with Movement taken, with Action taken, with both
+  (HardCC) and with either.
 
 ## 4. Groups and rank
 
@@ -86,12 +86,12 @@ whole axis. Apply the tests in this order:
 - The rank, highest first: Major > Damage > Minor. The rank decides what a new status effect can evict (section 5).
 - The groups keep their names (owner, 2026-12-21: "These terms are familiar, concise and already established"). They
   are not the mainline games' "Major status" and "Volatile status" in CONTEXT.md.
-- Rest belongs to no group (D60 section 10), so it takes no place in the room.
+- Rest belongs to no group (STATUS.md section 7.10), so it takes no place in the room.
 
 ## 5. The room
 
 The latest decision: one room of 3 places with no dedicated places, at most 2 Majors, and the rank Major > Damage >
-Minor (owner, 2026-12-21; R19 to R25, commit 6d14d18). It replaces the 2 + 2 room (D60 section 4.1).
+Minor (owner, 2026-12-21; R19 to R25, commit 6d14d18). It replaces the 2 + 2 room (the proposal's section 4.1).
 
 ```yaml
 exclusivityGroup:
@@ -120,8 +120,8 @@ In play:
 - Majors hold 2 places at most, building or running. With 2 Majors in the room, a new Major can evict only a building
   Major, even when a place is free. One place always stays open to the other ranks.
 - An evicted building status effect loses its meter. The new status effect starts with an empty meter.
-- A room with 2 running Majors and a running Damage status effect refuses a new Burn. The playtest counts this (D60
-  section 12).
+- A room with 2 running Majors and a running Damage status effect refuses a new Burn. The playtest counts this
+  (STATUS.md section 7.11).
 
 ## 6. Durations
 
@@ -131,12 +131,12 @@ In play:
 - **Validation rule.** A status effect with a blocking atom has a finite duration (R18, R26). Only a status effect with
   no blocking atom may have a drain rate of 0 (`indefinite`), for example a persistent Poison.
 - The exception: a self-applied status effect that its host can end at will. Rest's dream phase lasts until the player
-  wakes (Rest decision 4). Rest's recovery phase is finite.
+  wakes (D62 item 4). Rest's recovery phase is finite.
 
 ## 7. Rest's protected selector
 
 - Register `Capability.Action.Rest` with `blockable: false` (taxonomy §2.1). Rest is always available, during every
-  Capability block (Rest decision 1; round 9, V1 A).
+  Capability block (D62 item 1).
 - **Validation rule.** The loader refuses a status effect that would block Rest:
   - a Block on `Capability.Action.Rest`, `Capability.Action` or `Capability`;
   - an Allow-only on a broader selector whose list leaves Rest out.
@@ -150,7 +150,7 @@ In play:
   control, also during a hostile Control takeover (an atom that hands the host's choices to another agent).
   - A takeover never chooses Rest or the wake for the host.
   - A takeover never stops the original controller's Rest input or wake input.
-  - The mandatory recovery and the wake-up rules still apply (Rest decisions 3 to 5): the wake is allowed only after
+  - The mandatory recovery and the wake-up rules still apply (D62 items 3 to 5): the wake is allowed only after
     the recovery phase, and the wake-up takes 0.75 s.
   - The wake is Rest's own removal condition: the original controller's wake input after the recovery phase.
   - Future takeover mechanics must keep these guarantees.
@@ -168,7 +168,7 @@ In play:
 | `refresh` (§7) | `reset` while continuous exposure applies the status effect (a world cause, or a field a move created). `ignore` for a discrete application and for every Major. | R28, R48 |
 | `removal` (§7) | Sleep ends on a hit: a damage event whose mechanism is not periodic. A tick never wakes a sleeper. | R29 |
 | Polarity (§7.2) | Self-applied locks (Rest) count toward neither competition nor protection. | R14 |
-| Effect Set Remove (§3) | Rest removes harmful status effects of every removal tier, once, on entry. | Rest decision 2 |
+| Effect Set Remove (§3) | Rest removes harmful status effects of every removal tier, once, on entry. | D62 item 2 |
 
 ## 9. Validation rules this game registers
 
@@ -181,4 +181,4 @@ The built-in rules (taxonomy §2.1) also apply.
 
 ## 10. Open
 
-- The open questions of the proposal: D60 section 13.
+- STATUS.md section 7.12.

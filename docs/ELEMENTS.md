@@ -208,6 +208,11 @@ condition cannot be extended (S7). Damage conditions are their own group (S5). B
 safe window follows a major condition (S8). Hits add set stacks, with no random rolls (S2). The text below is kept as
 D58 wrote it.*
 
+*Refined by D60 (2026-12-21): [docs/STATUS.md](STATUS.md) section 7. "Exclusivity and grace" below is replaced: only
+full locks compete, each agency axis (Movement, Action, Sight) on its own, and a safe window follows per axis. The
+groups come from the atoms; Root is Major. One room of 3 places, ranked Major > Damage > Minor, holds the status
+effects. Rest (D62, STATUS.md section 8) is a cleanse that is always available.*
+
 - **Principle.** A significant condition builds up on a meter before it takes effect.
 - **The owner's words (2026-12-20):** "i want in general alot of significant status conditions or things like hard cc to
   be accumalted by x stacks i am thinking maybe 5 as the global default max threshold to reach for anything"; "every
