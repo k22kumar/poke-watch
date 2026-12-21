@@ -54,22 +54,20 @@
   stays, the badges are round and labelled, empty places show subtly, and label text is at least 18 px at 1080p. The
   earlier switches for the console health (H) and the empty sockets (S) are gone. L3 (under the gauge) and L4 (ground
   ring) are dropped. They are in the previous version of this page (commit a0de5e7).</p>
-  <p><strong>The owner's picks, 2026-12-21:</strong> "Layout: L2 Over your Pokémon (adaptive)", "Names: T3 Tags + name on
-  arrival". L1 stays a switch in the first playtest build (R45). This page now opens on those picks.</p>
-  <p><strong>The 3-place trial.</strong> The owner, 2026-12-21: "can we try seeing how if 3 actually should be the max where
-  there is no dedicated slots its just the hierarcy. not sure if should be triangle layout or linear 3 need mock to
-  judge?" The <b>Room</b> switch compares it with D60's 2 Major + 2 shared places; the <b>Shape</b> switch shows the 3
-  places as a row or a triangle. The trial's rules, from the owner's answers of 2026-12-21:</p>
+  <p><strong>The owner's picks, 2026-12-21</strong> (status-d60.md R44a): L2 over your Pokémon (adaptive), T2 (the name on
+  arrival), the 3-place room by rank, shown as a row. L1 stays a switch in the first playtest build (R45). This page opens
+  on those picks; the other switches stay for comparison.</p>
+  <p><strong>The room (R19 to R25, 2026-12-21).</strong> The owner: "can we try seeing how if 3 actually should be the max
+  where there is no dedicated slots its just the hierarcy." Then the owner picked it and chose to replace the 2 + 2 room.</p>
   <ul>
     <li>One room of 3 places, ranked Major &gt; Damage &gt; Minor. Majors hold 2 places at most.</li>
-    <li>When the room is full, a new status pushes out the least recently fed building status of the same or lower rank.
-    If there is none, a new Major or Damage status pushes out the oldest running Minor. A running Major or Damage status
-    is never pushed out. A new Major with 2 Majors in the room can push out only a building Major.</li>
-    <li>Assumed by this page, not yet confirmed: among the building statuses a new status may push out, the lowest rank
-    goes first, then the least recently fed.</li>
+    <li>When the room is full, a new status pushes out a building status of the same or lower rank: the lowest rank
+    first, then the least recently fed. If there is none, a new Major or Damage status pushes out the oldest running
+    Minor. A running Major or Damage status is never pushed out. A new Major with 2 Majors in the room can push out only
+    a building Major.</li>
     <li>The places are sorted by rank: left to right in the row; the highest rank at the top of the triangle.</li>
     <li>The filled arrow marks the status that a new status of its own rank pushes out. The hollow arrow marks a status
-    that only a higher rank can push out (in the 2+2 room: only Damage).</li>
+    that only a higher rank can push out (in the replaced 2 + 2 room: only Damage).</li>
   </ul>
   <p><strong>The plate (R39):</strong> one health bar with one row of round badges. From left to right: the shield indicators,
   if any; the 2 Major places; a divider; the 2 shared places for Minor and Damage statuses. The same plate is used for you
@@ -87,7 +85,6 @@
   <h2>What to judge</h2>
   <table>
     <tr><th>Check</th><th>Where</th></tr>
-    <tr><td>3 places by rank against 2 + 2; a row against a triangle</td><td>Moments 2 to 5 and 13 in both rooms and both shapes, in L2 and L1.</td></tr>
     <tr><td>Your health and your status read as one thing, and fast</td><td>Step through every moment in both layouts. Then turn on <b>Corner of the eye</b>: what still reads is what you see while aiming.</td></tr>
     <tr><td>You can tell what goes next in each room</td><td>Moments 2 to 5: the filled amber arrow (next out) and the hollow arrow (open only to Damage).</td></tr>
     <tr><td>Overlapping locks read correctly: which axes each lock holds</td><td>Moments 6, 7 and 14: the chip on a lock that holds only some of its axes.</td></tr>
@@ -246,15 +243,15 @@ const M = [
 const OPT = {
   layout: { label:'Layout: where your plate goes', small:'L2 is the preferred prototype; L1 is the baseline', items:[
     ['L2','L2 Over your Pokémon (adaptive)'],['L1','L1 Console plate']]},
-  room: { label:'Room', small:'The 3-place trial: one room, ranked Major > Damage > Minor', items:[
-    ['R3','3 places by rank (trial)'],['R4','2 Major + 2 shared (D60)']]},
+  room: { label:'Room', small:'D60 R19-R25: one room of 3, ranked Major > Damage > Minor', items:[
+    ['R3','3 places by rank'],['R4','2 Major + 2 shared (replaced)']]},
   shape: { label:'Shape of the 3 places', small:'3-place room only', items:[['row','Row'],['tri','Triangle']]},
   names: { label:'Names', small:'How a status names itself (labels 18 px)', items:[
     ['T1','T1 Short tags'],['T2','T2 Name on arrival'],['T3','T3 Tags + name on arrival'],['T4','T4 Full names']]},
   view: { label:'View', small:'Check tools', multi:true, items:[
     ['gray','Grayscale'],['eye','Corner of the eye'],['one','Real size'],['wide','Wide view'],['top','Top-edge test (L2)'],['still','No pulse']]},
 };
-const pick = { moment:0, step:0, layout:'L2', names:'T3', room:'R3', shape:'row', view:new Set() };
+const pick = { moment:0, step:0, layout:'L2', names:'T2', room:'R3', shape:'row', view:new Set() };
 
 // ---------------------------------------------------------------- drawing helpers
 const el = (t,a,inner='') => `<${t} ${Object.entries(a).map(([k,v])=>`${k}="${v}"`).join(' ')}>${inner}</${t}>`;
@@ -385,7 +382,7 @@ function plateRow(p,x,cy,r,align,side,mode,draw=true){
   return { s, w, top, bottom };
 }
 
-// ---------------------------------------------------------------- the 3-place trial (the owner, 2026-12-21)
+// ---------------------------------------------------------------- the 3-place room (status-d60.md R19-R25, 2026-12-21)
 // One room of 3 places, ranked Major > Damage > Minor; Majors hold 2 places at most. When the room is full, a new
 // status pushes out the least recently fed building status of the same or lower rank (lowest rank first); if there is
 // none, a new Major or Damage pushes out the oldest running Minor. A running Major or Damage is never pushed out.

@@ -34,6 +34,7 @@ to it as follows; `/design` uses the CONTEXT words when it records D60:
 | paused part (R16) | shadowed atom, held by a shadow gate |
 | dropped part (R8) | an atom a reject gate drops at application |
 | room, place | exclusivity group, with an eviction order (section 14, V7) |
+| rank | not in CONTEXT.md: the order Major > Damage > Minor inside the room (R20) |
 | meter, build-up | the accumulated value of a threshold rule |
 | Major, Minor, Damage | not in CONTEXT.md; its "Major status" is the mainline games' group of size 1 (section 14, V8) |
 
@@ -53,11 +54,12 @@ to it as follows; `/design` uses the CONTEXT words when it records D60:
 | Protected | An axis is protected during its safe window after a full lock on it ends. |
 | Building | A status whose meter is filling and has not triggered. |
 | Running | A status that has triggered and whose meter is draining. |
-| Room, place | The capacity. The Major room has 2 places. The shared room has 2 places for Minor and Damage statuses. |
+| Room, place | The capacity: one room of 3 places that any status can take (R19). |
+| Rank | Major > Damage > Minor. It decides what a new status can push out (R20, R21). |
 | Push out | Remove a status from its place to make room for a new one. The pushed-out status loses its build-up. |
 | Least recently fed | The status that received a stack least recently. |
 | Rejected | A full lock with no free axis does not land. |
-| Refused | A status with no place in its room and nothing it can push out does not enter. |
+| Refused | A status that finds no free place and nothing it can push out does not enter. |
 | Hit (Sleep) | A one-off damage event, from any source. |
 | Tick | Periodic damage. A tick is not a hit. |
 
@@ -167,34 +169,65 @@ Projectiles already launched, gravity and knockback from outside continue.
 
 ## 4. The room
 
-**R19. Places.** A Pokémon has four places:
-- 2 Major places;
-- 2 shared places for Minor and Damage statuses.
+**R19. Places.** A Pokémon has one room of 3 places. Any status can take any place. The number is data on the testing
+panel. The owner started from 5 places, chose 4 (2 Major and 2 shared), then chose 3 with no dedicated places
+(2026-12-21): "can we try seeing how if 3 actually should be the max where there is no dedicated slots its just the
+hierarcy".
 
-Both numbers are data on the testing panel. The owner started from 5 places, chose 4, and may try 3: "I dont want too
-much".
+**R20. Rank and taking a place.** The rank is Major > Damage > Minor. A status takes a place with its first stack. A
+running Major or Damage status keeps its place. A running Minor keeps its place, except under R23.
 
-**R20. Taking a place.** A status takes a place with its first stack. A running status keeps its place, except under
-R23. A Damage status keeps its place.
-
-**R21. Push out.** When a room is full, a new status pushes out the least recently fed building status of that room. A
-new Major can push out only a Major. A new Minor can push out only a building Minor. The pushed-out status loses its
-build-up. The new status starts with fresh build-up.
+**R21. Push out.** When the room is full, a new status pushes out a building status of the same or lower rank: the
+lowest rank first, then the least recently fed (R22). The pushed-out status loses its build-up. The new status starts
+with fresh build-up.
 
 **R22. Least recently fed.** The status that received a stack least recently goes first. A status that a teammate keeps
 feeding stays young. This protects build-up from erasure by teammates.
 
-**R23. Damage priority.** Damage outranks Minor. A new Damage status pushes out:
-1. the least recently fed building Minor;
-2. if no Minor is building, the oldest running Minor (the one that started running first).
-
-It never pushes out a Damage status or a Major status. This is a deliberate exception to R20. Reason: heat causes Burn
-(FIRE.md F3). Unrelated Slow and Confusion must not grant immunity to Burn.
+**R23. A running Minor as the last resort.** If no building status of the same or lower rank is in the room, a new Major
+or Damage status pushes out the oldest running Minor (the one that started running first). Nothing pushes out a running
+Major or Damage status. Reason, kept from the 2 + 2 room: heat causes Burn (FIRE.md F3), and unrelated Slow and
+Confusion must not grant immunity to Burn.
 
 **R24. Refused.** If nothing can be pushed out, the new status is refused. The hit shows the "blocked" mark.
 
-**R25. At most two Majors.** With 2 Major places, a Pokémon never carries more than 2 Major statuses, building or
-running.
+**R25. At most two Majors.** Majors hold 2 of the 3 places at most, building or running. A new Major that arrives when 2
+Majors are in the room can push out only a building Major, even when a place is free. Reason: one place always stays
+open to the other ranks, so locks alone never grant immunity to Burn. A room with 2 running Majors and a running Damage
+status still refuses a new Burn (R24).
+
+### 4.1 Replaced on 2026-12-21: the 2 + 2 room
+
+The owner's room of round 5, kept as the record. The layouts page keeps it as a switch.
+
+> **R19. Places.** A Pokémon has four places:
+> - 2 Major places;
+> - 2 shared places for Minor and Damage statuses.
+>
+> Both numbers are data on the testing panel. The owner started from 5 places, chose 4, and may try 3: "I dont want too
+> much".
+>
+> **R20. Taking a place.** A status takes a place with its first stack. A running status keeps its place, except under
+> R23. A Damage status keeps its place.
+>
+> **R21. Push out.** When a room is full, a new status pushes out the least recently fed building status of that room. A
+> new Major can push out only a Major. A new Minor can push out only a building Minor. The pushed-out status loses its
+> build-up. The new status starts with fresh build-up.
+>
+> **R22. Least recently fed.** The status that received a stack least recently goes first. A status that a teammate keeps
+> feeding stays young. This protects build-up from erasure by teammates.
+>
+> **R23. Damage priority.** Damage outranks Minor. A new Damage status pushes out:
+> 1. the least recently fed building Minor;
+> 2. if no Minor is building, the oldest running Minor (the one that started running first).
+>
+> It never pushes out a Damage status or a Major status. This is a deliberate exception to R20. Reason: heat causes Burn
+> (FIRE.md F3). Unrelated Slow and Confusion must not grant immunity to Burn.
+>
+> **R24. Refused.** If nothing can be pushed out, the new status is refused. The hit shows the "blocked" mark.
+>
+> **R25. At most two Majors.** With 2 Major places, a Pokémon never carries more than 2 Major statuses, building or
+> running.
 
 ## 5. Durations and endings
 
@@ -309,24 +342,25 @@ whether they share one system.
 
 ## 9. The display
 
-**R39. One plate.** Every Pokémon's status shows on one plate: its health bar with one row of round badges (2 Major
-places, then 2 shared places). It replaces D59's three console lanes (§3.2) and its target strip (§3.3). The statuses
+**R39. One plate.** Every Pokémon's status shows on one plate: its health bar with one row of round badges (the 3
+places of the room, sorted by rank, R19 to R25; the shield indicators sit before them). It replaces D59's three console lanes (§3.2) and its target strip (§3.3). The statuses
 your own kit fills stay marked as yours.
 
 **R40. Which plates.** Full plates for yourself, your teammates and your focused target. Every other visible enemy gets a
 reduced plate: its health bar, and a badge only for a running Major. Plates hide with the body (`docs/VISIBILITY.md`).
 The distances are data. Reason: the game has both competitive team fights and crowded co-op encounters.
 
-**R41. The crosshair gauge.** The gauge under the crosshair shows both Major places: icon and cells while building; the
-lock and its draining time while running. Minor and Damage statuses never show there.
+**R41. The crosshair gauge.** The gauge under the crosshair shows the Major statuses in the room (2 at most, R25): icon
+and cells while building; the lock and its draining time while running. Minor and Damage statuses never show there.
 
 **R42. Shield indicators.** Each protected axis shows a compact shield indicator with the axis's icon, separate from the
-Major places. Reason: protection can continue after a Major place is empty.
+places. Reason: protection can continue after a Major status has left its place.
 
 **R43. Marks.**
-- "Next out" in each room.
-- In the shared room, a mark that shows when an occupied place is open only to Damage (a running Minor that only a new
-  Damage status can push out, R23).
+- "Next out": the status that a new status of its own rank would push out (R21, R25). Up to two statuses can carry it
+  at once: one for a new Major, one for the other ranks.
+- "Open only to a higher rank": a status that only a higher-ranked new status can push out (a running Minor, R23). It
+  replaces the 2 + 2 room's Damage-only mark, which the owner asked for in round 7.
 - "Blocked" at the hit, for a rejected lock (R9) and a refused status (R24).
 - A paused part (R16) shows dimmed, with its clock running.
 - A lock that holds only some of its axes (R8) shows the axes it holds.
@@ -334,26 +368,23 @@ Major places. Reason: protection can continue after a Major place is empty.
 **R44. Names.** Statuses need readable text labels as well as icons (owner, 2026-12-20). The round badges stay. Which
 naming option is used is picked on the mockups.
 
-**R44a. The picks (owner, 2026-12-21).** From the layouts page: "Layout: L2 Over your Pokémon (adaptive)", "Names: T3
-Tags + name on arrival". L1 stays a switch in the first playtest build (R45).
-
-**R44b. The 3-place trial (owner, 2026-12-21; open).** The owner asked to see a room of 3 places with no dedicated
-places, ordered by rank: "can we try seeing how if 3 actually should be the max where there is no dedicated slots its
-just the hierarcy. not sure if should be triangle layout or linear 3 need mock to judge?" The owner's answers the same
-day: when the room is full, a new status pushes out the least recently fed building status of the same or lower rank
-(Major > Damage > Minor); if there is none, a new Major or Damage status pushes out the oldest running Minor; a running
-Major or Damage status is never pushed out; Majors hold 2 places at most. The layouts page shows it beside R19 to R24, as
-a row and as a triangle. It would replace R19 to R25 and R41's "both Major places". Not decided.
+**R44a. The picks (owner, 2026-12-21).** From the layouts page, first: "Layout: L2 Over your Pokémon (adaptive)",
+"Names: T3 Tags + name on arrival". Then: "Layout: L2 Over your Pokémon (adaptive)", "Names: T2 Name on arrival", "Room:
+3 places by rank (trial)", "Shape: Row". Asked whether T2 meets R44 (with T2, a status shows its name for about 2 s when
+it arrives or triggers, then only its icon), the owner chose T2. L1 stays a switch in the first playtest build (R45).
+The 3-place room is R19 to R25; the places show as a row, sorted by rank.
 
 **R45. Mockups first.** Update `docs/tasks/status-display/layouts.html` to the D60 rules before any layout is chosen.
 Build the owner's two preferred layouts as switches in the first playtest build. Judge them on real game states,
 especially overlapping locks, protected axes and paused parts. The moments:
 1. Calm.
-2. Building in both rooms, with "next out" in each.
-3. The Major room full: a new Major pushes out the least recently fed one.
-4. The shared room: Damage pushes out a building Minor. Then the room holds only running and Damage statuses, and a new
-   Minor is refused ("blocked" at the hit).
-5. Damage pushes out a running Minor, with the Damage-only mark shown before it happens.
+2. Building in a full room, with "next out".
+3. Two Majors in the room: a new Major pushes out the least recently fed building Major.
+4. Damage pushes out a building Minor. Then the room holds only running and Damage statuses, and a new Minor is refused
+   ("blocked" at the hit).
+5. Damage pushes out a running Minor, with the "open only to a higher rank" mark shown before it happens.
+
+(Moments 2 to 5 were first written for the 2 + 2 room; reworded on 2026-12-21 for the 3-place room.)
 6. Overlapping locks: rooted, then a Sleep that lands on Action only.
 7. The Root ends: a shield on Movement, while the Sleep still holds Action and the sleeper walks.
 8. A paused part: Silence plus a placeholder "no basic attack" status during an Action window. The newest part is
@@ -394,10 +425,10 @@ Freeze (the Ice design) and Paralysis (the Electric design) come with their type
 - S8, the safe window: per axis (R15).
 - Section 2: Root is Major; Sleep heals and does not wake on ticks; Poison may persist; the parts and axes of each status
   (section 10).
-- Section 3, the display: the lanes and the target strip are replaced (R39, R40); the gauge shows both Major places
-  (R41); the shield indicators and marks (R42, R43). The data contract (§3.5) adds the axes, the rooms and places, the
-  least-recently-fed order, "next out", the Damage-only mark, rejected and refused, paused parts and the axes a lock
-  holds.
+- Section 3, the display: the lanes and the target strip are replaced (R39, R40); the gauge shows the room's Majors
+  (R41); the shield indicators and marks (R42, R43). The data contract (§3.5) adds the axes, the room and its places, the
+  rank, the least-recently-fed order, "next out", the "open only to a higher rank" mark, rejected and refused, paused
+  parts and the axes a lock holds.
 - Section 5, the open questions: "Do minors have meters?" (yes, R5) and "Sleep and the world" (a one-off hit from the
   world wakes; a tick does not, R29) are answered.
 - Section 6, the pass marks: see section 12.
@@ -422,8 +453,9 @@ Freeze (the Ice design) and Paralysis (the Electric design) come with their type
 | Chains | Full locks per axis inside a short time. This decides whether diminishing returns is needed (R17). |
 | Teammate erasure | How often a teammate's status pushes out another teammate's build-up. |
 | Near-full push-outs | How often a status one stack from triggering is pushed out. |
-| Running Minors lost | How often Damage pushes out a running Minor (R23). |
-| Seeing a lock coming | D59's pass mark, now with both Major places at the crosshair. |
+| Running Minors lost | How often a Major or Damage status pushes out a running Minor (R23). |
+| Seeing a lock coming | D59's pass mark, now with the room's Majors at the crosshair. |
+| Burn refused | How often a full room refuses a Burn from heat (R25: 2 running Majors and a running Damage status). |
 | Wasted moves | With the "blocked" mark shown, attackers spend fewer moves on rejected or refused statuses than without it. |
 | Fading | D59's pass mark: players break contact to shed build-up. |
 | Rest | Where and when players rest, how often a resting Pokémon is hit, and how often it faints while resting. |
@@ -510,9 +542,9 @@ cause (`reset`). Minors are open (section 13).
 `indefinite`. D60 needs `seconds` and `meter` (the duration is the meter draining at a rate, D59 S3). A drain rate of 0
 maps to `indefinite`, which a load-time check allows only for a status with no harmful Capability block (R18, R26).
 
-**V7. The rooms (§7 `exclusivityGroup`).** `onConflict` is `reject` or `replace`. D60's rooms need an eviction order:
-the least recently fed building status first (R21, R22), then Damage priority over Minor with a running Minor as the
-last resort (R23), then refusal (R24). The per-axis competition is not an exclusivity group. It is a dependency check
+**V7. The rooms (§7 `exclusivityGroup`).** `onConflict` is `reject` or `replace`. D60's room needs an eviction order:
+a building status of the same or lower rank, the lowest rank first, then the least recently fed (R21, R22); then, for a
+new Major or Damage status, the oldest running Minor (R23); then refusal (R24); with at most 2 Majors (R25). The per-axis competition is not an exclusivity group. It is a dependency check
 on the derived "taken" state (§8.2).
 
 V2, V6 and V7 change the owner's taxonomy file (§7, §11) and need the owner's approval for that file.
@@ -528,7 +560,7 @@ carry, so no rule branches on a status's name (§1). The taxonomy's required tes
 
 ## Decision record (the grilling session, 2026-12-20)
 
-Nine rounds. Each row gives the question, the recommendation offered, the owner's answer in short, and the rule it
+Ten rounds. Each row gives the question, the recommendation offered, the owner's answer in short, and the rule it
 became. Appendix A has the answers verbatim.
 
 | Round | Question | Offered | Answer | Rule |
@@ -573,6 +605,13 @@ became. Appendix A has the answers verbatim.
 | 9 | Actions in progress | Blocks stop them | A, by the capability blocked | R47 |
 | 9 | Refresh of running Minor and Damage statuses | Only in a world cause | Modified A: by continuous exposure, world or move; never Majors | R28, R48 |
 | 9 | Taxonomy changes and CONTEXT.md | A | The owner supplied CONTEXT.md; the taxonomy links to it. V2, V6, V7 not answered | Section 14 |
+| 10 | The layouts page | L2, T3, the 2 + 2 room | L2 and T3; then a 3-place room by rank, mocked as a row and a triangle | R44a |
+| 10 | The 3-place room: what a new status pushes out | Building first; a running Minor last | As recommended | R20, R21, R23 |
+| 10 | The 3-place room: how many Majors | 2 at most | As recommended | R25 |
+| 10 | L1 in the first playtest build | none | Keep L1 as a switch | R44a, R45 |
+| 10 | The second picks: L2, T2, 3 places by rank, a row | Replace 2 + 2 | Replace 2 + 2 | R19 to R25, section 4.1 |
+| 10 | Which building status goes first | Lowest rank first | Lowest rank first | R21 |
+| 10 | T2 against R44 | none | T2 | R44a |
 
 ## Appendix A. The owner's answers, verbatim
 
@@ -958,6 +997,32 @@ The owner pasted a terminology file, now [docs/status-effects/CONTEXT.md](../sta
 >
 > Update the taxonomy's missing CONTEXT.md reference to point to the applicable project terminology documentation.
 > Record these decisions in D60.
+
+### Round 10 (2026-12-21, on the layouts page)
+
+The first picks box:
+
+> Status layout picks (2026-12-21):
+> - Layout: L2 Over your Pokémon (adaptive)
+> - Names: T3 Tags + name on arrival
+> - Notes:
+
+With it:
+
+> can we try seeing how if 3 actually should be the max where there is no dedicated slots its just the hierarcy. not
+> sure if should be triangle layout or linear 3 need mock to judge?
+
+The answers chosen: "Building first (Rec.)" (what a new status pushes out), "2 at most (Rec.)" (Majors), "Keep L1
+switch" (the first playtest build). The second picks box:
+
+> Status layout picks (2026-12-21):
+> - Layout: L2 Over your Pokémon (adaptive)
+> - Names: T2 Name on arrival
+> - Room: 3 places by rank (trial)
+> - Shape: Row
+> - Notes:
+
+The answers chosen: "Replace 2 + 2 (Rec.)", "Lowest rank first (Rec.)", "T2".
 
 ## Appendix B. The taxonomy, sections 1 to 4, as pasted
 
