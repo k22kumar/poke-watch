@@ -282,3 +282,5 @@ that part.
   feet draw solid (`.capture/tw2p/feet.png`, the ground cut on the left, the feet on the right). The whole
   `tools/tw1frames.mjs --set tw2p` set against `main`, the HUD left out: 73 of 156 frames identical; the 83 that differ
   show the rows below the feet (the 8 with the most changed pixels looked at: in each only the feet changed).
+- Cost: the margin reads four more pixels of the world's depth per shown card fragment. The `gpu-release` gate on
+  `fix/tw2-p-feet`: WebGL 2 p95 2.47 ms ≤ 4.0 (TW2-P's own runs: 2.39 to 2.63 ms).
