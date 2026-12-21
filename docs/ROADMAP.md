@@ -1591,6 +1591,20 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   with design questions (does a flyer rise over low cover? how does it route?). The frame tool (`tools/tw1frames.mjs
   --set tw2p`) kept a body off the wall by its footprint, 0 for a hovering body, so it placed Togetic inside the cover;
   it now uses the body radius, as the sim's `bodyR` does.
+- **F327. Two limits of the margin a shown picture part keeps in front of the world** [found in the review of
+  `fix/tw2-p-feet`, 2026-12-20; not measured]: a shown texel draws in front of the world at its pixel by `bias` plus one
+  pixel of the world's own depth change, capped at `slopeMost` 1 m (docs/RENDER3D.md "The margin in front of the
+  world").
+  - Where shown texels of two cards both sit behind the world plus the margin at one pixel, they write the same depth
+    and the draw order decides. With the feet on, a farther Pokémon's lowest rows can draw over a nearer Pokémon's
+    feet row for a few pixels when one stands just behind the other, at about 10 m or more.
+  - At a world feature one pixel wide (a far thin post, a lip one pixel tall), both neighbours differ, so the margin
+    reaches its cap and a shown wing draws up to 1.02 m in front of the feature, over a Pokémon standing that close in
+    front of it, in a one-pixel column.
+  - Wall faces are not affected at play distances: the overdraw of a Pokémon standing in front of a face needs a
+    distance over r/α (α the pixel's angle, about 0.00116 rad at 1080p), more than 150 m.
+  - The comments at `scripts/cardclip.ts:18` and `scripts/lib/cardclip.ts:19` still say the feet off is the shipped
+    default; the tool now measures with the feet on. Fix them at the next change of those files.
 
 ### Found in TW2 (2026-12-20)
 

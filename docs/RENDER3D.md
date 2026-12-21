@@ -1115,10 +1115,11 @@ hides the body point behind it:
 A texel is hidden only where the world stands more than `tolerance` nearer than that point (2 cm since the TW2-P
 follow-up, F326: over it a hovering Pokémon inside cover, which has no wall test, shows through it; under it a ground body
 pressed against a slanted face loses a column of its picture). A shown texel is drawn at
-TW1's depth ("Cards at the body's front (task TW1)"), or `bias` in front of the world at its pixel where that is nearer:
-a wall beside a body never cuts a wing, and a wall that hides the body's edge hides the wing beyond it. On open ground
-nothing changes: TW1's depth is already in front of the ground, so every card draws as before (the `framecheck`
-scenes, the rule on against off: 10 of 10 frames identical on both backends). The rule runs in the lit card's own depth
+TW1's depth ("Cards at the body's front (task TW1)"), or in front of the world at its pixel where that is nearer, by
+`bias` plus the margin of "The margin in front of the world" below: a wall beside a body never cuts a wing, and a wall
+that hides the body's edge hides the wing beyond it. On open ground the rows over the feet draw as before: TW1's depth
+is already in front of the ground (the `framecheck` scenes, the rule on against off with the feet off: 10 of 10 frames
+identical on both backends). The rows below the feet change: "The rows below the feet" below. The rule runs in the lit card's own depth
 step (`LitCardMaterial.setupDepth`), which three's shadow pass never runs (TW1's reason for no fragment depth: the
 shadow pass copies a material's `depthNode`). Every card with a body takes it: the player's, every enemy, target and
 Raid party member; a fainting card (no body) keeps TW1's depth. The own silhouette's card takes the same depth without

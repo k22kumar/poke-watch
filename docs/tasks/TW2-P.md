@@ -277,10 +277,12 @@ that part.
   (`PICTURE.cardRule.slopePixels`, `slopeMost`). Alternatives: a larger fixed bias (30 cm would draw every shown texel
   that far in front of a wall's face, over a Pokémon standing there); derivatives (`fwidth`) of the depth (WGSL refuses
   derivatives in the branch the rule runs in). Criterion: the four far Pokémon draw their feet solid on both backends
-  under Automatic anti-aliasing. Undo: `slopePixels` 0.
+  under Automatic anti-aliasing. Undo: `slopePixels` 0. Cost: two cases the review found, not measured (ROADMAP F327):
+  shown texels of two cards on one pixel can write the same depth, and at a world feature one pixel wide the margin
+  reaches its 1 m cap.
 - Frames: Quilava, Dugtrio, Tauros and Feraligatr at 10 m on the range, WebGPU and WebGL 2, Automatic anti-aliasing: the
   feet draw solid (`.capture/tw2p/feet.png`, the ground cut on the left, the feet on the right). The whole
   `tools/tw1frames.mjs --set tw2p` set against `main`, the HUD left out: 73 of 156 frames identical; the 83 that differ
   show the rows below the feet (the 8 with the most changed pixels looked at: in each only the feet changed).
 - Cost: the margin reads four more pixels of the world's depth per shown card fragment. The `gpu-release` gate on
-  `fix/tw2-p-feet`: WebGL 2 p95 2.47 ms ≤ 4.0 (TW2-P's own runs: 2.39 to 2.63 ms).
+  `fix/tw2-p-feet`: WebGL 2 p95 2.47 ms (4692f53) and 2.41 ms (5da1b84) ≤ 4.0 (TW2-P's own runs: 2.39 to 2.63 ms).
