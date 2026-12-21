@@ -77,8 +77,10 @@ export const PICTURE = {
     /** the rows a picture draws below its feet (the nearer feet of a three-quarter view): on, they show wherever the
      *  body's feet show; off, the ground in front of a far Pokémon still hides them (today's picture). The owner's call */
     feet: false,
-    /** a picture's part is hidden only where the world stands more than this nearer than the body behind it (m) */
-    tolerance: 0.05,
+    /** a picture's part is hidden only where the world stands more than this nearer than the body behind it (m). 2 cm since
+     *  the TW2-P follow-up (F326): at 5 cm a hovering Pokémon inside cover showed a strip through it; at 1 cm or less a
+     *  ground body pressed against a slanted face lost a column of its picture */
+    tolerance: 0.02,
     /** a part the rule shows is drawn this far in front of what stands at its pixel (m) */
     bias: 0.02,
     /** the body's edge is read this many pixels inside the edge, so a wall the body stands beside is not read */

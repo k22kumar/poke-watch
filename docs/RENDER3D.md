@@ -1112,7 +1112,9 @@ hides the body point behind it:
 - outside it: the body's edge or top at the texel's height and offset (both clamped to the body's), read
   `edgePixels` inside the edge so a wall the body stands beside is not read at the edge's own pixel.
 
-A texel is hidden only where the world stands more than `tolerance` nearer than that point. A shown texel is drawn at
+A texel is hidden only where the world stands more than `tolerance` nearer than that point (2 cm since the TW2-P
+follow-up, F326: over it a hovering Pokémon inside cover, which has no wall test, shows through it; under it a ground body
+pressed against a slanted face loses a column of its picture). A shown texel is drawn at
 TW1's depth ("Cards at the body's front (task TW1)"), or `bias` in front of the world at its pixel where that is nearer:
 a wall beside a body never cuts a wing, and a wall that hides the body's edge hides the wing beyond it. On open ground
 nothing changes: TW1's depth is already in front of the ground, so every card draws as before (the `framecheck`

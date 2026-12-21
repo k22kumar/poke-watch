@@ -211,6 +211,9 @@ camera 4 and 10 m away.
 3. **Tolerance 5 cm, bias 2 cm** (`PICTURE.cardRule`). A solid less than 5 cm nearer than the body point does not hide
    it (depth precision, and a body 1 cm off a wall by the controller's skin). Criterion: the marks; the frames. Live on
    the testing panel.
+   *Amended by the follow-up (2026-12-20, F326):* the tolerance is 2 cm. Over 2 cm a hovering Pokémon inside cover
+   (hovering bodies have no wall test) shows through it; under 2 cm a ground body pressed against a slanted face loses a
+   column of its picture ("Follow-up: the tolerance" below).
 4. **The rows below the feet keep TW1's ground cut by default** (F323), and are also hidden where the rule hides the
    feet (behind cover: without it they leaked, max 3.8 %). Alternative: the feet on (it changes every far Pokémon on open
    ground, which the agreed mark "open-ground frames identical" forbids without the owner's word). Undo: the switch.
@@ -232,4 +235,27 @@ camera 4 and 10 m away.
 
 ### Found
 
-- F323, F324, F325 (ROADMAP "Found in TW2-P").
+- F323, F324, F325, F326 (ROADMAP "Found in TW2-P").
+
+### Follow-up: the tolerance (2026-12-20, `fix/tw2-p-tolerance`)
+
+The owner saw a strip of Togetic through the cover in the cover sheet and asked whether the rule can show enemies that
+should be hidden (F326). The cause: a hovering body has no wall test, and the frame tool placed it by its footprint (0
+for a hovering body), so its body stood inside the 0.4 m cover, 3 to 5 cm behind the face; the 5 cm tolerance showed
+that part.
+- The owner's answers (2026-12-20): "yes" to "Tolerance set to 0, the frame tool fixed, and the follow-up recorded".
+  The frames below then showed that 0 cuts a body in plain view, so the build departed from that answer with 2 cm, and
+  the review (OWNER item) put the value back to the owner, who chose "2 cm (Recommended)" over 0 and 1 cm.
+- The same frame on WebGPU at tolerances 5, 3, 2, 1, 0.5 cm and 0: the strip (136 pixels) at 5 cm, 1 pixel at 3 cm, none
+  at 2 cm or less. Edge inset 0 and the feet switch leave it.
+- The measure (`scripts/cardclip.ts`, the 12 default heroes, every site, yaw 15) at tolerance 0 and at 5 cm: the same
+  numbers in every row. Its walls are square to the axes, so it does not see the next case.
+- The whole frame set (`tools/tw1frames.mjs --set tw2p`, WebGPU) at 0 against 5 cm, the HUD left out: 123 of the 124
+  frames without Togetic identical; in `sweep-feraligatr-345` a wild Rattata pressed against the yard's slanted slab lost
+  a column of its snout. Its page at five tolerances: 88 pixels at 0, 18 at 1 cm, none at 2, 3 and 5 cm.
+- So the build proposed 2 cm, the one value that clears both cases; the owner chose it (above). A new option `--tolerance <m>` of the frame tool sets
+  it per run.
+- The whole set at 2 cm against 5 cm, the HUD left out: all 124 frames without Togetic identical. The Togetic frames
+  differ because the fixed tool places it clear of the faces; none shows it through the cover.
+- Changes: `PICTURE.cardRule.tolerance` 2 cm (and the uniform's start); a test pins it from both sides; the frame tool
+  keeps a hovering body off the wall by its body radius and takes `--tolerance`.

@@ -13,7 +13,9 @@
 // body. `feet-all-*`: Feraligatr and Tauros on the log in all eight rows. Each frame is named feet-<place>-<species>-<row>.
 // Run it on two builds (a reference build and this one) into two folders and compare the files by name. Exits 1 on a
 // console error.
-// usage: node tools/tw1frames.mjs <build dir>/index.html <out dir> [--backend webgpu|webgl] [--only <prefix>] [--set tw1|feet|tw2p] [--place <name>] [--headed]
+// usage: node tools/tw1frames.mjs <build dir>/index.html <out dir> [--backend webgpu|webgl] [--only <prefix>] [--set tw1|feet|tw2p] [--place <name>] [--tolerance <m>] [--headed]
+// --tolerance sets the picture rule's tolerance (PICTURE.cardRule.tolerance) on each page before its frames (the TW2-P
+// follow-up, F326)
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +23,7 @@ import path from 'node:path';
 const [file0, out] = process.argv.slice(2);
 if (!file0 || !out) { console.log('usage: node tools/tw1frames.mjs <build dir>/index.html <out dir> [--backend webgpu|webgl] [--only <prefix>] [--headed]'); process.exit(2); }
 const opt = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
-const file = path.resolve(file0), backend = opt('--backend', 'webgpu'), only = opt('--only', ''), headed = process.argv.includes('--headed'), set = opt('--set', 'tw1'), place0 = opt('--place', '');
+const file = path.resolve(file0), backend = opt('--backend', 'webgpu'), only = opt('--only', ''), headed = process.argv.includes('--headed'), set = opt('--set', 'tw1'), place0 = opt('--place', ''), tol = opt('--tolerance', '');
 fs.mkdirSync(out, { recursive: true });
 
 /** a still: the species, where it stands, the point the camera looks toward, the view's pitch */
@@ -52,6 +54,7 @@ try {
     p.on('pageerror', (e) => logs.push(String(e)));
     await p.goto(`file://${file}?capture=1&mesh=${map}${map === 'shapeground' ? '&shapes=1' : ''}&go=1&mode=range&species=${species}&backend=${backend}`);
     await p.waitForFunction(() => window.pokewatch?.ready && !window.pokewatch.loading && window.pokewatch.ctx, null, { timeout: 120000 });
+    if (tol !== '') await p.evaluate((t) => { window.pokewatch.picture.cardRule.tolerance = t; }, Number(tol));
     return p;
   };
   const view = (p, at, look, pitch) => p.evaluate(({ at, look, pitch }) => {
@@ -86,7 +89,9 @@ try {
     const pose = async ({ p, e }, name, x, z, D, deg, row = 0, clearZ = null, clearX = null, steps = 40, ref = 3) => {
       for (let k = 0; k < steps; k++) {
         await p.evaluate(({ e, x, z, D, deg, row, clearZ, clearX, k, ref }) => {
-          const W = window.pokewatch, c = W.ctx, E = c.enemies, P = c.player, f = E.foot[e];
+          // the body's clearance: its footprint, or its body radius for a body with none (a hovering one, as sim/enemy3d.ts
+          // bodyR): a footprint of 0 put a hovering body inside the wall (TW2-P follow-up, F326)
+          const W = window.pokewatch, c = W.ctx, E = c.enemies, P = c.player, f = E.foot[e] > 0 ? E.foot[e] : E.radius[e];
           const ex = clearX === null ? x : clearX - f - 0.02, ez = clearZ === null ? z : clearZ - f - 0.02;
           const a = (deg * Math.PI) / 180, px = ex + Math.cos(a) * D, pz = ez - Math.sin(a) * D;
           E.x[e] = E.px[e] = ex; E.z[e] = E.pz[e] = ez; if (ref !== null) E.y[e] = E.py[e] = c.world.height(ex, ez, ref); E.vx[e] = E.vz[e] = 0;
