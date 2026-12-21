@@ -912,7 +912,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       sun.target.position.set(px, py, pz); sun.position.set(px + sunDir[0] * 60, py + sunDir[1] * 60, pz + sunDir[2] * 60);
       CU.right.set(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)); CU.fwd.set(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
       CU.cam.set(cam.eye[0], cam.eye[1], cam.eye[2]); CU.uLean.value = cam.leanFrom;
-      { const K = PIC.cardRule; CR.uOn.value = K.on ? 1 : 0; CR.uFeet.value = K.feet ? 1 : 0; CR.uTol.value = K.tolerance; CR.uBias.value = K.bias; CR.uEdgePx.value = K.edgePixels; }
+      { const K = PIC.cardRule; CR.uOn.value = K.on ? 1 : 0; CR.uFeet.value = K.feet ? 1 : 0; CR.uTol.value = K.tolerance; CR.uBias.value = K.bias; CR.uEdgePx.value = K.edgePixels; CR.uSlope.value = K.slopePixels; CR.uSlopeMost.value = K.slopeMost; }
       LD.set(cam.eye, cam.feet, cam.subject, _dt, PIC.seeThrough);
       showTwins();
       WU.time.value = ctx.time;

@@ -41,6 +41,8 @@ test('the picture rule\'s uniforms start at the testing values and the card pull
   assert.equal(R.uTol.value, K.tolerance);
   assert.equal(R.uBias.value, K.bias);
   assert.equal(R.uEdgePx.value, K.edgePixels);
+  assert.equal(R.uSlope.value, K.slopePixels);
+  assert.equal(R.uSlopeMost.value, K.slopeMost);
   assert.equal(R.uMost.value, FRAMING.cardDepth.most);
 });
 

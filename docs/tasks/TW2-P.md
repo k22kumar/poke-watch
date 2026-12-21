@@ -217,6 +217,7 @@ camera 4 and 10 m away.
 4. **The rows below the feet keep TW1's ground cut by default** (F323), and are also hidden where the rule hides the
    feet (behind cover: without it they leaked, max 3.8 %). Alternative: the feet on (it changes every far Pokémon on open
    ground, which the agreed mark "open-ground frames identical" forbids without the owner's word). Undo: the switch.
+   *Superseded by the owner's answer (2026-12-20, "The owner's look" below):* the feet are on.
 5. **A prop fading near the lens is left out of the world's depth**, so it never hides a picture by the rule. Criterion:
    the see-through (TW2) keeps showing the own Pokémon through a fading prop; `tests/picturerule.test.ts` pins the
    pre-pass's choice of meshes (`outOfWorldDepth`: the cards, a prop whose fading twin shows, transparent or depth-less
@@ -259,3 +260,29 @@ that part.
   differ because the fixed tool places it clear of the faces; none shows it through the cover.
 - Changes: `PICTURE.cardRule.tolerance` 2 cm (and the uniform's start); a test pins it from both sides; the frame tool
   keeps a hovering body off the wall by its body radius and takes `--tolerance`.
+
+### The owner's look (2026-12-20)
+
+- The verdict: "Decision 1: the picture rule looks right to me."
+- The feet (F323): "Decision 2: Show the feet (1)". The owner chose it after being told that the shown rows then drew
+  faded (below) and that the fix would be part of the work. The pass mark "open-ground frames pixel-identical to `main`"
+  gives way to this answer: every far Pokémon on open ground now shows its lowest rows.
+- The fade (found making the feet sheet, `.capture/tw2p/feet.png`): with the feet on, the rows below the feet drew half
+  blended with the ground under MSAA (Automatic) on both backends, and solid with anti-aliasing off or FXAA. The cause:
+  each MSAA sample tests the one depth the texel writes, which was 2 cm in front of the ground at the pixel's centre; on
+  ground seen at a grazing angle the ground's depth changes across a pixel by more than that, so only some samples
+  passed. A bias of 10 cm left a thin band, 30 cm none.
+- The fix (D10): the margin adds one pixel of the world's own depth change at the texel's pixel, read from the pre-pass
+  at the four neighbours (on each axis the smaller side, so a solid's edge does not count), capped at 1 m
+  (`PICTURE.cardRule.slopePixels`, `slopeMost`). Alternatives: a larger fixed bias (30 cm would draw every shown texel
+  that far in front of a wall's face, over a Pokémon standing there); derivatives (`fwidth`) of the depth (WGSL refuses
+  derivatives in the branch the rule runs in). Criterion: the four far Pokémon draw their feet solid on both backends
+  under Automatic anti-aliasing. Undo: `slopePixels` 0. Cost: two cases the review found, not measured (ROADMAP F327):
+  shown texels of two cards on one pixel can write the same depth, and at a world feature one pixel wide the margin
+  reaches its 1 m cap.
+- Frames: Quilava, Dugtrio, Tauros and Feraligatr at 10 m on the range, WebGPU and WebGL 2, Automatic anti-aliasing: the
+  feet draw solid (`.capture/tw2p/feet.png`, the ground cut on the left, the feet on the right). The whole
+  `tools/tw1frames.mjs --set tw2p` set against `main`, the HUD left out: 73 of 156 frames identical; the 83 that differ
+  show the rows below the feet (the 8 with the most changed pixels looked at: in each only the feet changed).
+- Cost: the margin reads four more pixels of the world's depth per shown card fragment. The `gpu-release` gate on
+  `fix/tw2-p-feet`: WebGL 2 p95 2.47 ms (4692f53) and 2.41 ms (5da1b84) ≤ 4.0 (TW2-P's own runs: 2.39 to 2.63 ms).
