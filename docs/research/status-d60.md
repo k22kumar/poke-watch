@@ -7,10 +7,9 @@ The owner approved this proposal for documentation on 2026-12-20: "With these cl
 proposal for documentation and move on to the mockups."
 
 **Before `/design` records D60:**
-1. The owner adds the complete taxonomy at `docs/status-effects/taxonomy.md`. Only its sections 1 to 4 are known; they
-   are kept as pasted in Appendix B.
-2. Check every rule in this file against the taxonomy's sections 1 to 11. Section 12 maps the mainline turn-based games:
-   it is reference, not this game's design (owner, 2026-12-20).
+1. The complete taxonomy is at [docs/status-effects/taxonomy.md](../status-effects/taxonomy.md) (the owner's text,
+   added 2026-12-20). Its Pokémon mapping (§12) is reference, not this game's design.
+2. The check of this file against the taxonomy is section 14. Settle its findings V1 to V7.
 3. Record the result through `/design`: D60 in `docs/STATUS.md`, `docs/ROADMAP.md` (the decision and row ST), the D59
    note at M8 in `docs/ELEMENTS.md` and the "Status conditions" row in `docs/DESIGN.md`. Record Rest (section 7) as its
    own numbered decision in ADR form, and reference it from `docs/STATUS.md`.
@@ -18,7 +17,7 @@ proposal for documentation and move on to the mockups."
 **Sources:**
 - The owner's proposal, the first analysis and the evidence: [status-axes.md](status-axes.md).
 - The owner's answers in the grilling session, verbatim: Appendix A.
-- The taxonomy, sections 1 to 4 as pasted: Appendix B.
+- The taxonomy: [docs/status-effects/taxonomy.md](../status-effects/taxonomy.md). Appendix B keeps the first paste.
 - The dream-view concept image: [dream-view-reference.png](dream-view-reference.png).
 - The dream-view research: [dream-view.md](dream-view.md).
 
@@ -29,7 +28,7 @@ This file uses **status** for what D59 calls a condition.
 | Term | Meaning |
 |---|---|
 | Part | One modification that a status makes. The taxonomy calls it an atom. |
-| Dimension | The kind of property a part changes (taxonomy §2: Quantity, Flow, Access, Capability, Control, Tempo, Position, Information, Identity, Effect Set). |
+| Dimension | The kind of property a part changes (taxonomy §3: Quantity, Flow, Access, Capability, Control, Tempo, Position, Information, Identity, Effect Set, Evaluation). |
 | Cause | What applied the status: a move, heat overflow, a substance in the world. A separate field, not a dimension. |
 | Axis | One kind of player agency: **Movement**, **Action** or **Sight**. |
 | Blocking part | A part that removes something: Block, Allow-only, a rate set to 0, or a Control takeover. |
@@ -116,13 +115,15 @@ the owner's original proposal.
 **R15. The safe window.** After a full lock on an axis ends, that axis is protected for a short time: 2 s to start, a
 number on the testing panel. During the window:
 - no build-up toward a full lock on that axis fills;
+- a new status whose blocking parts would complete a full lock on that axis, together with the partial blocks already
+  running, is rejected: its build-up does not fill;
 - the axis cannot be fully blocked.
 
 This is D59's S8, made per axis.
 
-**R16. Paused parts.** If running partial blocks would take a protected axis, pause the newest blocking parts that are
-needed to keep the axis partly available. Pause no more than that. A paused part has no effect, and its clock keeps
-running. It resumes after the window if it has time left.
+**R16. Paused parts.** Pausing applies only to partial blocks that were already running. If they would take a
+protected axis, pause the newest blocking parts that are needed to keep the axis partly available. Pause no more than
+that. A paused part has no effect, and its clock keeps running. It resumes after the window if it has time left.
 
 **R17. Diminishing returns.** Not in the first version. Evaluate it after the first combat playtests (section 10).
 
@@ -175,8 +176,8 @@ refills while its target stays in its cause.
 **R29. Waking.** Forced Sleep ends at once when a hit lands (one-off damage from any source) or when its meter drains.
 A tick never wakes a sleeper. The meter's drain time is Sleep's maximum duration.
 
-**R30. Healing.** A sleeper heals at the base healing rate that Sleep and Rest share. It heals health, and any other
-basic resource when one exists.
+**R30. Healing.** A sleeper's health regenerates at the base healing rate that Sleep and Rest share. Whether forced
+Sleep restores other resources is open, for the growth design.
 
 **R31. No cleanse.** Sleep does not clear statuses. Poison followed by Sleep is a planned combination: the Poison keeps
 ticking and eats into the healing.
@@ -204,11 +205,13 @@ and the dream shop. Opening the dream shop is optional.
    - Damage does not end the recovery and does not extend it. Damage lowers the health the Pokémon ends with. Damage
      cannot increase the healing amount allocated on entry.
    - New statuses can land. They run on their own clocks. Harmful statuses acquired during Rest remain after waking.
-4. **The dream phase.** After the recovery, the Pokémon can stay asleep or wake. Waking takes 0.75 s.
-5. The dream shop is available throughout, and opening it is optional.
-6. A Rest cannot start again while the Pokémon is already resting.
-7. Rest's lock counts toward neither competition nor protection (R14).
-8. The presentation is the dream view, shared with Sleep (section 8).
+4. **The dream phase.** After the mandatory recovery, the player gains permission to wake. The Pokémon can stay
+   asleep or wake. Waking takes 0.75 s.
+5. Movement and combat actions stay blocked throughout the recovery phase, the dream phase and the wake-up.
+6. The dream shop is available throughout, and opening it is optional.
+7. A Rest cannot start again while the Pokémon is already resting.
+8. Rest's lock counts toward neither competition nor protection (R14).
+9. The presentation is the dream view, shared with Sleep (section 8).
 
 **Consequences.**
 - A persistent Poison always has a way out.
@@ -225,7 +228,7 @@ and the dream shop. Opening the dream shop is optional.
 - Recovery always ends at full health (Q13 B); damage lengthens the recovery (Q13 C).
 
 **Open.** The input. Resources other than health (stamina). The numbers: the minimum duration and the base healing
-rate. What the dream shop offers (the growth design).
+rate. What the dream shop offers (the growth design). How Rest is written in atoms (section 14, V1).
 
 ## 8. The dream view
 
@@ -310,7 +313,7 @@ version of the capture as a stand-in for the dream view.
 | Poison | Damage | Quantity: health, Subtract (periodic) | none | 0 allowed (persistent) |
 | Slow | Minor | Quantity: move speed, Scale | none | finite |
 | Confusion | Minor | Control: aim and movement, Randomize (sway and drift) | none | finite |
-| Rest (self-applied) | not a group | Effect Set: harmful statuses, Remove (on entry); Capability: all actions, Block (recovery); Quantity: resources, Add (recovery); Information: sight, reduced (dream view) | not counted (R14) | the recovery, then free |
+| Rest (self-applied) | not a group | Effect Set: harmful statuses, Remove (on entry); Capability: movement and combat actions, Block (recovery, dream phase and wake-up); waking allowed only after the recovery; Quantity: resources, Add (recovery); Information: sight, reduced (dream view) | not counted (R14) | the recovery (no waking), then the dream phase until the player wakes, then the 0.75 s wake-up |
 
 Freeze (the Ice design) and Paralysis (the Electric design) come with their type designs, by R5 and R6.
 
@@ -361,6 +364,7 @@ Freeze (the Ice design) and Paralysis (the Electric design) come with their type
 
 - The taxonomy's sections 5 to 11: check this proposal against them (see the top of this file).
 - Rest: the input, resources other than health, the minimum duration and the base healing rate.
+- Whether forced Sleep restores resources other than health (the growth design; R30).
 - Can a running Minor be refilled (fed) while it runs? D59 S7 covers only Majors.
 - The dream view: the technique, the pulse, the radius and the sensory model (R37). The research lists 20 open
   questions ([dream-view.md](dream-view.md) §7). The sleeper's sensing model would be the game's first sensing model
@@ -371,9 +375,82 @@ Freeze (the Ice design) and Paralysis (the Electric design) come with their type
 - What the dream shop offers (the growth design).
 - Enemy information in human matches (D59 §5): unchanged.
 
+## 14. Check against the taxonomy (2026-12-20)
+
+Checked against the complete file. Section numbers below are the file's. It has eleven dimensions: Evaluation is new
+since the first paste (Appendix B).
+
+**Missing:** the taxonomy says "Terms follow `CONTEXT.md`. Read that file first." No `CONTEXT.md` exists in the repo.
+
+### 14.1 Where D60 agrees
+
+| D60 | Taxonomy |
+|---|---|
+| R1, R2: a status is parts plus a lifecycle; the cause is a separate field | §1: `StatusEffect = { id, cause[], tags[], scope, atoms[], lifecycle }` |
+| R4, R5: "taken" and the groups come from the parts | §11: derived queries are computed from atoms, never stored as flags |
+| R6: Freeze | §3: Tempo is a clock. §12.3 writes Pokémon's Freeze as Capability |
+| The meters (D59 S1 to S4) | §7.3: a threshold rule keeps the counter, the threshold and the applied status apart |
+| R7, R16: partial blocks run underneath locks; paused parts resume | §9: a Block shadows partial atoms, and shadowed atoms are kept and can matter again. §6.3: a shadow gate holds an atom and releases it if the atom outlasts the gate |
+| R8: a part on a taken or protected axis is dropped | §8.1 step 2: reject gates drop blocked atoms at application, atom by atom. §9: dominance is per atom |
+| R9: a full lock with no free axis is rejected | §9: apply a redundant status normally unless the game rules reject it |
+| R14 and D59 S9: self-applied locks; teammates' moves | §7.2: polarity is resolved from the source's side ("Rest's sleep is self-inflicted") |
+| R15: the safe window | §10: application immunity is an Access Block with `gatePhase: reject`. "Would complete a full lock" is a dependency check (§8.2) |
+| R27 and Rest's cleanse | §3: Effect Set Remove. Rest's cleanse removes harmful statuses of every removal tier (§6.3) |
+| R29: Sleep ends on a hit, not on a tick | §7: `removal: [event:hit]`, where a hit is a damage event whose mechanism is not periodic |
+| R33 to R36: the dream view; bots get the same information | Information atoms. §1: rules query atoms, so a bot and a player with the same atoms perceive the same |
+| R43: paused parts are marked | §9: "Mark shadowed atoms for UI and AI" |
+| Rest as its own decision in ADR form | §8.2: "Record any per-dimension exception as an ADR" |
+| D59 S2: no status is applied by a random roll | §6.1 allows a probability on an atom. D60 uses it only inside a status's effect (Confusion's sway), never for whether a status applies |
+
+### 14.2 Findings to settle
+
+**V1. Rest and "Block wins over Grant" (§8.2).** Rest passes every Capability block. The taxonomy allows three ways to
+write this:
+- (a) Rest has its own selector, `Capability.Action.Rest`. Its registration lists no Block operator, so the load-time
+  check (§5) refuses any status that tries to block it. Full locks block the combat selectors (locomotion, moves, basic
+  attack), never the whole `Capability.Action`. No exception to §8.2 is needed.
+- (b) Rest is a Grant with a priority above every Block. This is inside §8.2's default ("unless the Grant has a higher
+  priority").
+- (c) An explicit per-dimension exception, recorded as an ADR (the owner's first framing).
+
+§8.2 also says: "Model 'allowed despite the block' as Allow-only on the blocking atom, not as a Grant." Under (b) and
+(c), Rest is a Grant, against this advice.
+
+**V2. Hard control (§11).** `HardCC_state` is true when "Capability blocks every action start the controller could
+choose". Rest is always available, so it is never true. D60 defines hard control by the axes instead: hard control is
+Movement and Action both taken; `ActionDenial` is Action taken while Movement is free. The agency share (section 12)
+uses the same definitions.
+
+**V3. Orders given during a block (§6.1 `intent`).** Each Capability atom says what happens to an order given while it
+blocks: `queue` (the order runs when the block ends) or `reject` (the order is dropped). D60 does not say.
+
+**V4. Actions in progress (§6.1 `phase`).** Each Capability atom says whether it stops new actions (`start`), actions in
+progress (`continue`) or both. D60 does not say whether a Stun or a Silence stops a move that is charging or
+channelling.
+
+**V5. Refresh (§7).** Each status needs a refresh policy: `ignore`, `reset`, `extend` or `replace`. Majors never refill
+(R28) and full locks are finite (R18), so Majors use `ignore`. A Damage status refills while its target stays in its
+cause (`reset`). Minors are open (section 13).
+
+**V6. Duration units (§7).** The taxonomy's units are `turns`, `actionOpportunities`, `events`, `charges` and
+`indefinite`. D60 needs `seconds` and `meter` (the duration is the meter draining at a rate, D59 S3). A drain rate of 0
+maps to `indefinite`, which a load-time check allows only for a status with no harmful Capability block (R18, R26).
+
+**V7. The rooms (§7 `exclusivityGroup`).** `onConflict` is `reject` or `replace`. D60's rooms need an eviction order:
+the least recently fed building status first (R21, R22), then Damage priority over Minor with a running Minor as the
+last resort (R23), then refusal (R24). The per-axis competition is not an exclusivity group. It is a dependency check
+on the derived "taken" state (§8.2).
+
+V2, V6 and V7 change the owner's taxonomy file (§7, §11) and need the owner's approval for that file.
+
+**For the build brief (no owner decision):** register the axis table as selector prefixes, for example
+`Capability.Action.Locomotion` (Movement), `Capability.Action.Move` and `Capability.Action.Attack` (Action) and
+`Information.In.Sight` (Sight). The dream shop is a Grant on `Capability.Action.DreamShop` that Sleep and Rest both
+carry, so no rule branches on a status's name (§1). The taxonomy's required tests (§13) become part of row ST's gates.
+
 ## Decision record (the grilling session, 2026-12-20)
 
-Seven rounds. Each row gives the question, the recommendation offered, the owner's answer in short, and the rule it
+Eight rounds. Each row gives the question, the recommendation offered, the owner's answer in short, and the rule it
 became. Appendix A has the answers verbatim.
 
 | Round | Question | Offered | Answer | Rule |
@@ -411,6 +488,8 @@ became. Appendix A has the answers verbatim.
 | 7 | Write D60 without taxonomy sections 5 to 11 | Yes, check later | Write now; validate before recording | The top of this file |
 | 7 | Where the proposal goes | This file, with the image and the research | Write it now with the image and the research | This file |
 | 7 | The summary | Confirm | Approved, with clarifications: building with one free axis; protection holds when a meter fills; combined locks; expiry from the forming parts; zero drain only for non-blocking statuses; finite locks; Rest details; the Damage-only mark; the agency share | R10, R12, R13, R15, R18, R26, section 7, R43, section 12 |
+| 8 | Three corrections | none | R15: reject new build-up that would complete a full lock on a protected axis; R16: pausing applies only to partial blocks already running; R30: health only, other resources open; Rest: movement and combat actions blocked through the recovery, the dream phase and the wake-up, with permission to wake after the recovery | R15, R16, R30, section 7, section 10 |
+| 8 | The complete taxonomy | none | Added at `docs/status-effects/taxonomy.md` | Section 14 |
 
 ## Appendix A. The owner's answers, verbatim
 
@@ -717,10 +796,25 @@ Also, in the owner's own words:
 >
 > With these clarifications, I would approve the D60 proposal for documentation and move on to the mockups.
 
+### Round 8
+
+> I would make three small corrections before finalizing it.
+> - R15–R16 — Partial blocks. Explicitly reject new buildup that would complete a full lock on a protected axis.
+>   Pausing and resuming applies to partial blocks that were already running.
+> - R30 — Sleep recovery. Confirm health regeneration. Whether forced Sleep restores other resources should remain an
+>   open question for the growth design.
+> - Section 10 — Rest. Movement and combat actions remain blocked throughout the recovery phase, dream phase and
+>   wake-up animation. After mandatory recovery, the player gains permission to wake.
+> Everything else looks good, including the four-slot capacity, Damage priority, per-axis protection and fourteen
+> mockup scenarios.
+
+The owner then wrote "here is taxonomy" and pasted the complete file, now at `docs/status-effects/taxonomy.md`.
+
 ## Appendix B. The taxonomy, sections 1 to 4, as pasted
 
-Pasted by the owner in round 1 (2026-12-20). The sources it names are not checked. The complete file, sections 1 to
-12, is to be added at `docs/status-effects/taxonomy.md`.
+Pasted by the owner in round 1 (2026-12-20). The sources it names are not checked. Superseded by the complete file,
+[docs/status-effects/taxonomy.md](../status-effects/taxonomy.md), which has eleven dimensions. Kept as the record of
+round 1.
 
 ```text
 Terminology and Definitions
