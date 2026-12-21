@@ -1,0 +1,217 @@
+# TW3: The test ground walk 3: the camera as dials
+
+- **Type:** gameplay experiment (render lane). One flag, off by default. It ends "ready to play" (D20), then the
+  owner tunes the dials in play and gives a verdict.
+- **Written:** 2026-12-20, `main` 7a8fae4, by `/design TW3`.
+- **Assumes:** D53 items 3 and 4 (the order; the six dials, the opened "no follow-through"); D54 item 4 (the
+  see-through look) and item 6 (the silhouette's look); D57 items 2 and 3 (the camera keeps the Pokémon in view; near
+  a wall on the right, both behaviours as a live switch); D61 (this brief's answers: one task; obstruction by gameplay
+  properties; the silhouette as the fallback); D26 (natural hiding); D49 (the GPU budget at the realistic crowd).
+  DESIGN: "Camera" in "Systems"; "Active experiments" row TW3. The camera review's verdict (2026-11-28) and the
+  2026-11-18 rule "props never stop the lens, they dissolve" are opened for this experiment, not superseded.
+
+## Goal
+
+The owner (2026-12-17, the test ground walk): "The Pokémon currently feels too close to the screen"; "Increase the
+default camera distance slightly"; "Keep the camera relatively low in height relative to the Pokémon"; jerky "When
+dropping from elevated surfaces", "When moving near walls", "In enclosed spaces, particularly the tunnel"; "Review the
+overall camera system rather than treating these as isolated issues."
+
+The experience goal (owner, 2026-12-17, D53 item 4): "I want smooth, natural, and expressive camera movement without
+excessive trailing, swinging, or input delay. Keep aiming responsive and precise. Ensure camera smoothing does not
+introduce clipping or obstruct the player's view."
+
+The owner's standing rule (2026-12-19): "Treat the Pokémon, object, or scenario in my feedback as an example of the
+problem, not as the intended scope of the fix."
+
+## What is known (2026-12-20, `main` 7a8fae4)
+
+- **Distance.** The rig follows at `FRAMING.law.share` 0.6 of the far bound (3.5 × the body's height inside
+  1.8–9.0 m; `src/rules/framing.ts`). Pichu's camera is about 1.1 m behind it. The maps are sized for the far bound
+  (`cameraClearance`), so any distance up to it needs no map change.
+- **Height.** The lens is at the anatomical eye for every view at or above the neutral pitch (`lensHeight`).
+- **The lock.** Every probe and the eye ride the feet 1:1 (`src/render/rig3d.ts` header). Only grounded steps are
+  smoothed (`CHASE_CONFIG.step`). Every sudden body move reaches the lens: the roll-off shove (F181), landings, the
+  collision push, knockback, the put-out of a moved object (SH4).
+- **Walls.** The arm comes in at `RIG3D.in` 15 m/s, holds 0.25 s, eases out over 0.45 s (task CE). It hops where a
+  turn or a move cuts it faster than that (F263). The shoulder comes in near a wall on the right, so the own Pokémon
+  moves from about 27 % across the screen to 46–50 % (F316).
+- **A solid between the lens and the body.** The rig tests only the arm, not the body. Behind the log and on the worn
+  stair a solid hides the body from the lens (F318). The own silhouette then draws the hidden part.
+- **Props.** The lens passes the roles `cover`, `foliage` and `trunk` (`src/rules/lenspasses.ts`); they fade between
+  the lens and the Pokémon (TW2: `worldmat.ts LensDissolve`, docs/RENDER3D.md "The clean picture (TW2)"). The rule is
+  by material role, not by what the object does in play.
+- **Gameplay properties exist per collider.** Every collider carries `blocksShots`, `blocksSight` and `foliage`
+  (`src/world/model.ts`; hashed). The archetype kinds (Q15.4): solid stops bodies, shots and sight; foliage stops bodies
+  and sight; grate stops bodies only. Dressing has no collider.
+- **A fading prop shows what is behind it** (docs/RENDER3D.md: "what is behind a fading prop shows through it"). Under
+  natural hiding (D26) only the depth buffer hides an enemy, so an enemy behind the faded part of a bush may show
+  (F328; read from the records, not measured).
+- **The aim reads the lens rule.** `src/sim/aim.ts` lets a shot on the crosshair's line skip a prop the lens passes,
+  between the lens and the eye's plane (`physics.lensPasses`). The sim reads the camera's rule here. TW4 replaces this
+  launch (D53 items 5 and 6).
+- **The replays read the follow distance.** `tests/fixtures/scenarios.ts` aims through `scripts/lib/aimbot.ts`, which
+  uses `followDistance`. A new default distance moves replay hashes. With the flag off, nothing may move.
+- **The testing panel.** TW2 built it for TW3's dials: `src/rules/picture.ts` `TESTING_ROWS`, drawn by the tuning
+  panel's "Testing values" (`` ` ``), live, not saved. The three.js side file reads the page's object through its host
+  (`ThreeHost.picture`; TW2's finding: a bundled copy never sees the panel's edits).
+- **The references** (Plants vs. Zombies: Garden Warfare 2 and Battle for Neighborville) are YouTube videos. No session
+  can watch them. The first setting comes from what is generally known of those games' cameras (an over-the-shoulder
+  view that follows with a short, soft lag and comes in smoothly at walls), set lower and closer as the owner asked.
+
+## Scope
+
+Build one experiment camera behind the flag. With the flag off, the game draws today's camera exactly.
+
+1. **The flag.** Add one flag, off by default, that switches the experiment camera on. Make it a dev parameter
+   (`?camx=1`; `cam` is a retired tile parameter that only prints a warning) and a row of the testing panel that
+   switches it live. With the flag on, show the active dial values on the panel.
+2. **The dials.** Put every number below in `src/rules/` as data (the camera's testing values), each as a row of
+   `TESTING_ROWS` under a "Camera" group. Give each of the six named dials a strength and an on/off switch. Off means
+   today's behaviour for that dial. Label every first value as a starting value.
+
+   | Dial (the owner's name) | What it does | Off (today) | Starting value |
+   |---|---|---|---|
+   | Horizontal movement smoothing | the lens's anchor follows the feet across the ground through a critically damped spring | 1:1 | a time constant of about 0.06 s |
+   | Vertical movement smoothing | the anchor follows the feet up and down on the ground | today's step smoothing | about 0.10 s |
+   | Smoothing during jumps, falls and landings | the anchor's height in the air, and the catch on landing | 1:1 in the air | air about 0.08 s, landing about 0.15 s |
+   | Camera displacement and recovery near obstacles | how fast the lens comes in, how long it holds, how it goes back out | 15 m/s, 0.25 s, 0.45 s | today's values |
+   | Positional follow-through during normal movement | the lens trails the body a little in its direction of travel, then settles | none | at most 0.25 m, settling over about 0.3 s |
+   | Camera rotation and aiming responsiveness | smoothing of the view's turn from mouse or stick | instant | instant (0) |
+
+   Add these rows too:
+   - **Distance:** the share of the far bound. Starting value 0.8 (Pichu about 1.4 m). The row cannot go past the far
+     bound.
+   - **Height:** the lens's offset from the eye. Starting value 0 (at the eye). The row reaches down to half the eye's
+     height and up to 0.3 m above it.
+   - **Near a wall on the right** (D57 item 3): a switch between "move in smoothly and steadily" and "swap to the left
+     shoulder". Give the swap a hysteresis (the room needed to swap, the room needed to swap back, the time held) and a
+     transition time, each a row.
+3. **What smoothing must never do.** Apply each rule in every dial setting:
+   - The view's yaw and pitch stay exactly the player's input unless the rotation dial is above 0. No other part of
+     the camera turns the view.
+   - The crosshair aims from the camera as drawn. Keep `tests/rig3d-aim.test.ts`'s truths with the flag on.
+   - Smoothing never puts the lens within the lens clearance of a solid, and never behind a solid as the eye sees it.
+     Apply the world's limits after the smoothing, every frame.
+   - No input delay: a dial's spring acts on the lens's position, never on the input.
+4. **Obstruction by gameplay properties** (D61 item 2). Classify each piece of geometry that stands between the lens and
+   the own Pokémon, or at the lens, by the gameplay properties of its collider, never by its material role or its
+   object. Write the classification as one function over those properties, so every collider with the same properties
+   gets the same rule, whether it is static, moved, destructible or made by a Pokémon.
+   - **Retract:** geometry that stops shots (`blocksShots`): walls, terrain, solid cover, logs, trunks. The camera moves
+     so that this geometry does not stand at the lens or between the lens and the own Pokémon.
+   - **Concealment:** geometry that stops sight but not shots (`blocksSight` without `blocksShots`: foliage). It may
+     fade only while concealment stays effective: an enemy that this geometry hides with the flag off stays hidden with
+     the flag on. Where that cannot hold, do not fade it; the silhouette shows the own Pokémon.
+   - **Non-tactical:** geometry that stops neither (no collider, grates, railings, dressing). It fades smoothly and only
+     where it stands in the way. The camera keeps its normal position.
+   - Make the fade amounts, the transition speeds and the thresholds rows of the panel. The owner sets them in play.
+5. **The camera keeps the own Pokémon in view** (D57 item 2). Test the body itself, not only the arm: sample points on
+   the own body (as `VISIBILITY.camera.samples` does for enemies). When retract geometry hides more than a threshold
+   share of the samples for longer than a hold time, move the lens to the nearest point that sees the body: first in
+   along the arm, then up, then toward the other shoulder. Move at the obstacle dial's speed. Come back with
+   hysteresis. Never turn the view. Make the threshold, the hold time and the hysteresis rows.
+6. **The silhouette as the fallback** (D61 item 3). With the flag on:
+   - Draw it only after the camera has moved and the geometry has faded, over the parts of the own Pokémon that stay
+     hidden, and over all of it when all of it is hidden.
+   - Fade it in and out smoothly, with hysteresis, so it does not flicker while the Pokémon moves.
+   - Keep the hiding geometry visible under it.
+   - Draw no other Pokémon through geometry.
+   - Make its opacity, its transition speed and its activation threshold rows (the colour and opacity rows of TW2
+     stay).
+7. **Keep the systems apart** (D61 item 2). The camera's choices change no physical collision, no sight or sensing, no
+   cover or concealment, and no attack line of sight. With the flag on, keep the aim truthful: the crosshair rests on
+   what the shot meets. If the classification changes what the lens passes, the aim's skip of lens-passed props
+   (`src/sim/aim.ts`) follows the camera, and the report names the coupling for TW4 to remove.
+8. **Measure, as diagnostics** (not gates; the owner judges by play): flag off against flag on, on the shape test
+   ground and the range:
+   - the lens's largest move in one frame and how often it moves over 0.5 m (`scripts/camtight.ts --enclosed`; F263);
+   - how often the own Pokémon fades (F265, F121);
+   - where the own Pokémon stands across the screen beside a wall on the right, in both wall modes (F316);
+   - the share of the own body hidden by retract geometry at F318's ten places;
+   - with the flag on, the enemy pixels shown through concealment that the flag-off camera hides (F328): 0 is a gate,
+     see below.
+9. **The owner's play setup.** The shape test ground (`?mesh=shapeground&shapes=1`) and the range, both with
+   `?camx=1`, and the panel open. Put the exact URLs and the panel's rows in the report's "For you to do".
+10. **Records.** Update docs/CAMERA.md (a section for the experiment camera: what each dial does, its rows, its
+    starting values) and docs/RENDER3D.md (the fade by gameplay properties, the silhouette's fallback rule). Add the
+    task's "Record" to this brief.
+
+## Out of scope
+
+- Where attacks start, how they fly, the reticle's states and the aim's coupling to the lens (TW4). TW3 keeps the aim
+  truthful and reports the coupling.
+- The ground ring and the indicators (TW7). The picture rule (TW2-P). The look of the see-through fade and of the
+  silhouette fill (TW2), apart from the rows named above.
+- The enemy visibility policy (D26) and the information gate. TW3 only keeps them working.
+- The sim: movement, collision, the knockback and the shoves that jolt the lens (TW1's; TW3 smooths their picture).
+- The maps and the far bound. No distance past the far bound.
+- The hero bots' camera (F137), and any new default outside the flag (a promotion brief does that).
+
+## Records to read
+
+- docs/CAMERA.md "The game's camera"; docs/tasks/camera-review.md "The owner's decision".
+- docs/RENDER3D.md "Enclosed places" (task CE), "The clean picture (TW2)", "The picture rule (task TW2-P)", "Signals
+  (I2c)".
+- docs/VISIBILITY.md; `src/rules/visibility.ts`.
+- docs/playtests/2026-12-17-test-ground.md sections 1 and "The owner's answers for TW3 (2026-12-20)".
+- ROADMAP D53, D54, D57, D61; F121, F131, F132, F136, F263, F265, F310, F316, F318, F328.
+- `src/render/rig3d.ts`, `src/render/rigworld.ts`, `src/rules/framing.ts`, `src/rules/picture.ts`,
+  `src/render/three/worldmat.ts`, `src/sim/aim.ts` (the lens-pass skip).
+- Memory of the camera review: build the smallest playable comparison first, one variable at a time; feel numbers are
+  diagnostics, not gates.
+
+## Open questions
+
+- **Decide now:** none open. The owner answered the batch of 2026-12-20 (D61).
+- **Can wait:**
+  - The promoted default distance. A new default moves the replays' scripted aim (`aimbot.ts` reads
+    `followDistance`). The flag keeps today's distance when off, so no hash moves now. A promotion re-records once,
+    with the reason in the commit.
+  - Whether the 2026-11-28 "no follow-through" and the 2026-11-18 "props never stop the lens" are superseded. The
+    verdict decides it.
+- **Needs play** (what to look for):
+  1. Drops, walls, the tunnel: does the camera move smoothly, with no jerk and no bounce back and forth?
+  2. Aiming: does the view turn and the crosshair land at once and exactly where you point?
+  3. Your Pokémon: is it always in view without the camera fighting you, and does the outline show only when nothing
+     else can help?
+
+## Hypothesis, variants, flag
+
+- **Hypothesis** (the owner's words, D53 item 4): "smooth, natural, and expressive camera movement without excessive
+  trailing, swinging, or input delay"; a camera "slightly farther away than our current camera" and low; the camera
+  "keeps it in view".
+- **Variants:** the flag off (today's camera) against the flag on, and each dial on or off against the rest, live on
+  the panel. Near a wall on the right: "move in smoothly" against "swap to the left shoulder".
+- **Flag:** `?camx=1` and the panel's switch; off by default.
+- **What is faked:** the first values (starting values from what is known of the references, not from the videos).
+
+## Gate profile
+
+`npx tsx scripts/gates.ts --profile render`. Also run, as gates:
+- `npx tsx scripts/rigstats.ts --gate` (0 lenses within the clearance on every replay track), with the flag on and off;
+- `npx tsx scripts/checksum.ts all`: every scenario "as recorded" (the flag is off in every scenario);
+- a test that proves the flagged path ran (the experiment's rig moves the lens differently from today's on a scripted
+  jolt);
+- a concealment test: with the flag on, an enemy hidden by concealment geometry with the flag off shows 0 pixels;
+- the GPU release gate (`gpu-release`, part of the profile) with the flag on: WebGL 2 p95 ≤ 4.0 ms at 1080p with
+  50 Pokémon on the range.
+
+`camtight` and `camlab` are diagnostics here. No gate may be skipped.
+
+## Stop conditions
+
+Stop and report when:
+- a flag-off replay hash moves, or the flag-off picture differs from `main`;
+- concealment cannot stay effective while foliage fades and no silhouette-only fallback works;
+- the GPU release gate fails with the flag on;
+- the keep-in-view rule oscillates (the lens goes back and forth) in a measured case that no hysteresis row fixes;
+- keeping the aim truthful needs a sim change beyond following the camera's lens rule (TW4's);
+- a dial needs a distance past the far bound, or any map change.
+
+## F-number note
+
+The next free numbers at writing, across `main` and the branches in flight: F329 and D62 (F328 and D61 are taken by
+this brief's records; D60 is the status proposal on its own branch).
+
+Set the row to its end state on the branch.

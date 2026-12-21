@@ -535,3 +535,68 @@ Asked next in game terms, the recommended option first; each answer the recommen
 4. How to start: "Measure first, then fix (Recommended)": stop after the cheap part if walls cut under 5 in 100
    picture dots at fighting range; pass marks of at most 2 in 100 dots wrongly cut and nothing through cover 15 cm or
    thicker.
+
+## The owner's answers for TW3 (2026-12-20)
+
+`/design TW3` reported what the camera does today and offered three ways to package the work. Asked in game terms, the
+recommended option first. The answers as given (ROADMAP D61; brief docs/tasks/TW3.md).
+
+1. How to split the camera work (offered: one task with one switch, recommended; two tasks, the follow and smoothing
+   first and the walls second; leave it as is): "One task (Recommended)".
+2. A tree, bush or cover rock between the camera and the own Pokémon (offered: fade them with a live switch so big
+   solid props move the camera like walls, recommended; big ones move the camera and grass and leaves fade; always fade,
+   as today). No option picked; the answer:
+   > Retain the hybrid approach, but determine camera behaviour from the gameplay properties of the obstructing
+   > geometry rather than its object category.
+   >
+   > Use smooth, localized fading for non-tactical geometry that obstructs the camera. Preserve the normal camera
+   > position whenever possible.
+   >
+   > Retract the camera when solid cover, walls, terrain or other gameplay-relevant geometry obstructs its position or
+   > view of the controlled Pokémon.
+   >
+   > For geometry that provides tactical concealment, allow fading only if the concealment remains effective. Use a
+   > silhouette of the controlled Pokémon when necessary to maintain character visibility without exposing hidden
+   > entities.
+   >
+   > Keep camera occlusion, gameplay visibility, physical collision and attack line of sight independent. Camera
+   > adjustments must not invalidate cover or concealment mechanics.
+   >
+   > Preserve player-controlled camera orientation and minimize disruption to aiming. Prevent clipping, abrupt camera
+   > movement, flickering and repeated camera oscillation.
+   >
+   > Apply the same rules to static, dynamic, destructible and Pokémon-created geometry with equivalent gameplay
+   > properties.
+   >
+   > Prioritize competitive fairness, camera stability, character visibility and environmental readability. Determine
+   > fade amounts, transition speeds and obstruction thresholds through gameplay testing rather than arbitrary fixed
+   > values.
+
+   Differences from the options offered: the rule reads what the geometry does in play (stops shots, stops sight,
+   neither), not what it is; solid cover now moves the camera (today it fades: the 2026-11-18 rule "props never stop the
+   lens"); concealment may fade only while it still hides enemies.
+3. When the own silhouette shows once the camera keeps the Pokémon in view (offered: only when the camera cannot,
+   recommended; whenever any part is hidden, as today; remove it for the test). No option picked; the answer:
+   > Use the coloured silhouette as a fallback for residual character occlusion after camera collision and geometry
+   > fading have been applied.
+   >
+   > Render the silhouette only over the portions of the controlled Pokémon that remain visually obscured. Render the
+   > full silhouette when the Pokémon is completely obscured.
+   >
+   > Remove the silhouette when normal visibility returns. Use smooth transitions and hysteresis to prevent flickering
+   > during movement.
+   >
+   > Preserve the visibility of obstructing geometry. The silhouette must not alter physical collision, attack line of
+   > sight, cover or concealment.
+   >
+   > Apply these rules consistently to all geometry with equivalent properties. Do not reveal other Pokémon through
+   > geometry unless an explicit gameplay mechanic permits it.
+   >
+   > Determine silhouette opacity, transition speeds and activation thresholds through gameplay testing.
+
+   Close to the recommended option, with the transitions, the hysteresis and the fairness rule added.
+4. Whether to write the brief: "Write it (Recommended)".
+
+Found while writing the brief: a fading prop shows what stands behind it (docs/RENDER3D.md, TW2), and natural hiding
+hides an enemy only by depth, so an enemy behind the faded part of a bush may show (ROADMAP F328; read from the
+records, not measured). The owner's answer 2 makes this a rule TW3 must keep.
