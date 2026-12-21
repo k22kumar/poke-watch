@@ -2,6 +2,9 @@
 
 This document defines how the codebase models status effects. Terms follow [CONTEXT.md](CONTEXT.md). Read that file first.
 
+This file is general: it applies to any game. Poke Watch's own rules on it (its axes, groups, room, validation rules and
+protected selectors) are in [poke-watch.md](poke-watch.md).
+
 ## 0. Evidence status
 
 - The eleven dimensions, the boundary rules, the operators and the resolution order are a design synthesis. They are not an industry standard.
@@ -31,8 +34,30 @@ Atom         = { dimension, selector, operator, magnitude, mechanism, ...propert
 
 - Write a selector as a path: `Dimension.Domain[.Subdomain...].Property`.
 - A selector path is a prefix tree. A shorter path is a broader selector. `Capability.Action` includes `Capability.Action.Move.Status`.
-- Register each selector once, with its value type, its valid operators and its stacking policy.
+- Register each selector once, with its value type, its valid operators, its stacking policy and whether it can be
+  blocked (`blockable`, default `true`; Section 2.1).
 - Give each property exactly one owning dimension. Do not register the same property in two dimensions.
+
+### 2.1 Load-time validation
+
+The loader checks every status-effect definition before the game starts. On a failure it refuses the data and names
+the status effect, the atom and the rule that failed.
+
+Built-in rules:
+
+- Each atom's dimension, selector and operator are registered, and the operator is valid for the selector (Section 5).
+- **Unblockable selectors.** A selector registered with `blockable: false` must stay available. Refuse:
+  - a Block on the selector or on any broader selector;
+  - an Allow-only on any broader selector whose list does not include the selector.
+- Each `duration.unit` is a registered unit (Section 7.4).
+- Each exclusivity group is consistent (Section 7.5): every class cap is at most the group size, and every ranked class
+  is listed in the rank.
+
+Game rules:
+
+- A game registers its own validation rules as predicates over status-effect definitions. Example: which status effects
+  may have an `indefinite` duration.
+- Record each game rule in the game's own rules file, not in this file.
 
 ## 3. The eleven dimensions
 
@@ -169,11 +194,11 @@ Default: `application`.
 
 ```yaml
 lifecycle:
-  duration: { unit: turns, value: 5 }      # turns | actionOpportunities | events | charges | indefinite
+  duration: { unit: turns, value: 5 }      # turns | actionOpportunities | events | charges | seconds | meter | indefinite (7.4)
   refresh: ignore                          # ignore | reset | extend | replace
   stackingKey: default                     # default = (dimension, selector, operator, source?)
   stackingPolicy: strongest                # see 7.1
-  exclusivityGroup: { id: major-status, size: 1, onConflict: reject }   # reject | replace
+  exclusivityGroup: { id: major-status, size: 1, onConflict: reject }   # reject | replace | evict (7.5)
   removal: [ switchOut ]                   # switchOut | damageTaken | sourceLeaves | event:<name>
   removalTier: basic
   polarity: harmful                        # base polarity; resolved relationally (7.2)
@@ -207,6 +232,57 @@ Resolve polarity from the source's side, the host's side and the base polarity. 
 ### 7.3 Threshold rules
 
 A threshold rule reads an accumulated value (a Quantity counter) and applies a status effect at a limit. Keep the counter, the threshold and the applied status effect as three separate parts. Example: Yawn is a delayed atom that applies Sleep at the end of the next turn unless the host switches out or is immune.
+
+### 7.4 Duration units
+
+| Unit | The status effect ends when |
+|---|---|
+| `turns`, `actionOpportunities`, `events`, `charges` | The count reaches its value. |
+| `seconds` | The given time has passed on the game clock. Use it in real-time games with a fixed tick. |
+| `meter` | An accumulated value drains to 0. Fields: `value` (the start value) and `drainRate` (units per second, or per turn). |
+| `indefinite` | Only a removal ends it. |
+
+- A threshold rule (Section 7.3) and a `meter` duration can share one counter: the counter fills to the threshold, the
+  status effect applies, then the same counter drains as its duration.
+- A game can restrict which status effects may be `indefinite`. Write the restriction as a game validation rule
+  (Section 2.1).
+
+### 7.5 Eviction policies
+
+`onConflict` says what happens when a full exclusivity group receives a new status effect:
+
+- `reject`: the new status effect does not attach.
+- `replace`: the new status effect replaces the carried one.
+- `evict`: an eviction policy picks the member that leaves. If the policy picks no member, the new status effect does
+  not attach.
+
+```yaml
+exclusivityGroup:
+  id: example
+  size: 3
+  onConflict: evict
+  countsPending: false        # true: threshold counters that have not reached their limit are members too
+  rank: [a, b, c]             # optional: member classes, highest first
+  classCaps: { a: 2 }         # optional: at most this many members of a class
+  eviction:                   # evict only: try each step in order; the first step with a candidate decides
+    - candidates: { state: pending, rank: sameOrLower }
+      order: [lowestRank, leastRecentGain]
+    - candidates: { state: active, class: c }
+      when: { incomingClass: [a, b] }
+      order: [oldestActive]
+```
+
+- **Members.** With `countsPending: true`, a member is pending (its threshold counter is filling) or active (its status
+  effect is applied). A pending member takes its place with its first gain.
+- **Candidates.** A step filters members by `state` (`pending`, `active`), by `class`, and by rank compared with the
+  incoming status effect (`lower`, `sameOrLower`). `when` limits a step to some incoming classes.
+- **Order keys.** `lowestRank`; `leastRecentGain` (the pending member whose counter gained least recently);
+  `oldestActive` (the active member that applied first); `oldest` (the member that joined first).
+- **Class caps.** When a class is at its cap, a new member of that class runs the eviction steps on members of its own
+  class only, even when the group has a free place.
+- **Evicted members.** An evicted pending member loses its counter. An evicted active member is removed.
+- Make every order key end in a total order. Break ties by timestamp, so that simultaneous applications give a
+  deterministic result (Section 13, test 11).
 
 ## 8. Resolution order
 
@@ -301,6 +377,20 @@ These cannot be derived. Store them as authored lifecycle or atom fields:
 - pierce classes;
 - authored immunity tag sets.
 
+### 11.1 Game-registered queries
+
+The queries above are general defaults. A game registers its own derived queries for its rules, UI, AI and metrics.
+
+- Compute every query from the resolved state (Section 8.2) of all active atoms on the host, never from one status
+  effect. Atoms from several status effects can satisfy a query together.
+- A query can name a **selector set**: a named list of selectors, possibly from several dimensions. Example: an agency
+  axis that groups the locomotion selectors.
+- `blocked(host, set)` is true when the resolved state blocks every selector in the set.
+- A query can filter atoms by resolved polarity, like `HardCC_hostile`.
+- `HardCC_state` assumes that every action start can be blocked. In a game with an unblockable selector (Section 2.1),
+  it is never true. Such a game defines hard control with selector sets.
+- Register each query once, with its name and its definition. Record a game's queries in the game's own rules file.
+
 ## 12. Pokémon mapping
 
 ### 12.1 Structural mapping
@@ -389,6 +479,12 @@ Write automated tests that prove:
 11. Simultaneous applications give a deterministic result.
 12. Trigger chains terminate.
 13. Generation parameter sets change values only, not atom structure.
+14. A `meter` duration ends when its value drains to 0. A `seconds` duration ends at its time.
+15. An `evict` group removes the member its policy names, and refuses the new status effect when no step has a
+    candidate.
+16. A class at its cap evicts only within its own class.
+17. The loader refuses each definition that a validation rule fails, including a Block or Allow-only on a broader
+    selector that covers an unblockable selector.
 
 ## 14. Open questions
 

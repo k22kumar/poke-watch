@@ -9,7 +9,8 @@ proposal for documentation and move on to the mockups."
 **Before `/design` records D60:**
 1. The complete taxonomy is at [docs/status-effects/taxonomy.md](../status-effects/taxonomy.md) (the owner's text,
    added 2026-12-20). Its Pokémon mapping (§12) is reference, not this game's design.
-2. The check of this file against the taxonomy is section 14. Settle its findings V1 to V7.
+2. The check of this file against the taxonomy is section 14. Its findings V1 to V8 are settled (rounds 9 and 11). This
+   game's rules on the taxonomy are in [docs/status-effects/poke-watch.md](../status-effects/poke-watch.md).
 3. Record the result through `/design`: D60 in `docs/STATUS.md`, `docs/ROADMAP.md` (the decision and row ST), the D59
    note at M8 in `docs/ELEMENTS.md` and the "Status conditions" row in `docs/DESIGN.md`. Record Rest (section 7) as its
    own numbered decision in ADR form, and reference it from `docs/STATUS.md`.
@@ -33,10 +34,12 @@ to it as follows; `/design` uses the CONTEXT words when it records D60:
 | part | atom |
 | paused part (R16) | shadowed atom, held by a shadow gate |
 | dropped part (R8) | an atom a reject gate drops at application |
-| room, place | exclusivity group, with an eviction order (section 14, V7) |
-| rank | not in CONTEXT.md: the order Major > Damage > Minor inside the room (R20) |
-| meter, build-up | the accumulated value of a threshold rule |
-| Major, Minor, Damage | not in CONTEXT.md; its "Major status" is the mainline games' group of size 1 (section 14, V8) |
+| room, place | exclusivity group with an eviction policy (taxonomy §7.5; poke-watch.md section 5) |
+| push out | evict |
+| building, running | pending member, active member (taxonomy §7.5) |
+| rank | this game's term: the order Major > Damage > Minor (poke-watch.md section 4) |
+| meter, build-up | the accumulated value of a threshold rule; as a duration, `unit: meter` (taxonomy §7.4) |
+| Major, Minor, Damage | this game's groups (poke-watch.md section 4). CONTEXT.md's "Major status" is a mainline-game term (round 11, V8) |
 
 
 | Term | Meaning |
@@ -462,11 +465,10 @@ Freeze (the Ice design) and Paralysis (the Electric design) come with their type
 
 ## 13. Open questions
 
-- The taxonomy's sections 5 to 11: check this proposal against them (see the top of this file).
 - Rest: the input, resources other than health, the minimum duration and the base healing rate.
 - Whether forced Sleep restores resources other than health (the growth design; R30).
-- The changes to the taxonomy file that V2, V6 and V7 need (section 14).
-- The name of the Major group against CONTEXT.md's "Major status" (section 14, V8).
+- Q34: a Control takeover (an atom that hands the host's choices to another agent) would also stop the player choosing
+  Rest. No status in the starter set has one (poke-watch.md section 7).
 - The dream view: the technique, the pulse, the radius and the sensory model (R37). The research lists 20 open
   questions ([dream-view.md](dream-view.md) §7). The sleeper's sensing model would be the game's first sensing model
   (F192), and bots read it too: it is a contract other systems read, so it goes through `/grilling` before it is built.
@@ -507,8 +509,8 @@ round 9.
 ### 14.2 Findings
 
 Settled in round 9: V1 (A: Rest's own selector, section 7), V3 (R46), V4 (R47), V5 (R48). `CONTEXT.md` now exists
-([docs/status-effects/CONTEXT.md](../status-effects/CONTEXT.md)), and the taxonomy links to it. Still open: V2, V6, V7
-and V8.
+([docs/status-effects/CONTEXT.md](../status-effects/CONTEXT.md)), and the taxonomy links to it. Settled in round 11
+(2026-12-21): V2, V6 and V7 (modified A) and V8 (A). Section 14.3 says where each rule went.
 
 **V1. Rest and "Block wins over Grant" (§8.2).** Rest passes every Capability block. The taxonomy allows three ways to
 write this:
@@ -547,7 +549,8 @@ a building status of the same or lower rank, the lowest rank first, then the lea
 new Major or Damage status, the oldest running Minor (R23); then refusal (R24); with at most 2 Majors (R25). The per-axis competition is not an exclusivity group. It is a dependency check
 on the derived "taken" state (§8.2).
 
-V2, V6 and V7 change the owner's taxonomy file (§7, §11) and need the owner's approval for that file.
+V2, V6 and V7 change the owner's taxonomy file (§7, §11) and need the owner's approval for that file. The owner approved
+them in round 11.
 
 **V8. "Major" in two meanings.** CONTEXT.md defines "Major status" as the mainline games' major-status exclusivity
 group (size 1, it persists through switching). D60's Major is a group by kind of atom (R5) with 2 places (R19). The
@@ -557,10 +560,28 @@ same word means two things.
 `Capability.Action.Locomotion` (Movement), `Capability.Action.Move` and `Capability.Action.Attack` (Action) and
 `Information.In.Sight` (Sight). The dream shop is a Grant on `Capability.Action.DreamShop` that Sleep and Rest both
 carry, so no rule branches on a status's name (§1). The taxonomy's required tests (§13) become part of row ST's gates.
+poke-watch.md sections 2 and 7 now hold these.
+
+### 14.3 Round 11: where each rule went
+
+The owner's split (round 11, modified A): the taxonomy stays general, and this game's rules go in
+[docs/status-effects/poke-watch.md](../status-effects/poke-watch.md).
+
+| Finding | General, in taxonomy.md | This game, in poke-watch.md |
+|---|---|---|
+| V2, hard control | §11.1: game-registered derived queries, selector sets, `blocked(host, set)`; `HardCC_state` is never true with an unblockable selector | Sections 2, 3: the three axes; HardCC is Movement and Action both taken; ActionDenial is Action taken with Movement free |
+| V6, durations | §7.4: the `seconds` and `meter` units; a game may restrict `indefinite` | Section 6: only a status with no blocking atom may be indefinite, except a self-applied one its host ends at will (Rest's dream phase) |
+| V7, the room | §7.5: `onConflict: evict`, pending and active members, ordered eviction steps, class caps | Sections 4, 5: the rank Major > Damage > Minor; the room of 3 places (R19 to R25) as an `evict` group |
+| V1, Rest (round 9) | §2.1: load-time validation; `blockable: false`; the check covers broader selectors | Section 7: `Capability.Action.Rest` is unblockable |
+| V8, "Major" | CONTEXT.md marks "Major status" and "Volatile status" as mainline-game terms | Section 4: Major, Damage and Minor keep their names, with this game's definitions |
+
+The owner on the indefinite limit: "The restriction on indefinite blocking statuses belongs in the Poke Watch rules.
+Your general taxonomy already models mainline Pokémon's persistent Paralysis, which contains a probabilistic Block
+atom."
 
 ## Decision record (the grilling session, 2026-12-20)
 
-Ten rounds. Each row gives the question, the recommendation offered, the owner's answer in short, and the rule it
+Eleven rounds. Each row gives the question, the recommendation offered, the owner's answer in short, and the rule it
 became. Appendix A has the answers verbatim.
 
 | Round | Question | Offered | Answer | Rule |
@@ -612,6 +633,9 @@ became. Appendix A has the answers verbatim.
 | 10 | The second picks: L2, T2, 3 places by rank, a row | Replace 2 + 2 | Replace 2 + 2 | R19 to R25, section 4.1 |
 | 10 | Which building status goes first | Lowest rank first | Lowest rank first | R21 |
 | 10 | T2 against R44 | none | T2 | R44a |
+| 11 | V2, V6, V7: changes to the taxonomy file | A: general parts in the taxonomy, this game's parts in a new file | Modified A: the limit on indefinite statuses goes in this game's file | Section 14.3; poke-watch.md |
+| 11 | V8: "Major" in two meanings | A: keep Major, Damage, Minor; mark the mainline terms | A | Section 14.3; poke-watch.md section 4 |
+| 11 | The game file and the room | none | Capture the room of 6d14d18: 3 shared places, 2 Majors at most, Major > Damage > Minor | poke-watch.md section 5 |
 
 ## Appendix A. The owner's answers, verbatim
 
@@ -1023,6 +1047,36 @@ switch" (the first playtest build). The second picks box:
 > - Notes:
 
 The answers chosen: "Replace 2 + 2 (Rec.)", "Lowest rank first (Rec.)", "T2".
+
+### Round 11 (2026-12-21)
+
+The owner's message, pasted whole:
+
+> I recommend modified A for V2/V6/V7, and A for Q33.
+> V2, V6, V7 — Taxonomy architecture
+> Keep the taxonomy general-purpose and put Poke Watch's specific rules in poke-watch.md.
+>
+> However, I would make one adjustment to Option A.
+> General taxonomy	Poke Watch-specific rules
+> Seconds and meter-based durations	Restrictions on indefinite statuses
+> Configurable eviction policies	Major > Damage > Minor priority
+> Derived-query framework	Movement, Action and Sight axes
+> Validation mechanisms	Rest's protected action selector
+> The restriction on indefinite blocking statuses belongs in the Poke Watch rules. Your general taxonomy already models
+> mainline Pokémon's persistent Paralysis, which contains a probabilistic Block atom.
+>
+> This preserves the taxonomy's applicability across different games.
+> Q33 — Status terminology
+> Choose A. Keep Major, Minor and Damage.
+>
+> These terms are familiar, concise and already established throughout your design discussions. Document their Poke
+> Watch-specific definitions separately.
+> Important update
+> I checked the repository. Main has since advanced to 6d14d18, which replaces the four-slot arrangement with:
+> - Three shared status slots.
+> - Maximum two Major statuses.
+> - Priority order of Major > Damage > Minor.
+> The new game-specific specification should capture these latest decisions.
 
 ## Appendix B. The taxonomy, sections 1 to 4, as pasted
 

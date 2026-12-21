@@ -34,6 +34,10 @@ _Avoid_: dimension, category
 The exact property that an atom changes, written as a path inside a dimension (for example `Capability.Action.Move.Status`).
 _Avoid_: property, key, target
 
+**Selector set**:
+A named list of selectors, possibly from several dimensions, that a derived query reads as one unit (taxonomy §11.1). Example: an agency axis.
+_Avoid_: selector group, category
+
 **Operator**:
 The kind of change that an atom makes (for example Block, Scale, Set, Defer).
 _Avoid_: modifier type, op
@@ -142,12 +146,30 @@ _Avoid_: dispel level, cleanse type
 A set of status effects of which a host can carry at most a fixed number at one time.
 _Avoid_: status slot
 
+**Eviction policy**:
+The ordered steps that pick which member leaves a full exclusivity group when a new status effect arrives (taxonomy §7.5).
+_Avoid_: replacement policy
+
+**Pending member**:
+A threshold counter that holds a place in an exclusivity group before it reaches its limit. An **active member** is an applied status effect.
+_Avoid_: queued status
+
+**Unblockable selector**:
+A selector registered with `blockable: false`. No Block, and no Allow-only that leaves it out, may cover it (taxonomy §2.1).
+_Avoid_: immune action
+
+**Validation rule**:
+A check that the loader runs on every status-effect definition before the game starts (taxonomy §2.1).
+_Avoid_: lint, sanity check
+
 **Major status**:
 A status effect in the major-status exclusivity group (size 1). It persists through switching.
+Mainline-game term (taxonomy §12, reference only). Poke Watch's Major group is a different concept: see [poke-watch.md](poke-watch.md).
 _Avoid_: non-volatile status, primary status
 
 **Volatile status**:
 A status effect that is removed when its host switches out.
+Mainline-game term (taxonomy §12, reference only).
 _Avoid_: secondary status, temporary status
 
 **Threshold rule**:
