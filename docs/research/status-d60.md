@@ -334,6 +334,17 @@ Major places. Reason: protection can continue after a Major place is empty.
 **R44. Names.** Statuses need readable text labels as well as icons (owner, 2026-12-20). The round badges stay. Which
 naming option is used is picked on the mockups.
 
+**R44a. The picks (owner, 2026-12-21).** From the layouts page: "Layout: L2 Over your Pokémon (adaptive)", "Names: T3
+Tags + name on arrival". L1 stays a switch in the first playtest build (R45).
+
+**R44b. The 3-place trial (owner, 2026-12-21; open).** The owner asked to see a room of 3 places with no dedicated
+places, ordered by rank: "can we try seeing how if 3 actually should be the max where there is no dedicated slots its
+just the hierarcy. not sure if should be triangle layout or linear 3 need mock to judge?" The owner's answers the same
+day: when the room is full, a new status pushes out the least recently fed building status of the same or lower rank
+(Major > Damage > Minor); if there is none, a new Major or Damage status pushes out the oldest running Minor; a running
+Major or Damage status is never pushed out; Majors hold 2 places at most. The layouts page shows it beside R19 to R24, as
+a row and as a triangle. It would replace R19 to R25 and R41's "both Major places". Not decided.
+
 **R45. Mockups first.** Update `docs/tasks/status-display/layouts.html` to the D60 rules before any layout is chosen.
 Build the owner's two preferred layouts as switches in the first playtest build. Judge them on real game states,
 especially overlapping locks, protected axes and paused parts. The moments:

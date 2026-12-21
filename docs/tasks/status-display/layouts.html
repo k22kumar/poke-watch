@@ -54,6 +54,23 @@
   stays, the badges are round and labelled, empty places show subtly, and label text is at least 18 px at 1080p. The
   earlier switches for the console health (H) and the empty sockets (S) are gone. L3 (under the gauge) and L4 (ground
   ring) are dropped. They are in the previous version of this page (commit a0de5e7).</p>
+  <p><strong>The owner's picks, 2026-12-21:</strong> "Layout: L2 Over your Pokémon (adaptive)", "Names: T3 Tags + name on
+  arrival". L1 stays a switch in the first playtest build (R45). This page now opens on those picks.</p>
+  <p><strong>The 3-place trial.</strong> The owner, 2026-12-21: "can we try seeing how if 3 actually should be the max where
+  there is no dedicated slots its just the hierarcy. not sure if should be triangle layout or linear 3 need mock to
+  judge?" The <b>Room</b> switch compares it with D60's 2 Major + 2 shared places; the <b>Shape</b> switch shows the 3
+  places as a row or a triangle. The trial's rules, from the owner's answers of 2026-12-21:</p>
+  <ul>
+    <li>One room of 3 places, ranked Major &gt; Damage &gt; Minor. Majors hold 2 places at most.</li>
+    <li>When the room is full, a new status pushes out the least recently fed building status of the same or lower rank.
+    If there is none, a new Major or Damage status pushes out the oldest running Minor. A running Major or Damage status
+    is never pushed out. A new Major with 2 Majors in the room can push out only a building Major.</li>
+    <li>Assumed by this page, not yet confirmed: among the building statuses a new status may push out, the lowest rank
+    goes first, then the least recently fed.</li>
+    <li>The places are sorted by rank: left to right in the row; the highest rank at the top of the triangle.</li>
+    <li>The filled arrow marks the status that a new status of its own rank pushes out. The hollow arrow marks a status
+    that only a higher rank can push out (in the 2+2 room: only Damage).</li>
+  </ul>
   <p><strong>The plate (R39):</strong> one health bar with one row of round badges. From left to right: the shield indicators,
   if any; the 2 Major places; a divider; the 2 shared places for Minor and Damage statuses. The same plate is used for you
   and for every other Pokémon. The crosshair gauge shows your 2 Major places and your shields (R41, R42).</p>
@@ -70,6 +87,7 @@
   <h2>What to judge</h2>
   <table>
     <tr><th>Check</th><th>Where</th></tr>
+    <tr><td>3 places by rank against 2 + 2; a row against a triangle</td><td>Moments 2 to 5 and 13 in both rooms and both shapes, in L2 and L1.</td></tr>
     <tr><td>Your health and your status read as one thing, and fast</td><td>Step through every moment in both layouts. Then turn on <b>Corner of the eye</b>: what still reads is what you see while aiming.</td></tr>
     <tr><td>You can tell what goes next in each room</td><td>Moments 2 to 5: the filled amber arrow (next out) and the hollow arrow (open only to Damage).</td></tr>
     <tr><td>Overlapping locks read correctly: which axes each lock holds</td><td>Moments 6, 7 and 14: the chip on a lock that holds only some of its axes.</td></tr>
@@ -137,25 +155,41 @@ const M = [
  { t:'Building, next out', steps:[{
    self:{hp:.86, maj:[E('stun',{n:2,next:1}),E('root',{n:3})], sh:[E('slow',{n:1,next:1}),E('confusion',{n:2})]},
    tgt:{hp:.7, maj:[E('sleep',{n:2}),null], sh:[E('burn',{n:3,mine:1}),null]},
+   r3:{ self:{list:[E('stun',{n:2,fed:3}),E('root',{n:3,fed:1}),E('slow',{n:1,fed:2})]},
+     say:'<b>Building, room full.</b> Three statuses fill the 3 places, sorted by rank. Majors hold 2 places at most, so a new Major pushes out a building Major: the Stun, the least recently fed. Any other new status pushes out the lowest-ranked building status: the Slow. Both carry the next-out mark. The Confusion of the 2+2 version has no place here. The gauge shows the Majors in the room.' },
    say:'<b>Building in both rooms.</b> Both rooms are full, so each shows its <b>next out</b>: the least recently fed building status (R21, R22). In the Major room the Stun was fed 3 s ago and the Root 1 s ago, so a new Major would push out the Stun. In the shared room the Slow goes first. Both Major places show at the crosshair (R41); Minor and Damage statuses never do. The target shows a teammate\'s Sleep and your Burn (the small bar under a badge marks your own).' }]},
  { t:'Major room full', steps:[{
    self:{hp:.7, maj:[E('stun',{n:4,next:1}),E('root',{n:2})], sh:[E('slow',{run:.6}),null]},
    tgt:{hp:.6, maj:[E('stun',{n:4,mine:1}),null]},
+   r3:{ self:{list:[E('stun',{n:4,fed:3}),E('root',{n:2,fed:1}),E('slow',{run:.6,fed:2})]},
+     say:'<b>The room is full.</b> The Stun is one stack from triggering (amber). Two Majors are in the room, so a new Major can push out only a building Major: the Stun, the least recently fed. A new Burn or Poison finds no building status of its rank or lower, so it pushes out the running Slow (hollow mark). A new Minor is refused.' },
    say:'<b>The Major room is full.</b> The Stun is one stack from triggering (amber) and it is the least recently fed, so it carries the next-out mark. Any new Major status that hits you now pushes the Stun out (R21).' },{
    self:{hp:.66, maj:[E('blind',{n:1,fresh:1,out:E('stun',{n:4})}),E('root',{n:2,next:1})], sh:[E('slow',{run:.55}),null]},
    tgt:{hp:.6, maj:[E('stun',{n:4,mine:1}),null]},
+   r3:{ self:{list:[E('blind',{n:1,fresh:1,fed:0,out:E('stun',{n:4})}),E('root',{n:2,fed:1}),E('slow',{run:.55,fed:2})]},
+     say:'<b>A Blind stack arrives.</b> It pushes out the Stun and its build-up. The Root is now the least recently fed Major, so it is next out for a new Major. The Slow still carries the hollow mark.' },
    say:'<b>A Blind stack arrives.</b> The Stun leaves its place and loses its build-up; the Blind takes the place with fresh build-up (R21). The Root is now the least recently fed, so it carries next out. The gauge at the crosshair changes the same way.' }]},
  { t:'Shared room: Damage in, Minor refused', steps:[{
    self:{hp:.8, maj:[null,null], sh:[E('slow',{n:2,next:1}),E('confusion',{run:.7})]},
+   r3:{ self:{list:[E('root',{run:.6,fed:4}),E('slow',{n:2,fed:2}),E('confusion',{run:.7,fed:3})]},
+     say:'<b>The room is full:</b> a running Root, a building Slow and a running Confusion. The Slow is the only building status, so it is next out for any new status.' },
    say:'<b>The shared room</b> holds a building Slow and a running Confusion. A running status keeps its place (R20), so the Slow is next out.' },{
    self:{hp:.77, maj:[null,null], sh:[E('burn',{run:.95,fresh:1,out:E('slow',{n:2})}),E('confusion',{run:.62,dmg:1})]},
+   r3:{ self:{list:[E('root',{run:.55,fed:4}),E('burn',{run:.95,fresh:1,fed:0,out:E('slow',{n:2})}),E('confusion',{run:.62,fed:3})]},
+     say:'<b>Heat overflow applies a Burn.</b> It pushes out the building Slow. Nothing in the room is building now. The Confusion carries the hollow mark: only a new Major or Damage status can push it out. The Root and the Burn are never pushed out.' },
    say:'<b>Heat overflow applies a Burn.</b> Damage outranks Minor: it pushes out the building Slow (R23, step 1). The room now holds a running Minor and a Damage status. The Confusion carries the <b>Damage-only mark</b> (hollow arrow): only a new Damage status can push it out. The Burn carries no mark: nothing pushes out a Damage status.' },{
    self:{hp:.72, maj:[null,null], sh:[E('burn',{run:.8}),E('confusion',{run:.5,dmg:1})], refused:'slow'},
+   r3:{ self:{list:[E('root',{run:.5,fed:4}),E('burn',{run:.8,fed:1}),E('confusion',{run:.5,fed:3})], refused:'slow'},
+     say:'<b>A Slow stack hits.</b> A Minor can push out only a building status of its rank or lower, and there is none, so it is refused. The blocked mark shows beside your plate.' },
    say:'<b>A Slow stack hits.</b> A Minor can push out only a building Minor, and there is none, so the Slow is <b>refused</b> (R24). The blocked mark shows beside your plate; the attacker sees it at the hit (moment 14).' }]},
  { t:'Damage pushes a running Minor', steps:[{
    self:{hp:.75, maj:[null,null], sh:[E('slow',{run:.45,dmg:1}),E('confusion',{run:.8})]},
+   r3:{ self:{list:[E('root',{run:.5,fed:5}),E('slow',{run:.45,fed:4}),E('confusion',{run:.8,fed:2})]},
+     say:'<b>The room holds a running Root and two running Minors.</b> The Slow started running first, so it carries the hollow mark: a new Major or Damage status would push it out. No Minor can enter.' },
    say:'<b>Both shared places hold running Minors.</b> The Slow started running first, so it carries the Damage-only mark before anything happens: a new Damage status would push it out (R23, step 2). No Minor can enter.' },{
    self:{hp:.71, maj:[null,null], sh:[E('poison',{pers:1,fresh:1,out:E('slow',{run:.42})}),E('confusion',{run:.74,dmg:1})]},
+   r3:{ self:{list:[E('root',{run:.45,fed:5}),E('poison',{pers:1,fresh:1,fed:0,out:E('slow',{run:.42})}),E('confusion',{run:.74,fed:2})]},
+     say:'<b>A Poison lands</b> and pushes out the running Slow. The Confusion now carries the hollow mark.' },
    say:'<b>A Poison lands</b> and pushes out the running Slow. The Confusion now carries the Damage-only mark. The Poison\'s double ring means it does not wear off (R26). The playtest counts how often a running Minor is lost this way (section 12).' }]},
  { t:'Rooted, then Sleep', steps:[{
    self:{hp:.8, maj:[E('root',{run:.7}),E('sleep',{n:4,next:1})], sh:[null,null]},
@@ -196,6 +230,8 @@ const M = [
    self:{hp:.7, maj:[E('root',{run:.5}),null], sh:[E('slow',{run:.6}),null]},
    tgt:{hp:.45, maj:[E('stun',{n:3,mine:1}),E('root',{run:.4})], sh:[E('burn',{n:4,mine:1}),null]},
    others:[{hp:.6,run:E('sleep',{run:.5})},{hp:.9}],
+   r3:{ tgt:{list:[E('stun',{n:3,mine:1,fed:2}),E('root',{run:.4}),E('burn',{n:4,mine:1,fed:1})]},
+     say:'<b>A crowd.</b> Full plates for you, your teammates and your focused target, the Snorlax. Its room is full: a new Major would push out its building Stun, and a new Damage status its building Burn (both next out); a new Minor is refused. Every other visible enemy gets a <b>reduced plate</b>: its health, and a badge only for a running Major (R40). The small purple enemy shows its running Sleep; the grey one has a building Stun, which a reduced plate does not show. This moment always uses the wide capture.' },
    say:'<b>A crowd.</b> Full plates for you, your teammates and your focused target, the Snorlax. Every other visible enemy gets a <b>reduced plate</b>: its health, and a badge only for a running Major (R40). The small purple enemy shows its running Sleep. The grey one has a building Stun, which a reduced plate does not show. The distances are data. This moment always uses the wide capture.' }]},
  { t:'Attacker\'s view', steps:[{
    self:{hp:.9},
@@ -210,12 +246,15 @@ const M = [
 const OPT = {
   layout: { label:'Layout: where your plate goes', small:'L2 is the preferred prototype; L1 is the baseline', items:[
     ['L2','L2 Over your Pokémon (adaptive)'],['L1','L1 Console plate']]},
+  room: { label:'Room', small:'The 3-place trial: one room, ranked Major > Damage > Minor', items:[
+    ['R3','3 places by rank (trial)'],['R4','2 Major + 2 shared (D60)']]},
+  shape: { label:'Shape of the 3 places', small:'3-place room only', items:[['row','Row'],['tri','Triangle']]},
   names: { label:'Names', small:'How a status names itself (labels 18 px)', items:[
     ['T1','T1 Short tags'],['T2','T2 Name on arrival'],['T3','T3 Tags + name on arrival'],['T4','T4 Full names']]},
   view: { label:'View', small:'Check tools', multi:true, items:[
     ['gray','Grayscale'],['eye','Corner of the eye'],['one','Real size'],['wide','Wide view'],['top','Top-edge test (L2)'],['still','No pulse']]},
 };
-const pick = { moment:0, step:0, layout:'L2', names:'T3', view:new Set() };
+const pick = { moment:0, step:0, layout:'L2', names:'T3', room:'R3', shape:'row', view:new Set() };
 
 // ---------------------------------------------------------------- drawing helpers
 const el = (t,a,inner='') => `<${t} ${Object.entries(a).map(([k,v])=>`${k}="${v}"`).join(' ')}>${inner}</${t}>`;
@@ -322,12 +361,7 @@ function plateRow(p,x,cy,r,align,side,mode,draw=true){
   for (const it of items){
     const sw = slot(it), cx = x0 + sw/2;
     if (it.div) s += el('line',{x1:cx,y1:cy-r*.95,x2:cx,y2:cy+r*.95,stroke:'rgba(244,246,250,.55)','stroke-width':2});
-    else if (it.rest){
-      const R = p.rest; s += el('circle',{cx,cy,r:r*.8,fill:'rgba(14,18,30,.8)'});
-      s += el('circle',{cx,cy,r,fill:'none',stroke:DIM,'stroke-width':r*.24});
-      s += R.phase==='dream' ? el('circle',{cx,cy,r,fill:'none',stroke:LIGHT,'stroke-width':r*.24,'stroke-dasharray':'4 4'}) : arc(cx,cy,r,R.p,HEAL,r*.24);
-      s += glyph('rest',cx,cy,r*1.02,LIGHT);
-    }
+    else if (it.rest) s += restBadge(p.rest,cx,cy,r);
     else if (it.sh){ s += shieldMark(it.sh[0],it.sh[1],cx,cy,r*.78);
       const fresh = (p.shields||[]).filter(x=>x[2]);
       if (it.sh[2] && it.sh===fresh[0] && (mode==='T2'||mode==='T3')){ const label = fresh.map(x=>AX[x[0]].name).join(', ')+' protected', y = side==='below' ? cy-r-LBL-30 : ly-LBL-30; s += pillAt(cx+(fresh.length-1)*sw/2,y,label,LBL); pillTop = Math.min(pillTop,y); } }
@@ -351,6 +385,97 @@ function plateRow(p,x,cy,r,align,side,mode,draw=true){
   return { s, w, top, bottom };
 }
 
+// ---------------------------------------------------------------- the 3-place trial (the owner, 2026-12-21)
+// One room of 3 places, ranked Major > Damage > Minor; Majors hold 2 places at most. When the room is full, a new
+// status pushes out the least recently fed building status of the same or lower rank (lowest rank first); if there is
+// none, a new Major or Damage pushes out the oldest running Minor. A running Major or Damage is never pushed out.
+// fed = seconds since the status last received a stack (for a running Minor: since it started running).
+const RANK = { major:0, damage:1, minor:2 };
+const rk = e => RANK[C[e.id].grp];
+function victim(live,a){
+  const majors = live.filter(e=>rk(e)===0).length, building = e => e.run==null && !e.pers;
+  const byAge = (x,y) => (y.fed||0)-(x.fed||0);
+  if (a===0 && majors>=2) return live.filter(e=>rk(e)===0 && building(e)).sort(byAge)[0] || null;
+  if (live.length < 3) return null;
+  const c = live.filter(e=>building(e) && rk(e)>=a).sort((x,y)=>rk(y)-rk(x) || byAge(x,y));
+  if (c.length) return c[0];
+  if (a<2) return live.filter(e=>rk(e)===2).sort(byAge)[0] || null;
+  return null;
+}
+function asR3(p,ov){
+  if (!p) return p;
+  const q = Object.assign({}, p, ov||{});
+  const src = q.list || [...(q.maj||[]),...(q.sh||[])].filter(Boolean);
+  const list = src.map(e=>Object.assign({},e,{next:0,dmg:0})).sort((x,y)=>rk(x)-rk(y));
+  const live = list.filter(e=>!e.ghost);
+  for (const a of [0,1,2]){ const v = victim(live,a); if (!v) continue;
+    if (rk(v)===a){ v.next = 1; v.dmg = 0; } else if (!v.next) v.dmg = 1; }
+  q.list = list; delete q.maj; delete q.sh; return q;
+}
+const row = (p,...a) => p.list ? plateRow3(p,...a) : plateRow(p,...a);
+function restBadge(R,cx,cy,r){
+  return el('circle',{cx,cy,r:r*.8,fill:'rgba(14,18,30,.8)'}) + el('circle',{cx,cy,r,fill:'none',stroke:DIM,'stroke-width':r*.24}) +
+    (R.phase==='dream' ? el('circle',{cx,cy,r,fill:'none',stroke:LIGHT,'stroke-width':r*.24,'stroke-dasharray':'4 4'}) : arc(cx,cy,r,R.p,HEAL,r*.24)) +
+    glyph('rest',cx,cy,r*1.02,LIGHT);
+}
+// The 3 places as a row (sorted by rank) or as a triangle (the highest rank at the top).
+function plateRow3(p,x,cy,r,align,side,mode){
+  const tri = pick.shape==='tri', slots = [0,1,2].map(i=>p.list[i]||null);
+  const quiet = mode==='none' || mode==='T2';
+  const labelOf = e => quiet ? '' : mode==='T4' ? nm(e.id) : tg(e.id);
+  const preLab = it => quiet ? '' : it.rest ? (mode==='T4'?'Rest':'RST') : (mode==='T4'?AX[it.sh[0]].name:AX[it.sh[0]].tag);
+  const pre = []; if (p.rest) pre.push({rest:1}); for (const sh of p.shields||[]) pre.push({sh});
+  const preSlot = it => Math.max(2*r+18, nameW(preLab(it),LBL)+10);
+  const preW = pre.reduce((a,it)=>a+preSlot(it),0) + (pre.length ? r*.6 : 0);
+  const APEX = 1.9*r;
+  let roomW, pos;
+  if (!tri){
+    const ws = slots.map(e=>Math.max(2*r+18, e ? nameW(labelOf(e),LBL)+10 : 0));
+    roomW = ws.reduce((a,b)=>a+b,0); let xx = 0;
+    pos = ws.map(sw=>{ const c = xx+sw/2; xx += sw; return {dx:c,dy:0,lab:side}; });
+  } else {
+    const lw = Math.max(0, ...slots.slice(1).map(e=>e?nameW(labelOf(e),LBL):0));
+    const half = r + 12, out = half + r + r*.9 + 10 + lw;
+    roomW = 2*out;
+    pos = [{dx:out,dy:-APEX,lab:'above'},{dx:out-half,dy:0,lab:'left'},{dx:out+half,dy:0,lab:'right'}];
+  }
+  const w = preW + roomW, x0 = align==='center' ? x-w/2 : align==='right' ? x-w : x;
+  const ly = side==='below' ? cy + r + LBL + 6 : cy - r - 9;
+  let s = '', labTop = side==='above' ? ly - LBL : cy - r, pillTop = Infinity;
+  let px = x0;
+  for (const it of pre){ const sw = preSlot(it), cx = px + sw/2;
+    if (it.rest) s += restBadge(p.rest,cx,cy,r);
+    else { s += shieldMark(it.sh[0],it.sh[1],cx,cy,r*.78);
+      const fresh = (p.shields||[]).filter(z=>z[2]);
+      if (it.sh[2] && it.sh===fresh[0] && (mode==='T2'||mode==='T3')){ const y = (tri ? cy - APEX - r - 9 - LBL : side==='below' ? cy-r : ly-LBL) - 30;
+        s += pillAt(cx+(fresh.length-1)*sw/2,y,fresh.map(z=>AX[z[0]].name).join(', ')+' protected',LBL); pillTop = Math.min(pillTop,y); } }
+    const lab = preLab(it); if (lab) s += txt(cx,ly,lab,LBL,LIGHT,mode==='T4'?700:800);
+    px += sw; }
+  const rx0 = x0 + preW;
+  slots.forEach((e,i)=>{ const P_ = pos[i], cx = rx0 + P_.dx, by = cy + P_.dy;
+    if (!e){ s += socket(cx,by,r); return; }
+    if (e.out) s += badge(Object.assign({},e.out,{ghost:1}), cx - r*1.5, by - (tri ? r*1.25 : 0), r*.55, {op:.6});
+    s += badge(e,cx,by,r);
+    const lab = labelOf(e);
+    if (lab && !((e.fresh||e.onset) && mode==='T3')){
+      let lx = cx, lyy, anchor = 'middle';
+      if (P_.lab==='above') lyy = by - r - 9;
+      else if (P_.lab==='below') lyy = by + r + LBL + 6;
+      else if (P_.lab==='left'){ lx = cx - r - ((e.next||e.dmg) ? r*.9 : 0) - 8; lyy = by + LBL*.36; anchor = 'end'; }
+      else { lx = cx + r + 8; lyy = by + LBL*.36; anchor = 'start'; }
+      s += txt(lx,lyy,lab,LBL,e.ghost?DIM:LIGHT,mode==='T4'?700:800,anchor);
+      labTop = Math.min(labTop, lyy - LBL);
+    } });
+  slots.forEach((e,i)=>{ if (!e || !(e.fresh||e.onset) || !(mode==='T2'||mode==='T3')) return;
+    const y = (tri ? cy - APEX - r - 9 - LBL : side==='below' ? cy - r : ly - LBL) - 30;
+    s += pillAt(rx0 + pos[i].dx, y, pillLabel(e), LBL); pillTop = Math.min(pillTop,y); });
+  if (p.refused){
+    if (align==='right') s += blockedMark(p.refused,x-r*1.4,cy-(tri?APEX:0)-r*2.7,r*.85);
+    else s += blockedMark(p.refused,(align==='center'?x+w/2:x+w)+r*1.6,cy,r*.85); }
+  const top = Math.min(cy - (tri?APEX:0) - r*1.3, labTop, pillTop), bottom = side==='below' ? ly + 6 : cy + r + 8;
+  return { s, w, top, bottom };
+}
+
 function hpBar(cx,y,w,h,p,num){
   const f = p.hp;
   let s = el('rect',{x:cx-w/2-2,y:y-2,width:w+4,height:h+4,rx:(h+4)/2,fill:'rgba(10,12,20,.82)'});
@@ -370,10 +495,11 @@ function floats(p,x,y){ if (!p.float) return '';
 function reticle(){ const k = 49.7/60;
   return `<g transform="translate(960 540) scale(${k})"><circle r="15" fill="none" stroke="#10141f" stroke-width="5"/><circle r="15" fill="none" stroke="#fff" stroke-width="2.4"/><circle r="2.6" fill="#fff" stroke="#10141f" stroke-width="1.2"/></g>`; }
 function gauge(st){
-  const p = st.self, maj = (p.maj||[null,null]).map(e=>e&&e.ghost&&e.run===0?null:e), shields = p.shields||[];
+  const p = st.self, shields = p.shields||[];
+  const maj = p.list ? p.list.filter(e=>rk(e)===0 && !(e.ghost&&e.run===0)) : (p.maj||[null,null]).map(e=>e&&e.ghost&&e.run===0?null:e);
   const top = 540 + 1080*.045; let s = '';
   if (!maj.some(Boolean) && !shields.length && !st.word) return '';
-  const cw = 132, gap = 12, x0 = 960 - cw - gap/2;
+  const cw = 132, gap = 12, n = Math.max(1,maj.length), x0 = 960 - (n*cw + (n-1)*gap)/2;
   if (maj.some(Boolean)) maj.forEach((e,i)=>{
     const x = x0 + i*(cw+gap), y = top;
     if (!e){ s += el('rect',{x,y:y-7,width:cw,height:32,rx:8,fill:'none',stroke:'rgba(244,246,250,.35)','stroke-width':1.3,'stroke-dasharray':'4 4'}); return; }
@@ -394,7 +520,7 @@ function gauge(st){
     if (e.paused) s += el('circle',{cx:x+cw-4,cy:y+20,r:9,fill:'rgba(14,18,30,.96)',stroke:LIGHT,'stroke-width':1.2}) + glyph('pause',x+cw-4,y+20,10,LIGHT,2);
     if (e.next) s += `<path d="M${x-12} ${y+2}v14l9 -7Z" fill="${AMBER}" stroke="${INK}" stroke-width="1.2"/>`;
   });
-  const sx = maj.some(Boolean) ? 960 + cw + gap/2 + 26 : 960 - (shields.length-1)*17;
+  const sx = maj.some(Boolean) ? x0 + n*cw + (n-1)*gap + 26 : 960 - (shields.length-1)*17;
   shields.forEach(([a,left],i)=>{ s += shieldMark(a,left,sx+i*34,top+8,13); });
   if (st.word) s += txt(960,top+62,st.word,26,LIGHT,900);
   return s;
@@ -405,22 +531,22 @@ function selfPlate(st,bg,wide){
   const p = st.self, L = pick.layout; let s = '';
   if (L==='L1'){ // the console plate: the badges sit on the console's health block; the Evolve prompt moves left of them
     s += st.dream ? el('rect',{x:1684,y:722,width:210,height:48,fill:'#000'}) : patch(1684,722,208,48,-60,bg); // grass from above the old prompt
-    const R = plateRow(p,1888,724,19,'right','below',pick.names);
+    const R = row(p,1888,724,19,'right','below',pick.names);
     s += R.s + prompt(1888 - R.w - 22 - 196, 708);
     s += hpOverlay(p) + floats(p,1716,790);
   } else { // L2: over your Pokémon's head, adaptive
     let ax = wide ? 545 : 570, ay = wide ? 205 : 398; // the head of your Pokémon in each capture
     const top = pick.view.has('top'); if (top) ay = 40;  // a tall Pokémon: the head at the top edge
     const r = 17, rowDy = -32;
-    const probe = plateRow(p,ax,ay+rowDy,r,'center','above',pick.names,false);
+    const probe = row(p,ax,ay+rowDy,r,'center','above',pick.names);
     let dy = 0; const MIN = 108;  // below the portrait card
     if (probe.top < MIN) dy = MIN - probe.top;
     const halfW = Math.max(probe.w,190)/2 + 10; const cx = Math.min(Math.max(ax,halfW+12),1908-halfW);
     const barY = ay + dy;
     s += hpBar(cx,barY,190,11,p,'');
-    s += plateRow(p,cx,barY+rowDy,r,'center','above',pick.names).s;
+    s += row(p,cx,barY+rowDy,r,'center','above',pick.names).s;
     s += floats(p,cx+105,barY+12);
-    if (dy>0){ const ty = probe.top + dy - 8; s += `<path d="M${cx-10} ${ty}l10 -10l10 10" fill="none" stroke="${LIGHT}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="paint-order:stroke"/>` + txt(cx+18,ty-2,'head above the screen',14,LIGHT,700,'start'); }
+    if (dy>0 && ay < 100){ const ty = probe.top + dy - 8; s += `<path d="M${cx-10} ${ty}l10 -10l10 10" fill="none" stroke="${LIGHT}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="paint-order:stroke"/>` + txt(cx+18,ty-2,'head above the screen',14,LIGHT,700,'start'); }
     s += hpOverlay(p);
   }
   return s;
@@ -448,11 +574,11 @@ const TGT = { duel:[977,392], wide:[1278,248] };   // above the Snorlax's head i
 const OTHERS = [[734,372],[846,356]];               // the small purple and the grey enemy in the wide capture
 function targetPlate(st,wide){
   const T = st.tgt; if (!T) return '';
-  const empty = T.hp>=1 && !(T.maj||[]).some(Boolean) && !(T.sh||[]).some(Boolean);
+  const empty = T.hp>=1 && !(T.maj||[]).some(Boolean) && !(T.sh||[]).some(Boolean) && !(T.list||[]).length;
   if (empty) return '';
   const [cx,barY] = wide ? TGT.wide : TGT.duel; let s = '';
   s += hpBar(cx,barY,130,8,T,'');
-  s += plateRow(T,cx,barY-26,15,'center','above',pick.names).s;
+  s += row(T,cx,barY-26,15,'center','above',pick.names).s;
   if (st.blocked) s += blockedMark(st.blocked,cx+90,barY+62,15);
   return s;
 }
@@ -506,7 +632,8 @@ const HUD_CLIPS = [[8,6,324,92],[1606,14,310,52],[1686,726,206,40],[1444,778,246
 // ---------------------------------------------------------------- the frame
 function draw(){
   clipN = 0;
-  const mo = M[pick.moment], st = mo.steps[pick.step];
+  const mo = M[pick.moment], raw = mo.steps[pick.step], r3 = pick.room==='R3', o3 = raw.r3 || {};
+  const st = r3 ? Object.assign({}, raw, { self:asR3(raw.self,o3.self), tgt:raw.tgt && asR3(raw.tgt,o3.tgt), say:o3.say || raw.say }) : raw;
   const wide = mo.wide || pick.view.has('wide');
   const bg = wide ? 'bg/wide.jpg' : 'bg/duel.jpg';
   let base;
@@ -535,7 +662,7 @@ function draw(){
   const stepTxt = mo.steps.length>1 ? ` Step ${'abc'[pick.step]} of ${mo.steps.length}.` : '';
   document.getElementById('say').innerHTML = `<b>Moment ${pick.moment+1}: ${mo.t}.</b>${stepTxt} ` + st.say;
   const lab = k => OPT[k].items.find(i=>i[0]===pick[k])[1];
-  document.getElementById('picks').value = `Status layout picks (${new Date().toISOString().slice(0,10)}):\n- Layout: ${lab('layout')}\n- Names: ${lab('names')}\n- Notes: `;
+  document.getElementById('picks').value = `Status layout picks (${new Date().toISOString().slice(0,10)}):\n- Layout: ${lab('layout')}\n- Names: ${lab('names')}\n- Room: ${lab('room')}\n- Shape: ${lab('shape')}\n- Notes: `;
   syncButtons();
 }
 
@@ -581,8 +708,8 @@ const LEG = [
   ['Running lock: the ring drains', s=>badge(E('root',{run:.6}),28,30,15)],
   ['Lock holding only some axes (here Action)', s=>badge(E('sleep',{run:.7,holds:['A']}),24,31,14)],
   ['Paused part: dimmed, clock running', s=>badge(E('noatk',{run:.6,paused:1}),26,28,15)],
-  ['Next out in this room', s=>badge(E('slow',{n:1,next:1}),34,28,14)],
-  ['Open only to Damage', s=>badge(E('confusion',{run:.6,dmg:1}),34,26,14)],
+  ['Next out for a new status of its rank', s=>badge(E('slow',{n:1,next:1}),34,28,14)],
+  ['Open only to a higher rank (2+2: only to Damage)', s=>badge(E('confusion',{run:.6,dmg:1}),34,26,14)],
   ['Does not wear off', s=>badge(E('poison',{pers:1}),28,28,14)],
   ['Your kit filled it', s=>badge(E('burn',{n:3,mine:1}),28,25,14)],
   ['Pushed out, leaving', s=>badge(E('slow',{n:2,ghost:1}),32,24,14)],
