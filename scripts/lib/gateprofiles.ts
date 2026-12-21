@@ -152,6 +152,28 @@ export const GATES: Record<string, GateDef> = {
     run: ['node', 'tools/gpugate.mjs', '{build}/index.html'], script: 'tools/gpugate.mjs',
     needs: ['build'], browser: 'node', est: 60, judge: 'okLines', note: ['^reported .*$'],
   },
+  // task TW3 (docs/tasks/TW3.md "Gate profile"): the experiment camera (?camx=1, rules/camx.ts). The flagged three go with
+  // the flag (its promotion or removal brief retires them); `rigstats` stays as the game's camera's own clearance gate
+  rigstats: {
+    id: 'rigstats', what: 'the game\'s camera rides every replay track: the lens never rests within its clearance of a solid (0 frames)',
+    from: 'ROADMAP I2b (F130); docs/tasks/TW3.md', run: [...TSX, 'scripts/rigstats.ts', '--gate'], script: 'scripts/rigstats.ts',
+    est: 30, note: ['^all .*$', '^(PASS|FAILED: .*)$'],
+  },
+  'rigstats-camx': {
+    id: 'rigstats-camx', what: 'the experiment camera (?camx=1) rides every replay track: the lens never rests within its clearance of a solid (0 frames)',
+    from: 'docs/tasks/TW3.md', run: [...TSX, 'scripts/rigstats.ts', '--gate', '--camx'], script: 'scripts/rigstats.ts',
+    est: 40, note: ['^all .*$', '^(PASS|FAILED: .*)$'],
+  },
+  'camx-conceal': {
+    id: 'camx-conceal', what: 'the experiment camera against concealment: no enemy pixel shows with the flag on that the flag-off camera hides, in and behind the tall grass and behind the cover rungs (Chrome\'s new headless mode on the real GPU)',
+    from: 'docs/tasks/TW3.md (D61 item 2; F328)', run: ['node', 'tools/vischeck.mjs', '{build}/index.html', '{run}/camx-conceal', 'conceal'], script: 'tools/vischeck.mjs',
+    needs: ['build'], browser: 'node', est: 120, judge: 'okLines',
+  },
+  'gpu-release-camx': {
+    id: 'gpu-release-camx', what: 'the GPU release gate with the experiment camera on (?camx=1): WebGL 2 GPU p95 <= 4.0 ms at 1920 x 1080 with 50 Pokémon on the 3D range',
+    from: 'docs/tasks/TW3.md; D49, D50', run: ['node', 'tools/gpugate.mjs', '{build}/index.html', '--query', 'camx=1'], script: 'tools/gpugate.mjs',
+    needs: ['build'], browser: 'node', est: 60, judge: 'okLines', note: ['^reported .*$'],
+  },
   holdplay: {
     id: 'holdplay', what: 'the Hold played on the 3D Hold map', from: 'ROADMAP G2b (D13)',
     run: [...TSX, 'scripts/holdplay.ts'], script: 'scripts/holdplay.ts', notBuilt: 'G2b writes it',
@@ -200,7 +222,8 @@ export const PROFILES: Record<ProfileName, string[]> = {
   world: [...BASE, 'worldcheck', 'stuckwatch-shapes', 'stuckwatch-mesh', 'navhash', 'shapechange', 'perf-sim-mesh-50', 'perf-sim-mesh'],
   // I2a's; G1b's 3D range and its lints; X1a's shipped page on the staged site and the GPU release gate
   // (SH4: the change yard drawn again on each change)
-  render: [...BASE, 'three-signal', 'vis-3d', 'range-3d', 'site-3d', 'boot-3d', 'shapes-3d', 'gpu-release'],
+  // (TW3: the camera's clearance on every replay track, and the experiment camera's gates while its flag lives)
+  render: [...BASE, 'three-signal', 'vis-3d', 'range-3d', 'site-3d', 'boot-3d', 'shapes-3d', 'gpu-release', 'rigstats', 'rigstats-camx', 'camx-conceal', 'gpu-release-camx'],
   // G2b's Hold (X1b-1: the tile habitats' habplay-raid and hazplay are named skips for G2b and I4, tests/x1bskips.test.ts)
   hazards: [...BASE, 'holdplay'],
   full: [],

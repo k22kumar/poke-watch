@@ -1,0 +1,216 @@
+// Task TW3: the experiment camera (rules/camx.ts, render/rig3d.ts, render/world3d/tactical.ts; docs/CAMERA.md "The
+// experiment camera (TW3)"). Experiment probes (docs/PROCESS.md "Tests", D22): the flagged path runs, it is deterministic
+// and it is safe (the view stays the player's input, the aim stays truthful, the lens keeps the world's limits, a hidden
+// own Pokémon is brought back into view, concealment never shows more). They pin no feel value: every number they set is
+// set here, and the starting values live in CAMX alone.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import './setup/physics';
+import './setup/nav';
+import { CAMX, CAMX_ROWS, OBSTRUCTION_CODE, obstructionOf, type CamX } from '../src/rules/camx';
+import { TESTING_ROWS } from '../src/rules/picture';
+import { ObstructionIndex } from '../src/render/world3d/tactical';
+import { Rig3D, type Rig3DFrame } from '../src/render/rig3d';
+import { rigWorldFor } from '../src/render/rigworld';
+import { classOutline } from '../src/render/framing';
+import { aimRayOf } from '../src/render/hostframe';
+import { anatomyOf } from '../src/rules/anatomy';
+import { bodyOf, partnerFootprint } from '../src/rules/sizing';
+import { lawFor } from '../src/rules/framing';
+import { SPECIES_BY_ID } from '../src/rules/species';
+import { testMap, type Box } from './fixtures/testmaps';
+import { createRun, disposeRun } from '../src/sim/run';
+import { compileMove } from '../src/sim/moves';
+import { resolveSpatial } from '../src/sim/aim';
+import { NO_INPUT, freshAimState, type SimContext } from '../src/sim/types';
+import type { WorldModel } from '../src/world/model';
+import type { MeshWorld } from '../src/sim/meshworld';
+
+/** a fresh copy of the starting values, the flag on (a test never edits the page's CAMX) */
+const camx = (over: (x: CamX) => void = () => {}): CamX => { const x = structuredClone(CAMX) as CamX; x.on = true; over(x); return x; };
+
+/** a frame for a body of `species` on open ground (no world: the ideal arm) */
+function frameOf(species: string, x: number, y: number, z: number, extra: Partial<Rig3DFrame> = {}): Rig3DFrame {
+  const an = anatomyOf(SPECIES_BY_ID[species], undefined);
+  return { dt: 1 / 60, x, y, z, grounded: true, eye: an.eye.up, height: an.height, outline: classOutline(1), law: lawFor(species), lookYaw: 0, lookPitch: 0, probe: null, ...extra };
+}
+
+test('the obstruction class reads the gameplay properties alone: stops shots → retract, stops sight only → conceal, neither → clear', () => {
+  assert.equal(obstructionOf(true, true), 'retract');
+  assert.equal(obstructionOf(true, false), 'retract');
+  assert.equal(obstructionOf(false, true), 'conceal');
+  assert.equal(obstructionOf(false, false), 'clear');
+  // the same role with other properties gets another class: the rule is the properties', never the role's
+  const box = (role: string, blocksShots: boolean, blocksSight: boolean, x: number) =>
+    ({ shape: 'box', centre: [x, 0.5, 0], half: [0.5, 0.5, 0.5], yaw: 0, material: 'stone', role, blocksShots, blocksSight, foliage: false });
+  const model = {
+    colliders: [box('cover', true, true, 0), box('cover', false, true, 3), box('cover', false, false, 6), box('trunk', true, true, 9),
+      { shape: 'trimesh', closed: false, positions: Float32Array.from([-50, 0, -50, 50, 0, -50, 0, 0, 50]), indices: Uint32Array.from([0, 1, 2]), material: 'grass', role: 'ground', blocksShots: true, blocksSight: true, foliage: false }],
+    volumes: [{ kind: 'concealment', box: { min: [20, 0, -1], max: [22, 1.5, 1] } }],
+  } as unknown as WorldModel;
+  const I = new ObstructionIndex(model);
+  assert.equal(I.at(0, 1, 0, 'cover', false), OBSTRUCTION_CODE.retract, 'solid cover');
+  assert.equal(I.at(3, 1, 0, 'cover', false), OBSTRUCTION_CODE.conceal, 'a foliage-kind piece of the same role');
+  assert.equal(I.at(6, 1, 0, 'cover', false), OBSTRUCTION_CODE.clear, 'a grate-kind piece of the same role');
+  assert.equal(I.at(9, 1, 0, 'endgrain', false), OBSTRUCTION_CODE.retract, 'a role drawn only takes the collider it is part of');
+  assert.equal(I.at(30, 0, 30, 'ground', false), OBSTRUCTION_CODE.retract, 'terrain');
+  assert.equal(I.at(21, 0.5, 0, 'foliage', true), OBSTRUCTION_CODE.conceal, 'dressing in a concealment volume');
+  assert.equal(I.at(25, 0.5, 0, 'foliage', true), OBSTRUCTION_CODE.clear, 'dressing elsewhere: no collider');
+  assert.equal(I.at(14, 0.5, 0, 'cover', false), OBSTRUCTION_CODE.clear, 'a face whose collider was dropped');
+  assert.ok(I.roleMayFade('cover') && !I.roleMayFade('trunk'));
+});
+
+test('the panel: every camera row is a row of TESTING_ROWS under a Camera group, and the flag is off by default', () => {
+  assert.equal(CAMX.on, false);
+  for (const r of CAMX_ROWS) {
+    assert.ok(TESTING_ROWS.includes(r as never), `${r.label} is a testing row`);
+    assert.match(r.group, /^Camera/);
+  }
+  const names = CAMX_ROWS.map((r) => r.label).join('|');
+  for (const n of ['Horizontal smoothing on', 'Vertical smoothing on', 'Jumps, falls, landings on', 'Obstacle moves on', 'Follow-through on', 'Turn smoothing on', 'Distance', 'Height', 'Swap shoulder'])
+    assert.ok(names.includes(n), n);
+});
+
+test('the flagged path runs: a sudden sideways jolt of the body moves today\'s lens all the way in one frame, the experiment\'s far less', () => {
+  const jolt = (x: CamX | null) => {
+    const rig = new Rig3D();
+    if (x) rig.x = x;
+    rig.snapTo(0, 0, 0, 0);
+    let before: number[] = [];
+    for (let t = 0; t < 120; t++) {
+      const f = frameOf('charmander', t >= 60 ? 0.3 : 0, 0, 0);
+      rig.update(f);
+      if (t === 59) before = [...rig.eye];
+    }
+    // the lens's move on the jolt's frame: re-run to it
+    const r2 = new Rig3D(); if (x) r2.x = x; r2.snapTo(0, 0, 0, 0);
+    let at60: number[] = [];
+    for (let t = 0; t <= 60; t++) { r2.update(frameOf('charmander', t >= 60 ? 0.3 : 0, 0, 0)); if (t === 60) at60 = [...r2.eye]; }
+    return { step: Math.hypot(at60[0] - before[0], at60[2] - before[2]), end: [...rig.eye] };
+  };
+  const off = jolt(null), on = jolt(camx((c) => { c.follow.on = false; }));
+  assert.ok(Math.abs(off.step - 0.3) < 1e-6, `today's lens moves with the body (${off.step.toFixed(3)} m)`);
+  assert.ok(on.step < 0.15, `the experiment's spring takes the jolt over several frames (${on.step.toFixed(3)} m in the first)`);
+  // and settles on the body again
+  const settled = jolt(camx((c) => { c.follow.on = false; }));
+  assert.deepEqual(settled.end.map((v) => v.toFixed(9)), on.end.map((v) => v.toFixed(9)), 'deterministic');
+});
+
+test('the view stays the player\'s input: with the turn dial at 0 the yaw is exactly what the input asked, and with it above 0 the aim reads the view as drawn', () => {
+  for (const time of [0, 0.05]) {
+    const rig = new Rig3D();
+    rig.x = camx((c) => { c.rotation.time = time; });
+    rig.snapTo(0, 0, 0, 0);
+    rig.update(frameOf('charmander', 0, 0, 0));
+    rig.look(0.4, 0);
+    rig.update(frameOf('charmander', 0, 0, 0));
+    const s = rig.sample(1280, 720);
+    if (time === 0) assert.ok(Math.abs(rig.yaw - -0.4) < 1e-12, `instant: the yaw is the input (${rig.yaw})`);
+    else assert.ok(Math.abs(rig.yaw) > 1e-4 && Math.abs(rig.yaw) < 0.4, `smoothed: the view is on its way (${rig.yaw.toFixed(3)})`);
+    // the crosshair's ray is the drawn view: the sample's direction is the rig's yaw, its origin the drawn lens
+    assert.ok(Math.abs(Math.atan2(s.dir[0], s.dir[2]) - rig.yaw) < 1e-9);
+    assert.deepEqual([...s.eye], rig.eye);
+    assert.equal(s.lensPass, 0);
+    for (let k = 0; k < 60; k++) rig.update(frameOf('charmander', 0, 0, 0));
+    assert.ok(Math.abs(rig.yaw - -0.4) < 1e-3, `it arrives (${rig.yaw.toFixed(4)})`);
+  }
+});
+
+test('flag off: the sample carries no lens rule and the ray none, so the sim aims as today', () => {
+  const rig = new Rig3D();
+  rig.snapTo(0, 0, 0, 0);
+  rig.update(frameOf('charmander', 0, 0, 0));
+  const s = rig.sample(1280, 720);
+  assert.equal(s.lensPass, undefined);
+  assert.equal('lensPass' in aimRayOf(s), false);
+  rig.x = camx();
+  rig.update(frameOf('charmander', 0, 0, 0));
+  assert.equal(aimRayOf(rig.sample(1280, 720)).lensPass, 0);
+});
+
+/** a run of `species` on a test map of `boxes`, the partner at the origin; the rig on its world (the experiment's
+ *  probe), framed looking +z (the lens behind it, at −z; the view's right is −x) */
+function sceneRig(species: string, boxes: Box[], over: (c: CamX) => void, ticks = 120, move?: (t: number) => [number, number]) {
+  const ctx: SimContext = createRun({ seed: 1, species, ruleOverrides: { world: { map: testMap(boxes, 16) } } } as never);
+  try {
+    ctx.enemies.clear();
+    const P = ctx.player, M = ctx.world as unknown as MeshWorld, an = anatomyOf(P.species, ctx.rules);
+    const rig = new Rig3D();
+    rig.x = camx(over);
+    rig.snapTo(0, 0, 0, 0);
+    const probe = rigWorldFor(ctx, M.model, null, true);
+    const trace: { side: number; hidden: number; sil: number; eye: number[] }[] = [];
+    for (let t = 0; t < ticks; t++) {
+      const [x, z] = move ? move(t) : [0, 0];
+      rig.update({ dt: 1 / 60, x, y: 0, z, grounded: true, eye: an.eye.up, height: an.height, outline: classOutline(bodyOf(P.species, ctx.rules.size).visualM), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe, radius: partnerFootprint(P.species, ctx.rules) });
+      trace.push({ side: rig.side, hidden: rig.ownHidden, sil: rig.silhouette, eye: [...rig.eye] });
+      // the world's limits hold every frame: the lens never within its clearance, never behind a solid from the eye
+      const e = rig.eye, o = rig.origin;
+      assert.ok(!probe.near(e[0], e[1], e[2]) || Math.hypot(e[0] - o[0], e[2] - o[2]) < 0.05, `t ${t}: the lens keeps its clearance`);
+      assert.ok(probe.sees(o[0], o[1] - rig.stepOffset, o[2], e[0], e[1], e[2]), `t ${t}: the eye sees the lens`);
+    }
+    return { rig, trace };
+  } finally { disposeRun(ctx); }
+}
+
+/** a wall between the lens and Hariyama's body, its top just under the eye (2.06 m): the lens at the eye sees over it, and
+ *  most of the body behind it is hidden (F318's log). (The kit takes tops of 0.45 m or less, 1.4–1.45, 1.95–2.1 or
+ *  3.7 m and over) */
+const LOG: Box[] = [{ x0: -3, x1: 3, z0: -4, z1: -3.7, top: 2 }];
+
+test('keep in view (D57 item 2): with a solid between the lens and the body, the camera moves until the body is seen; without the rule it stays hidden', () => {
+  const kept = sceneRig('hariyama', LOG, () => {}).trace.at(-1)!;
+  const not = sceneRig('hariyama', LOG, (c) => { c.keep.on = false; }).trace.at(-1)!;
+  assert.ok(not.hidden > CAMX.keep.threshold, `without the rule the log hides ${(not.hidden * 100).toFixed(0)} % of the body`);
+  assert.ok(kept.hidden <= CAMX.keep.threshold, `the camera moved: ${(kept.hidden * 100).toFixed(0)} % hidden`);
+  // the silhouette is the fallback: full where the body stays hidden, gone where the camera brought it back
+  assert.ok(not.sil > 0.99, `the silhouette shows over the hidden body (${not.sil.toFixed(2)})`);
+});
+
+test('keep in view: the camera does not go back and forth while the body stands still behind cover', () => {
+  const { trace } = sceneRig('hariyama', LOG, () => {}, 240);
+  let turns = 0, last = 0;
+  for (let t = 121; t < trace.length; t++) {
+    const d = trace[t].eye[1] - trace[t - 1].eye[1], s = Math.abs(d) < 1e-5 ? 0 : Math.sign(d);
+    if (s && last && s !== last) turns++;
+    if (s) last = s;
+  }
+  assert.equal(turns, 0, 'settled: no back-and-forth');
+});
+
+/** a tall wall 5 cm right of the body (the view's right is −x; F316's case), 6 m long */
+const RIGHT_WALL: Box[] = [{ x0: -0.55, x1: -0.35, z0: -3, z1: 3, top: 2 }];
+
+test('near a wall on the right (D57 item 3): "move in" keeps the right shoulder; "swap" crosses to the left once, and back once the wall ends', () => {
+  const stay = sceneRig('charmander', RIGHT_WALL, (c) => { c.wall.swap = 0; }).trace;
+  assert.ok(stay.every((r) => r.side === 1), 'move in: always the right shoulder');
+  const swap = sceneRig('charmander', RIGHT_WALL, (c) => { c.wall.swap = 1; }).trace;
+  assert.equal(swap.at(-1)!.side, -1, 'swapped to the left');
+  // walking out past the wall's end (it ends at z 3): one swap there, one back, no flicker
+  const walk = sceneRig('charmander', RIGHT_WALL, (c) => { c.wall.swap = 1; }, 420, (t) => [0, Math.min(6, t * 0.02)]).trace;
+  let flips = 0;
+  for (let t = 1; t < walk.length; t++) if (Math.sign(walk[t].side) !== Math.sign(walk[t - 1].side) && walk[t].side !== 0) flips++;
+  assert.equal(walk.at(-1)!.side, 1, 'back on the right past the wall');
+  assert.ok(flips <= 2, `${flips} crossings`);
+});
+
+test('the aim follows the lens rule (D61): with the experiment\'s ray a cover prop on the lens\'s side stops the crosshair; with today\'s it is passed', () => {
+  // a cover box (a prop the lens passes today: rules/lenspasses.ts) between the ray's origin and the partner's eye plane
+  const ctx: SimContext = createRun({ seed: 1, species: 'charmander', ruleOverrides: { aim: { crosshairLine: true }, world: { map: testMap([{ x0: -1, x1: 1, z0: -1.4, z1: -1.1, top: 1.45, role: 'cover' }], 16) } } } as never);
+  try {
+    ctx.enemies.clear();
+    const P = ctx.player;
+    P.x = P.px = 0; P.z = P.pz = 0; P.y = P.py = 0; P.facing = 0;
+    P.moves.length = 0;
+    P.moves.push({ key: 'ember', level: 1, cd: 0, spec: compileMove(ctx.rules, 'ember') });
+    const aim = (lensPass?: 0) => {
+      ctx.input = { ...NO_INPUT, aim: { ox: 0, oy: 0.6, oz: -2.2, dx: 0, dy: 0, dz: 1, ...(lensPass === 0 ? { lensPass } : {}) }, aimDev: 'mouse' };
+      const out = freshAimState();
+      resolveSpatial(ctx, P.moves[0].spec, out);
+      return out;
+    };
+    const today = aim(), exp = aim(0);
+    assert.ok(today.tz > -1.1, `today: the crosshair passes the prop (rests at z ${today.tz.toFixed(2)})`);
+    assert.ok(exp.tz <= -1.1 + 1e-3 && exp.tz >= -1.45, `experiment: the crosshair rests on the prop (z ${exp.tz.toFixed(2)})`);
+  } finally { disposeRun(ctx); }
+});

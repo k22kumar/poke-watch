@@ -10,7 +10,9 @@
 //           ?vis=eye, the anti-peek gate, for the record (where Snorlax vanishes).
 //   same    --ref <other index.html>: the frames of the sweep under ?vis=eye on this build against the same frames with
 //           no parameter on the other build (today's game before VR): every pixel equal.
-// usage: node tools/vischeck.mjs <build dir>/index.html <out dir> [check|same] [--ref <index.html>] [--eye] [--backend webgpu|webgl] [--query 'k=v&…'] [--headed]
+//   conceal (task TW3) the experiment camera against concealment: Snorlax in and behind the tall grass and behind the cover
+//           ladder's rungs, the same lens with the flag off and on; the pixels drawn only with the flag on must be 0
+// usage: node tools/vischeck.mjs <build dir>/index.html <out dir> [check|same|wall|conceal] [--ref <index.html>] [--eye] [--backend webgpu|webgl] [--query 'k=v&…'] [--headed]
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { decodePng, encodePng } from '../scripts/lib/png.mjs';
@@ -194,6 +196,61 @@ if (what === 'check') {
     console.log(`wall-${v.id}: Snorlax (radius ${r.toFixed(2)} m) at ${x.toFixed(2)}, ${z}, seen from ${v.at.map((n) => n.toFixed(1))}: ${out}/wall-${v.id}.png`);
   }
   await p.close();
+} else if (what === 'conceal') {
+  // Task TW3 (D61 item 2; ROADMAP F328): the experiment camera (?camx=1, rules/camx.ts) must not show an enemy that
+  // concealment hides with the flag off. Snorlax stands at each of a set of places in and behind the range's tall grass
+  // (its concealment volume, x −14..−10, z 16..19) and behind the cover ladder's rungs (solid cover), seen from the same
+  // lens with the flag off and on (the experiment's distance set to today's share, so the two lenses agree); the pixels
+  // it draws with the flag on and not with it off are counted. 0 at every place is the gate
+  const cases = [
+    { id: 'grass-behind', at: [-12, 14.6], look: [-12, 24], spots: [-13.2, -12.6, -12, -11.4, -10.8].flatMap((x) => [16.6, 17.6, 18.6].map((z) => [x, z])) },
+    { id: 'grass-inside', at: [-12, 17.2], look: [-12, 24], spots: [-13.2, -12.6, -11.4, -10.8].flatMap((x) => [15.8, 16.4, 18.4].map((z) => [x, z])) },
+    { id: 'rungs', at: POSE.at, look: POSE.look, spots: [-48, -47, -46.5, -46, -45].map((x) => [x, SNORLAX_Z]) },
+  ];
+  // one fresh page per mode, each running the same steps, so both frames of a place are drawn at the same sim time
+  const shots = { off: [], on: [] }, eyes = { off: [], on: [] };
+  for (const mode of ['off', 'on']) {
+    const { p, slot } = await open(file, mode === 'on' ? 'camx=1' : '');
+    // no drifting petals: the experiment's materials, built once its flag is on, take draws from the capture's seeded
+    // random stream, so the two pages' petals fall in other places (ROADMAP F324); let those in the air expire
+    await p.evaluate(() => { const b = window.pokewatch.ctx.world.biome; try { b.particles = null; } catch { /* frozen */ } });
+    await p.evaluate('window.pokewatch.advance(6, { frames: 360 })');
+    for (const C of cases) {
+      await p.evaluate(({ at, look }) => {
+        const W = window.pokewatch, c = W.ctx, P = c.player;
+        W.renderer.rig.x.distance = 0.6;
+        P.x = P.px = at[0]; P.z = P.pz = at[1]; P.y = P.py = c.world.height(at[0], at[1], 40); P.vx = P.vz = P.vy = 0;
+        W.renderer.snapCamera(c);
+        W.renderer.look(W.renderer.rig.yaw - Math.atan2(look[0] - at[0], look[1] - at[1]), 0);
+      }, { at: C.at, look: C.look });
+      const empty = (await frame(p, slot, AWAY[0] - 9, AWAY[1])).img;
+      eyes[mode].push(await p.evaluate(() => [...window.pokewatch.renderer.eye]));
+      const list = [];
+      for (const [x, z] of C.spots) { const f = await frame(p, slot, x, z); list.push({ k: mask(f.img, empty, f.box), img: f.img, x, z }); }
+      shots[mode].push(list);
+    }
+    await p.close();
+  }
+  let total = 0, worst = 0, bad = 0;
+  cases.forEach((C, ci) => {
+    const a = eyes.off[ci], c = eyes.on[ci], lensMove = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+    const rows = shots.on[ci].map((r, i) => {
+      const o = shots.off[ci][i].k.m, m = r.k.m;
+      let extra = 0;
+      const e = new Uint8Array(m.length);
+      for (let j = 0; j < m.length; j++) if (m[j] && !o[j]) { extra++; e[j] = 1; }
+      return { ...r, off: shots.off[ci][i].k.n, on: r.k.n, extra, e };
+    });
+    const n = rows.reduce((q, r) => q + r.extra, 0);
+    total += n; worst = Math.max(worst, ...rows.map((r) => r.extra));
+    const w = rows.reduce((q, r) => (r.extra > q.extra ? r : q), rows[0]);
+    if (w.extra) save(w.img, w.e, `conceal-${C.id}-extra`);
+    if (lensMove > 0.01) bad++;
+    console.log(`${C.id}: the lens moved ${lensMove.toFixed(3)} m between the flag off and on; Snorlax pixels (off / on / on only) per place:`);
+    console.log('  ' + rows.map((r) => `${r.x.toFixed(1)},${r.z.toFixed(1)}: ${r.off} / ${r.on} / ${r.extra}`).join('\n  '));
+  });
+  line(bad === 0, `conceal: the two lenses agree at every case (${bad} cases differ by over 1 cm)`);
+  line(total === 0, `conceal: with the flag on no enemy pixel shows that the flag-off camera hides (${total} pixels in all; the worst place ${worst})`);
 } else { console.error(`unknown mode ${what}`); process.exit(2); }
 await b.close();
 process.exit(failed ? 1 : 0);
