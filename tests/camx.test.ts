@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
-import { CAMX, CAMX_ROWS, OBSTRUCTION_CODE, obstructionOf, type CamX } from '../src/rules/camx';
+import { CAMX, CAMX_PRESETS, CAMX_ROWS, OBSTRUCTION_CODE, applyCamxPreset, obstructionOf, type CamX } from '../src/rules/camx';
 import { TESTING_ROWS } from '../src/rules/picture';
 import { ObstructionIndex } from '../src/render/world3d/tactical';
 import { Rig3D, type Rig3DFrame } from '../src/render/rig3d';
@@ -213,4 +213,24 @@ test('the aim follows the lens rule (D61): with the experiment\'s ray a cover pr
     assert.ok(today.tz > -1.1, `today: the crosshair passes the prop (rests at z ${today.tz.toFixed(2)})`);
     assert.ok(exp.tz <= -1.1 + 1e-3 && exp.tz >= -1.45, `experiment: the crosshair rests on the prop (z ${exp.tz.toFixed(2)})`);
   } finally { disposeRun(ctx); }
+});
+
+test('presets (the owner, 2026-12-21): preset 0 is the starting values, a preset changes only its own values over them, and never the flag', () => {
+  const x = camx();
+  const start = structuredClone(CAMX) as CamX; start.on = true;
+  for (let i = 0; i < CAMX_PRESETS.length; i++) {
+    applyCamxPreset(i, x);
+    assert.equal(x.on, true, `${CAMX_PRESETS[i].name}: the flag stays`);
+  }
+  applyCamxPreset(0, x);
+  assert.deepEqual(x, start, 'preset 0 puts every starting value back');
+  // the owner's values, as given
+  applyCamxPreset(1, x);
+  assert.equal(x.distance, 0.4); assert.equal(x.height, 0.3); assert.equal(x.horizontal.time, 0.03); assert.equal(x.follow.on, false); assert.equal(x.wall.swap, 0);
+  assert.equal(x.keep.threshold, start.keep.threshold, 'keep in view: the starting values');
+  applyCamxPreset(3, x);
+  assert.equal(x.wall.swap, 1); assert.equal(x.distance, 0.4);
+  // the page's values are untouched by a preset applied to a copy, and the panel has the row
+  assert.equal(CAMX.distance, start.distance);
+  assert.ok(CAMX_ROWS.some((r) => r.label === 'Preset' && r.max === CAMX_PRESETS.length - 1 && r.refresh));
 });

@@ -51,7 +51,7 @@ import { deepMerge, type DeepPartial } from './core/util';
 import type { Rules } from './rules/defaults';
 import { signalLookFrom } from './rules/signals';
 import { bodyPolicyFrom } from './rules/visibility';
-import { CAMX, camxFrom } from './rules/camx';
+import { CAMX, applyCamxPreset, camxFrom, camxPresetFrom } from './rules/camx';
 import { teamPalettes, toHex } from './rules/teamcolours';
 import { cries } from './assets/cries';
 import { artLoader } from './assets/loader';
@@ -116,6 +116,8 @@ const perfHud = params.has('perf') ? new PerfHud() : null;
 const camlab = params.has('camlab');
 // task TW3: the experiment camera (?camx=1, or the testing panel's "Camera" switch; rules/camx.ts), off by default
 if (camxFrom(params)) CAMX.on = true;
+// a camera preset at load (?campreset=<index>: rules/camx.ts CAMX_PRESETS)
+{ const k = camxPresetFrom(params); if (k !== null) applyCamxPreset(k); }
 let lab: CamLab | null = null;
 /** mouse look consumed this frame (|dx| + |dy|), for the overlay */
 let lookMoved = 0;

@@ -363,3 +363,52 @@ ROADMAP).
 - The concealment gate now asserts that the flag-on page runs the experiment (its flag, and the world meshes drawn with
   its materials, from `pokewatchThree.report().camx`; 9 on the range) and that the flag-off page does not.
 - `tests/rig3d-aim.test.ts` repeats both of its truths with the flag on, on the full distance grid.
+
+### Presets and the GW2 measurements (2026-12-21)
+
+The owner gave three presets from measurements of Garden Warfare 2 (GW2) and asked what they give here, before they
+were added. They are added as given (`CAMX_PRESETS`; the panel's "Preset" row, `?campreset=1|2|3`). The numbers below
+come from `npx tsx scripts/camxframing.ts static` and `scenes` (the rig in Node, real sprite outlines, 16:9, at rest).
+
+- **The camera's fixed numbers.** Field of view 64° vertical (Settings shifts it −10° to +12°); the neutral look 11°
+  down (the horizon about 35 % down, as GW2's third); the side offset is not a row: the sprite's ordinary outline keeps
+  its right edge 7° left of the crosshair (`FRAMING.reticle.side`), the offset at most 0.75 × the distance
+  (`FRAMING.law.shoulderMax`). So the right edge sits at 44–45 % across for every body and camera.
+- **Heights come in size-class steps.** The measured roster's median is 1.21 m (Chikorita); nothing stands at 1.44 m,
+  the nearest is 1.58 m (Bayleef). The tallest is Eternatus, 3.55 m.
+- **At rest, head top % down / centre % across / height on screen %:**
+
+  | Body | Today | Starting values | The GW2 presets (share 0.4, +0.3 m) |
+  |---|---|---|---|
+  | Joltik 0.55 m | 9 / 19 / 72 | 15 / 25 / 55 | 32 / 20 / 65 |
+  | Chikorita 1.21 m | 1 / 29 / 72 | 10 / 33 / 54 | 0 / 22 / 100 (head cut at the top) |
+  | Bayleef 1.58 m | 17 / 29 / 55 | 21 / 33 / 42 | 20 / 23 / 77 |
+  | Eternatus 3.55 m | 10 / 19 / 77 | 13 / 22 / 68 | 15 / 20 / 75 |
+
+  Share 0.4 is too close for GW2's 55 %: Bayleef reaches 55 % at a share of about 0.57 (camera 3.4 m behind, centre
+  28 %), Chikorita about 0.72 (3.2 m, centre 32 %).
+- **The head's height on screen is the lens's height, not the distance.** GW2's head top at about 49 % down needs the lens
+  above the head: about 1.0–1.4 m over the eye at those distances (Bayleef 44 % at +1.0 m, 54 % at +1.4 m). The row
+  stops at +0.3 m (the brief's range), which gives 25 % for Bayleef.
+- **The centre across is the sprite's width.** With the right edge held at 44–45 %, a wide sprite's centre stands
+  further left: our sprites are wider for their height than GW2's characters (Bayleef 2.19 m wide, 1.92 m tall), so the
+  centre reaches 28–33 %, not 35 %, unless the picture comes nearer the crosshair.
+- **A softer size law** (the follow distance ∝ height^p from Chikorita at share 0.6): exponent 1.0 Joltik 65 %, Bayleef
+  53 %, Eternatus 64 % high; 0.7: 53 %, 57 %, 75 %; 0.5: 46 %, 60 %, 75 %. Small bodies' cameras then stand farther
+  (Joltik 1.37 → 1.87 m, inside its far bound); Eternatus's is held back by its drawn width (0.9 × 6.98 m), so it does
+  not come nearer than 7.44 m.
+- **The scenes, per preset:**
+  - Tynamo (eye 0.33 m): the presets' lens is 0.63 m over the ground looking level or up (0.88 m looking down), so it
+    clears 0.50 m dressing; today's is 0.33 m.
+  - Eternatus: its idle picture's right edge stays at 44 %, clear of the crosshair, with every camera (its attack and
+    hurt frames are not reserved: F131).
+  - A jump in place (10.5 m/s, gravity 30) and a run off a 3.6 m edge, Bayleef: today's camera keeps the picture still
+    on the screen; "GW2 tight" lets it dip 16.5 % of the screen's height at the jump's landing (back by 0.22 s after it)
+    and 20 % at the drop's (back by 0.8 s); "GW2 soft" 25 % and 27 %. The air spring trails a falling body by its speed
+    × its time (0.6 m at 10.5 m/s and 0.06 s).
+  - Backing into a 2.0 m wall at 2 m/s: the presets behave as today (largest lens move against the body 0.18–0.25 m a
+    frame; Tynamo faded over half for about 50 frames with every camera, the lens coming in to 0.5–0.6 m).
+  - A corridor 2.4 m wide at 6 m/s: no wall moved the lens; the presets' lens trails by 0.07 m a frame at the start
+    ("GW2 tight") and 0.19 m ("GW2 soft", with follow-through).
+  - Standing in the tall grass: Tynamo's lens (0.63 m up, 0.9 m back) is inside the grass with every camera, so the
+    near-lens fade clears the grass as today; Bayleef's lens is outside it.
