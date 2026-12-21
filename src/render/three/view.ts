@@ -846,6 +846,8 @@ export const createThreeView: CreateThreeView = async (host) => {
     // task TW2: the display as drawn: the pixel ratio, the render scale (dynamic resolution's when it is on), the
     // anti-aliasing, and the see-through twins shown this frame
     display: { pixelRatio: r2(pr), scale: r2(drawScale), aa: pipeline?.aa ?? aaNow(), aaChoice: disp.aa, dynamic: disp.dyn, twins: twins.length, twinsShown: twins.filter((t) => t.twin.visible).length },
+    // task TW3: the experiment camera's fade: on, and the world meshes drawn with its materials now
+    camx: { on: tacOn, meshes: [...chunkInfo].filter(([m, c]) => !!c.alt && m.material === c.alt).length },
     actorLight: AL,
     // VS: the sun's shadow and the vegetation's batching as drawn
     sunShadow: { filter: SS.filter, ...(SS.mode === 'csm' ? { mode: 'csm', ...SS.csm } : { mode: 'box', ...SS.box }) }, vegBatching: VB,

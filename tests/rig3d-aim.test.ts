@@ -140,18 +140,30 @@ test('close range: the first target the crosshair can be put on and hit is withi
   }
 });
 
-test('TW3: with the experiment camera on (?camx=1; rules/camx.ts) the same truths hold: the crosshair on a small target is on it, clear, and the shot lands', () => {
+test('TW3: with the experiment camera on (?camx=1; rules/camx.ts) the same truths hold: the crosshair on a small target is on it, clear, and the shot lands, near and far, from the muzzle and from the eye', () => {
   // the experiment's rig frames from farther back (its distance row), and its ray tells the aim that its lens passes no
-  // solid a shot meets (AimRay.lensPass): the shot still goes where the crosshair is
+  // solid a shot meets (AimRay.lensPass): the shot still goes where the crosshair is. The same grid as the first test
   CAMX.on = true;
   try {
     for (const viewSight of [false, true]) for (const id of BODIES) {
       const S = sizes(id);
-      for (const past of [0.45, 2.5, 12]) for (const side of [0, 35]) {
+      for (const past of [0.45, 1, 2.5, 6, 12]) for (const side of [0, 35]) {
         const d = Math.max(S.offset, S.foot + S.r) + past, r = shot(id, viewSight, d, side);
         const tag = `camx, ${id}, ${viewSight ? 'eye' : 'muzzle'}, ${d.toFixed(2)} m, ${side}°`;
         assert.ok(r.reach && r.on && r.clear && r.landed, `${tag}: reach ${r.reach}, on ${r.on}, clear ${r.clear}, landed ${r.landed}`);
       }
+    }
+  } finally { CAMX.on = false; }
+});
+
+test('TW3: with the experiment camera on, close range: the first target the crosshair can be put on and hit is within 2 m of the side offset', () => {
+  CAMX.on = true;
+  try {
+    for (const viewSight of [false, true]) for (const id of BODIES) {
+      const S = sizes(id);
+      let first = Infinity;
+      for (let d = S.foot + S.r + 0.05; d < S.offset + 2 && !Number.isFinite(first); d += 0.1) { const r = shot(id, viewSight, d, 0); if (r.reach && r.clear && r.landed) first = d; }
+      assert.ok(Number.isFinite(first), `camx, ${id}, ${viewSight ? 'eye' : 'muzzle'}: no hit within 2 m of the side offset (${S.offset.toFixed(2)} m)`);
     }
   } finally { CAMX.on = false; }
 });

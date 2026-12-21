@@ -354,4 +354,12 @@ covered by a test or a gate; each has a measured result above.
 ### Found not fixed
 
 F329 (the materials compile when the flag turns on in play), F330 (the aim reads the experiment's lens rule, TW4),
-F331 (with concealment never fading, a lens inside it looks through leaves). F328 measured (its row in ROADMAP).
+F331 (with concealment never fading, a lens inside it looks through leaves), F332 (a moved or changed object keeps the
+fade class of its authored place; found in the review, not reachable on the play maps today). F328 measured (its row in
+ROADMAP).
+
+### Review fixes (round 1, 2026-12-21)
+
+- The concealment gate now asserts that the flag-on page runs the experiment (its flag, and the world meshes drawn with
+  its materials, from `pokewatchThree.report().camx`; 9 on the range) and that the flag-off page does not.
+- `tests/rig3d-aim.test.ts` repeats both of its truths with the flag on, on the full distance grid.

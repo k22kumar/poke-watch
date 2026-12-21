@@ -227,6 +227,11 @@ if (what === 'check') {
         W.renderer.look(W.renderer.rig.yaw - Math.atan2(look[0] - at[0], look[1] - at[1]), 0);
       }, { at: C.at, look: C.look, never });
       const empty = (await frame(p, slot, AWAY[0] - 9, AWAY[1])).img;
+      // the flag-on page must run the experiment: its flag on and the world drawn with its fade materials (a check that
+      // passes with the experiment off proves nothing)
+      const run = await p.evaluate(() => ({ on: window.pokewatch.renderer.rig.x.on, camx: window.pokewatchThree.report().camx }));
+      if (C === cases[0]) line(mode === 'on' ? run.on === true && run.camx?.on === true && run.camx.meshes > 0 : run.on === false && !run.camx?.on,
+        `conceal: the ${mode} page ${mode === 'on' ? 'runs' : 'does not run'} the experiment (flag ${run.on}, fade ${run.camx?.on}, ${run.camx?.meshes ?? 0} meshes on its materials)`);
       eyes[mode].push(await p.evaluate(() => [...window.pokewatch.renderer.eye]));
       const list = [];
       for (const [x, z] of C.spots) { const f = await frame(p, slot, x, z); list.push({ k: mask(f.img, empty, f.box), img: f.img, x, z }); }
