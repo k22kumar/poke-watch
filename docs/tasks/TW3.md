@@ -445,7 +445,7 @@ order; Charmander, then Tynamo, Hariyama and Wailord at 144 Hz):
 |---|---|---|---|---|
 | Mouse to the drawn view | same frame | same frame | same frame | same frame |
 | Key to the drawn lens moving | 1 frame | 1 frame | 1 frame (3 at 144 Hz) | same frame |
-| The drawn body against where it is at the frame's moment, running | 0.098 m (one tick) | 0.098 m | 0.098 m | 0 m |
+| The drawn body against where it is at the frame's moment, running | 0.098 m (one tick) | 0.098 m | 0.098 m | 0 m (by construction: the latest tick carried forward) |
 | Lens against the drawn body, running (most) | 0 m | 0.55 m | 0.13 m (3 % of the screen) | 0 m |
 | A jump (most; the body on screen) | 0 m | 0.61 m (18 %) | 0.46 m (23 %) | 0 m |
 | Backing off a 2.0 m ledge | 0 m | 0.85 m (26 %) | 0.50 m (30 %) | 0 m |
@@ -480,7 +480,9 @@ Chikorita, 1.21 m, the medium body; height on screen % / head top % down / centr
 About 55 % within the owner's ranges is at their low end: **share 0.57, +1.2 m** ("GW2 tight"). The higher lens
 shrinks the picture (it looks down on it more), so 1.35–1.5 m would need a share under 0.55 for 55 %. Every size class
 with the preset: Joltik 45 % / 55 / 28, Squirtle 42 / 58 / 31, Chikorita 55 / 45 / 32, Bayleef 44 / 56 / 31,
-Eternatus 54 / 46 / 25; the right edge at 45 % for all, none covers the crosshair. Without "Height grows with size" the
+Eternatus 54 / 46 / 25; the right edge at 45 % for all, none covers the crosshair. **Outside the owner's accepted 28–33 %
+across:** Eternatus at 25 % (its drawn width, 6.98 m, holds its centre left of the 7° keep-out); Joltik at the edge,
+28 %. Without "Height grows with size" the
 same 1.2 m over every eye put Joltik at 22 % of the screen, its head 78 % down.
 
 **The checks across sizes with "GW2 tight":**
@@ -496,17 +498,32 @@ same 1.2 m over every eye put Joltik at 22 % of the screen, its head 78 % down.
 
 **Decided without asking (D10):**
 1. "GW2 tight"'s distance 0.57 and height 1.2 m: the pair in the owner's ranges nearest 55 % for the medium body
-   (table above).
+   (table above). Alternative: a share of 0.6–0.65 at +1.35 m (49–51 %). Measure: `camxframing.ts calibrate`.
 2. "Height grows with size", on in "GW2 tight": a height in metres for every body breaks "consistent framing" across
-   sizes (Joltik 22 % of the screen from above); the row turns it off.
+   sizes (Joltik 22 % of the screen from above, against 45 % with it); the row turns it off. Alternative: the same
+   metres over every eye. Test: `tests/camx.test.ts` "the flagged paths of the rigid rows" (the lift scales by
+   (height / reference)^exponent with it on, is the same metres with it off).
 3. "Movement smoothing: disable" is the vertical and air dials on at 0 s (1:1, no step smoothing, the picture included),
-   because their "off" is today's step smoothing.
+   because their "off" is today's step smoothing. Alternative: the dials off (today's step smoothing on stairs). Test:
+   the same test (the picture's step offset 0 with the dial at 0 s, today's with it off).
 4. "Camera inertia and velocity-based offsets: disable" is the follow-through off and the look ahead off; the recovery
-   after a pull-in (0.25 s hold, 0.45 s out) is kept, as the owner's decision names only the pull-in.
+   after a pull-in (0.25 s hold, 0.45 s out) is kept, as the owner's decision names only the pull-in. Alternative: an
+   instant recovery too (a lens that jumps back out each time a wall ends). Test: "the rigid rows" (no look ahead; the
+   lens never farther than the arm the world leaves).
 5. "Draw at the frame's moment" and "Raw mouse" are on in "GW2 tight": the measured delays the owner asked to remove.
+   Alternatives: interpolated (one tick late); the operating system's mouse acceleration. Tests: "the drawn feet"
+   (render/drawnfeet.ts: interpolated off, carried forward on, the landing and the fall clamp) and
+   `tests/pointerlock.test.ts` "raw mouse" (the option asked, a refused option asked again plainly with no refusal
+   counted, today's call with the row off).
 6. "GW2 soft" keeps the first "GW2 tight" as its base (its comparison is unchanged); "GW2 tight + swap" follows the new
-   one.
-7. The aim's ray is not carried along with the body (measured worse, reverted).
+   one. Test: the preset test (each preset is the starting values with its own over them).
+7. The aim's ray is not carried along with the body (measured worse, reverted). Measure: `camxlatency.ts`.
 
-**Not measured:** the browser's own delays (input events to the frame on screen), and the raw mouse (a headless browser
-has no pointer lock).
+**The drawn position** is one function, `src/render/drawnfeet.ts`: the renderer draws the own Pokémon's picture, shadow,
+ring and signals and composes the camera from it, the three.js scene's fallback list and its sun read the same point
+(`ThreeCamera.feet`), and `scripts/camxlatency.ts` measures with it. (The review of `feat/tw3-rigid` found the scene's
+fallback and sun still interpolating on their own; the page's own card already came from the renderer's list.)
+
+**Not measured:** the browser's own delays (input events to the frame on screen); the raw mouse in a browser (a headless
+browser has no pointer lock: only the stubbed tests run); and "0 m behind" with "Draw at the frame's moment" is the latest
+tick carried forward by construction, not a measured agreement with a real clock.

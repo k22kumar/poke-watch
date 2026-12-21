@@ -631,7 +631,8 @@ export const createThreeView: CreateThreeView = async (host) => {
     }
     const P = ctx.player, ps = sheetOf(P.species.id);
     if (ps) {
-      const px = P.px + (P.x - P.px) * alpha, py = P.py + (P.y - P.py) * alpha + cam.spriteStep, pz = P.pz + (P.z - P.pz) * alpha;
+      // the own Pokémon where the page draws it (ThreeCamera.feet: render/drawnfeet.ts), its stair offset on it
+      const px = cam.feet[0], py = cam.feet[1] + cam.spriteStep, pz = cam.feet[2];
       const state: AnimState = P.moving || !P.grounded ? 'walk' : 'idle';
       const t = state === 'walk' ? P.animT * ps.info.walkRate : ctx.time;
       push(ps, ps.batch, yaw, px, py, pz, 1, P.facing, state, t, 0, 0);
@@ -970,7 +971,8 @@ export const createThreeView: CreateThreeView = async (host) => {
       camera.updateProjectionMatrix();
       // VS: the cascades' slices follow the lens's projection (CSMShadowNode reads it once, at its first build)
       if (csm?.camera) { const k = `${camera.fov}|${camera.aspect}|${camera.near}|${camera.far}`; if (k !== csmKey) { csmKey = k; csm.updateFrustums(); } }
-      const P = ctx.player, px = P.px + (P.x - P.px) * alpha, py = P.py + (P.y - P.py) * alpha, pz = P.pz + (P.z - P.pz) * alpha;
+      // the sun's box on the own Pokémon where the page draws it (ThreeCamera.feet)
+      const px = cam.feet[0], py = cam.feet[1], pz = cam.feet[2];
       sun.target.position.set(px, py, pz); sun.position.set(px + sunDir[0] * 60, py + sunDir[1] * 60, pz + sunDir[2] * 60);
       CU.right.set(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)); CU.fwd.set(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
       CU.cam.set(cam.eye[0], cam.eye[1], cam.eye[2]); CU.uLean.value = cam.leanFrom;

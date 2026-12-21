@@ -1663,8 +1663,8 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   every body between the last two sim ticks (`render/renderer.ts` render, alpha = the time left over / the tick), so what
   the frame shows is the state of one tick ago: the own Pokémon and the camera 0.097–0.098 m behind where they are at a
   6 m/s run, at 60 Hz and 144 Hz alike (`npx tsx scripts/camxlatency.ts`). The experiment camera's row "Draw at the
-  frame's moment" draws the own Pokémon and the camera at the latest tick carried forward by its velocity (0 m behind,
-  a fall clamped at the ground); every other body stays interpolated, so beside it they show up to one tick behind it.
+  frame's moment" draws the own Pokémon and the camera at the latest tick carried forward by its velocity
+  (`src/render/drawnfeet.ts`; 0 m behind by construction, a fall clamped at the ground); every other body stays interpolated, so beside it they show up to one tick behind it.
   A promotion decides whether the other bodies are drawn the same way.
 - **F334. With the camera pulled in at once, enclosed places snap more** [TW3; needs play; measured 2026-12-21]: "GW2
   tight" (the lens pulled in at once, no look ahead, the lens 1.2 m over the eye for a medium body) moves the lens over

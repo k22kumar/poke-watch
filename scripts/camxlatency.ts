@@ -15,6 +15,7 @@ import '../tests/setup/physics';
 import '../tests/setup/nav';
 import { CAMX, CAMX_PRESETS, applyCamxPreset, type CamX } from '../src/rules/camx';
 import { Rig3D } from '../src/render/rig3d';
+import { drawnFeet } from '../src/render/drawnfeet';
 import { rigWorldFor } from '../src/render/rigworld';
 import { classOutline } from '../src/render/framing';
 import { aimRayOf, runFrame } from '../src/render/hostframe';
@@ -101,12 +102,8 @@ function ride(c: Cam, hz: number, boxes: Box[], start: [number, number], phases:
       }, acc, dt, 5, true);
       acc = res.acc;
       const alpha = Math.max(0, Math.min(1, acc / dt));
-      // the renderer's drawn position (render/renderer.ts render): between the last two ticks, or with the experiment's
-      // "Draw at the frame's moment" the latest tick carried forward by its velocity
-      const pr = c.x.on && c.x.predict;
-      const fx = pr ? P.x + (P.x - P.px) * alpha : P.px + (P.x - P.px) * alpha, fz = pr ? P.z + (P.z - P.pz) * alpha : P.pz + (P.z - P.pz) * alpha;
-      let fy = pr ? (P.grounded && !P.pgrounded ? P.y : P.y + (P.y - P.py) * alpha) : P.py + (P.y - P.py) * alpha;
-      if (pr && fy < P.y) { const g = ctx.world.support(fx, fz, P.y + 0.05); if (g > -Infinity && fy < g) fy = Math.min(P.y, g); }
+      // the renderer's drawn position (render/drawnfeet.ts, the function the page draws with)
+      const [fx, fy, fz] = drawnFeet(P, alpha, c.x.on && c.x.predict, (x, z, y) => ctx.world.support(x, z, y));
       rig.update({ dt: frameDt, x: fx, y: fy, z: fz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: out, law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe, radius: partnerFootprint(P.species, ctx.rules) || an.height / 3 });
       if (shot[0]) {
         // the crosshair the player sees after the ticks: the drawn view's ray at 10 m

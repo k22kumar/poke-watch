@@ -11,6 +11,8 @@ import { CAMX, CAMX_PRESETS, CAMX_ROWS, OBSTRUCTION_CODE, applyCamxPreset, obstr
 import { TESTING_ROWS } from '../src/rules/picture';
 import { ObstructionIndex } from '../src/render/world3d/tactical';
 import { RIG_MOVE, Rig3D, type Rig3DFrame } from '../src/render/rig3d';
+import { drawnFeet } from '../src/render/drawnfeet';
+import { CHASE_CONFIG } from '../src/render/camera';
 import { rigWorldFor } from '../src/render/rigworld';
 import { classOutline } from '../src/render/framing';
 import { aimRayOf } from '../src/render/hostframe';
@@ -249,7 +251,7 @@ test('the rigid rows (owner, 2026-12-21): the field of view row, the size law, t
   const r0 = new Rig3D(); r0.x = camx((c) => { c.fov = 70; }); r0.snapTo(0, 0, 0, 0); r0.update(frameOf('charmander', 0, 0, 0));
   assert.ok(Math.abs(r0.fov * 180 / Math.PI - 70) < 1e-9, `fov ${r0.fov * 180 / Math.PI}`);
   const r1 = new Rig3D(); r1.x = camx(); r1.snapTo(0, 0, 0, 0); r1.update(frameOf('charmander', 0, 0, 0));
-  assert.ok(Math.abs(r1.fov * 180 / Math.PI - 64) < 1e-9, 'row at 0: the game\'s');
+  assert.ok(Math.abs(r1.fov * 180 / Math.PI - CHASE_CONFIG.fov) < 1e-9, 'row at 0: the game\'s');
   // the size law: under exponent 1 the follow distance grows less than in proportion to the height (bodies of one outline,
   // so the drawn width holds none of them back)
   const back = (exponent: number, height: number) => {
@@ -266,4 +268,42 @@ test('the rigid rows (owner, 2026-12-21): the field of view row, the size law, t
   assert.equal(rig.moves & RIG_MOVE.ahead, 0, 'no look ahead');
   assert.ok(trace.some((r) => r.target < 0.99), 'the wall cut the arm');
   for (const [t, r] of trace.entries()) assert.ok(r.arm <= r.target + 1e-6, `t ${t}: the lens is in at once (arm ${r.arm.toFixed(3)}, the world's ${r.target.toFixed(3)})`);
+});
+
+test('the drawn feet (render/drawnfeet.ts): between the last two ticks with the row off; the latest tick carried forward with it on, the landing at the latest height, a fall never under the ground', () => {
+  const flat = () => 0;
+  const run = { x: 1, y: 0, z: 2, px: 0.9, py: 0, pz: 1.9, grounded: true, pgrounded: true };
+  const q = drawnFeet(run, 0.25, false, flat);
+  assert.ok(Math.abs(q[0] - 0.925) < 1e-12 && q[1] === 0 && Math.abs(q[2] - 1.925) < 1e-12, `interpolated (today) ${q}`);
+  const p = drawnFeet(run, 0.25, true, flat);
+  assert.ok(Math.abs(p[0] - 1.025) < 1e-12 && Math.abs(p[2] - 2.025) < 1e-12, `carried forward ${p}`);
+  // the landing tick: on the ground now, in the air before: the latest height, not the fall carried on
+  const land = { x: 0, y: 0, z: 0, px: 0, py: 0.3, pz: 0, grounded: true, pgrounded: false };
+  assert.equal(drawnFeet(land, 0.9, true, flat)[1], 0);
+  // falling, not landed yet: carried forward, but never under the ground beneath
+  const fall = { x: 0, y: 0.05, z: 0, px: 0, py: 0.4, pz: 0, grounded: false, pgrounded: false };
+  assert.equal(drawnFeet(fall, 0.9, true, flat)[1], 0, 'clamped at the ground');
+  assert.ok(Math.abs(drawnFeet(fall, 0.9, true, () => -Infinity)[1] - (0.05 - 0.35 * 0.9)) < 1e-12, 'over a void it falls on');
+});
+
+test('the flagged paths of the rigid rows: the lift grows with size when asked; the picture rides its feet on steps with the vertical dial at 0 s', () => {
+  // the lens's height over the eye for two bodies, the height row the same
+  const lift = (grow: boolean, height: number) => {
+    const r = new Rig3D(); r.x = camx((c) => { c.height = 0.5; c.size.exponent = 0.7; c.size.height = grow; c.distance = 0.5; });
+    const f = { ...frameOf('charmander', 0, 0, 0), height, eye: height * 0.8, outline: classOutline(0.3) };
+    r.snapTo(0, 0, 0, 0); for (let k = 0; k < 30; k++) r.update(f);
+    return r.eye[1] - r.origin[1];
+  };
+  const ref = CAMX.size.reference;
+  assert.ok(Math.abs(lift(false, ref * 2) - lift(false, ref)) < 1e-6, 'off: the same metres over every eye');
+  const k = lift(true, ref * 2) / lift(true, ref), want = Math.pow(2, 0.7);
+  assert.ok(Math.abs(k - want) < 1e-6, `on: the lift scales as (height / reference)^exponent (${k} against ${want})`);
+  // a 0.15 m step under the feet: the picture's step offset with the vertical dial at 0 s and with it off
+  const step = (x: CamX) => {
+    const r = new Rig3D(); r.x = x; r.snapTo(0, 0, 0, 0);
+    r.update(frameOf('charmander', 0, 0, 0)); r.update(frameOf('charmander', 0, 0.15, 0.1));
+    return r.spriteStep;
+  };
+  assert.equal(step(camx((c) => { c.vertical.on = true; c.vertical.time = 0; })), 0, 'the dial at 0 s: no step offset');
+  assert.notEqual(step(camx((c) => { c.vertical.on = false; })), 0, 'the dial off: today\'s step offset');
 });

@@ -38,6 +38,7 @@ import { VISIBILITY, type BodyPolicy } from '../rules/visibility';
 import { SignalList, damageText, faintShare, fillSignals, hitFeedbackShown, latchShare, markShown, reactionShown, type SignalTransient } from './signalfill';
 import { FEEDBACK_TONES, SIGNAL_KINDS, SIGNAL_LOOK, SIGNALS, type Pattern, type SignalKind } from '../rules/signals';
 import { teamPalettes } from '../rules/teamcolours';
+import { drawnFeet } from './drawnfeet';
 import { rigWorldFor, type RigWorld } from './rigworld';
 import { anatomyOf } from '../rules/anatomy';
 import { ShotDraw, lineHeading, mouthPoint } from './shotdraw';
@@ -129,6 +130,8 @@ export class Renderer {
   quality = 1;
   /** the game's camera (render/rig3d.ts, docs/CAMERA.md "The game's camera"): CL's law */
   readonly rig = new Rig3D();
+  /** the own Pokémon's feet as drawn this frame (render/drawnfeet.ts) */
+  private readonly feetNow: [number, number, number] = [0, 0, 0];
   /** the rig's world: the map's WorldModel (useModel) and its probe */
   private modelOf: ((ctx: SimContext) => WorldModel) | null = null;
   private rigWorld: RigWorld | null = null;
@@ -563,16 +566,10 @@ export class Renderer {
     this.shotDraw.frame(ctx);
     this.useSizeRules(ctx.rules.size);
     const P = ctx.player;
-    let px = P.px + (P.x - P.px) * alpha, py = P.py + (P.y - P.py) * alpha, pz = P.pz + (P.z - P.pz) * alpha;
-    // task TW3, the experiment camera's "Draw at the frame's moment" (rules/camx.ts CAMX.predict): the own Pokémon and the
-    // camera at the latest tick carried forward by its velocity, not between the last two ticks (up to one tick late).
-    // On the ground across a landing the height is the latest tick's, and a fall carried forward never goes under the ground
-    // beneath it (the last tick of a fall would put the feet in the floor for a frame)
-    if (this.rig.x.on && this.rig.x.predict) {
-      px = P.x + (P.x - P.px) * alpha; pz = P.z + (P.z - P.pz) * alpha;
-      py = P.grounded && !P.pgrounded ? P.y : P.y + (P.y - P.py) * alpha;
-      if (py < P.y) { const g = ctx.world.support(px, pz, P.y + 0.05); if (g > -Infinity && py < g) py = Math.min(P.y, g); }
-    }
+    // the own Pokémon's feet as drawn (render/drawnfeet.ts): between the last two ticks, or with task TW3's "Draw at the
+    // frame's moment" (rules/camx.ts CAMX.predict) the latest tick carried forward. Its picture, shadow, ring, signals and
+    // the camera read this one point
+    const [px, py, pz] = drawnFeet(P, alpha, this.rig.x.on && this.rig.x.predict, (x, z, y) => ctx.world.support(x, z, y), this.feetNow);
     // over open air (a chasm: sim/hazards.ts) the camera stays at the height of the last safe ground and watches the fall,
     // instead of diving into the chasm after the Pokémon
     const overVoid = ctx.rules.hazards.enabled && ctx.world.support(px, pz, py) === -Infinity;
