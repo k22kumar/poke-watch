@@ -7,20 +7,24 @@ you will see when you raise it or lower it. The same short explanation shows und
 
 1. Start the game with `npm run dev`.
 2. Open one of these pages:
-   - The training range: `http://localhost:5173/?camx=1&campreset=4`
-   - The shape test ground: `http://localhost:5173/?mesh=shapeground&shapes=1&camx=1&campreset=4`
-3. Press the backquote key (`` ` ``, top left of the keyboard). Scroll to "Testing values".
-4. Find the groups whose names start with "Camera".
-5. Move one slider at a time. Play for a few seconds after each change.
-6. Write down the values you like. The panel does not save them: a page reload puts every value back.
-7. Tell Claude the values, or describe what you want in your own words ("the camera snaps at walls", "my Pokémon is too
-   big on screen").
+   - [Training range with the Pokémon picker](http://localhost:5173/?camx=1&campreset=5)
+   - [Shape test ground](http://localhost:5173/?mesh=shapeground&shapes=1&camx=1&campreset=5)
+3. Press backquote (`` ` ``) to free the mouse and open **Camera**. You can also open **Tuning panel** from Pause.
+4. Click a preset to try it. Use the **On** switch next to its name to go back to the normal game camera.
+5. Search for a setting, drag its slider or type a value and press Enter. Turn off **Tips** for a shorter list.
+   For preset 6 try **Room when centred** first. Search also understands “centered” and “FOV”.
+6. Press backquote again or click **×** to play. If the browser leaves the cursor free, click the game to aim.
 
-To compare with the normal game camera, set "Experiment camera on (1) / off (0)" to 0 and back to 1.
+The panel remembers each preset's edits separately until you reload. A coloured dot marks an edited preset.
+**Edited** filters the list to just your changes. Use **↶** to restore one setting or **Reset edits** to
+restore the current preset. To test another Pokémon with the same seed, open **Run → Play as**.
+The **Picture** tab contains the see-through, silhouette and resolution controls.
 
 ## The presets
 
-"Preset" sets every row at once. After a preset, you can still change any row.
+With the experiment camera on, press **0–6** during play to pick a preset. Press **C** to swap between
+the last two. The name appears briefly on screen. Custom gameplay bindings take priority, and the camera lab
+keeps its number keys for changing Pokémon. The buttons in the panel always work.
 
 | Number | Name | What it is |
 |---|---|---|
@@ -29,16 +33,60 @@ To compare with the normal game camera, set "Experiment camera on (1) / off (0)"
 | 2 | GW2 soft | The first, softer GW2 try. |
 | 3 | GW2 tight + swap | GW2 tight, and the camera moves to your left shoulder at a wall on your right. |
 | 4 | Sticky at eye height | GW2 tight's stickiness with the camera level with your Pokémon's eyes. |
+| 5 | Balanced at eye height | Tracks your Pokémon immediately, gives wide poses more room and starts closer to level aim. |
+| 6 | Balanced centred | Looks directly over your Pokémon's head. The camera adjusts to its height so the crosshair stays clear while walking. |
 
-The address part `campreset=4` picks a preset when the page opens.
+### Compare presets 5 and 6
+
+Start the same range as Charmander with [6 · Centred](http://localhost:5173/?go=1&camx=1&campreset=6&species=charmander&seed=1)
+or [5 · Shoulder](http://localhost:5173/?go=1&camx=1&campreset=5&species=charmander&seed=1).
+With either link, press **C** to switch back and forth immediately. You can also press **5** or **6** directly.
+The switch keeps your mouse adjustment and shifts the starting angle by 9°. Reload either link for a fresh start.
+
+Both use a 72° vertical field of view and respond immediately to movement and aiming. Preset 6 starts 12° down
+and puts the top of the walking poses 4° below the crosshair on open ground. It reserves 2.15 times the drawn
+height for distance, with a far limit of 5.2 times body height, capped at 9 m. The full idle and walking outline
+takes up about 35% of the screen height across the five playable size classes. Change **Room when centred** to
+bring the camera closer or move it back.
+
+Try strafing past a nearby target, then backing into a wall while firing. The centred view opens up both
+sides of the screen. Your Pokémon can fade more often during attacks and in tight spaces.
+See [the comparison](tasks/TW3.md#balanced-centred).
+
+### Try preset 5
+
+Open the same training range as [Tynamo](http://localhost:5173/?go=1&camx=1&campreset=5&species=tynamo),
+[Charmander](http://localhost:5173/?go=1&camx=1&campreset=5&species=charmander),
+[Dugtrio](http://localhost:5173/?go=1&camx=1&campreset=5&species=dugtrio) or
+[Hariyama](http://localhost:5173/?go=1&camx=1&campreset=5&species=hariyama).
+Try tracking the moving target, jumping and backing up against cover. Switch between 4 and 5 in the panel to
+compare. For a fresh starting angle, reload the page with `campreset=4` or `campreset=5`.
+
+| Setting | Preset 5 |
+|---|---|
+| Height | 0 m above each Pokémon's own eyes |
+| Distance / Size exponent | 0.55 / 1.00 |
+| Far limit per metre of height / smallest | 3.7 / 1.8 m |
+| Room for wide Pokémon | 1.35 times the width of the idle and walking poses |
+| Gap to the crosshair / Most side offset | 9° / 0.75 |
+| Field of view / Starting look angle | 72° vertical before your Settings offset / 3° down |
+| Pull in at once / Coming in / Hold / Going out | Off / 15 m/s / 0.25 s / 0.45 s |
+
+The other settings match preset 4. The camera follows running, turning and jumping immediately. It can slide in
+near walls and still moves at once if a wall blocks the slide. The wider gap helps keep attacks clear of the
+crosshair. It can make a target right beside a wide Pokémon harder to line up.
+
+At the starting angle, the median height of the full idle and walking outline across the five playable size
+classes ranges from 50% to 57% of the screen. Preset 4 spans 44% to 67%. A single pose usually looks smaller.
+See [the measurements](tasks/TW3.md#balanced-at-eye-height) for the comparison and its limits.
 
 ## Camera
 
 | Setting | What it changes |
 |---|---|
 | Experiment camera on / off | 1 uses every setting below. 0 is the normal game camera, and nothing below does anything. |
-| Distance | How far behind your Pokémon the camera sits. Higher: farther back, your Pokémon smaller, more world in view. Lower: closer and bigger. The normal camera uses 0.6. |
-| Height | How high the camera sits compared with your Pokémon's eyes. 0: level with its eyes. Higher: you look down on it and see more ground ahead. Below 0: lower, looking up a little. |
+| Distance | Sets the base distance. Room for wide Pokémon and Room when centred can push the camera farther back. The normal camera uses 0.6. |
+| Height | Raises or lowers the camera from eye level, or from the automatic height above the head when centred. |
 | Field of view | How wide the camera sees. Higher: a wider view where everything looks smaller and farther away. Lower: zoomed in. 0 keeps the game's 64°. |
 | Size exponent | How the distance changes between small and big Pokémon. 1: every Pokémon looks the same size on screen. Lower: big Pokémon look a bit bigger and small ones a bit smaller. |
 | Height grows with size | On: the Height setting is for a medium Pokémon and grows for bigger ones, so every Pokémon is seen from the same angle. Off: the same height above every Pokémon's eyes. |
@@ -50,8 +98,10 @@ The address part `campreset=4` picks a preset when the page opens.
 
 | Setting | What it changes |
 |---|---|
-| Gap to the crosshair | How far left of the crosshair your Pokémon stands. Higher: further left, more open space around the crosshair. Lower: nearer the middle. The normal camera uses 7. |
-| Most side offset | The most the camera may slide sideways to keep that gap. Lower: the camera first moves farther back to keep the gap, so every Pokémon looks smaller; only when it can go no farther does your Pokémon move toward the middle. The normal camera uses 0.75. |
+| Centre behind Pokémon | Places the camera directly behind your Pokémon and turns off shoulder swaps. |
+| Room when centred | Minimum distance in multiples of the full idle and walking height, up to the far limit. Higher gives the feet more room above the move bar. |
+| Gap to the crosshair | Higher moves your Pokémon farther left in shoulder view or lower on screen when centred. A gap under 3° when centred can make your Pokémon go see-through. |
+| Most side offset | Limits how far the camera can slide sideways in shoulder view. Lower values push the camera farther back before moving your Pokémon toward the centre. The normal camera uses 0.75. |
 | Room for wide Pokémon | A wide Pokémon is seen from at least this many times its width away, so it fits on screen. Higher: more room for wide Pokémon. The normal camera uses 0.9. |
 | Far limit per metre of height | The farthest the camera may go is this many times your Pokémon's height. Distance is a share of this limit. Higher: everything can sit farther back, also farther than the normal game allows. The limit never goes past 9 m (the levels are built for 9 m). The normal camera uses 3.5. |
 | Far limit, smallest | The far limit is never shorter than this, so tiny Pokémon still get room. The normal camera uses 1.8 m. |

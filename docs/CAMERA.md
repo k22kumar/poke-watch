@@ -46,9 +46,9 @@ under the crosshair (F132).
 A plain-language guide to every setting, for tuning by hand: docs/CAMERA_GUIDE.md.
 
 An experiment behind one flag, off by default (task TW3; D53 item 4, D57 items 2 and 3, D61; brief docs/tasks/TW3.md).
-With the flag off the game draws "The game's camera" above exactly. Turn it on with `?camx=1`, or live with the testing
-panel's row "Camera: Experiment camera on (1) / off (0)" (the tuning panel, `` ` ``, "Testing values"). Every value is a
-starting value in `src/rules/camx.ts` (`CAMX`) and a row of the panel; the panel's values are live and not saved. The
+With the flag off the game draws "The game's camera" above exactly. Turn it on with `?camx=1` or open the tuning
+panel with backquote and pick a preset in **Camera**. The switch beside the name returns to the normal game camera.
+The rows are defined in `src/rules/camx.ts` (`CAMX`). Edits apply immediately and last until reload. The
 verdict on it decides whether the 2026-11-28 "no follow-through" and lock, and the 2026-11-18 "props never stop the
 lens", are superseded (D61).
 
@@ -102,14 +102,28 @@ docs/tasks/TW3.md "The rigid camera"):
 With the vertical dial on at 0 s the Pokémon's picture rides its feet on steps too (no step smoothing of the picture).
 
 **Presets** (the owner, 2026-12-21, from measurements of Plants vs. Zombies: Garden Warfare 2's camera; values as
-given): the panel's row "Preset" or `?campreset=<index>` sets every value at once: 0 the starting values, 1 "GW2
-tight", 2 "GW2 soft", 3 "GW2 tight + swap" (`CAMX_PRESETS`). "GW2 tight" is the rigid camera the owner decided after
+given): the panel's preset buttons or `?campreset=<index>` select 0 the starting values, 1 "GW2
+tight", 2 "GW2 soft", 3 "GW2 tight + swap", 4 "Sticky at eye height", 5 "Balanced at eye height" and 6
+"Balanced centred" (`CAMX_PRESETS`).
+"GW2 tight" is the rigid camera the owner decided after
 the measurements (2026-12-21): no smoothing on any axis, no follow-through, no turn smoothing, no look ahead, pulled in at
 once, 70°, the size exponent 0.7 with the height growing by it, distance 0.57 and height 1.2 m (the calibration in
 docs/tasks/TW3.md "The rigid camera"), drawn at the frame's moment, raw mouse. "GW2 soft" keeps the first "GW2 tight" as
-its base; "GW2 tight + swap" follows the new one. Each applies over the starting values and leaves the flag
-as it is; the panel draws its rows again when the preset row is let go. What they give at our lens and framing law:
+its base; "GW2 tight + swap" follows the new one. Each applies over the starting values. The URL index alone
+leaves the flag as it is. A click in the panel enables the experiment. During play, 0–6 select and C swaps the
+last two presets. The panel restores edits for each preset without rebuilding the controls.
+What they give at our lens and framing law:
 docs/tasks/TW3.md "Presets and the GW2 measurements" (`npx tsx scripts/camxframing.ts static|scenes`).
+
+Presets 4 and 5 keep the lens at the Pokémon's eye at the starting angle and at level aim. Preset 5 uses a
+proportional distance and allows more room for wide sprites. It starts 3° down and allows a glide when retracting
+near cover. See [the tuning guide](CAMERA_GUIDE.md#try-preset-5) and [the comparison across sizes](tasks/TW3.md#balanced-at-eye-height).
+
+Preset 6 keeps preset 5's response and field of view. With **Centre behind Pokémon** on, the shoulder is zero
+and the gap is measured below the crosshair. The camera looks over the top of the idle/walk outline, accounting
+for the sprite's vertical stretch. Distance must accommodate both the width and the full drawn height, subject
+to the far limit. Height adds a trim to the automatic lift. The collision probe still starts at the anatomical
+eye. See [how to compare the two](CAMERA_GUIDE.md#compare-presets-5-and-6) and [the measurements](tasks/TW3.md#balanced-centred).
 
 **What smoothing never does** (the brief's rules, each tested in `tests/camx.test.ts` and `tests/rig3d-aim.test.ts`):
 the view's yaw and pitch are exactly the player's input unless the rotation dial is above 0, and nothing else turns the

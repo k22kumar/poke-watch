@@ -7,19 +7,21 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
-import { CAMX, CAMX_PRESETS, CAMX_ROWS, OBSTRUCTION_CODE, applyCamxPreset, obstructionOf, type CamX } from '../src/rules/camx';
+import { CAMX, CAMX_PRESETS, CAMX_ROWS, OBSTRUCTION_CODE, applyCamxPreset, camxPresetFrom, obstructionOf, type CamX } from '../src/rules/camx';
+import { framedSpecies, spriteOutline } from '../scripts/lib/silhouette';
 import { TESTING_ROWS } from '../src/rules/picture';
 import { ObstructionIndex } from '../src/render/world3d/tactical';
 import { RIG_MOVE, Rig3D, type Rig3DFrame } from '../src/render/rig3d';
 import { drawnFeet } from '../src/render/drawnfeet';
 import { CHASE_CONFIG } from '../src/render/camera';
 import { rigWorldFor } from '../src/render/rigworld';
-import { classOutline } from '../src/render/framing';
+import { classOutline, fadeFor, seen, subjectBox } from '../src/render/framing';
 import { aimRayOf } from '../src/render/hostframe';
 import { anatomyOf } from '../src/rules/anatomy';
 import { bodyOf, partnerFootprint } from '../src/rules/sizing';
 import { FRAMING, lawFor } from '../src/rules/framing';
 import { SPECIES_BY_ID } from '../src/rules/species';
+import { PROTOTYPE } from '../src/rules/heroes';
 import { testMap, type Box } from './fixtures/testmaps';
 import { createRun, disposeRun } from '../src/sim/run';
 import { compileMove } from '../src/sim/moves';
@@ -244,6 +246,76 @@ test('presets (the owner, 2026-12-21): preset 0 is the starting values, a preset
   // the page's values are untouched by a preset applied to a copy, and the panel has the row
   assert.equal(CAMX.distance, start.distance);
   assert.ok(CAMX_ROWS.some((r) => r.label === 'Preset' && r.max === CAMX_PRESETS.length - 1 && r.refresh));
+});
+
+test('Balanced at eye height frames the measured roster at its own eye height on open ground', () => {
+  const preset = camxPresetFrom(new URLSearchParams('campreset=5'));
+  assert.equal(preset, 5);
+  const x = camx((c) => applyCamxPreset(preset, c));
+  for (const id of framedSpecies()) {
+    const outline = spriteOutline(id)!.outline;
+    const f = frameOf(id, 0, 0, 0, { outline });
+    const rig = new Rig3D();
+    rig.x = x;
+    rig.update(f);
+    for (const angle of [rig.viewPitch, 0]) {
+      rig.look(0, angle - rig.viewPitch);
+      assert.ok(Math.abs(rig.eye[1] - f.eye) < 1e-9, id);
+      assert.ok(rig.backWant <= FRAMING.law.max, id);
+      const card = { l: outline.left, r: outline.right, t: outline.top, b: outline.drop ?? 0 };
+      const box = subjectBox(rig, [0, 0, 0], card, CHASE_CONFIG.reticle);
+      const halfY = rig.fov / 2, halfX = Math.atan(Math.tan(halfY) * 16 / 10);
+      assert.ok(Math.max(box.top, -box.bottom) <= halfY * 180 / Math.PI, `${id} vertical crop`);
+      assert.ok(Math.max(box.right, -box.left) <= halfX * 180 / Math.PI, `${id} horizontal crop`);
+      assert.equal(fadeFor(box.depth), 0, `${id} crowds the crosshair`);
+    }
+  }
+});
+
+test('centred preset keeps the roster on axis and the idle/walk outline below the crosshair', () => {
+  const preset = camxPresetFrom(new URLSearchParams('campreset=6'));
+  assert.equal(preset, 6);
+  const x = camx((c) => applyCamxPreset(preset, c));
+  for (const id of framedSpecies()) {
+    const rig = new Rig3D(), o = spriteOutline(id)!.outline;
+    rig.x = x;
+    rig.update(frameOf(id, 0, 0, 0, { outline: o }));
+    assert.ok(rig.backWant <= FRAMING.law.max, id);
+    const start = rig.viewPitch;
+    for (const angle of [start, 0, 20 * Math.PI / 180]) {
+      rig.look(0.75, angle - rig.viewPitch);
+      assert.equal(rig.shoulderUsed, 0, id);
+      assert.ok(Math.abs(seen(rig, 0, 0, 0)[0]) < 1e-9, id);
+      const box = subjectBox(rig, [0, 0, 0], { l: o.left, r: o.right, t: o.top, b: o.drop ?? 0 }, CHASE_CONFIG.reticle);
+      assert.equal(fadeFor(box.depth), 0, `${id} crowds the crosshair`);
+      if (PROTOTYPE.includes(id)) {
+        if (angle === start) {
+          const span = (Math.tan(box.top * Math.PI / 180) - Math.tan(box.bottom * Math.PI / 180)) / (2 * Math.tan(rig.fov / 2));
+          assert.ok(span >= 0.32 && span <= 0.38, `${id} starting outline height ${span}`);
+          assert.ok(Math.abs(box.top + 4) < 0.01, `${id} starting gap ${-box.top}°`);
+        }
+        assert.ok(-box.bottom < rig.fov * 90 / Math.PI, `${id} feet off screen`);
+        const halfX = Math.atan(Math.tan(rig.fov / 2) * 4 / 3);
+        assert.ok(Math.max(box.right, -box.left) <= halfX * 180 / Math.PI, `${id} clipped at 4:3`);
+      }
+    }
+  }
+});
+
+test('switching between shoulder and centred presets restores the view without restarting', () => {
+  const rig = new Rig3D(), f = frameOf('charmander', 1, 0, 2, { outline: spriteOutline('charmander')!.outline });
+  rig.x = camx((c) => applyCamxPreset(5, c));
+  rig.update(f);
+  const before = rig.sample(1280, 720);
+  assert.ok(rig.shoulderUsed > 0);
+  applyCamxPreset(6, rig.x);
+  rig.update(f);
+  assert.equal(rig.shoulderUsed, 0);
+  assert.equal(rig.fov, before.fov);
+  assert.ok(rig.eye[1] > f.eye);
+  applyCamxPreset(5, rig.x);
+  rig.update(f);
+  assert.deepEqual(rig.sample(1280, 720), before);
 });
 
 test('the rigid rows (owner, 2026-12-21): the field of view row, the size law, the pull-in at once, the look ahead off', () => {

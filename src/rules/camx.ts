@@ -74,11 +74,12 @@ export const CAMX = {
    *  tuning so I can just manually tune myself"). Each starts at the value the game uses today (`FRAMING`,
    *  `CHASE_CONFIG`, `RIG3D`), and only the experiment camera reads it: the shipped constants stay as they are (the maps
    *  are sized from FRAMING.law, so the far bound's top, 9 m, is not a row).
-   *  `frame`: where the Pokémon stands in the picture. `side`: the gap (degrees) between its right edge and the
-   *  crosshair; `shoulderMax`: the most the camera may sit to the side, as a share of its distance; `wide`: a wide
+   *  `frame`: where the Pokémon stands in the picture. `side`: the gap (degrees) left of the crosshair, or below
+   *  it when centred. Centred framing reserves `tall` times the sprite's idle/walk height behind the body.
+   *  `shoulderMax`: the most the camera may sit to the side, as a share of its distance; `wide`: a wide
    *  Pokémon is seen from at least this × its drawn width; `k` and `min`: the far bound is k × the body's height, never
    *  under `min` m (and never over 9 m) */
-  frame: { side: 7, shoulderMax: 0.75, wide: 0.9, k: 3.5, min: 1.8 },
+  frame: { centred: false, tall: 2.15, side: 7, shoulderMax: 0.75, wide: 0.9, k: 3.5, min: 1.8 },
   /** looking about: `neutral` the view's starting angle below the horizon (degrees: where the view starts and returns to
    *  after a reset; the mouse moves it from there, and a change shifts the view in use by the same amount); `up` and
    *  `down` how far the view may turn above and below the horizon. (The camera's swing over the Pokémon when looking down
@@ -161,6 +162,11 @@ const GW2_TIGHT: Deep<CamX> = {
   obstacle: { on: true, in: 15, hold: 0.25, out: 0.45, instant: true }, wall: { swap: 0 },
   predict: true, rawMouse: true,
 };
+const STICKY_EYE: Deep<CamX> = { ...GW2_TIGHT, distance: 0.7, height: 0, size: { exponent: 0.7, reference: 1.21, height: false } };
+const BALANCED: Deep<CamX> = {
+  ...STICKY_EYE, distance: 0.55, size: { exponent: 1 }, frame: { k: 3.7, wide: 1.35, side: 9 },
+  fov: 72, look: { neutral: 3 }, obstacle: { ...STICKY_EYE.obstacle, instant: false },
+};
 export const CAMX_PRESETS: readonly { name: string; values: Deep<CamX> }[] = [
   { name: 'Starting values', values: {} },
   { name: 'GW2 tight', values: GW2_TIGHT },
@@ -170,7 +176,14 @@ export const CAMX_PRESETS: readonly { name: string; values: Deep<CamX> }[] = [
   // pokemon ... but I like the stickiness of this new preset": "GW2 tight" with the lens at the Pokémon's own eye, and
   // the distance that keeps a medium Pokémon about 55 % of the screen's height there (0.7: docs/tasks/TW3.md "Every
   // camera number as a row")
-  { name: 'Sticky at eye height', values: { ...GW2_TIGHT, distance: 0.7, height: 0, size: { exponent: 0.7, reference: 1.21, height: false } } },
+  { name: 'Sticky at eye height', values: STICKY_EYE },
+  // Keep the rigid eye-level view. Scale the arm with anatomical height and reserve space for wide idle/walk
+  // poses. Only the pull-in at obstacles can glide. See scripts/camxframing.ts roster and docs/CAMERA_GUIDE.md.
+  { name: 'Balanced at eye height', values: BALANCED },
+  // Same response and FOV as 5. Frame the head below the crosshair on the body's axis.
+  { name: 'Balanced centred', values: {
+    ...BALANCED, frame: { ...BALANCED.frame, centred: true, side: 4, k: 5.2 }, look: { neutral: 12 },
+  } },
 ];
 let preset = 0;
 /** the preset applied last (its index in CAMX_PRESETS) */
@@ -211,15 +224,17 @@ const C = 'Camera', F = 'Camera: framing', LK = 'Camera: looking about', S = 'Ca
 export const CAMX_ROWS: Row[] = [
   sw(C, 'Experiment camera on (1) / off (0)', 'Turns this whole set of camera settings on. 0 is the normal game camera; none of the rows below do anything at 0.', () => CAMX.on, (v) => { CAMX.on = v; }),
   { ...num(C, 'Preset', `Sets every row at once to a saved mix, which you can then tweak: ${CAMX_PRESETS.map((p, i) => `${i} ${p.name}`).join(', ')}.`, 0, CAMX_PRESETS.length - 1, 1, camxPreset, (v) => applyCamxPreset(v)), refresh: true },
-  num(C, 'Distance (share of far)', 'How far behind your Pokémon the camera sits. Higher: farther back, your Pokémon smaller on screen, more of the world in view. Lower: closer and bigger. The normal camera uses 0.6.', 0.3, 1, 0.05, () => CAMX.distance, (v) => { CAMX.distance = v; }),
-  num(C, 'Height (m)', `How high the camera sits compared with your Pokémon's eyes. 0: level with its eyes. Higher: you look down on it and see more ground ahead. Below 0: lower, looking up a little. (Up to ${HEIGHT_MAX} m.)`, -1, HEIGHT_MAX, 0.05, () => CAMX.height, (v) => { CAMX.height = v; }),
+  num(C, 'Distance (share of far)', 'Higher moves the camera farther back. Room for wide Pokémon and Room when centred can keep the camera back even if you lower this. The normal camera uses 0.6.', 0.3, 1, 0.01, () => CAMX.distance, (v) => { CAMX.distance = v; }),
+  num(C, 'Height (m)', `Raises or lowers the camera from eye level, or from the automatic height above the head when centred. Higher shows more ground. Lower brings your Pokémon closer to the crosshair. (Up to ${HEIGHT_MAX} m.)`, -1, HEIGHT_MAX, 0.05, () => CAMX.height, (v) => { CAMX.height = v; }),
   num(C, 'Field of view (°, 0 = game\'s)', 'How wide the camera sees, top to bottom. Higher: wider view, everything looks smaller and farther. Lower: zoomed in. 0 keeps the game\'s 64°. Your Settings field-of-view slider adds to it.', 0, 90, 1, () => CAMX.fov, (v) => { CAMX.fov = v; }),
   num(C, 'Size exponent', 'How the distance changes between small and big Pokémon. 1: every Pokémon looks the same size on screen. Lower: big Pokémon look a bit bigger, small ones a bit smaller (closer to real life).', 0.3, 1, 0.05, () => CAMX.size.exponent, (v) => { CAMX.size.exponent = v; }),
   sw(C, 'Height grows with size', 'On: the Height row is for a medium Pokémon and grows for bigger ones, so every Pokémon is seen from the same angle. Off: the same height above every Pokémon\'s eyes.', () => CAMX.size.height, (v) => { CAMX.size.height = v; }),
   num(C, 'Size reference (m)', 'The Pokémon size the Distance and Height rows are set for. 1.21 m is a medium Pokémon. You rarely need to change this.', 0.5, 3, 0.01, () => CAMX.size.reference, (v) => { CAMX.size.reference = v; }),
   sw(C, 'Draw at the frame\'s moment', 'On: your Pokémon and the camera are drawn exactly where they are right now. Off: drawn a split second behind (the normal game), which can feel a touch floaty.', () => CAMX.predict, (v) => { CAMX.predict = v; }),
   sw(C, 'Raw mouse', 'On: the mouse turns the camera by exactly how far you move it, with no speed-up from your computer\'s mouse settings. Click into the game again after changing it.', () => CAMX.rawMouse, (v) => { CAMX.rawMouse = v; }),
-  num(F, 'Gap to the crosshair (°)', 'How far left of the crosshair your Pokémon stands. Higher: further left, more open space around the crosshair. Lower: closer to the middle. The normal camera uses 7.', 0, 20, 0.5, () => CAMX.frame.side, (v) => { CAMX.frame.side = v; }),
+  sw(F, 'Centre behind Pokémon', 'On puts the camera directly behind your Pokémon and raises it to see over the head. Side offset and shoulder swaps have no effect while centred.', () => CAMX.frame.centred, (v) => { CAMX.frame.centred = v; }),
+  num(F, 'Room when centred', 'Minimum distance in multiples of the full idle and walking height, up to the far limit. Higher gives the feet more room above the move bar.', 1, 3, 0.05, () => CAMX.frame.tall, (v) => { CAMX.frame.tall = v; }),
+  num(F, 'Gap to the crosshair (°)', 'Higher moves your Pokémon farther left, or lower on screen when centred. A gap under 3° when centred can make your Pokémon go see-through.', 0, 20, 0.5, () => CAMX.frame.side, (v) => { CAMX.frame.side = v; }),
   num(F, 'Most side offset', 'The most the camera may slide sideways to keep that gap, as a share of its distance. Lower: the camera first moves farther back to keep the gap (every Pokémon looks smaller), and only when it can go no farther does your Pokémon move toward the middle. The normal camera uses 0.75.', 0, 1.5, 0.05, () => CAMX.frame.shoulderMax, (v) => { CAMX.frame.shoulderMax = v; }),
   num(F, 'Room for wide Pokémon', 'A wide Pokémon is seen from at least this many times its width away, so it fits on screen. Higher: wide Pokémon get more room. The normal camera uses 0.9.', 0, 2, 0.05, () => CAMX.frame.wide, (v) => { CAMX.frame.wide = v; }),
   num(F, 'Far limit per metre of height', 'The farthest the camera may go is this many times your Pokémon\'s height (Distance is a share of that). Higher: everything can sit farther back. Never beyond 9 m. The normal camera uses 3.5.', 1, 8, 0.1, () => CAMX.frame.k, (v) => { CAMX.frame.k = v; }),

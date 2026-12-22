@@ -20,7 +20,7 @@ import { BTN, NO_INPUT, freshAimState, type InputFrame, type SimContext } from '
 import { aimRayOf } from '../src/render/hostframe';
 import { classOutline } from '../src/render/framing';
 import { Rig3D, type RigProbe } from '../src/render/rig3d';
-import { CAMX, applyCamxPreset } from '../src/rules/camx';
+import { CAMX, CAMX_PRESETS, applyCamxPreset } from '../src/rules/camx';
 
 const D2R = Math.PI / 180;
 
@@ -70,7 +70,7 @@ function aimAt(rig: Rig3D, ctx: SimContext, T: readonly number[]) {
     let lo = -60, hi = 85;
     for (let k = 0; k < 40; k++) {
       const p = (lo + hi) / 2;
-      rig.userPitch = p - FRAMING.neutralPitch;
+      rig.userPitch = p - (rig.x.on ? rig.x.look.neutral : FRAMING.neutralPitch);
       settle();
       const need = -Math.atan2(T[1] - rig.eye[1], Math.hypot(T[0] - rig.eye[0], T[2] - rig.eye[2])) / D2R;
       if (need > p) lo = p; else hi = p;
@@ -168,15 +168,15 @@ test('TW3: with the experiment camera on, close range: the first target the cros
   } finally { CAMX.on = false; }
 });
 
-test('TW3: with the "GW2 tight" preset (rigid, 70°, the lens over the eye, the size law) the crosshair on a small target is on it, clear, and the shot lands', () => {
+for (const preset of [1, 5, 6]) test(`TW3: with "${CAMX_PRESETS[preset].name}" the crosshair on a small target is on it, clear, and the shot lands`, () => {
   CAMX.on = true;
-  applyCamxPreset(1);
+  applyCamxPreset(preset);
   try {
     for (const viewSight of [false, true]) for (const id of BODIES) {
       const S = sizes(id);
       for (const past of [0.45, 1, 2.5, 6, 12]) for (const side of [0, 35]) {
         const d = Math.max(S.offset, S.foot + S.r) + past, r = shot(id, viewSight, d, side);
-        assert.ok(r.reach && r.on && r.clear && r.landed, `GW2 tight, ${id}, ${viewSight ? 'eye' : 'muzzle'}, ${d.toFixed(2)} m, ${side}°: reach ${r.reach}, on ${r.on}, clear ${r.clear}, landed ${r.landed}`);
+        assert.ok(r.reach && r.on && r.clear && r.landed, `${CAMX_PRESETS[preset].name}, ${id}, ${viewSight ? 'eye' : 'muzzle'}, ${d.toFixed(2)} m, ${side}°: reach ${r.reach}, on ${r.on}, clear ${r.clear}, landed ${r.landed}`);
       }
     }
   } finally { applyCamxPreset(0); CAMX.on = false; }

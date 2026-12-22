@@ -42,7 +42,8 @@ const cam = (name: string, preset: number | null, over: (x: CamX) => void = () =
 };
 const CAMS: Cam[] = [cam('today', null), cam('starting values', 0), cam('GW2 tight, first', 0, (x) => {
   x.distance = 0.4; x.height = 0.3; x.horizontal.time = 0.03; x.vertical.time = 0.05; x.air.air = 0.06; x.air.landing = 0.15; x.follow.on = false; x.rotation.time = 0;
-}), cam('GW2 tight, no predict', 1, (x) => { x.predict = false; }), cam(CAMX_PRESETS[1].name, 1)];
+}), cam('GW2 tight, no predict', 1, (x) => { x.predict = false; }),
+...CAMX_PRESETS.slice(1).map((p, i) => cam(p.name, i + 1))];
 
 /** the phases of the script (s): the inputs per tick */
 type Phase = { name: string; from: number; to: number };

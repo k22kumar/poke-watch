@@ -25,6 +25,8 @@ import { pinchActive } from '../sim/combat';
 import { FEATURED, PROTOTYPE, heroKit, lineage } from '../rules/heroes';
 import type { SimContext } from '../sim/types';
 import { COAT_NAMES } from '../rules/reactions';
+import { h, btn } from './dom';
+import { TuningPanel } from './tuning';
 import { HudConsole } from './hudconsole';
 import { NO_FORCE, consoleModel, type ConsoleKeys, type HudForce } from './hudmodel';
 import { tagLineOf } from '../rules/tags';
@@ -33,29 +35,12 @@ import { registry } from '../assets/registry';
 import { signalSection, type SignalSettings } from './signalsettings';
 import { TYPE_OF, typeBadge, itemIcon, ICON_LICENSE } from './pixicons';
 import { WEIGHT_NAMES } from '../rules/species';
-import { AA_CHOICES, AA_LABEL, DYN_TARGETS, RENDER_SCALES, TESTING_ROWS, type AaChoice } from '../rules/picture';
+import { AA_CHOICES, AA_LABEL, DYN_TARGETS, RENDER_SCALES, type AaChoice } from '../rules/picture';
 
 function outlineText(g: CanvasRenderingContext2D, t: string, x: number, y: number, color: string) {
   for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) drawText(g, t, x + dx, y + dy, '#1b1630');
   drawText(g, t, x, y, color);
 }
-
-type Attrs = Record<string, any>;
-type Kid = Node | string | null | undefined | false;
-function h(tag: string, attrs: Attrs = {}, ...kids: Kid[]): HTMLElement {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === null || v === undefined || v === false) continue;
-    if (k === 'class') el.className = v;
-    else if (k === 'style') el.setAttribute('style', v);
-    else if (k === 'html') el.innerHTML = v;
-    else if (k.startsWith('on')) (el as any)[k.toLowerCase()] = v;
-    else el.setAttribute(k, v === true ? '' : String(v));
-  }
-  for (const c of kids) if (c != null && c !== false) el.append(c as any);
-  return el;
-}
-const btn = (label: Kid | Kid[], onclick: () => void, cls = 'btn', extra: Attrs = {}) => h('button', { type: 'button', class: cls, onclick, ...extra }, ...(Array.isArray(label) ? label : [label]));
 
 interface UISettings extends SignalSettings { volume: number; music: number; master: number; cries: number; muted: boolean; quality: number; numbers: boolean; camera: string; shake: number; combat: 'aimed' | 'assist' | 'auto'; sens: number; invertY: boolean; fov: number; keys: KeyBindings; pad: PadBindings; graphics: 'auto' | 'compat'; renderScale: number; aa: AaChoice; dynRes: number; showFps: boolean }
 interface UIHooks {
@@ -76,6 +61,8 @@ interface UIHooks {
   applySettings(): void;
   resetSettings(): void;
   preview(kind: 'cry' | 'sfx' | 'music'): void;
+  tuningCursor(open: boolean): void;
+  camLab: boolean;
   tuning(): { rules: any; ctx: SimContext | null; god(on: boolean): void; killAll(): void };
   /** developer roster (docs/PLAYABILITY.md): `dev` (?dev=1) adds the All Pokémon view to the partner screen */
   dev: boolean;
@@ -137,6 +124,7 @@ const MENU_ORDER = ['screen-bindings', 'screen-settings', 'screen-help', 'screen
 
 export class UI {
   root: HTMLElement;
+  private tuner!: TuningPanel;
   private screens: Record<string, HTMLElement> = {};
   private backs: Record<string, () => void> = {};
   private hud!: Record<string, HTMLElement>;
@@ -255,6 +243,22 @@ export class UI {
       this.bindTo(e.code === 'Delete' || e.code === 'Backspace' ? null : e.code);
       return;
     }
+    const tuning = this.visible('tuning');
+    if (tuning || (!name && /^(KeyC|Digit[0-9])$/.test(e.code))) {
+      const keys = resolveBindings(DEFAULT_KEYS, this.hooks.settings.keys);
+      const typing = t?.matches?.('input[type=number],input[type=search]');
+      const close = keys.tuning.includes(e.code) && (!typing || e.code === 'Backquote');
+      const escape = e.code === 'Escape' && !t?.matches?.('input[type=search]:not(:placeholder-shown)');
+      if (tuning && (close || escape)) {
+        e.preventDefault(); e.stopPropagation();
+        if (!e.repeat) this.toggleTuning();
+        return;
+      }
+      if (!name && !typing && this.hooks.tuning().ctx?.state === 'play' && this.tuner.shortcut(e, keys)) {
+        e.preventDefault(); e.stopPropagation(); return;
+      }
+      if (tuning) return;
+    }
     if (!name) return;
     const typing = t?.tagName === 'INPUT' && (t as HTMLInputElement).type === 'text';
     const k = e.key;
@@ -348,7 +352,8 @@ export class UI {
     this.root.append(h('div', { id: 'match-loading', class: 'box hidden', role: 'status', 'aria-live': 'polite' }, 'Loading Pokémon…'));
     this.add('overlay-evolve', h('div', { class: 'screen' }, h('div', { class: 'rays' }), h('div', { class: 'box txt', id: 'evotxt' })));
     for (const n of ['screen-pause', 'screen-end', 'screen-settings', 'screen-bindings', 'screen-help', 'screen-credits']) this.add(n, h('div', { class: 'screen dim' }));
-    this.add('tuning', h('div', { class: 'box' }));
+    const tuning = this.add('tuning', h('div', { class: 'box' }));
+    this.tuner = new TuningPanel(tuning, () => this.toggleTuning(), this.hooks.camLab);
   }
 
   /** the match's art is loading (main.ts startRun): a short line over the frozen first frame */
@@ -709,6 +714,7 @@ export class UI {
 
   // ------------------------------------------------------------ menus
   pause(ctx: SimContext | null) {
+    this.show('tuning', false);
     const scr = this.screens['screen-pause'];
     scr.innerHTML = '';
     scr.append(h('div', { class: 'box menu' },
@@ -733,7 +739,7 @@ export class UI {
     el.textContent = text;
     el.classList.toggle('hidden', !text);
   }
-  unpause() { this.pauseNote(''); this.capture = null; this.show('screen-pause', false); this.show('screen-settings', false); this.show('screen-bindings', false); this.show('screen-help', false); this.show('screen-credits', false); }
+  unpause() { this.show('tuning', false); this.pauseNote(''); this.capture = null; this.show('screen-pause', false); this.show('screen-settings', false); this.show('screen-bindings', false); this.show('screen-help', false); this.show('screen-credits', false); }
 
   private statRows(ctx: SimContext) {
     const s = ctx.stats;
@@ -746,6 +752,7 @@ export class UI {
   }
 
   end(ctx: SimContext) {
+    this.show('tuning', false);
     const scr = this.screens['screen-end'];
     scr.innerHTML = '';
     scr.append(h('div', { class: 'box menu end lose' },
@@ -954,15 +961,16 @@ export class UI {
   toggleTuning() {
     const el = this.screens['tuning'];
     const on = el.classList.contains('hidden');
-    if (on) this.buildTuning();
+    if (on) this.tuner.open(this.buildRunControls());
     this.show('tuning', on);
+    this.hooks.tuningCursor(on);
+    const menu = this.activeMenu();
+    if (!on && menu) this.focusDefault(menu);
   }
 
-  private buildTuning() {
+  private buildRunControls() {
     const T = this.hooks.tuning();
-    const el = this.screens['tuning'];
-    el.innerHTML = '';
-    el.append(h('div', { style: 'font-weight:700;font-size:15px' }, 'Tuning (live rules)'), h('div', { class: 'sub2' }, 'Edits apply to this run immediately. Defaults live in src/rules/defaults.ts.'));
+    const el = h('div', {}, h('h4', {}, 'Play as'));
     const groups: [string, [string, number, number, number][]][] = [
       ['Player', [['hero.topSpeed', 3, 15, 0.1], ['player.dashCooldown', 0.2, 4, 0.1], ['player.regenPerSec', 0, 5, 0.05], ['damage.playerMult', 0.2, 6, 0.1]]],
       ['Enemies', [['enemy.steerRate', 1, 30, 0.5], ['enemy.knockDecay', 1, 20, 0.5]]],
@@ -989,36 +997,14 @@ export class UI {
       if (r.id === T.ctx?.player.species.id) o.selected = true;
       pick.append(o);
     }
-    // first under the heading, so it is in view without scrolling the panel
-    el.children[1].after(h('h4', {}, 'Play as'), h('div', { class: 'row play-as' }, pick, btn('Restart as', () => { if (this.hooks.become(pick.value)) this.show('tuning', false); else this.hooks.sound('denied'); }, 'btn small')));
-    // task TW2: the testing values (rules/picture.ts TESTING_ROWS), live, not saved; later tasks add rows there
-    el.append(h('h4', {}, 'Testing values'), h('div', { class: 'sub2' }, 'Picture and camera values to try in play. Not saved: a reload brings the defaults back.'));
-    let group = '';
-    for (const r of TESTING_ROWS) {
-      if (r.group !== group) { group = r.group; el.append(h('h4', {}, group)); }
-      if (r.kind === 'number') {
-        const val = h('span', {}, String(r.get()));
-        const inp = h('input', { type: 'range', min: r.min, max: r.max, step: r.step, value: r.get(), 'aria-label': `${group}: ${r.label}`, title: r.help }) as HTMLInputElement;
-        inp.oninput = () => { r.set(Number(inp.value)); val.textContent = inp.value; };
-        // a row that sets other rows (task TW3's camera presets): draw the panel again when it is let go, where it was
-        if (r.refresh) inp.onchange = () => { const top = el.scrollTop; this.buildTuning(); el.scrollTop = top; };
-        el.append(h('div', { class: 'row', title: r.help }, h('span', {}, r.label), inp, val));
-        // what the row changes, in plain words, under it (task TW3: the owner reads it while tuning)
-        el.append(h('div', { class: 'sub2', style: 'margin:-2px 0 8px;font-size:11px;opacity:.75;max-width:420px' }, r.help));
-      } else {
-        const inp = h('input', { type: 'color', value: r.get() || '#8cf2ff', 'aria-label': `${group}: ${r.label}`, title: r.help }) as HTMLInputElement;
-        const note = h('span', {}, r.get() ? '' : 'team');
-        inp.oninput = () => { r.set(inp.value); note.textContent = ''; };
-        el.append(h('div', { class: 'row', title: r.help }, h('span', {}, r.label), inp, btn('Reset', () => { r.set(''); note.textContent = 'team'; }, 'btn small'), note));
-        el.append(h('div', { class: 'sub2', style: 'margin:-2px 0 8px;font-size:11px;opacity:.75;max-width:420px' }, r.help));
-      }
-    }
+    el.firstElementChild!.after(h('div', { class: 'row play-as' }, pick, btn('Restart as', () => { if (this.hooks.become(pick.value)) this.show('tuning', false); else this.hooks.sound('denied'); }, 'btn small')),
+      h('small', { class: 'tune-note' }, 'Restart with the same seed. Sliders below change this run immediately.'));
     let god = false;
     el.append(h('div', { class: 'btns' },
       btn('Clear wild', () => T.killAll(), 'btn small'),
       btn('God: off', function (this: HTMLElement) { god = !god; T.god(god); this.textContent = god ? 'God: on' : 'God: off'; }, 'btn small'),
-      btn('Close', () => this.toggleTuning(), 'btn small'),
     ));
+    return el;
   }
 
   // ------------------------------------------------------------ damage numbers overlay

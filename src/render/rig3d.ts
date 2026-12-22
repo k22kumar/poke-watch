@@ -37,7 +37,7 @@
 // enemies, combat, speed or the direction the Pokémon moves in.
 import { FRAMING, cameraDistance, followDistance, type Framing, type LawShape } from '../rules/framing';
 import { CHASE_CONFIG, RETICLE_Y, boomElevation, lookPitchRange, smoothDamp, type ChaseSettings, type ViewSample } from './camera';
-import { shoulderFor, type IdealArm, type Outline } from './framing';
+import { LEAN_FROM, shoulderFor, type IdealArm, type Outline } from './framing';
 import { CAMX, HEIGHT_MAX, type CamX } from '../rules/camx';
 
 /** the 3D rig's own numbers (the law's are FRAMING.law; the orbit, step and look band are CHASE_CONFIG's, as today) */
@@ -256,7 +256,8 @@ export class Rig3D {
    *  starting angle (`look.neutral`) in the same rule */
   private elevation(up: number): number {
     if (!this.x.on) return boomElevation(up);
-    const E = CFG.elevation, p = this.x.look.neutral + up, e = clamp(p + CFG.reticle.below, E[0], E[1]);
+    const gap = this.centred ? this.x.frame.side : CFG.reticle.below;
+    const E = CFG.elevation, p = this.x.look.neutral + up, e = clamp(p + gap, E[0], E[1]);
     return p <= e ? e : p;
   }
   /** the own Pokémon's see-through for a lens `gap` m from it: today's renderer rule, or the experiment's `fade` rows */
@@ -282,7 +283,8 @@ export class Rig3D {
   private fy = 0;
   private probe: RigProbe | null = null;
   private ready = false; private fresh = false; private sizeSet = false;
-  private sizeV = [0, 0, 0, 0];
+  private sizeV = [0, 0, 0, 0, 0];
+  private centred = false;
   /** Task TW3: the experiment camera's testing values (rules/camx.ts CAMX, by reference; a test may give its own). With
    *  `x.on` false nothing below is read and every number the rig composes is today's */
   x: CamX = CAMX;
@@ -317,7 +319,7 @@ export class Rig3D {
 
   snapTo(x: number, y: number, z: number, yaw = this.yaw) {
     this.px = x; this.py = y; this.pz = z; this.fy = y; this.yaw = yaw; this.ready = true;
-    this.stepY = 0; this.ly = y; this.lGround = false; this.fresh = true; this.sizeSet = false; this.sizeV = [0, 0, 0, 0]; this.sizeL = false;
+    this.stepY = 0; this.ly = y; this.lGround = false; this.fresh = true; this.sizeSet = false; this.sizeV.fill(0); this.sizeL = false;
     this.yawRate = this.vx = this.vy = this.vz = this.turned = 0; this.lastX = x; this.lastY = y; this.lastZ = z;
     this.yawIn = yaw; this.pitchIn = this.userPitch; this.yawV = this.pitchV = 0;
     this.syncAnchors(x, y, z); this.side = 1; this.swapped = false; this.swapT = 0;
@@ -381,20 +383,29 @@ export class Rig3D {
       this.yawRate += (this.turned / dt - this.yawRate) * q; this.vx += (vx - this.vx) * q; this.vy += (vy - this.vy) * q; this.vz += (vz - this.vz) * q;
     } else if (this.fresh) this.yawRate = this.vx = this.vy = this.vz = 0;
     this.turned = 0; this.lastX = f.x; this.lastY = f.y; this.lastZ = f.z;
+    // Switch framing in one frame so the old shoulder cannot carry over into the centred view.
+    const centred = this.x.on && this.x.frame.centred;
+    if (this.centred !== centred) {
+      this.centred = centred;
+      this.sizeSet = this.sizeL = false;
+      this.sizeV.fill(0);
+      this.side = 1; this.swapped = false; this.swapT = 0;
+    }
     // the law for this body, eased over frame.settle when the body changes (a tag, an evolution)
     const sh = this.law(f), D = sh.back, V = this.sizeV, st = CFG.frame.settle;
-    if (!this.sizeSet) { this.backWant = D; this.shoulderWant = sh.shoulder; this.eyeH = f.eye; this.bodyH = f.height; this.sizeSet = true; }
+    if (!this.sizeSet) { this.backWant = D; this.shoulderWant = sh.shoulder; this.eyeH = f.eye; this.bodyH = f.height; this.cornerTop = sh.top; this.sizeSet = true; }
     else {
       [this.backWant, V[0]] = smoothDamp(this.backWant, D, V[0], st, dt); [this.shoulderWant, V[1]] = smoothDamp(this.shoulderWant, sh.shoulder, V[1], st, dt);
       [this.eyeH, V[2]] = smoothDamp(this.eyeH, f.eye, V[2], st, dt); [this.bodyH, V[3]] = smoothDamp(this.bodyH, f.height, V[3], st, dt);
+      if (centred) [this.cornerTop, V[4]] = smoothDamp(this.cornerTop, sh.top, V[4], st, dt);
+      else this.cornerTop = sh.top;
     }
-    this.cornerTop = sh.top;
-    if (this.x.on) {
+    if (this.x.on && !centred) {
       // TW3: the left shoulder's law (the outline mirrored), for the swap near a wall on the right
       const shL = this.law(f, true).shoulder;
       if (!this.sizeL) { this.shoulderWantL = shL; this.vL = 0; this.sizeL = true; } else [this.shoulderWantL, this.vL] = smoothDamp(this.shoulderWantL, shL, this.vL, st, dt);
-      this.bodyR = f.radius ?? f.height / 3;
     } else this.sizeL = false;
+    if (this.x.on) this.bodyR = f.radius ?? f.height / 3;
     this.px = f.x; this.py = f.y + this.stepY; this.pz = f.z; this.fy = f.y;
     this.probe = f.probe;
     // TW3: the experiment's field of view row (0: the game's)
@@ -444,7 +455,7 @@ export class Rig3D {
     // TW3: the hand's side: the right shoulder, or the left after a swap near a wall (moving across at the swap's speed)
     const X = this.x, xon = X.on;
     let s = this.shoulderWant, hsg = 1;
-    if (xon) {
+    if (xon && !this.centred) {
       this.swap(P, ox, oyw, oz, rx, rz, dt);
       const sg = Math.sin((this.side * Math.PI) / 2);
       if (sg < 0) { s = -sg * this.shoulderWantL; hsg = -1; } else s = sg * this.shoulderWant;
@@ -644,7 +655,15 @@ export class Rig3D {
   private armFor(e: number, e0: number, yaw = this.yaw): [number, number, number] {
     const A = armOf(this.backWant, e, e0, yaw);
     if (A[1] < 0) A[1] = 0;
-    // TW3: the height row, the lens's offset from the eye (down to half the eye's height, up to 0.3 m)
+    // Centred: orbit the top of the stable idle/walk outline. The card stretches by 1/cos(a) at
+    // lens elevation a above the feet. For the arm to point at that stretched top at elevation e,
+    // D sin(a - e) = top. Use the card's stretch cap at steep angles. Terrain still cuts this arm
+    // from the anatomical eye, and the height row adds the player's trim afterwards.
+    if (this.x.on && this.centred) {
+      const D = this.backWant, top = this.cornerTop;
+      const a = Math.min(LEAN_FROM, e + Math.asin(clamp(top / D, 0, 1)));
+      A[1] = D * Math.sin(e) + top / Math.cos(a) - this.eyeH;
+    }
     if (this.x.on) {
       // with "Height grows with size" the row is for the reference body and scales with the size law
       const Z = this.x.size, k = Z.height ? Math.pow(this.bodyH / Z.reference, Z.exponent) : 1;
@@ -654,7 +673,7 @@ export class Rig3D {
   }
 
   /** the law for the body framed (rigLaw) */
-  private law(f: Rig3DFrame, mirror = false): IdealArm {
+  private law(f: Rig3DFrame, mirror = false): Pick<IdealArm, 'back' | 'shoulder' | 'top'> {
     if (!this.x.on) return rigLaw(f.outline, f.height, f.law);
     // TW3: the distance row is the law's share (followDistance never goes past the far bound); the left shoulder frames
     // the outline mirrored, so its left edge stands the keep-out's side right of the crosshair
@@ -666,6 +685,12 @@ export class Rig3D {
     const Fx: Framing = { ...FRAMING, law: { ...FRAMING.law, k: FR.k, min: Math.min(FR.min, FRAMING.law.max) }, reticle: { ...FRAMING.reticle, side: FR.side } };
     const Z = X.size, p = Z.exponent;
     const share = p === 1 ? X.distance : (X.distance * cameraDistance(Z.reference, Fx) * Math.pow(f.height / Z.reference, p)) / cameraDistance(f.height, Fx);
+    if (FR.centred) {
+      // A zero shoulder cap in followDistance would force every body to its far limit to fit a side gap.
+      const o = f.outline, far = cameraDistance(f.height, Fx);
+      const back = Math.min(far, Math.max(far * share, FR.wide * (o.left + o.right), FR.tall * (o.top + (o.drop ?? 0))));
+      return { back, shoulder: 0, top: o.top };
+    }
     const L = { ...(f.law ?? FRAMING.law), share: clamp(share, 0, 1), wide: FR.wide, shoulderMax: FR.shoulderMax };
     const o = mirror ? { ...f.outline, left: f.outline.right, right: f.outline.left } : f.outline;
     return rigLaw(o, f.height, L, Fx, { ...CFG.reticle, side: FR.side });

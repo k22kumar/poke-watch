@@ -5,19 +5,23 @@
 //              share that gives the median body 55 % of the screen's height; a softer size law (exponents 0.7, 0.5)
 //   scenes     the owner's checks per preset: a Tiny body's lens over the ground and the tall grass; Eternatus and the
 //              crosshair; a jump and a drop; backing into a wall; a narrow corridor; standing in the tall grass
-// usage: npx tsx scripts/camxframing.ts <static|scenes|calibrate>
+//   roster     compare the presets across size classes and actual frames, at the starting angle and level
+// usage: npx tsx scripts/camxframing.ts <static|scenes|calibrate|roster>
 import '../tests/setup/physics';
 import '../tests/setup/nav';
 import { CAMX, CAMX_PRESETS, applyCamxPreset, type CamX } from '../src/rules/camx';
 import { Rig3D, gapFade, type Rig3DFrame, type RigProbe } from '../src/render/rig3d';
 import { rigWorldFor } from '../src/render/rigworld';
-import { classOutline, type Outline } from '../src/render/framing';
+import { classOutline, fadeFor, seen, subjectBox, type Outline } from '../src/render/framing';
+import { CHASE_CONFIG } from '../src/render/camera';
 import { anatomyOf } from '../src/rules/anatomy';
-import { bodyOf, partnerFootprint } from '../src/rules/sizing';
+import { bodyOf, partnerFootprint, SIZE_CLASS_NAMES } from '../src/rules/sizing';
 import { cameraDistance, lawFor } from '../src/rules/framing';
 import { SPECIES_BY_ID } from '../src/rules/species';
 import { defaultRules } from '../src/rules/defaults';
-import { framedSpecies, spriteOutline } from './lib/silhouette';
+import { PROTOTYPE } from '../src/rules/heroes';
+import { RANGE_TARGETS } from '../src/rules/targets';
+import { framedSpecies, playFrames, spriteOutline } from './lib/silhouette';
 import { createRun, disposeRun } from '../src/sim/run';
 import { testMap, type Box } from '../tests/fixtures/testmaps';
 import type { SimContext } from '../src/sim/types';
@@ -47,25 +51,15 @@ type Body = ReturnType<typeof bodyFor>;
 const frameOf = (b: Body, x: number, y: number, z: number, probe: RigProbe | null, extra: Partial<Rig3DFrame> = {}): Rig3DFrame =>
   ({ dt: 1 / 60, x, y, z, grounded: true, eye: b.eye, height: b.height, outline: b.outline, law: lawFor(b.id), lookYaw: 0, lookPitch: 0, probe, radius: b.radius, ...extra });
 
-/** a point on the screen (0..1 from the top left) of the rig's view, or null behind the lens */
-function screen(rig: Rig3D, p: readonly number[]): [number, number] | null {
-  const s = rig.sample(W, H), d = [p[0] - s.eye[0], p[1] - s.eye[1], p[2] - s.eye[2]];
-  const f = s.dir, r = [-Math.cos(s.yaw), 0, Math.sin(s.yaw)], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-  const ahead = d[0] * f[0] + d[1] * f[1] + d[2] * f[2];
-  if (ahead <= 1e-6) return null;
-  const t = Math.tan(s.fov / 2);
-  return [0.5 + (d[0] * r[0] + d[2] * r[2]) / ahead / (2 * t * s.aspect), 0.5 - (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / ahead / (2 * t)];
-}
-
-/** the body's picture on the screen at the rig's view: its head's top, its feet row, its left and right edges, as the
- *  card is drawn (camera-facing, on the body's axis: TW1's depth pull keeps the same pixels) */
+/** The full idle/walk outline projected like the renderer, including the extra stretch seen from above. */
 function picture(rig: Rig3D, b: Body, x: number, y: number, z: number) {
-  const s = rig.sample(W, H), rx = -Math.cos(s.yaw), rz = Math.sin(s.yaw), o = b.outline, mid = y + (o.top - (o.drop ?? 0)) / 2;
-  const top = screen(rig, [x, y + o.top, z])!, foot = screen(rig, [x, y - (o.drop ?? 0), z])!, axis = screen(rig, [x, mid, z])!;
-  const right = screen(rig, [x + rx * o.right, mid, z + rz * o.right])!, left = screen(rig, [x - rx * o.left, mid, z - rz * o.left])!;
-  const visible = Math.min(1, foot[1]) - Math.max(0, top[1]);
-  const covers = right[0] >= 0.5 && left[0] <= 0.5 && top[1] <= 0.5 && foot[1] >= 0.5;
-  return { top: top[1], foot: foot[1], whole: foot[1] - top[1], visible, centre: (left[0] + right[0]) / 2, right: right[0], covers };
+  const o = b.outline, deg = Math.PI / 180, tv = Math.tan(rig.fov / 2);
+  const box = subjectBox(rig, [x, y, z], { l: o.left, r: o.right, t: o.top, b: o.drop ?? 0 }, CHASE_CONFIG.reticle);
+  const top = 0.5 - Math.tan(box.top * deg) / (2 * tv), foot = 0.5 - Math.tan(box.bottom * deg) / (2 * tv);
+  const left = 0.5 + Math.tan(box.left * deg) / (2 * tv * W / H), right = 0.5 + Math.tan(box.right * deg) / (2 * tv * W / H);
+  const visible = Math.max(0, Math.min(1, foot) - Math.max(0, top));
+  const covers = right >= 0.5 && left <= 0.5 && top <= 0.5 && foot >= 0.5;
+  return { top, foot, whole: foot - top, visible, centre: (left + right) / 2, right, covers };
 }
 
 /** the rig at rest on open ground (no world), the body at the origin looking +z */
@@ -82,10 +76,59 @@ function atRest(b: Body, x: CamX) {
 /** the framed species nearest each height (the anatomy table's), and the roster's median */
 function nearest(h: number, ids: string[]) { return ids.reduce((a, id) => (Math.abs(anatomyOf(SPECIES_BY_ID[id], defaultRules).height - h) < Math.abs(anatomyOf(SPECIES_BY_ID[a], defaultRules).height - h) ? id : a)); }
 
-if (what === 'static') {
+if (what === 'roster') {
+  // Open ground, facing +z. Use the renderer's card projection (including stretch) and its fixed fade threshold,
+  // even when the preset changes the margin reserved by the rig. Count each clip/row/frame once, not time in play.
+  const roster = framedSpecies().map((id) => ({ b: bodyFor(id), frames: playFrames(spriteOutline(id)!) }));
+  const target = RANGE_TARGETS.targets.find((t) => t.species === 'geodude')!;
+  const targetY = bodyFor(target.species).height / 2;
+  const median = (v: number[]) => {
+    v.sort((a, b) => a - b);
+    return (v[Math.floor((v.length - 1) / 2)] + v[Math.floor(v.length / 2)]) / 2;
+  };
+  for (const { name, x } of CAMS) for (const level of [false, true]) {
+    const rows = roster.map(({ b, frames }) => {
+      const rig = new Rig3D();
+      rig.x = x;
+      rig.snapTo(0, 0, 0, 0);
+      rig.update(frameOf(b, 0, 0, 0, null));
+      if (level) rig.look(0, -rig.viewPitch);
+      const tv = Math.tan(rig.fov / 2), deg = Math.PI / 180;
+      const origin = [0, 0, 0], { whole: span, centre } = picture(rig, b, 0, 0, 0);
+      const pitchError = Math.abs(seen(rig, target.dx, targetY, -target.dz)[1]);
+      const onAxis = Math.abs(seen(rig, 0, 0, 0)[0]) < 1e-9;
+      let aspect = 0, walkFades = 0, combat = 0, fades = 0;
+      for (const { clip, card } of frames) {
+        const f = subjectBox(rig, origin, card, CHASE_CONFIG.reticle);
+        if (clip === 'idle' || clip === 'walk') {
+          if (fadeFor(f.depth) > 0) walkFades++;
+          // Minimum aspect to contain the pose. A vertical crop fails at every aspect.
+          const tall = Math.tan(Math.max(f.top, -f.bottom) * deg) > tv;
+          aspect = Math.max(aspect, tall ? Infinity : Math.tan(Math.max(-f.left, f.right) * deg) / tv);
+        } else {
+          combat++;
+          if (fadeFor(f.depth) > 0) fades++;
+        }
+      }
+      return { id: b.id, size: bodyOf(b.sp).className, span, centre, onAxis, pitchError, aspect, walkFades, combat, fades };
+    });
+    console.log(`\n${name}, ${level ? 'level' : 'start'} | median idle/walk outline height (%) by class: ${SIZE_CLASS_NAMES.join(', ')}`);
+    for (const group of [rows.filter((r) => PROTOTYPE.includes(r.id)), rows]) {
+      const heights = SIZE_CLASS_NAMES.map((s) => (100 * median(group.filter((r) => r.size === s).map((r) => r.span))).toFixed(1));
+      const cuts = [16 / 9, 16 / 10, 4 / 3].map((a) => group.filter((r) => r.aspect > a).length);
+      const position = x.on && x.frame.centred
+        ? `axis at 50% across ${group.filter((r) => r.onAxis).length}`
+        : `centre 28–33% across ${group.filter((r) => r.centre >= 0.28 && r.centre <= 0.33).length}`;
+      const walkFades = group.reduce((n, r) => n + r.walkFades, 0);
+      const error = group.reduce((n, r) => n + r.pitchError, 0) / group.length;
+      const fades = group.reduce((n, r) => n + r.fades, 0), combat = group.reduce((n, r) => n + r.combat, 0);
+      console.log(`${group.length} bodies: ${heights.join(' ')} | any idle/walk crop (16:9, 16:10, 4:3) ${cuts.join('/')} | ${position} | idle/walk fades ${walkFades} | combat fade ${fades}/${combat} | mean vertical gap to Geodude ${error.toFixed(2)}°`);
+    }
+  }
+} else if (what === 'static') {
   const ids = framedSpecies().filter((id) => SPECIES_BY_ID[id] && !bodyOf(SPECIES_BY_ID[id], defaultRules.size).authored);
   const hs = ids.map((id) => anatomyOf(SPECIES_BY_ID[id], defaultRules).height).sort((a, b) => a - b);
-  console.log(`roster: ${ids.length} framed species; anatomy height median ${hs[Math.floor(hs.length / 2)].toFixed(2)} m, range ${hs[0].toFixed(2)}–${hs.at(-1)!.toFixed(2)} m (heights come in size-class steps); field of view ${(new Rig3D().fov * 180 / Math.PI).toFixed(0)}° vertical, 16:9, the neutral look ${11}° down`);
+  console.log(`roster: ${ids.length} framed species; anatomy height median ${hs[Math.floor(hs.length / 2)].toFixed(2)} m, range ${hs[0].toFixed(2)}–${hs.at(-1)!.toFixed(2)} m (heights come in size-class steps); 16:9, each preset at its own field of view and starting angle`);
   const B = [0.52, 1.21, 1.58, 3.8].map((h) => bodyFor(nearest(h, ids)));
   console.log('\nat rest, standing still, the neutral look: head top % down / centre % across / height on screen % (visible) / right edge % across / camera m behind the axis / lens m over the feet');
   for (const b of B) {
@@ -253,4 +296,4 @@ if (what === 'static') {
       console.log(`   ${b.id.padEnd(11)} ${c.name.padEnd(18)} lens ${(e[1] - y).toFixed(2)} m over the ground, ${Math.hypot(e[0] + 12, e[2] - 17.5).toFixed(2)} m behind: ${inside ? 'inside the grass (the near-lens fade clears it, as today; the row at 0 keeps it solid)' : 'outside the grass'}`);
     } finally { disposeRun(ctx); }
   }
-} else { console.error('usage: npx tsx scripts/camxframing.ts <static|scenes|calibrate>'); process.exit(2); }
+} else { console.error('usage: npx tsx scripts/camxframing.ts <static|scenes|calibrate|roster>'); process.exit(2); }

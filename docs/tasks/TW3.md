@@ -569,3 +569,94 @@ felt nice but I like the stickiness of this new preset".
      eye height. Alternative: "GW2 tight"'s 0.57 (68 %). Measure: `camxframing.ts calibrate`.
   4. The help shows under every testing row, the picture's included. Alternative: the camera rows only. Criterion: every
      row has a plain explanation of at least 20 characters. Test: "every testing row carries its explanation".
+
+### Balanced at eye height
+
+Preset 5 is a playtest recommendation. It keeps preset 4's eye height and immediate movement. The selection
+favoured consistent framing across classes, a clear crosshair and a smaller vertical correction to the first
+range dummy. The targets were the earlier 55% medium outline height and 28–33% horizontal centre at 16:9.
+
+I compared distance shares of 0.55–0.70, exponents of 0.8–1, width multipliers of 0.9–1.4, far limits of
+3.5–3.9 per metre of height, gaps of 7–9°, fields of view of 68–72° and starting angles of 3–11° in several
+passes. I chose a 3° starting angle to bring the sight closer to the 8 m Geodude's height. At 9° of horizontal
+gap, fewer attacks triggered the fade. A 72° field of view gave wide sprites room on narrower screens.
+These are trade-offs for play, with no claim that one set of values feels best to every player.
+
+**Framing.** Run `node --import tsx scripts/camxframing.ts roster`. The rig uses the anatomy and the sprite
+outline for each species on flat ground. The projection uses the renderer's card stretch and a zero FOV offset.
+The outline covers all idle and walking poses. The crop counts use each pose separately. The fade counts use
+the renderer's crosshair test on attack, shoot, charge and hurt frames, counting every direction and frame once.
+Each pose has equal weight regardless of its duration. The vertical gap ignores horizontal aim.
+
+| Starting view | 4 · Sticky | 5 · Balanced |
+|---|---:|---:|
+| Median outline height by class, Tiny through Extra Large, 58 heroes | 44 / 44 / 53 / 53 / 67% | 50 / 53 / 54 / 51 / 57% |
+| Heroes centred 28–33% across at 16:9 | 31 | 56 |
+| Heroes with any idle or walking crop at 16:9 / 16:10 / 4:3 | 3 / 5 / 19 | 0 / 0 / 0 |
+| Same check across all 240 measured species | 14 / 32 / 81 | 0 / 0 / 3 |
+| Hero combat frames triggering the fade out of 16,104 | 953 | 497 |
+| Mean absolute vertical angle from the crosshair to Geodude's centre, 58 heroes | 8.25° | 1.46° |
+
+I also loaded all 58 heroes individually on the seed 1 range in Node. At spawn the rig kept the full arm
+and each hero's eye height. Tynamo's arm was 1.16 m, Charmander's 1.94 m and Hariyama's 5.04 m.
+At level aim the 240 measured species fit at 16:9 and 16:10 with preset 5. The three 4:3 exceptions are Guzzlord,
+Cetitan and Gouging Fire. At steep angles or against walls the sprite can still crop or fade. The largest open
+ground shoulder offset among the heroes grew from 2.82 to 3.29 m. Very close targets inside that offset
+cannot be centred (F132).
+
+**Motion.** The replay and obstacle scripts use class outlines. For each of `4` and `5`, run
+`node --import tsx scripts/rigstats.ts --gate --campreset 5` and
+`node --import tsx scripts/camtight.ts --enclosed --campreset 5` with that number.
+
+| Check | 4 · Sticky | 5 · Balanced |
+|---|---:|---:|
+| Lens clearance failures, 24,007 replay frames | 0 | 0 |
+| Close-up fade while moving | 2.5% | 1.6% |
+| Obstacle-induced moves over 0.5 m in one frame, 300 runs | 471 | 241 |
+| Frames behind a solid, same runs | 0 | 0 |
+
+Adding `--camx-set obstacle.instant=true` to the preset 5 obstacle run gave 464 abrupt moves. This is why
+the preset allows the camera to slide near walls. The largest move with the slide was still 4.88 m.
+In `scripts/camxlatency.ts --hz 60,144 --species <id>`, Tynamo, Charmander, Chikorita, Corviknight and
+Hariyama all responded to mouse and movement in the same simulated frame. The shot line agreed with the
+crosshair at firing to 0.001 m at 10 m. This measures the game loop only. Browser and display latency and
+the player's judgment remain unmeasured.
+
+### Balanced centred
+
+Preset 6 puts the body axis at 50% of the screen width. It retains preset 5's immediate tracking, raw mouse,
+72° vertical field of view and obstacle settings. With just the side gap and shoulder limit set to zero on 5,
+all 58 playable idle/walk outlines reached the crosshair fade zone. The centred camera therefore looks over
+each sprite's head. It uses one outline across idle and walking poses so the camera stays steady through a stride.
+
+I chose 2.15 times the full drawn height for the distance minimum and 4° for the vertical gap. I used the
+bottom 8% of the screen as a margin for the feet. At 2.05 times height, 32 playable outlines entered that
+margin. At 2.15, one did, reaching 92.05% down the screen. At 2.25, none did and the Pokémon appeared smaller.
+With a 3° gap, 1,706 combat frames triggered the fade. At 5° the count fell to 1,187 but 18 outlines entered
+the bottom margin. I chose 12° down to keep more horizon in view than 14° while giving up only 0.05° in
+mean vertical alignment with the range dummy.
+
+Run the [same diagnostics as preset 5](#balanced-at-eye-height) with `--campreset 6` for motion. The roster
+command compares all presets. The starting view assumes open ground and a zero field-of-view adjustment.
+
+| Check | 5 · Shoulder | 6 · Centred |
+|---|---:|---:|
+| Median idle/walk outline height by playable size class, Tiny to Extra Large | 50 / 53 / 54 / 51 / 57% | 35 / 35 / 35 / 35 / 35% |
+| Playable species with any idle/walk crop at 16:9 / 16:10 / 4:3 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Playable idle/walk frames triggering crosshair fade out of 4,936 | 0 | 0 |
+| Playable combat frames triggering crosshair fade out of 16,104 | 497 | 1,423 |
+| Mean vertical correction to Geodude at 8 m | 1.46° | 3.31° |
+| Lens clearance failures in 24,007 replay frames | 0 | 0 |
+| Obstacle moves over 0.5 m in a frame, 300 enclosed runs | 241 | 257 |
+| Frames with more than half close-up fade in those runs | 841 | 2,046 |
+| Frames behind a solid in those runs | 0 | 0 |
+
+At the seed 1 range spawn all 58 playable bodies started with a clear crosshair and full arm. In the wider
+set of 240 sprites, the 9 m cap allowed the bottoms of Stakataka and Eternatus to crop. The limit stays in place
+for the maps. Very tight turns can still force an abrupt pull-in. The largest obstacle move in the enclosed
+test was 10.01 m with Wailord. Look ahead reduced the count of abrupt moves to 194 at 0.20 s but introduced
+velocity-based movement, so it stays off as in preset 5.
+
+The 80 shots in the preset 6 aim test landed. Charmander responded to turns and movement within the same
+simulated frame at 60 and 144 Hz. [Compare the presets in play](../CAMERA_GUIDE.md#compare-presets-5-and-6)
+to judge tracking, the space around your Pokémon and the fade during combat.

@@ -184,6 +184,11 @@ const ui = new UI({
   applySettings: () => ui_applySettings(),
   signals3d: true,
 
+  camLab: camlab,
+  tuningCursor: (open) => {
+    if (open) { input.releaseLock(); input.clearButtons(); }
+    else if (!paused && !ui.menuOpen() && ctx?.state === 'play') captureForPlay();
+  },
   tuning: () => ({
     rules: ctx?.rules ?? {},
     ctx,
@@ -771,7 +776,10 @@ async function boot() {
     (window as any).pokewatchThree = view;
   }
   input.onLockLost = () => { if (ctx && !paused && (ctx.state === 'play' || ctx.state === 'dead') && !ui.menuOpen()) setPaused(true); };
-  input.onLockGained = () => { if (resumePending && paused) setPaused(false); };
+  input.onLockGained = () => {
+    ui.show('tuning', false);
+    if (resumePending && paused) setPaused(false);
+  };
   input.onLockError = () => {
     if (!resumePending) return;
     resumePending = false;
