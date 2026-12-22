@@ -51,7 +51,7 @@ import { deepMerge, type DeepPartial } from './core/util';
 import type { Rules } from './rules/defaults';
 import { signalLookFrom } from './rules/signals';
 import { bodyPolicyFrom } from './rules/visibility';
-import { CAMX, applyCamxPreset, camxFrom, camxPresetFrom } from './rules/camx';
+import { CAMX, applyCamxPreset, applyCamxValues, camxFrom, camxPresetFrom, camxValuesFrom } from './rules/camx';
 import { teamPalettes, toHex } from './rules/teamcolours';
 import { cries } from './assets/cries';
 import { artLoader } from './assets/loader';
@@ -120,6 +120,8 @@ const camlab = params.has('camlab');
 if (camxFrom(params)) CAMX.on = true;
 // a camera preset at load (?campreset=<index>: rules/camx.ts CAMX_PRESETS)
 { const k = camxPresetFrom(params); if (k !== null) applyCamxPreset(k); }
+// a shared camera's changed values (?cam=path:value,...: a tester's report link; src/ui/tuning.ts shows them as edits)
+{ const cam = params.get('cam'); if (cam) applyCamxValues(camxValuesFrom(cam)); }
 let lab: CamLab | null = null;
 /** mouse look consumed this frame (|dx| + |dy|), for the overlay */
 let lookMoved = 0;

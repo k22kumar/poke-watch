@@ -246,7 +246,7 @@ export class UI {
     const tuning = this.visible('tuning');
     if (tuning || (!name && /^(KeyC|Digit[0-9])$/.test(e.code))) {
       const keys = resolveBindings(DEFAULT_KEYS, this.hooks.settings.keys);
-      const typing = t?.matches?.('input[type=number],input[type=search]');
+      const typing = t?.matches?.('input[type=number],input[type=search],input[type=text],textarea');
       const close = keys.tuning.includes(e.code) && (!typing || e.code === 'Backquote');
       const escape = e.code === 'Escape' && !t?.matches?.('input[type=search]:not(:placeholder-shown)');
       if (tuning && (close || escape)) {
@@ -353,7 +353,10 @@ export class UI {
     this.add('overlay-evolve', h('div', { class: 'screen' }, h('div', { class: 'rays' }), h('div', { class: 'box txt', id: 'evotxt' })));
     for (const n of ['screen-pause', 'screen-end', 'screen-settings', 'screen-bindings', 'screen-help', 'screen-credits']) this.add(n, h('div', { class: 'screen dim' }));
     const tuning = this.add('tuning', h('div', { class: 'box' }));
-    this.tuner = new TuningPanel(tuning, () => this.toggleTuning(), this.hooks.camLab);
+    this.tuner = new TuningPanel(tuning, () => this.toggleTuning(), this.hooks.camLab, () => {
+      const sp = this.hooks.tuning().ctx?.player.species;
+      return sp ? { id: sp.id, name: sp.name } : undefined;
+    });
   }
 
   /** the match's art is loading (main.ts startRun): a short line over the frozen first frame */

@@ -15,10 +15,35 @@ you will see when you raise it or lower it. The same short explanation shows und
    For preset 6 try **Room when centred** first. Search also understands “centered” and “FOV”.
 6. Press backquote again or click **×** to play. If the browser leaves the cursor free, click the game to aim.
 
-The panel remembers each preset's edits separately until you reload. A coloured dot marks an edited preset.
+The panel remembers each preset's edits separately. A reload keeps the preset in use and its edits (they are in
+the address); the other presets' edits are lost. A coloured dot marks an edited preset.
 **Edited** filters the list to just your changes. Use **↶** to restore one setting or **Reset edits** to
 restore the current preset. To test another Pokémon with the same seed, open **Run → Play as**.
 The **Picture** tab contains the see-through, silhouette and resolution controls.
+
+## Send your camera, or load a friend's
+
+The address bar always holds the camera you are using. A reload keeps your settings, and the address opens the same
+camera on another computer.
+
+To send your camera:
+1. Open the panel and click **Share**.
+2. Optional: type what felt good or bad in the notes box. Say which Pokémon and which place.
+3. Click **Copy report**, then paste it into a message.
+
+The report lists the preset, each setting you changed (old value → new value), the Pokémon, your notes, and an
+**Open it** link. The link starts the training range with the same Pokémon and the same camera, and your changes show
+as edits.
+
+To try a camera someone sent you:
+- Click its **Open it** link, or
+- Click **Share**, paste the whole report (or only the link) into **Paste a report or link**, and click **Load**.
+
+Loading replaces that preset's edits. Your edits to the other presets stay.
+
+For a tester on the public site: open the site's address with `?camx=1&campreset=6` at the end (or `5`), press
+backquote, and tune. Their changes stay in their own browser. They change nothing for anyone else until you load
+their report.
 
 ## The presets
 

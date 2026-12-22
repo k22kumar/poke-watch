@@ -660,3 +660,37 @@ velocity-based movement, so it stays off as in preset 5.
 The 80 shots in the preset 6 aim test landed. Charmander responded to turns and movement within the same
 simulated frame at 60 and 144 Hz. [Compare the presets in play](../CAMERA_GUIDE.md#compare-presets-5-and-6)
 to judge tracking, the space around your Pokémon and the fade during combat.
+
+### Sharing a camera (2026-12-22)
+
+The owner (2026-12-22): "optimize the ui/ux etc whatever you need to to make it easy/efficient/effective for us to test
+out tweak camera settings to quickly find what we like and report back easily". The owner plans to let friends test
+presets 5 and 6 and send back what they like.
+
+What it adds (`src/rules/camx.ts` "Sharing a camera", `src/ui/tuning.ts`, docs/CAMERA_GUIDE.md "Send your camera, or
+load a friend's"):
+- **Share** in the Camera tab: a notes box, **Copy report** and **Paste a report or link** with **Load**.
+- The report is plain text: the preset, each changed row (old → new), the Pokémon, the notes, and an **Open it** link
+  (`?go=1&species=<id>&camx=1&campreset=<i>&cam=<path>:<value>,…`). The link starts the range as that Pokémon with
+  that camera; its values show as edits of the preset.
+- The address bar holds the camera in use (preset and changed values), 400 ms after the dials rest. A reload keeps the
+  preset in use and its edits.
+- Notes and the paste box are text fields: game keys, preset keys and the panel's close key (except backquote and Esc)
+  do not act while typing in them.
+
+Decided without asking (D10):
+- **The values as CAMX paths, not row indices or an encoded blob.** A path (`frame.tall:2.4`) stays right when rows
+  move or are added, and a person can read it. Rejected: row indices (a link breaks when a row is added) and a base64
+  blob (unreadable in a chat). Test: tests/tuning.test.ts "a shared camera round-trips".
+- **Only a CAMX number or switch of the same kind is set, never the flag `on` or the sample points; each value is
+  snapped to its row's range and step.** A pasted link can change nothing else. Test: "a pasted camera sets only
+  camera numbers and switches".
+- **The address bar, not local storage, keeps the camera across a reload.** The address is also the link to send, and
+  nothing stays hidden in the browser after the test. Rejected: local storage (invisible, and it would reload old
+  edits after the test ended). Test: "the address keeps other parameters and holds the camera in use".
+- Numbers in a link are rounded to 4 decimals. Every row's step is 0.01 or coarser, so a row's value is never changed.
+
+Checks: the unit tests above plus "a report reads back as its camera" and "values a link set at load count as edits".
+In headless Chromium on a private build: copy, the clipboard text, typing "2" and "C" in the notes (no preset change),
+the address after an edit, loading the report after switching to preset 1, and opening the report's link in a fresh
+page (preset 6, "Edited 1", Height 0.5). No console errors.

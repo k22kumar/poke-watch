@@ -229,7 +229,7 @@ input[type=text]:focus-visible { box-shadow: 0 0 0 2px var(--frame), 0 0 0 5px v
 #tuning [hidden] { display: none !important; }
 #tuning :is(input, select, button) { font: inherit; color: inherit; min-width: 0; }
 #tuning :is(button, summary, input[type=range]) { cursor: pointer; }
-#tuning :is(button, summary, input, select):focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+#tuning :is(button, summary, input, select, textarea):focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
 #tuning :is(input[type=number], input[type=search], select) {
   border: 1px solid #aab6c5; background: white; border-radius: 6px; padding: 4px 6px; min-height: 30px;
   user-select: text; -webkit-user-select: text;
@@ -257,6 +257,12 @@ input[type=text]:focus-visible { box-shadow: 0 0 0 2px var(--frame), 0 0 0 5px v
 #tuning .tune-choice[aria-pressed=true] b { background: var(--frame); color: white; }
 #tuning .tune-choice.edited::after { content: ''; background: #bd472a; width: 7px; height: 7px; margin-left: auto; border-radius: 50%; }
 #tuning .tune-filter { margin-top: 9px; }
+#tuning .tune-share { display: grid; gap: 6px; margin: 4px 0 8px; padding: 8px; background: #eef3f8; border: 1px solid #c6cfdb; border-radius: 7px; }
+#tuning .tune-share textarea { font: inherit; resize: vertical; border: 1px solid #aab6c5; border-radius: 6px; padding: 5px 6px; background: white; user-select: text; -webkit-user-select: text; }
+#tuning .tune-share input[type=text] { flex: 1; width: 0; border: 1px solid #aab6c5; background: white; border-radius: 6px; padding: 4px 6px; min-height: 30px; user-select: text; -webkit-user-select: text; }
+#tuning .tune-share .tune-main { background: #226955; border-color: #226955; color: white; }
+#tuning .tune-share .tune-main:hover { background: #1b5142; }
+#tuning .tune-line > .tune-btn[aria-pressed=true] { background: var(--paper-sel); border-color: #926e1a; }
 #tuning .tune-filter button { padding-inline: 6px; }
 #tuning .compact .tune-help { display: none; }
 #tuning .compact .tune-dial { padding-block: 4px; }

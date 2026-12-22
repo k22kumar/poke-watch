@@ -1,6 +1,6 @@
 // Live testing only. Edits belong to one preset for the lifetime of the page. Leave the built-in
 // values, saved settings and the simulation alone when comparing cameras.
-import { CAMX, CAMX_PRESETS, CAMX_ROWS, applyCamxPreset, camxPreset } from '../rules/camx';
+import { CAMX, CAMX_PRESETS, CAMX_ROWS, applyCamxPreset, applyCamxValues, camxDiff, camxPreset, camxQuery, camxShareFrom, type CamxValue } from '../rules/camx';
 import { TESTING_ROWS, type TestingRow } from '../rules/picture';
 import type { KeyBindings } from '../input/bindings';
 import { h, btn } from './dom';
@@ -22,6 +22,44 @@ export class CameraEdits {
   get active() { return camxPreset(); }
   count(i = this.active) { return this.edits.get(i)?.size ?? 0; }
   original(r: Numeric) { return this.edits.get(this.active)?.get(r)?.base; }
+  /** the active preset's edits, in the panel's order */
+  list() {
+    const edits = this.edits.get(this.active);
+    return cameraRows.flatMap((r) => { const e = edits?.get(r); return e ? [{ label: r.label, ...e }] : []; });
+  }
+
+  constructor() {
+    // values a link set at load (`?cam=`) count as edits of its preset
+    const diff = camxDiff(this.active);
+    if (diff.length) { applyCamxPreset(this.active); this.adopt(diff); }
+  }
+
+  /** set shared values over the active preset and record each row they move as an edit (snapped to the row's range) */
+  private adopt(values: readonly CamxValue[]) {
+    const before = cameraRows.map((r) => r.get());
+    applyCamxValues(values);
+    cameraRows.forEach((r, i) => {
+      const snapped = dialValue(r, r.get());
+      if (snapped !== r.get()) r.set(snapped);
+      if (r.get() !== before[i]) this.record(r, before[i]);
+    });
+  }
+
+  /** load a shared camera: its preset fresh, then its values as edits. Earlier edits of that preset are replaced */
+  load(preset: number, values: readonly CamxValue[]) {
+    if (preset !== this.active) this.previous = this.active;
+    this.edits.delete(preset);
+    applyCamxPreset(preset);
+    this.adopt(values);
+    enable.set(1);
+  }
+
+  private record(r: Numeric, base: number) {
+    if (!this.edits.has(this.active)) this.edits.set(this.active, new Map());
+    const edits = this.edits.get(this.active)!;
+    if (base === r.get()) edits.delete(r);
+    else edits.set(r, { base, value: r.get() });
+  }
 
   select(i: number) {
     if (!CAMX_PRESETS[i]) return;
@@ -36,10 +74,7 @@ export class CameraEdits {
   change(r: Numeric, value: number) {
     const base = this.original(r) ?? r.get();
     r.set(value);
-    if (!this.edits.has(this.active)) this.edits.set(this.active, new Map());
-    const edits = this.edits.get(this.active)!;
-    if (base === r.get()) edits.delete(r);
-    else edits.set(r, { base, value: r.get() });
+    this.record(r, base);
   }
 
   reset() {
@@ -55,6 +90,30 @@ export function cameraKey(code: string, bindings: KeyBindings, lab: boolean, pre
   if (lab || !/^Digit[0-9]$/.test(code)) return null;
   const i = Number(code.slice(-1));
   return CAMX_PRESETS[i] ? i : null;
+}
+
+/** A tester's report: the camera in words, their notes, and a link that opens the same camera. Plain text, so it pastes
+ *  into any chat */
+export function cameraReport(o: {
+  preset: number; edits: { label: string; base: number; value: number }[]; species?: string; notes: string; link: string;
+}): string {
+  const n = o.edits.length;
+  const lines = [`Camera: ${o.preset} · ${CAMX_PRESETS[o.preset].name}${n ? `, ${n} change${n > 1 ? 's' : ''}` : ', no changes'}`];
+  for (const e of o.edits) lines.push(`  ${e.label}: ${e.base} → ${e.value}`);
+  if (o.species) lines.push(`Pokémon: ${o.species}`);
+  if (o.notes.trim()) lines.push(`Notes: ${o.notes.trim()}`);
+  lines.push(`Open it: ${o.link}`);
+  return lines.join('\n');
+}
+
+/** `search` with the shared camera's parameters put in place of the old ones (none when the experiment is off) */
+export function cameraSearch(search: string, camera: string | null, species?: string): string {
+  const q = new URLSearchParams(search);
+  for (const k of ['camx', 'campreset', 'cam']) q.delete(k);
+  if (species) q.set('species', species);
+  let out = q.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',');
+  if (camera) out += (out ? '&' : '') + camera;
+  return out ? '?' + out : '';
 }
 
 function toggle(name: string, change: () => void) {
@@ -137,8 +196,11 @@ export class TuningPanel {
   private sync = () => {};
   private toast = h('div', { class: 'preset-toast hidden', role: 'status' });
   private timeout?: number;
+  private urlTimer?: number;
 
-  constructor(private root: HTMLElement, close: () => void, private lab: boolean) {
+  /** `species`: the Pokémon played now, for the report and its link */
+  constructor(private root: HTMLElement, close: () => void, private lab: boolean,
+    private species: () => { id: string; name: string } | undefined = () => undefined) {
     root.setAttribute('aria-label', 'Live tuning');
     root.setAttribute('role', 'region');
     const nav = h('div', { class: 'tune-tabs', role: 'group', 'aria-label': 'Settings category' });
@@ -187,8 +249,26 @@ export class TuningPanel {
     return true;
   }
 
+  /** Keep the address bar on the camera in use, so a reload keeps it and the address is a link to it. Waits until the
+   *  dials rest: browsers throttle frequent address changes */
+  private remember() {
+    window.clearTimeout(this.urlTimer);
+    this.urlTimer = window.setTimeout(() => {
+      const search = cameraSearch(location.search, CAMX.on ? camxQuery(this.camera.active) : null);
+      if (search !== location.search) history.replaceState(history.state, '', location.pathname + search + location.hash);
+    }, 400);
+  }
+
+  /** the tester's report for the camera in use, with a link that opens the same camera as the same Pokémon */
+  report(notes = '') {
+    const sp = this.species();
+    const link = location.origin + location.pathname + cameraSearch('go=1', camxQuery(this.camera.active), sp?.id);
+    return cameraReport({ preset: this.camera.active, edits: this.camera.list(), species: sp?.name, notes, link });
+  }
+
   private choose(i: number) {
     this.camera.select(i);
+    this.remember();
     if (!this.root.classList.contains('hidden')) {
       this.sync();
       if (this.tab === 'Camera') return;
@@ -220,8 +300,41 @@ export class TuningPanel {
       tips.setAttribute('aria-pressed', String(!list.classList.toggle('compact')));
     }, 'tune-btn', { 'aria-pressed': 'true', title: 'Show explanations below each setting' });
     const bar = h('div', { class: 'tune-filter' }, search, changes, tips, reset);
+    // Share: copy a report with notes and a link, or load one a friend sent
+    const notes = h('textarea', { rows: 2, placeholder: 'Notes (optional): what felt good or bad, which Pokémon, where', 'aria-label': 'Notes for your report' }) as HTMLTextAreaElement;
+    const said = h('small', { class: 'tune-note', role: 'status', 'aria-live': 'polite' });
+    const manual = h('textarea', { rows: 5, readonly: true, hidden: true, 'aria-label': 'Your report' }) as HTMLTextAreaElement;
+    const copy = btn('Copy report', () => {
+      const text = this.report(notes.value);
+      const fallback = () => {
+        manual.value = text; manual.hidden = false; manual.focus(); manual.select();
+        said.textContent = 'Copy this text (Ctrl+C or ⌘C) and send it.';
+      };
+      manual.hidden = true;
+      if (!navigator.clipboard?.writeText) { fallback(); return; }
+      navigator.clipboard.writeText(text).then(() => { said.textContent = 'Copied. Paste it into a message.'; }, fallback);
+    }, 'tune-btn tune-main');
+    const paste = h('input', { type: 'text', placeholder: 'Paste a report or link', 'aria-label': 'Paste a camera report or link' }) as HTMLInputElement;
+    const load = btn('Load', () => {
+      const got = camxShareFrom(paste.value);
+      if (!got) { said.textContent = 'No camera found. Paste the whole report or its link.'; return; }
+      camera.load(got.preset ?? camera.active, got.values);
+      this.sync(); this.remember();
+      const sp = got.species && got.species !== this.species()?.id ? ` It was made with ${got.species}: Run → Play as to match.` : '';
+      said.textContent = `Loaded ${camera.active} · ${CAMX_PRESETS[camera.active].name}, ${camera.count()} change${camera.count() === 1 ? '' : 's'}.${sp}`;
+      paste.value = '';
+    }, 'tune-btn');
+    paste.onkeydown = (e) => { if (e.key === 'Enter') load.click(); };
+    const share = h('div', { class: 'tune-share', hidden: true },
+      notes, h('div', { class: 'tune-line' }, copy, paste, load), manual, said);
+    const shareBtn = btn('Share', () => {
+      share.hidden = !share.hidden;
+      shareBtn.setAttribute('aria-pressed', String(!share.hidden));
+      said.textContent = ''; manual.hidden = true;
+      if (!share.hidden) notes.focus();
+    }, 'tune-btn', { 'aria-pressed': 'false', title: 'Copy your camera for a friend, or load theirs' });
     const header = h('div', { class: 'tune-camera-head' },
-      h('div', { class: 'tune-line' }, name, master.el), strip,
+      h('div', { class: 'tune-line' }, name, shareBtn, master.el), strip, share,
       h('small', { class: 'tune-note' }, this.lab ? 'C swaps views. Number keys change Pokémon in the lab.' : 'In play, press 0–6 to pick or C to swap views.'),
       bar);
     pane.append(header, list);
@@ -275,6 +388,7 @@ export class TuningPanel {
       reset.title = 'Restore preset ' + i;
       changes.textContent = 'Edited ' + camera.count();
       list.hidden = bar.hidden = !CAMX.on;
+      this.remember();
     };
     this.sync = () => { for (const item of items) item.sync(); status(); filter(); };
   }
