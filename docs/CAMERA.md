@@ -48,7 +48,10 @@ A plain-language guide to every setting, for tuning by hand: docs/CAMERA_GUIDE.m
 An experiment behind one flag, off by default (task TW3; D53 item 4, D57 items 2 and 3, D61; brief docs/tasks/TW3.md).
 With the flag off the game draws "The game's camera" above exactly. Turn it on with `?camx=1` or open the tuning
 panel with backquote and pick a preset in **Camera**. The switch beside the name returns to the normal game camera.
-The rows are defined in `src/rules/camx.ts` (`CAMX`). Edits apply immediately and last until reload. The
+The rows are defined in `src/rules/camx.ts` (`CAMX`). Edits apply immediately. The address bar holds the preset in
+use and its changed values (`?cam=<path>:<value>,…`), so a reload keeps them and the address opens the same camera;
+**Share** copies a tester's report with that link and loads one (docs/CAMERA_GUIDE.md "Send your camera, or load a
+friend's"). The
 verdict on it decides whether the 2026-11-28 "no follow-through" and lock, and the 2026-11-18 "props never stop the
 lens", are superseded (D61).
 

@@ -211,6 +211,72 @@ export const camxPresetFrom = (params: { get(k: string): string | null }): numbe
 /** the flag a page asks for (`?camx=1`); anything else leaves it off */
 export const camxFrom = (params: { get(k: string): string | null }): boolean => params.get('camx') === '1';
 
+// Sharing a camera (the owner, 2026-12-22: testers tweak a preset and "report back easily"). A shared camera is a preset
+// index plus the values that differ from it, as `path:value` pairs joined by commas (`?cam=height:0.5,frame.tall:2.4`).
+// Paths name CAMX's own number and switch leaves; a switch is 1 or 0. The flag `on` and the probe's sample points are
+// never shared.
+export type CamxValue = [path: string, value: number | boolean];
+type Leaves = Record<string, unknown>;
+function leaves(x: Leaves, prefix = '', out: CamxValue[] = []): CamxValue[] {
+  for (const [k, v] of Object.entries(x)) {
+    const path = prefix + k;
+    if (path === 'on' || Array.isArray(v)) continue;
+    if (v && typeof v === 'object') leaves(v as Leaves, path + '.', out);
+    else if (typeof v === 'number' || typeof v === 'boolean') out.push([path, v]);
+  }
+  return out;
+}
+/** the values of `x` that differ from preset `index` */
+export function camxDiff(index: number, x: CamX = CAMX): CamxValue[] {
+  const base = structuredClone(START);
+  applyCamxPreset(index, base);
+  const want = new Map(leaves(base as unknown as Leaves));
+  return leaves(x as unknown as Leaves).filter(([p, v]) => want.get(p) !== v);
+}
+/** the `cam` parameter's text for these values (numbers to 4 decimals, switches 1 or 0) */
+export const camxValuesText = (values: readonly CamxValue[]): string =>
+  values.map(([p, v]) => `${p}:${typeof v === 'boolean' ? (v ? 1 : 0) : Number(v.toFixed(4))}`).join(',');
+/** read a `cam` parameter. A pair whose path is not a CAMX number or switch, or whose value is not a finite number, is
+ *  dropped, so a pasted link can never set anything else */
+export function camxValuesFrom(text: string): CamxValue[] {
+  const known = new Map(leaves(START as unknown as Leaves));
+  const out: CamxValue[] = [];
+  for (const pair of text.split(',')) {
+    const m = /^\s*([a-zA-Z.]+)\s*:\s*(-?\d+(?:\.\d+)?)\s*$/.exec(pair);
+    if (!m || !known.has(m[1])) continue;
+    const n = Number(m[2]), kind = typeof known.get(m[1]);
+    if (Number.isFinite(n)) out.push([m[1], kind === 'boolean' ? n >= 0.5 : n]);
+  }
+  return out;
+}
+/** set the values on `x`: only a CAMX number or switch of the same kind, never the flag */
+export function applyCamxValues(values: readonly CamxValue[], x: CamX = CAMX): void {
+  next: for (const [path, v] of values) {
+    if (path === 'on') continue;
+    const keys = path.split('.'), last = keys.pop()!;
+    let o = x as unknown as Leaves;
+    for (const k of keys) {
+      if (!Object.hasOwn(o, k) || !o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) continue next;
+      o = o[k] as Leaves;
+    }
+    if (Object.hasOwn(o, last) && (typeof v === 'number' || typeof v === 'boolean') && typeof o[last] === typeof v && (typeof v !== 'number' || Number.isFinite(v))) o[last] = v;
+  }
+}
+/** the preset and the values a pasted report, link or query asks for (`campreset=` and `cam=` anywhere in the text) */
+export function camxShareFrom(text: string): { preset: number | null; values: CamxValue[]; species: string | null } | null {
+  const p = /[?&]campreset=(\d+)/.exec(text), c = /[?&]cam=([^&\s]*)/.exec(text), s = /[?&]species=([a-z0-9-]+)/.exec(text);
+  if (!p && !c) return null;
+  const preset = p && Number(p[1]) < CAMX_PRESETS.length ? Number(p[1]) : null;
+  let raw = c?.[1] ?? '';
+  try { raw = decodeURIComponent(raw); } catch { /* keep the text as it is */ }
+  return { preset, values: camxValuesFrom(raw), species: s?.[1] ?? null };
+}
+/** the query for a shared camera: the flag, the preset and its changed values */
+export function camxQuery(index: number, x: CamX = CAMX): string {
+  const diff = camxValuesText(camxDiff(index, x));
+  return `camx=1&campreset=${index}${diff ? `&cam=${diff}` : ''}`;
+}
+
 type Row = { group: string; label: string; help: string; kind: 'number'; min: number; max: number; step: number; get(): number; set(v: number): void; refresh?: boolean };
 const sw = (group: string, label: string, help: string, get: () => boolean, set: (v: boolean) => void): Row =>
   ({ group, label, help, kind: 'number', min: 0, max: 1, step: 1, get: () => (get() ? 1 : 0), set: (v) => set(v >= 0.5) });
