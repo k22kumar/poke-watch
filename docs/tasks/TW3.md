@@ -689,7 +689,10 @@ Decided without asking (D10):
   pasted camera sets only camera numbers and switches", "a switch held as a number loads as 0 or 1, and the report
   lists every value its link carries".
 - **With the experiment camera off, the report names the game's camera and its link carries no camera parameters**
-  (review). Test: "with the experiment camera off the report says so".
+  (review). Test: "with the experiment camera off the report says so" (the report and the link). The panel's choice
+  (`CAMX.on` in `TuningPanel.report`) was checked in headless Chromium on a private build of 745a519: Tynamo with the
+  camera off copied "Camera: the game's camera (experiment camera off)" and the link `?go=1&species=tynamo`; the
+  address kept no camera parameters; no page errors.
 - **The address bar, not local storage, keeps the camera across a reload.** The address is also the link to send, and
   nothing stays hidden in the browser after the test. Rejected: local storage (invisible, and it would reload old
   edits after the test ended). Test: "the address keeps other parameters and holds the camera in use".
