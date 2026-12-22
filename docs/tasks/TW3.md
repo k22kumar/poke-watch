@@ -688,7 +688,7 @@ Decided without asking (D10):
 - **The address bar, not local storage, keeps the camera across a reload.** The address is also the link to send, and
   nothing stays hidden in the browser after the test. Rejected: local storage (invisible, and it would reload old
   edits after the test ended). Test: "the address keeps other parameters and holds the camera in use".
-- Numbers in a link are rounded to 4 decimals. Every row's step is 0.01 or coarser, so a row's value is never changed.
+- Numbers in a link are rounded to 4 decimals. Every row's step is 0.005 or coarser, so a row's value is never changed.
 
 Checks: the unit tests above plus "a report reads back as its camera" and "values a link set at load count as edits".
 In headless Chromium on a private build: copy, the clipboard text, typing "2" and "C" in the notes (no preset change),
