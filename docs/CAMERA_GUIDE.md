@@ -60,7 +60,7 @@ The address part `campreset=4` picks a preset when the page opens.
 
 | Setting | What it changes |
 |---|---|
-| Starting look angle | How far down the camera looks when a match starts (and after a respawn). The mouse moves it from there. Changing it tilts your current view by the same amount. Higher: more ground near you. Lower: more horizon. The normal camera uses 11. |
+| Starting look angle | How far down the camera looks when a match starts. The mouse moves it from there. Changing it tilts your current view by the same amount. Higher: more ground near you. Lower: more horizon. The normal camera uses 11. |
 | Look up limit | How far above the horizon you can look. 89 is almost straight up. |
 | Look down limit | How far below the horizon you can look. 89 is almost straight down. |
 
