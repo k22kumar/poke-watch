@@ -51,19 +51,18 @@ The address part `campreset=4` picks a preset when the page opens.
 | Setting | What it changes |
 |---|---|
 | Gap to the crosshair | How far left of the crosshair your Pokémon stands. Higher: further left, more open space around the crosshair. Lower: nearer the middle. The normal camera uses 7. |
-| Most side offset | The most the camera may slide sideways to keep that gap. Lower: a wide Pokémon can end up nearer the middle. The normal camera uses 0.75. |
+| Most side offset | The most the camera may slide sideways to keep that gap. Lower: the camera first moves farther back to keep the gap, so every Pokémon looks smaller; only when it can go no farther does your Pokémon move toward the middle. The normal camera uses 0.75. |
 | Room for wide Pokémon | A wide Pokémon is seen from at least this many times its width away, so it fits on screen. Higher: more room for wide Pokémon. The normal camera uses 0.9. |
-| Far limit per metre of height | The farthest the camera may go is this many times your Pokémon's height. Distance is a share of this limit. Higher: everything can sit farther back. The limit never goes past 9 m. The normal camera uses 3.5. |
+| Far limit per metre of height | The farthest the camera may go is this many times your Pokémon's height. Distance is a share of this limit. Higher: everything can sit farther back, also farther than the normal game allows. The limit never goes past 9 m (the levels are built for 9 m). The normal camera uses 3.5. |
 | Far limit, smallest | The far limit is never shorter than this, so tiny Pokémon still get room. The normal camera uses 1.8 m. |
 
 ## Looking about
 
 | Setting | What it changes |
 |---|---|
-| Resting look angle | How far the camera looks down when you do not move the mouse up or down. Higher: more ground near you. Lower: more horizon. The normal camera uses 11. |
+| Starting look angle | How far down the camera looks when a match starts (and after a respawn). The mouse moves it from there. Changing it tilts your current view by the same amount. Higher: more ground near you. Lower: more horizon. The normal camera uses 11. |
 | Look up limit | How far above the horizon you can look. 89 is almost straight up. |
 | Look down limit | How far below the horizon you can look. 89 is almost straight down. |
-| Camera swing when looking down | When you look down, the camera swings up over your Pokémon to this angle, then just tilts. Higher: it climbs higher over your Pokémon. The normal camera uses 40. |
 
 ## Smoothing
 
@@ -91,7 +90,7 @@ Pokémon. No smoothing makes the camera feel stuck to your Pokémon. For a stick
 | Hold | After a wall is gone, how long the camera waits before it moves back out. Higher: steadier near walls. |
 | Going out | How long the camera takes to move back out to its normal distance. |
 | Look ahead / time / turn | On: the camera starts to move in early when you turn or run toward a wall, so it slides instead of snapping. Off: it reacts only to where you are now. |
-| Space from walls | How close the camera may get to a wall or the ground before it moves. Lower: it hugs walls closer. Higher: it keeps more space. The normal camera uses 0.3. |
+| Space from walls | How close the camera may get to a wall or the ground before it moves. Lower: it hugs walls closer. Higher: it keeps more space. For a small Pokémon it never goes above half the height of its eyes, so raising it changes nothing there. The normal camera uses 0.3. |
 | See-through starts | When the camera gets this close to your Pokémon, your Pokémon starts to go see-through, so it does not fill the screen. The normal camera uses 0.95. |
 | Mostly see-through | By about this distance your Pokémon is mostly see-through. Keep it below "See-through starts". The normal camera uses 0.45. |
 

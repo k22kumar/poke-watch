@@ -253,10 +253,10 @@ export class Rig3D {
   /** TW3: the band the player's pitch is held in (deg about the resting angle): the experiment's limits, or `range` */
   private pitchBand(range: [number, number]): [number, number] { const L = this.x.look; return this.x.on ? [-L.up - L.neutral, L.down - L.neutral] : range; }
   /** the arm's elevation (deg) for a pitch offset `up`: today's (camera.ts boomElevation), or with the experiment its
-   *  resting angle and swing (`look.neutral`, `look.orbit`) in the same rule */
+   *  starting angle (`look.neutral`) in the same rule */
   private elevation(up: number): number {
     if (!this.x.on) return boomElevation(up);
-    const E = CFG.elevation, p = this.x.look.neutral + up, e = clamp(p + CFG.reticle.below, E[0], Math.max(E[0], this.x.look.orbit));
+    const E = CFG.elevation, p = this.x.look.neutral + up, e = clamp(p + CFG.reticle.below, E[0], E[1]);
     return p <= e ? e : p;
   }
   /** the own Pokémon's see-through for a lens `gap` m from it: today's renderer rule, or the experiment's `fade` rows */

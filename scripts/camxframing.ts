@@ -158,11 +158,13 @@ if (what === 'static') {
     const r = atRest(med, x);
     console.log(`  share ${share.toFixed(2)}: ${pct(r.visible)} / ${pct(r.top)} / ${pct(r.centre)} (${r.dist.toFixed(2)} m)`);
   }
-  const x = structuredClone(CAMX) as CamX; applyCamxPreset(1, x); x.on = true;
-  console.log(`\nthe preset as set (share ${x.distance}, +${x.height} m, ${x.fov}°, exponent ${x.size.exponent}), every size class: height % / head top % / centre % / right edge % / camera m / covers the crosshair`);
-  for (const b of B) {
-    const r = atRest(b, x);
-    console.log(`  ${b.id.padEnd(11)} ${b.height.toFixed(2)} m: ${pct(r.visible)} / ${pct(r.top)} / ${pct(r.centre)} / ${pct(r.right)} / ${r.dist.toFixed(2)} m${r.covers ? ' / COVERS' : ''}`);
+  for (const k of [1, pi]) {
+    const x = structuredClone(CAMX) as CamX; applyCamxPreset(k, x); x.on = true;
+    console.log(`\n${CAMX_PRESETS[k].name} as set (share ${x.distance}, +${x.height} m, ${x.fov}°, exponent ${x.size.exponent}), every size class: height % / head top % / centre % / right edge % / camera m / covers the crosshair`);
+    for (const b of B) {
+      const r = atRest(b, x);
+      console.log(`  ${b.id.padEnd(11)} ${b.height.toFixed(2)} m: ${pct(r.visible)} / ${pct(r.top)} / ${pct(r.centre)} / ${pct(r.right)} / ${r.dist.toFixed(2)} m${r.covers ? ' / COVERS' : ''}`);
+    }
   }
 } else if (what === 'scenes') {
   const presets = CAMS.slice(1);

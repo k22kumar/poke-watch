@@ -79,10 +79,11 @@ export const CAMX = {
    *  Pokémon is seen from at least this × its drawn width; `k` and `min`: the far bound is k × the body's height, never
    *  under `min` m (and never over 9 m) */
   frame: { side: 7, shoulderMax: 0.75, wide: 0.9, k: 3.5, min: 1.8 },
-  /** looking about: `neutral` the view's angle below the horizon with no mouse input (degrees); `up` and `down` how far
-   *  the view may turn above and below the horizon; `orbit` the highest the camera swings over the Pokémon as the view
-   *  turns down (degrees) before it rises with the view */
-  look: { neutral: 11, up: 89, down: 89, orbit: 40 },
+  /** looking about: `neutral` the view's starting angle below the horizon (degrees: where the view starts and returns to
+   *  after a reset; the mouse moves it from there, and a change shifts the view in use by the same amount); `up` and
+   *  `down` how far the view may turn above and below the horizon. (The camera's swing over the Pokémon when looking down
+   *  is not a row: it moved the camera's angle by 3° at most, measured in the review of `feat/tw3-tuning`) */
+  look: { neutral: 11, up: 89, down: 89 },
   /** how close the camera may come to a wall or the ground (m: the space kept clear in front of the lens) */
   clearance: 0.3,
   /** the own Pokémon goes see-through as the camera comes close to it: from `from` m, rising to three quarters gone
@@ -219,14 +220,13 @@ export const CAMX_ROWS: Row[] = [
   sw(C, 'Draw at the frame\'s moment', 'On: your Pokémon and the camera are drawn exactly where they are right now. Off: drawn a split second behind (the normal game), which can feel a touch floaty.', () => CAMX.predict, (v) => { CAMX.predict = v; }),
   sw(C, 'Raw mouse', 'On: the mouse turns the camera by exactly how far you move it, with no speed-up from your computer\'s mouse settings. Click into the game again after changing it.', () => CAMX.rawMouse, (v) => { CAMX.rawMouse = v; }),
   num(F, 'Gap to the crosshair (°)', 'How far left of the crosshair your Pokémon stands. Higher: further left, more open space around the crosshair. Lower: closer to the middle. The normal camera uses 7.', 0, 20, 0.5, () => CAMX.frame.side, (v) => { CAMX.frame.side = v; }),
-  num(F, 'Most side offset', 'The most the camera may slide sideways to keep that gap, as a share of its distance. Lower: your Pokémon may end up nearer the middle for wide Pokémon. The normal camera uses 0.75.', 0, 1.5, 0.05, () => CAMX.frame.shoulderMax, (v) => { CAMX.frame.shoulderMax = v; }),
+  num(F, 'Most side offset', 'The most the camera may slide sideways to keep that gap, as a share of its distance. Lower: the camera first moves farther back to keep the gap (every Pokémon looks smaller), and only when it can go no farther does your Pokémon move toward the middle. The normal camera uses 0.75.', 0, 1.5, 0.05, () => CAMX.frame.shoulderMax, (v) => { CAMX.frame.shoulderMax = v; }),
   num(F, 'Room for wide Pokémon', 'A wide Pokémon is seen from at least this many times its width away, so it fits on screen. Higher: wide Pokémon get more room. The normal camera uses 0.9.', 0, 2, 0.05, () => CAMX.frame.wide, (v) => { CAMX.frame.wide = v; }),
   num(F, 'Far limit per metre of height', 'The farthest the camera may go is this many times your Pokémon\'s height (Distance is a share of that). Higher: everything can sit farther back. Never beyond 9 m. The normal camera uses 3.5.', 1, 8, 0.1, () => CAMX.frame.k, (v) => { CAMX.frame.k = v; }),
   num(F, 'Far limit, smallest (m)', 'The far limit is never shorter than this, so tiny Pokémon still get some room. The normal camera uses 1.8 m.', 0.5, 5, 0.1, () => CAMX.frame.min, (v) => { CAMX.frame.min = v; }),
-  num(LK, 'Resting look angle (°)', 'How far the camera looks down when you are not moving the mouse up or down. Higher: looks more at the ground near you. Lower: looks more at the horizon. The normal camera uses 11.', -10, 40, 1, () => CAMX.look.neutral, (v) => { CAMX.look.neutral = v; }),
+  num(LK, 'Starting look angle (°)', 'How far down the camera looks when a match starts (and after a respawn); the mouse moves it from there. Changing it now tilts your current view by the same amount. Higher: more ground near you. Lower: more horizon. The normal camera uses 11.', -10, 40, 1, () => CAMX.look.neutral, (v) => { CAMX.look.neutral = v; }),
   num(LK, 'Look up limit (°)', 'How far above the horizon you can look. The normal camera allows 89 (straight up).', 10, 89, 1, () => CAMX.look.up, (v) => { CAMX.look.up = v; }),
   num(LK, 'Look down limit (°)', 'How far below the horizon you can look. The normal camera allows 89 (straight down).', 10, 89, 1, () => CAMX.look.down, (v) => { CAMX.look.down = v; }),
-  num(LK, 'Camera swing when looking down (°)', 'When you look down, the camera swings up over your Pokémon to this angle before it just tilts. Higher: it climbs higher over your Pokémon. The normal camera uses 40.', 5, 80, 1, () => CAMX.look.orbit, (v) => { CAMX.look.orbit = v; }),
   sw(S, 'Horizontal smoothing on', 'On: the camera follows your Pokémon\'s sideways and forward moves with a soft spring (smoother, a little lag). Off: glued to it.', () => CAMX.horizontal.on, (v) => { CAMX.horizontal.on = v; }),
   num(S, 'Horizontal smoothing (s)', 'How soft that spring is. Higher: smoother but trails behind more. 0: no softening.', 0, 0.3, 0.01, () => CAMX.horizontal.time, (v) => { CAMX.horizontal.time = v; }),
   sw(S, 'Vertical smoothing on', 'On: steps and slopes are followed with the spring below (0 s = glued, no smoothing at all). Off: the normal game\'s gentle smoothing on steps.', () => CAMX.vertical.on, (v) => { CAMX.vertical.on = v; }),
@@ -247,7 +247,7 @@ export const CAMX_ROWS: Row[] = [
   sw(NW, 'Look ahead', 'On: the camera starts moving in early when you turn or run toward a wall, so it slides instead of snapping. Off: it reacts only to where you are now.', () => CAMX.ahead, (v) => { CAMX.ahead = v; }),
   num(NW, 'Look ahead time (s)', 'How far ahead in time the look ahead checks. Higher: moves in earlier and more often.', 0, 0.4, 0.01, () => CAMX.aheadTime, (v) => { CAMX.aheadTime = v; }),
   num(NW, 'Look ahead turn (rad)', 'How much of a fast mouse turn the look ahead takes into account.', 0, 1, 0.05, () => CAMX.aheadTurn, (v) => { CAMX.aheadTurn = v; }),
-  num(NW, 'Space from walls (m)', 'How close the camera may get to a wall or the ground before it moves. Lower: hugs walls closer (you may see into corners). Higher: keeps more space. The normal camera uses 0.3.', 0.1, 1, 0.05, () => CAMX.clearance, (v) => { CAMX.clearance = v; }),
+  num(NW, 'Space from walls (m)', 'How close the camera may get to a wall or the ground before it moves. Lower: hugs walls closer (you may see into corners). Higher: keeps more space. For a small Pokémon the space never goes above half the height of its eyes, so raising it changes nothing there. The normal camera uses 0.3.', 0.1, 1, 0.05, () => CAMX.clearance, (v) => { CAMX.clearance = v; }),
   num(NW, 'See-through starts (m)', 'When the camera gets this close to your Pokémon, your Pokémon starts to go see-through so it does not fill the screen. The normal camera uses 0.95.', 0.2, 3, 0.05, () => CAMX.fade.from, (v) => { CAMX.fade.from = v; }),
   num(NW, 'Mostly see-through (m)', 'By about this distance your Pokémon is mostly see-through, and it keeps fading closer in. Keep it below the row above. The normal camera uses 0.45.', 0.1, 2, 0.05, () => CAMX.fade.mid, (v) => { CAMX.fade.mid = v; }),
   sw(W, 'Swap shoulder (1) / move in (0)', 'With a wall close on your right: 1 moves the camera over to your left shoulder; 0 slides it in closer behind you.', () => CAMX.wall.swap >= 0.5, (v) => { CAMX.wall.swap = v ? 1 : 0; }),

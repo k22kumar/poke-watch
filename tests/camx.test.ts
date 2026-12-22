@@ -332,3 +332,7 @@ test('every other camera number is a row the experiment reads (owner, 2026-12-21
   for (const g of [0.2, 0.5, 0.8, 1.2]) assert.ok(Math.abs(mine.ownFade(g) - today.ownFade(g)) < 1e-12, `the starting values are today's at ${g} m`);
   assert.ok(today.ownFade(1.2) === 0 && later.ownFade(1.2) > 0, 'a later start fades sooner');
 });
+
+test('every testing row carries its explanation: the panel draws `help` under each row (owner, 2026-12-21: "add some comments so when i tweak something I can read what it changes")', () => {
+  for (const r of TESTING_ROWS) assert.ok(typeof r.help === 'string' && r.help.trim().length >= 20, `${r.group}: ${r.label} has a plain explanation`);
+});

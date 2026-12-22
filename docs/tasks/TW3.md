@@ -536,8 +536,8 @@ that) ... I like the height setting you did originally where the height was like
 felt nice but I like the stickiness of this new preset".
 
 - **New rows** (`CAMX.frame`, `look`, `clearance`, `fade`, `aheadTime`, `aheadTurn`): the gap to the crosshair, the most
-  side offset, the room for wide Pokémon, the far limit per metre of height and its smallest; the resting look angle, the
-  look-up and look-down limits, the camera's swing when looking down; the space from walls; when the own Pokémon goes
+  side offset, the room for wide Pokémon, the far limit per metre of height and its smallest; the starting look angle and
+  the look-up and look-down limits; the space from walls; when the own Pokémon goes
   see-through close up; the look ahead's time and turn. Each starts at the game's number, only the experiment camera
   reads it, and the shipped constants are untouched (the maps are sized from `FRAMING.law`). At the starting values
   nothing moves: `rigstats` with the flag off, with the experiment's starting values and with "GW2 tight" prints the
@@ -546,8 +546,20 @@ felt nice but I like the stickiness of this new preset".
   (the picture's rows too). The guide docs/CAMERA_GUIDE.md says the same at more length, with how to tune and the presets.
 - **"Sticky at eye height"** (preset 4): "GW2 tight" with the lens at the Pokémon's eye and the height not growing with
   size, at distance 0.7, where a medium Pokémon fills about 55 % of the screen's height (Chikorita: 0.57 → 68 %, 0.65 →
-  59 %, 0.7 → 55 %, 0.75 → 52 %). Every class: Joltik 44 %, Chikorita 55 %, Bayleef 46 %, Eternatus 68 %; the heads
-  11–22 % down; none covers the crosshair.
+  59 %, 0.7 → 55 %, 0.75 → 52 %). Every class: Joltik 44 %, Squirtle 42 %, Chikorita 55 %, Bayleef 46 %, Eternatus
+  68 %; the heads 11–23 % down; none covers the crosshair (`camxframing.ts calibrate`, its per-class run of the preset).
+- **The far limit may go past today's** (the owner's answer, 2026-12-21, asked in the review: "Allow farther back
+  (Recommended)"): the rows "Far limit per metre of height" and "Far limit, smallest" can put the experiment camera
+  farther back than today's far bound for a Pokémon, up to the 9 m the maps are sized for. This changes the brief's
+  out-of-scope line "No distance past the far bound" for the experiment's rows; the 9 m top stays.
+- **The review's corrections** (`feat/tw3-tuning`, round 1): three help texts said the wrong thing and were rewritten
+  as measured: "Most side offset" (lowering it first moves the camera back, then the Pokémon toward the middle),
+  "Starting look angle" (where the view starts and returns after a reset; nothing brings the view back to it), and
+  "Space from walls" (no effect for a small Pokémon above half its eye's height). The row "Camera swing when looking
+  down" was removed: it moved the camera's angle by 3° at most at any pitch.
+- **Found, not fixed:** the lens's own rule for staying out of the close-up fade still reads `RIG3D.fadeFrom`, so "See-
+  through starts" changes when the Pokémon fades, not where the camera prefers to stand; with the flag on, the rows'
+  `wide` and `shoulderMax` override a Pokémon's own `FRAMING.lawOf` row (the table is empty today).
 - **Decided without asking (D10):**
   1. The far limit's top (9 m) is not a row: the maps are sized for it (`cameraClearance`). Alternative: a row past 9 m
      (cameras inside walls the maps never expected). Test: the rows' clamp (`min` never over 9 m).
@@ -555,5 +567,5 @@ felt nice but I like the stickiness of this new preset".
      camera number is a row" (today's numbers at the starting values, within 1e-12).
   3. "Sticky at eye height"'s distance 0.7: the share in the owner's 0.57–0.75 range nearest 55 % for the medium body at
      eye height. Alternative: "GW2 tight"'s 0.57 (68 %). Measure: `camxframing.ts calibrate`.
-  4. The help shows under every testing row, the picture's included. Alternative: the camera rows only. No test (the
-     panel's look).
+  4. The help shows under every testing row, the picture's included. Alternative: the camera rows only. Criterion: every
+     row has a plain explanation of at least 20 characters. Test: "every testing row carries its explanation".
