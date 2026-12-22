@@ -527,3 +527,33 @@ fallback and sun still interpolating on their own; the page's own card already c
 **Not measured:** the browser's own delays (input events to the frame on screen); the raw mouse in a browser (a headless
 browser has no pointer lock: only the stubbed tests run); and "0 m behind" with "Draw at the frame's moment" is the latest
 tick carried forward by construction, not a measured agreement with a real clock.
+
+### Every camera number as a row (2026-12-21)
+
+The owner (2026-12-21): "can you add all the possible camera tuning so I can just manually tune myself ... and also add
+some comments so when i tweak something I can read what it changes (i have no idea about camera systems or anyhting like
+that) ... I like the height setting you did originally where the height was like the height of the pokemon I thought that
+felt nice but I like the stickiness of this new preset".
+
+- **New rows** (`CAMX.frame`, `look`, `clearance`, `fade`, `aheadTime`, `aheadTurn`): the gap to the crosshair, the most
+  side offset, the room for wide Pokémon, the far limit per metre of height and its smallest; the resting look angle, the
+  look-up and look-down limits, the camera's swing when looking down; the space from walls; when the own Pokémon goes
+  see-through close up; the look ahead's time and turn. Each starts at the game's number, only the experiment camera
+  reads it, and the shipped constants are untouched (the maps are sized from `FRAMING.law`). At the starting values
+  nothing moves: `rigstats` with the flag off, with the experiment's starting values and with "GW2 tight" prints the
+  same numbers as before the rows (16.5 / 1.9 / 9; 20.0 / 1.3 / 12; 11.7 / 1.6 / 10: pulled %, fade moving %, hops; clip 0).
+- **Plain words:** every camera row's help text is rewritten for a player, and the panel shows each row's help under it
+  (the picture's rows too). The guide docs/CAMERA_GUIDE.md says the same at more length, with how to tune and the presets.
+- **"Sticky at eye height"** (preset 4): "GW2 tight" with the lens at the Pokémon's eye and the height not growing with
+  size, at distance 0.7, where a medium Pokémon fills about 55 % of the screen's height (Chikorita: 0.57 → 68 %, 0.65 →
+  59 %, 0.7 → 55 %, 0.75 → 52 %). Every class: Joltik 44 %, Chikorita 55 %, Bayleef 46 %, Eternatus 68 %; the heads
+  11–22 % down; none covers the crosshair.
+- **Decided without asking (D10):**
+  1. The far limit's top (9 m) is not a row: the maps are sized for it (`cameraClearance`). Alternative: a row past 9 m
+     (cameras inside walls the maps never expected). Test: the rows' clamp (`min` never over 9 m).
+  2. The close-up fade keeps today's rule with its two distances as rows. Alternative: a new curve. Test: "every other
+     camera number is a row" (today's numbers at the starting values, within 1e-12).
+  3. "Sticky at eye height"'s distance 0.7: the share in the owner's 0.57–0.75 range nearest 55 % for the medium body at
+     eye height. Alternative: "GW2 tight"'s 0.57 (68 %). Measure: `camxframing.ts calibrate`.
+  4. The help shows under every testing row, the picture's included. Alternative: the camera rows only. No test (the
+     panel's look).

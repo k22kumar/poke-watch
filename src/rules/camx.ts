@@ -70,6 +70,26 @@ export const CAMX = {
   /** "Camera rotation and aiming responsiveness": the view's turn from mouse or stick follows the input through this
    *  time constant (s). 0: instant (today). The view's yaw and pitch are exactly the input whenever this is 0 or off */
   rotation: { on: true, time: 0 },
+  /** task TW3, every other camera number as a testing value (the owner, 2026-12-21: "add all the possible camera
+   *  tuning so I can just manually tune myself"). Each starts at the value the game uses today (`FRAMING`,
+   *  `CHASE_CONFIG`, `RIG3D`), and only the experiment camera reads it: the shipped constants stay as they are (the maps
+   *  are sized from FRAMING.law, so the far bound's top, 9 m, is not a row).
+   *  `frame`: where the Pokémon stands in the picture. `side`: the gap (degrees) between its right edge and the
+   *  crosshair; `shoulderMax`: the most the camera may sit to the side, as a share of its distance; `wide`: a wide
+   *  Pokémon is seen from at least this × its drawn width; `k` and `min`: the far bound is k × the body's height, never
+   *  under `min` m (and never over 9 m) */
+  frame: { side: 7, shoulderMax: 0.75, wide: 0.9, k: 3.5, min: 1.8 },
+  /** looking about: `neutral` the view's angle below the horizon with no mouse input (degrees); `up` and `down` how far
+   *  the view may turn above and below the horizon; `orbit` the highest the camera swings over the Pokémon as the view
+   *  turns down (degrees) before it rises with the view */
+  look: { neutral: 11, up: 89, down: 89, orbit: 40 },
+  /** how close the camera may come to a wall or the ground (m: the space kept clear in front of the lens) */
+  clearance: 0.3,
+  /** the own Pokémon goes see-through as the camera comes close to it: from `from` m, rising to three quarters gone
+   *  short of `mid` m, then on toward 95 % (the renderer's rule: Rig3D.ownFade) */
+  fade: { from: 0.95, mid: 0.45 },
+  /** the look ahead's reach (s) and the most it turns the arm ahead (rad), when "Look ahead" is on */
+  aheadTime: 0.08, aheadTurn: 0.3,
   /** the follow distance as a share of the far bound (today FRAMING.law.share 0.6; Pichu about 1.1 m, at 0.8 about
    *  1.4 m). Never past the far bound (rules/framing.ts followDistance) */
   distance: 0.8,
@@ -145,6 +165,11 @@ export const CAMX_PRESETS: readonly { name: string; values: Deep<CamX> }[] = [
   { name: 'GW2 tight', values: GW2_TIGHT },
   { name: 'GW2 soft', values: { ...GW2_TIGHT_FIRST, horizontal: { on: true, time: 0.06 }, air: { on: true, air: 0.1, landing: 0.2 }, follow: { on: true, most: 0.15, settle: 0.25 } } },
   { name: 'GW2 tight + swap', values: { ...GW2_TIGHT, wall: { swap: 1 } } },
+  // the owner (2026-12-21): "I like the height setting you did originally where the height was like the height of the
+  // pokemon ... but I like the stickiness of this new preset": "GW2 tight" with the lens at the Pokémon's own eye, and
+  // the distance that keeps a medium Pokémon about 55 % of the screen's height there (0.7: docs/tasks/TW3.md "Every
+  // camera number as a row")
+  { name: 'Sticky at eye height', values: { ...GW2_TIGHT, distance: 0.7, height: 0, size: { exponent: 0.7, reference: 1.21, height: false } } },
 ];
 let preset = 0;
 /** the preset applied last (its index in CAMX_PRESETS) */
@@ -178,49 +203,65 @@ const sw = (group: string, label: string, help: string, get: () => boolean, set:
 const num = (group: string, label: string, help: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void): Row =>
   ({ group, label, help, kind: 'number', min, max, step, get, set });
 
-const C = 'Camera', S = 'Camera: smoothing dials', W = 'Camera: near a wall', K = 'Camera: keep your Pokémon in view', SIL = 'Camera: silhouette';
-/** the testing panel's camera rows (rules/picture.ts TESTING_ROWS takes them, after the picture's rows) */
+const C = 'Camera', F = 'Camera: framing', LK = 'Camera: looking about', S = 'Camera: smoothing', NW = 'Camera: walls and close-ups', W = 'Camera: wall on your right', K = 'Camera: keep your Pokémon in view', SIL = 'Camera: outline behind walls';
+/** the testing panel's camera rows (rules/picture.ts TESTING_ROWS takes them, after the picture's rows). Each `help` is
+ *  shown under its row in plain words (the owner, 2026-12-21: "add some comments so when i tweak something I can read
+ *  what it changes"); docs/CAMERA_GUIDE.md says the same at more length */
 export const CAMX_ROWS: Row[] = [
-  sw(C, 'Experiment camera on (1) / off (0)', 'the experiment camera (TW3); off is today\'s camera', () => CAMX.on, (v) => { CAMX.on = v; }),
-  { ...num(C, 'Preset', `the camera's values at once: ${CAMX_PRESETS.map((p, i) => `${i} ${p.name}`).join(', ')}`, 0, CAMX_PRESETS.length - 1, 1, camxPreset, (v) => applyCamxPreset(v)), refresh: true },
-  num(C, 'Distance (share of far)', 'how far behind your Pokémon the camera follows, as a share of the farthest it may go (today 0.6)', 0.3, 1, 0.05, () => CAMX.distance, (v) => { CAMX.distance = v; }),
-  num(C, 'Height (m)', `the camera's height over your Pokémon's eye (down to half the eye's height, up to ${HEIGHT_MAX} m)`, -1, HEIGHT_MAX, 0.05, () => CAMX.height, (v) => { CAMX.height = v; }),
-  num(C, 'Field of view (°, 0 = game\'s)', 'the camera\'s vertical field of view; 0 keeps the game\'s 64° (your Settings offset adds to either)', 0, 90, 1, () => CAMX.fov, (v) => { CAMX.fov = v; }),
-  num(C, 'Size exponent', 'how the distance grows with size: 1 keeps every Pokémon the same size on screen; under 1 big ones fill a little more', 0.3, 1, 0.05, () => CAMX.size.exponent, (v) => { CAMX.size.exponent = v; }),
-  sw(C, 'Height grows with size', 'the height row is for a medium Pokémon and grows with size as the distance does (same view angle for every Pokémon)', () => CAMX.size.height, (v) => { CAMX.size.height = v; }),
-  num(C, 'Size reference (m)', 'the height the distance share is set for (1.21 m: a medium Pokémon)', 0.5, 3, 0.01, () => CAMX.size.reference, (v) => { CAMX.size.reference = v; }),
-  sw(C, 'Draw at the frame\'s moment', 'your Pokémon and the camera drawn where they are now, not up to one tick behind', () => CAMX.predict, (v) => { CAMX.predict = v; }),
-  sw(C, 'Raw mouse', 'no operating-system mouse acceleration (from the next time the game takes the mouse)', () => CAMX.rawMouse, (v) => { CAMX.rawMouse = v; }),
-  sw(S, 'Horizontal smoothing on', 'the camera follows your Pokémon across the ground through a soft spring', () => CAMX.horizontal.on, (v) => { CAMX.horizontal.on = v; }),
-  num(S, 'Horizontal smoothing (s)', 'the spring\'s time: more is softer, and trails more', 0, 0.3, 0.01, () => CAMX.horizontal.time, (v) => { CAMX.horizontal.time = v; }),
-  sw(S, 'Vertical smoothing on', 'the camera follows steps and slopes up and down softly (off: today\'s step smoothing)', () => CAMX.vertical.on, (v) => { CAMX.vertical.on = v; }),
-  num(S, 'Vertical smoothing (s)', 'the spring\'s time on the ground', 0, 0.4, 0.01, () => CAMX.vertical.time, (v) => { CAMX.vertical.time = v; }),
-  sw(S, 'Jumps, falls, landings on', 'the camera follows jumps and falls softly and catches the landing (off: 1:1 in the air)', () => CAMX.air.on, (v) => { CAMX.air.on = v; }),
-  num(S, 'In the air (s)', 'the spring\'s time in the air', 0, 0.4, 0.01, () => CAMX.air.air, (v) => { CAMX.air.air = v; }),
-  num(S, 'Landing catch (s)', 'the spring\'s time just after landing', 0, 0.5, 0.01, () => CAMX.air.landing, (v) => { CAMX.air.landing = v; }),
-  sw(S, 'Obstacle moves on', 'your own values for how the camera comes in at walls and goes back out (off: today\'s)', () => CAMX.obstacle.on, (v) => { CAMX.obstacle.on = v; }),
-  num(S, 'Coming in (m/s)', 'how fast the camera moves in when something is in the way', 2, 40, 1, () => CAMX.obstacle.in, (v) => { CAMX.obstacle.in = v; }),
-  num(S, 'Hold (s)', 'how long there must be room before the camera goes back out', 0, 1.5, 0.05, () => CAMX.obstacle.hold, (v) => { CAMX.obstacle.hold = v; }),
-  num(S, 'Going out (s)', 'how long the camera takes to go back out', 0.05, 2, 0.05, () => CAMX.obstacle.out, (v) => { CAMX.obstacle.out = v; }),
-  sw(S, 'Pull in at once', 'when something is in the way the camera moves in at once, not at the speed above', () => CAMX.obstacle.instant, (v) => { CAMX.obstacle.instant = v; }),
-  sw(S, 'Look ahead', 'the camera starts coming in where your turn or move is about to cut it (a move by velocity)', () => CAMX.ahead, (v) => { CAMX.ahead = v; }),
-  sw(S, 'Follow-through on', 'the camera trails your Pokémon a little as it moves, then settles', () => CAMX.follow.on, (v) => { CAMX.follow.on = v; }),
-  num(S, 'Follow-through most (m)', 'the farthest the camera trails behind', 0, 0.8, 0.05, () => CAMX.follow.most, (v) => { CAMX.follow.most = v; }),
-  num(S, 'Follow-through settle (s)', 'how long it takes to settle', 0.05, 1, 0.05, () => CAMX.follow.settle, (v) => { CAMX.follow.settle = v; }),
-  sw(S, 'Turn smoothing on', 'the view\'s turn follows the mouse or stick through a spring (0 s: instant)', () => CAMX.rotation.on, (v) => { CAMX.rotation.on = v; }),
-  num(S, 'Turn smoothing (s)', '0 is instant: the view turns exactly with your input', 0, 0.2, 0.005, () => CAMX.rotation.time, (v) => { CAMX.rotation.time = v; }),
-  sw(W, 'Swap shoulder (1) / move in (0)', 'near a wall on the right: swap to the left shoulder (1), or move in smoothly (0)', () => CAMX.wall.swap >= 0.5, (v) => { CAMX.wall.swap = v ? 1 : 0; }),
-  num(W, 'Room to swap', 'swap when the right side has less than this share of its room', 0, 1, 0.05, () => CAMX.wall.swapRoom, (v) => { CAMX.wall.swapRoom = v; }),
-  num(W, 'Room to swap back', 'swap back once the right side has this share of its room', 0, 1, 0.05, () => CAMX.wall.backRoom, (v) => { CAMX.wall.backRoom = v; }),
-  num(W, 'Swap hold (s)', 'how long the room must hold before a swap', 0, 2, 0.05, () => CAMX.wall.hold, (v) => { CAMX.wall.hold = v; }),
-  num(W, 'Swap time (s)', 'how long the move from one shoulder to the other takes', 0.05, 1.5, 0.05, () => CAMX.wall.transition, (v) => { CAMX.wall.transition = v; }),
-  sw(K, 'Keep in view on', 'the camera moves so a wall or solid cover does not hide your Pokémon', () => CAMX.keep.on, (v) => { CAMX.keep.on = v; }),
-  num(K, 'Hidden share to move', 'how much of your Pokémon must be hidden before the camera moves', 0.05, 1, 0.05, () => CAMX.keep.threshold, (v) => { CAMX.keep.threshold = v; }),
-  num(K, 'Hold (s)', 'how long it must be hidden before the camera moves, and clear before it comes back', 0, 1, 0.05, () => CAMX.keep.hold, (v) => { CAMX.keep.hold = v; }),
-  num(K, 'Come-back margin', 'how much less must be hidden before the camera comes back (stops it going back and forth)', 0, 0.5, 0.05, () => CAMX.keep.release, (v) => { CAMX.keep.release = v; }),
-  num(K, 'Highest rise (m)', 'how far the camera may rise to see your Pokémon', 0, 2, 0.1, () => CAMX.keep.up, (v) => { CAMX.keep.up = v; }),
-  sw(K, 'Leaves and grass fade (1) / never (0)', 'cover that hides but does not stop shots: fades as today (1), or never fades (0)', () => CAMX.conceal >= 0.5, (v) => { CAMX.conceal = v ? 1 : 0; }),
-  num(SIL, 'Shows from (hidden share)', 'the silhouette shows once this much of your Pokémon stays hidden', 0, 1, 0.01, () => CAMX.silhouette.threshold, (v) => { CAMX.silhouette.threshold = v; }),
-  num(SIL, 'Goes margin', 'how much less must be hidden before it goes (stops flicker)', 0, 0.5, 0.01, () => CAMX.silhouette.release, (v) => { CAMX.silhouette.release = v; }),
-  num(SIL, 'Fade speed', 'how fast it fades in and out (per second)', 0.5, 30, 0.5, () => CAMX.silhouette.speed, (v) => { CAMX.silhouette.speed = v; }),
+  sw(C, 'Experiment camera on (1) / off (0)', 'Turns this whole set of camera settings on. 0 is the normal game camera; none of the rows below do anything at 0.', () => CAMX.on, (v) => { CAMX.on = v; }),
+  { ...num(C, 'Preset', `Sets every row at once to a saved mix, which you can then tweak: ${CAMX_PRESETS.map((p, i) => `${i} ${p.name}`).join(', ')}.`, 0, CAMX_PRESETS.length - 1, 1, camxPreset, (v) => applyCamxPreset(v)), refresh: true },
+  num(C, 'Distance (share of far)', 'How far behind your Pokémon the camera sits. Higher: farther back, your Pokémon smaller on screen, more of the world in view. Lower: closer and bigger. The normal camera uses 0.6.', 0.3, 1, 0.05, () => CAMX.distance, (v) => { CAMX.distance = v; }),
+  num(C, 'Height (m)', `How high the camera sits compared with your Pokémon's eyes. 0: level with its eyes. Higher: you look down on it and see more ground ahead. Below 0: lower, looking up a little. (Up to ${HEIGHT_MAX} m.)`, -1, HEIGHT_MAX, 0.05, () => CAMX.height, (v) => { CAMX.height = v; }),
+  num(C, 'Field of view (°, 0 = game\'s)', 'How wide the camera sees, top to bottom. Higher: wider view, everything looks smaller and farther. Lower: zoomed in. 0 keeps the game\'s 64°. Your Settings field-of-view slider adds to it.', 0, 90, 1, () => CAMX.fov, (v) => { CAMX.fov = v; }),
+  num(C, 'Size exponent', 'How the distance changes between small and big Pokémon. 1: every Pokémon looks the same size on screen. Lower: big Pokémon look a bit bigger, small ones a bit smaller (closer to real life).', 0.3, 1, 0.05, () => CAMX.size.exponent, (v) => { CAMX.size.exponent = v; }),
+  sw(C, 'Height grows with size', 'On: the Height row is for a medium Pokémon and grows for bigger ones, so every Pokémon is seen from the same angle. Off: the same height above every Pokémon\'s eyes.', () => CAMX.size.height, (v) => { CAMX.size.height = v; }),
+  num(C, 'Size reference (m)', 'The Pokémon size the Distance and Height rows are set for. 1.21 m is a medium Pokémon. You rarely need to change this.', 0.5, 3, 0.01, () => CAMX.size.reference, (v) => { CAMX.size.reference = v; }),
+  sw(C, 'Draw at the frame\'s moment', 'On: your Pokémon and the camera are drawn exactly where they are right now. Off: drawn a split second behind (the normal game), which can feel a touch floaty.', () => CAMX.predict, (v) => { CAMX.predict = v; }),
+  sw(C, 'Raw mouse', 'On: the mouse turns the camera by exactly how far you move it, with no speed-up from your computer\'s mouse settings. Click into the game again after changing it.', () => CAMX.rawMouse, (v) => { CAMX.rawMouse = v; }),
+  num(F, 'Gap to the crosshair (°)', 'How far left of the crosshair your Pokémon stands. Higher: further left, more open space around the crosshair. Lower: closer to the middle. The normal camera uses 7.', 0, 20, 0.5, () => CAMX.frame.side, (v) => { CAMX.frame.side = v; }),
+  num(F, 'Most side offset', 'The most the camera may slide sideways to keep that gap, as a share of its distance. Lower: your Pokémon may end up nearer the middle for wide Pokémon. The normal camera uses 0.75.', 0, 1.5, 0.05, () => CAMX.frame.shoulderMax, (v) => { CAMX.frame.shoulderMax = v; }),
+  num(F, 'Room for wide Pokémon', 'A wide Pokémon is seen from at least this many times its width away, so it fits on screen. Higher: wide Pokémon get more room. The normal camera uses 0.9.', 0, 2, 0.05, () => CAMX.frame.wide, (v) => { CAMX.frame.wide = v; }),
+  num(F, 'Far limit per metre of height', 'The farthest the camera may go is this many times your Pokémon\'s height (Distance is a share of that). Higher: everything can sit farther back. Never beyond 9 m. The normal camera uses 3.5.', 1, 8, 0.1, () => CAMX.frame.k, (v) => { CAMX.frame.k = v; }),
+  num(F, 'Far limit, smallest (m)', 'The far limit is never shorter than this, so tiny Pokémon still get some room. The normal camera uses 1.8 m.', 0.5, 5, 0.1, () => CAMX.frame.min, (v) => { CAMX.frame.min = v; }),
+  num(LK, 'Resting look angle (°)', 'How far the camera looks down when you are not moving the mouse up or down. Higher: looks more at the ground near you. Lower: looks more at the horizon. The normal camera uses 11.', -10, 40, 1, () => CAMX.look.neutral, (v) => { CAMX.look.neutral = v; }),
+  num(LK, 'Look up limit (°)', 'How far above the horizon you can look. The normal camera allows 89 (straight up).', 10, 89, 1, () => CAMX.look.up, (v) => { CAMX.look.up = v; }),
+  num(LK, 'Look down limit (°)', 'How far below the horizon you can look. The normal camera allows 89 (straight down).', 10, 89, 1, () => CAMX.look.down, (v) => { CAMX.look.down = v; }),
+  num(LK, 'Camera swing when looking down (°)', 'When you look down, the camera swings up over your Pokémon to this angle before it just tilts. Higher: it climbs higher over your Pokémon. The normal camera uses 40.', 5, 80, 1, () => CAMX.look.orbit, (v) => { CAMX.look.orbit = v; }),
+  sw(S, 'Horizontal smoothing on', 'On: the camera follows your Pokémon\'s sideways and forward moves with a soft spring (smoother, a little lag). Off: glued to it.', () => CAMX.horizontal.on, (v) => { CAMX.horizontal.on = v; }),
+  num(S, 'Horizontal smoothing (s)', 'How soft that spring is. Higher: smoother but trails behind more. 0: no softening.', 0, 0.3, 0.01, () => CAMX.horizontal.time, (v) => { CAMX.horizontal.time = v; }),
+  sw(S, 'Vertical smoothing on', 'On: steps and slopes are followed with the spring below (0 s = glued, no smoothing at all). Off: the normal game\'s gentle smoothing on steps.', () => CAMX.vertical.on, (v) => { CAMX.vertical.on = v; }),
+  num(S, 'Vertical smoothing (s)', 'How soft the camera follows up and down on the ground. Higher: smoother on stairs, more lag. 0: glued to your Pokémon.', 0, 0.4, 0.01, () => CAMX.vertical.time, (v) => { CAMX.vertical.time = v; }),
+  sw(S, 'Jumps, falls, landings on', 'On: jumps and falls are followed with the springs below. Off: the normal game (glued in the air).', () => CAMX.air.on, (v) => { CAMX.air.on = v; }),
+  num(S, 'In the air (s)', 'How softly the camera follows a jump or fall. Higher: your Pokémon drifts on screen in the air. 0: glued.', 0, 0.4, 0.01, () => CAMX.air.air, (v) => { CAMX.air.air = v; }),
+  num(S, 'Landing catch (s)', 'How softly the camera settles after landing. Higher: a soft cushioned landing. 0: an instant stop.', 0, 0.5, 0.01, () => CAMX.air.landing, (v) => { CAMX.air.landing = v; }),
+  sw(S, 'Follow-through on', 'On: the camera lags a little behind when you run and catches up when you stop (a sense of momentum). Off: no lag.', () => CAMX.follow.on, (v) => { CAMX.follow.on = v; }),
+  num(S, 'Follow-through most (m)', 'The most the camera may lag behind while you run.', 0, 0.8, 0.05, () => CAMX.follow.most, (v) => { CAMX.follow.most = v; }),
+  num(S, 'Follow-through settle (s)', 'How long the camera takes to catch up when you stop.', 0.05, 1, 0.05, () => CAMX.follow.settle, (v) => { CAMX.follow.settle = v; }),
+  sw(S, 'Turn smoothing on', 'On: the view turns with a soft spring after your mouse (smoother, a little delay). Off: the view turns exactly with your mouse.', () => CAMX.rotation.on, (v) => { CAMX.rotation.on = v; }),
+  num(S, 'Turn smoothing (s)', 'How soft the turn is. 0: instant, exactly with your mouse. Higher: smoother but behind your hand.', 0, 0.2, 0.005, () => CAMX.rotation.time, (v) => { CAMX.rotation.time = v; }),
+  sw(NW, 'Obstacle moves on', 'On: use your own numbers below for how the camera moves at walls. Off: the normal game\'s.', () => CAMX.obstacle.on, (v) => { CAMX.obstacle.on = v; }),
+  num(NW, 'Coming in (m/s)', 'How fast the camera slides in when a wall gets between it and your Pokémon. Higher: snappier. Lower: gentler, but a wall may block the view for a moment.', 2, 40, 1, () => CAMX.obstacle.in, (v) => { CAMX.obstacle.in = v; }),
+  sw(NW, 'Pull in at once', 'On: the camera jumps in front of a wall instantly (never blocked, but can snap). Off: it slides in at the speed above.', () => CAMX.obstacle.instant, (v) => { CAMX.obstacle.instant = v; }),
+  num(NW, 'Hold (s)', 'After a wall is gone, how long the camera waits before moving back out. Higher: steadier near walls; lower: returns sooner.', 0, 1.5, 0.05, () => CAMX.obstacle.hold, (v) => { CAMX.obstacle.hold = v; }),
+  num(NW, 'Going out (s)', 'How long the camera takes to move back out to its normal distance.', 0.05, 2, 0.05, () => CAMX.obstacle.out, (v) => { CAMX.obstacle.out = v; }),
+  sw(NW, 'Look ahead', 'On: the camera starts moving in early when you turn or run toward a wall, so it slides instead of snapping. Off: it reacts only to where you are now.', () => CAMX.ahead, (v) => { CAMX.ahead = v; }),
+  num(NW, 'Look ahead time (s)', 'How far ahead in time the look ahead checks. Higher: moves in earlier and more often.', 0, 0.4, 0.01, () => CAMX.aheadTime, (v) => { CAMX.aheadTime = v; }),
+  num(NW, 'Look ahead turn (rad)', 'How much of a fast mouse turn the look ahead takes into account.', 0, 1, 0.05, () => CAMX.aheadTurn, (v) => { CAMX.aheadTurn = v; }),
+  num(NW, 'Space from walls (m)', 'How close the camera may get to a wall or the ground before it moves. Lower: hugs walls closer (you may see into corners). Higher: keeps more space. The normal camera uses 0.3.', 0.1, 1, 0.05, () => CAMX.clearance, (v) => { CAMX.clearance = v; }),
+  num(NW, 'See-through starts (m)', 'When the camera gets this close to your Pokémon, your Pokémon starts to go see-through so it does not fill the screen. The normal camera uses 0.95.', 0.2, 3, 0.05, () => CAMX.fade.from, (v) => { CAMX.fade.from = v; }),
+  num(NW, 'Mostly see-through (m)', 'By about this distance your Pokémon is mostly see-through, and it keeps fading closer in. Keep it below the row above. The normal camera uses 0.45.', 0.1, 2, 0.05, () => CAMX.fade.mid, (v) => { CAMX.fade.mid = v; }),
+  sw(W, 'Swap shoulder (1) / move in (0)', 'With a wall close on your right: 1 moves the camera over to your left shoulder; 0 slides it in closer behind you.', () => CAMX.wall.swap >= 0.5, (v) => { CAMX.wall.swap = v ? 1 : 0; }),
+  num(W, 'Room to swap', 'Swap when the right side has less than this share of its usual room. Higher: swaps sooner.', 0, 1, 0.05, () => CAMX.wall.swapRoom, (v) => { CAMX.wall.swapRoom = v; }),
+  num(W, 'Room to swap back', 'Swap back once the right side has this share of its room again. Keep it above the row above, or it flickers.', 0, 1, 0.05, () => CAMX.wall.backRoom, (v) => { CAMX.wall.backRoom = v; }),
+  num(W, 'Swap hold (s)', 'How long the room must stay before a swap happens. Higher: fewer accidental swaps.', 0, 2, 0.05, () => CAMX.wall.hold, (v) => { CAMX.wall.hold = v; }),
+  num(W, 'Swap time (s)', 'How long the camera takes to cross from one shoulder to the other.', 0.05, 1.5, 0.05, () => CAMX.wall.transition, (v) => { CAMX.wall.transition = v; }),
+  sw(K, 'Keep in view on', 'On: if a wall or rock hides your Pokémon, the camera moves (in, up or toward the middle) until you can see it. Off: it stays put and the outline shows instead.', () => CAMX.keep.on, (v) => { CAMX.keep.on = v; }),
+  num(K, 'Hidden share to move', 'How much of your Pokémon must be hidden before the camera moves. Lower: reacts to small blocks too.', 0.05, 1, 0.05, () => CAMX.keep.threshold, (v) => { CAMX.keep.threshold = v; }),
+  num(K, 'Hold (s)', 'How long your Pokémon must stay hidden before the camera moves, and clear before it returns.', 0, 1, 0.05, () => CAMX.keep.hold, (v) => { CAMX.keep.hold = v; }),
+  num(K, 'Come-back margin', 'How much less must be hidden before the camera goes back. Higher: steadier, no back-and-forth.', 0, 0.5, 0.05, () => CAMX.keep.release, (v) => { CAMX.keep.release = v; }),
+  num(K, 'Highest rise (m)', 'How far up the camera may rise to see your Pokémon over something.', 0, 2, 0.1, () => CAMX.keep.up, (v) => { CAMX.keep.up = v; }),
+  sw(K, 'Leaves and grass fade (1) / never (0)', '1: grass and bushes near the camera go see-through as normal. 0: they stay solid, so enemies hiding in them stay hidden, but you may see leaves when you stand in grass.', () => CAMX.conceal >= 0.5, (v) => { CAMX.conceal = v ? 1 : 0; }),
+  num(SIL, 'Shows from (hidden share)', 'Your Pokémon\'s coloured outline appears once this much of it is hidden behind something. Higher: shows less often.', 0, 1, 0.01, () => CAMX.silhouette.threshold, (v) => { CAMX.silhouette.threshold = v; }),
+  num(SIL, 'Goes margin', 'How much less must be hidden before the outline goes away. Higher: no flicker at edges.', 0, 0.5, 0.01, () => CAMX.silhouette.release, (v) => { CAMX.silhouette.release = v; }),
+  num(SIL, 'Fade speed', 'How fast the outline fades in and out.', 0.5, 30, 0.5, () => CAMX.silhouette.speed, (v) => { CAMX.silhouette.speed = v; }),
 ];

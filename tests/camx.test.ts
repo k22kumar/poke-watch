@@ -307,3 +307,23 @@ test('the flagged paths of the rigid rows: the lift grows with size when asked; 
   assert.equal(step(camx((c) => { c.vertical.on = true; c.vertical.time = 0; })), 0, 'the dial at 0 s: no step offset');
   assert.notEqual(step(camx((c) => { c.vertical.on = false; })), 0, 'the dial off: today\'s step offset');
 });
+
+test('every other camera number is a row the experiment reads (owner, 2026-12-21): the gap to the crosshair, the far limit, the look angles, the space from walls, the close-up fade', () => {
+  const at = (over: (c: CamX) => void, pitch = 0) => {
+    const r = new Rig3D(); r.x = camx(over); r.snapTo(0, 0, 0, 0);
+    const f = { ...frameOf('charmander', 0, 0, 0), outline: classOutline(0.3) };
+    r.update(f); r.look(0, pitch); r.update(f);
+    return r;
+  };
+  const base = at(() => {});
+  assert.ok(at((c) => { c.frame.side = base.x.frame.side * 2; }).shoulderWant > base.shoulderWant, 'a wider gap: the camera further to the side');
+  assert.ok(at((c) => { c.frame.k = base.x.frame.k * 2; c.frame.min = 0.5; }).backWant > base.backWant, 'a longer far limit: farther back');
+  assert.ok(Math.abs(at((c) => { c.look.neutral = 20; }).viewPitch * 180 / Math.PI - 20) < 1e-9, 'the resting look angle');
+  const down = at((c) => { c.look.down = 30; }, Math.PI); // a long look down
+  assert.ok(Math.abs(down.viewPitch * 180 / Math.PI - 30) < 1e-9, `held at the look-down limit (${down.viewPitch * 180 / Math.PI})`);
+  assert.ok(at((c) => { c.clearance = 0.2; }).near <= 0.2 + 1e-12, 'the space from walls is the lens\'s near limit');
+  // the close-up fade: today's numbers at the starting values; a later start fades at a gap today's leaves clear
+  const today = new Rig3D(), mine = at(() => {}), later = at((c) => { c.fade.from = 2; });
+  for (const g of [0.2, 0.5, 0.8, 1.2]) assert.ok(Math.abs(mine.ownFade(g) - today.ownFade(g)) < 1e-12, `the starting values are today's at ${g} m`);
+  assert.ok(today.ownFade(1.2) === 0 && later.ownFade(1.2) > 0, 'a later start fades sooner');
+});

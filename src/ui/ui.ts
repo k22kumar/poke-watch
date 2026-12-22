@@ -1003,11 +1003,14 @@ export class UI {
         // a row that sets other rows (task TW3's camera presets): draw the panel again when it is let go, where it was
         if (r.refresh) inp.onchange = () => { const top = el.scrollTop; this.buildTuning(); el.scrollTop = top; };
         el.append(h('div', { class: 'row', title: r.help }, h('span', {}, r.label), inp, val));
+        // what the row changes, in plain words, under it (task TW3: the owner reads it while tuning)
+        el.append(h('div', { class: 'sub2', style: 'margin:-2px 0 8px;font-size:11px;opacity:.75;max-width:420px' }, r.help));
       } else {
         const inp = h('input', { type: 'color', value: r.get() || '#8cf2ff', 'aria-label': `${group}: ${r.label}`, title: r.help }) as HTMLInputElement;
         const note = h('span', {}, r.get() ? '' : 'team');
         inp.oninput = () => { r.set(inp.value); note.textContent = ''; };
         el.append(h('div', { class: 'row', title: r.help }, h('span', {}, r.label), inp, btn('Reset', () => { r.set(''); note.textContent = 'team'; }, 'btn small'), note));
+        el.append(h('div', { class: 'sub2', style: 'margin:-2px 0 8px;font-size:11px;opacity:.75;max-width:420px' }, r.help));
       }
     }
     let god = false;
