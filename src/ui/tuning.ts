@@ -38,9 +38,11 @@ export class CameraEdits {
   private adopt(values: readonly CamxValue[]) {
     const before = cameraRows.map((r) => r.get());
     applyCamxValues(values);
+    // every row is written back through its own setter: a switch held as a number (`conceal`, `wall.swap`) becomes 0 or
+    // 1, and a number off its row's range or step is snapped, even where the row reads the same (preset values are on
+    // the rows' grid, so they do not move)
     cameraRows.forEach((r, i) => {
-      const snapped = dialValue(r, r.get());
-      if (snapped !== r.get()) r.set(snapped);
+      r.set(dialValue(r, r.get()));
       if (r.get() !== before[i]) this.record(r, before[i]);
     });
   }
@@ -95,10 +97,12 @@ export function cameraKey(code: string, bindings: KeyBindings, lab: boolean, pre
 /** A tester's report: the camera in words, their notes, and a link that opens the same camera. Plain text, so it pastes
  *  into any chat */
 export function cameraReport(o: {
-  preset: number; edits: { label: string; base: number; value: number }[]; species?: string; notes: string; link: string;
+  /** null: the experiment camera is off (the game's camera) */
+  preset: number | null; edits: { label: string; base: number; value: number }[]; species?: string; notes: string; link: string;
 }): string {
   const n = o.edits.length;
-  const lines = [`Camera: ${o.preset} · ${CAMX_PRESETS[o.preset].name}${n ? `, ${n} change${n > 1 ? 's' : ''}` : ', no changes'}`];
+  const lines = [o.preset === null ? 'Camera: the game\'s camera (experiment camera off)'
+    : `Camera: ${o.preset} · ${CAMX_PRESETS[o.preset].name}${n ? `, ${n} change${n > 1 ? 's' : ''}` : ', no changes'}`];
   for (const e of o.edits) lines.push(`  ${e.label}: ${e.base} → ${e.value}`);
   if (o.species) lines.push(`Pokémon: ${o.species}`);
   if (o.notes.trim()) lines.push(`Notes: ${o.notes.trim()}`);
@@ -261,9 +265,9 @@ export class TuningPanel {
 
   /** the tester's report for the camera in use, with a link that opens the same camera as the same Pokémon */
   report(notes = '') {
-    const sp = this.species();
-    const link = location.origin + location.pathname + cameraSearch('go=1', camxQuery(this.camera.active), sp?.id);
-    return cameraReport({ preset: this.camera.active, edits: this.camera.list(), species: sp?.name, notes, link });
+    const sp = this.species(), on = CAMX.on;
+    const link = location.origin + location.pathname + cameraSearch('go=1', on ? camxQuery(this.camera.active) : null, sp?.id);
+    return cameraReport({ preset: on ? this.camera.active : null, edits: on ? this.camera.list() : [], species: sp?.name, notes, link });
   }
 
   private choose(i: number) {

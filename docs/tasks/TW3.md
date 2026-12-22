@@ -682,13 +682,23 @@ Decided without asking (D10):
 - **The values as CAMX paths, not row indices or an encoded blob.** A path (`frame.tall:2.4`) stays right when rows
   move or are added, and a person can read it. Rejected: row indices (a link breaks when a row is added) and a base64
   blob (unreadable in a chat). Test: tests/tuning.test.ts "a shared camera round-trips".
-- **Only a CAMX number or switch of the same kind is set, never the flag `on` or the sample points; each value is
-  snapped to its row's range and step.** A pasted link can change nothing else. Test: "a pasted camera sets only
-  camera numbers and switches".
+- **Only a CAMX number or switch of the same kind is set, never the flag `on` or the sample points; then every row is
+  written back through its own setter, so each value is snapped to its row's range and step.** A switch held as a
+  number (`conceal`, `wall.swap`) becomes 0 or 1: `conceal:5` would otherwise weight the leaves' fade past the game
+  camera's and show enemies the leaves hide (D61; found in review). A pasted link can change nothing else. Tests: "a
+  pasted camera sets only camera numbers and switches", "a switch held as a number loads as 0 or 1, and the report
+  lists every value its link carries".
+- **With the experiment camera off, the report names the game's camera and its link carries no camera parameters**
+  (review). Test: "with the experiment camera off the report says so".
 - **The address bar, not local storage, keeps the camera across a reload.** The address is also the link to send, and
   nothing stays hidden in the browser after the test. Rejected: local storage (invisible, and it would reload old
   edits after the test ended). Test: "the address keeps other parameters and holds the camera in use".
 - Numbers in a link are rounded to 4 decimals. Every row's step is 0.005 or coarser, so a row's value is never changed.
+
+Tests read every preset value they compare from the data, so retuning a preset breaks none (D22; review).
+
+Gates: the `render` profile. `scripts/prereview.ts TW3` needs `--profile render`: it does not parse this brief's
+"Gate profile" command line.
 
 Checks: the unit tests above plus "a report reads back as its camera" and "values a link set at load count as edits".
 In headless Chromium on a private build: copy, the clipboard text, typing "2" and "C" in the notes (no preset change),
