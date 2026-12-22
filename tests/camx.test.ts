@@ -18,7 +18,7 @@ import { classOutline } from '../src/render/framing';
 import { aimRayOf } from '../src/render/hostframe';
 import { anatomyOf } from '../src/rules/anatomy';
 import { bodyOf, partnerFootprint } from '../src/rules/sizing';
-import { lawFor } from '../src/rules/framing';
+import { FRAMING, lawFor } from '../src/rules/framing';
 import { SPECIES_BY_ID } from '../src/rules/species';
 import { testMap, type Box } from './fixtures/testmaps';
 import { createRun, disposeRun } from '../src/sim/run';
@@ -318,6 +318,11 @@ test('every other camera number is a row the experiment reads (owner, 2026-12-21
   const base = at(() => {});
   assert.ok(at((c) => { c.frame.side = base.x.frame.side * 2; }).shoulderWant > base.shoulderWant, 'a wider gap: the camera further to the side');
   assert.ok(at((c) => { c.frame.k = base.x.frame.k * 2; c.frame.min = 0.5; }).backWant > base.backWant, 'a longer far limit: farther back');
+  { // a tall body with the longest far limit: still never past the 9 m the maps are sized for
+    const r = new Rig3D(); r.x = camx((c) => { c.frame.k = 8; c.frame.min = 5; c.distance = 1; }); r.snapTo(0, 0, 0, 0);
+    r.update({ ...frameOf('charmander', 0, 0, 0), height: 3, eye: 2.4, outline: classOutline(0.3) });
+    assert.ok(r.backWant > 8.9 && r.backWant <= FRAMING.law.max + 1e-9, `held at the 9 m top (${r.backWant})`);
+  }
   assert.ok(Math.abs(at((c) => { c.look.neutral = 20; }).viewPitch * 180 / Math.PI - 20) < 1e-9, 'the resting look angle');
   const down = at((c) => { c.look.down = 30; }, Math.PI); // a long look down
   assert.ok(Math.abs(down.viewPitch * 180 / Math.PI - 30) < 1e-9, `held at the look-down limit (${down.viewPitch * 180 / Math.PI})`);
