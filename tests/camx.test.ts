@@ -18,7 +18,7 @@ import { classOutline } from '../src/render/framing';
 import { aimRayOf } from '../src/render/hostframe';
 import { anatomyOf } from '../src/rules/anatomy';
 import { bodyOf, partnerFootprint } from '../src/rules/sizing';
-import { lawFor } from '../src/rules/framing';
+import { FRAMING, lawFor } from '../src/rules/framing';
 import { SPECIES_BY_ID } from '../src/rules/species';
 import { testMap, type Box } from './fixtures/testmaps';
 import { createRun, disposeRun } from '../src/sim/run';
@@ -306,4 +306,33 @@ test('the flagged paths of the rigid rows: the lift grows with size when asked; 
   };
   assert.equal(step(camx((c) => { c.vertical.on = true; c.vertical.time = 0; })), 0, 'the dial at 0 s: no step offset');
   assert.notEqual(step(camx((c) => { c.vertical.on = false; })), 0, 'the dial off: today\'s step offset');
+});
+
+test('every other camera number is a row the experiment reads (owner, 2026-12-21): the gap to the crosshair, the far limit, the look angles, the space from walls, the close-up fade', () => {
+  const at = (over: (c: CamX) => void, pitch = 0) => {
+    const r = new Rig3D(); r.x = camx(over); r.snapTo(0, 0, 0, 0);
+    const f = { ...frameOf('charmander', 0, 0, 0), outline: classOutline(0.3) };
+    r.update(f); r.look(0, pitch); r.update(f);
+    return r;
+  };
+  const base = at(() => {});
+  assert.ok(at((c) => { c.frame.side = base.x.frame.side * 2; }).shoulderWant > base.shoulderWant, 'a wider gap: the camera further to the side');
+  assert.ok(at((c) => { c.frame.k = base.x.frame.k * 2; c.frame.min = 0.5; }).backWant > base.backWant, 'a longer far limit: farther back');
+  { // a tall body with the longest far limit: still never past the 9 m the maps are sized for
+    const r = new Rig3D(); r.x = camx((c) => { c.frame.k = 8; c.frame.min = 5; c.distance = 1; }); r.snapTo(0, 0, 0, 0);
+    r.update({ ...frameOf('charmander', 0, 0, 0), height: 3, eye: 2.4, outline: classOutline(0.3) });
+    assert.ok(r.backWant > 8.9 && r.backWant <= FRAMING.law.max + 1e-9, `held at the 9 m top (${r.backWant})`);
+  }
+  assert.ok(Math.abs(at((c) => { c.look.neutral = 20; }).viewPitch * 180 / Math.PI - 20) < 1e-9, 'the resting look angle');
+  const down = at((c) => { c.look.down = 30; }, Math.PI); // a long look down
+  assert.ok(Math.abs(down.viewPitch * 180 / Math.PI - 30) < 1e-9, `held at the look-down limit (${down.viewPitch * 180 / Math.PI})`);
+  assert.ok(at((c) => { c.clearance = 0.2; }).near <= 0.2 + 1e-12, 'the space from walls is the lens\'s near limit');
+  // the close-up fade: today's numbers at the starting values; a later start fades at a gap today's leaves clear
+  const today = new Rig3D(), mine = at(() => {}), later = at((c) => { c.fade.from = 2; });
+  for (const g of [0.2, 0.5, 0.8, 1.2]) assert.ok(Math.abs(mine.ownFade(g) - today.ownFade(g)) < 1e-12, `the starting values are today's at ${g} m`);
+  assert.ok(today.ownFade(1.2) === 0 && later.ownFade(1.2) > 0, 'a later start fades sooner');
+});
+
+test('every testing row carries its explanation: the panel draws `help` under each row (owner, 2026-12-21: "add some comments so when i tweak something I can read what it changes")', () => {
+  for (const r of TESTING_ROWS) assert.ok(typeof r.help === 'string' && r.help.trim().length >= 20, `${r.group}: ${r.label} has a plain explanation`);
 });

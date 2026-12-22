@@ -43,6 +43,8 @@ under the crosshair (F132).
 
 ## The experiment camera (TW3)
 
+A plain-language guide to every setting, for tuning by hand: docs/CAMERA_GUIDE.md.
+
 An experiment behind one flag, off by default (task TW3; D53 item 4, D57 items 2 and 3, D61; brief docs/tasks/TW3.md).
 With the flag off the game draws "The game's camera" above exactly. Turn it on with `?camx=1`, or live with the testing
 panel's row "Camera: Experiment camera on (1) / off (0)" (the tuning panel, `` ` ``, "Testing values"). Every value is a

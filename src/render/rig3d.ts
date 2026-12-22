@@ -35,7 +35,7 @@
 // probe starts from the feet as the sim has them, and the offset never takes the lens into a solid's clearance or the
 // origin under the feet (task CT); the eye and every sim query ride the feet 1:1 (CL-Q3). The lens is locked to the body: no lag, no follow-through (owner, 2026-11-28). Nothing depends on
 // enemies, combat, speed or the direction the Pokémon moves in.
-import { FRAMING, cameraDistance, followDistance, type LawShape } from '../rules/framing';
+import { FRAMING, cameraDistance, followDistance, type Framing, type LawShape } from '../rules/framing';
 import { CHASE_CONFIG, RETICLE_Y, boomElevation, lookPitchRange, smoothDamp, type ChaseSettings, type ViewSample } from './camera';
 import { shoulderFor, type IdealArm, type Outline } from './framing';
 import { CAMX, HEIGHT_MAX, type CamX } from '../rules/camx';
@@ -139,9 +139,9 @@ export function armOf(D: number, e: number, e0: number, yaw: number): [number, n
  *  rules/framing.ts followDistance, CL-Q8 as amended) and the shoulder rule at that distance on the ordinary outline.
  *  `L`: the law's shape (FRAMING.law, or a Pokémon's own row). One fixed figure per sprite: nothing in it depends on
  *  the pitch or on what the Pokémon is doing */
-export function rigLaw(outline: Outline, height: number, L: LawShape = FRAMING.law): IdealArm {
+export function rigLaw(outline: Outline, height: number, L: LawShape = FRAMING.law, F: Framing = FRAMING, R: typeof CFG.reticle = CFG.reticle): IdealArm {
   const o = { ...outline, combat: [] };
-  return shoulderFor(o, followDistance(height, o.left, o.right, L), CFG.reticle, L.shoulderMax);
+  return shoulderFor(o, followDistance(height, o.left, o.right, L, F), R, L.shoulderMax);
 }
 
 /** what moved the lens on a compose (Rig3D.moves, a diagnostic: scripts/lib/tightcases.ts names the cause of each
@@ -247,7 +247,25 @@ export class Rig3D {
   /** in use: the back distance and the shoulder (m) */
   boomUsed = 3.5; shoulderUsed = 1;
   /** the near plane for the body framed (RIG3D.nearFrac): the renderer projects with it */
-  get near() { return clamp(RIG3D.nearFrac * this.eyeH, RIG3D.nearMin, FRAMING.lensClear); }
+  get near() { return clamp(RIG3D.nearFrac * this.eyeH, RIG3D.nearMin, this.x.on ? this.x.clearance : FRAMING.lensClear); }
+  /** TW3: the view's resting angle below the horizon (deg): the experiment's row, or the game's */
+  private get neutral() { return this.x.on ? this.x.look.neutral : CFG.aimPitch.neutral; }
+  /** TW3: the band the player's pitch is held in (deg about the resting angle): the experiment's limits, or `range` */
+  private pitchBand(range: [number, number]): [number, number] { const L = this.x.look; return this.x.on ? [-L.up - L.neutral, L.down - L.neutral] : range; }
+  /** the arm's elevation (deg) for a pitch offset `up`: today's (camera.ts boomElevation), or with the experiment its
+   *  starting angle (`look.neutral`) in the same rule */
+  private elevation(up: number): number {
+    if (!this.x.on) return boomElevation(up);
+    const E = CFG.elevation, p = this.x.look.neutral + up, e = clamp(p + CFG.reticle.below, E[0], E[1]);
+    return p <= e ? e : p;
+  }
+  /** the own Pokémon's see-through for a lens `gap` m from it: today's renderer rule, or the experiment's `fade` rows */
+  ownFade(gap: number): number {
+    if (!this.x.on) return gap >= 0.45 ? Math.min(0.75, Math.max(0, (0.95 - gap) / 0.5)) : Math.min(0.95, 0.75 + (0.45 - gap) / 0.15 * 0.2);
+    // today's rule with its two distances as rows (at 0.95 and 0.45 the same numbers)
+    const F = this.x.fade.from, M = Math.min(this.x.fade.mid, F - 0.01);
+    return gap >= M ? Math.min(0.75, Math.max(0, (F - gap) / (F - M))) : Math.min(0.95, 0.75 + (M - gap) / 0.15 * 0.2);
+  }
   /** the lens's distance to the body (m): the fade reads it */
   lensGap = 3.5;
   /** frames on which the arm or the shoulder was shorter than wanted (a diagnostic, scripts/rigstats.ts) */
@@ -328,15 +346,17 @@ export class Rig3D {
       // the aim reads the view as drawn, so the crosshair aims from the camera the player sees)
       const T = this.x.rotation.time;
       this.yawIn = wrap(this.yawIn - f.lookYaw);
-      this.pitchIn = clamp(this.pitchIn + f.lookPitch / D2R, opt.pitchRange[0], opt.pitchRange[1]);
+      const band = this.pitchBand(opt.pitchRange);
+      this.pitchIn = clamp(this.pitchIn + f.lookPitch / D2R, band[0], band[1]);
       let ny: number;
       [ny, this.yawV] = smoothDamp(this.yaw, this.yaw + wrap(this.yawIn - this.yaw), this.yawV, T, dt);
       this.yaw = wrap(ny);
       [this.userPitch, this.pitchV] = smoothDamp(this.userPitch, this.pitchIn, this.pitchV, T, dt);
-      this.userPitch = clamp(this.userPitch, opt.pitchRange[0], opt.pitchRange[1]);
+      this.userPitch = clamp(this.userPitch, band[0], band[1]);
     } else {
       this.yaw = wrap(this.yaw - f.lookYaw);
-      this.userPitch = clamp(this.userPitch + f.lookPitch / D2R, opt.pitchRange[0], opt.pitchRange[1]);
+      const band = this.pitchBand(opt.pitchRange);
+      this.userPitch = clamp(this.userPitch + f.lookPitch / D2R, band[0], band[1]);
       this.yawIn = this.yaw; this.pitchIn = this.userPitch; this.yawV = this.pitchV = 0;
     }
     // the grounded step (CHASE_CONFIG.step): followed at a capped rate on the ground, 1:1 in the air
@@ -384,7 +404,8 @@ export class Rig3D {
   }
 
   /** turn the view between frames (dyaw > 0 turns right, dpitch > 0 looks down; rad); the lens is recomposed at once */
-  look(dyaw: number, dpitch: number, range: [number, number] = lookPitchRange()) {
+  look(dyaw: number, dpitch: number, range0: [number, number] = lookPitchRange()) {
+    const range = this.pitchBand(range0);
     if (this.turnSmooth) {
       // TW3: the view wanted moves; the drawn view follows it on the next frame
       this.yawIn = wrap(this.yawIn - dyaw);
@@ -401,7 +422,7 @@ export class Rig3D {
 
   private compose(dt: number) {
     const P = this.probe, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), rx = -cy, rz = sy;
-    this.viewPitch = (CFG.aimPitch.neutral + this.userPitch) * D2R;
+    this.viewPitch = (this.neutral + this.userPitch) * D2R;
     if (P?.view) {
       // the near-plane test reads the view: a 16:9 frame with margin (the widest the HUD lays out)
       const sp = Math.sin(this.viewPitch), cp = Math.cos(this.viewPitch), tv = Math.tan(this.fov / 2);
@@ -429,7 +450,7 @@ export class Rig3D {
       if (sg < 0) { s = -sg * this.shoulderWantL; hsg = -1; } else s = sg * this.shoulderWant;
     }
     const hx = rx * hsg, hz = rz * hsg;
-    const e = boomElevation(this.userPitch) * D2R, e0 = boomElevation(0) * D2R;
+    const e = this.elevation(this.userPitch) * D2R, e0 = this.elevation(0) * D2R;
     const A = this.armFor(e, e0), L = Math.hypot(A[0], A[1], A[2]);
     const ax = L > 1e-6 ? A[0] / L : 0, ay = L > 1e-6 ? A[1] / L : 0, az = L > 1e-6 ? A[2] / L : 0;
     // The lens wanted (task CT): the hand may stand anywhere the eye reaches along the shoulder (a hand beside a rock
@@ -443,7 +464,7 @@ export class Rig3D {
     // RIG3D.ahead s, the lens wanted there; the lens comes in toward the less of the two, so a corner the arm turns or
     // runs into is met by a lens already on its way in, at its capped speed, instead of by a hop
     let ta = wa, tb = wb;
-    const T = xon && !X.ahead ? 0 : RIG3D.ahead, dyaw = clamp(this.yawRate * T, -RIG3D.aheadTurn, RIG3D.aheadTurn);
+    const T = xon ? (X.ahead ? X.aheadTime : 0) : RIG3D.ahead, turnCap = xon ? X.aheadTurn : RIG3D.aheadTurn, dyaw = clamp(this.yawRate * T, -turnCap, turnCap);
     let mx = this.vx * T, my = this.vy * T, mz = this.vz * T;
     const mL = Math.hypot(mx, my, mz);
     if (P && mL > RIG3D.aheadMinMove) {
@@ -537,7 +558,7 @@ export class Rig3D {
     // the lens's distance to the body: to the nearest point of its axis, feet to top
     const gy = clamp(this.eye[1], this.py, this.py + this.bodyH);
     this.lensGap = Math.hypot(this.eye[0] - ox, this.eye[1] - gy, this.eye[2] - oz);
-    this.viewPitch = (CFG.aimPitch.neutral + this.userPitch) * D2R;
+    this.viewPitch = (this.neutral + this.userPitch) * D2R;
     const vc = Math.cos(this.viewPitch), vs = Math.sin(this.viewPitch);
     this.target = [this.eye[0] + sy * vc * 20, this.eye[1] - vs * 20, this.eye[2] + cy * vc * 20];
     // TW3: what stays hidden from the lens now, and the silhouette's strength (D61 item 3: a fallback for what the camera
@@ -639,11 +660,15 @@ export class Rig3D {
     // the outline mirrored, so its left edge stands the keep-out's side right of the crosshair
     // the size law (CAMX.size): `distance` × the far bound of a body `reference` m tall × (height / reference)^exponent,
     // as a share of this body's own far bound, never past it (exponent 1: today's proportional law)
-    const Z = this.x.size, p = Z.exponent;
-    const share = p === 1 ? this.x.distance : (this.x.distance * cameraDistance(Z.reference) * Math.pow(f.height / Z.reference, p)) / cameraDistance(f.height);
-    const L = { ...(f.law ?? FRAMING.law), share: clamp(share, 0, 1) };
+    // the framing rows (CAMX.frame): the far bound's k and min (its top stays FRAMING's 9 m: the maps are sized for it),
+    // the crosshair gap and the side and width rules; at their starting values each is today's number
+    const X = this.x, FR = X.frame;
+    const Fx: Framing = { ...FRAMING, law: { ...FRAMING.law, k: FR.k, min: Math.min(FR.min, FRAMING.law.max) }, reticle: { ...FRAMING.reticle, side: FR.side } };
+    const Z = X.size, p = Z.exponent;
+    const share = p === 1 ? X.distance : (X.distance * cameraDistance(Z.reference, Fx) * Math.pow(f.height / Z.reference, p)) / cameraDistance(f.height, Fx);
+    const L = { ...(f.law ?? FRAMING.law), share: clamp(share, 0, 1), wide: FR.wide, shoulderMax: FR.shoulderMax };
     const o = mirror ? { ...f.outline, left: f.outline.right, right: f.outline.left } : f.outline;
-    return rigLaw(o, f.height, L);
+    return rigLaw(o, f.height, L, Fx, { ...CFG.reticle, side: FR.side });
   }
 
   /** TW3: the anchors the experiment camera's lens follows (rules/camx.ts): the horizontal spring, the follow-through

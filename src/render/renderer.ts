@@ -825,7 +825,7 @@ export class Renderer {
     // lens reaches the near plane (a Pokémon backed into a wall, the lens slid in right behind it). The x-ray silhouette
     // is not drawn then: with the sprite at the near plane it filled the screen with cyan stipple
     const gap = this.rig.lensGap;
-    const near = gap >= 0.45 ? Math.min(0.75, Math.max(0, (0.95 - gap) / 0.5)) : Math.min(0.95, 0.75 + (0.45 - gap) / 0.15 * 0.2);
+    const near = this.rig.ownFade(gap);
     // third person: the sprite shares the rig's stair smoothing (CHASE_CONFIG.step, up to step.sprite of its own height:
     // more would sink a small sprite into the tile it has just climbed), so a tile step moves neither the world nor the Pokémon in
     // the frame in one tick. Presentation only: the shadow, the ground ring, the hurtbox, the muzzle and the shots stay
