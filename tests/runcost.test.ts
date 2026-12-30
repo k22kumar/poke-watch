@@ -2,10 +2,11 @@
 // gate's log and exit code, a record holds no absolute path, and the load statistics count what ran. No gate runs here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { schedule, type Job } from '../scripts/lib/gaterun';
 import { heavyByWeek, heavyRuns, heavyScan, parseRunLog, repeats, weekOf } from '../scripts/lib/loadstats.mjs';
 import { canMeasure, cpuNote, installed, parseEnergyMode, parsePressure, parseTime, recordPath, recordText, treeHashes, type RunLine } from '../scripts/lib/runcost';
@@ -35,6 +36,31 @@ test('runcost: a gate keeps its log, its exit code and its signal; the reading i
       assert.ok(both.peakMemMB! > 5 && both.peakMemMB! < 2000, `${both.peakMemMB} MB`);
     } else for (const d of [both, fails, killed]) assert.deepEqual([d.cpuSec, d.peakMemMB], [null, null]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('runcost: an interrupt to the runner stops the gate itself, not only its `time`', { skip: process.platform === 'win32' }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'runcost-int-'));
+  const log = path.join(dir, 'long.log');
+  const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  const until = async (ok: () => boolean, what: string) => { for (let i = 0; i < 400; i++) { if (ok()) return; await new Promise((r) => setTimeout(r, 25)); } assert.fail(what); };
+  let gate = 0;
+  // a runner of one long job: the job prints its pid, then waits
+  const job = { key: 'long', argv: [process.execPath, '-e', 'console.log(process.pid); setTimeout(() => {}, 60000)'], cwd: dir, log, slots: 1, alone: false, est: 1, after: [] };
+  const lib = pathToFileURL(path.join(root, 'scripts', 'lib', 'gaterun.ts')).href;
+  const runner = spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `const { schedule } = await import(${JSON.stringify(lib)}); await schedule([${JSON.stringify(job)}], 1, { skip: () => false });`], { cwd: root, stdio: 'ignore' });
+  try {
+    const ended = new Promise<number | null>((resolve) => runner.on('exit', (code) => resolve(code)));
+    await until(() => fs.existsSync(log) && /^\d+\n/.test(fs.readFileSync(log, 'utf8')), 'the job never started');
+    gate = Number(fs.readFileSync(log, 'utf8'));
+    assert.ok(alive(gate));
+    runner.kill('SIGINT');
+    assert.equal(await ended, 130);
+    await until(() => !alive(gate), 'the gate outlived its runner');
+  } finally {
+    runner.kill('SIGKILL');
+    if (gate && alive(gate)) process.kill(gate, 'SIGKILL');
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('runcost: the system readings are parsed, and an unknown answer is null', () => {
@@ -74,6 +100,8 @@ test('runcost: a record holds no absolute path (D63)', () => {
   assert.equal(recordPath('/Users/someone/code/other/.venv/bin/python', at), '../other/.venv/bin/python');
   assert.equal(recordPath('/private/tmp/x-Users-someone/bin/python3', at), '(outside)/python3');
   assert.equal(recordPath(at, at), '.');
+  assert.equal(recordPath('/Users/someone', at), '(outside)', 'a home folder is the account name');
+  assert.equal(recordText(`error:/Users/someone/x/a.ts and file://${at}/b.ts, home /Users/someone.`, at), 'error:(outside)/a.ts and b.ts, home (outside).');
   const text = recordText(`${at}/build/index.html 12 KB; no Python at /Users/someone/venv/bin/python (README); see ${at}: https://x.test/usr/bin 2/3 a/tmp/b`, at);
   assert.equal(text, 'build/index.html 12 KB; no Python at (outside)/python (README); see .: https://x.test/usr/bin 2/3 a/tmp/b');
 });

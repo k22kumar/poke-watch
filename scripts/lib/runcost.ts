@@ -112,16 +112,18 @@ export function installed(root: string, python: string): Pick<RunContext, 'node'
 // ---------------------------------------------------------------- paths (D63: no absolute path in a record)
 
 /** A path as a record holds it: relative to the repository, or to the folder that holds it (a sibling checkout's
- *  .venv). A path anywhere else keeps its last part only, because its folders can name the account. */
+ *  .venv). A path anywhere else keeps its last part only, because its folders can name the account; a home folder itself
+ *  keeps nothing. */
 export function recordPath(p: string, root: string): string {
   const abs = path.resolve(root, p), rel = path.relative(root, abs);
   if (!rel) return '.';
   const up = rel.split(path.sep).filter((s) => s === '..').length;
-  return up > 1 || path.isAbsolute(rel) || rel === '..' ? `(outside)/${path.basename(abs)}` : rel;
+  if (up <= 1 && !path.isAbsolute(rel) && rel !== '..') return rel;
+  return /^\/(?:Users|home)(?:\/[^/]+)?$/.test(abs) ? '(outside)' : `(outside)/${path.basename(abs)}`;
 }
 /** The same for the paths inside a line of text (a gate's note). */
 export const recordText = (text: string, root: string) =>
-  text.replaceAll(root + path.sep, '').replace(/(?<![\w.:/)-])\/(?:Users|home|root|private|tmp|var|opt|usr|Volumes|Library|Applications)\/[^\s'"`,;()]*[^\s'"`,;:.()]/g, (p) => recordPath(p, root));
+  text.replaceAll('file:///', '/').replaceAll(root + path.sep, '').replace(/(?<![\w./)-])\/(?:Users|home|root|private|tmp|var|opt|usr|Volumes|Library|Applications)\/[^\s'"`,;()]*[^\s'"`,;:.()]/g, (p) => recordPath(p, root));
 
 // ---------------------------------------------------------------- the run log
 

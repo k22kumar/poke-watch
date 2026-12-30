@@ -77,20 +77,27 @@ branch.
    `cpuSec` and `peakMemMB`. `scripts/gates.ts` writes them, the summary's `context`, and one line per run to
    `gate-runs.jsonl` in the shared git folder. The table has a "cpu s" column.
 3. `scripts/lib/loadstats.mjs`: the scan rules of docs/LOAD_AUDIT.md and the repeats. `tools/loopstats.mjs` prints them.
-4. `tests/runcost.test.ts`: 8 tests. No existing test changed.
+4. `tests/runcost.test.ts`: 9 tests. No existing test changed.
 5. docs/TESTING.md "Machine load", docs/LOAD_AUDIT.md (the method, findings 8 and 10), `tools/README.md`.
 
 ### Measured
 
 `render` before (57af4d4) and after (3d094e1), no game or dev server open: 15 pass in both, 275.4 s and 275.0 s. Every
-gate has the same verdict, exit code and note, except that `test` counts the 8 new tests. The logs differ only in
-timings and in those 8 lines.
+gate has the same verdict, exit code and note, except that `test` counts the 8 tests the branch had then. The logs
+differ only in timings and in those 8 lines.
 
-| Reading | `test` gate | By hand (`/usr/bin/time -l`, the same commit) |
+The suite's own cost varies from run to run, so one hand run does not prove the reading:
+
+| Commit | CPU-seconds of `npm test` | Read by |
 |---|---|---|
-| CPU-seconds, in a `base` run | 591.4 (−2.9 %) | 608.9 |
-| CPU-seconds, in the `render` run | 585.7 (−3.8 %) | 608.9 |
+| 3d094e1 | 591.4 (`base`), 585.7 (`render`) | the runner |
+| 3d094e1 | 608.9 | hand (`/usr/bin/time -l`) |
+| 5c9efee | 560.1, 571.5 (`base`) | the runner |
+| 5c9efee | 581.3 | hand, by the reviewer |
 
+- At one commit the runner read 1.7 to 3.8 % under the hand run, and 8.0 % at most across all six.
+- Like for like, on one run (the reviewer): `time` around a whole `base` run read 592.75 CPU-seconds, and its gates sum
+  to 592.4 (0.1 %).
 - `time` counts the browser's processes too. On `range-3d` it read 439.4 CPU-seconds, and a sampler that added up the
   process tree twice a second read 436.2. On `boot-3d`: 15.0 and 12.5. On `shapes-3d`: 4.3 and 4.1.
 - The reading costs about 4 ms a gate. The facts about the run cost about 60 ms a run.
@@ -106,8 +113,8 @@ timings and in those 8 lines.
    another descriptor and that line goes nowhere. On another system the fields are null.
 2. **Peak memory is the largest single process**, which is what the system reports. The audit's 8.3 GB is the sum over
    all test processes: the two numbers do not compare. A sum needs a sampler.
-3. **An interrupt goes to the gate, not to its `time`**, so a Ctrl-C stops what it stopped before (checked by hand).
-   A termination signal is still QM4's.
+3. **An interrupt goes to the gate, not to its `time`**, so a Ctrl-C stops what it stopped before
+   (`tests/runcost.test.ts`). A termination signal is still QM4's.
 4. **The tree without `docs/` is a real git tree**, made with a temporary index. It leaves small unused objects in the
    git folder, as the snapshot hook does.
 5. **A path outside the repository's parent folder is recorded as `(outside)/<name>`**, because its folders can name
@@ -118,3 +125,9 @@ timings and in those 8 lines.
 8. **A repeat counts once, under the closest match**: the same commit, else the same tree, else the same tree but for
    `docs/`. Runs with uncommitted changes never count.
 9. **Weeks start on Monday in the machine's time zone**, as in the audit.
+
+### Review round 1 (2026-12-30): FIX, 1 blocking item, 1 record item
+
+- Blocking: the interrupt (item 3 above) had no test. Added; it fails when the signal goes to `time` instead.
+- Record: the 5 % claim rested on one hand run at another commit. The table above names each reading.
+- Noted by the reviewer, fixed too: a path after a colon or `file://`, and a bare home folder, stayed readable in a note.
