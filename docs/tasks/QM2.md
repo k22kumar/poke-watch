@@ -83,7 +83,8 @@ branch.
 ### Measured
 
 `render` before (57af4d4) and after (3d094e1), no game or dev server open: 15 pass in both, 275.4 s and 275.0 s. Every
-gate has the same verdict, exit code and note, except that `test` counts the 8 tests the branch had then. The logs
+gate has the same verdict, exit code and note, except that `test` counts the 8 tests the branch had then
+and `build` names its own run's folder. The logs
 differ only in timings and in those 8 lines.
 
 The suite's own cost varies from run to run, so one hand run does not prove the reading:
@@ -97,7 +98,7 @@ The suite's own cost varies from run to run, so one hand run does not prove the 
 
 - At one commit the runner read 1.7 to 3.8 % under the hand run, and 8.0 % at most across all six.
 - Like for like, on one run (the reviewer): `time` around a whole `base` run read 592.75 CPU-seconds, and its gates sum
-  to 592.4 (0.1 %).
+  to 592.3 (0.1 %).
 - `time` counts the browser's processes too. On `range-3d` it read 439.4 CPU-seconds, and a sampler that added up the
   process tree twice a second read 436.2. On `boot-3d`: 15.0 and 12.5. On `shapes-3d`: 4.3 and 4.1.
 - The reading costs about 4 ms a gate. The facts about the run cost about 60 ms a run.
@@ -131,3 +132,7 @@ The suite's own cost varies from run to run, so one hand run does not prove the 
 - Blocking: the interrupt (item 3 above) had no test. Added; it fails when the signal goes to `time` instead.
 - Record: the 5 % claim rested on one hand run at another commit. The table above names each reading.
 - Noted by the reviewer, fixed too: a path after a colon or `file://`, and a bare home folder, stayed readable in a note.
+
+### Review round 2 (2026-12-30): ACCEPT, 1 record item
+
+- Record: the gates of the reviewer's `base` run sum to 592.3 CPU-seconds, not 592.4. Fixed above.
