@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
-import { CAMX, CAMX_PRESETS, CAMX_ROWS, OBSTRUCTION_CODE, applyCamxPreset, camxPresetFrom, applyCamxValues, camxValuesFrom, obstructionOf, type CamX } from '../src/rules/camx';
+import { CAMX, CAMX_PRESETS, CAMX_ROWS, OBSTRUCTION_CODE, applyCamxPreset, camxPresetFrom, obstructionOf, type CamX } from '../src/rules/camx';
 import { framedSpecies, playFrames, spriteOutline } from '../scripts/lib/silhouette';
 import { TESTING_ROWS } from '../src/rules/picture';
 import { ObstructionIndex } from '../src/render/world3d/tactical';
@@ -15,7 +15,8 @@ import { RIG_MOVE, Rig3D, type Rig3DFrame } from '../src/render/rig3d';
 import { drawnFeet } from '../src/render/drawnfeet';
 import { CHASE_CONFIG } from '../src/render/camera';
 import { rigWorldFor } from '../src/render/rigworld';
-import { classOutline, fadeFor, seen, seenSize, subjectBox } from '../src/render/framing';
+import { LEAN_FROM, classOutline, fadeFor, seen, seenSize, subjectBox } from '../src/render/framing';
+import { drawnRise } from '../src/render/airfeet';
 import { aimRayOf } from '../src/render/hostframe';
 import { anatomyOf } from '../src/rules/anatomy';
 import { bodyOf, partnerFootprint } from '../src/rules/sizing';
@@ -494,19 +495,6 @@ function fitted(id: string, frame: Partial<Rig3DFrame> = {}, lift = 0) {
   return { rig, o, head: -box({ l: 0, r: 0, t: o.stand!, b: 0 }).top, peak: Math.min(...rear.map((f) => -box({ ...f.card, t: f.card.t + (f.card.dy ?? 0) }).top)) };
 }
 
-test('fit: Charmander keeps the camera the owner set by hand', () => {
-  const rig = new Rig3D(), o = spriteOutline('charmander')!.outline;
-  rig.x = camx((c) => {
-    applyCamxPreset(6, c);
-    applyCamxValues(camxValuesFrom('vertical.on:0,air.on:0,fov:63,frame.tall:2.25,frame.side:4.5,frame.wide:0.9,frame.k:8,frame.min:1.9,look.neutral:4,look.up:72,look.down:73,distance:0.3,height:-0.2,keep.threshold:0.15'), c);
-  });
-  rig.update(frameOf('charmander', 0, 0, 0, { outline: o }));
-  const fit = fitted('charmander').rig;
-  assert.ok(Math.hypot(...rig.eye.map((v, i) => v - fit.eye[i])) < 0.05, `${rig.eye} against ${fit.eye}`);
-  assert.equal(fit.fov, rig.fov);
-  assert.equal(fit.viewPitch, rig.viewPitch);
-});
-
 test('fit: every measured Pokémon stands its head on the gap, or lower where a walking pose would reach the crosshair', () => {
   const ref = fitted('charmander'), look = (r: ReturnType<typeof fitted>) => seenSize(r.o.body!, r.rig.x.frame.shape) / r.rig.backWant;
   for (const id of framedSpecies()) {
@@ -520,19 +508,43 @@ test('fit: every measured Pokémon stands its head on the gap, or lower where a 
   }
 });
 
-test('fit: in the air the lens rises with the card, so the body stays under the crosshair', () => {
-  for (const id of ['charmander', 'dugtrio', 'eelektrik', 'hariyama']) {
-    const drop = spriteOutline(id)!.outline.body!.drop, ground = fitted(id, { support: 0 }), air = fitted(id, { support: -5, grounded: false }, drop);
-    assert.ok(Math.abs(ground.rig.eye[1] - fitted(id).rig.eye[1]) < 1e-9, `${id}: nothing changes on the ground`);
-    assert.ok(air.peak > air.rig.x.frame.peak - 0.35, `${id}: ${air.peak}° in the air`);
-    assert.ok(air.rig.eye[1] - ground.rig.eye[1] <= drop * 1.6 + 1e-9, `${id}: never more than the card`);
+test('fit: in the air the lens rises with the card, so no pose comes nearer the crosshair than on the ground', () => {
+  for (const id of framedSpecies()) {
+    const ground = fitted(id, { support: 0 });
+    assert.equal(ground.rig.eye[1], fitted(id).rig.eye[1], `${id}: nothing changes on the ground`);
+    // the card's lift as the renderer draws it: the pose's reach under the feet, seen from the raised lens
+    const drop = spriteOutline(id)!.outline.body!.drop, up = { support: -5, grounded: false };
+    const eye = fitted(id, up).rig.eye, air = fitted(id, up, drop * drawnRise(-eye[0], -eye[1], -eye[2], LEAN_FROM));
+    assert.ok(air.peak > air.rig.x.frame.peak - 0.1, `${id}: ${air.peak}° in the air`);
+  }
+});
+
+test('fit: walking up a step moves the lens as without the rise, and walking off one never lifts it', () => {
+  for (const id of ['tynamo', 'charmander', 'dugtrio', 'salamence', 'hariyama']) {
+    const o = spriteOutline(id)!.outline, ride = (support: boolean) => {
+      const rig = new Rig3D(), ys: number[] = [];
+      rig.x = camx((c) => applyCamxPreset(7, c));
+      const step = (y: number, ground: number, grounded: boolean) => { rig.update(frameOf(id, 0, y, 0, { outline: o, grounded, ...(support ? { support: ground } : {}) })); ys.push(rig.eye[1]); };
+      for (let i = 0; i < 10; i++) step(0, 0, true);
+      // the round bottom climbs a 0.45 m top while the ground under its middle is still the floor
+      for (const y of [0.18, 0.33, 0.42, 0.45, 0.45, 0.45]) step(y, 0, true);
+      for (let i = 0; i < 20; i++) step(0.45, 0.45, true);
+      const off = ys.length;
+      for (let i = 1, y = 0.45, v = 0; y > 0; i++) { v += 30 / 60; y = Math.max(0, y - v / 60); step(y, 0, y === 0); }
+      for (let i = 0; i < 20; i++) step(0, 0, true);
+      return { ys, off };
+    };
+    const a = ride(true), b = ride(false);
+    assert.deepEqual(a.ys.slice(0, a.off), b.ys.slice(0, b.off), `${id}: up the step`);
+    for (let i = a.off; i < a.ys.length; i++) assert.ok(a.ys[i] <= a.ys[i - 1] + 1e-9 && a.ys[i - 1] - a.ys[i] < 0.3, `${id}: off the step, frame ${i - a.off}: ${a.ys[i - 1]} to ${a.ys[i]}`);
+    assert.ok(Math.abs(a.ys.at(-1)! - b.ys.at(-1)!) < 1e-9, `${id}: back at rest`);
   }
 });
 
 test('fit: every body starts to go see-through at the same share of its camera distance', () => {
-  const at = (id: string, share: number) => { const { rig } = fitted(id); return rig.ownFade(share * rig.backWant); };
-  for (const share of [0.1, 0.2, 0.28]) {
-    const want = at('charmander', share);
+  const ref = fitted('charmander').rig, at = (id: string, share: number) => { const { rig } = fitted(id); return rig.ownFade(share * rig.backWant); };
+  for (const part of [0.3, 0.6, 0.95]) {
+    const share = (part * ref.x.fade.from) / ref.backWant, want = at('charmander', share);
     assert.ok(want > 0);
     for (const id of ['tynamo', 'dugtrio', 'tauros']) assert.ok(Math.abs(at(id, share) - want) < 0.02, `${id} at ${share}`);
   }

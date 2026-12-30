@@ -37,7 +37,6 @@
 // enemies, combat, speed or the direction the Pokémon moves in.
 import { FRAMING, cameraDistance, followDistance, type Framing, type LawShape } from '../rules/framing';
 import { CHASE_CONFIG, RETICLE_Y, boomElevation, lookPitchRange, smoothDamp, type ChaseSettings, type ViewSample } from './camera';
-import { airLift } from './airfeet';
 import { LEAN_FROM, seenSize, shoulderFor, type IdealArm, type KeepOut, type Outline } from './framing';
 import { CAMX, HEIGHT_MAX, type CamX } from '../rules/camx';
 
@@ -303,8 +302,8 @@ export class Rig3D {
   private centred = false;
   /** the body framed is measured and the fit is on (CAMX.frame.fit) */
   private fitted = false;
-  /** fitted: the most the card rises in the air (m), what the framing has room for, and the lens's rise in use */
-  private airDrop = 0; private airRoom = 0; private airRise = 0; private airY = NaN;
+  /** fitted: the highest pose and its reach under the feet (m), and the lens's rise in the air with the feet it was at */
+  private airPeak = 0; private airDrop = 0; private airRise = 0; private airY = NaN;
   /** the row that sets the centred view's distance now (the live values show it); null when not centred */
   distanceBy: string | null = null;
   /** Task TW3: the experiment camera's testing values (rules/camx.ts CAMX, by reference; a test may give its own). With
@@ -428,12 +427,16 @@ export class Rig3D {
       if (!this.sizeL) { this.shoulderWantL = shL; this.vL = 0; this.sizeL = true; } else [this.shoulderWantL, this.vL] = smoothDamp(this.shoulderWantL, shL, this.vL, st, dt);
     } else this.sizeL = false;
     if (this.x.on) this.bodyR = f.radius ?? f.height / 3;
-    // Fitted: in the air the card rises by its reach under the feet (render/airfeet.ts). The lens rises by what the
-    // framing has no room for, by the same rule and speed, so the body stays `frame.peak` degrees under the crosshair
+    // Fitted: in the air the card rises by its reach under the feet (render/airfeet.ts), and the lens rises with it as
+    // far as keeps the highest pose `frame.peak` degrees under the crosshair at the starting angle. Going up it never
+    // moves faster than the feet do, so it holds level when the body walks off an edge; on the ground it is 0 (eased at
+    // the step's speed), so steps are smoothed as they are without it
     if (this.fitted && f.support !== undefined) {
-      this.airRise = airLift(this.fresh ? 0 : this.airRise, this.fresh ? NaN : this.airY, f.y, f.support, this.airDrop, dt, FRAMING.airFeet.rate);
-      this.airY = f.y; this.offset[1] += Math.max(0, this.airRise - Math.max(0, this.airRoom));
-    } else { this.airRise = 0; this.airY = NaN; }
+      const reach = f.grounded ? 0 : clamp(f.y - f.support, 0, this.airDrop), want = reach > 0 ? this.airNeed(reach) : 0;
+      const d = this.fresh ? 0 : Math.abs(f.y - this.airY);
+      this.airRise = this.fresh ? want : want > this.airRise ? Math.min(want, this.airRise + d) : Math.max(want, this.airRise - d - S.rate * dt);
+      this.airY = f.y; this.offset[1] += this.airRise;
+    } else { this.airRise = 0; this.airY = f.y; }
     this.px = f.x; this.py = f.y + this.stepY; this.pz = f.z; this.fy = f.y;
     this.probe = f.probe;
     // TW3: the experiment's field of view row (0: the game's)
@@ -709,6 +712,17 @@ export class Rig3D {
     return A;
   }
 
+  /** fitted: how far the lens must rise (m) for the highest pose, its card `reach` m up, to stand `frame.peak` degrees under
+   *  the crosshair at the starting angle. The card stretches by 1/cos of the elevation the raised lens sees it at, so
+   *  the height is found by iterating */
+  private airNeed(reach: number): number {
+    const e = this.elevation(0) * D2R, A = this.armFor(e, e), flat = Math.hypot(A[0], A[2]), rest = this.eyeH + A[1];
+    const line = flat * Math.tan((this.x.look.neutral + Math.min(this.x.frame.peak, this.x.frame.side)) * D2R);
+    let y = rest;
+    for (let i = 0; i < 12; i++) y = line + (this.airPeak + reach) * Math.min(1 / Math.cos(LEAN_FROM), Math.hypot(1, y / flat));
+    return Math.max(0, y - rest);
+  }
+
   /** the law for the body framed (rigLaw) */
   private law(f: Rig3DFrame, mirror = false): Pick<IdealArm, 'back' | 'shoulder' | 'top'> {
     this.distanceBy = null; this.fitted = false;
@@ -736,9 +750,8 @@ export class Rig3D {
         // walking pose would pass `peak` by, both angles as the card's stretch draws them at the starting angle
         this.fitted = true;
         const p = X.look.neutral * D2R, e = p + FR.side * D2R, room = back * Math.cos(e) * (Math.tan(e) - Math.tan(p + Math.min(FR.peak, FR.side) * D2R));
-        const flat = Math.cos(Math.min(LEAN_FROM, e + Math.asin(clamp(B.peak / back, 0, 1))));
-        top = Math.max(top, B.peak - room * flat);
-        this.airDrop = B.drop / flat; this.airRoom = room - (Math.max(B.peak, o.stand ?? o.top) - top) / flat;
+        top = Math.max(top, B.peak - room * Math.cos(Math.min(LEAN_FROM, e + Math.asin(clamp(B.peak / back, 0, 1)))));
+        this.airPeak = B.peak; this.airDrop = B.drop;
       }
       return { back, shoulder: back * Math.tan(FR.across * D2R), top };
     }

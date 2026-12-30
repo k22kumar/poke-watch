@@ -791,8 +791,10 @@ lengths come from the body, measured on the idle and walk frames of the three re
 - distance `D = min(9 m, 3.15 × S)`.
 - the standing head stands 3.5° under the crosshair. Where the highest pose would come nearer than 1.5°, the lens rises
   until it does not.
-- in the air the card rises by its reach under the feet (task JL). The lens rises by the part that the 1.5° has no room
-  for, by the card's own rule and speed.
+- in the air the card rises by its reach under the feet (task JL). The lens rises as far as keeps the highest pose 1.5°
+  under the crosshair at the starting angle, solved with the card's real stretch (`airNeed`). On the ground the rise is
+  0. Going up it is never faster than the feet, so a step up looks as it does without the rise, and walking off an edge
+  never lifts the lens.
 - the close-up see-through distances scale with `D / 3.27`.
 
 Constant for every body: the field of view (63°), the starting angle (4°), the look limits, no smoothing, the lens on the
@@ -802,14 +804,16 @@ Measured in Node on open ground at the starting angle, idle and walk frames from
 
 | 58 playable bodies | The reference | Preset 7 |
 |---|---|---|
-| Standing head under the crosshair, lowest to highest (median) | 0.9°–9.7° (3.9°) | 3.5°–8.9° (3.5°) |
+| Standing head under the crosshair, lowest to highest (median) | 0.9°–9.7° (3.8°) | 3.5°–8.9° (3.5°) |
 | Highest pose under the crosshair | 0.3°–7.8° | 1.5°–3.5° |
 | Height on screen | 21–38 % | 25–32 % |
 | Square root of the area covered, of the screen's height | 19–35 % | 24–29 % |
 | Rear frames see-through | 10 % | 0 % |
 
 Charmander's lens is within 5 cm of the reference. In the page's jump, Dugtrio covered the crosshair (0.9° over it) and
-Charmander was 63 % see-through with the reference; with preset 7 they stand 2.8° and 4.0° under it, solid.
+Charmander was 63 % see-through with the reference; with preset 7 they stand 4.3° and 4.6° under it. Eight bodies were
+captured in the jump with preset 7 (those two, Tynamo, Salamence, Snorlax, Hariyama, Geodude, Corviknight): the nearest,
+Salamence, stands 2.1° under it, and all are solid.
 
 Attack origins need no per-Pokémon term: shots fly along the crosshair's line (D51), so they land where it points from any
 lens. What the camera sets is how far over the mouth that line passes the body: 0.4–3.1 m, 1.06 body heights at the
@@ -818,11 +822,13 @@ median (the reference: 0.5–3.5 m, 1.08).
 Limits:
 - 31 of the 240 bodies want more than 9 m, which the maps are sized for, and look bigger: the playable Corviknight,
   Hariyama and Feraligatr by 2 to 8 %, Eternatus by 80 %.
-- Bodies that raise wings or arms while walking stand lower when idle: Salamence 7.9°, Corviknight 7.6°, Geodude 7.1°.
+- Bodies that raise wings or arms while walking stand lower when idle: Corvisquire 8.9°, Salamence 7.9°,
+  Corviknight 7.6°, Geodude 7.1°.
 - Looking down past about 25°, some heads come nearer the crosshair than the gap. The card leans back there.
 - A centred body hides a strip of ground straight ahead. "Side offset when centred" or looking down shows it.
 - Large bodies are pulled in by walls more often: Hariyama on 16.5 % of the replay tracks' frames, against 10.7 % with
-  preset 6 as shipped and 11.2 % with the game's camera.
+  preset 6 as shipped and 11.2 % with the game's camera. The see-through distances grow with the body, so near walls it
+  is also at least half see-through on 4.7 % of those frames, against 3.5 % and 0.1 %.
 
 Decided without asking (D10):
 - **Medians of the rear views, not the outline's largest pose.** Test: "fit: every measured Pokémon stands its head".
@@ -832,5 +838,10 @@ Decided without asking (D10):
   flickers. Attack frames may still fade.
 - **One size on screen for every body (exponent 1).** The owner asked for the same experience; "Size exponent" at 0.85
   makes big bodies bigger and brings their camera closer.
-- **The lens rises in a jump.** Tests: "fit: in the air the lens rises with the card". The reference's Charmander: test
-  "fit: Charmander keeps the camera". The see-through distances: "fit: every body starts to go see-through".
+- **The lens rises in a jump, never on the ground.** Tests: "fit: in the air the lens rises with the card" (every measured
+  body, with the lift as drawn) and "fit: walking up a step". The first version rose by the card's own rule. Review found
+  that it lifted the lens on low steps and left 14 of the 58 playable bodies nearer than 1.2°.
+- **See-through distances scale with the camera distance.** Test: "fit: every body starts to go see-through".
+- **No test compares preset 7 with the reference**: both are feel values (D22). The comparison is the table above.
+- **`scripts/rigstats.ts` gives the rig the support under the feet**, as the page does, so its clip count covers the rise.
+  Only the fitted view reads it.
