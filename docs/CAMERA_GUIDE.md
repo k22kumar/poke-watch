@@ -35,13 +35,16 @@ Click **Values** again to hide it. A reload keeps your choice. You can also add 
 | From start angle | How far you have moved the view from the preset's starting angle. |
 | Facing | The compass direction you look in. |
 | Camera angle from eyes | How steeply the camera stands above or below your Pokémon's eyes. |
-| Camera height from eyes, from feet | The same in metres. |
-| Follow distance | How far back the camera is. "(wants 4.50)" beside it means a wall or the ground holds it closer than it wants. |
+| Camera height from eyes, from feet | How far the camera is above or below them, in metres. |
+| Distance from eyes | The straight line from your Pokémon's eyes to the camera. It changes as you look up or down. |
+| Follow distance | The follow distance in use. It does not change when you look up or down. "(wants 4.50)" beside it means a wall or the ground holds it closer than it wants. |
 | Field of view | The vertical field of view. |
 | Pokémon on screen | How much of the screen's height your Pokémon takes up, including any part off the screen. |
 | Its top from crosshair | The gap between the crosshair and the top of your Pokémon. |
 | See-through | How far your Pokémon has faded: 0% is solid. |
 | Speed | Your Pokémon's speed over the ground. |
+
+Under a low ceiling the "from eyes" rows measure from a point a little below the eyes, as the camera does.
 
 ## Send your camera, or load a friend's
 
