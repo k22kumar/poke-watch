@@ -35,6 +35,7 @@
 // probe starts from the feet as the sim has them, and the offset never takes the lens into a solid's clearance or the
 // origin under the feet (task CT); the eye and every sim query ride the feet 1:1 (CL-Q3). The lens is locked to the body: no lag, no follow-through (owner, 2026-11-28). Nothing depends on
 // enemies, combat, speed or the direction the Pokémon moves in.
+import { smoothLift } from './airfeet';
 import { FRAMING, cameraDistance, followDistance, type Framing, type LawShape } from '../rules/framing';
 import { CHASE_CONFIG, RETICLE_Y, boomElevation, lookPitchRange, smoothDamp, type ChaseSettings, type ViewSample } from './camera';
 import { LEAN_FROM, seenSize, shoulderFor, type IdealArm, type KeepOut, type Outline } from './framing';
@@ -113,6 +114,9 @@ export interface Rig3DFrame {
   radius?: number;
   /** the height (m) of what is under the feet; absent: the fitted view does not follow the card's rise in the air */
   support?: number;
+  /** the body's fall (CAMX.fall; absent: no landing or fall ahead): its upward speed (m/s), the gravity (m/s²) and the
+   *  support under a point (-Infinity: none) */
+  fall?: { vy: number; gravity: number; under: (x: number, y: number, z: number) => number };
   /** look input this frame (rad; + yaw turns right, + pitch looks down) */
   lookYaw: number; lookPitch: number;
   /** the world; null composes the ideal arm (nothing in the way) */
@@ -149,6 +153,16 @@ export function rigLaw(outline: Outline, height: number, L: LawShape = FRAMING.l
 /** the reference body's seen size (m): Charmander's (render/framing.ts seenSize): where the fitted view starts to come
  *  closer to a big body, and what its see-through distances are for */
 export const REFERENCE_SIZE = 1.038;
+/** CAMX.fall: the keep-in-view rise eases up over about this long (s) instead of moving at the obstacle dial's full speed */
+const KEEP_RISE = 0.1;
+/** CAMX.fall: a cut of the arm shorter than this (s) is not answered; the fall ahead is read this long after landing (s) */
+const BRIEF = 0.1, LANDED = 0.25;
+/** CAMX.fall: how fast the lens is raised over the head once the body has landed (m/s) */
+const LANDED_RISE = 4;
+/** CAMX.fall: how high over the feet (m) a solid ahead is a wall that stops the body: over the tallest step it walks up */
+const WALL_AT = 0.7;
+/** CAMX.fall: the head stays this far over the picture's lower edge (rad) */
+const HEAD_IN = 6 * Math.PI / 180;
 /** TW3: the steepest the vertical gap (CAMX.frame.lower) swings the arm (rad): short of straight overhead */
 const LOWER_TOP = 85 * D2R;
 
@@ -306,7 +320,10 @@ export class Rig3D {
   /** the gap between the head and the crosshair in use (degrees): the row, less for a big body when fitted */
   private sideNow = 0;
   /** fitted: the highest pose and its reach under the feet (m), and the lens's rise in the air with the feet it was at */
-  private airPeak = 0; private airDrop = 0; private airRise = 0; private airY = NaN;
+  private airPeak = 0; private airDrop = 0; private airRise = 0; private airY = NaN; private airLift = 0;
+  /** CAMX.fall: how far the lens stands over its place above the feet (m) while it lands, that height and its speed, what
+   *  is left of the landing (s), and the arm's share the fall ahead leaves */
+  private sag = 0; private sagV = 0; private lensY = 0; private lensV = 0; private landing = 0;
   /** the row that sets the centred view's distance now (the live values show it); null when not centred */
   distanceBy: string | null = null;
   /** Task TW3: the experiment camera's testing values (rules/camx.ts CAMX, by reference; a test may give its own). With
@@ -434,14 +451,23 @@ export class Rig3D {
     // far as keeps the highest pose `frame.peak` degrees under the crosshair at the starting angle. Going up it never
     // moves faster than the feet do, so it holds level when the body walks off an edge; on the ground it is 0 (eased at
     // the step's speed), so steps are smoothed as they are without it
+    this.fell = !this.fresh && f.y < this.airY - 1e-6;
     if (this.fitted && f.support !== undefined) {
-      const reach = f.grounded ? 0 : clamp(f.y - f.support, 0, this.airDrop), want = reach > 0 ? this.airNeed(reach) : 0;
+      const smooth = this.smoothFalls;
+      this.airLift = smooth && !f.grounded ? smoothLift(this.airLift, this.fresh ? NaN : this.airY, f.y, f.support, this.airDrop, dt, { span: this.liftSpan, share: this.x.fall.share }) : 0;
+      const reach = smooth ? this.airLift : f.grounded ? 0 : clamp(f.y - f.support, 0, this.airDrop), want = reach > 0 ? this.airNeed(reach) : 0;
       const d = this.fresh ? 0 : Math.abs(f.y - this.airY);
       this.airRise = this.fresh ? want : want > this.airRise ? Math.min(want, this.airRise + d) : Math.max(want, this.airRise - d - S.rate * dt);
       this.airY = f.y; this.offset[1] += this.airRise;
-    } else { this.airRise = 0; this.airY = f.y; }
+    } else { this.airRise = this.airLift = 0; this.airY = f.y; }
+    if (this.fitted && this.x.fall.on && f.fall) { this.land(f, f.fall, dt); this.offset[1] += this.sag; }
+    else { this.sag = this.sagV = this.landing = 0; this.lensY = f.y; this.lensV = 0; }
     this.px = f.x; this.py = f.y + this.stepY; this.pz = f.z; this.fy = f.y;
     this.probe = f.probe;
+    // the fall ahead (compose): while the body is in the air, and for a moment after it lands
+    this.clock += dt;
+    this.airT = f.grounded ? this.airT - dt : LANDED;
+    this.falling = f.fall && f.support !== undefined && this.airT > 0 ? { vy: f.grounded ? 0 : f.fall.vy, gravity: f.fall.gravity, ground: f.support, radius: f.radius ?? 0 } : null;
     // TW3: the experiment's field of view row (0: the game's)
     this.fov = clamp((this.x.on && this.x.fov > 0 ? this.x.fov : CFG.fov) + this.fovOffset, CFG.fovRange[0], CFG.fovRange[1]) * D2R;
     this.compose(dt);
@@ -554,9 +580,42 @@ export class Rig3D {
         ta = wa + (ta - wa) * lo; tb = wb + (tb - wb) * lo;
       }
     }
+    // CAMX.fall: the arm where the body will fall to, up to `ahead` s on (and just after landing). The lens comes in
+    // along a smooth curve that reaches each point's free arm as the body does, so a ledge left behind compresses the arm
+    // instead of cutting it. A cut that is over within BRIEF s (the arm grazes a ledge's corner) is not answered: the lens,
+    // itself clear of every solid, holds its place
+    let wbNow = wb, brief = false, rush = 0;
+    if (P && xon && X.fall.on && this.fitted && this.falling && L > 1e-6 && !this.fresh && X.fall.ahead > 0) {
+      // the points ahead stand on a fixed grid of time, so an edge is met by the same point from frame to frame
+      const T = X.fall.ahead, D = BRIEF / 2, N = Math.max(2, Math.ceil(T / D)), F = this.falling, B = [wb], from = this.clock % D;
+      const v = Math.hypot(this.vx, this.vz), R = v > 0.1 ? F.radius / v : 0;
+      for (let i = 1, tx = 0; i <= N; i++) {
+        const t = i * D - from, feet = Math.max(F.ground, fy + F.vy * t - 0.5 * F.gravity * t * t), y = feet + oy;
+        // a wall in the body's way stops it: from there on it only falls
+        if (tx === (i > 1 ? t - D : 0) && !P.near(ox + this.vx * (t + R), feet + WALL_AT, oz + this.vz * (t + R))) tx = t;
+        const x = ox + this.vx * tx, z = oz + this.vz * tx;
+        B.push(P.near(x, y, z) ? 1 : clamp(P.free(x, y, z, ax, ay, az, L) / L, 0, 1));
+      }
+      const at = this.lens.b, here = pt(this.lens.a, at);
+      brief = wb < at - 1e-3 && (B[1] >= at - 1e-3 || B[2] >= at - 1e-3) && !P.near(here[0], here[1], here[2]);
+      if (brief) { wbNow = tb = at; B[0] = 1; }
+      for (let i = 1; i <= N; i++) {
+        const u = Math.min(1, (i * D - from) / T), b = B[i];
+        // one cut sample between free ones is a graze
+        if (b < 1 - 1e-3 && (B[i - 1] < 1 - 1e-3 || (i < N && B[i + 1] < 1 - 1e-3))) {
+          tb = Math.min(tb, b + (1 - b) * u * u * (3 - 2 * u));
+          // a cut seen late: the lens comes in as fast as the time left asks
+          rush = Math.max(rush, ((at - b) * L) / Math.max(i * D - from, dt));
+        }
+      }
+      const floor = Math.min(gapOf(pt(ta, wbNow)), RIG3D.fadeFrom);
+      while (tb < wbNow && gapOf(pt(ta, tb)) < floor) tb = Math.min(wbNow, tb + 0.02);
+    }
+    const badNow = brief && P ? (a: number, b: number) => { const q = pt(a, b); return P.near(q[0], q[1], q[2]); } : bad;
     // TW3 (D57 item 2): the camera keeps the own Pokémon in view; it may ask for less arm or shoulder, or a rise
-    if (xon && P) [ta, tb] = this.keepInView(P, pt, bad, gapOf, wa, wb, ta, tb, dt, ox, oyw, fy, oz, rx, rz);
-    this.lens.set(ta, tb, wa, wb, dt, this.fresh, s, L, pt, bad, gapOf, xon && X.obstacle.on ? X.obstacle : RIG3D);
+    if (xon && P) [ta, tb] = this.keepInView(P, pt, badNow, gapOf, wa, wbNow, ta, tb, dt, ox, oyw, fy, oz, rx, rz);
+    const OBI = xon && X.obstacle.on ? X.obstacle : RIG3D;
+    this.lens.set(ta, tb, wa, wbNow, dt, this.fresh, s, L, pt, badNow, gapOf, rush > OBI.in ? { ...OBI, in: rush } : OBI);
     this.moves |= this.lens.did;
     const ka = this.lens.a, k = this.lens.b, hs = s * ka;
     // the stair offset, as presentation: never into the clearance of a solid. The lens keeps what is clear of it, and
@@ -582,15 +641,30 @@ export class Rig3D {
       // world's limits after the smoothing, every frame")
       const OB = X.obstacle.on ? X.obstacle : RIG3D;
       if (dt > 0) {
-        if (this.liftWant > this.lift) this.lift = 'instant' in OB && OB.instant ? this.liftWant : Math.min(this.liftWant, this.lift + OB.in * dt);
+        if (X.fall.on && this.fitted) [this.lift, this.liftV] = smoothDamp(this.lift, this.liftWant, this.liftV, this.liftWant > this.lift ? KEEP_RISE : Math.max(0.05, OB.out), dt);
+        else if (this.liftWant > this.lift) this.lift = 'instant' in OB && OB.instant ? this.liftWant : Math.min(this.liftWant, this.lift + OB.in * dt);
         else [this.lift, this.liftV] = smoothDamp(this.lift, this.liftWant, this.liftV, Math.max(0.05, OB.out), dt);
       }
-      const o = [this.offset[0], this.offset[1] + this.lift, this.offset[2]];
+      // CAMX.fall.level: a lens pulled in rises to where the head stands as far under the crosshair as at the full arm
+      const over = X.fall.on && X.fall.level && this.fitted && k < 1 ? Math.max(0, this.overHead(k) - A[1] * k - k * Math.max(0, this.overHead(1) - A[1])) : 0;
+      // and the keep-in-view rise stops where the head would leave the picture at the bottom
+      const most = X.fall.on && this.fitted ? fy + this.cornerTop + Math.hypot(lx - ox, lz - oz) * Math.tan(Math.min(1.4, this.viewPitch + this.fov / 2 - HEAD_IN)) - ly : Infinity;
+      // together they never take the lens up while the body falls: they grow only by what the lens's place sinks. Once it
+      // has landed they catch up at LANDED_RISE
+      const base = ly + this.offset[1], want = Math.max(Math.min(this.lift, most), over);
+      let rise = want;
+      if (X.fall.on && this.fitted && !this.fresh && dt > 0 && (this.riseHeld || (this.falling && this.falling.vy <= 0))) {
+        const sank = this.riseBase - base;
+        rise = Math.min(want, Math.max(0, this.riseUsed + (this.fell ? sank : Math.max(0, sank) + LANDED_RISE * dt)));
+      }
+      this.riseHeld = rise < want - 1e-6; this.riseUsed = rise; this.riseBase = base;
+      this.rises = [this.airRise, this.sag, Math.min(this.lift, most), over, rise];
+      const o = [this.offset[0], this.offset[1] + rise, this.offset[2]];
       let q = 1;
       if (P) {
         // seen from the eye as the sim has it and as drawn (the stair offset on it): both must see the lens
         const oy2 = oyw + this.stepY;
-        const offBad = (k: number) => { const x = lx + o[0] * k, y = ly + o[1] * k, z = lz + o[2] * k; return P.near(x, y, z) || (!!P.sees && (!P.sees(ox, oyw, oz, x, y, z) || !P.sees(ox, oy2, oz, x, y, z))); };
+        const offBad = (k: number) => { const x = lx + o[0] * k, y = ly + o[1] * k, z = lz + o[2] * k; return P.near(x, y, z) || (!brief && !!P.sees && (!P.sees(ox, oyw, oz, x, y, z) || !P.sees(ox, oy2, oz, x, y, z))); };
         if ((o[0] || o[1] || o[2]) && offBad(1)) {
           let lo = 0, hi = 1;
           for (let i = 0; i < RIG3D.seeSteps; i++) { const k = (lo + hi) / 2; if (offBad(k)) hi = k; else lo = k; }
@@ -715,6 +789,14 @@ export class Rig3D {
     return A;
   }
 
+  /** what raises the lens (m; a diagnostic, scripts/camfall.ts): in the air, landing, to see the body, to stay over the
+   *  head, and what of the last two is used */
+  rises: number[] = [0, 0, 0, 0, 0];
+  /** CAMX.fall is in use: the switch is on and the view is the fitted one */
+  get smoothFalls(): boolean { return this.x.on && this.fitted && this.x.fall.on; }
+  /** CAMX.fall: the height over the ground (m) across which the card's rise comes in: the row, or more for a body that
+   *  reaches far under its feet, so taking the rise back never adds more than about half the body's own speed */
+  get liftSpan(): number { return Math.max(this.x.fall.span, 3 * this.airDrop); }
   /** fitted: how far the lens must rise (m) for the highest pose, its card `reach` m up, to stand `frame.peak` degrees under
    *  the crosshair at the starting angle. The card stretches by 1/cos of the elevation the raised lens sees it at, so
    *  the height is found by iterating */
@@ -725,6 +807,62 @@ export class Rig3D {
     for (let i = 0; i < 12; i++) y = line + (this.airPeak + reach) * Math.min(1 / Math.cos(LEAN_FROM), Math.hypot(1, y / flat));
     return Math.max(0, y - rest);
   }
+
+  /** CAMX.fall.level: the lens's height over the eye (m), at `share` of the arm, from which the highest pose stands
+   *  `frame.peak` degrees under the crosshair at the view's pitch now: the card as it is drawn from there, its stretch
+   *  and its lean (render/framing.ts cardPoint), the height found by halving */
+  private overHead(share: number): number {
+    const pitch = (this.neutral + this.userPitch) * D2R, flat = Math.max(0.05, this.backWant * share * Math.cos(this.elevation(this.userPitch) * D2R));
+    const down = Math.tan(Math.min(1.4, pitch + Math.min(this.x.frame.peak, this.sideNow) * D2R)), H = this.airPeak;
+    let lo = 0, hi = 8 * H + flat * Math.max(0, down);
+    for (let i = 0; i < 18; i++) {
+      const y = (lo + hi) / 2, el = Math.atan2(y, flat), h = H * Math.min(1 / Math.cos(LEAN_FROM), 1 / Math.cos(el)), ex = Math.max(0, el - LEAN_FROM);
+      if (y < h * Math.cos(ex) + (flat + h * Math.sin(ex)) * down) lo = y; else hi = y;
+    }
+    return hi - this.eyeH;
+  }
+
+  /** CAMX.fall: the lens's landing. From `ease` s before the feet touch down it follows the cubic that meets its resting
+   *  height at rest `ease` s after, solved again every frame from where it is and how fast it goes, so a landing that
+   *  comes sooner, later or higher bends the path and never breaks it. The lens stands over its place meanwhile (the body
+   *  sinks a little in the picture, away from the crosshair), never under it */
+  private land(f: Rig3DFrame, F: NonNullable<Rig3DFrame['fall']>, dt: number) {
+    const X = this.x.fall, place = f.y + this.airRise, y0 = this.lensY, v0 = this.lensV;
+    if (this.fresh || !(dt > 0) || Math.abs(place - y0) > 4) { if (dt > 0 || this.fresh) { this.lensY = place; this.lensV = this.sag = this.sagV = this.landing = 0; } return; }
+    let left = 0, ground = f.y; // s until the lens rests, and the feet's height then
+    const last = f.grounded && this.landing > 0; // the frame a landing runs out in still takes its last step
+    if (!f.grounded && F.vy < 0) {
+      const v = -F.vy, hit = (g: number) => (g === -Infinity ? Infinity : (Math.sqrt(v * v + 2 * F.gravity * Math.max(0, f.y - g)) - v) / F.gravity);
+      let t = hit(f.support ?? -Infinity);
+      // the ground where the body will be then. Higher ground counts only where the body is over it by the time it has
+      // fallen to its height: otherwise that is a wall's top, and the body falls along the wall
+      if (t < 2 * X.ease) {
+        const at = (t: number) => F.under(f.x + this.vx * t, f.y, f.z + this.vz * t), g = at(t), tg = hit(g);
+        if (g > -Infinity && (g <= f.support! + 0.02 || at(tg) >= g - 0.02)) { ground = g; t = tg; } else ground = f.support!;
+      }
+      const T = Math.min(X.ease, (4 * Math.tan(X.sag * D2R) * this.boomUsed) / Math.max(v, 1e-3));
+      if (t < T) { left = t + T; this.landing = left; }
+    } else if (f.grounded) left = this.landing = Math.max(0, this.landing - dt);
+    if (left > 0 || last) {
+      // the cubic from the last frame's height and speed to rest at `ground`, over what was left then; shorter where a
+      // longer one would dip under it
+      const H = Math.max(0, y0 - ground), T = Math.min(left + dt, v0 < 0 ? (3 * H) / -v0 : Infinity), s = T > dt ? dt / T : 1;
+      const y = ground + H * (1 - 3 * s * s + 2 * s * s * s) + v0 * T * (s - 2 * s * s + s * s * s);
+      this.lensV = T > dt ? (H * (6 * s * s - 6 * s)) / T + v0 * (1 - 4 * s + 3 * s * s) : 0;
+      this.sag = Math.max(0, y - place); this.sagV = this.lensV - (place - this.placeY) / dt;
+    } else {
+      this.landing = 0;
+      [this.sag, this.sagV] = this.sag > 1e-4 ? smoothDamp(this.sag, 0, this.sagV, 0.05, dt) : [0, 0];
+      if (this.sag <= 0) this.sag = this.sagV = 0;
+      this.lensV = (place + this.sag - y0) / dt;
+    }
+    this.lensY = place + this.sag; this.placeY = place;
+  }
+  private placeY = 0;
+  private airT = 0; private clock = 0; private fell = false;
+  /** CAMX.fall: the rise over the lens's place in use (m), that place's height, and whether the rise is still catching up */
+  private riseUsed = 0; private riseBase = 0; private riseHeld = false;
+  private falling: { vy: number; gravity: number; ground: number; radius: number } | null = null;
 
   /** the law for the body framed (rigLaw) */
   private law(f: Rig3DFrame, mirror = false): Pick<IdealArm, 'back' | 'shoulder' | 'top'> {

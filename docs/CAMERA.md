@@ -107,13 +107,13 @@ With the vertical dial on at 0 s the Pokémon's picture rides its feet on steps 
 **Presets** (the owner, 2026-12-21, from measurements of Plants vs. Zombies: Garden Warfare 2's camera; values as
 given): the panel's preset buttons or `?campreset=<index>` select 0 the starting values, 1 "GW2
 tight", 2 "GW2 soft", 3 "GW2 tight + swap", 4 "Sticky at eye height", 5 "Balanced at eye height", 6
-"Balanced centred" and 7 "Fit every Pokémon" (`CAMX_PRESETS`).
+"Balanced centred", 7 "Fit every Pokémon" and 8 "Fit, smooth falls" (`CAMX_PRESETS`).
 "GW2 tight" is the rigid camera the owner decided after
 the measurements (2026-12-21): no smoothing on any axis, no follow-through, no turn smoothing, no look ahead, pulled in at
 once, 70°, the size exponent 0.7 with the height growing by it, distance 0.57 and height 1.2 m (the calibration in
 docs/tasks/TW3.md "The rigid camera"), drawn at the frame's moment, raw mouse. "GW2 soft" keeps the first "GW2 tight" as
 its base; "GW2 tight + swap" follows the new one. Each applies over the starting values. The URL index alone
-leaves the flag as it is. A click in the panel enables the experiment. During play, 0–7 select and C swaps the
+leaves the flag as it is. A click in the panel enables the experiment. During play, 0–8 select and C swaps the
 last two presets. The panel restores edits for each preset without rebuilding the controls.
 What they give at our lens and framing law:
 docs/tasks/TW3.md "Presets and the GW2 measurements" (`npx tsx scripts/camxframing.ts static|scenes`).
@@ -131,6 +131,11 @@ eye. See [how to compare the two](CAMERA_GUIDE.md#compare-presets-5-and-6) and [
 
 Preset 7 turns on **Fit every Pokémon** (`frame.fit`): every length comes from the body as seen from behind
 (`render/framing.ts` `SeenBody`). The rule and its measurements: docs/tasks/TW3.md "The camera that fits every Pokémon".
+
+Preset 8 is preset 7 with **Smooth falls and landings** (`CAMX.fall`): over an edge neither the picture nor the lens goes
+up, the lens slows before a landing instead of stopping dead, and a ledge or wall behind the body pushes the lens in along
+a curve while it stays over the head. At rest and on level ground the two presets are the same. The rules, what they were
+chosen over and the measurements (`npx tsx scripts/camfall.ts`): docs/tasks/TW3.md "Edges, falls and landings".
 
 **Vertical gap** (shoulder view only) swings the arm up about the eye at the same distance, to at most 85°. Near the
 crosshair the own Pokémon goes see-through by `Rig3D.keepOut`: **See-through near the crosshair** (3°) and **Crosshair

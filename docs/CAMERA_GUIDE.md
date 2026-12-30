@@ -74,7 +74,7 @@ their report.
 
 ## The presets
 
-With the experiment camera on, press **0–7** during play to pick a preset. Press **C** to swap between
+With the experiment camera on, press **0–8** during play to pick a preset. Press **C** to swap between
 the last two. The name appears briefly on screen. Custom gameplay bindings take priority, and the camera lab
 keeps its number keys for changing Pokémon. The buttons in the panel always work.
 
@@ -88,6 +88,7 @@ keeps its number keys for changing Pokémon. The buttons in the panel always wor
 | 5 | Balanced at eye height | Tracks your Pokémon immediately, gives wide poses more room and starts closer to level aim. |
 | 6 | Balanced centred | Looks directly over your Pokémon's head. The camera adjusts to its height so the crosshair stays clear while walking. |
 | 7 | Fit every Pokémon | The owner's Charmander camera, fitted to every Pokémon. Big Pokémon fill more of the screen. |
+| 8 | Fit, smooth falls | Preset 7 with softer edges, falls and landings. Standing and walking on level ground, the two are the same. |
 
 ### Try preset 7
 
@@ -210,6 +211,20 @@ Pokémon. No smoothing makes the camera feel stuck to your Pokémon. For a stick
 | Landing catch | How softly the camera settles after a landing. Higher: a cushioned landing. 0: an instant stop. |
 | Follow-through on / most / settle | The camera lags a little behind when you run, then catches up when you stop. "Most" is the largest lag; "settle" is how long the catch-up takes. |
 | Turn smoothing on / time | A soft spring on the mouse turn. 0: the view turns exactly with your mouse. Higher: smoother but behind your hand. |
+
+## Edges and landings
+
+These work only with **Centre behind Pokémon** and **Fit every Pokémon** on. Preset 8 turns them on.
+
+| Setting | What it changes |
+|---|---|
+| Smooth falls and landings | On: walking off an edge never lifts your Pokémon or the camera, the camera slows down before a landing, and a ledge behind you pushes it in smoothly. Off: preset 7. |
+| Landing: slow down over | How long before touching down the camera starts to slow, and how long after it comes to rest. 0: it stops with your Pokémon. Higher: softer. |
+| Landing: most sink | How far your Pokémon may sink in the picture while the camera slows. Lower: tighter. Higher: softer, mostly for small Pokémon. |
+| Fall: look ahead | How far ahead along a fall the camera checks for a ledge or wall. 0: it moves in only when it is blocked. Higher: it moves in earlier and more slowly. |
+| Feet line up over | In the air your Pokémon is drawn a little higher so its feet match its body. This is the height over the ground across which that comes in. Lower: feet line up sooner, but it moves faster near the ground. |
+| Lift while falling | How much of the way fallen that lift may use. 0: none while falling. 1: your Pokémon can seem to hang at the edge. |
+| Stay over the head when pushed in | On: a camera pushed in by a wall or ledge stays above your Pokémon's head, so the crosshair stays clear, and your Pokémon stands lower in the picture. Off: it drops toward the eyes, and your Pokémon covers the crosshair. |
 
 ## Walls and close-ups
 

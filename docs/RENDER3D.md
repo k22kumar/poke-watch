@@ -675,6 +675,9 @@ the anchor (JL's side frames: Tauros' hooves on the ring), so the anchor is the 
 feet. In the air they hung below the body: in JL's frames Tauros' jump frame hung 0.33 m below its feet, so a jump at a
 wall looked lower than the body was.
 
+*(The experiment camera's preset 8 draws the player's own card by another rule, `smoothLift`: docs/tasks/TW3.md "Edges, falls and
+landings".)*
+
 **The rule (the owner's pick, 2026-12-07, D45: "Use the air-feet variant"; render/airfeet.ts).** Every card on the 3D
 view, the player's and the enemies', rises by its drawn clip's reach below its anchor (the most of any frame of the
 clip in its direction row, so an animation never moves the card) times the card's vertical drawn factor (`drawnRise`:

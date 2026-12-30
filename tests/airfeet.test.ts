@@ -4,7 +4,7 @@
 // Probes of the rule over a jump's own frames; the rate is FRAMING.airFeet's, not pinned here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AirLifts, airLift, belowAnchor, drawnRise, enemyLift } from '../src/render/airfeet';
+import { AirLifts, airLift, belowAnchor, drawnRise, enemyLift, smoothLift } from '../src/render/airfeet';
 import { cardPoint, LEAN_FROM } from '../src/render/framing';
 import { FRAMING } from '../src/rules/framing';
 import { TEXELS_PER_METRE, type Silhouette } from '../src/assets/art';
@@ -92,4 +92,22 @@ test('enemyLift: a hovering or falling enemy gets the lift, a walker on the grou
   assert.equal(enemyLift(L, 2, 0, 0, false, 0, support(0), () => 0.3, dt), 0, 'a walker on the ground: today\'s anchoring');
   assert.equal(asked, 0, 'a walker on the ground asks no support');
   assert.equal(enemyLift(L, 0, 0, 0, true, 0, support(0), () => 0.3, dt), 0, 'slot 0 reused by a walker: no lift carried over');
+});
+
+test('smoothLift (task TW3): never over the reach or the room left, 0 on the ground, and off an edge the drawn bottom never goes up', () => {
+  const F = { span: 1.5, share: 0.5 }, below = 0.57, feet = arc();
+  let lift = 0, prev = NaN;
+  for (const y of feet) { lift = smoothLift(lift, prev, y, 0, below, DT, F); prev = y; assert.ok(lift >= 0 && lift <= below + 1e-12 && lift <= y + 1e-12); }
+  assert.equal(lift, 0, 'landed: no lift left to ease');
+  for (const dt of [1 / 30, 1 / 60, 1 / 120]) {
+    // off a 1.45 m edge: the support drops away at once under feet that have barely fallen
+    let y = 1.45, v = 0, l = 0, p = y, bottom = y;
+    while (y > 0) {
+      v += R.gravity * dt; y = Math.max(0, y - v * dt);
+      l = smoothLift(l, p, y, 0, below, dt, F); p = y;
+      assert.ok(y + l <= bottom + 1e-9, `the drawn bottom went from ${bottom} to ${y + l}`);
+      bottom = y + l;
+    }
+  }
+  assert.ok(smoothLift(0, NaN, 5, 0, below, DT, F, 0, 0.1) <= 0.1, 'the room under the crosshair holds it');
 });

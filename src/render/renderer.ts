@@ -32,7 +32,7 @@ import { chaseSubject } from './chaseinput';
 import { Rig3D } from './rig3d';
 import { effectGround } from './ground';
 import { FRAMING, lawFor } from '../rules/framing';
-import { AirLifts, airLift, belowAnchor, drawnRise, edgeLift, enemyLift } from './airfeet';
+import { aboveAnchor, liftRoom, smoothLift, AirLifts, airLift, belowAnchor, drawnRise, edgeLift, enemyLift } from './airfeet';
 import { Visibility, type CameraGate, type InfoGate } from './gate';
 import { VISIBILITY, type BodyPolicy } from '../rules/visibility';
 import { SignalList, damageText, faintShare, fillSignals, hitFeedbackShown, latchShare, markShown, reactionShown, type SignalTransient } from './signalfill';
@@ -584,7 +584,7 @@ export class Renderer {
     // task TW3: the experiment camera (rules/camx.ts) probes the world by gameplay properties, and reads the body's radius
     const camx = rig.x.on;
     this.rigWorld = model ? rigWorldFor(ctx, model, this.rigWorld, camx) : null;
-    rig.update({ dt, x: px, y: cy, z: pz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: outline ?? classOutline(chaseSubject(ctx).visual), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe: this.rigWorld, ...(camx ? { radius: partnerFootprint(P.species, ctx.rules) || an.height / 3, ...(this.airFeet ? { support: ctx.world.supportAt(px, cy, pz) } : {}) } : {}) }, { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
+    rig.update({ dt, x: px, y: cy, z: pz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: outline ?? classOutline(chaseSubject(ctx).visual), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe: this.rigWorld, ...(camx ? { radius: partnerFootprint(P.species, ctx.rules) || an.height / 3, ...(this.airFeet ? { support: ctx.world.supportAt(px, cy, pz) } : {}), ...(this.airFeet && rig.x.fall.on ? { fall: { vy: overVoid ? 0 : P.vy, gravity: ctx.rules.player.gravity, under: (x: number, y: number, z: number) => ctx.world.supportAt(x, y, z) } } : {}) } : {}) }, { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
     // the drawn sprite's height (idle frame x the species' visible-size scale), for the off-frame cue's points
     const pSet = this.sheets.get(P.species.id), f0 = pSet?.art.clips.idle?.frames[0]?.[0];
     this.yaw = rig.yaw; this.pitch = rig.viewPitch; this.dist = rig.boomUsed;
@@ -839,7 +839,11 @@ export class Renderer {
       const rise = drawnRise(px - this.eye[0], sy - this.eye[1], pz - this.eye[2], this.leanFrom()), below = belowAnchor(ps.art.silhouette, state, row, ps.size.scale);
       // task TW1-R: standing on a top, it rises so its lowest drawn row ends at the top's front edge (edgeLift)
       const edge = edgeLift(this.view, [px, sy, pz], below, this.leanFrom() > 0, (qx, qz) => ctx.world.supportAt(qx, py, qz), FRAMING.airFeet.edge, sy - py);
-      this.airLift = airLift(this.airLift, this.airFeetY, py, ctx.world.supportAt(px, py, pz), below * rise, dt, FRAMING.airFeet.rate, edge);
+      const ground = ctx.world.supportAt(px, py, pz), X = this.rig.x;
+      // task TW3 (CAMX.fall): the smooth lift, never into the space under the crosshair
+      this.airLift = this.rig.smoothFalls
+        ? smoothLift(this.airLift, this.airFeetY, py, ground, below * rise, dt, { span: this.rig.liftSpan, share: X.fall.share }, edge, liftRoom(this.view, [px, sy, pz], aboveAnchor(ps.art.silhouette, state, row, ps.size.scale), rise, X.fade.below))
+        : airLift(this.airLift, this.airFeetY, py, ground, below * rise, dt, FRAMING.airFeet.rate, edge);
       this.airFeetY = py;
     } else { this.airLift = 0; this.airFeetY = NaN; }
     // the keep-out around the crosshair (CHASE_CONFIG.reticle; the experiment camera's own rows): the framing keeps the sprite out of it; where it cannot

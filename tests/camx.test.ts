@@ -549,3 +549,107 @@ test('fit: every body starts to go see-through at the same share of its camera d
     for (const id of ['tynamo', 'dugtrio', 'tauros']) assert.ok(Math.abs(at(id, share) - want) < 0.02, `${id} at ${share}`);
   }
 });
+
+/** a body of `id` walks at 6 m/s off a top `h` m high and stands on the floor 0.4 s later than it lands, seen by the
+ *  preset at `dt`: per frame the time, the feet and the lens's height. No world: nothing pulls the lens in */
+function walkOff(id: string, preset: number, h: number, dt: number, over: (c: CamX) => void = () => {}) {
+  const rig = new Rig3D(), o = spriteOutline(id)!.outline, G = 30, T = Math.sqrt((2 * h) / G), out: { t: number; y: number; eye: number }[] = [];
+  rig.x = camx((c) => { applyCamxPreset(preset, c); over(c); });
+  for (let t = -0.4; t < T + 0.6; t += dt) {
+    const air = t > 0 && t < T, y = t <= 0 ? h : air ? h - (G * t * t) / 2 : 0, support = t <= 0 ? h : 0;
+    rig.update({ ...frameOf(id, 0, y, 6 * t, { outline: o, grounded: !air, support, fall: { vy: air ? -G * t : 0, gravity: G, under: () => 0 } }), dt });
+    out.push({ t: t - T, y, eye: rig.eye[1] });
+  }
+  return { out, rig };
+}
+const FALLERS = ['tynamo', 'azurill', 'charmander', 'diglett', 'dugtrio', 'hariyama', 'salamence', 'corviknight'];
+
+test('smooth falls: with the switch off the fall told to the rig changes nothing, and the view is the player\'s in every frame', () => {
+  for (const id of ['charmander', 'dugtrio']) {
+    const told = walkOff(id, 7, 1.45, 1 / 60).out, off = walkOff(id, 8, 1.45, 1 / 60, (c) => { c.fall.on = false; }).out;
+    assert.deepEqual(off, told, `${id}: preset 8 with the switch off is preset 7`);
+  }
+  const rig = new Rig3D(), o = spriteOutline('charmander')!.outline;
+  rig.x = camx((c) => applyCamxPreset(8, c));
+  rig.snapTo(0, 5, 0, 0);
+  rig.update(frameOf('charmander', 0, 5, 0, { outline: o }));
+  for (let k = 0, y = 5, v = 0; k < 60; k++) {
+    v += 0.5; y = Math.max(0, y - v / 60);
+    const yaw = rig.yaw, pitch = rig.viewPitch;
+    rig.look(0.01, 0.002);
+    rig.update(frameOf('charmander', 0, y, k / 10, { outline: o, grounded: y === 0, support: 0, fall: { vy: y ? -v : 0, gravity: 30, under: () => 0 } }));
+    assert.ok(Math.abs(rig.yaw - yaw + 0.01) < 1e-9 && Math.abs(rig.viewPitch - pitch - 0.002) < 1e-9, `frame ${k}: the look input is in the view the same frame`);
+  }
+});
+
+test('smooth falls: walking off an edge never lifts the lens; it lands without going under its place or back up', () => {
+  for (const id of FALLERS) for (const h of [0.45, 1.45, 3.7]) for (const dt of [1 / 30, 1 / 60, 1 / 120]) {
+    const { out } = walkOff(id, 8, h, dt), rest = out.at(-1)!.eye;
+    for (let i = 1; i < out.length; i++) {
+      assert.ok(out[i].eye <= out[i - 1].eye + 1e-6, `${id}, ${h} m, frame ${i}: ${out[i - 1].eye} to ${out[i].eye}`);
+      assert.ok(out[i].eye >= rest - 1e-6, `${id}, ${h} m, frame ${i}: ${rest - out[i].eye} m under its place`);
+    }
+  }
+});
+
+test('smooth falls: the landing is softer than without, and the same path at 30, 60 and 120 frames a second', () => {
+  const hardest = (o: { eye: number }[], dt: number) => Math.max(...o.slice(2).map((f, i) => Math.abs(f.eye - 2 * o[i + 1].eye + o[i].eye) / dt ** 2));
+  for (const id of FALLERS) {
+    const dt = 1 / 120, on = walkOff(id, 8, 1.45, dt).out;
+    assert.ok(hardest(on, dt) < hardest(walkOff(id, 7, 1.45, dt).out, dt) / 2, `${id}: the hardest stop is under half`);
+    const at = (o: typeof on, t: number) => { const i = o.findIndex((f) => f.t >= t), a = o[i - 1], b = o[i], k = (t - a.t) / (b.t - a.t); return a.eye + (b.eye - a.eye) * k; };
+    for (const slow of [1 / 60, 1 / 30]) {
+      const o = walkOff(id, 8, 1.45, slow).out;
+      // within what the body itself falls in one of the slower frames
+      for (let t = -0.25; t < 0.4; t += 0.02) assert.ok(Math.abs(at(o, t) - at(on, t)) < 9.4 * slow, `${id} at ${Math.round(1 / slow)} fps, ${t.toFixed(2)} s: ${at(o, t)} for ${at(on, t)}`);
+    }
+  }
+});
+
+test('smooth falls: off a high ledge that cuts the arm, the head stays under the crosshair, the arm shortens over several frames, and the lens keeps the world\'s limits', () => {
+  for (const id of ['charmander', 'hariyama']) {
+    const ctx: SimContext = createRun({ seed: 1, species: id, ruleOverrides: { world: { map: testMap([{ x0: -6, x1: 6, z0: -14, z1: 0, top: 3.7 }], 16) } } } as never);
+    try {
+      ctx.enemies.clear();
+      const P = ctx.player, M = ctx.world as unknown as MeshWorld, an = anatomyOf(P.species, ctx.rules), o = spriteOutline(id)!.outline;
+      const ride = (preset: number) => {
+        const rig = new Rig3D(), probe = rigWorldFor(ctx, M.model, null, true);
+        rig.x = camx((c) => applyCamxPreset(preset, c));
+        rig.snapTo(0, 3.7, -2, 0);
+        let y = 3.7, v = 0, cut = 0, over = -Infinity, up = 0, boom = NaN, last = NaN;
+        for (let k = 0; k < 110; k++) {
+          const z = -2 + k * 0.1, s = M.supportAt(0, y, z);
+          if (y > s + 1e-6 || v) { v += 0.5; y -= v / 60; if (y <= s) { y = s; v = 0; } }
+          rig.update({ dt: 1 / 60, x: 0, y, z, grounded: !v, eye: an.eye.up, height: an.height, outline: o, law: lawFor(id), lookYaw: 0, lookPitch: 0, probe, radius: partnerFootprint(P.species, ctx.rules), support: s, fall: { vy: -v, gravity: 30, under: (a, b, c) => M.supportAt(a, b, c) } });
+          assert.ok(!probe.near(rig.eye[0], rig.eye[1], rig.eye[2]), `${id}, preset ${preset}, frame ${k}: the lens is clear of every solid`);
+          if (boom === boom) cut = Math.max(cut, boom - rig.boomUsed);
+          boom = rig.boomUsed;
+          if (last === last) up = Math.max(up, rig.eye[1] - last);
+          last = rig.eye[1];
+          over = Math.max(over, subjectBox(rig, [0, y, z], { l: 0, r: 0, t: o.stand!, b: 0, dy: 0 }, rig.keepOut).top);
+        }
+        return { cut, over, up };
+      };
+      const was = ride(7), now = ride(8);
+      assert.ok(now.over < 0, `${id}: the standing head reaches ${now.over}° over the crosshair`);
+      assert.ok(was.over > 0 && now.cut < was.cut / 2, `${id}: the arm's largest cut in a frame ${now.cut} m, without ${was.cut} m`);
+      assert.ok(now.up < was.up && now.up < 0.1, `${id}: no hop up, falling or after: ${now.up} m in a frame, without ${was.up} m`);
+    } finally { disposeRun(ctx); }
+  }
+});
+
+test('smooth falls: a wall\'s top ahead of the fall is no ground to land on: the lens never rises toward it', () => {
+  for (const id of FALLERS) for (const top of [1.2, 2.5]) {
+    const rig = new Rig3D(), o = spriteOutline(id)!.outline;
+    rig.x = camx((c) => applyCamxPreset(8, c));
+    // the body falls 3.7 m while it runs at a wall 1.5 m away, and is stopped by it
+    let last = Infinity;
+    for (let k = 0, y = 3.7, v = 0; k < 60; k++) {
+      v += 0.5; y = Math.max(0, y - v / 60);
+      const z = Math.min(1.2, k * 0.1), under = (_x: number, _y: number, z: number) => (z >= 1.5 && _y >= top ? top : 0);
+      rig.update(frameOf(id, 0, y, z, { outline: o, grounded: y === 0, support: 0, fall: { vy: y ? -v : 0, gravity: 30, under } }));
+      assert.ok(rig.eye[1] <= last + 1e-6, `${id}, a ${top} m wall, frame ${k}: ${last} to ${rig.eye[1]}`);
+      last = rig.eye[1];
+    }
+  }
+});
