@@ -303,17 +303,16 @@ test('centred preset keeps the roster on axis and the idle/walk outline below th
 });
 
 test('the vertical gap moves the eye that many degrees down the picture at the same distance; centred ignores it', () => {
-  const at = (id: string, lower: number, pitch: number, over: (c: CamX) => void = () => {}) => {
+  const at = (id: string, lower: number, pitch: number, over: (c: CamX) => void = () => {}, height = 0) => {
     const r = new Rig3D(), f = frameOf(id, 1, 0, 2, { outline: spriteOutline(id)!.outline });
-    r.x = camx((c) => { c.frame.side = 0; c.frame.shoulderMax = 0; c.height = 0; c.frame.lower = lower; over(c); });
+    r.x = camx((c) => { c.frame.side = 0; c.frame.shoulderMax = 0; c.height = height; c.frame.lower = lower; over(c); });
     r.update(f); r.look(0.6, pitch);
     return { r, eye: seen(r, r.origin[0], r.origin[1], r.origin[2])[1], far: Math.hypot(...r.eye.map((v, i) => v - r.origin[i])) };
   };
   for (const id of ['tynamo', 'charmander', 'hariyama']) for (const pitch of [-0.4, 0, 0.5]) {
-    const base = at(id, 0, pitch);
-    for (const lower of [0.5, 8, 20]) {
-      const got = at(id, lower, pitch);
-      assert.ok(Math.abs(base.eye - got.eye - lower) < 1e-6, `${id} at ${pitch}: ${base.eye - got.eye}° for ${lower}°`);
+    for (const height of [0, 1.2, -0.1]) for (const lower of [0.5, 8, 20]) {
+      const base = at(id, 0, pitch, undefined, height), got = at(id, lower, pitch, undefined, height);
+      assert.ok(Math.abs(base.eye - got.eye - lower) < 1e-6, `${id} at ${pitch}, height ${height}: ${base.eye - got.eye}° for ${lower}°`);
       assert.ok(Math.abs(got.far - base.far) < 1e-9, `${id}: the same distance`);
       assert.equal(got.r.viewPitch, base.r.viewPitch, 'the aim is not moved');
     }

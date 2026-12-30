@@ -667,17 +667,17 @@ export class Rig3D {
       const a = Math.min(LEAN_FROM, e + Math.asin(clamp(top / D, 0, 1)));
       A[1] = D * Math.sin(e) + top / Math.cos(a) - this.eyeH;
     }
-    // Not centred: swing the arm up about the eye by the vertical gap, its length kept, so the eye stands that many
-    // degrees lower in the picture at every pitch (short of straight overhead)
-    if (this.x.on && !this.centred && this.x.frame.lower > 0) {
-      const flat = Math.hypot(A[0], A[2]), t = Math.atan2(A[1], flat);
-      const to = Math.max(t, Math.min(LOWER_TOP, t + this.x.frame.lower * D2R)), L = Math.hypot(flat, A[1]);
-      if (flat > 1e-6) { const k = (L * Math.cos(to)) / flat; A[0] *= k; A[2] *= k; A[1] = L * Math.sin(to); }
-    }
     if (this.x.on) {
       // with "Height grows with size" the row is for the reference body and scales with the size law
       const Z = this.x.size, k = Z.height ? Math.pow(this.bodyH / Z.reference, Z.exponent) : 1;
       A[1] += clamp(this.x.height, -this.eyeH / 2, HEIGHT_MAX) * k;
+    }
+    // Not centred: swing the arm up about the eye by the vertical gap, its length (the height row's trim included)
+    // kept, so the eye stands that many degrees lower in the picture at every pitch (short of straight overhead)
+    if (this.x.on && !this.centred && this.x.frame.lower > 0) {
+      const flat = Math.hypot(A[0], A[2]), t = Math.atan2(A[1], flat);
+      const to = Math.max(t, Math.min(LOWER_TOP, t + this.x.frame.lower * D2R)), L = Math.hypot(flat, A[1]);
+      if (flat > 1e-6) { const k = (L * Math.cos(to)) / flat; A[0] *= k; A[2] *= k; A[1] = L * Math.sin(to); }
     }
     return A;
   }

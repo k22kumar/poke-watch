@@ -733,4 +733,6 @@ Decided without asking (D10):
 - **The arm swings about the eye and keeps its length**, so the distance and the size on screen stay. Raising the lens
   alone (the Height row) also moves it farther away, and its degrees differ between Pokémon.
 - **Centred ignores it**: "Gap to the crosshair" is its vertical gap already.
+- **The swing comes after the Height row**, so presets 1 to 3 (Height above 0) also keep their distance and degrees
+  (found in review).
 - It stops at 85° above the eye, short of overhead. Test: tests/camx.test.ts "the vertical gap moves the eye".
