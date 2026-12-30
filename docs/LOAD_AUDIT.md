@@ -253,4 +253,81 @@ audit's recommendation.
 
 ## QM1's table
 
-QM1 fills this section: fan speed, temperature, power and wall time for each state of its brief.
+Measured on 2026-12-30 on the machine above, on its power adapter in High Power mode, at 57af4d4. The owner chose to
+measure without fan speed (docs/tasks/QM1.md "The owner's answers"), so no row holds a fan speed or a temperature. The
+scripts are on the branch `spike/qm1`, never merged: `git show spike/qm1:scripts/spike/<file>`.
+
+How the power numbers are made. The battery controller's counters move once a minute. Each load starts on such a tick
+and is read to the first tick after its end. "Energy above idle" is the mean power of that window minus the idle power,
+times the window. "Power during the run" is that energy spread over the run's own time, plus idle. A two-minute pause
+follows each load. The load before it is over by then: the pauses read 7.6 to 8.0 W.
+
+### The suite
+
+`npm test`: 1047 tests, 987 pass and 60 todo in every whole run.
+
+| State | Wall time | CPU-seconds | Cores busy (mean) | Seconds with all 16 busy | Memory of all processes | Power during the run | Energy above idle | Thermal pressure |
+|---|---|---|---|---|---|---|---|---|
+| Idle, the editor open, no game | - | - | 0.4 | 0 | - | 7.5 W | - | 0 |
+| 15 workers (as it runs today) | 42.0 s | 570 | 13.8 | 31 | 7.7 GB | 81 W | 3.1 kJ | 0 |
+| 11 workers | 44.6 s | 542 | 12.3 | 1 | 6.1 GB | 78 W | 3.2 kJ | 0 |
+| 8 workers | 52.8 s | 501 | 9.9 | 0 | 4.9 GB | 70 W | 3.3 kJ | 0 |
+| 4 workers | 99.1 s | 482 | 5.2 | 0 | 3.0 GB | 43 W | 3.6 kJ | 0 |
+| 15 workers on the efficiency cores, stopped after 180 s | over 180 s | - | 4.1 | 0 | 6.7 GB | 9 W | 0.2 kJ in 180 s | 0 |
+
+- Command: `node scripts/spike/qm1-power.mjs <out dir> idle w15 w11 w8 w4 ecores`. One run each.
+- The first pass ran beside another session's checks. Its idle, 15, 11 and 8-worker rows were thrown away and measured
+  again; the 4-worker and efficiency-core rows had no such load (busy core-seconds within 6 % of the run's own for the
+  4-worker row). The script now waits for a quiet minute and marks a row that other programs disturbed.
+- 11 workers cost 2.6 s of wall time and almost remove the time with every core busy. The power drops by only 3 W.
+- The energy is the same within 15 % at every worker count: finding 3 holds.
+- **The efficiency cores draw about 1 W above idle.** In 180 s, 170 of the 1047 tests had reported. The whole run was
+  not timed. An estimate from the audit's factor (4.7 times the CPU-seconds, on 4 cores): about 11 minutes and under
+  1 kJ. Tests with a time limit were not reached, so whether the whole suite passes there is open.
+
+### The dev server (S1)
+
+| State | Seconds | Builds | CPU-seconds of the server | Written to `dist/` |
+|---|---|---|---|---|
+| No page | 15 | 0 | 0.4 | 0 |
+| The game page open and visible | 60 | 60 | 27.2 | about 970 MB (16.2 MB a build) |
+| The page closed | 15 | 0 | 0.2 | 0 |
+
+- Command: `node scripts/spike/qm1-dev.mjs`. The page ran in headless Chromium, at the title.
+- A hidden tab was not measured. The bytes are the builds times the size of the files that changed.
+
+### Navigation builds (S2)
+
+One suite run with a counter around `NavWorld.build` (`QM1_NAVLOG=<file> npm test` on the spike branch):
+
+- 2,563 full builds in 74 processes, 255 s of the 506 s that the tests' times sum to. The times are wall time inside a
+  process, while 15 processes share the machine.
+- About 214 s of it repeats a build that the same process had already made from the same map and the same rules. The
+  estimate gives every build of a file that file's mean cost.
+- `tests/rig3d-aim.test.ts` alone builds one mesh 900 times (22 s). The next: `aim3d` 79 (13 s), `viewsample` 33
+  (12 s), `jumpcontrol` 20, `balance` 21, `combat` 21 (9 s each).
+
+### The camouflage lint (finding 11)
+
+`tests/envwater.test.ts` under Node's CPU profiler (`npx tsx --cpu-prof`; `node scripts/spike/qm1-prof.mjs <profile>`):
+8.1 s, of which the lint takes 7.5 s.
+
+- 5.2 s (64 %) is one side effect of the loader, not colour work. `labLin` in `scripts/lib/rangelint.ts` makes its inner
+  function `t` again on every call, once per pixel and tone. `tsx` names every such function through a helper
+  (`__name`), and the naming costs more than the conversion.
+- Moving `t` out of `labLin` should remove most of it with the same numbers. QM5 proves that; the repeats of one pixel
+  for each tone are the smaller part.
+
+### The open game
+
+Waiting for the owner's part: the title, playing, visible without focus, covered, hidden, paused for ten minutes, the
+external screen, and playing and one suite run in Automatic mode.
+
+### The verdicts
+
+| # | Verdict | Number |
+|---|---|---|
+| S1 | Confirmed | 60 builds in 60 s with a page open, 0 without; 45 % of a core; about 1 GB written a minute. QM3 goes ahead |
+| S2 | Confirmed | 2,563 builds, 255 s of 506 s; about 214 s are repeats inside one process |
+| S3 | Still open | The owner chose to skip it (2026-12-30) |
+| S4 | Still open | It needs the owner's memory and the Automatic row |
