@@ -1083,7 +1083,9 @@ over a range of 60 times. The tests hold rules, not the tuned numbers.
   picture is solid.
 - The tip of a big Pokémon's head is often soft while it walks: it stands inside the circle. "Soft circle: solid from" and
   "Fit: closest walking pose" move it.
-- In falls the highest pose of 13 of 58 bodies passes the crosshair (at most 12°; 5 bodies with preset 8). The circle covers it.
+- The highest pose passes the crosshair more often than in preset 8, because the lens no longer stands over it: at some moment
+  of the flat run in 11 of 58 bodies (at most 4.1°; none in preset 8), in the falls in 4 to 14 (at most 12.1°; 0 to 8 in
+  preset 8). The circle covers it.
 - Golem, beside a wall at the moment it lands, has its arm cut by 1.46 m in one frame (0.41 m in preset 8).
 - Under a low roof there is no room over Corviknight: it stands 10.6° over the crosshair, with the circle open.
 - While aiming at the ground the biggest bodies still look down from 5.8 m. A lens that keeps the head under the crosshair
