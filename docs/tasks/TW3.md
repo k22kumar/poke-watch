@@ -769,3 +769,68 @@ Decided without asking (D10):
   preset 6 and an exponent under 1 changes. Test: "centred: a size exponent under 1".
 - **The see-through rows act in shoulder view too**: the rule is the same one. Its 7° sideways limit stays fixed. Test:
   "the see-through rows set where the Pokémon fades near the crosshair".
+
+### The camera that fits every Pokémon (2026-12-29)
+
+The owner (2026-12-29): "I think I have chosen my desired camera and would like to hard go and make this same
+experience against all possible shapes sizes etc." and "Implement an optimized camera preset or adaptive camera model
+that I can test immediately." The reference is preset 6 with
+`vertical.on:0,air.on:0,fov:63,frame.tall:2.25,frame.side:4.5,frame.wide:0.9,frame.k:8,frame.min:1.9,look.neutral:4,look.up:72,look.down:73,distance:0.3,height:-0.2,keep.threshold:0.15`,
+tuned on Charmander. Preset 7, "Fit every Pokémon", is new. Presets 0 to 6 are unchanged.
+
+What the reference does on Charmander: the standing head 3.7° under the crosshair, the lens 3.27 m back and 1.66 m up.
+On the other 57 playable Pokémon the same numbers put the head at 0.9° to 9.7°, for two reasons. The −0.2 m height is a
+fixed length. The distance and the head line come from the largest pose of all eight directions, so one raised wing or
+tail sets them.
+
+**The rule** (`src/render/rig3d.ts` `law`, `src/render/framing.ts` `seenBody`, `seenSize`). Angles are constant and
+lengths come from the body, measured on the idle and walk frames of the three rear views:
+- `H`, `W`: the medians of the drawn height and width. The height starts at the lowest drawn row, so a floating body
+  counts only what is drawn.
+- size `S = H × (W / H / 0.925) ^ 0.25`. 0.925 is Charmander's proportion and the median of the 240 measured sprites.
+- distance `D = min(9 m, 3.15 × S)`.
+- the standing head stands 3.5° under the crosshair. Where the highest pose would come nearer than 1.5°, the lens rises
+  until it does not.
+- in the air the card rises by its reach under the feet (task JL). The lens rises by the part that the 1.5° has no room
+  for, by the card's own rule and speed.
+- the close-up see-through distances scale with `D / 3.27`.
+
+Constant for every body: the field of view (63°), the starting angle (4°), the look limits, no smoothing, the lens on the
+body's axis. The world's limits (walls, the 9 m cap, the wall clearance) are as before.
+
+Measured in Node on open ground at the starting angle, idle and walk frames from behind:
+
+| 58 playable bodies | The reference | Preset 7 |
+|---|---|---|
+| Standing head under the crosshair, lowest to highest (median) | 0.9°–9.7° (3.9°) | 3.5°–8.9° (3.5°) |
+| Highest pose under the crosshair | 0.3°–7.8° | 1.5°–3.5° |
+| Height on screen | 21–38 % | 25–32 % |
+| Square root of the area covered, of the screen's height | 19–35 % | 24–29 % |
+| Rear frames see-through | 10 % | 0 % |
+
+Charmander's lens is within 5 cm of the reference. In the page's jump, Dugtrio covered the crosshair (0.9° over it) and
+Charmander was 63 % see-through with the reference; with preset 7 they stand 2.8° and 4.0° under it, solid.
+
+Attack origins need no per-Pokémon term: shots fly along the crosshair's line (D51), so they land where it points from any
+lens. What the camera sets is how far over the mouth that line passes the body: 0.4–3.1 m, 1.06 body heights at the
+median (the reference: 0.5–3.5 m, 1.08).
+
+Limits:
+- 31 of the 240 bodies want more than 9 m, which the maps are sized for, and look bigger: the playable Corviknight,
+  Hariyama and Feraligatr by 2 to 8 %, Eternatus by 80 %.
+- Bodies that raise wings or arms while walking stand lower when idle: Salamence 7.9°, Corviknight 7.6°, Geodude 7.1°.
+- Looking down past about 25°, some heads come nearer the crosshair than the gap. The card leans back there.
+- A centred body hides a strip of ground straight ahead. "Side offset when centred" or looking down shows it.
+- Large bodies are pulled in by walls more often: Hariyama on 16.5 % of the replay tracks' frames, against 10.7 % with
+  preset 6 as shipped and 11.2 % with the game's camera.
+
+Decided without asking (D10):
+- **Medians of the rear views, not the outline's largest pose.** Test: "fit: every measured Pokémon stands its head".
+- **Proportions at the power 0.25.** At 0 every body is equally tall and wide ones cover up to 32 % (root area); at 0.5
+  areas match and heights spread to 22–33 %. 0.25 stands between. It is a row.
+- **The see-through limit near the crosshair is 1.5°, not the reference's 3°**, so no idle or walking pose from behind
+  flickers. Attack frames may still fade.
+- **One size on screen for every body (exponent 1).** The owner asked for the same experience; "Size exponent" at 0.85
+  makes big bodies bigger and brings their camera closer.
+- **The lens rises in a jump.** Tests: "fit: in the air the lens rises with the card". The reference's Charmander: test
+  "fit: Charmander keeps the camera". The see-through distances: "fit: every body starts to go see-through".

@@ -37,7 +37,8 @@
 // enemies, combat, speed or the direction the Pokémon moves in.
 import { FRAMING, cameraDistance, followDistance, type Framing, type LawShape } from '../rules/framing';
 import { CHASE_CONFIG, RETICLE_Y, boomElevation, lookPitchRange, smoothDamp, type ChaseSettings, type ViewSample } from './camera';
-import { LEAN_FROM, shoulderFor, type IdealArm, type KeepOut, type Outline } from './framing';
+import { airLift } from './airfeet';
+import { LEAN_FROM, seenSize, shoulderFor, type IdealArm, type KeepOut, type Outline } from './framing';
 import { CAMX, HEIGHT_MAX, type CamX } from '../rules/camx';
 
 /** the 3D rig's own numbers (the law's are FRAMING.law; the orbit, step and look band are CHASE_CONFIG's, as today) */
@@ -111,6 +112,8 @@ export interface Rig3DFrame {
   /** the body's footprint radius (m): the experiment camera's sample points on its front (TW3); absent: a third of its
    *  height */
   radius?: number;
+  /** the height (m) of what is under the feet; absent: the fitted view does not follow the card's rise in the air */
+  support?: number;
   /** look input this frame (rad; + yaw turns right, + pitch looks down) */
   lookYaw: number; lookPitch: number;
   /** the world; null composes the ideal arm (nothing in the way) */
@@ -144,6 +147,8 @@ export function rigLaw(outline: Outline, height: number, L: LawShape = FRAMING.l
   return shoulderFor(o, followDistance(height, o.left, o.right, L, F), R, L.shoulderMax);
 }
 
+/** the reference body's seen size (m): Charmander's (render/framing.ts seenSize), for the fitted see-through distances */
+const REFERENCE_SIZE = 1.038;
 /** TW3: the steepest the vertical gap (CAMX.frame.lower) swings the arm (rad): short of straight overhead */
 const LOWER_TOP = 85 * D2R;
 
@@ -272,9 +277,11 @@ export class Rig3D {
   /** the own Pokémon's see-through for a lens `gap` m from it: today's renderer rule, or the experiment's `fade` rows */
   ownFade(gap: number): number {
     if (!this.x.on) return gap >= 0.45 ? Math.min(0.75, Math.max(0, (0.95 - gap) / 0.5)) : Math.min(0.95, 0.75 + (0.45 - gap) / 0.15 * 0.2);
-    // today's rule with its two distances as rows (at 0.95 and 0.45 the same numbers)
-    const F = this.x.fade.from, M = Math.min(this.x.fade.mid, F - 0.01);
-    return gap >= M ? Math.min(0.75, Math.max(0, (F - gap) / (F - M))) : Math.min(0.95, 0.75 + (M - gap) / 0.15 * 0.2);
+    // today's rule with its two distances as rows (at 0.95 and 0.45 the same numbers); fitted, the two are for the
+    // reference body and scale with the distance, so every body starts to fade at the same size on screen
+    const k = this.fitted ? this.backWant / (this.x.frame.tall * REFERENCE_SIZE) : 1;
+    const F = this.x.fade.from * k, M = Math.min(this.x.fade.mid * k, F - 0.01);
+    return gap >= M ? Math.min(0.75, Math.max(0, (F - gap) / (F - M))) : Math.min(0.95, 0.75 + (M - gap) / (0.15 * k) * 0.2);
   }
   /** the lens's distance to the body (m): the fade reads it */
   lensGap = 3.5;
@@ -294,6 +301,10 @@ export class Rig3D {
   private ready = false; private fresh = false; private sizeSet = false;
   private sizeV = [0, 0, 0, 0, 0];
   private centred = false;
+  /** the body framed is measured and the fit is on (CAMX.frame.fit) */
+  private fitted = false;
+  /** fitted: the most the card rises in the air (m), what the framing has room for, and the lens's rise in use */
+  private airDrop = 0; private airRoom = 0; private airRise = 0; private airY = NaN;
   /** the row that sets the centred view's distance now (the live values show it); null when not centred */
   distanceBy: string | null = null;
   /** Task TW3: the experiment camera's testing values (rules/camx.ts CAMX, by reference; a test may give its own). With
@@ -417,6 +428,12 @@ export class Rig3D {
       if (!this.sizeL) { this.shoulderWantL = shL; this.vL = 0; this.sizeL = true; } else [this.shoulderWantL, this.vL] = smoothDamp(this.shoulderWantL, shL, this.vL, st, dt);
     } else this.sizeL = false;
     if (this.x.on) this.bodyR = f.radius ?? f.height / 3;
+    // Fitted: in the air the card rises by its reach under the feet (render/airfeet.ts). The lens rises by what the
+    // framing has no room for, by the same rule and speed, so the body stays `frame.peak` degrees under the crosshair
+    if (this.fitted && f.support !== undefined) {
+      this.airRise = airLift(this.fresh ? 0 : this.airRise, this.fresh ? NaN : this.airY, f.y, f.support, this.airDrop, dt, FRAMING.airFeet.rate);
+      this.airY = f.y; this.offset[1] += Math.max(0, this.airRise - Math.max(0, this.airRoom));
+    } else { this.airRise = 0; this.airY = NaN; }
     this.px = f.x; this.py = f.y + this.stepY; this.pz = f.z; this.fy = f.y;
     this.probe = f.probe;
     // TW3: the experiment's field of view row (0: the game's)
@@ -694,7 +711,7 @@ export class Rig3D {
 
   /** the law for the body framed (rigLaw) */
   private law(f: Rig3DFrame, mirror = false): Pick<IdealArm, 'back' | 'shoulder' | 'top'> {
-    this.distanceBy = null;
+    this.distanceBy = null; this.fitted = false;
     if (!this.x.on) return rigLaw(f.outline, f.height, f.law);
     // TW3: the distance row is the law's share (followDistance never goes past the far bound); the left shoulder frames
     // the outline mirrored, so its left edge stands the keep-out's side right of the crosshair
@@ -709,10 +726,21 @@ export class Rig3D {
     if (FR.centred) {
       // A zero shoulder cap in followDistance would force every body to its far limit to fit a side gap.
       const o = f.outline, far = cameraDistance(f.height, Fx);
-      const tall = FR.tall * (o.top + (o.drop ?? 0)) * (p === 1 ? 1 : Math.pow(f.height / Z.reference, p - 1)), wide = FR.wide * (o.left + o.right);
+      const B = FR.fit ? o.body : undefined, size = B ? seenSize(B, FR.shape) : o.top + (o.drop ?? 0);
+      const tall = FR.tall * size * (p === 1 ? 1 : Math.pow(f.height / Z.reference, p - 1)), wide = FR.wide * (o.left + o.right);
       const want = Math.max(far * share, wide, tall), back = Math.min(far, want);
       this.distanceBy = want >= far ? 'Far limit' : want === tall ? 'Room when centred' : want === wide ? 'Room for wide Pokémon' : 'Distance';
-      return { back, shoulder: back * Math.tan(FR.across * D2R), top: FR.standing ? o.stand ?? o.top : o.top };
+      let top = FR.standing || B ? o.stand ?? o.top : o.top;
+      if (B) {
+        // the standing head stands the gap under the crosshair; the line moves up (the picture down) by what the highest
+        // walking pose would pass `peak` by, both angles as the card's stretch draws them at the starting angle
+        this.fitted = true;
+        const p = X.look.neutral * D2R, e = p + FR.side * D2R, room = back * Math.cos(e) * (Math.tan(e) - Math.tan(p + Math.min(FR.peak, FR.side) * D2R));
+        const flat = Math.cos(Math.min(LEAN_FROM, e + Math.asin(clamp(B.peak / back, 0, 1))));
+        top = Math.max(top, B.peak - room * flat);
+        this.airDrop = B.drop / flat; this.airRoom = room - (Math.max(B.peak, o.stand ?? o.top) - top) / flat;
+      }
+      return { back, shoulder: back * Math.tan(FR.across * D2R), top };
     }
     const L = { ...(f.law ?? FRAMING.law), share: clamp(share, 0, 1), wide: FR.wide, shoulderMax: FR.shoulderMax };
     const o = mirror ? { ...f.outline, left: f.outline.right, right: f.outline.left } : f.outline;

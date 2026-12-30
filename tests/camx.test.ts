@@ -7,15 +7,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
-import { CAMX, CAMX_PRESETS, CAMX_ROWS, OBSTRUCTION_CODE, applyCamxPreset, camxPresetFrom, obstructionOf, type CamX } from '../src/rules/camx';
-import { framedSpecies, spriteOutline } from '../scripts/lib/silhouette';
+import { CAMX, CAMX_PRESETS, CAMX_ROWS, OBSTRUCTION_CODE, applyCamxPreset, camxPresetFrom, applyCamxValues, camxValuesFrom, obstructionOf, type CamX } from '../src/rules/camx';
+import { framedSpecies, playFrames, spriteOutline } from '../scripts/lib/silhouette';
 import { TESTING_ROWS } from '../src/rules/picture';
 import { ObstructionIndex } from '../src/render/world3d/tactical';
 import { RIG_MOVE, Rig3D, type Rig3DFrame } from '../src/render/rig3d';
 import { drawnFeet } from '../src/render/drawnfeet';
 import { CHASE_CONFIG } from '../src/render/camera';
 import { rigWorldFor } from '../src/render/rigworld';
-import { classOutline, fadeFor, seen, subjectBox } from '../src/render/framing';
+import { classOutline, fadeFor, seen, seenSize, subjectBox } from '../src/render/framing';
 import { aimRayOf } from '../src/render/hostframe';
 import { anatomyOf } from '../src/rules/anatomy';
 import { bodyOf, partnerFootprint } from '../src/rules/sizing';
@@ -482,4 +482,58 @@ test('the see-through rows set where the Pokémon fades near the crosshair, and 
   const rig = new Rig3D();
   rig.x = camx((c) => { c.on = false; c.fade.below = 0; c.fade.strength = 0; });
   assert.deepEqual(rig.keepOut, { side: CHASE_CONFIG.reticle.side, below: CHASE_CONFIG.reticle.below, strength: 1 });
+});
+
+/** the fitted preset at rest on open ground, and its idle and walk frames seen from behind through a card `lift` m up */
+function fitted(id: string, frame: Partial<Rig3DFrame> = {}, lift = 0) {
+  const rig = new Rig3D(), so = spriteOutline(id)!, o = so.outline;
+  rig.x = camx((c) => applyCamxPreset(7, c));
+  rig.update(frameOf(id, 0, 0, 0, { outline: o, ...frame }));
+  const box = (b: { l: number; r: number; t: number; b: number }) => subjectBox(rig, [0, 0, 0], { ...b, dy: lift }, rig.keepOut);
+  const rear = playFrames(so).filter((f) => (f.clip === 'idle' || f.clip === 'walk') && f.row >= 3 && f.row <= 5);
+  return { rig, o, head: -box({ l: 0, r: 0, t: o.stand!, b: 0 }).top, peak: Math.min(...rear.map((f) => -box({ ...f.card, t: f.card.t + (f.card.dy ?? 0) }).top)) };
+}
+
+test('fit: Charmander keeps the camera the owner set by hand', () => {
+  const rig = new Rig3D(), o = spriteOutline('charmander')!.outline;
+  rig.x = camx((c) => {
+    applyCamxPreset(6, c);
+    applyCamxValues(camxValuesFrom('vertical.on:0,air.on:0,fov:63,frame.tall:2.25,frame.side:4.5,frame.wide:0.9,frame.k:8,frame.min:1.9,look.neutral:4,look.up:72,look.down:73,distance:0.3,height:-0.2,keep.threshold:0.15'), c);
+  });
+  rig.update(frameOf('charmander', 0, 0, 0, { outline: o }));
+  const fit = fitted('charmander').rig;
+  assert.ok(Math.hypot(...rig.eye.map((v, i) => v - fit.eye[i])) < 0.05, `${rig.eye} against ${fit.eye}`);
+  assert.equal(fit.fov, rig.fov);
+  assert.equal(fit.viewPitch, rig.viewPitch);
+});
+
+test('fit: every measured Pokémon stands its head on the gap, or lower where a walking pose would reach the crosshair', () => {
+  const ref = fitted('charmander'), look = (r: ReturnType<typeof fitted>) => seenSize(r.o.body!, r.rig.x.frame.shape) / r.rig.backWant;
+  for (const id of framedSpecies()) {
+    const f = fitted(id), F = f.rig.x.frame;
+    assert.ok(f.head > F.side - 0.02, `${id}: head ${f.head}°`);
+    assert.ok(f.peak > F.peak - 0.1, `${id}: highest pose ${f.peak}°`);
+    assert.ok(Math.abs(f.head - F.side) < 0.02 || Math.abs(f.peak - F.peak) < 0.1, `${id}: lower than it must be (${f.head}°, ${f.peak}°)`);
+    // the same size on screen, but for the giants the maps' 9 m holds closer
+    if (f.rig.distanceBy === 'Room when centred') assert.ok(Math.abs(look(f) / look(ref) - 1) < 1e-6, id);
+    else assert.ok(f.rig.backWant === FRAMING.law.max && look(f) >= look(ref), `${id}: ${f.rig.distanceBy}`);
+  }
+});
+
+test('fit: in the air the lens rises with the card, so the body stays under the crosshair', () => {
+  for (const id of ['charmander', 'dugtrio', 'eelektrik', 'hariyama']) {
+    const drop = spriteOutline(id)!.outline.body!.drop, ground = fitted(id, { support: 0 }), air = fitted(id, { support: -5, grounded: false }, drop);
+    assert.ok(Math.abs(ground.rig.eye[1] - fitted(id).rig.eye[1]) < 1e-9, `${id}: nothing changes on the ground`);
+    assert.ok(air.peak > air.rig.x.frame.peak - 0.35, `${id}: ${air.peak}° in the air`);
+    assert.ok(air.rig.eye[1] - ground.rig.eye[1] <= drop * 1.6 + 1e-9, `${id}: never more than the card`);
+  }
+});
+
+test('fit: every body starts to go see-through at the same share of its camera distance', () => {
+  const at = (id: string, share: number) => { const { rig } = fitted(id); return rig.ownFade(share * rig.backWant); };
+  for (const share of [0.1, 0.2, 0.28]) {
+    const want = at('charmander', share);
+    assert.ok(want > 0);
+    for (const id of ['tynamo', 'dugtrio', 'tauros']) assert.ok(Math.abs(at(id, share) - want) < 0.02, `${id} at ${share}`);
+  }
 });

@@ -8,7 +8,7 @@
 //                        `side` degrees or below `below` degrees (the crosshair is the view axis)
 //   the framing law      the ideal arm (back distance, shoulder offset, pivot height) for a sprite's measured outline:
 //                        its top-right corner sits on the keep-out's lower-left corner
-import { TEXELS_PER_METRE, dirIndex, type FrameBounds, type Silhouette } from '../assets/art';
+import { BODY_CLIPS, TEXELS_PER_METRE, dirIndex, type FrameBounds, type Silhouette } from '../assets/art';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -109,20 +109,43 @@ export function fadeFor(depth: number): number {
  *  (idle + walk, all rows: `top` above the anchor, `right` / `left` of it, `drop` below it) and the combat frames'
  *  outermost (right, top) corners. A PMD sprite's anchor is the middle of its ground footprint, so the picture reaches
  *  below it (`drop`, 0 when absent): the body's drawn height is `top + drop`. `stand`: the top of the idle frames seen from
- *  behind (absent: not measured) */
-export interface Outline { top: number; stand?: number; right: number; left: number; drop?: number; combat: readonly (readonly [number, number])[] }
+ *  behind (absent: not measured); `body`: the body as the fitted camera measures it (absent: not measured) */
+export interface Outline { top: number; stand?: number; body?: SeenBody; right: number; left: number; drop?: number; combat: readonly (readonly [number, number])[] }
+
+/** The body as a camera behind it sees it, from the idle and walk frames of the three rear views (m, before the stretch).
+ *  `height` and `width`: the medians over those frames, so one raised wing or tail does not set the size; the height runs
+ *  from the lowest drawn row, wherever that is, so a floating body counts only what is drawn. `peak`: the highest of them; `drop`: the
+ *  farthest any reaches below the anchor (the card rises by up to that in the air: render/airfeet.ts) */
+export interface SeenBody { height: number; width: number; peak: number; drop: number }
+/** the three rear views' direction rows (behind, and an eighth of a turn to each side) */
+const REAR = [dirIndex(Math.PI) - 1, dirIndex(Math.PI), dirIndex(Math.PI) + 1];
+const median = (v: number[]) => { v.sort((a, b) => a - b); return (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2; };
+function seenBody(s: Silhouette, k: number): SeenBody | undefined {
+  const F: FrameBounds[] = [];
+  for (const st of BODY_CLIPS) for (const r of REAR) for (const b of s.frames[st]?.[r] ?? s.frames[st]?.[0] ?? []) if (b) F.push(b);
+  if (!F.length) return undefined;
+  return { height: median(F.map((b) => b.t + b.b)) * k, width: median(F.map((b) => b.l + b.r)) * k, peak: Math.max(...F.map((b) => b.t)) * k + s.bodyOver.y, drop: Math.max(0, ...F.map((b) => b.b)) * k };
+}
+
+/** the reference body's width over its height as seen from behind: Charmander's, which is also the measured roster's median */
+export const REFERENCE_ASPECT = 0.925;
+/** How big a body looks (m): its seen height, times its proportions against the reference body's to the power `shape`.
+ *  0: the height alone (wide bodies cover much more of the screen); 0.5: the square root of the area (wide bodies become
+ *  short on screen); 0.25 stands halfway between the two in proportion */
+export const seenSize = (b: SeenBody, shape: number): number => b.height * Math.pow(b.width / b.height / REFERENCE_ASPECT, shape);
 
 /** A measured silhouette (texels) at the species' drawn scale (SpeciesSizing.scale × any authored scale) as an Outline */
 export function outlineOf(s: Silhouette, scale: number): Outline {
   const k = scale / TEXELS_PER_METRE, idle = s.frames.idle, back = idle?.[dirIndex(Math.PI)] ?? idle?.[0];
   const stand = back?.length ? Math.max(...back.map((b) => b?.t ?? 0)) : 0;
-  return { ...(stand > 0 ? { stand: stand * k + s.bodyOver.y } : {}), top: s.body.t * k + s.bodyOver.y, right: s.body.r * k + s.bodyOver.x, left: s.body.l * k + s.bodyOver.x, drop: s.body.b * k, combat: s.combat.map((c) => [c.r * k + c.ox, c.t * k + c.oy] as const) };
+  const body = seenBody(s, k);
+  return { ...(stand > 0 ? { stand: stand * k + s.bodyOver.y } : {}), ...(body ? { body } : {}), top: s.body.t * k + s.bodyOver.y, right: s.body.r * k + s.bodyOver.x, left: s.body.l * k + s.bodyOver.x, drop: s.body.b * k, combat: s.combat.map((c) => [c.r * k + c.ox, c.t * k + c.oy] as const) };
 }
 
 /** The outline assumed for a subject whose art is not measured (a Node run that decodes no atlas, a synthetic frame):
  *  the medians of the measured roster against the size class's visible core (top 1.2 ×, reach 0.7 ×, drop 0.25 ×) */
 export function classOutline(visual: number): Outline {
-  return { top: 1.2 * visual, right: 0.7 * visual, left: 0.7 * visual, drop: 0.25 * visual, combat: [] };
+  return { top: 1.2 * visual, right: 0.7 * visual, left: 0.7 * visual, drop: 0.25 * visual, combat: [], stand: 1.08 * visual, body: { height: 1.11 * visual, width: 1.04 * visual, peak: 1.13 * visual, drop: 0.2 * visual } };
 }
 
 /** one frame's bounds (texels) at a drawn scale, as a CardBounds */

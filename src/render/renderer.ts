@@ -584,7 +584,7 @@ export class Renderer {
     // task TW3: the experiment camera (rules/camx.ts) probes the world by gameplay properties, and reads the body's radius
     const camx = rig.x.on;
     this.rigWorld = model ? rigWorldFor(ctx, model, this.rigWorld, camx) : null;
-    rig.update({ dt, x: px, y: cy, z: pz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: outline ?? classOutline(chaseSubject(ctx).visual), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe: this.rigWorld, ...(camx ? { radius: partnerFootprint(P.species, ctx.rules) || an.height / 3 } : {}) }, { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
+    rig.update({ dt, x: px, y: cy, z: pz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: outline ?? classOutline(chaseSubject(ctx).visual), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe: this.rigWorld, ...(camx ? { radius: partnerFootprint(P.species, ctx.rules) || an.height / 3, ...(this.airFeet ? { support: ctx.world.supportAt(px, cy, pz) } : {}) } : {}) }, { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
     // the drawn sprite's height (idle frame x the species' visible-size scale), for the off-frame cue's points
     const pSet = this.sheets.get(P.species.id), f0 = pSet?.art.clips.idle?.frames[0]?.[0];
     this.yaw = rig.yaw; this.pitch = rig.viewPitch; this.dist = rig.boomUsed;

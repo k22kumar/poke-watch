@@ -345,7 +345,7 @@ export class TuningPanel {
     }, 'tune-btn', { 'aria-pressed': String(V.on()), title: 'Show the camera\'s live numbers on screen while you play' });
     const header = h('div', { class: 'tune-camera-head' },
       h('div', { class: 'tune-line' }, name, ...(valuesBtn ? [valuesBtn] : []), shareBtn, master.el), strip, share,
-      h('small', { class: 'tune-note' }, this.lab ? 'C swaps views. Number keys change Pokémon in the lab.' : 'In play, press 0–6 to pick or C to swap views.'),
+      h('small', { class: 'tune-note' }, this.lab ? 'C swaps views. Number keys change Pokémon in the lab.' : 'In play, press 0–7 to pick or C to swap views.'),
       bar);
     pane.append(header, list);
     let editedOnly = false;
