@@ -202,9 +202,10 @@ export class TuningPanel {
   private timeout?: number;
   private urlTimer?: number;
 
-  /** `species`: the Pokémon played now, for the report and its link */
+  /** `species`: the Pokémon played now, for the report and its link. `values`: the live values on screen */
   constructor(private root: HTMLElement, close: () => void, private lab: boolean,
-    private species: () => { id: string; name: string } | undefined = () => undefined) {
+    private species: () => { id: string; name: string } | undefined = () => undefined,
+    private values?: { on(): boolean; toggle(): void }) {
     root.setAttribute('aria-label', 'Live tuning');
     root.setAttribute('role', 'region');
     const nav = h('div', { class: 'tune-tabs', role: 'group', 'aria-label': 'Settings category' });
@@ -337,8 +338,13 @@ export class TuningPanel {
       said.textContent = ''; manual.hidden = true;
       if (!share.hidden) notes.focus();
     }, 'tune-btn', { 'aria-pressed': 'false', title: 'Copy your camera for a friend, or load theirs' });
+    const V = this.values;
+    const valuesBtn = V && btn('Values', () => {
+      V.toggle();
+      valuesBtn!.setAttribute('aria-pressed', String(V.on()));
+    }, 'tune-btn', { 'aria-pressed': String(V.on()), title: 'Show the camera\'s live numbers on screen while you play' });
     const header = h('div', { class: 'tune-camera-head' },
-      h('div', { class: 'tune-line' }, name, shareBtn, master.el), strip, share,
+      h('div', { class: 'tune-line' }, name, ...(valuesBtn ? [valuesBtn] : []), shareBtn, master.el), strip, share,
       h('small', { class: 'tune-note' }, this.lab ? 'C swaps views. Number keys change Pokémon in the lab.' : 'In play, press 0–6 to pick or C to swap views.'),
       bar);
     pane.append(header, list);

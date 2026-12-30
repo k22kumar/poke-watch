@@ -707,3 +707,15 @@ Checks: the unit tests above plus "a report reads back as its camera" and "value
 In headless Chromium on a private build: copy, the clipboard text, typing "2" and "C" in the notes (no preset change),
 the address after an edit, loading the report after switching to preset 1, and opening the report's link in a fresh
 page (preset 6, "Edited 1", Height 0.5). No console errors.
+
+### Live values on screen (2026-12-29)
+
+The owner (2026-12-29): "can you add on screen values so I can see stuff like what angles vertical im at currently etc
+while im testing". **Values** in the Camera tab, or `?values=1`, shows a readout of the camera in use (the experiment's
+or the game's): `src/ui/camvalues.ts`, docs/CAMERA_GUIDE.md "See the camera's numbers while you play". It is off by
+default and only reads the rig, the drawn sprite and the player's last tick.
+
+Decided without asking (D10):
+- **A new readout, not the camera lab's.** `?camlab` takes the number keys, which pick presets here.
+- **The address keeps the choice**, as it keeps the camera; a report's link does not carry it.
+- **Ten updates a second.** Faster digits cannot be read. Tests: tests/camvalues.test.ts.

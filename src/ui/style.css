@@ -183,6 +183,10 @@ input[type=text]:focus-visible { box-shadow: 0 0 0 2px var(--frame), 0 0 0 5px v
 /* the frame-rate counter (task FPS): top-right, under the map name plaque (its box, rings and drop shadow end near 111 px),
    so the plaque never covers it; small, the console HUD's font, a dark pill so it reads on any ground */
 #fps { position: absolute; top: 118px; right: 12px; padding: 1px 6px 2px; border-radius: 4px; background: rgba(14, 18, 30, .6); color: #f4f6fa; font: 600 12px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; z-index: 2; }
+/* the live camera values (?values=1; src/ui/camvalues.ts): the left edge's middle, clear of the squad, console and tuning panel */
+#camvalues { position: fixed; left: 12px; top: 50%; transform: translateY(-50%); z-index: 11; margin: 0; padding: 7px 10px; display: grid; grid-template-columns: auto auto; gap: 0 9px; border-radius: 6px; background: rgba(14, 18, 30, .6); color: #f4f6fa; font: 11px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+#camvalues dt { opacity: .75; }
+#camvalues dd { margin: 0; min-width: 118px; font-weight: 600; }
 .vignette { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px rgba(255,0,40,0); transition: box-shadow .2s; }
 .vignette.hurt { box-shadow: inset 0 0 140px rgba(255,0,40,.45); }
 

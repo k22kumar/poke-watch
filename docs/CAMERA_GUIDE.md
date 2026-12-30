@@ -21,6 +21,28 @@ the address); the other presets' edits are lost. A coloured dot marks an edited 
 restore the current preset. To test another Pokémon with the same seed, open **Run → Play as**.
 The **Picture** tab contains the see-through, silhouette and resolution controls.
 
+## See the camera's numbers while you play
+
+1. Press backquote and open **Camera**.
+2. Click **Values**. A small box shows on the left of the screen.
+3. Press backquote again to play. The box stays and updates ten times a second.
+
+Click **Values** again to hide it. A reload keeps your choice. You can also add `&values=1` to the page's address.
+
+| Row | What it tells you |
+|---|---|
+| Looking | Your vertical angle now, below (down) or above (up) the horizon. |
+| From start angle | How far you have moved the view from the preset's starting angle. |
+| Facing | The compass direction you look in. |
+| Camera angle from eyes | How steeply the camera stands above or below your Pokémon's eyes. |
+| Camera height from eyes, from feet | The same in metres. |
+| Follow distance | How far back the camera is. "(wants 4.50)" beside it means a wall or the ground holds it closer than it wants. |
+| Field of view | The vertical field of view. |
+| Pokémon on screen | How much of the screen's height your Pokémon takes up, including any part off the screen. |
+| Its top from crosshair | The gap between the crosshair and the top of your Pokémon. |
+| See-through | How far your Pokémon has faded: 0% is solid. |
+| Speed | Your Pokémon's speed over the ground. |
+
 ## Send your camera, or load a friend's
 
 The address bar always holds the camera you are using. A reload keeps your settings, and the address opens the same

@@ -63,6 +63,8 @@ interface UIHooks {
   preview(kind: 'cry' | 'sfx' | 'music'): void;
   tuningCursor(open: boolean): void;
   camLab: boolean;
+  /** the live camera values on screen (ui/camvalues.ts): the tuning panel's button reads and flips them */
+  camValues: { on(): boolean; toggle(): void };
   tuning(): { rules: any; ctx: SimContext | null; god(on: boolean): void; killAll(): void };
   /** developer roster (docs/PLAYABILITY.md): `dev` (?dev=1) adds the All Pokémon view to the partner screen */
   dev: boolean;
@@ -356,7 +358,7 @@ export class UI {
     this.tuner = new TuningPanel(tuning, () => this.toggleTuning(), this.hooks.camLab, () => {
       const sp = this.hooks.tuning().ctx?.player.species;
       return sp ? { id: sp.id, name: sp.name } : undefined;
-    });
+    }, this.hooks.camValues);
   }
 
   /** the match's art is loading (main.ts startRun): a short line over the frozen first frame */
