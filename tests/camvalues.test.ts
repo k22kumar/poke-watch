@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { camValues, valuesSearch, type RigView } from '../src/ui/camvalues';
+import { CamValues, camValues, valuesSearch, type RigView } from '../src/ui/camvalues';
 
 const D = Math.PI / 180;
 const rig = (o: Partial<RigView> = {}): RigView => ({
@@ -52,4 +52,19 @@ test('the address keeps the choice and everything else in it', () => {
   assert.equal(valuesSearch(cam + '&values=1', true), cam + '&values=1');
   assert.equal(valuesSearch(cam + '&values=1', false), cam);
   assert.equal(valuesSearch('?values=1', false), '');
+});
+
+test('the readout reads the game ten times a second, and never while it is off', () => {
+  const el = () => ({ className: '', textContent: '', setAttribute() {}, append() {}, remove() {} });
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { value: { createElement: el }, configurable: true, writable: true });
+  try {
+    let reads = 0;
+    const input = () => { reads++; return { rig: rig(), drawn: null, speed: 0 }; };
+    const off = new CamValues(el() as unknown as HTMLElement, '');
+    off.update(1000, input);
+    assert.equal(reads, 0);
+    const on = new CamValues(el() as unknown as HTMLElement, '?values=1');
+    for (const [now, want] of [[1000, 1], [1050, 1], [1099, 1], [1100, 2]]) { on.update(now, input); assert.equal(reads, want, `at ${now} ms`); }
+  } finally { if (had) Object.defineProperty(globalThis, 'document', had); else delete (globalThis as { document?: unknown }).document; }
 });

@@ -319,7 +319,11 @@ test('the vertical gap moves the eye that many degrees down the picture at the s
     const centred = (c: CamX) => { c.frame.centred = true; c.frame.side = 4; };
     assert.deepEqual(at(id, 20, pitch, centred).r.eye, at(id, 0, pitch, centred).r.eye, 'centred has its own gap');
   }
-  // straight down: it stops short of overhead and stays finite
+  // the swing stops 85° above the eye, short of overhead (from an arm at about 62°)
+  const up = at('charmander', 30, 1), arm = (r: Rig3D) => Math.atan2(r.eye[1] - r.origin[1], Math.hypot(r.eye[0] - r.origin[0], r.eye[2] - r.origin[2])) * 180 / Math.PI;
+  assert.ok(arm(at('charmander', 0, 1).r) > 55 && arm(at('charmander', 0, 1).r) < 85);
+  assert.ok(Math.abs(arm(up.r) - 85) < 1e-6, `${arm(up.r)}`);
+  // straight down: it stays finite
   assert.ok(at('charmander', 30, 2).r.eye.every(Number.isFinite));
 });
 
@@ -452,6 +456,7 @@ test('centred: the standing pose row puts each standing head on the gap', () => 
     assert.ok(o.stand && o.stand > 0 && o.stand <= o.top + 1e-9, id);
     const top = subjectBox(rig, [0, 0, 0], { l: 0, r: 0, t: o.stand, b: 0 }, rig.keepOut).top;
     assert.ok(Math.abs(top + rig.x.frame.side) < 0.01, `${id}: ${top}`);
+    assert.equal(rig.backWant, centredRest(id, () => {}).rig.backWant, `${id}: the head line only, never the distance`);
   }
 });
 
@@ -470,6 +475,10 @@ test('the see-through rows set where the Pokémon fades near the crosshair, and 
   const fade = (below: number) => { const { rig, box } = centredRest('charmander', (c) => { c.frame.side = 1; c.fade.below = below; c.fade.strength = 0.5; }); return [fadeFor(box.depth), rig.keepOut.strength]; };
   assert.ok(fade(3)[0] > 0);
   assert.deepEqual(fade(1), [0, 0.5]);
+  // the same rule in shoulder view; the limit to the side stays the game's
+  const shoulder = new Rig3D();
+  shoulder.x = camx((c) => { applyCamxPreset(5, c); c.fade.below = 1; c.fade.strength = 0.5; });
+  assert.deepEqual(shoulder.keepOut, { side: CHASE_CONFIG.reticle.side, below: 1, strength: 0.5 });
   const rig = new Rig3D();
   rig.x = camx((c) => { c.on = false; c.fade.below = 0; c.fade.strength = 0; });
   assert.deepEqual(rig.keepOut, { side: CHASE_CONFIG.reticle.side, below: CHASE_CONFIG.reticle.below, strength: 1 });

@@ -123,10 +123,15 @@ proportional distance and allows more room for wide sprites. It starts 3° down 
 near cover. See [the tuning guide](CAMERA_GUIDE.md#try-preset-5) and [the comparison across sizes](tasks/TW3.md#balanced-at-eye-height).
 
 Preset 6 keeps preset 5's response and field of view. With **Centre behind Pokémon** on, the shoulder is zero
-and the gap is measured below the crosshair. The camera looks over the top of the idle/walk outline, accounting
-for the sprite's vertical stretch. Distance must accommodate both the width and the full drawn height, subject
-to the far limit. Height adds a trim to the automatic lift. The collision probe still starts at the anatomical
+unless **Side offset when centred** is set, and the gap is measured below the crosshair. The camera looks over the
+top of the idle/walk outline (of the standing pose with **Line up the standing pose** on), accounting for the
+sprite's vertical stretch. Distance must accommodate both the width and the full drawn height (scaled by the size
+exponent), subject to the far limit. Height adds a trim to the automatic lift. The collision probe still starts at the anatomical
 eye. See [how to compare the two](CAMERA_GUIDE.md#compare-presets-5-and-6) and [the measurements](tasks/TW3.md#balanced-centred).
+
+**Vertical gap** (shoulder view only) swings the arm up about the eye at the same distance, to at most 85°. Near the
+crosshair the own Pokémon goes see-through by `Rig3D.keepOut`: **See-through near the crosshair** (3°) and **Crosshair
+see-through strength** (1), in both views; the limit to the side stays 7°. With the flag off it is `FRAMING.reticle`.
 
 **What smoothing never does** (the brief's rules, each tested in `tests/camx.test.ts` and `tests/rig3d-aim.test.ts`):
 the view's yaw and pitch are exactly the player's input unless the rotation dial is above 0, and nothing else turns the
