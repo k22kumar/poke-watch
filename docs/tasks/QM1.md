@@ -73,3 +73,13 @@ not want the administrator command. A reading needs a system change other than t
 
 Take the next free F- and D-numbers across `main` and the branches in flight. Set the row to its end state on the
 branch.
+
+## Record
+
+### The owner's answers (2026-12-30)
+
+- The fan reader (`macmon`): "Measure without fan speed". Nothing is installed, and no administrator command runs. The
+  option said that the main question "stays partly open". This answer replaces the second stop condition.
+- The display: "The laptop's own screen". It is measured first.
+- The order: "Your part first, mine later".
+- The panel's animation (item 9, S3): "No, skip it".
