@@ -5,6 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { canMeasure, NO_COST, takeCost, timed, type Cost, type RunContext } from './runcost';
 import { GATES, PROFILES, type CompareName, type GateDef, type JudgeName, type ProfileName, type ReferenceDef } from './gateprofiles';
 
 export type Status = 'pass' | 'fail' | 'skipped' | 'not built yet';
@@ -104,12 +105,17 @@ export const COMPARES: Record<CompareName, (run: string, ref: string) => string>
 export interface GateResult {
   id: string; status: Status; what: string; cmd: string; script: string | null;
   exit: number | null; wallSec: number | null; note: string; log: string | null;
+  /** user plus sys of every process the gate started, and its largest process's peak (QM2); null: not measured. A
+   *  summary written before QM2 has neither field */
+  cpuSec?: number | null; peakMemMB?: number | null;
 }
 export interface RefResult { id: string; gate: string; commit: string; cached: boolean; status: 'ok' | 'failed' | 'skipped'; note: string; result: string | null; log: string | null }
 export interface Summary {
   schema: 'gates/1';
   profile: string; commit: string; dirty: boolean; base: string | null;
   startedAt: string; wallSec: number; jobs: number;
+  /** what the run ran on (QM2; absent in an older summary) */
+  context?: RunContext;
   ok: boolean; complete: boolean;
   counts: Record<Status, number>;
   gates: GateResult[];
@@ -138,6 +144,7 @@ export function checkSummary(s: unknown): string[] {
   want(o, '', 'base', 'string', true);
   for (const k of ['wallSec', 'jobs']) want(o, '', k, 'number');
   for (const k of ['dirty', 'ok', 'complete']) want(o, '', k, 'boolean');
+  if (o.context !== undefined) want(o, '', 'context', 'object');
   want(o, '', 'counts', 'object'); want(o, '', 'gates', 'array'); want(o, '', 'references', 'array'); want(o, '', 'diagnostics', 'array');
   if (bad.length) return bad;
   const gates = o.gates as Record<string, unknown>[], counts = o.counts as Record<string, unknown>;
@@ -148,6 +155,7 @@ export function checkSummary(s: unknown): string[] {
     for (const k of ['id', 'what', 'cmd', 'note']) want(g, w, k, 'string');
     for (const k of ['script', 'log']) want(g, w, k, 'string', true);
     for (const k of ['exit', 'wallSec']) want(g, w, k, 'number', true);
+    for (const k of ['cpuSec', 'peakMemMB']) if (g[k] !== undefined) want(g, w, k, 'number', true);
     if (!STATUSES.includes(g.status as Status)) bad.push(`${w}status: ${JSON.stringify(g.status)} is not one of ${STATUSES.join(', ')}`);
     if (g.status === 'pass' && g.exit !== 0) bad.push(`${w}status pass with exit ${g.exit}`);
     if ((g.status === 'skipped' || g.status === 'not built yet') && g.exit !== null) bad.push(`${w}status ${g.status} but it ran (exit ${g.exit})`);
@@ -246,7 +254,7 @@ export interface Job {
   after: string[];
   /** jobs with the same group never run at the same time (browser gates: ROADMAP F140) */
   group?: string;
-  done?: { exit: number | null; wallSec: number; signal: string | null };
+  done?: { exit: number | null; wallSec: number; signal: string | null } & Cost;
 }
 
 /** the niceness of the parallel phase's processes (POSIX `nice`; inherited by the processes they start) */
@@ -257,7 +265,11 @@ export const FREE_CORES = 4;
 export const defaultJobs = (cores: number) => Math.max(1, cores - FREE_CORES);
 
 const children = new Set<ReturnType<typeof spawn>>();
-process.on('SIGINT', () => { for (const c of children) c.kill('SIGTERM'); process.exit(130); });
+// a measured gate is the child of its `time`, so the signal goes to that child; `time` then ends with it
+process.on('SIGINT', () => {
+  for (const c of children) if (!canMeasure() || spawnSync('pkill', ['-TERM', '-P', String(c.pid)]).status !== 0) c.kill('SIGTERM');
+  process.exit(130);
+});
 
 function runOne(j: Job): Promise<NonNullable<Job['done']>> {
   return new Promise((resolve) => {
@@ -267,9 +279,11 @@ function runOne(j: Job): Promise<NonNullable<Job['done']>> {
     // the parallel phase runs at a lower priority (nice 10), so the machine stays responsive while it runs; the alone
     // phase (perf-sim) keeps normal priority, so its timings stay comparable
     const cmd = j.alone || process.platform === 'win32' ? j.argv : ['nice', '-n', String(NICE), ...j.argv];
-    const c = spawn(cmd[0], cmd.slice(1), { cwd: j.cwd, stdio: ['ignore', fd, fd], env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' } });
+    // the CPU reading goes to a file of its own, never to the gate's log (runcost.ts `timed`)
+    const reading = canMeasure() ? `${j.log}.time` : null, run = reading ? timed(cmd, reading) : cmd;
+    const c = spawn(run[0], run.slice(1), { cwd: j.cwd, stdio: reading ? ['ignore', fd, 'ignore', fd] : ['ignore', fd, fd], env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' } });
     children.add(c);
-    const end = (exit: number | null, signal: string | null) => { children.delete(c); fs.closeSync(fd); resolve({ exit, signal, wallSec: (performance.now() - t0) / 1000 }); };
+    const end = (exit: number | null, signal: string | null) => { children.delete(c); fs.closeSync(fd); resolve({ exit, signal, wallSec: (performance.now() - t0) / 1000, ...(reading ? takeCost(reading) : NO_COST) }); };
     c.on('error', (e) => { fs.appendFileSync(j.log, `\n[gates] could not start: ${e.message}\n`); end(127, null); });
     c.on('exit', (code, signal) => end(code, signal));
   });

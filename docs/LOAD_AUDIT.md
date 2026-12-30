@@ -28,7 +28,8 @@ Three rules for this record, and for every later entry in it:
 Every command here prints numbers only. Do not paste the raw output of `ioreg`, `system_profiler`, `ps` or `pmset` into
 a record: it carries serial numbers, hardware ids and the names of the machine's apps.
 
-CPU-seconds, wall time and peak memory of a command and every process it starts (user plus sys is the CPU time):
+CPU-seconds and wall time of a command and every process it starts (user plus sys is the CPU time), and the peak memory
+of its largest process. The gate runner records the same reading for every gate (`cpuSec`, `peakMemMB`; QM2):
 
 ```
 /usr/bin/time -l sh -c 'npm test >/dev/null 2>&1'
@@ -72,11 +73,13 @@ Fan speed and temperatures need an added tool (QM1 uses `macmon`) or an administ
 "Device Utilization" is not a load measure on this machine: it read 75 % while the system drew 6 W.
 
 The session numbers come from the Claude Code session files of this repository on this machine, as in
-docs/LOOP_AUDIT.md (`node tools/loopstats.mjs`). The audit's scans were one-off scripts with these rules; QM2 moves
-them into `tools/loopstats.mjs`:
+docs/LOOP_AUDIT.md. The load section of `node tools/loopstats.mjs` prints them: heavy commands per week, and the
+repeats from the gate runner's log. The rules live in `scripts/lib/loadstats.mjs` (`heavyRuns`, `heavyScan`,
+`repeats`; tests: `tests/runcost.test.ts`), moved there from the audit's one-off scripts by QM2:
 - A gate run is a Bash command that runs `scripts/gates.ts` without `--list`. A whole-suite run is `npm test`,
-  `npm run check`, or `tsx --test` with `tests/*.test.ts`.
-- Count a command only when that text is outside quotes and heredocs, and the shell segment is not `grep`, `git`,
+  `npm run check`, or `tsx --test` with `tests/*.test.ts`. The section counts the two apart; a gate run holds a
+  whole-suite run too.
+- A command counts only when that text is outside quotes and heredocs, and the shell segment is not `grep`, `git`,
   `echo` or a wait loop. A looser match counted 77 text mentions as runs.
 - A command's time is its result's time minus its start. A background command ends at its end notice.
 - Another machine, or this one after old session files are removed, shows other numbers.

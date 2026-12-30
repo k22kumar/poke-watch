@@ -47,14 +47,25 @@ not guard it as well.
 
 ## Machine load
 
-- The gate runner leaves four cores free by default (`--jobs` overrides) and runs its parallel phase under `nice -n 10`,
-  so the owner's apps come first. The perf gates run alone, one at a time, at normal priority, so their timings stay
-  valid: `perf-sim-mesh-50` holds the budget at the realistic crowd on the shipped 3D range (50 Pokémon, D49), and
-  `perf-sim-mesh` (500) is a benchmark the runner reports and never judges (X1a; X1b-1 retired the tile meadow's pair).
-  The benchmark is one raw run of about 66 s (LE, D56); with three repeats it took 203.5 s of a 299.5 s `movement` run.
+- The gate runner leaves four slots free by default (`--jobs` overrides), not four cores. A slot is a count, not a
+  limit: `npm test` starts its own workers (cores minus one) at any `--jobs`, so a whole-suite run fills every core
+  (docs/LOAD_AUDIT.md finding 1). The parallel phase runs under `nice -n 10`, so the owner's apps come first. The perf
+  gates run alone, one at a time, at normal priority, so their timings stay valid: `perf-sim-mesh-50` holds the budget
+  at the realistic crowd on the shipped 3D range (50 Pokémon, D49), and `perf-sim-mesh` (500) is a benchmark the
+  runner reports and never judges (X1a; X1b-1 retired the tile meadow's pair). The benchmark is one raw run of about
+  66 s (LE, D56); with three repeats it took 203.5 s of a 299.5 s `movement` run.
 - Browser gates run one at a time (they share the GPU and broke each other's first load: F140).
 - Several sessions can run gates at once. Nothing shares CPU between them; the lower priority is what keeps the computer
   usable. Do not run a heavy profile (`movement`, `nav`, `world`, `full`) when the brief does not name it.
+- A session does not start a heavy run (a gate profile, `npm test`, `npm run check`) beside its own heavy run (D63).
+- To see a gate's output, read its log under `.gates/<commit>-<profile>/logs/`. Do not run the gate again to see it
+  (D63).
+- Each summary holds every gate's CPU-seconds (`cpuSec`: user plus sys of every process the gate started) and the peak
+  memory of its largest process (`peakMemMB`), and what the run ran on (`context`). Every run adds a line to
+  `gate-runs.jsonl` in the shared git folder; `node tools/loopstats.mjs` prints the repeats from it. Prove a saving with
+  `cpuSec`, not with wall time (QM2).
+- "note: the test gate took ... over the median" is a note, not a failure. Say it in the task report when the task
+  caused it.
 
 ## Rules for tests
 
