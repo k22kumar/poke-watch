@@ -144,6 +144,9 @@ export function rigLaw(outline: Outline, height: number, L: LawShape = FRAMING.l
   return shoulderFor(o, followDistance(height, o.left, o.right, L, F), R, L.shoulderMax);
 }
 
+/** TW3: the steepest the vertical gap (CAMX.frame.lower) swings the arm (rad): short of straight overhead */
+const LOWER_TOP = 85 * D2R;
+
 /** what moved the lens on a compose (Rig3D.moves, a diagnostic: scripts/lib/tightcases.ts names the cause of each
  *  abrupt move by it; task CE). Never read by the rig itself */
 export const RIG_MOVE = {
@@ -663,6 +666,13 @@ export class Rig3D {
       const D = this.backWant, top = this.cornerTop;
       const a = Math.min(LEAN_FROM, e + Math.asin(clamp(top / D, 0, 1)));
       A[1] = D * Math.sin(e) + top / Math.cos(a) - this.eyeH;
+    }
+    // Not centred: swing the arm up about the eye by the vertical gap, its length kept, so the eye stands that many
+    // degrees lower in the picture at every pitch (short of straight overhead)
+    if (this.x.on && !this.centred && this.x.frame.lower > 0) {
+      const flat = Math.hypot(A[0], A[2]), t = Math.atan2(A[1], flat);
+      const to = Math.max(t, Math.min(LOWER_TOP, t + this.x.frame.lower * D2R)), L = Math.hypot(flat, A[1]);
+      if (flat > 1e-6) { const k = (L * Math.cos(to)) / flat; A[0] *= k; A[2] *= k; A[1] = L * Math.sin(to); }
     }
     if (this.x.on) {
       // with "Height grows with size" the row is for the reference body and scales with the size law

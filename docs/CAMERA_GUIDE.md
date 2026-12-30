@@ -151,6 +151,7 @@ See [the measurements](tasks/TW3.md#balanced-at-eye-height) for the comparison a
 | Centre behind Pokémon | Places the camera directly behind your Pokémon and turns off shoulder swaps. |
 | Room when centred | Minimum distance in multiples of the full idle and walking height, up to the far limit. Higher gives the feet more room above the move bar. |
 | Gap to the crosshair | Higher moves your Pokémon farther left in shoulder view or lower on screen when centred. A gap under 3° when centred can make your Pokémon go see-through. |
+| Vertical gap | Moves your Pokémon this many degrees lower on screen in shoulder view. The camera swings up over it and stays as far away, so its size barely changes. 0 turns it off. It has no effect when centred: use **Gap to the crosshair** there. |
 | Most side offset | Limits how far the camera can slide sideways in shoulder view. Lower values push the camera farther back before moving your Pokémon toward the centre. The normal camera uses 0.75. |
 | Room for wide Pokémon | A wide Pokémon is seen from at least this many times its width away, so it fits on screen. Higher: more room for wide Pokémon. The normal camera uses 0.9. |
 | Far limit per metre of height | The farthest the camera may go is this many times your Pokémon's height. Distance is a share of this limit. Higher: everything can sit farther back, also farther than the normal game allows. The limit never goes past 9 m (the levels are built for 9 m). The normal camera uses 3.5. |

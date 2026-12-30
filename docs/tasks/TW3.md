@@ -719,3 +719,18 @@ Decided without asking (D10):
 - **A new readout, not the camera lab's.** `?camlab` takes the number keys, which pick presets here.
 - **The address keeps the choice**, as it keeps the camera; a report's link does not carry it.
 - **Ten updates a second.** Faster digits cannot be read. Tests: tests/camvalues.test.ts.
+
+### The vertical gap (2026-12-29)
+
+The owner (2026-12-29), on the horizontal gap to the crosshair: "is there something equivalent but for like vertical",
+and on the offer to add one for the shoulder presets: "yes add please just to see". **Vertical gap (°)** in the Camera
+tab's framing group (`CAMX.frame.lower`, `src/render/rig3d.ts` `armFor`). It starts at 0 in every preset, and 0 is the
+camera as it was.
+
+Decided without asking (D10):
+- **Degrees lower than now, not degrees below the crosshair.** At eye height the Pokémon stands beside the crosshair, so
+  an absolute gap would jump the view at its first step. The readout's "Its top from crosshair" gives the absolute gap.
+- **The arm swings about the eye and keeps its length**, so the distance and the size on screen stay. Raising the lens
+  alone (the Height row) also moves it farther away, and its degrees differ between Pokémon.
+- **Centred ignores it**: "Gap to the crosshair" is its vertical gap already.
+- It stops at 85° above the eye, short of overhead. Test: tests/camx.test.ts "the vertical gap moves the eye".
