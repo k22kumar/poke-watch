@@ -74,7 +74,7 @@ their report.
 
 ## The presets
 
-With the experiment camera on, press **0–8** during play to pick a preset. Press **C** to swap between
+With the experiment camera on, press **0–9** during play to pick a preset. Press **C** to swap between
 the last two. The name appears briefly on screen. Custom gameplay bindings take priority, and the camera lab
 keeps its number keys for changing Pokémon. The buttons in the panel always work.
 
@@ -89,6 +89,7 @@ keeps its number keys for changing Pokémon. The buttons in the panel always wor
 | 6 | Balanced centred | Looks directly over your Pokémon's head. The camera adjusts to its height so the crosshair stays clear while walking. |
 | 7 | Fit every Pokémon | The owner's Charmander camera, fitted to every Pokémon. Big Pokémon fill more of the screen. |
 | 8 | Fit, smooth falls | Preset 7 with softer edges, falls and landings. Standing and walking on level ground, the two are the same. |
+| 9 | Fit, low and clear | Preset 8 with a lower camera behind big Pokémon, and only a soft circle round the crosshair goes see-through. |
 
 ### Try preset 7
 
@@ -108,6 +109,20 @@ stands lower.
 | Big Pokémon closer still | Raise **Fit: closer to big Pokémon** (0 makes every Pokémon look equally big) | 0.32 |
 
 Preset 7 ignores **Line up the standing pose**: it always does that. See [how it works](tasks/TW3.md#the-camera-that-fits-every-pokémon-2026-12-29).
+
+### Try preset 9
+
+Press **8** and **9** in play to compare. Big Pokémon show it best: Hariyama, Salamence, Tauros, Corviknight. Charmander and
+smaller Pokémon are framed as in preset 8.
+
+| To get more of this | Change | Now |
+|---|---|---|
+| A lower camera behind every Pokémon | Lower **Fit: stand over the typical head** (not to 0, which turns it off) | 0.75 |
+| A lower camera behind big ones only | Raise **Fit: lower over big Pokémon**, then lower **Fit: closest walking pose** | 0.7, 1.5° |
+| More of the head solid | Lower **Soft circle: solid from** or **Crosshair see-through strength** | 4°, 0.8 |
+| A clearer view when your Pokémon is in the way | Raise **Soft circle: opens by** | 5° |
+| A calmer change | Raise **Soft circle: change over** | 0.15 s |
+| Preset 8's see-through back, to compare | Turn **Soft circle** off | on |
 
 ### Compare presets 5 and 6
 

@@ -11,10 +11,10 @@ import '../tests/setup/nav';
 import { CAMX, applyCamxPreset, applyCamxValues, camxValuesFrom, type CamX } from '../src/rules/camx';
 import { Rig3D } from '../src/render/rig3d';
 import { rigWorldFor } from '../src/render/rigworld';
-import { LEAN_FROM, KEEP_SLACK, cardOf, fadeFor, subjectBox } from '../src/render/framing';
+import { LEAN_FROM, OwnFade, cardOf, cardPoint, seen, subjectBox, zoneFade } from '../src/render/framing';
 import { aboveAnchor, airLift, liftRoom, smoothLift, belowAnchor, drawnRise, edgeLift } from '../src/render/airfeet';
 import { drawnFeet, type TickBody } from '../src/render/drawnfeet';
-import { clipLength, dirIndex, frameAt } from '../src/assets/art';
+import { TEXELS_PER_METRE, clipLength, dirIndex, frameAt } from '../src/assets/art';
 import { overlayReach } from '../src/assets/measure';
 import { anatomyOf } from '../src/rules/anatomy';
 import { FRAMING } from '../src/rules/framing';
@@ -25,7 +25,7 @@ import { createRun, disposeRun, step } from '../src/sim/run';
 import { NO_INPUT, type InputFrame, type SimContext } from '../src/sim/types';
 import type { MeshWorld } from '../src/sim/meshworld';
 import { testMap, type Box } from '../tests/fixtures/testmaps';
-import { spriteOutline } from './lib/silhouette';
+import { frameAlpha, spriteOutline } from './lib/silhouette';
 
 const argv = process.argv.slice(2), flag = (k: string) => (argv.includes(k) ? argv[argv.lastIndexOf(k) + 1] : undefined);
 const D2R = Math.PI / 180, turn = !argv.includes('--still');
@@ -66,6 +66,7 @@ export const SCENES: Scene[] = [
   { name: 'beside a wall 2.0', x: 12, z: -2.5, y: 2, secs: 2, input: walk },
   { name: 'between walls 2.0', x: 22.5, z: -2.5, y: 2, secs: 2, input: walk },
   { name: 'against a wall 3.7', x: -34, z: 23.5, y: 3.7, secs: 2.2, input: walk },
+  { name: 'run and turn', x: 2, z: 5, y: 0, secs: 3, input: (t) => (t % 1 < 0.5 ? { mz: 1 } : { mx: 1 }) },
   { name: 'tunnel 1.45', x: 33, z: -2.5, y: 1.45, secs: 1.8, input: walk },
 ];
 
@@ -80,7 +81,14 @@ function track(ctx: SimContext, s: Scene): Tick[] {
   return out;
 }
 
-export interface Frame { t: number; feet: number; air: boolean; eye: number[]; card: number; lift: number; hang: number; top: number; fade: number; boom: number; bottom: number; aim: number; near: number; hid: number; lost: boolean; parts: string }
+export interface Frame { t: number; feet: number; air: boolean; eye: number[]; card: number; lift: number; hang: number; top: number; fade: number; solid: number; aimed: number; boom: number; bottom: number; aim: number; near: number; hid: number; lost: boolean; parts: string }
+/** a spread of a frame's opaque texels (m from the anchor, before the stretch) */
+function texels(id: string, state: 'idle' | 'walk', row: number, frame: number, scale: number): [number, number][] {
+  const A = frameAlpha(id, state, row, frame)!, all: [number, number][] = [], k = scale / TEXELS_PER_METRE;
+  for (let Y = 0; Y < A.h; Y++) for (let X = 0; X < A.w; X++) if (A.alpha[Y * A.w + X] >= 128) all.push([(X + 0.5 - A.ax) * k, (A.ay - Y - 0.5) * k]);
+  const step = Math.max(1, Math.floor(all.length / 160));
+  return all.filter((_, i) => i % step === 0);
+}
 /** one camera over one track */
 export function ride(ctx: SimContext, T: Tick[], x: CamX, s: Scene, fps: number | 'var', phase = 0): Frame[] {
   const P = ctx.player, sp = P.species, so = spriteOutline(sp.id)!, an = anatomyOf(sp, ctx.rules), M = ctx.world as unknown as MeshWorld;
@@ -89,7 +97,8 @@ export function ride(ctx: SimContext, T: Tick[], x: CamX, s: Scene, fps: number 
   const walkRate = (clipLength(walkClip) / Math.max(1, walkClip.durations.length)) * 1.6, foot = partnerFootprint(sp, ctx.rules) || an.height / 3;
   const yaw = (s.yaw ?? 0) * D2R, out: Frame[] = [];
   rig.snapTo(T[0].x, T[0].y, T[0].z, yaw); rig.look(0, (s.pitch ?? 0) * D2R);
-  let lift = 0, liftFeet = NaN, keep = 0, n = 0, t = 0;
+  let lift = 0, liftFeet = NaN, n = 0, t = 0;
+  const fade = new OwnFade(), pixels = new Map<string, [number, number][]>();
   const end = (T.length - 1) / 60;
   while (t < end - 1e-9) {
     const dt = fps === 'var' ? [1 / 144, 1 / 45, 1 / 75, 1 / 30, 1 / 60][n % 5] : 1 / fps; n++; t += dt;
@@ -109,15 +118,23 @@ export function ride(ctx: SimContext, T: Tick[], x: CamX, s: Scene, fps: number 
     liftFeet = py;
     const fr = frameAt(clip, state === 'walk' ? (B.animT + phase) * walkRate : t), fb = sil.frames[state][row]?.[Math.min(fr, clip.frames[row].length - 1)];
     const ov = overlayReach(clip), box = subjectBox(rig, [px, sy, pz], cardOf(fb!, so.scale, ov.x, ov.y + lift), rig.keepOut);
-    keep = Math.max(fadeFor(box.depth) * rig.keepOut.strength, keep - dt / 0.25);
+    const whole = fade.step(box, rig.ownFade(rig.lensGap), rig.keepOut.strength, x.fade, dt), Z = rig.zone(fade.open);
+    // the picture's own opacity: how solid a spread of its texels is drawn, and the most solid one within a degree of the crosshair
+    const key = `${state}${row},${fr}`, at = pixels.get(key) ?? texels(sp.id, state, row, Math.min(fr, clip.frames[row].length - 1), so.scale);
+    pixels.set(key, at);
+    let solid = 0, aimed = 0;
+    for (const [lx, ly] of at) {
+      const q = cardPoint(rig, [px, sy, pz], lx, ly, ov.y + lift), a = seen(rig, q[0], q[1], q[2]), deg = Math.hypot(a[0], a[1]), o = 1 - Math.max(whole, Z ? zoneFade(deg, Z) : 0);
+      solid += o / at.length; if (deg < 1) aimed = Math.max(aimed, o);
+    }
     // where a mark 15 m ahead of the start, at the start's eye height, stands under the crosshair (deg): the world's move on screen
     const dx = T[0].x + Math.sin(yaw) * 30 - rig.eye[0], dz = T[0].z + Math.cos(yaw) * 30 - rig.eye[2], aim = Math.atan2(rig.eye[1] - (T[0].y + an.eye.up), Math.hypot(dx, dz)) / D2R - rig.viewPitch / D2R;
-    out.push({ t, feet: py, air: !(B.grounded && B.pgrounded), eye: [...rig.eye], card: sy + lift, lift, hang: py > support + 0.02 ? Math.min(below * rise, py - support) - lift : 0, top: box.left < 0 && box.right > 0 ? box.top : -90, fade: Math.max(keep, rig.ownFade(rig.lensGap)), boom: rig.boomUsed, bottom: box.bottom, aim, near: probe.near(rig.eye[0], rig.eye[1], rig.eye[2]) ? 1 : 0, hid: rig.ownHidden, lost: box.top < -rig.fov / D2R / 2, parts: rig.rises.map((v) => v.toFixed(2)).join('/') });
+    out.push({ t, feet: py, air: !(B.grounded && B.pgrounded), eye: [...rig.eye], card: sy + lift, lift, hang: py > support + 0.02 ? Math.min(below * rise, py - support) - lift : 0, top: box.left < 0 && box.right > 0 ? box.top : -90, fade: whole, solid, aimed, boom: rig.boomUsed, bottom: box.bottom, aim, near: probe.near(rig.eye[0], rig.eye[1], rig.eye[2]) ? 1 : 0, hid: rig.ownHidden, lost: box.top < -rig.fov / D2R / 2, parts: rig.rises.map((v) => v.toFixed(2)).join('/') });
   }
   return out;
 }
 
-export const METRICS = ['crossFrames', 'crossDeg', 'fadeSecs', 'fadeMost', 'lensUp', 'cardUp', 'lensRatio', 'lensStep', 'accel', 'jerk', 'aimAccel', 'landAccel', 'settle', 'under', 'hang', 'float', 'kick', 'boomStep', 'boomTurns', 'inSolid', 'hidden', 'lost', 'low', 'lowSecs'] as const;
+export const METRICS = ['crossFrames', 'crossDeg', 'fadeSecs', 'fadeMost', 'lensUp', 'cardUp', 'lensRatio', 'lensStep', 'accel', 'jerk', 'aimAccel', 'landAccel', 'settle', 'under', 'hang', 'float', 'kick', 'boomStep', 'boomTurns', 'inSolid', 'hidden', 'lost', 'low', 'lowSecs', 'flash', 'flashes', 'thin', 'thinMost', 'aimed'] as const;
 type Metrics = Record<(typeof METRICS)[number], number>;
 export function measure(F: Frame[]): Metrics {
   const m = Object.fromEntries(METRICS.map((k) => [k, 0])) as Metrics;
@@ -127,7 +144,11 @@ export function measure(F: Frame[]): Metrics {
     if (f.top > 0) { m.crossFrames += dts[i]; m.crossDeg = Math.max(m.crossDeg, f.top); }
     if (f.fade >= 0.5) m.fadeSecs += dts[i];
     m.fadeMost = Math.max(m.fadeMost, f.fade); m.inSolid += f.near; if (f.hid > 0.5) m.hidden += dts[i]; if (f.lost) m.lost += dts[i]; if (f.top > -89) { m.low = Math.max(m.low, -f.top); if (-f.top > 14) m.lowSecs += dts[i]; }
+    m.thin += (1 - f.solid) * dts[i]; m.thinMost = Math.max(m.thinMost, 1 - f.solid); m.aimed = Math.max(m.aimed, f.aimed);
     if (!i) return;
+    // a flash: the picture's opacity changes by a fifth or more within a twentieth of a second
+    const back = F.findIndex((q) => q.t >= f.t - 0.05), jump = Math.abs(f.solid - F[back].solid);
+    m.flash = Math.max(m.flash, jump); if (jump >= 0.2 && Math.abs(F[i - 1].solid - F[Math.max(0, back - 1)].solid) < 0.2) m.flashes++;
     const g = F[i - 1], dt = dts[i], df = f.feet - g.feet, de = f.eye[1] - g.eye[1], v = de / dt, a = (v - v0) / dt, av = (f.aim - g.aim) / dt;
     if (df < -1e-4 && f.air) {
       m.lensUp = Math.max(m.lensUp, de); m.cardUp = Math.max(m.cardUp, f.card - g.card);
@@ -194,7 +215,7 @@ if (process.argv[1]?.endsWith('camfall.ts')) {
     const mx = (q: keyof Metrics) => Math.max(...v.map((r) => r.m[q])), md = (q: keyof Metrics) => [...v.map((r) => r.m[q])].sort((a, b) => a - b)[v.length >> 1];
     const cnt = (f: (m: Metrics) => boolean) => new Set(v.filter((r) => f(r.m)).map((r) => r.id)).size;
     const [n, f, p] = k.split('|');
-    console.log(`${n.padEnd(18)} ${f.padStart(3)}fps P${p} fade ${String(cnt((m) => m.fadeSecs > 0)).padStart(2)} (${mx('fadeSecs').toFixed(2)}s) cross ${String(cnt((m) => m.crossFrames > 0)).padStart(2)} (${mx('crossDeg').toFixed(1)}°) up lens ${(100 * mx('lensUp')).toFixed(1)} card ${(100 * mx('cardUp')).toFixed(1)} landed ${(100 * mx('kick')).toFixed(1)}cm | lens/feet ${mx('lensRatio').toFixed(2)} step ${(100 * md('lensStep')).toFixed(0)}/${(100 * mx('lensStep')).toFixed(0)}cm accel ${md('landAccel').toFixed(0)}/${mx('landAccel').toFixed(0)} jerk ${(md('jerk') / 1000).toFixed(1)}k aim ${md('aimAccel').toFixed(0)}°/s² settle ${md('settle').toFixed(2)}/${mx('settle').toFixed(2)}s under ${(100 * mx('under')).toFixed(1)}cm | hang ${(100 * md('hang')).toFixed(0)}/${(100 * mx('hang')).toFixed(0)} float ${(100 * mx('float')).toFixed(1)}cm | boom ${md('boomStep').toFixed(2)}/${mx('boomStep').toFixed(2)}m turns ${mx('boomTurns')} solid ${mx('inSolid')} hidden ${cnt((m) => m.hidden > 0)} (${mx('hidden').toFixed(2)}s) lost ${cnt((m) => m.lost > 0)} (${mx('lost').toFixed(2)}s) low ${md('low').toFixed(0)}/${mx('low').toFixed(0)}° over 14°: ${cnt((m) => m.lowSecs > 0)} (${md('lowSecs').toFixed(2)}/${mx('lowSecs').toFixed(2)}s)`);
+    console.log(`${n.padEnd(18)} ${f.padStart(3)}fps P${p} fade ${String(cnt((m) => m.fadeSecs > 0)).padStart(2)} (${mx('fadeSecs').toFixed(2)}s) cross ${String(cnt((m) => m.crossFrames > 0)).padStart(2)} (${mx('crossDeg').toFixed(1)}°) up lens ${(100 * mx('lensUp')).toFixed(1)} card ${(100 * mx('cardUp')).toFixed(1)} landed ${(100 * mx('kick')).toFixed(1)}cm | lens/feet ${mx('lensRatio').toFixed(2)} step ${(100 * md('lensStep')).toFixed(0)}/${(100 * mx('lensStep')).toFixed(0)}cm accel ${md('landAccel').toFixed(0)}/${mx('landAccel').toFixed(0)} jerk ${(md('jerk') / 1000).toFixed(1)}k aim ${md('aimAccel').toFixed(0)}°/s² settle ${md('settle').toFixed(2)}/${mx('settle').toFixed(2)}s under ${(100 * mx('under')).toFixed(1)}cm | hang ${(100 * md('hang')).toFixed(0)}/${(100 * mx('hang')).toFixed(0)} float ${(100 * mx('float')).toFixed(1)}cm | boom ${md('boomStep').toFixed(2)}/${mx('boomStep').toFixed(2)}m turns ${mx('boomTurns')} solid ${mx('inSolid')} hidden ${cnt((m) => m.hidden > 0)} (${mx('hidden').toFixed(2)}s) lost ${cnt((m) => m.lost > 0)} (${mx('lost').toFixed(2)}s) low ${md('low').toFixed(0)}/${mx('low').toFixed(0)}° over 14°: ${cnt((m) => m.lowSecs > 0)} (${md('lowSecs').toFixed(2)}/${mx('lowSecs').toFixed(2)}s) | flash ${cnt((m) => m.flashes > 0)} (${mx('flashes')}×, ${(100 * mx('flash')).toFixed(0)}%) thin ${(100 * mx('thinMost')).toFixed(0)}% aimed ${(100 * mx('aimed')).toFixed(0)}%`);
   }
   }
 }

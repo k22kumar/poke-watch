@@ -52,7 +52,8 @@ test('live camera shortcuts leave gameplay bindings and camera-lab species keys 
   assert.equal(cameraKey('KeyC', DEFAULT_KEYS, true, 6), 6);
   assert.equal(cameraKey('KeyC', { jump: ['KeyC'] }, false, 5), null);
   assert.equal(cameraKey('Digit6', { guard: ['KeyL', 'Digit6'] }, false, 5), null);
-  assert.equal(cameraKey('Digit9', DEFAULT_KEYS, false, 6), null);
+  // a number with no preset does nothing (with ten presets every number has one)
+  for (let i = CAMX_PRESETS.length; i < 10; i++) assert.equal(cameraKey('Digit' + i, DEFAULT_KEYS, false, 6), null);
   assert.equal(cameraKey('KeyW', DEFAULT_KEYS, false, 6), null);
 });
 

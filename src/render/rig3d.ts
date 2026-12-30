@@ -38,7 +38,7 @@
 import { smoothLift } from './airfeet';
 import { FRAMING, cameraDistance, followDistance, type Framing, type LawShape } from '../rules/framing';
 import { CHASE_CONFIG, RETICLE_Y, boomElevation, lookPitchRange, smoothDamp, type ChaseSettings, type ViewSample } from './camera';
-import { LEAN_FROM, seenSize, shoulderFor, type IdealArm, type KeepOut, type Outline } from './framing';
+import { crownAt, LEAN_FROM, seenSize, shoulderFor, type IdealArm, type KeepOut, type Outline, type CrosshairZone } from './framing';
 import { CAMX, HEIGHT_MAX, type CamX } from '../rules/camx';
 
 /** the 3D rig's own numbers (the law's are FRAMING.law; the orbit, step and look band are CHASE_CONFIG's, as today) */
@@ -288,6 +288,11 @@ export class Rig3D {
     const R = CFG.reticle, F = this.x.fade;
     return this.x.on ? { side: R.side, below: F.below, strength: F.strength } : { side: R.side, below: R.below, strength: 1 };
   }
+  /** CAMX.fade.zone: the soft circle round the crosshair, widened by `open` degrees; null where the whole picture fades */
+  zone(open = 0): CrosshairZone | null {
+    const F = this.x.fade;
+    return this.x.on && F.zone ? { inner: F.inner + open, outer: Math.max(F.inner, F.outer) + open, clear: F.strength } : null;
+  }
   /** the own Pokémon's see-through for a lens `gap` m from it: today's renderer rule, or the experiment's `fade` rows */
   ownFade(gap: number): number {
     if (!this.x.on) return gap >= 0.45 ? Math.min(0.75, Math.max(0, (0.95 - gap) / 0.5)) : Math.min(0.95, 0.75 + (0.45 - gap) / 0.15 * 0.2);
@@ -319,8 +324,9 @@ export class Rig3D {
   private fitted = false;
   /** the gap between the head and the crosshair in use (degrees): the row, less for a big body when fitted */
   private sideNow = 0; private sideWant = 0;
-  /** fitted: the highest pose and its reach under the feet (m), and the lens's rise in the air with the feet it was at */
-  private airPeak = 0; private airDrop = 0; private airRise = 0; private airY = NaN; private airLift = 0;
+  /** fitted: the highest pose, the head the lens stands over (the same, or the typical one with `frame.crown`) and the
+   *  reach under the feet (m), and the lens's rise in the air with the feet it was at */
+  private topPose = 0; private airPeak = 0; private airDrop = 0; private airRise = 0; private airY = NaN; private airLift = 0;
   /** CAMX.fall: how far the lens stands over its place above the feet (m) while it lands, that height and its speed, what
    *  is left of the landing (s), and the arm's share the fall ahead leaves */
   private sag = 0; private sagV = 0; private lensY = 0; private lensV = 0; private landing = 0;
@@ -820,7 +826,7 @@ export class Rig3D {
    *  and its lean (render/framing.ts cardPoint), the height found by halving */
   private overHead(share: number): number {
     const pitch = (this.neutral + this.userPitch) * D2R, flat = Math.max(0.05, this.backWant * share * Math.cos(this.elevation(this.userPitch) * D2R));
-    const down = Math.tan(Math.min(1.4, pitch + Math.min(this.x.frame.peak, this.sideNow) * D2R)), H = this.airPeak;
+    const down = Math.tan(Math.min(1.4, pitch + Math.min(this.x.frame.peak, this.sideNow) * D2R)), H = this.topPose;
     let lo = 0, hi = 8 * H + flat * Math.max(0, down);
     for (let i = 0; i < 18; i++) {
       const y = (lo + hi) / 2, el = Math.atan2(y, flat), h = H * Math.min(1 / Math.cos(LEAN_FROM), 1 / Math.cos(el)), ex = Math.max(0, el - LEAN_FROM);
@@ -904,7 +910,15 @@ export class Rig3D {
         this.fitted = true;
         const p = X.look.neutral * D2R, e = p + this.sideWant * D2R, room = back * Math.cos(e) * (Math.tan(e) - Math.tan(p + Math.min(FR.peak, this.sideWant) * D2R));
         top = Math.max(top, B.peak - room * Math.cos(Math.min(LEAN_FROM, e + Math.asin(clamp(B.peak / back, 0, 1)))));
-        this.airPeak = B.peak; this.airDrop = B.drop;
+        this.topPose = this.airPeak = B.peak; this.airDrop = B.drop;
+        if (FR.crown > 0) {
+          // over the typical head: what reaches higher for a moment, or beside the middle, may pass the crosshair, where
+          // the soft circle keeps the view clear. The gap comes from the lens's height over the head in metres: the
+          // reference body's, growing with the distance to the power 1 − level, never under `peak`
+          const D0 = FR.tall * REFERENCE_SIZE, over = D0 * Math.tan(p + FR.side * D2R) * Math.pow(back / D0, 1 - clamp(FR.level, 0, 1));
+          this.sideWant = back > D0 ? Math.max(Math.min(FR.peak, FR.side), Math.atan(over / back) / D2R - X.look.neutral) : FR.side;
+          top = this.airPeak = crownAt(B, FR.crown);
+        }
       }
       return { back, shoulder: back * Math.tan(FR.across * D2R), top };
     }

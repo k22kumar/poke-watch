@@ -43,7 +43,7 @@ import { rigWorldFor, type RigWorld } from './rigworld';
 import { anatomyOf } from '../rules/anatomy';
 import { ShotDraw, lineHeading, mouthPoint } from './shotdraw';
 import type { WorldModel } from '../world/model';
-import { cardOf, classOutline, fadeFor, LEAN_FROM, outlineOf, subjectBox, type CardBounds, type Outline, type SubjectBox } from './framing';
+import { cardOf, classOutline, OwnFade, zoneTangents, LEAN_FROM, outlineOf, subjectBox, type CardBounds, type Outline, type SubjectBox } from './framing';
 
 /** sprite tint per coat (rules/reactions.ts AG index) */
 const COAT_TINT: [number, number, number][] = [[1, 1, 1], [1.3, 0.85, 0.6], [0.72, 0.9, 1.35], [0.8, 1.15, 1.3], [1.3, 1.25, 0.6]];
@@ -60,6 +60,8 @@ interface SpriteSet {
   /** per instance of `batch`, two floats: its body's radius and height (m; task TW2-P, the picture rule; 0 for a card
    *  with no body, a fainting one) */
   body: Float32Array;
+  /** the own card's place in `batch` this frame, where the soft circle applies to it (task TW3; -1: not here) */
+  own: number;
   /** drawn with the shared placeholder while the species' art loads (assets/loader.ts placeholderArt) */
   placeholder?: boolean;
   /** the sprite's measured outline at its drawn scale: what the third-person rig frames (render/framing.ts); absent when
@@ -245,7 +247,7 @@ export class Renderer {
     // walk cadence: 1.6 frames per metre travelled, whatever the source's frame count
     const walk = art.clips.walk;
     const walkRate = (clipLength(walk) / Math.max(1, walk.durations.length)) * 1.6;
-    this.sheets.set(id, { art, batch, tw: art.atlas.width, th: art.atlas.height, walkRate, placeholder, pull: new Float32Array(batch.cap), body: new Float32Array(batch.cap * 2), ...this.sizedArt(id, art) });
+    this.sheets.set(id, { art, batch, tw: art.atlas.width, th: art.atlas.height, walkRate, placeholder, pull: new Float32Array(batch.cap), body: new Float32Array(batch.cap * 2), own: -1, ...this.sizedArt(id, art) });
   }
 
   /** visible size (rules/sizing.ts) under the current size rules: one multiplier per species, from its size class's
@@ -665,7 +667,7 @@ export class Renderer {
     const L = (b: InstanceBatch) => ({ data: b.data, count: b.count });
     const f = this.threeFrame();
     f.sprites.clear();
-    for (const [id, s] of this.sheets) if (s.batch.count && !s.placeholder) f.sprites.set(id, { ...L(s.batch), pull: s.pull, body: s.body });
+    for (const [id, s] of this.sheets) if (s.batch.count && !s.placeholder) f.sprites.set(id, { ...L(s.batch), pull: s.pull, body: s.body, ...(s.own >= 0 ? { own: s.own } : {}) });
     let silId = '';
     if (this.silSheet) for (const [id, s] of this.sheets) if (s === this.silSheet) silId = id;
     f.xray = silId ? { id: silId, data: this.silData, pull: this.silPull, body: this.silBody } : null;
@@ -702,7 +704,7 @@ export class Renderer {
   private playerId = '';
 
   private drawSprites(ctx: SimContext, alpha: number, px: number, py: number, pz: number, dt: number, view: StageView) {
-    for (const s of this.sheets.values()) s.batch.begin();
+    for (const s of this.sheets.values()) { s.batch.begin(); s.own = -1; }
     const E = ctx.enemies;
     const r2 = (view.r + 4) * (view.r + 4);
     const right = this.right;
@@ -849,20 +851,23 @@ export class Renderer {
     // the keep-out around the crosshair (CHASE_CONFIG.reticle; the experiment camera's own rows): the framing keeps the sprite out of it; where it cannot
     // (a wall on the shoulder, a slab over the pivot, a frame past the fixed combat allowance), the sprite dissolves by
     // how far the frame about to be drawn reaches in: at once going in, eased out over a quarter of a second
-    let keep = 0;
+    let box: SubjectBox | null = null;
     const sil = ps?.art.silhouette;
     if (sil && ps) {
       const clip = ps.art.clips[state], dir = dirIndex(P.facing - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
       const fb = sil.frames[state]?.[row]?.[Math.min(frameAt(clip, t), clip.frames[row].length - 1)];
-      if (fb) { const ov = overlayReach(clip); keep = fadeFor(subjectBox({ eye: this.eye, yaw: this.yaw, viewPitch: this.pitch }, [px, sy, pz], cardOf(fb, ps.size.scale, ov.x, ov.y + this.airLift), this.rig.keepOut).depth) * this.rig.keepOut.strength; }
+      if (fb) { const ov = overlayReach(clip); box = subjectBox({ eye: this.eye, yaw: this.yaw, viewPitch: this.pitch }, [px, sy, pz], cardOf(fb, ps.size.scale, ov.x, ov.y + this.airLift), this.rig.keepOut); }
     }
-    this.keepFade = Math.max(keep, this.keepFade - dt / 0.25);
-    const close = Math.max(near, this.keepFade);
+    // task TW3 (CAMX.fade.zone): or only a soft circle round the crosshair does (the card shader)
+    const soft = this.rig.zone() !== null, close = this.ownFade.step(box, near, this.rig.keepOut.strength, { ...this.rig.x.fade, zone: soft }, dt);
+    const Z = this.rig.zone(this.ownFade.open);
+    if (Z) { const T = zoneTangents(Z); this.cam3.zone = [T[0], T[1], Z.clear]; this.cam3.sil = this.rig.silhouette * (1 - close); } else delete this.cam3.zone;
     this.drawn = null;
     if (!blink && !this.debugHide.actors && !this.debugHide.player) {
       const foot = partnerFootprint(P.species, ctx.rules), tall = partnerHeight(P.species, ctx.rules);
+      if (soft && ps) ps.own = ps.batch.count;
       push(id, px, sy, pz, 1, P.facing, state, t, flash, close, [1, 1, 1], inGrass ? -0.12 : 0, this.airLift, foot, tall);
-      if (ps && ps.batch.count && close <= 0) { this.silSheet = ps; this.silData.set(ps.batch.data.subarray((ps.batch.count - 1) * 20, ps.batch.count * 20)); this.silPull = this.cardPull(foot, px, sy, pz); this.silBody = [foot, tall]; }
+      if (ps && ps.batch.count && (soft ? close < 0.99 : close <= 0)) { this.silSheet = ps; this.silData.set(ps.batch.data.subarray((ps.batch.count - 1) * 20, ps.batch.count * 20)); this.silPull = this.cardPull(foot, px, sy, pz); this.silBody = [foot, tall]; }
       // the frame just drawn, for subjectBox(): its measured outline at the drawn scale, with its procedural offset
       const fb = ps?.art.silhouette?.frames[state]?.[lastRow]?.[lastFrame];
       if (fb) this.drawn = { anchor: [px, sy, pz], card: cardOf(fb, lastScale, lastDx, lastDy), state, row: lastRow, frame: lastFrame, fade: close };
@@ -871,8 +876,8 @@ export class Renderer {
   /** the player's own sprite frame as drawn last frame (third person): where its anchor is, its measured outline (m),
    *  which clip / row / frame it is and the dissolve it was drawn with; null while it is not drawn */
   private drawn: { anchor: [number, number, number]; card: CardBounds; state: AnimState; row: number; frame: number; fade: number } | null = null;
-  /** the dissolve the keep-out asks of the player's own sprite (render/framing.ts fadeFor), eased out */
-  private keepFade = 0;
+  /** how see-through the player's own sprite is drawn (render/framing.ts OwnFade) */
+  private ownFade = new OwnFade();
   /** task JL (render/airfeet.ts): the player's card lift in the air and the feet it was drawn at; the enemies' lifts;
    *  whether the cards rise in the air at all (the page turns it on with the 3D rig: FRAMING.airFeet.on, `?airfeet=`) */
   private airLift = 0;

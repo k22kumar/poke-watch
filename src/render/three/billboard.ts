@@ -7,7 +7,7 @@
 // (render/three/effects.ts) stay only beyond the shadow map's reach (docs/RENDER3D.md "Pokémon in the world's light").
 // `creatureMaterial` draws the x-ray card.
 import { DepthTexture, DoubleSide, DynamicDrawUsage, GreaterDepth, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, InterleavedBuffer, InterleavedBufferAttribute, LightingModel, Mesh, MeshBasicNodeMaterial, Vector3, Vector4, type Texture } from 'three/webgpu';
-import { Discard, Fn, If, abs, atan, attribute, cameraFar, cameraNear, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dFdx, dFdy, depth, diffuseColor, dot, float, floor, ivec2, length, max, min, mix, mod, perspectiveDepthToViewZ, positionGeometry, positionView, screenCoordinate, screenSize, select, sign, sin, sqrt, texture, textureSize, uniform, varying, vec2, vec3, vec4, viewZToPerspectiveDepth } from 'three/tsl';
+import { Discard, Fn, If, abs, atan, attribute, cameraFar, cameraNear, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dFdx, dFdy, depth, diffuseColor, dot, float, floor, ivec2, length, max, min, mix, mod, perspectiveDepthToViewZ, positionGeometry, positionView, screenCoordinate, screenSize, select, sign, sin, smoothstep, sqrt, texture, textureSize, uniform, varying, vec2, vec3, vec4, viewZToPerspectiveDepth } from 'three/tsl';
 import { TEXELS_PER_METRE } from '../../assets/art';
 
 type N = any; // TSL node chains are loosely typed in @types/three 0.187 (S2 F42)
@@ -28,7 +28,13 @@ export class CreatureUniforms {
   readonly uLean: N = uniform(0);
   /** the lamp channel's time-of-day strength (LightUniforms.lamp; written by the scene's `apply` alone, D12) */
   readonly uLamp: N = uniform(0);
+  /** task TW3 (CAMX.fade.zone): the soft circle round the crosshair the own card goes see-through in: the tangents of its
+   *  two radii and how see-through its middle is; written once a frame, read only by the card marked as the own one */
+  readonly zone = new Vector4(0, 1, 0, 0); readonly uZone: N = uniform(this.zone);
 }
+
+/** how see-through the soft circle makes what is seen at the tangent `t` from the crosshair (render/framing.ts zoneFade) */
+export const zoneNode = (zone: N, t: N): N => float(1).sub(smoothstep(zone.x, zone.y, t)).mul(zone.z);
 
 /** SPRITE_SAMPLE_GLSL as nodes: one nearest tap at a texel per pixel or larger, else an n×n box (n 2 or 3) of nearest
  *  taps clamped inside the frame, alpha-weighted; a real branch, so a close sprite pays one tap (S2) */
@@ -86,7 +92,7 @@ function cardNodes(U: CreatureUniforms) {
     // task TW2-P (the picture rule): the texel's place on the card (m right of the anchor's axis, m over the feet), the
     // anchor (the body's feet) and the body (radius, height)
     vLx: varying(lxOf(corner, iA, iB, iC)) as N, vHy: varying(worldPos.y.sub(iA.y)) as N,
-    vAnchor: varying(iA.xyz).setInterpolation('flat') as N, vBody: varying(iP.xy).setInterpolation('flat') as N, vUV: varying(vec2(mix(iUV.x, iUV.z, corner.x.add(0.5)), mix(iUV.w, iUV.y, corner.y))) as N, vRect: varying(iUV).setInterpolation('flat') as N, vC: varying(iC) as N, vTint: varying(iD.xyz) as N,
+    vAnchor: varying(iA.xyz).setInterpolation('flat') as N, vBody: varying(iP.xyz).setInterpolation('flat') as N, vUV: varying(vec2(mix(iUV.x, iUV.z, corner.x.add(0.5)), mix(iUV.w, iUV.y, corner.y))) as N, vRect: varying(iUV).setInterpolation('flat') as N, vC: varying(iC) as N, vTint: varying(iD.xyz) as N,
     vBelow: varying(iA.y.sub(worldPos.y)) as N };
 }
 
@@ -251,7 +257,7 @@ class LitCardMaterial extends MeshBasicNodeMaterial {
  *  lens) is drawn by the batch's `fade` twin, blended by its share, with no depth and no cast; every other card by the
  *  `solid` material, as before. In place of the 4 × 4 ordered dissolve (D53 item 2) */
 export function litCreatureMaterial(U: CreatureUniforms, L: CardLightUniforms, tex: Texture, part: 'solid' | 'fade' = 'solid', R?: CardRuleUniforms): MeshBasicNodeMaterial {
-  const nodes = cardNodes(U), { worldPos, world0, vUV, vRect, vC, vTint, vLamp } = nodes;
+  const nodes = cardNodes(U), { worldPos, world0, vUV, vRect, vC, vTint, vLamp, vBody } = nodes;
   const iA: N = attribute('iA', 'vec4'), iB: N = attribute('iB', 'vec4'), iC: N = attribute('iC', 'vec4'), iD: N = attribute('iD', 'vec4');
   const m = new LitCardMaterial(() => new CardLighting(L, U.uLight, vLamp.mul(U.uLamp), vC.x));
   m.positionNode = worldPos;
@@ -260,9 +266,13 @@ export function litCreatureMaterial(U: CreatureUniforms, L: CardLightUniforms, t
   m.colorNode = Fn(() => {
     const c: N = sprite;
     Discard(c.a.lessThan(0.5));
-    if (part === 'solid') { Discard(vC.y.greaterThan(FADING)); return vec4(c.rgb.mul(vTint), 1.0); }
-    Discard(vC.y.lessThanEqual(FADING));
-    return vec4(c.rgb.mul(vTint), float(1).sub(clamp(vC.y, 0, 1)));
+    // a texel's see-through: the card's own (a fade of the whole picture), and on the own card the soft circle's. Texel by
+    // texel, the solid ones are drawn by `solid` with their depth and the others by `fade`
+    const f: N = clamp(vC.y, 0, 1).toVar();
+    If(vBody.z.greaterThan(0), () => { f.assign(max(f, zoneNode(U.uZone, length(positionView.xy).div(max(positionView.z.negate(), 1e-3))))); });
+    if (part === 'solid') { Discard(f.greaterThan(FADING)); return vec4(c.rgb.mul(vTint), 1.0); }
+    Discard(f.lessThanEqual(FADING));
+    return vec4(c.rgb.mul(vTint), float(1).sub(f));
   })();
   if (part === 'fade') { m.transparent = true; m.depthWrite = false; }
   // the cast: the card upright, facing the sun, at the same anchor and size (no camera stretch, lean or depth bias)
@@ -363,8 +373,8 @@ export class CardBatch {
   }
   /** replace this frame's instances with a page list (20 floats each, render/threehost.ts ThreeFrame.sprites), up to the
    *  capacity, with each one's pull (m; 0 where the list has none) and body (two floats each, radius and height; 0 where
-   *  the list has none: task TW2-P) */
-  fill(d: Float32Array, count: number, pull?: Float32Array, body?: Float32Array) {
+   *  the list has none: task TW2-P); `own`: the card the soft circle applies to (-1: none) */
+  fill(d: Float32Array, count: number, pull?: Float32Array, body?: Float32Array, own = -1) {
     const n = Math.min(count, this.cap);
     for (let a = 0; a < 5; a++) {
       const out = this.attrs[a].array as Float32Array;
@@ -373,7 +383,7 @@ export class CardBatch {
     const L = this.attrs[5].array as Float32Array;
     for (let i = 0; i < n; i++) L[i * 4 + 3] = pull ? pull[i] : 0;
     const B = this.attrs[6].array as Float32Array;
-    for (let i = 0; i < n; i++) { B[i * 4] = body ? body[i * 2] : 0; B[i * 4 + 1] = body ? body[i * 2 + 1] : 0; }
+    for (let i = 0; i < n; i++) { B[i * 4] = body ? body[i * 2] : 0; B[i * 4 + 1] = body ? body[i * 2 + 1] : 0; B[i * 4 + 2] = i === own ? 1 : 0; }
     this.n = n;
   }
   /** upload what was pushed this frame */
@@ -381,9 +391,9 @@ export class CardBatch {
     this.geo.instanceCount = this.n; this.mesh.visible = this.n > 0;
     if (this.fadeMesh) {
       // the dissolve is the second float of iC (the fourth attribute)
-      const C = this.attrs[3].array as Float32Array;
+      const C = this.attrs[3].array as Float32Array, B = this.attrs[6].array as Float32Array;
       let fading = false;
-      for (let i = 0; i < this.n && !fading; i++) fading = C[i * 4 + 1] > FADING;
+      for (let i = 0; i < this.n && !fading; i++) fading = C[i * 4 + 1] > FADING || B[i * 4 + 2] > 0;
       this.fadeMesh.visible = fading;
     }
     if (this.n) for (const a of this.attrs) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; }

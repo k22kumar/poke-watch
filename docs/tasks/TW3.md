@@ -988,3 +988,109 @@ the first build broke three of its own rules in real play. Each fault has a test
 4. A tag to another body made the lens hop by up to 15 cm, in preset 7 too: the gap to the crosshair now eases with the
    other sizes. Test: "another body tagged in".
 5. The switch turned on in the middle of a fall could throw the lens up by 0.49 m. Test: "switched on in the middle".
+
+### Lower, and a soft circle (2026-12-30)
+
+The owner (2026-12-30): "The camera feels slightly too high on taller Pokémon. I suspect a lower camera position may provide a
+better experience, but investigate the underlying cause before changing any parameters." And: "The current flashing effect
+when camera obstruction occurs is distracting, particularly during fast-paced combat." The solution must hold beyond the
+playable bodies, with no per-Pokémon adjustment. Preset 9, "Fit, low and clear", is preset 8 with `frame.crown`,
+`frame.level` and `fade.zone`. Presets 0 to 8 are unchanged, and with the flag off the page is pixel-identical on both
+backends (`tools/framecheck.mjs`).
+
+**Why the camera was too high** (240 measured bodies, preset 8):
+1. The gap over the head was an angle. In metres it grows with the distance: the lens stood 0.7 m over the middle of the head
+   for a Charmander-sized body and 1.8 m for the biggest, in a world whose size does not change.
+2. The lens stood over the highest single pose. For 69 of 240 bodies that is over 15 % higher than the head usually is (Ho-Oh
+   and Geodude 43 %): one raised wing or arm lifted the camera for good.
+3. Both come back larger while aiming. A higher lens looks down more steeply at a target on the ground, and the lens swings up
+   as the view looks down. Aiming at a point 0.7 m up and 10 m past the body, the biggest bodies' lens stood at 7.8 m.
+4. The height could not simply come down: a head that reached the crosshair turned the whole Pokémon see-through. The height
+   and the flash were one problem.
+
+Width and shape were already in the size law (`frame.shape`). Depth does not exist in a flat picture.
+
+**The rules:**
+- *The typical head* (`frame.crown` 0.75; `src/assets/measure.ts` `crownOf`). Each sprite is measured once, at load: the top
+  opaque pixel of every column in the middle 30 % of the body, over the idle and walk frames seen from behind. The lens stands
+  over the height that 75 % of them stay under. A pose of one frame, or an antenna at the side, hardly counts.
+- *The height in metres* (`frame.level` 0.7). For a body seen from farther than the reference body, the lens's height over the
+  head grows with the distance to the power 1 − level, not in proportion. The gap never goes under `frame.peak` (1.5°).
+- *The soft circle* (`fade.zone`; the card shader). The own picture is 80 % see-through within 1° of the crosshair and solid
+  from 4° out, smooth between. It is a function of the place on the screen, with no state, so nothing in it can switch. Where
+  the picture covers the crosshair the circle widens by up to 5°, eased over 0.15 s. The see-through of a camera pressed
+  against the back is eased the same way, and the outline behind walls fades with it instead of switching off.
+- A lens pushed in by a wall still stands over the highest pose, because a near picture covers more.
+
+**Result, height** (medians, preset 8 → 9; `lens over head`: over the middle of the head):
+
+| Body's size | Bodies | Lens at rest | Lens over head | Lens while aiming at the ground target |
+|---|---|---|---|---|
+| under 0.8 m | 32 | 1.14 → 1.13 m | 0.49 → 0.47 m | 1.06 → 1.03 m |
+| 0.8–1.2 | 52 | 1.58 → 1.58 | 0.68 → 0.68 | 1.57 → 1.56 |
+| 1.2–1.7 | 53 | 2.26 → 2.17 | 0.94 → 0.83 | 2.58 → 2.43 |
+| 1.7–2.4 | 58 | 2.98 → 2.69 | 1.17 → 0.92 | 3.95 → 3.37 |
+| over 2.4 | 45 | 4.36 → 3.71 | 1.76 → 1.23 | 7.76 → 5.78 |
+
+Hariyama's lens at rest is 3.92 m. The owner's own setting for it (`frame.tall:2.25,height:-0.55`) gives 3.93 m, and was not
+used to find the rule's form.
+
+**Result, flashes** (`npx tsx scripts/camfall.ts --presets 8,9 --phases 2`: 58 bodies, 60 fps). A flash: the picture's opacity
+changes by a fifth or more within 0.05 s. Thin: the most of the picture that is see-through at once.
+
+| Scene | Bodies that flash, and the most times | Thin |
+|---|---|---|
+| run and turn on the flat (3 s) | 3 (14) → 0 | 63 → 12 % |
+| off a 1.45 m ledge, looking down | 7 (14) → 0 | 75 → 9 % |
+| off a 3.7 m ledge | 24 (4) → 0 | 75 → 8 % |
+| off a 3.7 m ledge, facing the camera | 8 (10) → 0 | 75 → 12 % |
+| against a wall | 25 (4) → 0 | 74 → 8 % |
+| beside a wall | 8 (2) → 0 | 75 → 8 % |
+| tunnel | 3 (3) → 0 | 75 → 11 % |
+
+All 18 scenes end at 0 flashes, also at 30, 120 and uneven frame rates. Within 1° of the crosshair the picture is never more
+than 20 % solid. The lens is never inside a solid. Cost: `rigstats --gate --campreset 9` passes; the GPU's share is the
+`render` profile's to judge.
+
+**What was compared for the obstruction:**
+
+| Approach | For | Against | |
+|---|---|---|---|
+| The whole picture see-through at once (presets 0–8) | Simple; everything behind shows | It is the flash. The character disappears in the moment it matters | Replaced |
+| The same with smooth steps and hysteresis | No hard step | The whole character still pulses with each jump and step, and is a ghost while it covers | Rejected |
+| Dithered (screen-door) transparency | Cheap, keeps depth | The owner removed it (D53 item 2: "Remove the dotted, grainy visual effect") | Rejected |
+| A hard cut-out | Clearest view | Removes the head; its edge jumps with each pose | Rejected |
+| Outline only | Character stays readable | Lines round the crosshair in the busiest place | Rejected; the outline stays for walls |
+| A soft circle round the crosshair | Local, no state, the character stays | An enemy behind the body, away from the crosshair, stays hidden | Used |
+
+Evidence: a user study of dynamic transparency found it faster and more accurate than none, warns that whole objects that
+appear and disappear "may be confusing and disorienting", keeps some of the cover visible for context and uses a soft edge
+([Elmqvist, Assarsson, Tsigas](https://www.cse.chalmers.se/~uffe/dyntrans-journal.pdf)). A study with 33 people found a cut-away
+rated easiest to use, but poor where it removes something that matters
+([Liao, Zhou, Popescu](https://par.nsf.gov/servlets/purl/10428309)). Both are about visualization, not shooters. A Minecraft
+mod for this same problem fades "the area around the crosshair" by default
+([Clear Third Person Aim](https://www.curseforge.com/minecraft/mc-mods/clear-third-person-aim)).
+
+**Tried and dropped:** bringing the camera closer as the view looks down. It raised the biggest bodies' lens while aiming (6.26 m
+against 5.78 without it), because a nearer camera must look down more steeply over the same head.
+
+**Made-up bodies** (`tests/fixtures/shapes.ts`, `tests/camshape.test.ts`): 13 shapes no Pokémon has (a pole, a slab, a 14 cm and a
+12 m body, a ring, a raised arm, an antenna, a head far to one side), measured as sprites are, and each scaled in 2 % steps
+over a range of 60 times. The tests hold rules, not the tuned numbers.
+
+**Limits:**
+- An enemy close in front of the Pokémon, behind its body and over 4° from the crosshair, is hidden, as in every preset while the
+  picture is solid.
+- The tip of a big Pokémon's head is often soft while it walks: it stands inside the circle. "Soft circle: solid from" and
+  "Fit: closest walking pose" move it.
+- In falls the highest pose of 13 of 58 bodies passes the crosshair (at most 12°; 5 bodies with preset 8). The circle covers it.
+- Golem, beside a wall at the moment it lands, has its arm cut by 1.46 m in one frame (0.41 m in preset 8).
+- Under a low roof there is no room over Corviknight: it stands 10.6° over the crosshair, with the circle open.
+- While aiming at the ground the biggest bodies still look down from 5.8 m. A lens that keeps the head under the crosshair
+  cannot be lower at that distance.
+- The flicker when the Pokémon is hit is not this effect: the picture blinks 20 times a second while it cannot be hurt
+  (`src/render/renderer.ts` `blink`). Not changed here.
+
+Decided without asking (D10): a new preset, not a change to 8; `crown` 0.75, `level` 0.7, `strength` 0.8, 1° and 4°, `open` 5°, `ease`
+0.15 s, all rows in the panel. The gap row is 5° in preset 9 because it is measured to the typical head, which puts
+Charmander's lens where preset 8 has it (1.65 m).

@@ -8,7 +8,7 @@
 //                        `side` degrees or below `below` degrees (the crosshair is the view axis)
 //   the framing law      the ideal arm (back distance, shoulder offset, pivot height) for a sprite's measured outline:
 //                        its top-right corner sits on the keep-out's lower-left corner
-import { BODY_CLIPS, TEXELS_PER_METRE, dirIndex, type FrameBounds, type Silhouette } from '../assets/art';
+import { BODY_CLIPS, REAR_ROWS, TEXELS_PER_METRE, dirIndex, type FrameBounds, type Silhouette } from '../assets/art';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -102,6 +102,53 @@ export function fadeFor(depth: number): number {
 }
 
 // ----------------------------------------------------------------------------------------------------------
+// The soft circle round the crosshair (task TW3, CAMX.fade.zone)
+// ----------------------------------------------------------------------------------------------------------
+
+/** The circle the own Pokémon goes see-through in, round the crosshair, as it is drawn this frame: `inner` and `outer`
+ *  degrees from the crosshair (as see-through as it gets, and solid) and `clear`, how see-through its middle is (0..1) */
+export interface CrosshairZone { inner: number; outer: number; clear: number }
+/** How see-through the own Pokémon's picture is `deg` degrees from the crosshair: a function of the place on the screen
+ *  alone, with no memory, so nothing in it can switch on or off. The shader twin: render/three/billboard.ts */
+export function zoneFade(deg: number, Z: CrosshairZone): number {
+  const t = Math.tan(Math.min(89, Math.abs(deg)) * D2R), [a, b] = zoneTangents(Z), u = clamp((t - a) / (b - a), 0, 1);
+  return Z.clear * (1 - u * u * (3 - 2 * u));
+}
+/** the circle's two radii as tangents (what the shaders compare with), the outer one always the larger */
+export function zoneTangents(Z: CrosshairZone): [number, number] {
+  const a = Math.tan(clamp(Z.inner, 0, 80) * D2R);
+  return [a, Math.max(a + 0.002, Math.tan(clamp(Z.outer, 0, 85) * D2R))];
+}
+/** the rows the own Pokémon's see-through is drawn by (rules/camx.ts CAMX.fade) */
+export interface OwnFadeRows { zone: boolean; open: number; ease: number }
+/** The own Pokémon's see-through from frame to frame. Without the soft circle: today's rule, the whole picture at once
+ *  where the frame reaches into the keep-out (fadeFor), out over a quarter of a second, and the close camera's rule. With
+ *  it: the circle's widening and the close camera's rule only, each eased both ways, so a pose, a step or a wall's edge
+ *  that comes and goes never switches the picture */
+export class OwnFade {
+  /** the whole picture's see-through (0 solid), and how far the soft circle has widened (deg) */
+  whole = 0; open = 0;
+  private keep = 0; private near = 0;
+  /** `box`: the frame about to be drawn against the keep-out (null: not measured); `near`: the close camera's
+   *  see-through (Rig3D.ownFade); `strength`: how much of the keep-out's applies */
+  step(box: SubjectBox | null, near: number, strength: number, F: OwnFadeRows, dt: number): number {
+    if (F.zone) {
+      const q = F.ease > 0 ? 1 - Math.exp(-dt / F.ease) : 1;
+      this.keep = 0;
+      this.open += (Math.min(F.open, box ? coverOf(box) / 2 : 0) - this.open) * q;
+      this.near += (near - this.near) * q;
+      if (near === 0 && this.near < 0.005) this.near = 0;
+      return (this.whole = this.near);
+    }
+    this.open = 0; this.near = near;
+    this.keep = Math.max(box ? fadeFor(box.depth) * strength : 0, this.keep - dt / 0.25);
+    return (this.whole = Math.max(near, this.keep));
+  }
+}
+/** how far (deg) a drawn frame covers the crosshair: how much it would have to move down, left or right to clear it */
+export const coverOf = (b: SubjectBox): number => Math.max(0, Math.min(b.top, b.right, -b.left));
+
+// ----------------------------------------------------------------------------------------------------------
 // The framing law
 // ----------------------------------------------------------------------------------------------------------
 
@@ -116,15 +163,24 @@ export interface Outline { top: number; stand?: number; body?: SeenBody; right: 
  *  `height` and `width`: the medians over those frames, so one raised wing or tail does not set the size; the height runs
  *  from the lowest drawn row, wherever that is, so a floating body counts only what is drawn. `peak`: the highest of them; `drop`: the
  *  farthest any reaches below the anchor (the card rises by up to that in the air: render/airfeet.ts) */
-export interface SeenBody { height: number; width: number; peak: number; drop: number }
-/** the three rear views' direction rows (behind, and an eighth of a turn to each side) */
-const REAR = [dirIndex(Math.PI) - 1, dirIndex(Math.PI), dirIndex(Math.PI) + 1];
+export interface SeenBody { height: number; width: number; peak: number; drop: number;
+  /** the quantiles of the height in the middle of the body (assets/art.ts Silhouette.crown), in metres (absent: not measured) */
+  crown?: readonly number[] }
+/** The typical head (m over the anchor): the height `share` (0..1) of the middle of the body stays under, over its idle and
+ *  walk frames seen from behind; the highest pose where the crown is not measured */
+export function crownAt(b: SeenBody, share: number): number {
+  const C = b.crown;
+  if (!C?.length) return b.peak;
+  const q = clamp(share, 0, 1) * (C.length - 1), i = Math.min(C.length - 2, Math.floor(q));
+  return C[i] + (C[i + 1] - C[i]) * (q - i);
+}
 const median = (v: number[]) => { v.sort((a, b) => a - b); return (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2; };
 function seenBody(s: Silhouette, k: number): SeenBody | undefined {
   const F: FrameBounds[] = [];
-  for (const st of BODY_CLIPS) for (const r of REAR) for (const b of s.frames[st]?.[r] ?? s.frames[st]?.[0] ?? []) if (b) F.push(b);
+  for (const st of BODY_CLIPS) for (const r of REAR_ROWS) for (const b of s.frames[st]?.[r] ?? s.frames[st]?.[0] ?? []) if (b) F.push(b);
   if (!F.length) return undefined;
-  return { height: median(F.map((b) => b.t + b.b)) * k, width: median(F.map((b) => b.l + b.r)) * k, peak: Math.max(...F.map((b) => b.t)) * k + s.bodyOver.y, drop: Math.max(0, ...F.map((b) => b.b)) * k };
+  return { height: median(F.map((b) => b.t + b.b)) * k, width: median(F.map((b) => b.l + b.r)) * k, peak: Math.max(...F.map((b) => b.t)) * k + s.bodyOver.y, drop: Math.max(0, ...F.map((b) => b.b)) * k,
+    ...(s.crown ? { crown: s.crown.map((t) => t * k + s.bodyOver.y) } : {}) };
 }
 
 /** the reference body's width over its height as seen from behind: Charmander's, which is also the measured roster's median */

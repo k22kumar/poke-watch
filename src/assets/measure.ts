@@ -1,7 +1,7 @@
 // The visible extent of a sprite's neutral reference pose (the front-facing idle frame): what rules/sizing.ts scales
 // against. Pure (no DOM), so the browser loader (assets/pack.ts) and the Node camera diagnostics measure the same pixels
 // the same way.
-import { ANIM_STATES, BODY_CLIPS, COMBAT_CLIPS, OVERLAY, type AnimState, type Clip, type FrameBounds, type FrameRect, type Silhouette } from './art';
+import { ANIM_STATES, BODY_CLIPS, COMBAT_CLIPS, CROWN_HALF, OVERLAY, REAR_ROWS, type AnimState, type Clip, type FrameBounds, type FrameRect, type Silhouette } from './art';
 
 /** `rgba`: the frame's own pixels (f.w x f.h, RGBA8, rows top-down). Height runs from the first opaque row down to the
  *  frame's anchor (its feet), at least 8 texels; width counts the opaque columns. */
@@ -29,6 +29,27 @@ function frameBounds(alpha: (x: number, y: number) => number, f: FrameRect): Fra
 /** how far a clip's procedural overlay can move its frames (m): sideways (either way) and up */
 export function overlayReach(c: Clip): { x: number; y: number } {
   return c.overlay === 'lunge' ? { x: OVERLAY.lunge, y: OVERLAY.lunge * OVERLAY.lungeLift } : c.overlay === 'bob' ? { x: 0, y: OVERLAY.bob } : { x: 0, y: 0 };
+}
+
+/** Silhouette.crown: the quantiles of the column tops round the middle of the body, seen from behind */
+function crownOf(clips: Record<AnimState, Clip>, frames: Silhouette['frames'], alpha: (x: number, y: number) => number): number[] | undefined {
+  const F: { f: FrameRect; b: FrameBounds }[] = [];
+  for (const st of BODY_CLIPS) for (const r of REAR_ROWS) {
+    const row = clips[st].frames[r] ? r : 0;
+    clips[st].frames[row]?.forEach((f, i) => { const b = frames[st][row][i]; if (b) F.push({ f, b }); });
+  }
+  if (!F.length) return undefined;
+  const widths = F.map(({ b }) => b.l + b.r).sort((a, b) => a - b), half = Math.max(1, CROWN_HALF * widths[widths.length >> 1]), tops: number[] = [];
+  for (const { f, b } of F) for (let x = Math.max(0, f.ax - b.l); x < Math.min(f.w, f.ax + b.r); x++) {
+    if (Math.abs(x + 0.5 - f.ax) > half) continue;
+    // the first opaque texel from the top; a column with none (a gap in the middle of a body) counts as the ground
+    let y = f.ay - b.t;
+    while (y < f.ay && alpha(f.x + x, f.y + y) < OPAQUE) y++;
+    tops.push(f.ay - y);
+  }
+  if (!tops.length) return undefined;
+  tops.sort((a, b) => a - b);
+  return Array.from({ length: 11 }, (_, i) => tops[Math.round((i / 10) * (tops.length - 1))]);
 }
 
 /** The outline of a sprite set: every frame's opaque bounds, the ordinary body (idle + walk, all rows) and the outermost
@@ -61,5 +82,6 @@ export function silhouetteOf(clips: Record<AnimState, Clip>, alpha: (x: number, 
       combat.push({ r: b.r, t: b.t, ox: o.x, oy: o.y });
     }
   }
-  return { frames, body, bodyOver, combat };
+  const crown = crownOf(clips, frames, alpha);
+  return { frames, body, bodyOver, combat, ...(crown ? { crown } : {}) };
 }

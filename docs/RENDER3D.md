@@ -675,6 +675,10 @@ the anchor (JL's side frames: Tauros' hooves on the ring), so the anchor is the 
 feet. In the air they hung below the body: in JL's frames Tauros' jump frame hung 0.33 m below its feet, so a jump at a
 wall looked lower than the body was.
 
+*(The experiment camera's preset 9 makes only a soft circle round the crosshair see-through on the own card. The card's texels
+inside it are drawn by the fading twin and the others, with their depth, by the solid one: `CreatureUniforms.zone`,
+`ThreeCamera.zone`, docs/tasks/TW3.md "Lower, and a soft circle".)*
+
 *(The experiment camera's preset 8 draws the player's own card by another rule, `smoothLift`: docs/tasks/TW3.md "Edges, falls and
 landings".)*
 

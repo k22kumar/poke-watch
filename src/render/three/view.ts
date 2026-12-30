@@ -697,14 +697,14 @@ export const createThreeView: CreateThreeView = async (host) => {
   };
   const lampAt = (x: number, z: number, out: Float32Array, o: number) => actorLamps?.at(x, z, out, o);
   /** the creature cards from the page's lists: enemies, the fainting, the player (its fades and stair offset in) */
-  const fillFromFrame = (f: ThreeFrame) => {
+  const fillFromFrame = (f: ThreeFrame, cam: ThreeCamera) => {
     for (const s of sheets.values()) s.batch.n = 0;
     drawn = 0;
     for (const [id, l] of f.sprites) {
       let s = sheetOf(id);
       if (!s) continue;
       if (l.count > s.batch.cap) s = growSheet(id, s, l.count);
-      s.batch.fill(l.data, l.count, l.pull, l.body);
+      s.batch.fill(l.data, l.count, l.pull, l.body, cam.zone ? l.own : undefined);
       s.batch.light(actorLamps ? lampAt : null);
       drawn += s.batch.n;
     }
@@ -1004,9 +1004,12 @@ export const createThreeView: CreateThreeView = async (host) => {
       // the camera basis for the effects' camera-facing cards
       camera.updateMatrixWorld();
       { const e = camera.matrixWorld.elements; EU.right.set(e[0], e[1], e[2]); EU.up.set(e[4], e[5], e[6]); EU.cam.set(cam.eye[0], cam.eye[1], cam.eye[2]); }
-      if (frame) { fillFromFrame(frame); fillEffects(frame, px, pz); styleSignals(frame, ctx.time, cam.yaw); } else fillCreatures(ctx, alpha, cam);
+      if (frame) { fillFromFrame(frame, cam); fillEffects(frame, px, pz); styleSignals(frame, ctx.time, cam.yaw); } else fillCreatures(ctx, alpha, cam);
       // task TW3: the own silhouette as the experiment camera's fallback (its strength eases in and out: render/rig3d.ts)
       if (cam.sil !== undefined) SIL.uOpacity.value = Math.min(1, Math.max(0, PIC.silhouette.opacity)) * Math.min(1, Math.max(0, cam.sil));
+      // and with the soft circle the outline's dark edge eases with it, and both are clear round the crosshair
+      { const Z = cam.zone; if (Z) CU.zone.set(Z[0], Z[1], Z[2], 0); SIL.uKey.value = Z ? Math.min(1, Math.max(0, cam.sil ?? 1)) : 1;
+        if (Z) { SIL.zone.set(Z[0], Z[1], Z[2]); SIL.half.set(Math.tan(cam.fov / 2) * camera.aspect, Math.tan(cam.fov / 2)); } else SIL.zone.set(0, 1, 0); }
       const t0 = performance.now();
       // one node frame per drawn frame: PassNode renders once per frame id, and three advances the id only on its own
       // rAF tick, so capture mode (many frames in one task, pokewatch.advance) would redraw a stale scene pass
