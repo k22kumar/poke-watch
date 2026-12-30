@@ -32,8 +32,9 @@ to run or to be trusted.
   `perf-sim`. Every other gate can run while the owner plays.
 - `tools/gpugate.mjs` does not look at what else uses the graphics chip, so a FAIL does not say whether the game or an open tab
   caused it.
-- The page draws on every `requestAnimationFrame`, with no frame limit of its own (`src/main.ts` `frame`). No code handles a
-  window that lost focus. Read in the code, not measured.
+- The page draws on every `requestAnimationFrame`, with no frame limit of its own (`src/main.ts` `frame`). Losing the
+  mouse lock pauses the game, but a paused run still draws its whole picture every frame, and so does the title's moving
+  backdrop. Read in the code, not measured.
 - Not measured: the graphics chip's share (the game's own tab, and the browser gates), and watts.
 
 ## Scope
