@@ -945,8 +945,9 @@ the card / the lens after landing moves up in a frame (cm). Landing: the median 
 | mid, looking down | 32 (0.88 s) → 7 (0.88 s) | 23 (8.7°) → 1 (1.0°) | 0.0 / 13.3 / 0.0 → 0.0 / 0.0 / 0.0 | 826 → 85 | 56.5 → 5.5 | 0.00 → 0.00 |
 
 The view turns by a hair before every frame of this table, as the page does while the mouse moves. The lens is never inside a
-solid in any preset. How often the arm changes by over 0.7 m in a frame (the six ledge and wall scenes, 58 bodies; 60 fps with
-five frame offsets):
+solid in any preset. How often the arm changes by over 0.7 m in a frame ("mid edge", "high edge", "high, diagonal", "jump on, walk off",
+"beside a wall" and "against a wall", 58 bodies; 60 fps with five frame offsets, the other rates with one). A second offset at
+144 fps gives up to 1.04 m for preset 8 (review):
 
 | Preset | 60 fps | 144 fps | Uneven rate | Largest |
 |---|---|---|---|---|
@@ -963,7 +964,8 @@ look ahead the arm hops 2.79 m in a frame; with no landing ease the median harde
 - Because the camera waits out a short cut instead of diving in, a ledge can hide over half of the body for a moment: off a
   1.45 m ledge 25 bodies with preset 8 (at most 0.22 s) and 29 with preset 9 (0.27 s), beside a wall at most 0.32 s. The outline
   behind walls shows it meanwhile.
-- Off a high ledge walked at 45° the lens can rise by up to 1.3 cm in a frame of the fall.
+- Off a high ledge walked at 45° the lens can rise during the fall: by up to 1.3 cm in a frame of the table's runs, and up to
+  about 3 cm at other offsets and rates.
 - While a ledge or wall holds the camera close, the Pokémon stands lower: the median body's head 15° under the crosshair at worst, against 7°.
   For a moment only the ears of Azurill or the head and hands of Hariyama show. The alternative is covering the crosshair.
 - In a fall the feet's lowest rows hang under the body's feet by more: 33 cm for the median body against 15, and 1.6 m against 1.1 for the
