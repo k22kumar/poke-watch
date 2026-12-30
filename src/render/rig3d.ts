@@ -146,8 +146,9 @@ export function rigLaw(outline: Outline, height: number, L: LawShape = FRAMING.l
   return shoulderFor(o, followDistance(height, o.left, o.right, L, F), R, L.shoulderMax);
 }
 
-/** the reference body's seen size (m): Charmander's (render/framing.ts seenSize), for the fitted see-through distances */
-const REFERENCE_SIZE = 1.038;
+/** the reference body's seen size (m): Charmander's (render/framing.ts seenSize): where the fitted view starts to come
+ *  closer to a big body, and what its see-through distances are for */
+export const REFERENCE_SIZE = 1.038;
 /** TW3: the steepest the vertical gap (CAMX.frame.lower) swings the arm (rad): short of straight overhead */
 const LOWER_TOP = 85 * D2R;
 
@@ -263,7 +264,7 @@ export class Rig3D {
    *  starting angle (`look.neutral`) in the same rule */
   private elevation(up: number): number {
     if (!this.x.on) return boomElevation(up);
-    const gap = this.centred ? this.x.frame.side : CFG.reticle.below;
+    const gap = this.centred ? this.sideNow : CFG.reticle.below;
     const E = CFG.elevation, p = this.x.look.neutral + up, e = clamp(p + gap, E[0], E[1]);
     return p <= e ? e : p;
   }
@@ -302,6 +303,8 @@ export class Rig3D {
   private centred = false;
   /** the body framed is measured and the fit is on (CAMX.frame.fit) */
   private fitted = false;
+  /** the gap between the head and the crosshair in use (degrees): the row, less for a big body when fitted */
+  private sideNow = 0;
   /** fitted: the highest pose and its reach under the feet (m), and the lens's rise in the air with the feet it was at */
   private airPeak = 0; private airDrop = 0; private airRise = 0; private airY = NaN;
   /** the row that sets the centred view's distance now (the live values show it); null when not centred */
@@ -717,7 +720,7 @@ export class Rig3D {
    *  the height is found by iterating */
   private airNeed(reach: number): number {
     const e = this.elevation(0) * D2R, A = this.armFor(e, e), flat = Math.hypot(A[0], A[2]), rest = this.eyeH + A[1];
-    const line = flat * Math.tan((this.x.look.neutral + Math.min(this.x.frame.peak, this.x.frame.side)) * D2R);
+    const line = flat * Math.tan((this.x.look.neutral + Math.min(this.x.frame.peak, this.sideNow)) * D2R);
     let y = rest;
     for (let i = 0; i < 12; i++) y = line + (this.airPeak + reach) * Math.min(1 / Math.cos(LEAN_FROM), Math.hypot(1, y / flat));
     return Math.max(0, y - rest);
@@ -725,7 +728,7 @@ export class Rig3D {
 
   /** the law for the body framed (rigLaw) */
   private law(f: Rig3DFrame, mirror = false): Pick<IdealArm, 'back' | 'shoulder' | 'top'> {
-    this.distanceBy = null; this.fitted = false;
+    this.distanceBy = null; this.fitted = false; this.sideNow = this.x.frame.side;
     if (!this.x.on) return rigLaw(f.outline, f.height, f.law);
     // TW3: the distance row is the law's share (followDistance never goes past the far bound); the left shoulder frames
     // the outline mirrored, so its left edge stands the keep-out's side right of the crosshair
@@ -741,7 +744,10 @@ export class Rig3D {
       // A zero shoulder cap in followDistance would force every body to its far limit to fit a side gap.
       const o = f.outline, far = cameraDistance(f.height, Fx);
       const B = FR.fit ? o.body : undefined, size = B ? seenSize(B, FR.shape) : o.top + (o.drop ?? 0);
-      const tall = FR.tall * size * (p === 1 ? 1 : Math.pow(f.height / Z.reference, p - 1)), wide = FR.wide * (o.left + o.right);
+      // fitted, a body bigger than the reference is seen from fewer of its sizes away, with its head nearer the crosshair
+      const near = B ? Math.pow(Math.max(1, size / REFERENCE_SIZE), -FR.grow) : 1;
+      this.sideNow = FR.side * near;
+      const tall = FR.tall * size * near * (p === 1 ? 1 : Math.pow(f.height / Z.reference, p - 1)), wide = FR.wide * (o.left + o.right);
       const want = Math.max(far * share, wide, tall), back = Math.min(far, want);
       this.distanceBy = want >= far ? 'Far limit' : want === tall ? 'Room when centred' : want === wide ? 'Room for wide Pokémon' : 'Distance';
       let top = FR.standing || B ? o.stand ?? o.top : o.top;
@@ -749,7 +755,7 @@ export class Rig3D {
         // the standing head stands the gap under the crosshair; the line moves up (the picture down) by what the highest
         // walking pose would pass `peak` by, both angles as the card's stretch draws them at the starting angle
         this.fitted = true;
-        const p = X.look.neutral * D2R, e = p + FR.side * D2R, room = back * Math.cos(e) * (Math.tan(e) - Math.tan(p + Math.min(FR.peak, FR.side) * D2R));
+        const p = X.look.neutral * D2R, e = p + this.sideNow * D2R, room = back * Math.cos(e) * (Math.tan(e) - Math.tan(p + Math.min(FR.peak, this.sideNow) * D2R));
         top = Math.max(top, B.peak - room * Math.cos(Math.min(LEAN_FROM, e + Math.asin(clamp(B.peak / back, 0, 1)))));
         this.airPeak = B.peak; this.airDrop = B.drop;
       }

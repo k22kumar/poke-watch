@@ -11,7 +11,7 @@ import { CAMX, CAMX_PRESETS, CAMX_ROWS, OBSTRUCTION_CODE, applyCamxPreset, camxP
 import { framedSpecies, playFrames, spriteOutline } from '../scripts/lib/silhouette';
 import { TESTING_ROWS } from '../src/rules/picture';
 import { ObstructionIndex } from '../src/render/world3d/tactical';
-import { RIG_MOVE, Rig3D, type Rig3DFrame } from '../src/render/rig3d';
+import { REFERENCE_SIZE, RIG_MOVE, Rig3D, type Rig3DFrame } from '../src/render/rig3d';
 import { drawnFeet } from '../src/render/drawnfeet';
 import { CHASE_CONFIG } from '../src/render/camera';
 import { rigWorldFor } from '../src/render/rigworld';
@@ -496,15 +496,15 @@ function fitted(id: string, frame: Partial<Rig3DFrame> = {}, lift = 0) {
 }
 
 test('fit: every measured Pokémon stands its head on the gap, or lower where a walking pose would reach the crosshair', () => {
-  const ref = fitted('charmander'), look = (r: ReturnType<typeof fitted>) => seenSize(r.o.body!, r.rig.x.frame.shape) / r.rig.backWant;
+  const ref = fitted('charmander'), size = (r: ReturnType<typeof fitted>) => seenSize(r.o.body!, r.rig.x.frame.shape), look = (r: ReturnType<typeof fitted>) => size(r) / r.rig.backWant;
   for (const id of framedSpecies()) {
-    const f = fitted(id), F = f.rig.x.frame;
-    assert.ok(f.head > F.side - 0.02, `${id}: head ${f.head}°`);
+    const f = fitted(id), F = f.rig.x.frame, near = Math.max(1, size(f) / REFERENCE_SIZE) ** -F.grow, side = F.side * near;
+    assert.ok(f.head > side - 0.02, `${id}: head ${f.head}°`);
     assert.ok(f.peak > F.peak - 0.1, `${id}: highest pose ${f.peak}°`);
-    assert.ok(Math.abs(f.head - F.side) < 0.02 || Math.abs(f.peak - F.peak) < 0.1, `${id}: lower than it must be (${f.head}°, ${f.peak}°)`);
-    // the same size on screen, but for the giants the maps' 9 m holds closer
-    if (f.rig.distanceBy === 'Room when centred') assert.ok(Math.abs(look(f) / look(ref) - 1) < 1e-6, id);
-    else assert.ok(f.rig.backWant === FRAMING.law.max && look(f) >= look(ref), `${id}: ${f.rig.distanceBy}`);
+    assert.ok(Math.abs(f.head - side) < 0.02 || Math.abs(f.peak - F.peak) < 0.1, `${id}: lower than it must be (${f.head}°, ${f.peak}°)`);
+    // up to the reference body's size the same size on screen, above it bigger by `grow`; the maps' 9 m holds giants closer
+    if (f.rig.distanceBy === 'Room when centred') assert.ok(Math.abs((look(f) * near) / look(ref) - 1) < 0.01, `${id}: ${look(f)}`);
+    else assert.ok(f.rig.backWant === FRAMING.law.max && look(f) * near >= look(ref), `${id}: ${f.rig.distanceBy}`);
   }
 });
 

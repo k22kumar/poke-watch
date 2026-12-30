@@ -788,8 +788,9 @@ lengths come from the body, measured on the idle and walk frames of the three re
 - `H`, `W`: the medians of the drawn height and width. The height starts at the lowest drawn row, so a floating body
   counts only what is drawn.
 - size `S = H × (W / H / 0.925) ^ 0.25`. 0.925 is Charmander's proportion and the median of the 240 measured sprites.
-- distance `D = min(9 m, 3.15 × S)`.
-- the standing head stands 3.5° under the crosshair. Where the highest pose would come nearer than 1.5°, the lens rises
+- nearness `n = max(1, S / 1.038) ^ −0.32`: 1 up to Charmander's size, less above it (`frame.grow`, below).
+- distance `D = min(9 m, 3.15 × n × S)`.
+- the standing head stands `3.5° × n` under the crosshair. Where the highest pose would come nearer than 1.5°, the lens rises
   until it does not.
 - in the air the card rises by its reach under the feet (task JL). The lens rises as far as keeps the highest pose 1.5°
   under the crosshair at the starting angle, solved with the card's real stretch (`airNeed`). On the ground the rise is
@@ -802,34 +803,53 @@ body's axis. The world's limits (walls, the 9 m cap, the wall clearance) are as 
 
 Measured in Node on open ground at the starting angle, idle and walk frames from behind:
 
-| 58 playable bodies | The reference | Preset 7 |
-|---|---|---|
-| Standing head under the crosshair, lowest to highest (median) | 0.9°–9.7° (3.8°) | 3.5°–8.9° (3.5°) |
-| Highest pose under the crosshair | 0.3°–7.8° | 1.5°–3.5° |
-| Height on screen | 21–38 % | 25–32 % |
-| Square root of the area covered, of the screen's height | 19–35 % | 24–29 % |
-| Rear frames see-through | 10 % | 0 % |
+| 58 playable bodies | The reference | Preset 7, `frame.grow` 0 | Preset 7 |
+|---|---|---|---|
+| Standing head under the crosshair, lowest to highest (median) | 0.9°–9.7° (3.8°) | 3.5°–8.9° (3.5°) | 2.5°–10.2° (3.4°) |
+| Highest pose under the crosshair | 0.3°–7.8° | 1.5°–3.5° | 1.5°–3.5° |
+| Height on screen | 21–38 % | 25–32 % | 25–45 % |
+| Square root of the area covered, of the screen's height | 19–35 % | 24–29 % | 24–38 % |
+| Rear frames see-through | 10 % | 0 % | 0 % |
+
+**Closer to big bodies** (`frame.grow`). The owner played the version without it (2026-12-29): "I want that feel of being
+as close as possible to the pokemon and can ignore some feet stuff if happens to be taller. for example although azurill
+i liked the bigger pokmenn i adjusted hariyama something like this (maybe can be better optimized not sure)", with
+`frame.tall:2.25,height:-0.55`. So Azurill's and Charmander's 3.15 sizes stay, and Hariyama wants 2.25. The power that joins
+Charmander to that Hariyama is 0.32:
+
+| At the starting angle | Distance | Height on screen | Lens above the feet | Highest walking pose under the crosshair |
+|---|---|---|---|---|
+| Azurill, unchanged | 2.26 m | 29 % | 1.03 m | 3.5° |
+| Charmander, unchanged | 3.27 m | 28 % | 1.65 m | 3.5° |
+| Hariyama, `frame.grow` 0 | 9.00 m | 28 % | 4.53 m | 2.7° |
+| Hariyama, the owner's numbers | 6.67 m | 39 % | 3.93 m | −1.1° (over it, see-through also at rest) |
+| Hariyama, preset 7 | 6.68 m | 40 % | 4.34 m | 1.5° |
+
+The owner's −0.55 m brings the lens toward the shoulders. The rule goes as low as keeps every walking pose solid, 0.4 m
+higher. The feet of the biggest go off the bottom: Tauros, Corviknight, Steelix and Eternatus.
 
 Charmander's lens is within 5 cm of the reference. In the page's jump, Dugtrio covered the crosshair (0.9° over it) and
 Charmander was 63 % see-through with the reference; with preset 7 they stand 4.3° and 4.6° under it. Eight bodies were
 captured in the jump with preset 7 (those two, Tynamo, Salamence, Snorlax, Hariyama, Geodude, Corviknight): the nearest,
-Salamence, stands 2.1° under it, and all are solid.
+Salamence, stands 2.1° under it, and all are solid. With `frame.grow` 0.32 the same check gives Salamence 2.3°, Steelix
+2.7°, Hariyama 8.4°, all solid.
 
 Attack origins need no per-Pokémon term: shots fly along the crosshair's line (D51), so they land where it points from any
 lens. What the camera sets is how far over the mouth that line passes the body: 0.4–3.1 m, 1.06 body heights at the
 median (the reference: 0.5–3.5 m, 1.08).
 
 Limits:
-- 31 of the 240 bodies want more than 9 m, which the maps are sized for, and look bigger: the playable Corviknight,
-  Hariyama and Feraligatr by 2 to 8 %, Eternatus by 80 %.
-- Bodies that raise wings or arms while walking stand lower when idle: Corvisquire 8.9°, Salamence 7.9°,
-  Corviknight 7.6°, Geodude 7.1°.
+- Two of the 240 bodies, Guzzlord and Eternatus, want more than the 9 m the maps are sized for. No playable one does.
+- Bodies that raise wings or arms while walking stand lower when idle: Corviknight 10.2°, Corvisquire 10.1°, Salamence
+  9.8°, Honchkrow 7.4°, Geodude 7.1°. No other playable body stands lower than 5.5°.
 - Looking down past about 25°, some heads come nearer the crosshair than the gap. The card leans back there.
 - A centred body hides a strip of ground straight ahead. "Side offset when centred" or looking down shows it.
-- Large bodies are pulled in by walls more often: Hariyama on 16.5 % of the replay tracks' frames, against 10.7 % with
-  preset 6 as shipped and 11.2 % with the game's camera. The see-through distances grow with the body, so near walls it
-  is also at least half see-through on 4.7 % of those frames, against 3.5 % and 0.1 %.
-- Walking off a low edge, the card rises faster than the lens may, so for a moment the framing misses its 1.5°. Off a
+- Large bodies are pulled in by walls more often: Hariyama on 13.5 % of the replay tracks' frames (16.5 % with
+  `frame.grow` 0), against 10.7 % with preset 6 as shipped and 11.2 % with the game's camera. The see-through distances
+  follow the camera's distance, so near walls it is also at least half see-through more often: 4.7 % of those frames with
+  `frame.grow` 0, against 3.5 % and 0.1 %.
+- (Measured with `frame.grow` 0.) Walking off a low edge, the card rises faster than the lens may, so for a moment the
+  framing misses its 1.5°. Off a
   0.45 m top, 20 of the 58 playable bodies go at least half see-through for up to 0.1 s, and 11 cross the crosshair
   (Azurill by the most, 3.6°). This is the cost of never lifting the lens off an edge, and is shorter than without the
   rise. Jumping onto a low top and running on off it gives nearly the same: 20 fade, 10 cross.
@@ -844,8 +864,11 @@ Decided without asking (D10):
   areas match and heights spread to 22–33 %. 0.25 stands between. It is a row.
 - **The see-through limit near the crosshair is 1.5°, not the reference's 3°**, so no idle or walking pose from behind
   flickers. Attack frames may still fade.
-- **One size on screen for every body (exponent 1).** The owner asked for the same experience; "Size exponent" at 0.85
-  makes big bodies bigger and brings their camera closer.
+- **One size on screen up to Charmander, then bigger by the power 0.32.** One power through Azurill and Hariyama (0.24)
+  would have moved Charmander 9 % closer and the tiny bodies farther, away from what the owner liked. Test: "fit: every
+  measured Pokémon stands its head".
+- **The gap shrinks by the same factor as the distance**, not by the owner's fixed −0.55 m: that length lifts Charmander's
+  head 4° over the crosshair.
 - **The lens rises in a jump, never on the ground.** Tests: "fit: in the air the lens rises with the card" (every measured
   body, with the lift as drawn) and "fit: walking up a step". The first version rose by the card's own rule. Review found
   that it lifted the lens on low steps and left 14 of the 58 playable bodies nearer than 1.2°.
