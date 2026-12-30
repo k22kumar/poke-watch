@@ -167,7 +167,16 @@ G1b (render side) and "G2" reads G2a (headless) or G2b, by the scopes in the tab
 | X1c | Docs and instructions | queued, foundation | After G2b (D9). SB, TD, then queue items 5 and 7 follow it (D6, D7, D13). F33, F101. |
 | SB | The `storybook` profile | queued, foundation | After X1c (D11, D13): the second look, added to I2a's material family and profile registry without changing either. |
 | TD | The time-of-day cycle | queued, foundation | After X1c and SB (D12, D13): the running cycle (progression, partial and complete cycles, per-map cycle settings) and the developer preview controls, on I2a's one time-of-day path. The range's day/night cycle (WORLDGEN3D Q22(c)) waits for it. |
-| QM | A quieter computer while the project is worked on | queued, engineering | Brief docs/tasks/QM.md. The owner (2026-12-30): "why always fan load? ... we need some safety or optimizations or something as new ticket". One limit on running checks across all sessions, a quiet mode on the low-power cores, less repeated work, and the game tab's own cost. No check is dropped. The owner (2026-12-30): "in future this is not ideal every time need to close tabs, this game and any testing needs to be maximum optimized": the speed checks must work beside an open game. Independent of the other rows; tools, and waste in the game's page that no player can see. |
+| QM | A quieter computer while the project is worked on | done (2026-12-30, the audit, docs only; D63) | Record: docs/LOAD_AUDIT.md (what was measured, how to measure again, each finding and its task). The owner (2026-12-30): "why always fan load? ... we need some safety or optimizations or something as new ticket", and "in future this is not ideal every time need to close tabs, this game and any testing needs to be maximum optimized". The answer: nothing is broken; a whole-suite run fills every core by design; the energy mode, the open game and the dev server add to it; repeats and part of the suite's work prove nothing new. No check is dropped. The work is QM1 to QM9, independent of the other rows. |
+| QM1 | Measure with the fan in the picture | queued, foundation | Brief docs/tasks/QM1.md. Technical investigation, nothing merges: fan speed, temperature, power and wall time for idle, the suite at four worker counts, both energy modes, the efficiency cores, the dev server with a game tab open, and the open game in eight states. It confirms or rejects suspicions S1 to S4 of docs/LOAD_AUDIT.md and gives the owner's decisions 1, 2 and 7 their numbers. It needs a sensor tool, and the owner at the machine for about 20 minutes. First, beside QM2. |
+| QM2 | The runner records what a run costs | queued, foundation | Brief docs/tasks/QM2.md. Engineering refactor of the tools: CPU-seconds and peak memory per gate; the tree hashes, the versions and the energy mode per run; a run log that outlives worktrees; repo-relative paths in summaries; a load section in `tools/loopstats.mjs`; the corrections to docs/TESTING.md "Machine load" (D63 item 3). Every verdict stays. First, beside QM1: every later task's proof reads these numbers. |
+| QM3 | The dev server builds only when the source changes | queued, foundation | Brief docs/tasks/QM3.md. It starts when QM1 has counted the builds (suspicion S1: a build and 16 MB of writes on every once-a-second poll of an open game tab). Dropped with the number if QM1 rejects S1. |
+| QM4 | The runner's limits are real, and a killed run stops | queued, foundation | After QM2. No brief yet: write it from docs/LOAD_AUDIT.md finding 9 and QM2's numbers. The `test` gate's workers follow its slots where the tests are not the longest path; the queue orders by what waits on a gate; a termination stops the whole process group; a time limit per gate; the shared checkout's `.venv` as the fallback. Proof: one `full` run before and one after, every verdict the same. |
+| QM5 | The same proof for less work in the suite | queued, foundation | After QM1 and QM2. No brief yet (docs/LOAD_AUDIT.md findings 11 and 12). Every test, case and assertion stays; only setup changes. Estimated 90 to 110 of the 579 CPU-seconds of a suite run, and a lower memory peak. |
+| QM6 | A check runs again only when something changed | queued, foundation | After QM2. No brief yet. It starts with the owner's decisions 3 to 6 and 8 of docs/LOAD_AUDIT.md (the run after a merge, a records-only commit, one failed speed check, the reviewer's own run, the merge check drawn twice in software), then builds what the owner picks (findings 5 to 8). |
+| QM7 | Speed checks that work beside an open game | queued, foundation | After QM1 and QM2. No brief yet (finding 15). `gpu-release`, `perf-sim` and `shapechange` report "disturbed", never pass or fail, and the owner never closes the game for a check. The budgets stay (D49, D50). |
+| QM8 | An open game costs less when nobody plays | queued, foundation | After QM1. No brief yet (findings 13 and 14). First the waste no player sees: the paused run's growing particle list, a shadow map redrawn when nothing changed. How often a paused, title or unfocused game draws is the owner's choice (`/design`), ranked by QM1's watts. |
+| QM9 | Navigation meshes built once per process | queued, bet | After QM1 and QM5, with the owner's go. No brief yet. The bet: one suite run builds the same navigation mesh about 2,000 times (suspicion S2: 200 to 250 of 534 s), and tiles kept for the life of a process give the same navigation. Product code (F76). Proof: `navhash` and every replay "as recorded". |
 
 ### Owner decisions (2026-11-22)
 
@@ -1100,6 +1109,21 @@ docs/reference/range-concept).
     shop", dated note). Keeps its slow heal, its dark presentation (now the dream view) and the dream shop.
   - Open: the input, resources other than health, the numbers, the shop's offers.
 
+- **D63 The load audit: the plan (2026-12-30).** The owner asked why the fans are loud whenever checks run and whether
+  it harms the computer (ticket QM), then asked for an evidence-based audit, and approved its plan. The record:
+  docs/LOAD_AUDIT.md.
+  1. QM is done as the audit. The work is QM1 to QM9, in that order. QM1 (measure with the fan in the picture) and QM2
+     (the runner records what a run costs) come first, side by side. Before them comes the owner's own step: the
+     energy mode on the power adapter.
+  2. No check is dropped, weakened or skipped (unchanged from QM). A change to when a check runs is the owner's
+     decision, asked by the task that needs it: the record's "The owner's open decisions".
+  3. docs/TESTING.md "Machine load" gets its correction and two rules with QM2: a session does not start a heavy run
+     beside its own heavy run, and it reads a gate's log instead of running the gate again.
+  4. Nothing personal about the owner or the machine goes into a commit. The owner: "make sure nothing personal about me
+     or my machine or anything is commited to the branch", "like from cybersecurity perspective". A record holds
+     numbers and repository paths. It holds no account name, no absolute path, no raw output of a system tool, no list
+     of the machine's apps or processes, and no clock times. F336 lists what older commits hold.
+
 ## Item 3: A1 plan (2026-11-22)
 
 For the hero shooter. It replaces `docs/archive/size-extremes-plan.md` "Proposed stage A1", whose loader keyed on stages,
@@ -1644,6 +1668,18 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   `VISIBILITY.camera.samples` reach ±1.5 radius; a sprite much wider or narrower than its body radius could show its
   marks a sliver early or late at a cover's edge (measured on Snorlax only: shown from 1.4 % of the body drawn, hidden
   when none draws).
+
+### Found in QM, the load audit (2026-12-30)
+
+The audit's findings are in docs/LOAD_AUDIT.md, each with its task (QM1 to QM9). One finding has no task:
+
+- **F336. Committed records hold absolute paths of this machine** [open, owner; QM]: 9 lines in 6 files. Four result
+  files under `docs/looksheet/` hold the absolute paths of their frames or builds (written by `tools/actorsheet.ts` and
+  the sheet tools that record `build` and `ref`), and two docs quote a working folder
+  (`docs/environment-art/AI_TRIAL.md`, `docs/research/sprite-body-mismatch.md`). D63 item 4 keeps such paths out of
+  new commits. The owner decides about the published lines: write them again as repository paths (the history keeps
+  the old text), or leave them. A tool that writes a result file should record repository paths; QM2 does this for
+  the gate summaries' `cmd`.
 
 ### Found in TW3 (2026-12-20)
 

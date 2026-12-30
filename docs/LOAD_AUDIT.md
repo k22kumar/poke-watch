@@ -1,0 +1,252 @@
+# The load audit (2026-12-30)
+
+The owner heard the fans whenever Claude ran checks, and asked whether the work harms the computer and what should
+change (ticket QM). This file records what was measured, what it showed, and which task takes each finding. The owner
+approved the plan on 2026-12-30 (docs/ROADMAP.md D63). Ticket QM was the audit; QM1 to QM9 hold the work.
+
+Three rules for this record, and for every later entry in it:
+- A finding says how it is known: measured, read in code, or suspected.
+- High use of the machine is not a fault by itself. Each finding says whether the work is needed.
+- Nothing personal goes in (D63). Write numbers and repository paths. Leave out account names, absolute paths, the
+  raw output of a system tool, lists of the machine's apps or processes, and clock times.
+
+## The answer in brief
+
+1. Nothing is broken. At full load macOS reported no thermal pressure, no slowdown and no memory shortage. The machine
+   was idle again 2 s after each run, and no process stayed behind.
+2. A whole-suite run is loud by design. It fills all 16 cores for about 33 s, and the system draws about 83 W against
+   about 10 W idle.
+3. The energy mode on the power adapter was High Power. Apple says that mode lets the fans run faster and adds fan noise.
+4. The complaint does not follow the amount of checking (finding 4). It points at what else ran: the open game, the dev
+   server, four render-profile runs in one evening, and the energy mode.
+5. Real waste exists: a suspected rebuild every second by the dev server, a page that draws at the display's rate in
+   every state, repeats that prove nothing new, and work inside the suite that proves nothing.
+6. Fewer test workers do not make less heat. They halve the peak and double the time.
+
+## How to measure again
+
+Every command here prints numbers only. Do not paste the raw output of `ioreg`, `system_profiler`, `ps` or `pmset` into
+a record: it carries serial numbers, hardware ids and the names of the machine's apps.
+
+CPU-seconds, wall time and peak memory of a command and every process it starts (user plus sys is the CPU time):
+
+```
+/usr/bin/time -l sh -c 'npm test >/dev/null 2>&1'
+```
+
+The same suite with a worker limit:
+
+```
+/usr/bin/time -l sh -c 'npx tsx --test --test-concurrency=4 tests/*.test.ts >/dev/null 2>&1'
+```
+
+System power, without an administrator password. The battery controller keeps two counters. Read them twice; the
+difference of the first, divided by the difference of the second, is the mean power in milliwatts between the reads.
+The counters move about once a minute, so hold each state for two minutes or more. Apple does not document these
+counters: use them to compare runs, not as absolute values.
+
+```
+ioreg -rw0 -c AppleSmartBattery | grep -oE '"(AccumulatedSystemLoad|SystemLoadAccumulatorCount)"=[0-9]+'
+```
+
+The thermal pressure level (0 is nominal; any other value means macOS reports thermal pressure):
+
+```
+notifyutil -g com.apple.system.thermalpressurelevel
+```
+
+The energy mode (`powermode` 0 is Automatic, 1 Low Power, 2 High Power). `system_profiler` prints "Low Power Mode: Yes"
+for mode 2: do not use it for this.
+
+```
+pmset -g custom
+```
+
+The share of the cores that is busy (100 minus the third number of the last line):
+
+```
+iostat -n 0 -w 1 -c 2
+```
+
+Fan speed and temperatures need an added tool (QM1 uses `macmon`) or an administrator command. The graphics chip's
+"Device Utilization" is not a load measure on this machine: it read 75 % while the system drew 6 W.
+
+The session numbers come from the Claude Code session files of this repository on this machine, as in
+docs/LOOP_AUDIT.md (`node tools/loopstats.mjs`). The audit's scans were one-off scripts with these rules; QM2 moves
+them into `tools/loopstats.mjs`:
+- A gate run is a Bash command that runs `scripts/gates.ts` without `--list`. A whole-suite run is `npm test`,
+  `npm run check`, or `tsx --test` with `tests/*.test.ts`.
+- Count a command only when that text is outside quotes and heredocs, and the shell segment is not `grep`, `git`,
+  `echo` or a wait loop. A looser match counted 77 text mentions as runs.
+- A command's time is its result's time minus its start. A background command ends at its end notice.
+- Another machine, or this one after old session files are removed, shows other numbers.
+
+## What was measured
+
+The owner's machine: 16 cores (12 performance, 4 efficiency), two displays, one at 144 Hz, on its power adapter.
+`npm test` is 139 files and 1047 tests, one process per file. Node starts cores minus one workers: 15.
+
+| State | Wall time | CPU-seconds | Cores busy | Memory of the node processes | System power | Thermal pressure |
+|---|---|---|---|---|---|---|
+| Idle, the editor open, no game | - | - | about 1.4 of 16 | 0.5 GB | about 10 W | nominal |
+| `npm test` as it runs today (15 workers) | 44.3 s | 579 | 16 of 16 for 33 s | 8.3 GB peak | about 83 W | nominal |
+| `npm test` with 4 workers | 99.5 s | 485 | about 5 | 3.4 GB peak | about 47 W | nominal |
+
+- Energy above idle: about 3.0 kJ with 15 workers, about 3.5 kJ with 4.
+- The thermal state was read three ways (`pmset -g therm`, the pressure level above, the application thermal state).
+  All said nominal. No swap was in use.
+- The per-test times of one gate log sum to 534 s. 15 tests of 5 s or more take 153 s; 61 tests of 2 s or more take
+  288 s.
+
+From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so totals are lower bounds):
+
+| What | Number |
+|---|---|
+| Hours of gate runs per week, from 2026-11-30 | 14.4, 16.0, then 2.4, 1.3, 0.5 |
+| Whole-suite runs | 476, about 76 CPU-hours (estimate); 30 and 16 in the last two calendar weeks |
+| Time with a heavy command running | about 42 to 46 h; two or more at once for 4.4 h (about 10 %) |
+| Gate runs by reviewer subagents | 145 runs, 9.5 h; `base` only since 2026-12-10 |
+| Gate runs since 2026-12-18 on a head that differed in records only | 18 of 85 runs, 28 % of the gate time |
+| Merges since 2026-12-04 whose tree equalled the branch head's | 32 of 32 (83 of 91 ever) |
+| The render profile on 2026-12-29 | 4 runs; `gpu-release` failed beside the open game in 3 |
+| One render run | about 295 s; 174 to 184 s of it is `range-3d` and `site-3d` |
+| The dev server on 2026-12-29 | 92 CPU-minutes in 4 h 50 min, with no source change |
+| The disk-write counter | about 330 GB in three days (not attributed) |
+
+## What is normal and stays
+
+| What | Measured |
+|---|---|
+| A whole-suite run that fills every core for under a minute | Thermal pressure nominal, no slowdown. Apple calls the fans' sound under load "a normal part of the cooling process" |
+| The standing load | All standing processes together average 1.4 % of the machine |
+| The hooks | 5 short processes per Bash call: about 1 CPU-hour in the month. The guard takes 34 ms a call (docs/LOOP_AUDIT.md) |
+| Process hygiene | No leftover process, live or in the month's records |
+| One process per test file | Two tests need a fresh process. One process for all tests was tried in the loop audit: no gain |
+| The build | 0.4 to 0.8 s |
+
+## The findings
+
+1. **A whole-suite run fills every core at any runner setting** (measured). `--jobs` and a gate's `slots` count slots,
+   not cores: `npm test` starts 15 workers whatever they say. `--jobs 3` and `--jobs 12` give the same 44 to 45 s.
+   `nice` gives way to other programs and removes no work. Task QM4; the worker count is the owner's choice after QM1.
+2. **The energy mode on the adapter was High Power** (measured). Apple: "High Power Mode allows the fans to run at
+   higher speeds" and "you may hear additional fan noise"; Automatic is the default. The owner's setting (D63); QM1
+   compares both modes.
+3. **Fewer workers trade the peak for time, at about equal heat** (measured, the table above). Whether that is
+   quieter needs the fan readings. Task QM1; then the owner chooses.
+4. **The complaint does not follow the amount of checking** (measured). Gate runs took 14 to 16 h a week in early
+   December and 0.5 to 2.4 h a week since. The complaint came on 2026-12-29 and 2026-12-30. What ran then: the open
+   game, the dev server, four render-profile runs in one evening, and the energy mode. Task QM1 separates them.
+5. **The run after a merge repeats a check of identical content** (measured in git). A `--no-ff` merge of a branch
+   that holds `main`'s tip makes a commit whose tree equals the branch head's. Of 57 such runs on record one failed,
+   from packages that differed between the two checkouts (one investigator's reading). Task QM6, the owner's decision.
+6. **A commit that changes records only reruns the whole profile** (measured). A result is found by commit and
+   profile only. CX measured the same in the main checkout (7 of 48 `base` runs); with the render profile it is 28 %
+   of the gate time since 2026-12-18. Task QM6, the owner's decision.
+7. **One failed speed check forces the whole profile again** (read in code, measured). The runner cannot rerun one
+   gate. A `gpu-release` failure of 26 s costs another run of about 295 s with the whole suite. Tasks QM6 and QM7.
+8. **The render profile draws the same merge check twice in software** (measured; checked by a second reader).
+   `range-3d` and `site-3d` both run `tests/browser/range.py` on SwiftShader: 510 frames each on the CPU. Both
+   environments are a recorded requirement (D50). The CPU time of these gates is not recorded. Task QM6, the owner's
+   decision; QM2 measures the CPU time.
+9. **The runner's limits are not real, and a killed run does not stop** (read in code). A software-drawn gate counts
+   as one slot and uses several cores. The runner handles only the interrupt signal and has no time limit per gate;
+   `tools/sitecheck.mjs`, `tools/gpugate.mjs` and `tools/bootcheck.mjs` outlive a termination signal. The `est` values
+   date from the runner's first commit (`test` 240 against 39 to 70 s) and order the queue badly. A worktree without
+   `.venv` skips the Python gates: 13 runs, 11 whole reruns (none since 2026-12-21, by habit). The copy of the build
+   under `<run>/site-3d/site` is never pruned. Task QM4.
+10. **The runner records wall time only, and a result dies with its worktree** (read in code). No task can prove a
+    saving in CPU time, and repeats cannot be counted without the session files. Task QM2.
+11. **Part of the suite's work proves nothing new: an estimated 15 to 20 %** (mechanisms read in code; the seconds are
+    one investigator's estimates). `tests/envplants.test.ts` reads and parses three 1 MB files 3,267 times (19 s).
+    `tests/fixtures/testmaps.ts` makes an 80 m map by default for scenes of 13 to 30 m (35 s). The seven replay
+    scenarios run 28 times where 13 carry every assertion (14 s). The camouflage lint converts the same pixels again
+    for each background tone (30 s; to be profiled first). Task QM5.
+12. **33 of the 64 test files that build a run never free it** (counted). The cost is memory, not time. Task QM5.
+13. **The page draws a full frame at the display's rate in every visible state** (read in code; checked by a second
+    reader; not measured in watts). `src/main.ts` has no frame cap, no drawing on demand and no handling of focus or
+    visibility: playing, paused, the end screen and the title all draw. A hidden tab stops only because the browser
+    stops animation frames. The scene draws at the display's full pixel ratio. Task QM8: waste that no player sees
+    first; the rates are the owner's choices.
+14. **A paused run gets dearer with time** (read in code; checked by a second reader). Ambient particles spawn on the
+    wall clock and age on the sim clock, which stands still: up to 2,500 after about 8 minutes
+    (`src/render/renderer.ts`, `src/render/pixelfx.ts`). Task QM8.
+15. **The speed checks cannot tell a disturbed machine from a slow build** (read in code). `gpu-release`,
+    `perf-sim` and `shapechange` judge a number and look at nothing else. Task QM7.
+16. **Committed records hold absolute paths of this machine** (measured, `git grep`). F336; the owner decides about
+    the published lines. D63 keeps such paths out of new commits.
+
+## Suspected, not confirmed
+
+| # | Suspicion | Why | The check (in QM1) |
+|---|---|---|---|
+| S1 | The dev server rebuilds the page on every poll of an open game tab, and rewrites 16 MB each time | The page fetches `balance.txt` once a second (`src/ui/balancelive.ts`). esbuild's server builds on a request (`scripts/dev.mjs`). The record: 29 % of a core for 4 h 50 min with no source change | Count the "rebuilt" lines in one minute with a tab open, hidden and closed |
+| S2 | The same navigation mesh is built about 2,000 times in one suite run: 200 to 250 s of the 534 s | A build takes about 0.3 s on the range, and nothing is kept between two runs (`src/sim/navseam.ts` `navFor`). The count comes from reading loops, not from a counter | One suite run with `NavBridge.clock` set, printing each process's count and time |
+| S3 | The Claude Code panel costs about 0.6 of a core while a session writes | The window server and the editor's graphics helper read 40 % and 20 % of a core while a session wrote, and under 1 % when all were idle. Two readings at two times | Read both with the setting `prefersReducedMotion` off and on |
+| S4 | The fans became noticeable when the energy mode changed | The energy settings were last written on 2026-12-28. Which setting changed is not recorded | The owner's memory, and the mode comparison |
+
+## Not measured
+
+- Fan speed and the chip's temperature.
+- The open game's cost in watts, per state.
+- The CPU-seconds of every gate other than `npm test`, and the graphics chip's share.
+
+Verification. A second reader checked findings 8, 13 and 14 and S1. The audit's lead checked again, in git or in the
+code, findings 1 to 3, 5, 10, 12 and 16, the first two items of 11, and the mechanisms of S1 and S2. Findings 4, 6, 7,
+9 and 15 and the session numbers rest on one investigator; its timing sum and the runner's own differ by 3 %.
+
+## What the choices rest on
+
+- Apple, the energy modes: https://support.apple.com/en-us/101613 (the quotes of finding 2; Low Power Mode "helps
+  reduce fan noise").
+- Apple, fans: https://support.apple.com/en-us/101576 ("This rushing-air sound is a normal part of the cooling
+  process").
+- Apple, thermal states (nominal, fair, serious, critical; fans may become audible at fair):
+  https://developer.apple.com/library/archive/documentation/Performance/Conceptual/power_efficiency_guidelines_osx/RespondToThermalStateChanges.html
+- Node.js 24, the test runner: `--test-concurrency` defaults to `os.availableParallelism() - 1`, and it is not among
+  the options `NODE_OPTIONS` may carry, so a limit must be a flag: https://nodejs.org/docs/latest-v24.x/api/cli.html
+- Chrome: "Chrome does not call `requestAnimationFrame()` when a page is in the background"
+  (https://developer.chrome.com/blog/background_tabs). A visible window keeps its rate.
+- `macmon` reads power and temperatures "without requiring root access", and its output lists fan speed:
+  https://github.com/vladkens/macmon
+- Claude Code, the panel's animation: the setting `prefersReducedMotion`
+  (https://github.com/anthropics/claude-code/issues/82391).
+- The efficiency cores, measured here on 2026-12-30: under `taskpolicy -b` the same work took 4.7 times the
+  CPU-seconds and about 6 times the wall time. `nice` changed nothing measurable.
+
+## Looked at and left
+
+- Fewer workers as the fix: the same heat in twice the time (finding 3). It stays the owner's choice after QM1.
+- One process for all tests: no gain in the loop audit, and two tests need a fresh process.
+- Running only the suites a change touches, everywhere: the edit loop already does it by hand (614 targeted runs
+  against 476 whole ones), and a missed dependency would skip a check silently.
+- One queue for every session on the machine: pile-ups are 10 % of the heavy time, most of it in one week. Look again
+  when QM2's log shows them.
+- Low Power mode all the time: it lowers the heat and slows the speed checks, which would then fail wrongly. Possible
+  after QM7.
+- A quiet mode on the efficiency cores: 4.7 times the CPU-seconds, and the software-drawn gates have time limits. QM1
+  measures one run; nothing is built before that.
+- The guard table's tests in one process (about 10 s): the guard is the owner's safety tool, so each row keeps its
+  real process unless the owner says otherwise.
+- The editor's file watcher and the system's file index on `.gates/` and `dist/`: measured, under 1 % of a core.
+- The line "leaving four cores free" in `CLAUDE.md`: QM2 corrects docs/TESTING.md; `CLAUDE.md` changes on the owner's
+  word only.
+
+## The owner's open decisions
+
+Each is asked when the task that needs it starts (docs/PROCESS.md "Asking the owner"). The first option is the
+audit's recommendation.
+
+1. The energy mode on the power adapter: Automatic, or High Power as now.
+2. A tool that reads fan speed for QM1: install `macmon`, or run one administrator command each time.
+3. After a merge, when nothing differs from what was checked: reuse the result, or run the checks again (QM6).
+4. After a commit that changes records only: reuse the last result with a guard test, or run the whole profile (QM6).
+5. When one speed check fails: run that check again alone, with every retry shown, or the whole profile (QM6).
+6. The reviewer's own repeat of `base`: keep it, or let the reviewer read the recorded result (QM6).
+7. Quiet or fast test runs: decided after QM1's fan readings.
+8. The merge check drawn twice in software: narrow the second run to what only the served site can break, or keep
+   both (QM6).
+
+## QM1's table
+
+QM1 fills this section: fan speed, temperature, power and wall time for each state of its brief.
