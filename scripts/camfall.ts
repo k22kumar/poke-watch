@@ -3,8 +3,9 @@
 // at a chosen frame rate, with the drawn feet, the card's lift, the frame of the walk being played and the near-crosshair
 // see-through computed as the page computes them. A diagnostic, never a gate: what it measures is judged by play.
 // usage: npx tsx scripts/camfall.ts [--presets 7,8] [--fps 60,30,120,var] [--phases n] [--species a,b|pro] [--only name,name] [--cam k:v,…]
-//        [--trace species:scenario] [--by scenario|species] [--still] [--jobs n]
+//        [--trace species:scenario] [--by scenario|species] [--still] [--offsets n] [--jobs n]
 // The view turns by a hair before every frame, as a moving mouse makes the page do; --still leaves it out.
+// A screen's frames do not fall on the sim's ticks: --offsets n repeats each run with the frames 0, 1/n, 2/n, … of a tick late.
 import { spawn } from 'node:child_process';
 import '../tests/setup/physics';
 import '../tests/setup/nav';
@@ -31,7 +32,7 @@ const argv = process.argv.slice(2), flag = (k: string) => (argv.includes(k) ? ar
 const D2R = Math.PI / 180, turn = !argv.includes('--still');
 
 /** the map: a ledge per lane, the walk is toward +z and every ledge's edge is at z = 0 */
-const BOXES: Box[] = [
+export const BOXES: Box[] = [
   { x0: -37, x1: -31, z0: -14, z1: 0, top: 0.45 }, { x0: -28, x1: -22, z0: -14, z1: 0, top: 1.45 }, { x0: -19, x1: -13, z0: -14, z1: 0, top: 3.7 },
   // steps of 0.2 m, up and down three times
   ...[0, 1, 2].flatMap((k) => [0.2, 0.4, 0.2].map((top, i): Box => ({ x0: -10, x1: -4, z0: k * 3.2 + i * 0.8, z1: k * 3.2 + i * 0.8 + 0.8, top }))),
@@ -72,7 +73,7 @@ export const SCENES: Scene[] = [
 
 type Tick = TickBody & { moving: boolean; animT: number; facing: number; vy: number };
 const tickOf = (P: SimContext['player']): Tick => ({ x: P.x, y: P.y, z: P.z, px: P.px, py: P.py, pz: P.pz, grounded: P.grounded, pgrounded: P.pgrounded, moving: P.moving, animT: P.animT, facing: P.facing, vy: P.vy });
-function track(ctx: SimContext, s: Scene): Tick[] {
+export function track(ctx: SimContext, s: Scene): Tick[] {
   const P = ctx.player;
   P.x = P.px = s.x; P.z = P.pz = s.z; P.y = P.py = s.y + 0.02; P.vx = P.vz = P.vy = 0; P.grounded = P.pgrounded = false; P.dashT = 0; P.facing = 0; P.animT = 0;
   for (let i = 0; i < 30; i++) step(ctx, { ...NO_INPUT, jumpPressed: false });
@@ -90,14 +91,14 @@ function texels(id: string, state: 'idle' | 'walk', row: number, frame: number, 
   return all.filter((_, i) => i % step === 0);
 }
 /** one camera over one track */
-export function ride(ctx: SimContext, T: Tick[], x: CamX, s: Scene, fps: number | 'var', phase = 0): Frame[] {
+export function ride(ctx: SimContext, T: Tick[], x: CamX, s: Scene, fps: number | 'var', phase = 0, late = 0): Frame[] {
   const P = ctx.player, sp = P.species, so = spriteOutline(sp.id)!, an = anatomyOf(sp, ctx.rules), M = ctx.world as unknown as MeshWorld;
   const rig = new Rig3D(); rig.x = x;
   const probe = rigWorldFor(ctx, M.model, null, true), sil = so.silhouette, walkClip = so.clips.walk;
   const walkRate = (clipLength(walkClip) / Math.max(1, walkClip.durations.length)) * 1.6, foot = partnerFootprint(sp, ctx.rules) || an.height / 3;
   const yaw = (s.yaw ?? 0) * D2R, out: Frame[] = [];
   rig.snapTo(T[0].x, T[0].y, T[0].z, yaw); rig.look(0, (s.pitch ?? 0) * D2R);
-  let lift = 0, liftFeet = NaN, n = 0, t = 0;
+  let lift = 0, liftFeet = NaN, n = 0, t = late / 60;
   const fade = new OwnFade(), pixels = new Map<string, [number, number][]>();
   const end = (T.length - 1) / 60;
   while (t < end - 1e-9) {
@@ -177,7 +178,7 @@ export function measure(F: Frame[]): Metrics {
 if (process.argv[1]?.endsWith('camfall.ts')) {
   const presets = (flag('--presets') ?? '7,8').split(',').map(Number), rates = (flag('--fps') ?? '60').split(',').map((f) => (f === 'var' ? 'var' as const : Number(f)));
   const tr = flag('--trace')?.split(':'), ids = tr ? [tr[0]] : (flag('--species') ?? 'pro') === 'pro' ? [...PROTOTYPE] : flag('--species')!.split(',');
-  const phases = Number(flag('--phases') ?? 1), only = tr ? [tr[1]] : flag('--only')?.split(','), scenes = SCENES.filter((s) => !only || only.some((o) => s.name.includes(o)));
+  const phases = Number(flag('--phases') ?? 1), offsets = Number(flag('--offsets') ?? 1), only = tr ? [tr[1]] : flag('--only')?.split(','), scenes = SCENES.filter((s) => !only || only.some((o) => s.name.includes(o)));
   const map = testMap(BOXES, 40, [2, 12]), by = flag('--by') ?? 'scenario';
   const rows = new Map<string, { id: string; m: Metrics }[]>();
   // the bodies are independent: they are shared out over `--jobs` processes (default 2, so a run stays quiet), each handing its rows back
@@ -197,8 +198,8 @@ if (process.argv[1]?.endsWith('camfall.ts')) {
       const T = track(ctx, s);
       for (const p of presets) for (const fps of rates) {
         const x = structuredClone(CAMX) as CamX; applyCamxPreset(p, x); if (flag('--cam')) applyCamxValues(camxValuesFrom(flag('--cam')!), x); x.on = true;
-        for (let ph = 0; ph < phases; ph++) {
-        const F = ride(ctx, T, x, s, fps, (ph / phases) * period);
+        for (let ph = 0; ph < phases * offsets; ph++) {
+        const F = ride(ctx, T, x, s, fps, ((ph % phases) / phases) * period, Math.floor(ph / phases) / offsets);
         if (tr) for (const f of F) console.log(p, f.t.toFixed(3), f.air ? 'a' : 'G', 'feet', f.feet.toFixed(3), 'lens', f.eye[1].toFixed(3), 'card', f.card.toFixed(3), 'lift', f.lift.toFixed(3), 'top', f.top.toFixed(1), 'fade', f.fade.toFixed(2), 'boom', f.boom.toFixed(2), 'parts', f.parts);
         const k = `${by === 'species' ? id : s.name}|${fps}|${p}`;
         (rows.get(k) ?? rows.set(k, []).get(k)!).push({ id, m: measure(F) });

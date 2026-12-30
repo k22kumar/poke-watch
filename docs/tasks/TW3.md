@@ -901,7 +901,9 @@ from `scripts/camfall.ts` is the same before and after.
   most `sag`° in the picture. A wall's top ahead is not ground to land on.
 - *The fall ahead.* The arm is measured along the fall for the next `ahead` s, and the lens comes in along a curve that
   reaches each cut as the body does. A wall in the way stops the predicted body. A cut seen late is met as fast as the
-  time left asks. A cut over within 0.1 s is not answered.
+  time left asks. A cut of at most two samples (0.05 s each) is held through, where the lens, left where it is on the arm,
+  stands clear of every solid all the way; the decision, once taken, stands for one sample more. "Keep in view" and the
+  general look ahead wait while the body falls.
 - *Over the head.* A lens pushed in stands where the highest pose is 1.5° under the crosshair, as the card is drawn from
   there. This never takes the lens up during a fall, also while the player turns the view. After a landing it catches up
   at 4 m/s.
@@ -917,52 +919,59 @@ from `scripts/camfall.ts` is the same before and after.
 | The arm cut as today, with a slower pull-in | Rejected: the lens would stand inside the ledge. |
 | The arm measured along the fall | Used. |
 
-**Before and after** (`npx tsx scripts/camfall.ts --presets 7,8 --phases 4`: 58 bodies, 4 walk phases, 60 fps). See-through: bodies
+**Before and after** (`npx tsx scripts/camfall.ts --presets 7,8,9 --phases 2 --offsets 3`: 58 bodies, 2 walk phases, 60 fps, the frames 0, 1/3 and 2/3 of a tick late). See-through: bodies
 at least half see-through, and the longest time. Crosshair: bodies over it, and the most degrees. Rise: the most the lens /
 the card / the lens after landing moves up in a frame (cm). Landing: the median body's hardest acceleration of the lens (m/s²). Jerk: median
 (1,000 m/s³). Arm: its largest change in a frame (m).
 
 | Scene | See-through | Crosshair | Rise | Landing | Jerk | Arm |
 |---|---|---|---|---|---|---|
-| low edge 0.45 | 26 (0.13 s) → 0 | 16 (2.6°) → 0 | 0.0 / 13.3 / 20.0 → 0.0 / 0.0 / 1.3 | 460 → 30 | 30.8 → 1.8 | 0.00 → 0.00 |
-| mid edge 1.45 | 46 (0.98 s) → 2 (0.05 s) | 39 (32.3°) → 0 | 22.5 / 13.3 / 25.0 → 0.0 / 0.0 / 6.7 | 1299 → 292 | 118.1 → 22.0 | 2.79 → 0.41 |
-| high edge 3.7 | 58 (1.52 s) → 27 (0.20 s) | 58 (50.3°) → 5 (1.0°) | 15.0 / 13.3 / 28.8 → 0.0 / 0.0 / 2.2 | 1631 → 304 | 229.2 → 25.6 | 2.79 → 0.41 |
-| high, diagonal | 49 (1.32 s) → 1 (0.02 s) | 47 (23.0°) → 0 | 7.5 / 13.3 / 25.0 → 0.0 / 0.0 / 5.4 | 1687 → 327 | 195.9 → 32.4 | 2.75 → 0.57 |
-| high, facing cam | 28 (2.18 s) → 8 (2.18 s) | 17 (9.7°) → 6 (3.4°) | 0.0 / 8.5 / 0.0 → 0.0 / 0.0 / 0.0 | 1253 → 163 | 111.7 → 7.9 | 0.00 → 0.00 |
-| steps up and down | 27 (1.05 s) → 0 | 18 (3.1°) → 0 | 0.0 / 0.0 / 0.0 → 0.0 / 0.0 / 0.0 | 0 → 0 | 26.2 → 26.2 | 0.00 → 0.00 |
-| jump on, walk off | 44 (0.92 s) → 8 (0.15 s) | 39 (32.7°) → 3 (0.8°) | 22.5 / 13.3 / 0.0 → 0.0 / 0.0 / 0.0 | 439 → 59 | 113.4 → 37.8 | 2.79 → 0.25 |
-| jump off 3.7 | 25 (0.88 s) → 0 | 22 (13.5°) → 0 | 0.0 / 0.0 / 25.0 → 0.0 / 0.0 / 5.1 | 1440 → 256 | 102.1 → 37.8 | 2.93 → 0.44 |
-| flat jump | 4 (0.13 s) → 0 | 1 (0.5°) → 0 | 0.0 / 0.0 / 0.0 → 0.0 / 0.0 / 0.0 | 1057 → 74 | 74.4 → 37.8 | 0.00 → 0.00 |
-| three jumps | 4 (0.20 s) → 0 | 1 (0.5°) → 0 | 0.0 / 0.0 / 0.0 → 0.0 / 0.0 / 0.0 | 1057 → 682 | 74.4 → 38.7 | 0.00 → 0.00 |
-| dash off 1.45 | 29 (0.25 s) → 0 | 20 (6.1°) → 0 | 0.0 / 13.3 / 0.0 → 0.0 / 0.0 / 0.0 | 900 → 88 | 58.6 → 5.9 | 0.00 → 0.00 |
-| beside a wall 2.0 | 56 (1.18 s) → 19 (0.12 s) | 55 (41.6°) → 2 (1.9°) | 15.0 / 13.3 / 25.0 → 0.0 / 0.0 / 6.7 | 1708 → 418 | 185.9 → 28.5 | 2.79 → 0.41 |
-| between walls 2.0 | 56 (1.18 s) → 19 (0.12 s) | 55 (41.6°) → 2 (1.9°) | 15.0 / 13.3 / 25.0 → 0.0 / 0.0 / 6.7 | 1708 → 418 | 185.9 → 28.5 | 2.79 → 0.41 |
-| against a wall 3.7 | 58 (1.73 s) → 28 (0.22 s) | 58 (56.8°) → 8 (0.7°) | 15.0 / 13.3 / 1.1 → 0.0 / 0.0 / 1.6 | 1631 → 311 | 235.3 → 24.5 | 2.79 → 0.41 |
-| tunnel 1.45 | 47 (1.78 s) → 3 (1.58 s) | 41 (32.3°) → 1 (18.9°) | 22.5 / 13.3 / 25.0 → 3.9 / 0.0 / 6.7 | 1299 → 288 | 118.1 → 22.0 | 2.79 → 0.41 |
-| mid, looking up | 28 (0.52 s) → 7 (0.10 s) | 25 (18.4°) → 6 (10.9°) | 22.5 / 13.3 / 25.5 → 0.0 / 0.0 / 6.7 | 1199 → 397 | 117.4 → 26.4 | 3.10 → 0.27 |
-| mid, looking down | 37 (0.98 s) → 7 (0.93 s) | 26 (8.2°) → 1 (1.0°) | 0.0 / 13.3 / 0.0 → 0.0 / 0.0 / 0.0 | 900 → 88 | 58.6 → 5.9 | 0.00 → 0.00 |
+| low edge 0.45 | 26 (0.15 s) → 0 | 14 (3.5°) → 0 | 0.0 / 13.3 / 20.0 → 0.0 / 0.0 / 0.0 | 469 → 40 | 30.7 → 2.4 | 0.00 → 0.00 |
+| mid edge 1.45 | 44 (0.98 s) → 4 (0.05 s) | 40 (36.3°) → 0 | 22.5 / 13.3 / 25.0 → 0.0 / 0.0 / 6.7 | 1335 → 134 | 122.9 → 9.6 | 2.79 → 0.48 |
+| high edge 3.7 | 58 (1.52 s) → 29 (0.13 s) | 58 (51.9°) → 6 (1.0°) | 15.0 / 13.3 / 28.8 → 0.0 / 0.0 / 1.8 | 1606 → 291 | 218.1 → 24.5 | 3.04 → 0.75 |
+| high, diagonal | 50 (1.32 s) → 2 (0.02 s) | 48 (23.0°) → 0 | 8.9 / 13.3 / 25.0 → 1.3 / 0.0 / 0.7 | 1736 → 266 | 187.4 → 24.0 | 2.79 → 0.58 |
+| high, facing cam | 26 (2.18 s) → 8 (2.18 s) | 17 (9.3°) → 6 (3.4°) | 0.0 / 8.5 / 0.0 → 0.0 / 0.0 / 0.0 | 1264 → 157 | 100.3 → 8.0 | 0.00 → 0.00 |
+| steps up and down | 28 (1.05 s) → 0 | 19 (3.6°) → 0 | 0.0 / 0.0 / 0.0 → 0.0 / 0.0 / 0.0 | 0 → 0 | 26.6 → 26.6 | 0.00 → 0.00 |
+| jump on, walk off | 45 (1.07 s) → 9 (0.15 s) | 41 (36.7°) → 2 (1.2°) | 22.5 / 13.3 / 0.0 → 0.0 / 0.0 / 0.0 | 400 → 62 | 156.4 → 62.4 | 2.79 → 0.41 |
+| jump off 3.7 | 25 (0.87 s) → 0 | 21 (13.5°) → 0 | 0.0 / 0.0 / 25.0 → 0.0 / 0.0 / 3.1 | 1572 → 251 | 157.5 → 62.4 | 2.93 → 0.32 |
+| flat jump | 2 (0.13 s) → 0 | 1 (0.5°) → 0 | 0.0 / 0.0 / 0.0 → 0.0 / 0.0 / 0.0 | 909 → 71 | 116.0 → 62.4 | 0.00 → 0.00 |
+| three jumps | 4 (0.20 s) → 0 | 1 (0.5°) → 0 | 0.0 / 0.0 / 0.0 → 0.0 / 0.0 / 0.0 | 1415 → 873 | 116.0 → 63.1 | 0.00 → 0.00 |
+| dash off 1.45 | 31 (0.23 s) → 0 | 20 (6.2°) → 0 | 0.0 / 13.3 / 0.0 → 0.0 / 0.0 / 0.0 | 826 → 85 | 56.5 → 5.5 | 0.00 → 0.00 |
+| beside a wall 2.0 | 55 (1.20 s) → 10 (0.12 s) | 55 (44.6°) → 0 | 23.3 / 13.3 / 25.0 → 0.0 / 0.0 / 6.8 | 1704 → 290 | 177.1 → 21.7 | 3.04 → 0.57 |
+| between walls 2.0 | 55 (1.20 s) → 10 (0.12 s) | 55 (44.6°) → 0 | 23.3 / 13.3 / 25.0 → 0.0 / 0.0 / 6.8 | 1704 → 290 | 177.1 → 21.7 | 3.04 → 0.57 |
+| against a wall 3.7 | 58 (1.73 s) → 30 (0.13 s) | 58 (56.8°) → 10 (0.7°) | 15.0 / 13.3 / 1.1 → 0.0 / 0.0 / 0.3 | 1624 → 291 | 230.1 → 24.5 | 3.04 → 0.63 |
+| tunnel 1.45 | 46 (1.78 s) → 5 (1.13 s) | 42 (36.3°) → 1 (18.9°) | 22.5 / 13.3 / 25.0 → 3.7 / 0.0 / 6.7 | 1301 → 150 | 122.9 → 10.0 | 2.79 → 0.48 |
+| mid, looking up | 28 (0.52 s) → 9 (0.10 s) | 27 (22.3°) → 6 (6.7°) | 22.5 / 13.3 / 25.5 → 0.0 / 0.0 / 6.8 | 1176 → 187 | 114.0 → 13.7 | 3.10 → 0.30 |
+| mid, looking down | 32 (0.88 s) → 7 (0.88 s) | 23 (8.7°) → 1 (1.0°) | 0.0 / 13.3 / 0.0 → 0.0 / 0.0 / 0.0 | 826 → 85 | 56.5 → 5.5 | 0.00 → 0.00 |
 
-The view turns by a hair before every frame of this table, as the page does while the mouse moves; without that preset 8's
-numbers are the same. The lens is never inside a solid in either preset. At 30, 120 and uneven frame rates the rise in a
-fall (none) and the see-through (0 at the low edge, at most 2 bodies at the middle one, 20 to 22 at the high one) hold. The
-hardest landing does not: at the high edge the median is 243 m/s² at 30 fps, 304 at 60 and 372 at 120, because a shorter
-frame shows the turn of the arm's end more sharply. Cost (`rigstats --campreset`): 31–47 rays and 25–46 µs a frame,
-against 31–46 and 25–38.
+The view turns by a hair before every frame of this table, as the page does while the mouse moves. The lens is never inside a
+solid in any preset. How often the arm changes by over 0.7 m in a frame (the six ledge and wall scenes, 58 bodies; 60 fps with
+five frame offsets):
 
-**What each part gives** (high edge, one walk phase): without "over the head" 53 bodies cross the crosshair (47.9°); without the
+| Preset | 60 fps | 144 fps | Uneven rate | Largest |
+|---|---|---|---|---|
+| 7 | 1,299 of 1,740 | 262 of 348 | 257 of 348 | 3.05 m |
+| 8 | 0 of 1,740 | 9 of 348 | 2 of 348 | 0.96 m |
+| 9 | 0 of 1,740 | 6 of 348 | 0 of 348 | 1.12 m |
+
+**What each part gives** (high edge, one walk phase, measured on the first build of the look ahead): without "over the head" 53 bodies cross the crosshair (47.9°); without the
 look ahead the arm hops 2.79 m in a frame; with no landing ease the median hardest landing is 600 m/s² instead of 304.
 
 **Limits:**
-- Off a 3.7 m ledge 27 bodies are still see-through, for at most 0.2 s, and 5 cross the crosshair by at most 1.0°. The
+- Off a 3.7 m ledge 29 bodies are still see-through, for at most 0.13 s, and 6 cross the crosshair by at most 1.0°. The
   lens is not allowed up during a fall, so the highest pose can pass it for a few frames.
+- Because the camera waits out a short cut instead of diving in, a ledge can hide over half of the body for a moment: off a
+  1.45 m ledge 25 bodies with preset 8 (at most 0.22 s) and 29 with preset 9 (0.27 s), beside a wall at most 0.32 s. The outline
+  behind walls shows it meanwhile.
+- Off a high ledge walked at 45° the lens can rise by up to 1.3 cm in a frame of the fall.
 - While a ledge or wall holds the camera close, the Pokémon stands lower: the median body's head 15° under the crosshair at worst, against 7°.
   For a moment only the ears of Azurill or the head and hands of Hariyama show. The alternative is covering the crosshair.
 - In a fall the feet's lowest rows hang under the body's feet by more: 33 cm for the median body against 15, and 1.6 m against 1.1 for the
   longest-reaching one. In a flat jump it is 3 cm against 0. This departs from task JL's exact alignment (D45), for
   the own Pokémon under this preset only.
-- Looking up 20° off a 1.45 m ledge, 6 bodies cross the crosshair after the landing (25 with preset 7), and 5 leave the
-  picture at the bottom for up to 0.4 s.
-- Under a roof the lens can still rise during a fall, by up to 3.9 cm in a frame: the roof held it down, and the fall frees it.
+- Looking up 20° off a 1.45 m ledge, 6 bodies cross the crosshair after the landing (27 with preset 7), and 3 leave the
+  picture at the bottom for up to 0.07 s.
+- Under a roof the lens can still rise during a fall, by up to 3.7 cm in a frame: the roof held it down, and the fall frees it.
 - Walking toward the camera, 8 bodies are see-through even at rest: their front poses are taller than the rear ones the
   fit measures. Preset 7 has the same.
 - Under a low roof (4.15 m of room) Corviknight covers the crosshair even at rest in both presets: there is no room over it.
@@ -989,6 +998,15 @@ the first build broke three of its own rules in real play. Each fault has a test
    other sizes. Test: "another body tagged in".
 5. The switch turned on in the middle of a fall could throw the lens up by 0.49 m. Test: "switched on in the middle".
 
+**Review round 2 (2026-12-30, FIX), and what changed.** All earlier measurements drew their frames exactly on the sim's ticks,
+which a screen does not. Between ticks the arm still jumped by up to 2.8 m (Eelektross and Totodile off a 1.45 m ledge).
+1. A cut was a graze or not by how many samples it covered, so the same cut counted as short from far away and as long when
+   it came. And the "keep in view" rule pulled the arm in at full speed to see feet the ledge hid, which took the lens down
+   into that ledge. The rule for short cuts above replaces both. Test: "wherever a frame falls between two ticks".
+   `scripts/camfall.ts --offsets n` now measures it.
+2. With a wall behind the camera an evolution moved the lens by up to 2.35 m in a frame: the highest pose changed at once.
+   It now eases with the other sizes. Test: "another body tagged in with a wall behind the camera".
+
 ### Lower, and a soft circle (2026-12-30)
 
 The owner (2026-12-30): "The camera feels slightly too high on taller Pokémon. I suspect a lower camera position may provide a
@@ -998,7 +1016,7 @@ playable bodies, with no per-Pokémon adjustment. Preset 9, "Fit, low and clear"
 `frame.level` and `fade.zone`. Presets 0 to 8 are unchanged, and with the flag off the page is pixel-identical on both
 backends (`tools/framecheck.mjs`).
 
-**Why the camera was too high** (240 measured bodies, preset 8):
+**Why the camera was too high** (240 measured bodies, `framedSpecies()`; preset 8, `Rig3D` at rest on open ground, the bodies of `tests/camshape.test.ts`):
 1. The gap over the head was an angle. In metres it grows with the distance: the lens stood 0.7 m over the middle of the head
    for a Charmander-sized body and 1.8 m for the biggest, in a world whose size does not change.
 2. The lens stood over the highest single pose. For 69 of 240 bodies that is over 15 % higher than the head usually is (Ho-Oh
@@ -1035,20 +1053,20 @@ Width and shape were already in the size law (`frame.shape`). Depth does not exi
 Hariyama's lens at rest is 3.92 m. The owner's own setting for it (`frame.tall:2.25,height:-0.55`) gives 3.93 m, and was not
 used to find the rule's form.
 
-**Result, flashes** (`npx tsx scripts/camfall.ts --presets 8,9 --phases 2`: 58 bodies, 60 fps). A flash: the picture's opacity
+**Result, flashes** (the same runs as the table of "Edges, falls and landings"). A flash: the picture's opacity
 changes by a fifth or more within 0.05 s. Thin: the most of the picture that is see-through at once.
 
 | Scene | Bodies that flash, and the most times | Thin |
 |---|---|---|
 | run and turn on the flat (3 s) | 3 (14) → 0 | 63 → 12 % |
 | off a 1.45 m ledge, looking down | 7 (14) → 0 | 75 → 9 % |
-| off a 3.7 m ledge | 24 (4) → 0 | 75 → 8 % |
+| off a 3.7 m ledge | 29 (4) → 0 | 75 → 8 % |
 | off a 3.7 m ledge, facing the camera | 8 (10) → 0 | 75 → 12 % |
-| against a wall | 25 (4) → 0 | 74 → 8 % |
-| beside a wall | 8 (2) → 0 | 75 → 8 % |
-| tunnel | 3 (3) → 0 | 75 → 11 % |
+| against a wall | 30 (4) → 0 | 74 → 8 % |
+| beside a wall | 10 (1) → 0 | 63 → 8 % |
+| tunnel | 5 (5) → 0 | 75 → 11 % |
 
-All 18 scenes end at 0 flashes, also at 30, 120 and uneven frame rates. Within 1° of the crosshair the picture is never more
+All 18 scenes end at 0 flashes, also at 30, 144 and uneven frame rates. Within 1° of the crosshair the picture is never more
 than 20 % solid. The lens is never inside a solid. Cost: `rigstats --gate --campreset 9` passes; the GPU's share is the
 `render` profile's to judge.
 
@@ -1084,10 +1102,10 @@ over a range of 60 times. The tests hold rules, not the tuned numbers.
 - The tip of a big Pokémon's head is often soft while it walks: it stands inside the circle. "Soft circle: solid from" and
   "Fit: closest walking pose" move it.
 - The highest pose passes the crosshair more often than in preset 8, because the lens no longer stands over it: at some moment
-  of the flat run in 11 of 58 bodies (at most 4.1°; none in preset 8), in the falls in 4 to 14 (at most 12.1°; 0 to 8 in
+  of the flat run in 11 of 58 bodies (at most 4.1°; none in preset 8), in the falls in 4 to 15 (at most 12.1°; 0 to 10 in
   preset 8). The circle covers it.
-- Golem, beside a wall at the moment it lands, has its arm cut by 1.46 m in one frame (0.41 m in preset 8).
-- Under a low roof there is no room over Corviknight: it stands 10.6° over the crosshair, with the circle open.
+- The arm still changes by up to 1.12 m in one frame at 144 fps (Dugtrio, a 3.7 m ledge walked at 45°), in 6 of 348 runs.
+- Under a low roof there is no room over Corviknight: it stands 10.0° over the crosshair, with the circle open.
 - While aiming at the ground the biggest bodies still look down from 5.8 m. A lens that keeps the head under the crosshair
   cannot be lower at that distance.
 - The flicker when the Pokémon is hit is not this effect: the picture blinks 20 times a second while it cannot be hurt

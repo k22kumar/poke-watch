@@ -168,7 +168,7 @@ test('TW3: with the experiment camera on, close range: the first target the cros
   } finally { CAMX.on = false; }
 });
 
-for (const preset of [1, 5, 6, 7, 8]) test(`TW3: with "${CAMX_PRESETS[preset].name}" the crosshair on a small target is on it, clear, and the shot lands`, () => {
+for (const preset of [1, 5, 6, 7, 8, 9]) test(`TW3: with "${CAMX_PRESETS[preset].name}" the crosshair on a small target is on it, clear, and the shot lands`, () => {
   CAMX.on = true;
   applyCamxPreset(preset);
   try {
@@ -185,7 +185,7 @@ for (const preset of [1, 5, 6, 7, 8]) test(`TW3: with "${CAMX_PRESETS[preset].na
 test('TW3: while the body falls, what the crosshair is on is what the shot is aimed at, a moving target included, in every frame', () => {
   CAMX.on = true;
   try {
-    for (const preset of [7, 8]) for (const id of BODIES) {
+    for (const preset of [7, 8, 9]) for (const id of BODIES) {
       applyCamxPreset(preset);
       const ctx = scene(id, false);
       try {

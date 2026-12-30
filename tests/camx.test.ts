@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
 import { CAMX, CAMX_PRESETS, CAMX_ROWS, OBSTRUCTION_CODE, applyCamxPreset, camxPresetFrom, obstructionOf, type CamX } from '../src/rules/camx';
+import { BOXES, SCENES, ride, track } from '../scripts/camfall';
 import { framedSpecies, playFrames, spriteOutline } from '../scripts/lib/silhouette';
 import { TESTING_ROWS } from '../src/rules/picture';
 import { ObstructionIndex } from '../src/render/world3d/tactical';
@@ -638,6 +639,26 @@ test('smooth falls: off a high ledge that cuts the arm, the head stays under the
   }
 });
 
+test('smooth falls: wherever a frame falls between two ticks, an edge takes the arm in over several frames, never in one', () => {
+  // the sim's own walk off the ledges of scripts/camfall.ts, by bodies whose arm the edge cuts for about as long as the
+  // rule's limit: a cut counted now short, now long throws the arm in
+  for (const id of ['eelektross', 'totodile', 'togetic', 'azumarill', 'bayleef']) {
+    const ctx: SimContext = createRun({ seed: 1, species: id, targets: { id: 'none', targets: [] }, ruleOverrides: { world: { map: testMap(BOXES, 40, [2, 12]) } } } as never);
+    try {
+      for (const s of SCENES.filter((s) => s.name === 'mid edge 1.45' || s.name === 'beside a wall 2.0')) {
+        const T = track(ctx, s);
+        for (const preset of [8, 9]) for (let late = 0; late < 5; late++) {
+          const F = ride(ctx, T, camx((c) => applyCamxPreset(preset, c)), s, 60, 0, late / 5), full = Math.max(...F.map((f) => f.boom));
+          F.forEach((f, i) => {
+            assert.equal(f.near, 0, `${id}, ${s.name}, preset ${preset}: the lens is clear of every solid`);
+            if (i) assert.ok(Math.abs(f.boom - F[i - 1].boom) < full / 4, `${id}, ${s.name}, preset ${preset}, ${late / 5} of a tick late, ${f.t.toFixed(3)} s: the arm goes from ${F[i - 1].boom} to ${f.boom} m in a frame`);
+          });
+        }
+      }
+    } finally { disposeRun(ctx); }
+  }
+});
+
 test('smooth falls: a wall\'s top ahead of the fall is no ground to land on: the lens never rises toward it', () => {
   for (const id of FALLERS) for (const top of [1.2, 2.5]) {
     const rig = new Rig3D(), o = spriteOutline(id)!.outline;
@@ -720,13 +741,42 @@ test('smooth falls: the fall ahead runs on past the edge in the open, and stops 
 });
 
 test('fit: another body tagged in moves the lens from where it was, without a hop', () => {
-  for (const preset of [7, 8]) for (const [from, to] of [['hariyama', 'charmander'], ['charmander', 'hariyama'], ['corviknight', 'tynamo']]) {
+  for (const preset of [7, 8, 9]) for (const [from, to] of [['hariyama', 'charmander'], ['charmander', 'hariyama'], ['corviknight', 'tynamo']]) {
     const rig = new Rig3D(), ys: number[] = [];
     rig.x = camx((c) => applyCamxPreset(preset, c));
     for (let k = 0; k < 200; k++) { const id = k < 5 ? from : to; rig.update(frameOf(id, 0, 0, 0, { outline: spriteOutline(id)!.outline, support: 0 })); ys.push(rig.eye[1]); }
     const sign = Math.sign(ys.at(-1)! - ys[4]), most = Math.abs(ys.at(-1)! - ys[4]);
     for (let k = 5; k < 200; k++) assert.ok((ys[k] - ys[k - 1]) * sign > -0.02 * most, `preset ${preset}, ${from} to ${to}, frame ${k}: ${ys[k - 1]} to ${ys[k]}`);
     assert.ok(Math.abs(ys[5] - ys[4]) < 0.1 * most, `${from} to ${to}: the first frame moves ${ys[5] - ys[4]} of ${most} m`);
+  }
+});
+
+test('fit: another body tagged in with a wall behind the camera moves the lens without a hop too', () => {
+  // a wall `room` m behind the body: the lens is pulled in, and stands over the highest pose
+  for (const room of [1.5, 3]) for (const preset of [8, 9]) for (const [from, to] of [['charmander', 'charmeleon'], ['makuhita', 'hariyama'], ['shelgon', 'salamence'], ['hariyama', 'charmander']]) {
+    const probe: RigProbe = { free: (_x, _y, z, _dx, _dy, dz, len) => (dz < 0 ? Math.min(len, Math.max(0, (z + room) / -dz)) : len), up: (_x, _y, _z, len) => len, near: (_x, _y, z) => z < -room - 1e-6 };
+    const rig = new Rig3D(), ys: number[] = [], most: number[] = [];
+    rig.x = camx((c) => applyCamxPreset(preset, c));
+    rig.snapTo(0, 0, 0, 0);
+    for (let k = 0; k < 220; k++) { rig.update(frameOf(k < 60 ? from : to, 0, 0, 0, { outline: spriteOutline(k < 60 ? from : to)!.outline, support: 0, probe })); ys.push(rig.eye[1]); if (k > 60) most.push(Math.abs(ys[k] - ys[k - 1])); }
+    const way = Math.abs(ys.at(-1)! - ys[59]);
+    assert.ok(Math.abs(ys[60] - ys[59]) < 0.1 * way + 0.02 && Math.max(...most) < 0.2 * way + 0.02, `preset ${preset}, ${from} to ${to}, ${room} m: ${ys[60] - ys[59]} m in the first frame, ${Math.max(...most)} m at most, of ${way} m`);
+  }
+});
+
+test('fit: a lens pushed in by a wall covers the crosshair no more than the open view does: it stands over the highest pose', () => {
+  for (const id of ['hariyama', 'golem', 'salamence', 'corviknight']) for (const preset of [8, 9]) {
+    const o = spriteOutline(id)!.outline;
+    // how far the highest walking pose reaches over the crosshair, with a wall `room` m behind the body
+    const top = (room: number) => {
+      const rig = new Rig3D(), probe: RigProbe = { free: (_x, _y, z, _dx, _dy, dz, len) => (dz < 0 ? Math.min(len, Math.max(0, (z + room) / -dz)) : len), up: (_x, _y, _z, len) => len, near: (_x, _y, z) => z < -room - 1e-6 };
+      rig.x = camx((c) => applyCamxPreset(preset, c));
+      rig.snapTo(0, 0, 0, 0);
+      for (let k = 0; k < 90; k++) rig.update(frameOf(id, 0, 0, 0, { outline: o, support: 0, probe }));
+      return subjectBox(rig, [0, 0, 0], { l: 0, r: 0, t: o.body!.peak, b: 0, dy: 0 }, rig.keepOut).top;
+    };
+    const open = top(100), near = top(1.5);
+    assert.ok(near < Math.max(0, open) + 0.5, `${id}, preset ${preset}: ${near}° over the crosshair beside a wall, ${open}° in the open`);
   }
 });
 
