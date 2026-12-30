@@ -943,7 +943,7 @@ the card / the lens after landing moves up in a frame (cm). Landing: the median 
 The lens is never inside a solid in either preset. At 30, 120 and uneven frame rates preset 8 keeps the same result: no rise in
 a fall from the 0.45, 1.45 and 3.7 m tops, and no see-through at the low edge. The page itself (the range's 0.45 m step,
 1.40 m wall and 3.70 m shelf; Charmander, Hariyama, Azurill, Diglett, Salamence, Corviknight, Tynamo, Dugtrio): preset 7
-puts the body over the crosshair in 17 of 24 walks, preset 8 in 1 (Corviknight, 2.1° for 3 frames, squeezed between the
+puts the body over the crosshair in 18 of 24 walks, preset 8 in 1 (Corviknight, 2.1° for 3 frames, squeezed between the
 shelf and a wall). Cost (`rigstats --campreset`): 31–47 rays and 25–46 µs a frame, against 31–46 and 25–38.
 
 **What each part gives** (high edge, one walk phase): without "over the head" 54 bodies cross the crosshair (47°); without the
@@ -958,6 +958,7 @@ look ahead the arm hops 2.79 m in a frame; with no landing ease the hardest land
   longest-reaching one. In a flat jump it is 3 cm against 0. This departs from task JL's exact alignment (D45), for
   the own Pokémon under this preset only.
 - Looking up 20° off a 1.45 m ledge, 9 bodies cross the crosshair for up to 0.13 s after the landing (25 with preset 7).
+- Under a roof the lens can still rise during a fall, by up to 3.9 cm in a frame: the roof held it down, and the fall frees it.
 - Walking toward the camera, 8 bodies are see-through even at rest: their front poses are taller than the rear ones the
   fit measures. Preset 7 has the same.
 - Under a low roof (4.15 m of room) Corviknight covers the crosshair even at rest in both presets: there is no room over it.
