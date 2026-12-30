@@ -829,6 +829,14 @@ Limits:
 - Large bodies are pulled in by walls more often: Hariyama on 16.5 % of the replay tracks' frames, against 10.7 % with
   preset 6 as shipped and 11.2 % with the game's camera. The see-through distances grow with the body, so near walls it
   is also at least half see-through on 4.7 % of those frames, against 3.5 % and 0.1 %.
+- Walking off a low edge, the card rises faster than the lens may, so for a moment the framing misses its 1.5°. Off a
+  0.45 m top, 20 of the 58 playable bodies go at least half see-through for up to 0.1 s, and 11 cross the crosshair
+  (Azurill by the most, 3.6°). This is the cost of never lifting the lens off an edge, and is shorter than without the
+  rise. Jumping onto a low top and running on off it gives nearly the same: 20 fade, 10 cross.
+- After a fall the lens comes down at up to about twice the feet's speed over the last stretch: from a 3.7 m ledge,
+  43–55 cm a frame at 60 fps, against 24 without the rise. It does not bounce.
+- A Pokémon with a longer reach swapped in while hovering gets no more rise until its feet move (Charmander to Salamence
+  holds 0.22 m). Only the opt-in swap mode can show it.
 
 Decided without asking (D10):
 - **Medians of the rear views, not the outline's largest pose.** Test: "fit: every measured Pokémon stands its head".
