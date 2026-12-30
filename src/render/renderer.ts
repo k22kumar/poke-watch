@@ -842,7 +842,7 @@ export class Renderer {
       this.airLift = airLift(this.airLift, this.airFeetY, py, ctx.world.supportAt(px, py, pz), below * rise, dt, FRAMING.airFeet.rate, edge);
       this.airFeetY = py;
     } else { this.airLift = 0; this.airFeetY = NaN; }
-    // the keep-out around the crosshair (CHASE_CONFIG.reticle): the framing keeps the sprite out of it; where it cannot
+    // the keep-out around the crosshair (CHASE_CONFIG.reticle; the experiment camera's own rows): the framing keeps the sprite out of it; where it cannot
     // (a wall on the shoulder, a slab over the pivot, a frame past the fixed combat allowance), the sprite dissolves by
     // how far the frame about to be drawn reaches in: at once going in, eased out over a quarter of a second
     let keep = 0;
@@ -850,7 +850,7 @@ export class Renderer {
     if (sil && ps) {
       const clip = ps.art.clips[state], dir = dirIndex(P.facing - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
       const fb = sil.frames[state]?.[row]?.[Math.min(frameAt(clip, t), clip.frames[row].length - 1)];
-      if (fb) { const ov = overlayReach(clip); keep = fadeFor(subjectBox({ eye: this.eye, yaw: this.yaw, viewPitch: this.pitch }, [px, sy, pz], cardOf(fb, ps.size.scale, ov.x, ov.y + this.airLift), CHASE_CONFIG.reticle).depth); }
+      if (fb) { const ov = overlayReach(clip); keep = fadeFor(subjectBox({ eye: this.eye, yaw: this.yaw, viewPitch: this.pitch }, [px, sy, pz], cardOf(fb, ps.size.scale, ov.x, ov.y + this.airLift), this.rig.keepOut).depth) * this.rig.keepOut.strength; }
     }
     this.keepFade = Math.max(keep, this.keepFade - dt / 0.25);
     const close = Math.max(near, this.keepFade);
@@ -876,13 +876,13 @@ export class Renderer {
   private readonly airLifts = new AirLifts();
   airFeet = false;
   /** Third person: where the player's own sprite frame drawn last frame lies on screen, measured against the keep-out
-   *  around the crosshair (render/framing.ts subjectBox, CHASE_CONFIG.reticle): bounds in degrees from the crosshair, the
+   *  around the crosshair (render/framing.ts subjectBox, Rig3D.keepOut): bounds in degrees from the crosshair, the
    *  same as screen fractions (`screen`: 0..1 from the left / top), how far inside the keep-out it is (`depth`, deg; 0 or
    *  less: outside), and what was drawn. For captures and diagnostics (pokewatch.renderer.subjectBox()) */
   subjectBox(): (SubjectBox & { screen: { left: number; right: number; top: number; bottom: number }; state: AnimState; row: number; frame: number; fade: number }) | null {
     const d = this.drawn;
     if (!d) return null;
-    const b = subjectBox({ eye: this.eye, yaw: this.yaw, viewPitch: this.pitch }, d.anchor, d.card, CHASE_CONFIG.reticle);
+    const b = subjectBox({ eye: this.eye, yaw: this.yaw, viewPitch: this.pitch }, d.anchor, d.card, this.rig.keepOut);
     const tv = Math.tan(this.rig.fov / 2), th = tv * (this.width / this.height), R = Math.PI / 180;
     const sx = (a: number) => 0.5 + Math.tan(a * R) / th / 2, sy = (a: number) => 0.5 - Math.tan(a * R) / tv / 2;
     return { ...b, screen: { left: sx(b.left), right: sx(b.right), top: sy(b.top), bottom: sy(b.bottom) }, state: d.state, row: d.row, frame: d.frame, fade: d.fade };

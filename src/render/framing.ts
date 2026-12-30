@@ -8,7 +8,7 @@
 //                        `side` degrees or below `below` degrees (the crosshair is the view axis)
 //   the framing law      the ideal arm (back distance, shoulder offset, pivot height) for a sprite's measured outline:
 //                        its top-right corner sits on the keep-out's lower-left corner
-import { TEXELS_PER_METRE, type FrameBounds, type Silhouette } from '../assets/art';
+import { TEXELS_PER_METRE, dirIndex, type FrameBounds, type Silhouette } from '../assets/art';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -108,13 +108,15 @@ export function fadeFor(depth: number): number {
 /** A sprite's outline as the rig frames it, in metres before the stretch, procedural offsets included: the ordinary body
  *  (idle + walk, all rows: `top` above the anchor, `right` / `left` of it, `drop` below it) and the combat frames'
  *  outermost (right, top) corners. A PMD sprite's anchor is the middle of its ground footprint, so the picture reaches
- *  below it (`drop`, 0 when absent): the body's drawn height is `top + drop` */
-export interface Outline { top: number; right: number; left: number; drop?: number; combat: readonly (readonly [number, number])[] }
+ *  below it (`drop`, 0 when absent): the body's drawn height is `top + drop`. `stand`: the top of the idle frames seen from
+ *  behind (absent: not measured) */
+export interface Outline { top: number; stand?: number; right: number; left: number; drop?: number; combat: readonly (readonly [number, number])[] }
 
 /** A measured silhouette (texels) at the species' drawn scale (SpeciesSizing.scale × any authored scale) as an Outline */
 export function outlineOf(s: Silhouette, scale: number): Outline {
-  const k = scale / TEXELS_PER_METRE;
-  return { top: s.body.t * k + s.bodyOver.y, right: s.body.r * k + s.bodyOver.x, left: s.body.l * k + s.bodyOver.x, drop: s.body.b * k, combat: s.combat.map((c) => [c.r * k + c.ox, c.t * k + c.oy] as const) };
+  const k = scale / TEXELS_PER_METRE, idle = s.frames.idle, back = idle?.[dirIndex(Math.PI)] ?? idle?.[0];
+  const stand = back?.length ? Math.max(...back.map((b) => b?.t ?? 0)) : 0;
+  return { ...(stand > 0 ? { stand: stand * k + s.bodyOver.y } : {}), top: s.body.t * k + s.bodyOver.y, right: s.body.r * k + s.bodyOver.x, left: s.body.l * k + s.bodyOver.x, drop: s.body.b * k, combat: s.combat.map((c) => [c.r * k + c.ox, c.t * k + c.oy] as const) };
 }
 
 /** The outline assumed for a subject whose art is not measured (a Node run that decodes no atlas, a synthetic frame):

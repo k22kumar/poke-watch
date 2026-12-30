@@ -429,3 +429,48 @@ test('every other camera number is a row the experiment reads (owner, 2026-12-21
 test('every testing row carries its explanation: the panel draws `help` under each row (owner, 2026-12-21: "add some comments so when i tweak something I can read what it changes")', () => {
   for (const r of TESTING_ROWS) assert.ok(typeof r.help === 'string' && r.help.trim().length >= 20, `${r.group}: ${r.label} has a plain explanation`);
 });
+
+/** the centred preset with changes, at rest on open ground at its starting angle: the rig and the idle/walk outline's box */
+function centredRest(id: string, change: (c: CamX) => void) {
+  const rig = new Rig3D(), o = spriteOutline(id)!.outline;
+  rig.x = camx((c) => { applyCamxPreset(6, c); change(c); });
+  rig.update(frameOf(id, 0, 0, 0, { outline: o }));
+  return { rig, o, box: subjectBox(rig, [0, 0, 0], { l: o.left, r: o.right, t: o.top, b: o.drop ?? 0 }, rig.keepOut) };
+}
+
+test('centred: the side offset moves the Pokémon left (or right) by about its degrees, the same for every size', () => {
+  for (const id of ['tynamo', 'charmander', 'hariyama']) for (const deg of [-10, -4, 0, 4, 10]) {
+    const { rig } = centredRest(id, (c) => { c.frame.across = deg; });
+    const x = seen(rig, 0, rig.eyeH, 0)[0];
+    assert.ok(Math.abs(x + deg) < 0.12 * Math.abs(deg) + 1e-6, `${id} at ${deg}: ${x}`);
+  }
+});
+
+test('centred: the standing pose row puts each standing head on the gap', () => {
+  for (const id of PROTOTYPE) {
+    const { rig, o } = centredRest(id, (c) => { c.frame.standing = true; });
+    assert.ok(o.stand && o.stand > 0 && o.stand <= o.top + 1e-9, id);
+    const top = subjectBox(rig, [0, 0, 0], { l: 0, r: 0, t: o.stand, b: 0 }, rig.keepOut).top;
+    assert.ok(Math.abs(top + rig.x.frame.side) < 0.01, `${id}: ${top}`);
+  }
+});
+
+test('centred: a size exponent under 1 draws big Pokémon bigger and small ones smaller, and 1 changes nothing', () => {
+  const back = (id: string, exponent: number) => centredRest(id, (c) => { c.size.exponent = exponent; c.distance = 0.3; c.frame.wide = 0; }).rig;
+  for (const id of ['tynamo', 'charmander', 'hariyama']) {
+    const { o } = centredRest(id, () => {}), even = back(id, 1), soft = back(id, 0.7), height = frameOf(id, 0, 0, 0).height;
+    assert.ok(Math.abs(even.backWant - even.x.frame.tall * (o.top + (o.drop ?? 0))) < 1e-9, id);
+    assert.equal(soft.distanceBy, 'Room when centred', id);
+    assert.equal(Math.sign(soft.backWant - even.backWant), Math.sign(soft.x.size.reference - height), id);
+  }
+});
+
+test('the see-through rows set where the Pokémon fades near the crosshair, and only with the experiment camera on', () => {
+  // the head 1° under the crosshair: see-through at the normal camera's 3°, solid at 1°
+  const fade = (below: number) => { const { rig, box } = centredRest('charmander', (c) => { c.frame.side = 1; c.fade.below = below; c.fade.strength = 0.5; }); return [fadeFor(box.depth), rig.keepOut.strength]; };
+  assert.ok(fade(3)[0] > 0);
+  assert.deepEqual(fade(1), [0, 0.5]);
+  const rig = new Rig3D();
+  rig.x = camx((c) => { c.on = false; c.fade.below = 0; c.fade.strength = 0; });
+  assert.deepEqual(rig.keepOut, { side: CHASE_CONFIG.reticle.side, below: CHASE_CONFIG.reticle.below, strength: 1 });
+});

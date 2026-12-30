@@ -4,12 +4,12 @@
 import type { Rig3D } from '../render/rig3d';
 import { h } from './dom';
 
-export type RigView = Pick<Rig3D, 'eye' | 'origin' | 'py' | 'yaw' | 'viewPitch' | 'userPitch' | 'fov' | 'backWant' | 'boomUsed'>;
+export type RigView = Pick<Rig3D, 'eye' | 'origin' | 'py' | 'yaw' | 'viewPitch' | 'userPitch' | 'fov' | 'backWant' | 'boomUsed' | 'distanceBy'>;
 export interface CamValuesInput {
   rig: RigView;
-  /** the own Pokémon's sprite as drawn (render/renderer.ts subjectBox): its top in degrees from the crosshair (+ above),
+  /** the own Pokémon's sprite as drawn (render/renderer.ts subjectBox): its edges in degrees from the crosshair (+ above, + right),
    *  its top and bottom as shares of the screen's height from the top, its dissolve (0: solid); null while not drawn */
-  drawn: { top: number; screen: { top: number; bottom: number }; fade: number } | null;
+  drawn: { top: number; left: number; right: number; screen: { top: number; bottom: number }; fade: number } | null;
   /** the Pokémon's speed over the ground (m/s) */
   speed: number;
 }
@@ -37,9 +37,11 @@ export function camValues({ rig: r, drawn: d, speed }: CamValuesInput): [string,
     ['Distance from eyes', m(Math.hypot(dx, dy, dz))],
     // the rig's `pulled` is also set when only the shoulder is cut, so the two distances as printed decide
     ['Follow distance', m(r.boomUsed) + (r.boomUsed < r.backWant && m(r.boomUsed) !== m(r.backWant) ? ` (wants ${r.backWant.toFixed(2)})` : '')],
+    ['Distance set by', r.distanceBy ?? '–'],
     ['Field of view', (r.fov * R2D).toFixed(0) + '°'],
     ['Pokémon on screen', d ? `${((d.screen.bottom - d.screen.top) * 100).toFixed(0)}% of height` : 'not drawn'],
     ['Its top from crosshair', d ? sided(d.top, 'above', 'below') : '–'],
+    ['Its middle from crosshair', d ? sided((d.left + d.right) / 2, 'right', 'left') : '–'],
     ['See-through', d ? (d.fade * 100).toFixed(0) + '%' : '–'],
     ['Speed', speed.toFixed(1) + ' m/s'],
   ];

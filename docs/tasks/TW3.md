@@ -736,3 +736,36 @@ Decided without asking (D10):
 - **The swing comes after the Height row**, so presets 1 to 3 (Height above 0) also keep their distance and degrees
   (found in review).
 - It stops at 85° above the eye, short of overhead. Test: tests/camx.test.ts "the vertical gap moves the eye".
+
+### More rows for the centred view (2026-12-29)
+
+The owner (2026-12-29), on four gaps named after tuning preset 6 for Charmander: "add these plus I wana know the values
+as im playing so like angles and stuff". The rows (`src/rules/camx.ts`), each starting at today's camera:
+- **Side offset when centred** (`frame.across`, 0°): the lens stands to the side by its distance × the angle's tangent.
+- **Line up the standing pose** (`frame.standing`, off): the gap is measured from the idle frames seen from behind
+  (`Outline.stand`), not the tallest idle or walk frame.
+- **See-through near the crosshair** (`fade.below`, 3°) and **Crosshair see-through strength** (`fade.strength`, 1):
+  the renderer's fade near the crosshair (`Rig3D.keepOut`). With the experiment off it is FRAMING.reticle, as before.
+- **Size exponent** now scales Room when centred too. Before, that room overrode the distance the exponent changed.
+
+The live values gain **Distance set by** and **Its middle from crosshair**.
+
+Measured in Node on open ground at the starting angle, the 58 playable bodies, with preset 6 and
+`fov:63,frame.tall:1.7,frame.side:3,frame.wide:1.1,distance:0.3`:
+
+| Change | Standing head, % down the screen | Idle and walk frames see-through |
+|---|---|---|
+| none | 54–70 | 0 of 4,936 |
+| Line up the standing pose | 54–54 | 817 |
+| the same, see-through from 0° | 54–54 | 279 |
+| Size exponent 0.7 | 54–71 | 12 |
+
+Decided without asking (D10):
+- **The side offset is in degrees**, so one value reads the same for every size. Rejected: metres, or a share of the
+  distance that a player cannot read on screen. Test: "centred: the side offset moves the Pokémon left (or right)".
+- **The standing pose moves the head line only.** Room when centred still counts the full idle and walk height, so the
+  switch does not zoom the camera. Test: "centred: the standing pose row puts each standing head on the gap".
+- **The size exponent's own row, not a second one.** At 1, every preset 6 link keeps its camera. A link shared with
+  preset 6 and an exponent under 1 changes. Test: "centred: a size exponent under 1".
+- **The see-through rows act in shoulder view too**: the rule is the same one. Its 7° sideways limit stays fixed. Test:
+  "the see-through rows set where the Pokémon fades near the crosshair".

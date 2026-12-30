@@ -37,7 +37,7 @@
 // enemies, combat, speed or the direction the Pokémon moves in.
 import { FRAMING, cameraDistance, followDistance, type Framing, type LawShape } from '../rules/framing';
 import { CHASE_CONFIG, RETICLE_Y, boomElevation, lookPitchRange, smoothDamp, type ChaseSettings, type ViewSample } from './camera';
-import { LEAN_FROM, shoulderFor, type IdealArm, type Outline } from './framing';
+import { LEAN_FROM, shoulderFor, type IdealArm, type KeepOut, type Outline } from './framing';
 import { CAMX, HEIGHT_MAX, type CamX } from '../rules/camx';
 
 /** the 3D rig's own numbers (the law's are FRAMING.law; the orbit, step and look band are CHASE_CONFIG's, as today) */
@@ -263,6 +263,12 @@ export class Rig3D {
     const E = CFG.elevation, p = this.x.look.neutral + up, e = clamp(p + gap, E[0], E[1]);
     return p <= e ? e : p;
   }
+  /** the region round the crosshair the own Pokémon goes see-through in (deg), and how much of that it does (0..1):
+   *  today's, or the experiment's `fade` rows */
+  get keepOut(): KeepOut & { strength: number } {
+    const R = CFG.reticle, F = this.x.fade;
+    return this.x.on ? { side: R.side, below: F.below, strength: F.strength } : { side: R.side, below: R.below, strength: 1 };
+  }
   /** the own Pokémon's see-through for a lens `gap` m from it: today's renderer rule, or the experiment's `fade` rows */
   ownFade(gap: number): number {
     if (!this.x.on) return gap >= 0.45 ? Math.min(0.75, Math.max(0, (0.95 - gap) / 0.5)) : Math.min(0.95, 0.75 + (0.45 - gap) / 0.15 * 0.2);
@@ -288,6 +294,8 @@ export class Rig3D {
   private ready = false; private fresh = false; private sizeSet = false;
   private sizeV = [0, 0, 0, 0, 0];
   private centred = false;
+  /** the row that sets the centred view's distance now (the live values show it); null when not centred */
+  distanceBy: string | null = null;
   /** Task TW3: the experiment camera's testing values (rules/camx.ts CAMX, by reference; a test may give its own). With
    *  `x.on` false nothing below is read and every number the rig composes is today's */
   x: CamX = CAMX;
@@ -463,6 +471,8 @@ export class Rig3D {
       const sg = Math.sin((this.side * Math.PI) / 2);
       if (sg < 0) { s = -sg * this.shoulderWantL; hsg = -1; } else s = sg * this.shoulderWant;
     }
+    // centred, the shoulder is the row's sideways nudge: its sign is the side
+    else if (this.centred && s < 0) { s = -s; hsg = -1; }
     const hx = rx * hsg, hz = rz * hsg;
     const e = this.elevation(this.userPitch) * D2R, e0 = this.elevation(0) * D2R;
     const A = this.armFor(e, e0), L = Math.hypot(A[0], A[1], A[2]);
@@ -684,6 +694,7 @@ export class Rig3D {
 
   /** the law for the body framed (rigLaw) */
   private law(f: Rig3DFrame, mirror = false): Pick<IdealArm, 'back' | 'shoulder' | 'top'> {
+    this.distanceBy = null;
     if (!this.x.on) return rigLaw(f.outline, f.height, f.law);
     // TW3: the distance row is the law's share (followDistance never goes past the far bound); the left shoulder frames
     // the outline mirrored, so its left edge stands the keep-out's side right of the crosshair
@@ -698,8 +709,10 @@ export class Rig3D {
     if (FR.centred) {
       // A zero shoulder cap in followDistance would force every body to its far limit to fit a side gap.
       const o = f.outline, far = cameraDistance(f.height, Fx);
-      const back = Math.min(far, Math.max(far * share, FR.wide * (o.left + o.right), FR.tall * (o.top + (o.drop ?? 0))));
-      return { back, shoulder: 0, top: o.top };
+      const tall = FR.tall * (o.top + (o.drop ?? 0)) * (p === 1 ? 1 : Math.pow(f.height / Z.reference, p - 1)), wide = FR.wide * (o.left + o.right);
+      const want = Math.max(far * share, wide, tall), back = Math.min(far, want);
+      this.distanceBy = want >= far ? 'Far limit' : want === tall ? 'Room when centred' : want === wide ? 'Room for wide Pokémon' : 'Distance';
+      return { back, shoulder: back * Math.tan(FR.across * D2R), top: FR.standing ? o.stand ?? o.top : o.top };
     }
     const L = { ...(f.law ?? FRAMING.law), share: clamp(share, 0, 1), wide: FR.wide, shoulderMax: FR.shoulderMax };
     const o = mirror ? { ...f.outline, left: f.outline.right, right: f.outline.left } : f.outline;
