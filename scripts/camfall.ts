@@ -3,7 +3,9 @@
 // at a chosen frame rate, with the drawn feet, the card's lift, the frame of the walk being played and the near-crosshair
 // see-through computed as the page computes them. A diagnostic, never a gate: what it measures is judged by play.
 // usage: npx tsx scripts/camfall.ts [--presets 7,8] [--fps 60,30,120,var] [--phases n] [--species a,b|pro] [--only name,name] [--cam k:v,…]
-//        [--trace species:scenario] [--by scenario|species]
+//        [--trace species:scenario] [--by scenario|species] [--still] [--jobs n]
+// The view turns by a hair before every frame, as a moving mouse makes the page do; --still leaves it out.
+import { spawn } from 'node:child_process';
 import '../tests/setup/physics';
 import '../tests/setup/nav';
 import { CAMX, applyCamxPreset, applyCamxValues, camxValuesFrom, type CamX } from '../src/rules/camx';
@@ -25,8 +27,8 @@ import type { MeshWorld } from '../src/sim/meshworld';
 import { testMap, type Box } from '../tests/fixtures/testmaps';
 import { spriteOutline } from './lib/silhouette';
 
-const argv = process.argv.slice(2), flag = (k: string) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : undefined);
-const D2R = Math.PI / 180;
+const argv = process.argv.slice(2), flag = (k: string) => (argv.includes(k) ? argv[argv.lastIndexOf(k) + 1] : undefined);
+const D2R = Math.PI / 180, turn = !argv.includes('--still');
 
 /** the map: a ledge per lane, the walk is toward +z and every ledge's edge is at z = 0 */
 const BOXES: Box[] = [
@@ -95,6 +97,7 @@ export function ride(ctx: SimContext, T: Tick[], x: CamX, s: Scene, fps: number 
     const k = Math.min(T.length - 1, Math.floor(t * 60 + 1e-6)), al = Math.min(1, Math.max(0, t * 60 - k)), B = T[k];
     const [px, py, pz] = drawnFeet(B, al, x.predict, (a, b, y) => ctx.world.support(a, b, y));
     const support = M.supportAt(px, py, pz);
+    if (turn) rig.look(n % 2 ? 1e-6 : -1e-6, 0); // the page turns the view before the frame whenever the mouse moves
     rig.update({ dt, x: px, y: py, z: pz, grounded: B.pgrounded && B.grounded, eye: an.eye.up, height: an.height, outline: so.outline, lookYaw: 0, lookPitch: 0, probe, radius: foot, support,
       fall: { vy: B.vy, gravity: ctx.rules.player.gravity, under: (a: number, y: number, b: number) => M.supportAt(a, y, b) } });
     const sy = py + rig.spriteStep, state = B.moving || !B.grounded ? 'walk' as const : 'idle' as const, clip = so.clips[state];
@@ -156,7 +159,17 @@ if (process.argv[1]?.endsWith('camfall.ts')) {
   const phases = Number(flag('--phases') ?? 1), only = tr ? [tr[1]] : flag('--only')?.split(','), scenes = SCENES.filter((s) => !only || only.some((o) => s.name.includes(o)));
   const map = testMap(BOXES, 40, [2, 12]), by = flag('--by') ?? 'scenario';
   const rows = new Map<string, { id: string; m: Metrics }[]>();
-  for (const id of ids) {
+  // the bodies are independent: they are shared out over `--jobs` processes (default 2, so a run stays quiet), each handing its rows back
+  const jobs = tr || flag('--part') ? 1 : Math.min(ids.length, Number(flag('--jobs') ?? 2));
+  if (jobs > 1) {
+    const add = (k: string, v: { id: string; m: Metrics }[]) => (rows.get(k) ?? rows.set(k, []).get(k)!).push(...v);
+    await Promise.all(Array.from({ length: jobs }, (_, j) => new Promise<void>((ok, bad) => {
+      const c = spawn(process.execPath, [...process.execArgv, process.argv[1], ...argv, '--species', ids.filter((_, i) => i % jobs === j).join(','), '--part', '1'], { stdio: ['ignore', 'pipe', 'inherit'] });
+      let text = '';
+      c.stdout.on('data', (d) => { text += d; });
+      c.on('close', (code) => { if (code) { bad(new Error(`part ${j} exited ${code}`)); return; } for (const [k, v] of JSON.parse(text)) add(k, v); ok(); });
+    })));
+  } else for (const id of ids) {
     const ctx = createRun({ mode: RANGE, seed: 1, species: id, targets: { id: 'none', targets: [] }, ruleOverrides: { world: { map } } } as never);
     const wc = spriteOutline(id)!.clips.walk, period = Math.max(1, wc.durations.length) / 1.6;
     for (const s of scenes) {
@@ -173,11 +186,15 @@ if (process.argv[1]?.endsWith('camfall.ts')) {
     }
     disposeRun(ctx);
   }
+  // (the write is waited for: leaving before a pipe has taken it would cut the text short)
+  if (flag('--part')) await new Promise<void>((ok) => process.stdout.write(JSON.stringify([...rows]), () => ok()));
+  else {
   console.log(`${ids.length} bodies. Per row: fade = bodies at least half see-through (most seconds), cross = bodies over the crosshair (most degrees), then the worst body unless said`);
   for (const [k, v] of [...rows].sort((a, b) => (a[0].split('|').slice(0, 2).join() < b[0].split('|').slice(0, 2).join() ? -1 : 0))) {
     const mx = (q: keyof Metrics) => Math.max(...v.map((r) => r.m[q])), md = (q: keyof Metrics) => [...v.map((r) => r.m[q])].sort((a, b) => a - b)[v.length >> 1];
     const cnt = (f: (m: Metrics) => boolean) => new Set(v.filter((r) => f(r.m)).map((r) => r.id)).size;
     const [n, f, p] = k.split('|');
     console.log(`${n.padEnd(18)} ${f.padStart(3)}fps P${p} fade ${String(cnt((m) => m.fadeSecs > 0)).padStart(2)} (${mx('fadeSecs').toFixed(2)}s) cross ${String(cnt((m) => m.crossFrames > 0)).padStart(2)} (${mx('crossDeg').toFixed(1)}°) up lens ${(100 * mx('lensUp')).toFixed(1)} card ${(100 * mx('cardUp')).toFixed(1)} landed ${(100 * mx('kick')).toFixed(1)}cm | lens/feet ${mx('lensRatio').toFixed(2)} step ${(100 * md('lensStep')).toFixed(0)}/${(100 * mx('lensStep')).toFixed(0)}cm accel ${md('landAccel').toFixed(0)}/${mx('landAccel').toFixed(0)} jerk ${(md('jerk') / 1000).toFixed(1)}k aim ${md('aimAccel').toFixed(0)}°/s² settle ${md('settle').toFixed(2)}/${mx('settle').toFixed(2)}s under ${(100 * mx('under')).toFixed(1)}cm | hang ${(100 * md('hang')).toFixed(0)}/${(100 * mx('hang')).toFixed(0)} float ${(100 * mx('float')).toFixed(1)}cm | boom ${md('boomStep').toFixed(2)}/${mx('boomStep').toFixed(2)}m turns ${mx('boomTurns')} solid ${mx('inSolid')} hidden ${cnt((m) => m.hidden > 0)} (${mx('hidden').toFixed(2)}s) lost ${cnt((m) => m.lost > 0)} (${mx('lost').toFixed(2)}s) low ${md('low').toFixed(0)}/${mx('low').toFixed(0)}° over 14°: ${cnt((m) => m.lowSecs > 0)} (${md('lowSecs').toFixed(2)}/${mx('lowSecs').toFixed(2)}s)`);
+  }
   }
 }

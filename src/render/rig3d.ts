@@ -313,12 +313,12 @@ export class Rig3D {
   private fy = 0;
   private probe: RigProbe | null = null;
   private ready = false; private fresh = false; private sizeSet = false;
-  private sizeV = [0, 0, 0, 0, 0];
+  private sizeV = [0, 0, 0, 0, 0, 0];
   private centred = false;
   /** the body framed is measured and the fit is on (CAMX.frame.fit) */
   private fitted = false;
   /** the gap between the head and the crosshair in use (degrees): the row, less for a big body when fitted */
-  private sideNow = 0;
+  private sideNow = 0; private sideWant = 0;
   /** fitted: the highest pose and its reach under the feet (m), and the lens's rise in the air with the feet it was at */
   private airPeak = 0; private airDrop = 0; private airRise = 0; private airY = NaN; private airLift = 0;
   /** CAMX.fall: how far the lens stands over its place above the feet (m) while it lands, that height and its speed, what
@@ -434,12 +434,12 @@ export class Rig3D {
     }
     // the law for this body, eased over frame.settle when the body changes (a tag, an evolution)
     const sh = this.law(f), D = sh.back, V = this.sizeV, st = CFG.frame.settle;
-    if (!this.sizeSet) { this.backWant = D; this.shoulderWant = sh.shoulder; this.eyeH = f.eye; this.bodyH = f.height; this.cornerTop = sh.top; this.sizeSet = true; }
+    if (!this.sizeSet) { this.backWant = D; this.shoulderWant = sh.shoulder; this.eyeH = f.eye; this.bodyH = f.height; this.cornerTop = sh.top; this.sideNow = this.sideWant; this.sizeSet = true; }
     else {
       [this.backWant, V[0]] = smoothDamp(this.backWant, D, V[0], st, dt); [this.shoulderWant, V[1]] = smoothDamp(this.shoulderWant, sh.shoulder, V[1], st, dt);
       [this.eyeH, V[2]] = smoothDamp(this.eyeH, f.eye, V[2], st, dt); [this.bodyH, V[3]] = smoothDamp(this.bodyH, f.height, V[3], st, dt);
-      if (centred) [this.cornerTop, V[4]] = smoothDamp(this.cornerTop, sh.top, V[4], st, dt);
-      else this.cornerTop = sh.top;
+      if (centred) { [this.cornerTop, V[4]] = smoothDamp(this.cornerTop, sh.top, V[4], st, dt); [this.sideNow, V[5]] = smoothDamp(this.sideNow, this.sideWant, V[5], st, dt); }
+      else { this.cornerTop = sh.top; this.sideNow = this.sideWant; }
     }
     if (this.x.on && !centred) {
       // TW3: the left shoulder's law (the outline mirrored), for the swap near a wall on the right
@@ -461,7 +461,12 @@ export class Rig3D {
       this.airY = f.y; this.offset[1] += this.airRise;
     } else { this.airRise = this.airLift = 0; this.airY = f.y; }
     if (this.fitted && this.x.fall.on && f.fall) { this.land(f, f.fall, dt); this.offset[1] += this.sag; }
-    else { this.sag = this.sagV = this.landing = 0; this.lensY = f.y; this.lensV = 0; }
+    else {
+      // the lens's own height and speed, so the switch can be turned on in the middle of a fall
+      const place = f.y + this.airRise;
+      if (dt > 0) this.lensV = this.fresh ? 0 : (place - this.lensY) / dt;
+      this.sag = this.sagV = this.landing = 0; this.lensY = this.placeY = place;
+    }
     this.px = f.x; this.py = f.y + this.stepY; this.pz = f.z; this.fy = f.y;
     this.probe = f.probe;
     // the fall ahead (compose): while the body is in the air, and for a moment after it lands
@@ -589,10 +594,11 @@ export class Rig3D {
       // the points ahead stand on a fixed grid of time, so an edge is met by the same point from frame to frame
       const T = X.fall.ahead, D = BRIEF / 2, N = Math.max(2, Math.ceil(T / D)), F = this.falling, B = [wb], from = this.clock % D;
       const v = Math.hypot(this.vx, this.vz), R = v > 0.1 ? F.radius / v : 0;
-      for (let i = 1, tx = 0; i <= N; i++) {
+      for (let i = 1, tx = 0, stopped = false; i <= N; i++) {
         const t = i * D - from, feet = Math.max(F.ground, fy + F.vy * t - 0.5 * F.gravity * t * t), y = feet + oy;
         // a wall in the body's way stops it: from there on it only falls
-        if (tx === (i > 1 ? t - D : 0) && !P.near(ox + this.vx * (t + R), feet + WALL_AT, oz + this.vz * (t + R))) tx = t;
+        stopped ||= P.near(ox + this.vx * (t + R), feet + WALL_AT, oz + this.vz * (t + R));
+        if (!stopped) tx = t;
         const x = ox + this.vx * tx, z = oz + this.vz * tx;
         B.push(P.near(x, y, z) ? 1 : clamp(P.free(x, y, z, ax, ay, az, L) / L, 0, 1));
       }
@@ -653,9 +659,10 @@ export class Rig3D {
       // has landed they catch up at LANDED_RISE
       const base = ly + this.offset[1], want = Math.max(Math.min(this.lift, most), over);
       let rise = want;
-      if (X.fall.on && this.fitted && !this.fresh && dt > 0 && (this.riseHeld || (this.falling && this.falling.vy <= 0))) {
-        const sank = this.riseBase - base;
-        rise = Math.min(want, Math.max(0, this.riseUsed + (this.fell ? sank : Math.max(0, sank) + LANDED_RISE * dt)));
+      if (X.fall.on && this.fitted && !this.fresh && (this.riseHeld || (this.falling && this.falling.vy <= 0))) {
+        // a look between frames (dt 0) keeps the rise in use: what it moves is the view's turn, not the body
+        const sank = dt > 0 ? this.riseBase - base : 0;
+        rise = Math.min(want, Math.max(0, this.riseUsed + (dt > 0 && !this.fell ? Math.max(0, sank) + LANDED_RISE * dt : sank)));
       }
       this.riseHeld = rise < want - 1e-6; this.riseUsed = rise; this.riseBase = base;
       this.rises = [this.airRise, this.sag, Math.min(this.lift, most), over, rise];
@@ -830,7 +837,9 @@ export class Rig3D {
     const X = this.x.fall, place = f.y + this.airRise, y0 = this.lensY, v0 = this.lensV;
     if (this.fresh || !(dt > 0) || Math.abs(place - y0) > 4) { if (dt > 0 || this.fresh) { this.lensY = place; this.lensV = this.sag = this.sagV = this.landing = 0; } return; }
     let left = 0, ground = f.y; // s until the lens rests, and the feet's height then
-    const last = f.grounded && this.landing > 0; // the frame a landing runs out in still takes its last step
+    // the sim says "on the ground" one tick after the feet are down: until then the body is at rest and not yet grounded
+    const down = f.grounded || (F.vy === 0 && this.landing > 0);
+    const last = down && this.landing > 0; // the frame a landing runs out in still takes its last step
     if (!f.grounded && F.vy < 0) {
       const v = -F.vy, hit = (g: number) => (g === -Infinity ? Infinity : (Math.sqrt(v * v + 2 * F.gravity * Math.max(0, f.y - g)) - v) / F.gravity);
       let t = hit(f.support ?? -Infinity);
@@ -842,7 +851,7 @@ export class Rig3D {
       }
       const T = Math.min(X.ease, (4 * Math.tan(X.sag * D2R) * this.boomUsed) / Math.max(v, 1e-3));
       if (t < T) { left = t + T; this.landing = left; }
-    } else if (f.grounded) left = this.landing = Math.max(0, this.landing - dt);
+    } else if (down) left = this.landing = Math.max(0, this.landing - dt);
     if (left > 0 || last) {
       // the cubic from the last frame's height and speed to rest at `ground`, over what was left then; shorter where a
       // longer one would dip under it
@@ -866,7 +875,7 @@ export class Rig3D {
 
   /** the law for the body framed (rigLaw) */
   private law(f: Rig3DFrame, mirror = false): Pick<IdealArm, 'back' | 'shoulder' | 'top'> {
-    this.distanceBy = null; this.fitted = false; this.sideNow = this.x.frame.side;
+    this.distanceBy = null; this.fitted = false; this.sideWant = this.x.frame.side;
     if (!this.x.on) return rigLaw(f.outline, f.height, f.law);
     // TW3: the distance row is the law's share (followDistance never goes past the far bound); the left shoulder frames
     // the outline mirrored, so its left edge stands the keep-out's side right of the crosshair
@@ -884,7 +893,7 @@ export class Rig3D {
       const B = FR.fit ? o.body : undefined, size = B ? seenSize(B, FR.shape) : o.top + (o.drop ?? 0);
       // fitted, a body bigger than the reference is seen from fewer of its sizes away, with its head nearer the crosshair
       const near = B ? Math.pow(Math.max(1, size / REFERENCE_SIZE), -FR.grow) : 1;
-      this.sideNow = FR.side * near;
+      this.sideWant = FR.side * near;
       const tall = FR.tall * size * near * (p === 1 ? 1 : Math.pow(f.height / Z.reference, p - 1)), wide = FR.wide * (o.left + o.right);
       const want = Math.max(far * share, wide, tall), back = Math.min(far, want);
       this.distanceBy = want >= far ? 'Far limit' : want === tall ? 'Room when centred' : want === wide ? 'Room for wide Pokémon' : 'Distance';
@@ -893,7 +902,7 @@ export class Rig3D {
         // the standing head stands the gap under the crosshair; the line moves up (the picture down) by what the highest
         // walking pose would pass `peak` by, both angles as the card's stretch draws them at the starting angle
         this.fitted = true;
-        const p = X.look.neutral * D2R, e = p + this.sideNow * D2R, room = back * Math.cos(e) * (Math.tan(e) - Math.tan(p + Math.min(FR.peak, this.sideNow) * D2R));
+        const p = X.look.neutral * D2R, e = p + this.sideWant * D2R, room = back * Math.cos(e) * (Math.tan(e) - Math.tan(p + Math.min(FR.peak, this.sideWant) * D2R));
         top = Math.max(top, B.peak - room * Math.cos(Math.min(LEAN_FROM, e + Math.asin(clamp(B.peak / back, 0, 1)))));
         this.airPeak = B.peak; this.airDrop = B.drop;
       }
