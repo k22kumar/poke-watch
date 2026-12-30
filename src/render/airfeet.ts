@@ -88,6 +88,37 @@ export function airLift(prev: number, prevFeet: number, feet: number, ground: nu
   return want > prev ? Math.min(want, prev + lim) : Math.max(want, prev - lim);
 }
 
+/** m: how far the drawn clip reaches above its anchor in this direction row (the most of any of its frames) */
+export function aboveAnchor(sil: Silhouette | undefined, state: AnimState, row: number, scale: number): number {
+  let t = 0;
+  for (const f of sil?.frames[state]?.[row] ?? []) if (f && f.t > t) t = f.t;
+  return (t * scale) / TEXELS_PER_METRE;
+}
+
+/** m/s: how fast the smooth lift eases down where the support under the feet jumps up (over a top's edge) */
+const SETTLE_RATE = 3;
+/** falling, the smooth lift's growth eases out over this share of the reach under the anchor */
+const EASE_IN = 0.5;
+/** The smooth lift (task TW3, rules/camx.ts CAMX.fall): the reach below the anchor times a smoothstep of the feet's height
+ *  over the support across `span` m, so near the ground the card moves exactly as the body does, taking off and landing.
+ *  While the body falls the lift grows by at most `share` of the way fallen: the picture never goes up over an edge.
+ *  `edge`: a standing card's lift at a top's edge (edgeLift). `most`: the lift the crosshair leaves room for */
+export function smoothLift(prev: number, prevFeet: number, feet: number, ground: number, below: number, dt: number, F: { span: number; share: number }, edge = 0, most = Infinity): number {
+  const c = ground === -Infinity ? Infinity : Math.max(0, feet - ground), u = Math.min(1, c / Math.max(F.span, 1e-3));
+  const want = Math.max(0, Math.min(Math.max(below * u * u * (3 - 2 * u), Math.min(edge, below)), most));
+  if (!(prevFeet === prevFeet)) return want;
+  const d = feet - prevFeet, move = Math.abs(d), t = Math.max(dt, 0);
+  // falling, it nears its curve ever more slowly, so where the curve turns down the lift has already stopped growing
+  if (want > prev) return Math.min(want, prev + (c > 0.02 ? (d < 0 ? F.share * move * Math.min(1, (want - prev) / Math.max(EASE_IN * below, 1e-3)) : move) : move + FRAMING.airFeet.rate * t));
+  return Math.max(want, prev - move - SETTLE_RATE * t);
+}
+
+/** the lift (m) that leaves the top of a card `above` m over its anchor `deg` degrees under the crosshair, for an anchor at `a` */
+export function liftRoom(view: { eye: readonly number[]; viewPitch: number }, a: readonly number[], above: number, rise: number, deg: number): number {
+  const flat = Math.hypot(a[0] - view.eye[0], a[2] - view.eye[2]), pitch = view.viewPitch + (deg * Math.PI) / 180;
+  return pitch >= Math.PI / 2 - 0.1 ? 0 : view.eye[1] - flat * Math.tan(pitch) - a[1] - above * rise;
+}
+
 /** The lifts of a pool's slots (the enemies), with the feet each was drawn at; a slot whose `born` is true starts over */
 export class AirLifts {
   private lift = new Float32Array(0);

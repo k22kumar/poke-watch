@@ -168,7 +168,7 @@ test('TW3: with the experiment camera on, close range: the first target the cros
   } finally { CAMX.on = false; }
 });
 
-for (const preset of [1, 5, 6]) test(`TW3: with "${CAMX_PRESETS[preset].name}" the crosshair on a small target is on it, clear, and the shot lands`, () => {
+for (const preset of [1, 5, 6, 7, 8, 9]) test(`TW3: with "${CAMX_PRESETS[preset].name}" the crosshair on a small target is on it, clear, and the shot lands`, () => {
   CAMX.on = true;
   applyCamxPreset(preset);
   try {
@@ -178,6 +178,32 @@ for (const preset of [1, 5, 6]) test(`TW3: with "${CAMX_PRESETS[preset].name}" t
         const d = Math.max(S.offset, S.foot + S.r) + past, r = shot(id, viewSight, d, side);
         assert.ok(r.reach && r.on && r.clear && r.landed, `${CAMX_PRESETS[preset].name}, ${id}, ${viewSight ? 'eye' : 'muzzle'}, ${d.toFixed(2)} m, ${side}°: reach ${r.reach}, on ${r.on}, clear ${r.clear}, landed ${r.landed}`);
       }
+    }
+  } finally { applyCamxPreset(0); CAMX.on = false; }
+});
+
+test('TW3: while the body falls, what the crosshair is on is what the shot is aimed at, a moving target included, in every frame', () => {
+  CAMX.on = true;
+  try {
+    for (const preset of [7, 8, 9]) for (const id of BODIES) {
+      applyCamxPreset(preset);
+      const ctx = scene(id, false);
+      try {
+        const P = ctx.player, E = ctx.enemies, e = target(ctx, 0.5, 9), an = anatomyOf(P.species, ctx.rules), o = classOutline(bodyOf(P.species, ctx.rules.size).visualM), out = freshAimState(), rig = new Rig3D();
+        rig.snapTo(0.5, 3.7, 0.5, 0);
+        for (let k = 0, y = 3.7, v = 0; k < 45; k++) {
+          v += 0.5; y = Math.max(0, y - v / 60);
+          P.y = P.py = y;
+          rig.update({ dt: 1 / 60, x: P.x, y, z: P.z, grounded: y === 0, eye: an.eye.up, height: an.height, outline: o, law: lawFor(id), lookYaw: 0, lookPitch: 0, probe: GROUND, support: 0, fall: { vy: y ? -v : 0, gravity: 30, under: () => 0 } });
+          // the target runs across the view at the crosshair's place on it, nearer and farther
+          const s = rig.sample(1280, 720), d = Math.hypot(rig.eye[0] - P.x, rig.eye[2] - P.z) + 6 + 3 * Math.sin(k / 7);
+          E.x[e] = E.px[e] = s.eye[0] + s.dir[0] * d; E.z[e] = E.pz[e] = s.eye[2] + s.dir[2] * d; E.y[e] = E.py[e] = s.eye[1] + s.dir[1] * d - E.tall[e] / 2;
+          if (E.y[e] < 0) continue; // the line is in the ground there
+          ctx.grid.rebuild(E.hi, E.x, E.z, E.alive);
+          ctx.input = input(aimRayOf(s));
+          assert.ok(resolveSpatial(ctx, P.moves[0].spec, out) && out.hitKind === SK.enemy && out.hitId === e, `preset ${preset}, ${id}, frame ${k}: the aim is on it (${out.hitKind})`);
+        }
+      } finally { disposeRun(ctx); }
     }
   } finally { applyCamxPreset(0); CAMX.on = false; }
 });

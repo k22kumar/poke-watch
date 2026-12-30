@@ -707,3 +707,412 @@ Checks: the unit tests above plus "a report reads back as its camera" and "value
 In headless Chromium on a private build: copy, the clipboard text, typing "2" and "C" in the notes (no preset change),
 the address after an edit, loading the report after switching to preset 1, and opening the report's link in a fresh
 page (preset 6, "Edited 1", Height 0.5). No console errors.
+
+### Live values on screen (2026-12-29)
+
+The owner (2026-12-29): "can you add on screen values so I can see stuff like what angles vertical im at currently etc
+while im testing". **Values** in the Camera tab, or `?values=1`, shows a readout of the camera in use (the experiment's
+or the game's): `src/ui/camvalues.ts`, docs/CAMERA_GUIDE.md "See the camera's numbers while you play". It is off by
+default and only reads the rig, the drawn sprite and the player's last tick.
+
+Decided without asking (D10):
+- **A new readout, not the camera lab's.** `?camlab` takes the number keys, which pick presets here.
+- **The address keeps the choice**, as it keeps the camera; a report's link does not carry it.
+- **Ten updates a second.** Faster digits cannot be read. Tests: tests/camvalues.test.ts.
+
+### The vertical gap (2026-12-29)
+
+The owner (2026-12-29), on the horizontal gap to the crosshair: "is there something equivalent but for like vertical",
+and on the offer to add one for the shoulder presets: "yes add please just to see". **Vertical gap (°)** in the Camera
+tab's framing group (`CAMX.frame.lower`, `src/render/rig3d.ts` `armFor`). It starts at 0 in every preset, and 0 is the
+camera as it was.
+
+Decided without asking (D10):
+- **Degrees lower than now, not degrees below the crosshair.** At eye height the Pokémon stands beside the crosshair, so
+  an absolute gap would jump the view at its first step. The readout's "Its top from crosshair" gives the absolute gap.
+- **The arm swings about the eye and keeps its length**, so the distance and the size on screen stay. Raising the lens
+  alone (the Height row) also moves it farther away, and its degrees differ between Pokémon.
+- **Centred ignores it**: "Gap to the crosshair" is its vertical gap already.
+- **The swing comes after the Height row**, so presets 1 to 3 (Height above 0) also keep their distance and degrees
+  (found in review).
+- It stops at 85° above the eye, short of overhead. Test: tests/camx.test.ts "the vertical gap moves the eye".
+
+### More rows for the centred view (2026-12-29)
+
+The owner (2026-12-29), on four gaps named after tuning preset 6 for Charmander: "add these plus I wana know the values
+as im playing so like angles and stuff". The rows (`src/rules/camx.ts`), each starting at today's camera:
+- **Side offset when centred** (`frame.across`, 0°): the lens stands to the side by its distance × the angle's tangent.
+- **Line up the standing pose** (`frame.standing`, off): the gap is measured from the idle frames seen from behind
+  (`Outline.stand`), not the tallest idle or walk frame.
+- **See-through near the crosshair** (`fade.below`, 3°) and **Crosshair see-through strength** (`fade.strength`, 1):
+  the renderer's fade near the crosshair (`Rig3D.keepOut`). With the experiment off it is FRAMING.reticle, as before.
+- **Size exponent** now scales Room when centred too. Before, that room overrode the distance the exponent changed.
+
+The live values gain **Distance set by** and **Its middle from crosshair**.
+
+Measured in Node on open ground at the starting angle, the 58 playable bodies, with preset 6 and
+`fov:63,frame.tall:1.7,frame.side:3,frame.wide:1.1,distance:0.3`:
+
+| Change | Standing head, % down the screen | Idle and walk frames see-through |
+|---|---|---|
+| none | 54–70 | 0 of 4,936 |
+| Line up the standing pose | 54–54 | 817 |
+| the same, see-through from 0° | 54–54 | 279 |
+| Size exponent 0.7 | 54–71 | 12 |
+
+Decided without asking (D10):
+- **The side offset is in degrees**, so one value reads the same for every size. Rejected: metres, or a share of the
+  distance that a player cannot read on screen. Test: "centred: the side offset moves the Pokémon left (or right)".
+- **The standing pose moves the head line only.** Room when centred still counts the full idle and walk height, so the
+  switch does not zoom the camera. Test: "centred: the standing pose row puts each standing head on the gap".
+- **The size exponent's own row, not a second one.** At 1, every preset 6 link keeps its camera. A link shared with
+  preset 6 and an exponent under 1 changes. Test: "centred: a size exponent under 1".
+- **The see-through rows act in shoulder view too**: the rule is the same one. Its 7° sideways limit stays fixed. Test:
+  "the see-through rows set where the Pokémon fades near the crosshair".
+
+### The camera that fits every Pokémon (2026-12-29)
+
+The owner (2026-12-29): "I think I have chosen my desired camera and would like to hard go and make this same
+experience against all possible shapes sizes etc." and "Implement an optimized camera preset or adaptive camera model
+that I can test immediately." The reference is preset 6 with
+`vertical.on:0,air.on:0,fov:63,frame.tall:2.25,frame.side:4.5,frame.wide:0.9,frame.k:8,frame.min:1.9,look.neutral:4,look.up:72,look.down:73,distance:0.3,height:-0.2,keep.threshold:0.15`,
+tuned on Charmander. Preset 7, "Fit every Pokémon", is new. Presets 0 to 6 are unchanged.
+
+What the reference does on Charmander: the standing head 3.7° under the crosshair, the lens 3.27 m back and 1.66 m up.
+On the other 57 playable Pokémon the same numbers put the head at 0.9° to 9.7°, for two reasons. The −0.2 m height is a
+fixed length. The distance and the head line come from the largest pose of all eight directions, so one raised wing or
+tail sets them.
+
+**The rule** (`src/render/rig3d.ts` `law`, `src/render/framing.ts` `seenBody`, `seenSize`). Angles are constant and
+lengths come from the body, measured on the idle and walk frames of the three rear views:
+- `H`, `W`: the medians of the drawn height and width. The height starts at the lowest drawn row, so a floating body
+  counts only what is drawn.
+- size `S = H × (W / H / 0.925) ^ 0.25`. 0.925 is Charmander's proportion and the median of the 240 measured sprites.
+- nearness `n = max(1, S / 1.038) ^ −0.32`: 1 up to Charmander's size, less above it (`frame.grow`, below).
+- distance `D = min(9 m, 3.15 × n × S)`.
+- the standing head stands `3.5° × n` under the crosshair. Where the highest pose would come nearer than 1.5°, the lens rises
+  until it does not.
+- in the air the card rises by its reach under the feet (task JL). The lens rises as far as keeps the highest pose 1.5°
+  under the crosshair at the starting angle, solved with the card's real stretch (`airNeed`). On the ground the rise is
+  0. Going up it is never faster than the feet, so a step up looks as it does without the rise, and walking off an edge
+  never lifts the lens.
+- the close-up see-through distances scale with `D / 3.27`.
+
+Constant for every body: the field of view (63°), the starting angle (4°), the look limits, no smoothing, the lens on the
+body's axis. The world's limits (walls, the 9 m cap, the wall clearance) are as before.
+
+Measured in Node on open ground at the starting angle, idle and walk frames from behind:
+
+| 58 playable bodies | The reference | Preset 7, `frame.grow` 0 | Preset 7 |
+|---|---|---|---|
+| Standing head under the crosshair, lowest to highest (median) | 0.9°–9.7° (3.8°) | 3.5°–8.9° (3.5°) | 2.5°–10.2° (3.4°) |
+| Highest pose under the crosshair | 0.3°–7.8° | 1.5°–3.5° | 1.5°–3.5° |
+| Height on screen | 21–38 % | 25–32 % | 25–45 % |
+| Square root of the area covered, of the screen's height | 19–35 % | 24–29 % | 24–38 % |
+| Rear frames see-through | 10 % | 0 % | 0 % |
+
+**Closer to big bodies** (`frame.grow`). The owner played the version without it (2026-12-29): "I want that feel of being
+as close as possible to the pokemon and can ignore some feet stuff if happens to be taller. for example although azurill
+i liked the bigger pokmenn i adjusted hariyama something like this (maybe can be better optimized not sure)", with
+`frame.tall:2.25,height:-0.55`. So Azurill's and Charmander's 3.15 sizes stay, and Hariyama wants 2.25. The power that joins
+Charmander to that Hariyama is 0.32:
+
+| At the starting angle | Distance | Height on screen | Lens above the feet | Highest walking pose under the crosshair |
+|---|---|---|---|---|
+| Azurill, unchanged | 2.26 m | 29 % | 1.03 m | 3.5° |
+| Charmander, unchanged | 3.27 m | 28 % | 1.65 m | 3.5° |
+| Hariyama, `frame.grow` 0 | 9.00 m | 28 % | 4.53 m | 2.7° |
+| Hariyama, the owner's numbers | 6.67 m | 39 % | 3.93 m | −1.1° (over it, see-through also at rest) |
+| Hariyama, preset 7 | 6.68 m | 40 % | 4.34 m | 1.5° |
+
+The owner's −0.55 m brings the lens toward the shoulders. The rule goes as low as keeps every walking pose solid, 0.4 m
+higher. The feet of the biggest go off the bottom: Tauros, Corviknight, Steelix and Eternatus.
+
+Charmander's lens is within 5 cm of the reference. In the page's jump, Dugtrio covered the crosshair (0.9° over it) and
+Charmander was 63 % see-through with the reference; with preset 7 they stand 4.3° and 4.6° under it. Eight bodies were
+captured in the jump with preset 7 (those two, Tynamo, Salamence, Snorlax, Hariyama, Geodude, Corviknight): the nearest,
+Salamence, stands 2.1° under it, and all are solid. With `frame.grow` 0.32 the same check gives Salamence 2.3°, Steelix
+2.7°, Hariyama 8.4°, all solid.
+
+Attack origins need no per-Pokémon term: shots fly along the crosshair's line (D51), so they land where it points from any
+lens. What the camera sets is how far over the mouth that line passes the body: 0.4–3.1 m, 1.06 body heights at the
+median (the reference: 0.5–3.5 m, 1.08).
+
+Limits:
+- Two of the 240 bodies, Guzzlord and Eternatus, want more than the 9 m the maps are sized for. No playable one does.
+- Bodies that raise wings or arms while walking stand lower when idle: Corviknight 10.2°, Corvisquire 10.1°, Salamence
+  9.8°, Honchkrow 7.4°, Geodude 7.1°. No other playable body stands lower than 5.5°.
+- Looking down past about 25°, some heads come nearer the crosshair than the gap. The card leans back there.
+- A centred body hides a strip of ground straight ahead. "Side offset when centred" or looking down shows it.
+- Large bodies are pulled in by walls more often: Hariyama on 13.5 % of the replay tracks' frames (16.5 % with
+  `frame.grow` 0), against 10.7 % with preset 6 as shipped and 11.2 % with the game's camera. The see-through distances
+  follow the camera's distance, so near walls it is also at least half see-through more often: 4.7 % of those frames with
+  `frame.grow` 0, against 3.5 % and 0.1 %.
+- (Measured with `frame.grow` 0.) Walking off a low edge, the card rises faster than the lens may, so for a moment the
+  framing misses its 1.5°. Off a
+  0.45 m top, 20 of the 58 playable bodies go at least half see-through for up to 0.1 s, and 11 cross the crosshair
+  (Azurill by the most, 3.6°). This is the cost of never lifting the lens off an edge, and is shorter than without the
+  rise. Jumping onto a low top and running on off it gives nearly the same: 20 fade, 10 cross.
+- After a fall the lens comes down at up to about twice the feet's speed over the last stretch: from a 3.7 m ledge,
+  43–55 cm a frame at 60 fps, against 24 without the rise. It does not bounce.
+- A Pokémon with a longer reach swapped in while hovering gets no more rise until its feet move (Charmander to Salamence
+  holds 0.22 m). Only the opt-in swap mode can show it.
+
+Decided without asking (D10):
+- **Medians of the rear views, not the outline's largest pose.** Test: "fit: every measured Pokémon stands its head".
+- **Proportions at the power 0.25.** At 0 every body is equally tall and wide ones cover up to 32 % (root area); at 0.5
+  areas match and heights spread to 22–33 %. 0.25 stands between. It is a row.
+- **The see-through limit near the crosshair is 1.5°, not the reference's 3°**, so no idle or walking pose from behind
+  flickers. Attack frames may still fade.
+- **One size on screen up to Charmander, then bigger by the power 0.32.** One power through Azurill and Hariyama (0.24)
+  would have moved Charmander 9 % closer and the tiny bodies farther, away from what the owner liked. Test: "fit: every
+  measured Pokémon stands its head".
+- **The gap shrinks by the same factor as the distance**, not by the owner's fixed −0.55 m: that length lifts Charmander's
+  head 4° over the crosshair.
+- **The lens rises in a jump, never on the ground.** Tests: "fit: in the air the lens rises with the card" (every measured
+  body, with the lift as drawn) and "fit: walking up a step". The first version rose by the card's own rule. Review found
+  that it lifted the lens on low steps and left 14 of the 58 playable bodies nearer than 1.2°.
+- **See-through distances scale with the camera distance.** Test: "fit: every body starts to go see-through".
+- **No test compares preset 7 with the reference**: both are feel values (D22). The comparison is the table above.
+- **`scripts/rigstats.ts` gives the rig the support under the feet**, as the page does, so its clip count covers the rise.
+  Only the fitted view reads it.
+
+### Edges, falls and landings (2026-12-30)
+
+The owner (2026-12-30): "Improve camera preset 7 ("Fit every Pokémon") to deliver a smoother, more natural third-person
+gameplay experience while preserving its current framing, responsiveness and aiming precision." Preset 8, "Fit, smooth
+falls", is preset 7 with `CAMX.fall` on. Presets 0 to 7 are unchanged: the switch is off in all of them, and preset 7's table
+from `scripts/camfall.ts` is the same before and after.
+
+**Root causes** (preset 7, all 58 playable bodies, 60 fps):
+1. At an edge the ground under the feet drops away at once, so the card's rise in the air (task JL) jumps up at 8 m/s, up
+   to 13.3 cm in a frame, while the body has hardly fallen. The head goes toward the crosshair.
+2. That rise, and the lens's own, are taken back over the last centimetres of a fall. The lens then falls at up to 2.9
+   times the body's speed and stops in one frame.
+3. The largest one: a ledge left behind cuts the arm in one frame, by up to 2.79 m. The arm shortens toward the eye, so the
+   lens drops up to 2.1 m under its place and the head stands up to 50° over the crosshair.
+4. The rise at a top's edge (`edgeLift`) pushes the head into the crosshair's space on 0.2 m steps.
+
+**The rules of preset 8** (`src/render/rig3d.ts`, `src/render/airfeet.ts` `smoothLift`):
+- *The lift.* The card's rise is a smooth curve of the feet's height over the ground, across `span`. While the body falls it
+  grows by at most `share` of the way fallen, so the picture never goes up. It never takes the space under the crosshair.
+- *The landing.* From `ease` s before touching down to `ease` s after, the lens follows a cubic to rest, solved again every
+  frame, also through the tick in which the feet are down and the sim does not yet say "on the ground". The body sinks at
+  most `sag`° in the picture. A wall's top ahead is not ground to land on.
+- *The fall ahead.* The arm is measured along the fall for the next `ahead` s, and the lens comes in along a curve that
+  reaches each cut as the body does. A wall in the way stops the predicted body. A cut seen late is met as fast as the
+  time left asks. A cut of at most two samples (0.05 s each) is held through, where the lens, left where it is on the arm,
+  stands clear of every solid all the way; the decision, once taken, stands for one sample more. "Keep in view" and the
+  general look ahead wait while the body falls.
+- *Over the head.* A lens pushed in stands where the highest pose is 1.5° under the crosshair, as the card is drawn from
+  there. This never takes the lens up during a fall, also while the player turns the view. After a landing it catches up
+  at 4 m/s.
+- The view's yaw and pitch stay the input. Nothing here delays or turns them.
+
+**What was compared:**
+
+| Approach | Result |
+|---|---|
+| A spring on the lens's height (the "air" and "vertical" dials) | Rejected: it trails the whole fall and takes time to catch up after the landing. Little Polygon and Cinemachine's "Lookahead Ignore Y" both warn about following jumps. |
+| A dead zone: the lens holds level until the body leaves a band | Rejected: the Pokémon moves toward or off the bottom edge in each jump, and the close framing leaves no room for it. |
+| A cubic landing from the predicted touchdown | Used: only the last 0.12 s and the first 0.12 s after differ from the body. |
+| The arm cut as today, with a slower pull-in | Rejected: the lens would stand inside the ledge. |
+| The arm measured along the fall | Used. |
+
+**Before and after** (`npx tsx scripts/camfall.ts --presets 7,8,9 --phases 2 --offsets 3`: 58 bodies, 2 walk phases, 60 fps, the frames 0, 1/3 and 2/3 of a tick late). See-through: bodies
+at least half see-through, and the longest time. Crosshair: bodies over it, and the most degrees. Rise: the most the lens /
+the card / the lens after landing moves up in a frame (cm). Landing: the median body's hardest acceleration of the lens (m/s²). Jerk: median
+(1,000 m/s³). Arm: its largest change in a frame (m).
+
+| Scene | See-through | Crosshair | Rise | Landing | Jerk | Arm |
+|---|---|---|---|---|---|---|
+| low edge 0.45 | 26 (0.15 s) → 0 | 14 (3.5°) → 0 | 0.0 / 13.3 / 20.0 → 0.0 / 0.0 / 0.0 | 469 → 40 | 30.7 → 2.4 | 0.00 → 0.00 |
+| mid edge 1.45 | 44 (0.98 s) → 4 (0.05 s) | 40 (36.3°) → 0 | 22.5 / 13.3 / 25.0 → 0.0 / 0.0 / 6.7 | 1335 → 134 | 122.9 → 9.6 | 2.79 → 0.48 |
+| high edge 3.7 | 58 (1.52 s) → 29 (0.13 s) | 58 (51.9°) → 6 (1.0°) | 15.0 / 13.3 / 28.8 → 0.0 / 0.0 / 1.8 | 1606 → 291 | 218.1 → 24.5 | 3.04 → 0.75 |
+| high, diagonal | 50 (1.32 s) → 2 (0.02 s) | 48 (23.0°) → 0 | 8.9 / 13.3 / 25.0 → 1.3 / 0.0 / 0.7 | 1736 → 266 | 187.4 → 24.0 | 2.79 → 0.58 |
+| high, facing cam | 26 (2.18 s) → 8 (2.18 s) | 17 (9.3°) → 6 (3.4°) | 0.0 / 8.5 / 0.0 → 0.0 / 0.0 / 0.0 | 1264 → 157 | 100.3 → 8.0 | 0.00 → 0.00 |
+| steps up and down | 28 (1.05 s) → 0 | 19 (3.6°) → 0 | 0.0 / 0.0 / 0.0 → 0.0 / 0.0 / 0.0 | 0 → 0 | 26.6 → 26.6 | 0.00 → 0.00 |
+| jump on, walk off | 45 (1.07 s) → 9 (0.15 s) | 41 (36.7°) → 2 (1.2°) | 22.5 / 13.3 / 0.0 → 0.0 / 0.0 / 0.0 | 400 → 62 | 156.4 → 62.4 | 2.79 → 0.41 |
+| jump off 3.7 | 25 (0.87 s) → 0 | 21 (13.5°) → 0 | 0.0 / 0.0 / 25.0 → 0.0 / 0.0 / 3.1 | 1572 → 251 | 157.5 → 62.4 | 2.93 → 0.32 |
+| flat jump | 2 (0.13 s) → 0 | 1 (0.5°) → 0 | 0.0 / 0.0 / 0.0 → 0.0 / 0.0 / 0.0 | 909 → 71 | 116.0 → 62.4 | 0.00 → 0.00 |
+| three jumps | 4 (0.20 s) → 0 | 1 (0.5°) → 0 | 0.0 / 0.0 / 0.0 → 0.0 / 0.0 / 0.0 | 1415 → 873 | 116.0 → 63.1 | 0.00 → 0.00 |
+| dash off 1.45 | 31 (0.23 s) → 0 | 20 (6.2°) → 0 | 0.0 / 13.3 / 0.0 → 0.0 / 0.0 / 0.0 | 826 → 85 | 56.5 → 5.5 | 0.00 → 0.00 |
+| beside a wall 2.0 | 55 (1.20 s) → 10 (0.12 s) | 55 (44.6°) → 0 | 23.3 / 13.3 / 25.0 → 0.0 / 0.0 / 6.8 | 1704 → 290 | 177.1 → 21.7 | 3.04 → 0.57 |
+| between walls 2.0 | 55 (1.20 s) → 10 (0.12 s) | 55 (44.6°) → 0 | 23.3 / 13.3 / 25.0 → 0.0 / 0.0 / 6.8 | 1704 → 290 | 177.1 → 21.7 | 3.04 → 0.57 |
+| against a wall 3.7 | 58 (1.73 s) → 30 (0.13 s) | 58 (56.8°) → 10 (0.7°) | 15.0 / 13.3 / 1.1 → 0.0 / 0.0 / 0.3 | 1624 → 291 | 230.1 → 24.5 | 3.04 → 0.63 |
+| tunnel 1.45 | 46 (1.78 s) → 5 (1.13 s) | 42 (36.3°) → 1 (18.9°) | 22.5 / 13.3 / 25.0 → 3.7 / 0.0 / 6.7 | 1301 → 150 | 122.9 → 10.0 | 2.79 → 0.48 |
+| mid, looking up | 28 (0.52 s) → 9 (0.10 s) | 27 (22.3°) → 6 (6.7°) | 22.5 / 13.3 / 25.5 → 0.0 / 0.0 / 6.8 | 1176 → 187 | 114.0 → 13.7 | 3.10 → 0.30 |
+| mid, looking down | 32 (0.88 s) → 7 (0.88 s) | 23 (8.7°) → 1 (1.0°) | 0.0 / 13.3 / 0.0 → 0.0 / 0.0 / 0.0 | 826 → 85 | 56.5 → 5.5 | 0.00 → 0.00 |
+
+The view turns by a hair before every frame of this table, as the page does while the mouse moves. The lens is never inside a
+solid in any preset. How often the arm changes by over 0.7 m in a frame ("mid edge", "high edge", "high, diagonal", "jump on, walk off",
+"beside a wall" and "against a wall", 58 bodies; 60 fps with five frame offsets, the other rates with one). A second offset at
+144 fps gives up to 1.04 m for preset 8 (review):
+
+| Preset | 60 fps | 144 fps | Uneven rate | Largest |
+|---|---|---|---|---|
+| 7 | 1,299 of 1,740 | 262 of 348 | 257 of 348 | 3.05 m |
+| 8 | 0 of 1,740 | 9 of 348 | 2 of 348 | 0.96 m |
+| 9 | 0 of 1,740 | 6 of 348 | 0 of 348 | 1.12 m |
+
+**What each part gives** (high edge, one walk phase, measured on the first build of the look ahead): without "over the head" 53 bodies cross the crosshair (47.9°); without the
+look ahead the arm hops 2.79 m in a frame; with no landing ease the median hardest landing is 600 m/s² instead of 304.
+
+**Limits:**
+- Off a 3.7 m ledge 29 bodies are still see-through, for at most 0.13 s, and 6 cross the crosshair by at most 1.0°. The
+  lens is not allowed up during a fall, so the highest pose can pass it for a few frames.
+- Because the camera waits out a short cut instead of diving in, a ledge can hide over half of the body for a moment: off a
+  1.45 m ledge 25 bodies with preset 8 (at most 0.22 s) and 29 with preset 9 (0.27 s), beside a wall at most 0.32 s. The outline
+  behind walls shows it meanwhile.
+- Off a high ledge walked at 45° the lens can rise during the fall: by up to 1.3 cm in a frame of the table's runs, and up to
+  about 3 cm at other offsets and rates.
+- While a ledge or wall holds the camera close, the Pokémon stands lower: the median body's head 15° under the crosshair at worst, against 7°.
+  For a moment only the ears of Azurill or the head and hands of Hariyama show. The alternative is covering the crosshair.
+- In a fall the feet's lowest rows hang under the body's feet by more: 33 cm for the median body against 15, and 1.6 m against 1.1 for the
+  longest-reaching one. In a flat jump it is 3 cm against 0. This departs from task JL's exact alignment (D45), for
+  the own Pokémon under this preset only.
+- Looking up 20° off a 1.45 m ledge, 6 bodies cross the crosshair after the landing (27 with preset 7), and 3 leave the
+  picture at the bottom for up to 0.07 s.
+- Under a roof the lens can still rise during a fall, by up to 3.7 cm in a frame: the roof held it down, and the fall frees it.
+- Walking toward the camera, 8 bodies are see-through even at rest: their front poses are taller than the rear ones the
+  fit measures. Preset 7 has the same.
+- Under a low roof (4.15 m of room) Corviknight covers the crosshair even at rest in both presets: there is no room over it.
+- After a pull-in the arm takes 0.7–1.2 s to go back out (the "Hold" and "Out" rows, as in preset 7).
+
+Decided without asking (D10):
+- **A new preset, not a change to preset 7**, as the owner asked. Test: "smooth falls: with the switch off".
+- **The lens may not rise during a fall, though the head then passes the crosshair for some frames.** The owner: "The camera
+  must never rise unnecessarily". Tests: "walking off an edge never lifts the lens", "off a high ledge that cuts the arm".
+- **`ease` 0.12 s, `sag` 4°, `ahead` 0.4 s, `span` 1.5 m, `share` 0.5.** 0.12 s is inside the owner's 100–150 ms. All are rows. No test pins them (D22).
+- **Take-off stays rigid**, so a jump answers at once.
+- **Enemies keep JL's rule**: only the own card shares the crosshair's space.
+
+**Review round 1 (2026-12-30, FIX), and what changed.** The first table of this section was measured with a still view, and
+the first build broke three of its own rules in real play. Each fault has a test that fails on the first build.
+1. The landing curve was dropped on the touch-down tick, because the sim says "on the ground" one tick after the feet are
+   down. Test: "the landing carries on through the tick". The median hardest landing went from 160 to 30 m/s² at the low
+   edge and from 306 to 74 in a flat jump.
+2. Any look input switched off the limit on rising in a fall (up to 44 cm in a frame). Test: "a view turned in every frame
+   changes nothing".
+3. The predicted body stopped after about 0.1 s everywhere, by an exact comparison of times. Test: "the fall ahead runs on
+   past the edge". The arm's largest change in a frame went from 0.36 to 0.41 m, and fewer bodies are see-through.
+4. A tag to another body made the lens hop by up to 15 cm, in preset 7 too: the gap to the crosshair now eases with the
+   other sizes. Test: "another body tagged in".
+5. The switch turned on in the middle of a fall could throw the lens up by 0.49 m. Test: "switched on in the middle".
+
+**Review round 2 (2026-12-30, FIX), and what changed.** All earlier measurements drew their frames exactly on the sim's ticks,
+which a screen does not. Between ticks the arm still jumped by up to 2.8 m (Eelektross and Totodile off a 1.45 m ledge).
+1. A cut was a graze or not by how many samples it covered, so the same cut counted as short from far away and as long when
+   it came. And the "keep in view" rule pulled the arm in at full speed to see feet the ledge hid, which took the lens down
+   into that ledge. The rule for short cuts above replaces both. Test: "wherever a frame falls between two ticks".
+   `scripts/camfall.ts --offsets n` now measures it.
+2. With a wall behind the camera an evolution moved the lens by up to 2.35 m in a frame: the highest pose changed at once.
+   It now eases with the other sizes. Test: "another body tagged in with a wall behind the camera".
+
+### Lower, and a soft circle (2026-12-30)
+
+The owner (2026-12-30): "The camera feels slightly too high on taller Pokémon. I suspect a lower camera position may provide a
+better experience, but investigate the underlying cause before changing any parameters." And: "The current flashing effect
+when camera obstruction occurs is distracting, particularly during fast-paced combat." The solution must hold beyond the
+playable bodies, with no per-Pokémon adjustment. Preset 9, "Fit, low and clear", is preset 8 with `frame.crown`,
+`frame.level` and `fade.zone`. Presets 0 to 8 are unchanged, and with the flag off the page is pixel-identical on both
+backends (`tools/framecheck.mjs`).
+
+**Why the camera was too high** (240 measured bodies, `framedSpecies()`; preset 8, `Rig3D` at rest on open ground, the bodies of `tests/camshape.test.ts`):
+1. The gap over the head was an angle. In metres it grows with the distance: the lens stood 0.7 m over the middle of the head
+   for a Charmander-sized body and 1.8 m for the biggest, in a world whose size does not change.
+2. The lens stood over the highest single pose. For 69 of 240 bodies that is over 15 % higher than the head usually is (Ho-Oh
+   and Geodude 43 %): one raised wing or arm lifted the camera for good.
+3. Both come back larger while aiming. A higher lens looks down more steeply at a target on the ground, and the lens swings up
+   as the view looks down. Aiming at a point 0.7 m up and 10 m past the body, the biggest bodies' lens stood at 7.8 m.
+4. The height could not simply come down: a head that reached the crosshair turned the whole Pokémon see-through. The height
+   and the flash were one problem.
+
+Width and shape were already in the size law (`frame.shape`). Depth does not exist in a flat picture.
+
+**The rules:**
+- *The typical head* (`frame.crown` 0.75; `src/assets/measure.ts` `crownOf`). Each sprite is measured once, at load: the top
+  opaque pixel of every column in the middle 30 % of the body, over the idle and walk frames seen from behind. The lens stands
+  over the height that 75 % of them stay under. A pose of one frame, or an antenna at the side, hardly counts.
+- *The height in metres* (`frame.level` 0.7). For a body seen from farther than the reference body, the lens's height over the
+  head grows with the distance to the power 1 − level, not in proportion. The gap never goes under `frame.peak` (1.5°).
+- *The soft circle* (`fade.zone`; the card shader). The own picture is 80 % see-through within 1° of the crosshair and solid
+  from 4° out, smooth between. It is a function of the place on the screen, with no state, so nothing in it can switch. Where
+  the picture covers the crosshair the circle widens by up to 5°, eased over 0.15 s. The see-through of a camera pressed
+  against the back is eased the same way, and the outline behind walls fades with it instead of switching off.
+- A lens pushed in by a wall still stands over the highest pose, because a near picture covers more.
+
+**Result, height** (medians, preset 8 → 9; `lens over head`: over the middle of the head):
+
+| Body's size | Bodies | Lens at rest | Lens over head | Lens while aiming at the ground target |
+|---|---|---|---|---|
+| under 0.8 m | 32 | 1.14 → 1.13 m | 0.49 → 0.47 m | 1.06 → 1.03 m |
+| 0.8–1.2 | 52 | 1.58 → 1.58 | 0.68 → 0.68 | 1.57 → 1.56 |
+| 1.2–1.7 | 53 | 2.26 → 2.17 | 0.94 → 0.83 | 2.58 → 2.43 |
+| 1.7–2.4 | 58 | 2.98 → 2.69 | 1.17 → 0.92 | 3.95 → 3.37 |
+| over 2.4 | 45 | 4.36 → 3.71 | 1.76 → 1.23 | 7.76 → 5.78 |
+
+Hariyama's lens at rest is 3.92 m. The owner's own setting for it (`frame.tall:2.25,height:-0.55`) gives 3.93 m, and was not
+used to find the rule's form.
+
+**Result, flashes** (the same runs as the table of "Edges, falls and landings"). A flash: the picture's opacity
+changes by a fifth or more within 0.05 s. Thin: the most of the picture that is see-through at once.
+
+| Scene | Bodies that flash, and the most times | Thin |
+|---|---|---|
+| run and turn on the flat (3 s) | 3 (14) → 0 | 63 → 12 % |
+| off a 1.45 m ledge, looking down | 7 (14) → 0 | 75 → 9 % |
+| off a 3.7 m ledge | 29 (4) → 0 | 75 → 8 % |
+| off a 3.7 m ledge, facing the camera | 8 (10) → 0 | 75 → 12 % |
+| against a wall | 30 (4) → 0 | 74 → 8 % |
+| beside a wall | 10 (1) → 0 | 63 → 8 % |
+| tunnel | 5 (5) → 0 | 75 → 11 % |
+
+All 18 scenes end at 0 flashes, also at 30, 144 and uneven frame rates. Within 1° of the crosshair the picture is never more
+than 20 % solid. The lens is never inside a solid. Cost: `rigstats --gate --campreset 9` passes; the GPU's share is the
+`render` profile's to judge.
+
+**What was compared for the obstruction:**
+
+| Approach | For | Against | |
+|---|---|---|---|
+| The whole picture see-through at once (presets 0–8) | Simple; everything behind shows | It is the flash. The character disappears in the moment it matters | Replaced |
+| The same with smooth steps and hysteresis | No hard step | The whole character still pulses with each jump and step, and is a ghost while it covers | Rejected |
+| Dithered (screen-door) transparency | Cheap, keeps depth | The owner removed it (D53 item 2: "Remove the dotted, grainy visual effect") | Rejected |
+| A hard cut-out | Clearest view | Removes the head; its edge jumps with each pose | Rejected |
+| Outline only | Character stays readable | Lines round the crosshair in the busiest place | Rejected; the outline stays for walls |
+| A soft circle round the crosshair | Local, no state, the character stays | An enemy behind the body, away from the crosshair, stays hidden | Used |
+
+Evidence: a user study of dynamic transparency found it faster and more accurate than none, warns that whole objects that
+appear and disappear "may be confusing and disorienting", keeps some of the cover visible for context and uses a soft edge
+([Elmqvist, Assarsson, Tsigas](https://www.cse.chalmers.se/~uffe/dyntrans-journal.pdf)). A study with 33 people found a cut-away
+rated easiest to use, but poor where it removes something that matters
+([Liao, Zhou, Popescu](https://par.nsf.gov/servlets/purl/10428309)). Both are about visualization, not shooters. A Minecraft
+mod for this same problem fades "the area around the crosshair" by default
+([Clear Third Person Aim](https://www.curseforge.com/minecraft/mc-mods/clear-third-person-aim)).
+
+**Tried and dropped:** bringing the camera closer as the view looks down. It raised the biggest bodies' lens while aiming (6.26 m
+against 5.78 without it), because a nearer camera must look down more steeply over the same head.
+
+**Made-up bodies** (`tests/fixtures/shapes.ts`, `tests/camshape.test.ts`): 13 shapes no Pokémon has (a pole, a slab, a 14 cm and a
+12 m body, a ring, a raised arm, an antenna, a head far to one side), measured as sprites are, and each scaled in 2 % steps
+over a range of 60 times. The tests hold rules, not the tuned numbers.
+
+**Limits:**
+- An enemy close in front of the Pokémon, behind its body and over 4° from the crosshair, is hidden, as in every preset while the
+  picture is solid.
+- The tip of a big Pokémon's head is often soft while it walks: it stands inside the circle. "Soft circle: solid from" and
+  "Fit: closest walking pose" move it.
+- The highest pose passes the crosshair more often than in preset 8, because the lens no longer stands over it: at some moment
+  of the flat run in 11 of 58 bodies (at most 4.1°; none in preset 8), in the falls in 4 to 15 (at most 12.1°; 0 to 10 in
+  preset 8). The circle covers it.
+- The arm still changes by up to 1.12 m in one frame at 144 fps (Dugtrio, a 3.7 m ledge walked at 45°), in 6 of 348 runs.
+- Under a low roof there is no room over Corviknight: it stands 10.0° over the crosshair, with the circle open.
+- While aiming at the ground the biggest bodies still look down from 5.8 m. A lens that keeps the head under the crosshair
+  cannot be lower at that distance.
+- The flicker when the Pokémon is hit is not this effect: the picture blinks 20 times a second while it cannot be hurt
+  (`src/render/renderer.ts` `blink`). Not changed here.
+
+Decided without asking (D10): a new preset, not a change to 8; `crown` 0.75, `level` 0.7, `strength` 0.8, 1° and 4°, `open` 5°, `ease`
+0.15 s, all rows in the panel. The gap row is 5° in preset 9 because it is measured to the typical head, which puts
+Charmander's lens where preset 8 has it (1.65 m).

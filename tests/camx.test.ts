@@ -8,14 +8,16 @@ import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
 import { CAMX, CAMX_PRESETS, CAMX_ROWS, OBSTRUCTION_CODE, applyCamxPreset, camxPresetFrom, obstructionOf, type CamX } from '../src/rules/camx';
-import { framedSpecies, spriteOutline } from '../scripts/lib/silhouette';
+import { BOXES, SCENES, ride, track } from '../scripts/camfall';
+import { framedSpecies, playFrames, spriteOutline } from '../scripts/lib/silhouette';
 import { TESTING_ROWS } from '../src/rules/picture';
 import { ObstructionIndex } from '../src/render/world3d/tactical';
-import { RIG_MOVE, Rig3D, type Rig3DFrame } from '../src/render/rig3d';
+import { REFERENCE_SIZE, RIG_MOVE, Rig3D, type RigProbe, type Rig3DFrame } from '../src/render/rig3d';
 import { drawnFeet } from '../src/render/drawnfeet';
 import { CHASE_CONFIG } from '../src/render/camera';
 import { rigWorldFor } from '../src/render/rigworld';
-import { classOutline, fadeFor, seen, subjectBox } from '../src/render/framing';
+import { LEAN_FROM, classOutline, fadeFor, seen, seenSize, subjectBox } from '../src/render/framing';
+import { drawnRise } from '../src/render/airfeet';
 import { aimRayOf } from '../src/render/hostframe';
 import { anatomyOf } from '../src/rules/anatomy';
 import { bodyOf, partnerFootprint } from '../src/rules/sizing';
@@ -302,6 +304,31 @@ test('centred preset keeps the roster on axis and the idle/walk outline below th
   }
 });
 
+test('the vertical gap moves the eye that many degrees down the picture at the same distance; centred ignores it', () => {
+  const at = (id: string, lower: number, pitch: number, over: (c: CamX) => void = () => {}, height = 0) => {
+    const r = new Rig3D(), f = frameOf(id, 1, 0, 2, { outline: spriteOutline(id)!.outline });
+    r.x = camx((c) => { c.frame.side = 0; c.frame.shoulderMax = 0; c.height = height; c.frame.lower = lower; over(c); });
+    r.update(f); r.look(0.6, pitch);
+    return { r, eye: seen(r, r.origin[0], r.origin[1], r.origin[2])[1], far: Math.hypot(...r.eye.map((v, i) => v - r.origin[i])) };
+  };
+  for (const id of ['tynamo', 'charmander', 'hariyama']) for (const pitch of [-0.4, 0, 0.5]) {
+    for (const height of [0, 1.2, -0.1]) for (const lower of [0.5, 8, 20]) {
+      const base = at(id, 0, pitch, undefined, height), got = at(id, lower, pitch, undefined, height);
+      assert.ok(Math.abs(base.eye - got.eye - lower) < 1e-6, `${id} at ${pitch}, height ${height}: ${base.eye - got.eye}° for ${lower}°`);
+      assert.ok(Math.abs(got.far - base.far) < 1e-9, `${id}: the same distance`);
+      assert.equal(got.r.viewPitch, base.r.viewPitch, 'the aim is not moved');
+    }
+    const centred = (c: CamX) => { c.frame.centred = true; c.frame.side = 4; };
+    assert.deepEqual(at(id, 20, pitch, centred).r.eye, at(id, 0, pitch, centred).r.eye, 'centred has its own gap');
+  }
+  // the swing stops 85° above the eye, short of overhead (from an arm at about 62°)
+  const up = at('charmander', 30, 1), arm = (r: Rig3D) => Math.atan2(r.eye[1] - r.origin[1], Math.hypot(r.eye[0] - r.origin[0], r.eye[2] - r.origin[2])) * 180 / Math.PI;
+  assert.ok(arm(at('charmander', 0, 1).r) > 55 && arm(at('charmander', 0, 1).r) < 85);
+  assert.ok(Math.abs(arm(up.r) - 85) < 1e-6, `${arm(up.r)}`);
+  // straight down: it stays finite
+  assert.ok(at('charmander', 30, 2).r.eye.every(Number.isFinite));
+});
+
 test('switching between shoulder and centred presets restores the view without restarting', () => {
   const rig = new Rig3D(), f = frameOf('charmander', 1, 0, 2, { outline: spriteOutline('charmander')!.outline });
   rig.x = camx((c) => applyCamxPreset(5, c));
@@ -407,4 +434,362 @@ test('every other camera number is a row the experiment reads (owner, 2026-12-21
 
 test('every testing row carries its explanation: the panel draws `help` under each row (owner, 2026-12-21: "add some comments so when i tweak something I can read what it changes")', () => {
   for (const r of TESTING_ROWS) assert.ok(typeof r.help === 'string' && r.help.trim().length >= 20, `${r.group}: ${r.label} has a plain explanation`);
+});
+
+/** the centred preset with changes, at rest on open ground at its starting angle: the rig and the idle/walk outline's box */
+function centredRest(id: string, change: (c: CamX) => void) {
+  const rig = new Rig3D(), o = spriteOutline(id)!.outline;
+  rig.x = camx((c) => { applyCamxPreset(6, c); change(c); });
+  rig.update(frameOf(id, 0, 0, 0, { outline: o }));
+  return { rig, o, box: subjectBox(rig, [0, 0, 0], { l: o.left, r: o.right, t: o.top, b: o.drop ?? 0 }, rig.keepOut) };
+}
+
+test('centred: the side offset moves the Pokémon left (or right) by about its degrees, the same for every size', () => {
+  for (const id of ['tynamo', 'charmander', 'hariyama']) for (const deg of [-10, -4, 0, 4, 10]) {
+    const { rig } = centredRest(id, (c) => { c.frame.across = deg; });
+    const x = seen(rig, 0, rig.eyeH, 0)[0];
+    assert.ok(Math.abs(x + deg) < 0.12 * Math.abs(deg) + 1e-6, `${id} at ${deg}: ${x}`);
+  }
+});
+
+test('centred: the standing pose row puts each standing head on the gap', () => {
+  for (const id of PROTOTYPE) {
+    const { rig, o } = centredRest(id, (c) => { c.frame.standing = true; });
+    assert.ok(o.stand && o.stand > 0 && o.stand <= o.top + 1e-9, id);
+    const top = subjectBox(rig, [0, 0, 0], { l: 0, r: 0, t: o.stand, b: 0 }, rig.keepOut).top;
+    assert.ok(Math.abs(top + rig.x.frame.side) < 0.01, `${id}: ${top}`);
+    assert.equal(rig.backWant, centredRest(id, () => {}).rig.backWant, `${id}: the head line only, never the distance`);
+  }
+});
+
+test('centred: a size exponent under 1 draws big Pokémon bigger and small ones smaller, and 1 changes nothing', () => {
+  const back = (id: string, exponent: number) => centredRest(id, (c) => { c.size.exponent = exponent; c.distance = 0.3; c.frame.wide = 0; }).rig;
+  for (const id of ['tynamo', 'charmander', 'hariyama']) {
+    const { o } = centredRest(id, () => {}), even = back(id, 1), soft = back(id, 0.7), height = frameOf(id, 0, 0, 0).height;
+    assert.ok(Math.abs(even.backWant - even.x.frame.tall * (o.top + (o.drop ?? 0))) < 1e-9, id);
+    assert.equal(soft.distanceBy, 'Room when centred', id);
+    assert.equal(Math.sign(soft.backWant - even.backWant), Math.sign(soft.x.size.reference - height), id);
+  }
+});
+
+test('the see-through rows set where the Pokémon fades near the crosshair, and only with the experiment camera on', () => {
+  // the head 1° under the crosshair: see-through at the normal camera's 3°, solid at 1°
+  const fade = (below: number) => { const { rig, box } = centredRest('charmander', (c) => { c.frame.side = 1; c.fade.below = below; c.fade.strength = 0.5; }); return [fadeFor(box.depth), rig.keepOut.strength]; };
+  assert.ok(fade(3)[0] > 0);
+  assert.deepEqual(fade(1), [0, 0.5]);
+  // the same rule in shoulder view; the limit to the side stays the game's
+  const shoulder = new Rig3D();
+  shoulder.x = camx((c) => { applyCamxPreset(5, c); c.fade.below = 1; c.fade.strength = 0.5; });
+  assert.deepEqual(shoulder.keepOut, { side: CHASE_CONFIG.reticle.side, below: 1, strength: 0.5 });
+  const rig = new Rig3D();
+  rig.x = camx((c) => { c.on = false; c.fade.below = 0; c.fade.strength = 0; });
+  assert.deepEqual(rig.keepOut, { side: CHASE_CONFIG.reticle.side, below: CHASE_CONFIG.reticle.below, strength: 1 });
+});
+
+/** the fitted preset at rest on open ground, and its idle and walk frames seen from behind through a card `lift` m up */
+function fitted(id: string, frame: Partial<Rig3DFrame> = {}, lift = 0) {
+  const rig = new Rig3D(), so = spriteOutline(id)!, o = so.outline;
+  rig.x = camx((c) => applyCamxPreset(7, c));
+  rig.update(frameOf(id, 0, 0, 0, { outline: o, ...frame }));
+  const box = (b: { l: number; r: number; t: number; b: number }) => subjectBox(rig, [0, 0, 0], { ...b, dy: lift }, rig.keepOut);
+  const rear = playFrames(so).filter((f) => (f.clip === 'idle' || f.clip === 'walk') && f.row >= 3 && f.row <= 5);
+  return { rig, o, head: -box({ l: 0, r: 0, t: o.stand!, b: 0 }).top, peak: Math.min(...rear.map((f) => -box({ ...f.card, t: f.card.t + (f.card.dy ?? 0) }).top)) };
+}
+
+test('fit: every measured Pokémon stands its head on the gap, or lower where a walking pose would reach the crosshair', () => {
+  const ref = fitted('charmander'), size = (r: ReturnType<typeof fitted>) => seenSize(r.o.body!, r.rig.x.frame.shape), look = (r: ReturnType<typeof fitted>) => size(r) / r.rig.backWant;
+  for (const id of framedSpecies()) {
+    const f = fitted(id), F = f.rig.x.frame, near = Math.max(1, size(f) / REFERENCE_SIZE) ** -F.grow, side = F.side * near;
+    assert.ok(f.head > side - 0.02, `${id}: head ${f.head}°`);
+    assert.ok(f.peak > F.peak - 0.1, `${id}: highest pose ${f.peak}°`);
+    assert.ok(Math.abs(f.head - side) < 0.02 || Math.abs(f.peak - F.peak) < 0.1, `${id}: lower than it must be (${f.head}°, ${f.peak}°)`);
+    // up to the reference body's size the same size on screen, above it bigger by `grow`; the maps' 9 m holds giants closer
+    if (f.rig.distanceBy === 'Room when centred') assert.ok(Math.abs((look(f) * near) / look(ref) - 1) < 1e-4, `${id}: ${look(f)}`);
+    else assert.ok(f.rig.backWant === FRAMING.law.max && look(f) * near >= look(ref), `${id}: ${f.rig.distanceBy}`);
+  }
+});
+
+test('fit: in the air the lens rises with the card, so no pose comes nearer the crosshair than on the ground', () => {
+  for (const id of framedSpecies()) {
+    const ground = fitted(id, { support: 0 });
+    assert.equal(ground.rig.eye[1], fitted(id).rig.eye[1], `${id}: nothing changes on the ground`);
+    // the card's lift as the renderer draws it: the pose's reach under the feet, seen from the raised lens
+    const drop = spriteOutline(id)!.outline.body!.drop, up = { support: -5, grounded: false };
+    const eye = fitted(id, up).rig.eye, air = fitted(id, up, drop * drawnRise(-eye[0], -eye[1], -eye[2], LEAN_FROM));
+    assert.ok(air.peak > air.rig.x.frame.peak - 0.1, `${id}: ${air.peak}° in the air`);
+  }
+});
+
+test('fit: walking up a step moves the lens as without the rise, and walking off one never lifts it', () => {
+  for (const id of ['tynamo', 'charmander', 'dugtrio', 'salamence', 'hariyama']) {
+    const o = spriteOutline(id)!.outline, ride = (support: boolean) => {
+      const rig = new Rig3D(), ys: number[] = [];
+      rig.x = camx((c) => applyCamxPreset(7, c));
+      const step = (y: number, ground: number, grounded: boolean) => { rig.update(frameOf(id, 0, y, 0, { outline: o, grounded, ...(support ? { support: ground } : {}) })); ys.push(rig.eye[1]); };
+      for (let i = 0; i < 10; i++) step(0, 0, true);
+      // the round bottom climbs a 0.45 m top while the ground under its middle is still the floor
+      for (const y of [0.18, 0.33, 0.42, 0.45, 0.45, 0.45]) step(y, 0, true);
+      for (let i = 0; i < 20; i++) step(0.45, 0.45, true);
+      const off = ys.length;
+      for (let i = 1, y = 0.45, v = 0; y > 0; i++) { v += 30 / 60; y = Math.max(0, y - v / 60); step(y, 0, y === 0); }
+      for (let i = 0; i < 20; i++) step(0, 0, true);
+      return { ys, off };
+    };
+    const a = ride(true), b = ride(false);
+    assert.deepEqual(a.ys.slice(0, a.off), b.ys.slice(0, b.off), `${id}: up the step`);
+    for (let i = a.off; i < a.ys.length; i++) assert.ok(a.ys[i] <= a.ys[i - 1] + 1e-9 && a.ys[i - 1] - a.ys[i] < 0.3, `${id}: off the step, frame ${i - a.off}: ${a.ys[i - 1]} to ${a.ys[i]}`);
+    assert.ok(Math.abs(a.ys.at(-1)! - b.ys.at(-1)!) < 1e-9, `${id}: back at rest`);
+  }
+});
+
+test('fit: every body starts to go see-through at the same share of its camera distance', () => {
+  const ref = fitted('charmander').rig, at = (id: string, share: number) => { const { rig } = fitted(id); return rig.ownFade(share * rig.backWant); };
+  for (const part of [0.3, 0.6, 0.95]) {
+    const share = (part * ref.x.fade.from) / ref.backWant, want = at('charmander', share);
+    assert.ok(want > 0);
+    for (const id of ['tynamo', 'dugtrio', 'tauros']) assert.ok(Math.abs(at(id, share) - want) < 0.02, `${id} at ${share}`);
+  }
+});
+
+/** a body of `id` walks at 6 m/s off a top `h` m high and stands on the floor 0.4 s later than it lands, seen by the
+ *  preset at `dt`: per frame the time, the feet and the lens's height. No world: nothing pulls the lens in */
+function walkOff(id: string, preset: number, h: number, dt: number, over: (c: CamX) => void = () => {}) {
+  const rig = new Rig3D(), o = spriteOutline(id)!.outline, G = 30, T = Math.sqrt((2 * h) / G), out: { t: number; y: number; eye: number }[] = [];
+  rig.x = camx((c) => { applyCamxPreset(preset, c); over(c); });
+  for (let t = -0.4; t < T + 0.6; t += dt) {
+    const air = t > 0 && t < T, y = t <= 0 ? h : air ? h - (G * t * t) / 2 : 0, support = t <= 0 ? h : 0;
+    rig.update({ ...frameOf(id, 0, y, 6 * t, { outline: o, grounded: !air, support, fall: { vy: air ? -G * t : 0, gravity: G, under: () => 0 } }), dt });
+    out.push({ t: t - T, y, eye: rig.eye[1] });
+  }
+  return { out, rig };
+}
+const FALLERS = ['tynamo', 'azurill', 'charmander', 'diglett', 'dugtrio', 'hariyama', 'salamence', 'corviknight'];
+
+test('smooth falls: with the switch off the fall told to the rig changes nothing, and the view is the player\'s in every frame', () => {
+  for (const id of ['charmander', 'dugtrio']) {
+    const told = walkOff(id, 7, 1.45, 1 / 60).out, off = walkOff(id, 8, 1.45, 1 / 60, (c) => { c.fall.on = false; }).out;
+    assert.deepEqual(off, told, `${id}: preset 8 with the switch off is preset 7`);
+  }
+  const rig = new Rig3D(), o = spriteOutline('charmander')!.outline;
+  rig.x = camx((c) => applyCamxPreset(8, c));
+  rig.snapTo(0, 5, 0, 0);
+  rig.update(frameOf('charmander', 0, 5, 0, { outline: o }));
+  for (let k = 0, y = 5, v = 0; k < 60; k++) {
+    v += 0.5; y = Math.max(0, y - v / 60);
+    const yaw = rig.yaw, pitch = rig.viewPitch;
+    rig.look(0.01, 0.002);
+    rig.update(frameOf('charmander', 0, y, k / 10, { outline: o, grounded: y === 0, support: 0, fall: { vy: y ? -v : 0, gravity: 30, under: () => 0 } }));
+    assert.ok(Math.abs(rig.yaw - yaw + 0.01) < 1e-9 && Math.abs(rig.viewPitch - pitch - 0.002) < 1e-9, `frame ${k}: the look input is in the view the same frame`);
+  }
+});
+
+test('smooth falls: walking off an edge never lifts the lens; it lands without going under its place or back up', () => {
+  for (const id of FALLERS) for (const h of [0.45, 1.45, 3.7]) for (const dt of [1 / 30, 1 / 60, 1 / 120]) {
+    const { out } = walkOff(id, 8, h, dt), rest = out.at(-1)!.eye;
+    for (let i = 1; i < out.length; i++) {
+      assert.ok(out[i].eye <= out[i - 1].eye + 1e-6, `${id}, ${h} m, frame ${i}: ${out[i - 1].eye} to ${out[i].eye}`);
+      assert.ok(out[i].eye >= rest - 1e-6, `${id}, ${h} m, frame ${i}: ${rest - out[i].eye} m under its place`);
+    }
+  }
+});
+
+test('smooth falls: the landing is softer than without, and the same path at 30, 60 and 120 frames a second', () => {
+  const hardest = (o: { eye: number }[], dt: number) => Math.max(...o.slice(2).map((f, i) => Math.abs(f.eye - 2 * o[i + 1].eye + o[i].eye) / dt ** 2));
+  for (const id of FALLERS) {
+    const dt = 1 / 120, on = walkOff(id, 8, 1.45, dt).out;
+    assert.ok(hardest(on, dt) < hardest(walkOff(id, 7, 1.45, dt).out, dt) / 2, `${id}: the hardest stop is under half`);
+    const at = (o: typeof on, t: number) => { const i = o.findIndex((f) => f.t >= t), a = o[i - 1], b = o[i], k = (t - a.t) / (b.t - a.t); return a.eye + (b.eye - a.eye) * k; };
+    for (const slow of [1 / 60, 1 / 30]) {
+      const o = walkOff(id, 8, 1.45, slow).out;
+      // within what the body itself falls in one of the slower frames
+      for (let t = -0.25; t < 0.4; t += 0.02) assert.ok(Math.abs(at(o, t) - at(on, t)) < 9.4 * slow, `${id} at ${Math.round(1 / slow)} fps, ${t.toFixed(2)} s: ${at(o, t)} for ${at(on, t)}`);
+    }
+  }
+});
+
+test('smooth falls: off a high ledge that cuts the arm, the head stays under the crosshair, the arm shortens over several frames, and the lens keeps the world\'s limits', () => {
+  for (const id of ['charmander', 'hariyama']) {
+    const ctx: SimContext = createRun({ seed: 1, species: id, ruleOverrides: { world: { map: testMap([{ x0: -6, x1: 6, z0: -14, z1: 0, top: 3.7 }], 16) } } } as never);
+    try {
+      ctx.enemies.clear();
+      const P = ctx.player, M = ctx.world as unknown as MeshWorld, an = anatomyOf(P.species, ctx.rules), o = spriteOutline(id)!.outline;
+      const ride = (preset: number) => {
+        const rig = new Rig3D(), probe = rigWorldFor(ctx, M.model, null, true);
+        rig.x = camx((c) => applyCamxPreset(preset, c));
+        rig.snapTo(0, 3.7, -2, 0);
+        let y = 3.7, v = 0, cut = 0, over = -Infinity, up = 0, boom = NaN, last = NaN;
+        for (let k = 0; k < 110; k++) {
+          const z = -2 + k * 0.1, s = M.supportAt(0, y, z);
+          if (y > s + 1e-6 || v) { v += 0.5; y -= v / 60; if (y <= s) { y = s; v = 0; } }
+          rig.update({ dt: 1 / 60, x: 0, y, z, grounded: !v, eye: an.eye.up, height: an.height, outline: o, law: lawFor(id), lookYaw: 0, lookPitch: 0, probe, radius: partnerFootprint(P.species, ctx.rules), support: s, fall: { vy: -v, gravity: 30, under: (a, b, c) => M.supportAt(a, b, c) } });
+          assert.ok(!probe.near(rig.eye[0], rig.eye[1], rig.eye[2]), `${id}, preset ${preset}, frame ${k}: the lens is clear of every solid`);
+          if (boom === boom) cut = Math.max(cut, boom - rig.boomUsed);
+          boom = rig.boomUsed;
+          if (last === last) up = Math.max(up, rig.eye[1] - last);
+          last = rig.eye[1];
+          over = Math.max(over, subjectBox(rig, [0, y, z], { l: 0, r: 0, t: o.stand!, b: 0, dy: 0 }, rig.keepOut).top);
+        }
+        return { cut, over, up };
+      };
+      const was = ride(7), now = ride(8);
+      assert.ok(now.over < 0, `${id}: the standing head reaches ${now.over}° over the crosshair`);
+      assert.ok(was.over > 0 && now.cut < was.cut / 2, `${id}: the arm's largest cut in a frame ${now.cut} m, without ${was.cut} m`);
+      assert.ok(now.up < was.up && now.up < 0.1, `${id}: no hop up, falling or after: ${now.up} m in a frame, without ${was.up} m`);
+    } finally { disposeRun(ctx); }
+  }
+});
+
+test('smooth falls: wherever a frame falls between two ticks, an edge takes the arm in over several frames, never in one', () => {
+  // the sim's own walk off the ledges of scripts/camfall.ts, by bodies whose arm the edge cuts for about as long as the
+  // rule's limit: a cut counted now short, now long throws the arm in
+  for (const id of ['eelektross', 'totodile', 'togetic', 'azumarill', 'bayleef']) {
+    const ctx: SimContext = createRun({ seed: 1, species: id, targets: { id: 'none', targets: [] }, ruleOverrides: { world: { map: testMap(BOXES, 40, [2, 12]) } } } as never);
+    try {
+      for (const s of SCENES.filter((s) => s.name === 'mid edge 1.45' || s.name === 'beside a wall 2.0')) {
+        const T = track(ctx, s);
+        for (const preset of [8, 9]) for (let late = 0; late < 5; late++) {
+          const F = ride(ctx, T, camx((c) => applyCamxPreset(preset, c)), s, 60, 0, late / 5), full = Math.max(...F.map((f) => f.boom));
+          F.forEach((f, i) => {
+            assert.equal(f.near, 0, `${id}, ${s.name}, preset ${preset}: the lens is clear of every solid`);
+            if (i) assert.ok(Math.abs(f.boom - F[i - 1].boom) < full / 4, `${id}, ${s.name}, preset ${preset}, ${late / 5} of a tick late, ${f.t.toFixed(3)} s: the arm goes from ${F[i - 1].boom} to ${f.boom} m in a frame`);
+          });
+        }
+      }
+    } finally { disposeRun(ctx); }
+  }
+});
+
+test('smooth falls: a wall\'s top ahead of the fall is no ground to land on: the lens never rises toward it', () => {
+  for (const id of FALLERS) for (const top of [1.2, 2.5]) {
+    const rig = new Rig3D(), o = spriteOutline(id)!.outline;
+    rig.x = camx((c) => applyCamxPreset(8, c));
+    // the body falls 3.7 m while it runs at a wall 1.5 m away, and is stopped by it
+    let last = Infinity;
+    for (let k = 0, y = 3.7, v = 0; k < 60; k++) {
+      v += 0.5; y = Math.max(0, y - v / 60);
+      const z = Math.min(1.2, k * 0.1), under = (_x: number, _y: number, z: number) => (z >= 1.5 && _y >= top ? top : 0);
+      rig.update(frameOf(id, 0, y, z, { outline: o, grounded: y === 0, support: 0, fall: { vy: y ? -v : 0, gravity: 30, under } }));
+      assert.ok(rig.eye[1] <= last + 1e-6, `${id}, a ${top} m wall, frame ${k}: ${last} to ${rig.eye[1]}`);
+      last = rig.eye[1];
+    }
+  }
+});
+
+test('smooth falls: the landing carries on through the tick in which the feet are down and the sim does not yet say so', () => {
+  // the sim's order: the fall, one tick at rest with `grounded` still false, then grounded
+  for (const id of FALLERS) for (const dt of [1 / 60, 1 / 120]) {
+    const ride = (late: number) => {
+      const rig = new Rig3D(), o = spriteOutline(id)!.outline, ys: number[] = [];
+      rig.x = camx((c) => applyCamxPreset(8, c));
+      for (let k = 0, y = 1.45, v = 0, down = 0; k < 90 * (1 / 60 / dt); k++) {
+        if (!down) { v += 30 * dt; y = Math.max(0, y - v * dt); if (y === 0) { down = 1; v = 0; } } else down++;
+        rig.update({ ...frameOf(id, 0, y, 0, { outline: o, grounded: down > late, support: 0, fall: { vy: -v, gravity: 30, under: () => 0 } }), dt });
+        ys.push(rig.eye[1]);
+      }
+      return Math.max(...ys.slice(4).map((y, i) => Math.abs(y - 2 * ys[i + 3] + ys[i + 2]) / dt ** 2));
+    };
+    assert.ok(ride(Math.round(1 / 60 / dt)) < ride(0) * 1.2, `${id} at ${dt}: ${ride(Math.round(1 / 60 / dt))} for ${ride(0)} m/s²`);
+  }
+});
+
+test('smooth falls: a view turned in every frame changes nothing: no rise in a fall off a ledge that cuts the arm', () => {
+  for (const id of ['charmander', 'hariyama', 'corviknight']) {
+    const o = spriteOutline(id)!.outline, H = 3.7;
+    // a ledge behind the body: the arm is free only as far as it stays over the top or past the edge at z = 0
+    const solid = (y: number, z: number) => (z < 0.3 && y < H + 0.3) || y < 0.3;
+    const probe: RigProbe = {
+      free: (_x, y, z, _dx, dy, dz, len) => { let q = 0; while (q < len && !solid(y + dy * q, z + dz * q)) q += 0.02; return Math.min(q, len); },
+      up: (_x, _y, _z, len) => len, near: (_x, y, z) => solid(y, z),
+    };
+    const ride = (turn: number) => {
+      const rig = new Rig3D(), ys: number[] = [], asked: number[] = [];
+      rig.x = camx((c) => applyCamxPreset(8, c));
+      rig.snapTo(0, H, -1.5, 0);
+      let y = H, v = 0, up = 0, last = NaN;
+      for (let k = 0; k < 70; k++) {
+        const z = -1.5 + k * 0.1, g = z < 0 ? H : 0;
+        if (y > g || v) { v += 0.5; y = Math.max(g, y - v / 60); if (y === g) v = 0; }
+        if (turn) { rig.look(k % 2 ? turn : -turn, 0); asked.push(rig.eye[1]); }
+        rig.update(frameOf(id, 0, y, z, { outline: o, grounded: !v, support: g, probe, fall: { vy: -v, gravity: 30, under: (_a, _b, c) => (c < 0 ? H : 0) } }));
+        if (v && last === last) up = Math.max(up, rig.eye[1] - last, turn ? asked.at(-1)! - last : 0);
+        last = rig.eye[1]; ys.push(last);
+      }
+      return { ys, up };
+    };
+    const still = ride(0), turned = ride(1e-6);
+    assert.ok(turned.up < 1e-3, `${id}: the lens rises ${turned.up} m in a frame of the fall`);
+    still.ys.forEach((y, i) => assert.ok(Math.abs(y - turned.ys[i]) < 1e-3, `${id}, frame ${i}: ${turned.ys[i]} with a turning view, ${y} without`));
+  }
+});
+
+test('smooth falls: the fall ahead runs on past the edge in the open, and stops at a wall', () => {
+  const reach = (wall: number) => {
+    const rig = new Rig3D(), o = spriteOutline('charmander')!.outline;
+    let far = -Infinity;
+    rig.x = camx((c) => applyCamxPreset(8, c));
+    const probe: RigProbe = { free: (_x, _y, z, _dx, _dy, _dz, len) => { far = Math.max(far, z); return len; }, up: (_x, _y, _z, len) => len, near: (_x, _y, z) => z > wall };
+    rig.snapTo(0, 3, 0, 0);
+    for (let k = 0, y = 3, v = 0; k < 20; k++) {
+      v += 0.5; y -= v / 60; far = -Infinity;
+      rig.update(frameOf('charmander', 0, y, k * 0.1, { outline: o, grounded: false, support: 0, probe, fall: { vy: -v, gravity: 30, under: () => 0 } }));
+    }
+    return far - 1.9; // how far past the body the last frame looked
+  };
+  const v = 6, ahead = CAMX_PRESETS[8].values.fall!.ahead ?? CAMX.fall.ahead;
+  assert.ok(reach(Infinity) > 0.7 * v * ahead, `in the open: ${reach(Infinity)} m`);
+  assert.ok(reach(2.4) < 0.5, `at a wall 0.5 m on: ${reach(2.4)} m`);
+});
+
+test('fit: another body tagged in moves the lens from where it was, without a hop', () => {
+  for (const preset of [7, 8, 9]) for (const [from, to] of [['hariyama', 'charmander'], ['charmander', 'hariyama'], ['corviknight', 'tynamo']]) {
+    const rig = new Rig3D(), ys: number[] = [];
+    rig.x = camx((c) => applyCamxPreset(preset, c));
+    for (let k = 0; k < 200; k++) { const id = k < 5 ? from : to; rig.update(frameOf(id, 0, 0, 0, { outline: spriteOutline(id)!.outline, support: 0 })); ys.push(rig.eye[1]); }
+    const sign = Math.sign(ys.at(-1)! - ys[4]), most = Math.abs(ys.at(-1)! - ys[4]);
+    for (let k = 5; k < 200; k++) assert.ok((ys[k] - ys[k - 1]) * sign > -0.02 * most, `preset ${preset}, ${from} to ${to}, frame ${k}: ${ys[k - 1]} to ${ys[k]}`);
+    assert.ok(Math.abs(ys[5] - ys[4]) < 0.1 * most, `${from} to ${to}: the first frame moves ${ys[5] - ys[4]} of ${most} m`);
+  }
+});
+
+test('fit: another body tagged in with a wall behind the camera moves the lens without a hop too', () => {
+  // a wall `room` m behind the body: the lens is pulled in, and stands over the highest pose
+  for (const room of [1.5, 3]) for (const preset of [8, 9]) for (const [from, to] of [['charmander', 'charmeleon'], ['makuhita', 'hariyama'], ['shelgon', 'salamence'], ['hariyama', 'charmander']]) {
+    const probe: RigProbe = { free: (_x, _y, z, _dx, _dy, dz, len) => (dz < 0 ? Math.min(len, Math.max(0, (z + room) / -dz)) : len), up: (_x, _y, _z, len) => len, near: (_x, _y, z) => z < -room - 1e-6 };
+    const rig = new Rig3D(), ys: number[] = [], most: number[] = [];
+    rig.x = camx((c) => applyCamxPreset(preset, c));
+    rig.snapTo(0, 0, 0, 0);
+    for (let k = 0; k < 220; k++) { rig.update(frameOf(k < 60 ? from : to, 0, 0, 0, { outline: spriteOutline(k < 60 ? from : to)!.outline, support: 0, probe })); ys.push(rig.eye[1]); if (k > 60) most.push(Math.abs(ys[k] - ys[k - 1])); }
+    const way = Math.abs(ys.at(-1)! - ys[59]);
+    assert.ok(Math.abs(ys[60] - ys[59]) < 0.1 * way + 0.02 && Math.max(...most) < 0.2 * way + 0.02, `preset ${preset}, ${from} to ${to}, ${room} m: ${ys[60] - ys[59]} m in the first frame, ${Math.max(...most)} m at most, of ${way} m`);
+  }
+});
+
+test('fit: a lens pushed in by a wall covers the crosshair no more than the open view does: it stands over the highest pose', () => {
+  for (const id of ['hariyama', 'golem', 'salamence', 'corviknight']) for (const preset of [8, 9]) {
+    const o = spriteOutline(id)!.outline;
+    // how far the highest walking pose reaches over the crosshair, with a wall `room` m behind the body
+    const top = (room: number) => {
+      const rig = new Rig3D(), probe: RigProbe = { free: (_x, _y, z, _dx, _dy, dz, len) => (dz < 0 ? Math.min(len, Math.max(0, (z + room) / -dz)) : len), up: (_x, _y, _z, len) => len, near: (_x, _y, z) => z < -room - 1e-6 };
+      rig.x = camx((c) => applyCamxPreset(preset, c));
+      rig.snapTo(0, 0, 0, 0);
+      for (let k = 0; k < 90; k++) rig.update(frameOf(id, 0, 0, 0, { outline: o, support: 0, probe }));
+      return subjectBox(rig, [0, 0, 0], { l: 0, r: 0, t: o.body!.peak, b: 0, dy: 0 }, rig.keepOut).top;
+    };
+    const open = top(100), near = top(1.5);
+    assert.ok(near < Math.max(0, open) + 0.5, `${id}, preset ${preset}: ${near}° over the crosshair beside a wall, ${open}° in the open`);
+  }
+});
+
+test('smooth falls: switched on in the middle of a fall, the lens never rises', () => {
+  for (const id of ['salamence', 'hariyama', 'corviknight', 'charmander']) for (let at = 1; at < 32; at++) {
+    const rig = new Rig3D(), o = spriteOutline(id)!.outline;
+    let last = Infinity;
+    for (let k = 0, y = 3.7, v = 0; k < 60; k++) {
+      if (k === 0 || k === at) rig.x = camx((c) => applyCamxPreset(k ? 8 : 7, c));
+      v += 0.5; y = Math.max(0, y - v / 60);
+      rig.update(frameOf(id, 0, y, 0, { outline: o, grounded: y === 0, support: 0, fall: { vy: y ? -v : 0, gravity: 30, under: () => 0 } }));
+      if (k >= at && y > 0) assert.ok(rig.eye[1] <= last + 0.02, `${id}, switched on frame ${at}, frame ${k}: ${last} to ${rig.eye[1]}`);
+      last = rig.eye[1];
+    }
+  }
 });

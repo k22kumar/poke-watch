@@ -21,6 +21,33 @@ the address); the other presets' edits are lost. A coloured dot marks an edited 
 restore the current preset. To test another Pokémon with the same seed, open **Run → Play as**.
 The **Picture** tab contains the see-through, silhouette and resolution controls.
 
+## See the camera's numbers while you play
+
+1. Press backquote and open **Camera**.
+2. Click **Values**. A small box shows on the left of the screen.
+3. Press backquote again to play. The box stays and updates ten times a second.
+
+Click **Values** again to hide it. A reload keeps your choice. You can also add `&values=1` to the page's address.
+
+| Row | What it tells you |
+|---|---|
+| Looking | Your vertical angle now, below (down) or above (up) the horizon. |
+| From start angle | How far you have moved the view from the preset's starting angle. |
+| Facing | The compass direction you look in. |
+| Camera angle from eyes | How steeply the camera stands above or below your Pokémon's eyes. |
+| Camera height from eyes, from feet | How far the camera is above or below them, in metres. |
+| Distance from eyes | The straight line from your Pokémon's eyes to the camera. It changes as you look up or down. |
+| Follow distance | The follow distance in use. It does not change when you look up or down. "(wants 4.50)" beside it means a wall or the ground holds it closer than it wants. |
+| Distance set by | The setting that decides the distance now, when centred: Distance, Room when centred, Room for wide Pokémon or the far limit. The camera uses the one that puts it farthest back, up to the far limit. |
+| Field of view | The vertical field of view. |
+| Pokémon on screen | How much of the screen's height your Pokémon takes up, including any part off the screen. |
+| Its top from crosshair | The gap between the crosshair and the top of your Pokémon. |
+| Its middle from crosshair | How far left or right of the crosshair your Pokémon stands. |
+| See-through | How far your Pokémon has faded: 0% is solid. |
+| Speed | Your Pokémon's speed over the ground. |
+
+Under a low ceiling the "from eyes" rows measure from a point a little below the eyes, as the camera does.
+
 ## Send your camera, or load a friend's
 
 The address bar always holds the camera you are using. A reload keeps your settings, and the address opens the same
@@ -47,7 +74,7 @@ their report.
 
 ## The presets
 
-With the experiment camera on, press **0–6** during play to pick a preset. Press **C** to swap between
+With the experiment camera on, press **0–9** during play to pick a preset. Press **C** to swap between
 the last two. The name appears briefly on screen. Custom gameplay bindings take priority, and the camera lab
 keeps its number keys for changing Pokémon. The buttons in the panel always work.
 
@@ -60,6 +87,42 @@ keeps its number keys for changing Pokémon. The buttons in the panel always wor
 | 4 | Sticky at eye height | GW2 tight's stickiness with the camera level with your Pokémon's eyes. |
 | 5 | Balanced at eye height | Tracks your Pokémon immediately, gives wide poses more room and starts closer to level aim. |
 | 6 | Balanced centred | Looks directly over your Pokémon's head. The camera adjusts to its height so the crosshair stays clear while walking. |
+| 7 | Fit every Pokémon | The owner's Charmander camera, fitted to every Pokémon. Big Pokémon fill more of the screen. |
+| 8 | Fit, smooth falls | Preset 7 with softer edges, falls and landings. Standing and walking on level ground, the two are the same. |
+| 9 | Fit, low and clear | Preset 8 with a lower camera behind big Pokémon, and only a soft circle round the crosshair goes see-through. |
+
+### Try preset 7
+
+Start the range as [Charmander](http://localhost:5173/?go=1&camx=1&campreset=7&values=1&species=charmander&seed=1),
+then open **Run → Play as** to change Pokémon. Good extremes: Tynamo (tiny), Dugtrio (low and wide), Salamence
+(wings) and Hariyama (huge). The camera is always directly behind your Pokémon. Pokémon up to Charmander's size all look
+equally big, with their heads 3.5° under the crosshair. The camera comes closer to bigger ones, their heads stand nearer
+the crosshair, and the biggest may lose their feet off the bottom. A Pokémon that raises its wings or arms while walking
+stands lower.
+
+| To get more of this | Change | Now |
+|---|---|---|
+| Closer to first person | Lower **Room when centred** | 3.15 |
+| More view around your Pokémon | Raise **Room when centred** or **Field of view** | 3.15, 63° |
+| See landing spots | Raise **Starting look angle**, or raise **Gap to the crosshair** | 4°, 3.5° |
+| Shots start closer to your Pokémon | Lower **Gap to the crosshair** | 3.5° |
+| Big Pokémon closer still | Raise **Fit: closer to big Pokémon** (0 makes every Pokémon look equally big) | 0.32 |
+
+Preset 7 ignores **Line up the standing pose**: it always does that. See [how it works](tasks/TW3.md#the-camera-that-fits-every-pokémon-2026-12-29).
+
+### Try preset 9
+
+Press **8** and **9** in play to compare. Big Pokémon show it best: Hariyama, Salamence, Tauros, Corviknight. Charmander and
+smaller Pokémon are framed as in preset 8.
+
+| To get more of this | Change | Now |
+|---|---|---|
+| A lower camera behind every Pokémon | Lower **Fit: stand over the typical head** (not to 0, which turns it off) | 0.75 |
+| A lower camera behind big ones only | Raise **Fit: lower over big Pokémon**, then lower **Fit: closest walking pose** | 0.7, 1.5° |
+| More of the head solid | Lower **Soft circle: solid from** or **Crosshair see-through strength** | 4°, 0.8 |
+| A clearer view when your Pokémon is in the way | Raise **Soft circle: opens by** | 5° |
+| A calmer change | Raise **Soft circle: change over** | 0.15 s |
+| Preset 8's see-through back, to compare | Turn **Soft circle** off | on |
 
 ### Compare presets 5 and 6
 
@@ -113,7 +176,7 @@ See [the measurements](tasks/TW3.md#balanced-at-eye-height) for the comparison a
 | Distance | Sets the base distance. Room for wide Pokémon and Room when centred can push the camera farther back. The normal camera uses 0.6. |
 | Height | Raises or lowers the camera from eye level, or from the automatic height above the head when centred. |
 | Field of view | How wide the camera sees. Higher: a wider view where everything looks smaller and farther away. Lower: zoomed in. 0 keeps the game's 64°. |
-| Size exponent | How the distance changes between small and big Pokémon. 1: every Pokémon looks the same size on screen. Lower: big Pokémon look a bit bigger and small ones a bit smaller. |
+| Size exponent | How the distance changes between small and big Pokémon. 1: every Pokémon looks the same size on screen. Lower: big Pokémon look a bit bigger and small ones a bit smaller. When centred it changes Room when centred too. |
 | Height grows with size | On: the Height setting is for a medium Pokémon and grows for bigger ones, so every Pokémon is seen from the same angle. Off: the same height above every Pokémon's eyes. |
 | Size reference | The Pokémon size that Distance and Height are set for. 1.21 m is a medium Pokémon. You rarely need to change it. |
 | Draw at the frame's moment | On: your Pokémon and the camera are drawn exactly where they are now. Off: drawn a split second behind, which can feel a little floaty. |
@@ -124,8 +187,17 @@ See [the measurements](tasks/TW3.md#balanced-at-eye-height) for the comparison a
 | Setting | What it changes |
 |---|---|
 | Centre behind Pokémon | Places the camera directly behind your Pokémon and turns off shoulder swaps. |
-| Room when centred | Minimum distance in multiples of the full idle and walking height, up to the far limit. Higher gives the feet more room above the move bar. |
-| Gap to the crosshair | Higher moves your Pokémon farther left in shoulder view or lower on screen when centred. A gap under 3° when centred can make your Pokémon go see-through. |
+| Fit every Pokémon | On: the camera measures each Pokémon as you see it from behind, so the same numbers suit all of them. Off: it goes by the largest pose from any side. Only when centred. |
+| Fit: allow for wide bodies | With Fit on, how much width counts as size. 0: every Pokémon is equally tall on screen, so wide ones cover more. 0.5: every Pokémon covers the same area, so wide ones look shorter. |
+| Fit: closer to big Pokémon | With Fit on, how much closer the camera comes to Pokémon bigger than Charmander, and how much nearer the crosshair their heads stand. 0: every Pokémon looks the same size. Higher: big ones fill more of the screen. Smaller Pokémon do not change. |
+| Fit: closest walking pose | With Fit on, no idle or walking pose seen from behind comes nearer the crosshair than this many degrees. The camera also rises in a jump to keep it. |
+| Room when centred | Minimum distance in multiples of the full idle and walking height (with Fit on, of its size seen from behind), up to the far limit. Higher gives the feet more room above the move bar. |
+| Gap to the crosshair | Higher moves your Pokémon farther left in shoulder view or lower on screen when centred. When centred, a gap under "See-through near the crosshair" can make your Pokémon go see-through. |
+| Side offset when centred | Moves your Pokémon left of the middle by about this many degrees, to uncover targets behind its head. Below 0 moves it right. It has no effect in shoulder view. |
+| Line up the standing pose | On: the gap is measured from your Pokémon standing still, seen from behind, so standing heads line up between Pokémon. Many walking poses are taller and may go see-through. If that bothers you, lower "Crosshair see-through strength". Off: measured from the tallest standing or walking pose. Only when centred. |
+| See-through near the crosshair | Your Pokémon starts to go see-through when it reaches higher than this many degrees below the crosshair. Lower: it can stand closer to the crosshair and stay solid. The normal camera uses 3. |
+| Crosshair see-through strength | How see-through it goes there. 1 is the normal camera. 0 is never, so your Pokémon can cover what you aim at. It still goes see-through when the camera is right up against it. |
+| Vertical gap | Moves your Pokémon lower on screen in shoulder view, by roughly this many degrees (with preset 5, 8 moves Charmander's head down about 6°). The camera swings up over it and stays as far away. High values can push the feet off the bottom of the screen; presets 1 to 3 already cut them off at 0. It does less when you look steeply down, because the camera stops short of straight overhead. 0 turns it off. It has no effect when centred: use **Gap to the crosshair** there. |
 | Most side offset | Limits how far the camera can slide sideways in shoulder view. Lower values push the camera farther back before moving your Pokémon toward the centre. The normal camera uses 0.75. |
 | Room for wide Pokémon | A wide Pokémon is seen from at least this many times its width away, so it fits on screen. Higher: more room for wide Pokémon. The normal camera uses 0.9. |
 | Far limit per metre of height | The farthest the camera may go is this many times your Pokémon's height. Distance is a share of this limit. Higher: everything can sit farther back, also farther than the normal game allows. The limit never goes past 9 m (the levels are built for 9 m). The normal camera uses 3.5. |
@@ -155,6 +227,20 @@ Pokémon. No smoothing makes the camera feel stuck to your Pokémon. For a stick
 | Follow-through on / most / settle | The camera lags a little behind when you run, then catches up when you stop. "Most" is the largest lag; "settle" is how long the catch-up takes. |
 | Turn smoothing on / time | A soft spring on the mouse turn. 0: the view turns exactly with your mouse. Higher: smoother but behind your hand. |
 
+## Edges and landings
+
+These work only with **Centre behind Pokémon** and **Fit every Pokémon** on. Preset 8 turns them on.
+
+| Setting | What it changes |
+|---|---|
+| Smooth falls and landings | On: walking off an edge never lifts your Pokémon or the camera, the camera slows down before a landing, and a ledge behind you pushes it in smoothly. Off: preset 7. |
+| Landing: slow down over | How long before touching down the camera starts to slow, and how long after it comes to rest. 0: it stops with your Pokémon. Higher: softer. |
+| Landing: most sink | How far your Pokémon may sink in the picture while the camera slows. Lower: tighter. Higher: softer, mostly for small Pokémon. |
+| Fall: look ahead | How far ahead along a fall the camera checks for a ledge or wall. 0: it moves in only when it is blocked. Higher: it moves in earlier and more slowly. |
+| Feet line up over | In the air your Pokémon is drawn a little higher so its feet match its body. This is the height over the ground across which that comes in. Lower: feet line up sooner, but it moves faster near the ground. |
+| Lift while falling | How much of the way fallen that lift may use. 0: none while falling. 1: your Pokémon can seem to hang at the edge. |
+| Stay over the head when pushed in | On: a camera pushed in by a wall or ledge stays above your Pokémon's head, so the crosshair stays clear, and your Pokémon stands lower in the picture. Off: it drops toward the eyes, and your Pokémon covers the crosshair. |
+
 ## Walls and close-ups
 
 | Setting | What it changes |
@@ -166,7 +252,7 @@ Pokémon. No smoothing makes the camera feel stuck to your Pokémon. For a stick
 | Going out | How long the camera takes to move back out to its normal distance. |
 | Look ahead / time / turn | On: the camera starts to move in early when you turn or run toward a wall, so it slides instead of snapping. Off: it reacts only to where you are now. |
 | Space from walls | How close the camera may get to a wall or the ground before it moves. Lower: it hugs walls closer. Higher: it keeps more space. For a small Pokémon it never goes above half the height of its eyes, so raising it changes nothing there. The normal camera uses 0.3. |
-| See-through starts | When the camera gets this close to your Pokémon, your Pokémon starts to go see-through, so it does not fill the screen. The normal camera uses 0.95. |
+| See-through starts | When the camera gets this close to your Pokémon, your Pokémon starts to go see-through, so it does not fill the screen. The normal camera uses 0.95. With Fit on, the distance is for Charmander and follows each Pokémon's size. |
 | Mostly see-through | By about this distance your Pokémon is mostly see-through. Keep it below "See-through starts". The normal camera uses 0.45. |
 
 ## A wall on your right

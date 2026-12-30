@@ -52,7 +52,16 @@ export interface Silhouette {
   /** COMBAT_CLIPS, all eight rows: the frames' outermost (right, top) corners. No combat frame reaches both further right
    *  and higher than every one of these. `ox` / `oy`: the clip's procedural offset (OVERLAY, metres, not scaled) */
   combat: { r: number; t: number; ox: number; oy: number }[];
+  /** the height (texels over the anchor) of what stands in the middle of the body as seen from behind: the top opaque texel
+   *  of every column within CROWN_HALF of the body's width of the anchor, over the idle and walk frames of the rear views,
+   *  as eleven quantiles from the lowest to the highest. The typical head: a raised arm, an ear or a wing beside the
+   *  middle is not in it, and a pose seen in one frame hardly moves it (absent: not measured) */
+  crown?: number[];
 }
+/** the rows of the three views from behind: behind, and an eighth of a turn to each side */
+export const REAR_ROWS = [3, 4, 5] as const;
+/** how far each side of the anchor the crown is measured, as a share of the body's width seen from behind */
+export const CROWN_HALF = 0.15;
 /** the clips that make the ordinary outline, and the ones the fixed combat allowance covers */
 export const BODY_CLIPS: AnimState[] = ['idle', 'walk'];
 export const COMBAT_CLIPS: AnimState[] = ['attack', 'shoot', 'charge', 'hurt'];

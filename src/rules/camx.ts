@@ -75,11 +75,23 @@ export const CAMX = {
    *  `CHASE_CONFIG`, `RIG3D`), and only the experiment camera reads it: the shipped constants stay as they are (the maps
    *  are sized from FRAMING.law, so the far bound's top, 9 m, is not a row).
    *  `frame`: where the Pokémon stands in the picture. `side`: the gap (degrees) left of the crosshair, or below
-   *  it when centred. Centred framing reserves `tall` times the sprite's idle/walk height behind the body.
+   *  it when centred. Centred framing reserves `tall` times the sprite's idle/walk height behind the body (scaled by the size law).
    *  `shoulderMax`: the most the camera may sit to the side, as a share of its distance; `wide`: a wide
    *  Pokémon is seen from at least this × its drawn width; `k` and `min`: the far bound is k × the body's height, never
-   *  under `min` m (and never over 9 m) */
-  frame: { centred: false, tall: 2.15, side: 7, shoulderMax: 0.75, wide: 0.9, k: 3.5, min: 1.8 },
+   *  under `min` m (and never over 9 m). `lower`: degrees the Pokémon is moved down the picture when not centred, by
+   *  swinging the arm up about its eye at the same distance; 0 leaves the arm as it is. Centred only: `across`:
+   *  degrees the Pokémon is moved left of the middle (negative: right); `standing`: the head's gap is measured from the
+   *  standing pose seen from behind instead of the tallest idle/walk pose. `fit` (centred only): every length is taken
+   *  from the body as seen from behind (render/framing.ts SeenBody), so one set of numbers frames every Pokémon:
+   *  `tall` counts its seen size, with `shape` of its proportions in it; `grow`: for a body `n` times the reference
+   *  body's size, n > 1, `tall` and the gap are divided by n^grow; the gap is the standing head's, and
+   *  is widened where a walking pose would come nearer the crosshair than `peak` degrees; the see-through distances
+   *  (`fade.from`, `fade.mid`) are for the reference body and follow the camera's distance. `crown` over 0 (fitted only):
+   *  the lens stands over the typical head instead of the highest pose: the height that share of the middle of the body
+   *  stays under (render/framing.ts crownAt); `peak` is then the least the gap may be. With it, for a body seen from
+   *  farther than the reference body: `level`: how nearly the lens keeps the reference body's height in metres over the
+   *  head (0: the same angle, so the height grows with the distance; 1: the same height) */
+  frame: { centred: false, fit: false, shape: 0.25, grow: 0, peak: 1.5, crown: 0, level: 0, across: 0, standing: false, tall: 2.15, side: 7, lower: 0, shoulderMax: 0.75, wide: 0.9, k: 3.5, min: 1.8 },
   /** looking about: `neutral` the view's starting angle below the horizon (degrees: where the view starts and returns to
    *  after a reset; the mouse moves it from there, and a change shifts the view in use by the same amount); `up` and
    *  `down` how far the view may turn above and below the horizon. (The camera's swing over the Pokémon when looking down
@@ -88,8 +100,13 @@ export const CAMX = {
   /** how close the camera may come to a wall or the ground (m: the space kept clear in front of the lens) */
   clearance: 0.3,
   /** the own Pokémon goes see-through as the camera comes close to it: from `from` m, rising to three quarters gone
-   *  short of `mid` m, then on toward 95 % (the renderer's rule: Rig3D.ownFade) */
-  fade: { from: 0.95, mid: 0.45 },
+   *  short of `mid` m, then on toward 95 % (the renderer's rule: Rig3D.ownFade). Near the crosshair it goes see-through
+   *  once its picture reaches above `below` degrees under it (FRAMING.reticle's 3), times `strength` (Rig3D.keepOut).
+   *  `zone`: instead, only the part of its picture round the crosshair goes see-through: `strength` within `inner`
+   *  degrees, solid from `outer` degrees out, smooth between them. Where the picture covers the crosshair the circle
+   *  widens by half as many degrees as it reaches past it, at most `open`, over about `ease` s. The see-through of a
+   *  close camera then follows over `ease` s too, and the outline behind walls stays on with it */
+  fade: { from: 0.95, mid: 0.45, below: 3, strength: 1, zone: false, inner: 1, outer: 4, open: 5, ease: 0.15 },
   /** the look ahead's reach (s) and the most it turns the arm ahead (rad), when "Look ahead" is on */
   aheadTime: 0.08, aheadTurn: 0.3,
   /** the follow distance as a share of the far bound (today FRAMING.law.share 0.6; Pichu about 1.1 m, at 0.8 about
@@ -112,6 +129,13 @@ export const CAMX = {
     /** the swap's move across, from one shoulder to the other (s) */
     transition: 0.35,
   },
+  /** edges, falls and landings (docs/tasks/TW3.md "Edges, falls and landings"; centred with `frame.fit` only). `on`: the
+   *  card's rise in the air follows a smooth curve over the feet's first `span` m above the ground, instead of all of it
+   *  at once, and never lifts the picture while the body falls (at most `share` of the way fallen); the lens rises with
+   *  that same curve. `ease` s: how long before touching down the lens starts to slow, and how long after it takes to rest,
+   *  less where the body would sink more than `sag` degrees in the picture. `ahead` s: how far ahead along the fall the
+   *  lens looks for what will cut its arm. `level`: a lens pulled in stays over the head instead of diving to the eye */
+  fall: { on: false, span: 1.5, share: 0.5, ease: 0.12, sag: 4, ahead: 0.4, level: true },
   /** the camera keeps the own Pokémon in view (D57 item 2): when geometry that stops shots hides more than `threshold`
    *  of the body's sample points for longer than `hold` s, the lens moves to the nearest point that sees the body (in
    *  along the arm, then up, then toward the middle). It comes back once no more than `threshold − release` is hidden for
@@ -167,6 +191,12 @@ const BALANCED: Deep<CamX> = {
   ...STICKY_EYE, distance: 0.55, size: { exponent: 1 }, frame: { k: 3.7, wide: 1.35, side: 9 },
   fov: 72, look: { neutral: 3 }, obstacle: { ...STICKY_EYE.obstacle, instant: false },
 };
+/** "Fit every Pokémon" (preset 7), the base of preset 8 */
+const FIT: Deep<CamX> = {
+  ...BALANCED, fov: 63, distance: 0.3, vertical: { on: false }, air: { on: false }, look: { neutral: 4, up: 72, down: 73 },
+  size: { exponent: 1, reference: 0.95 }, frame: { centred: true, fit: true, grow: 0.32, tall: 3.15, side: 3.5, wide: 0.9, k: 8, min: 1.9 },
+  fade: { below: 1.5 }, keep: { threshold: 0.15 },
+};
 export const CAMX_PRESETS: readonly { name: string; values: Deep<CamX> }[] = [
   { name: 'Starting values', values: {} },
   { name: 'GW2 tight', values: GW2_TIGHT },
@@ -183,6 +213,17 @@ export const CAMX_PRESETS: readonly { name: string; values: Deep<CamX> }[] = [
   // Same response and FOV as 5. Frame the head below the crosshair on the body's axis.
   { name: 'Balanced centred', values: {
     ...BALANCED, frame: { ...BALANCED.frame, centred: true, side: 4, k: 5.2 }, look: { neutral: 12 },
+  } },
+  // The owner's Charmander camera (2026-12-29), made to suit every Pokémon (docs/tasks/TW3.md "The camera that
+  // fits every Pokémon"): 3.15 and 3.5° put Charmander where the owner's settings put it, 0.32 brings Hariyama as close
+  // as the owner's do.
+  { name: 'Fit every Pokémon', values: FIT },
+  // preset 7 with the edges, falls and landings smoothed (docs/tasks/TW3.md "Edges, falls and landings")
+  { name: 'Fit, smooth falls', values: { ...FIT, fall: { on: true } } },
+  // preset 8 with the lens over the typical head, lower over big bodies, and only a soft circle round the crosshair
+  // see-through (docs/tasks/TW3.md "Lower, and a soft circle")
+  { name: 'Fit, low and clear', values: {
+    ...FIT, fall: { on: true }, frame: { ...FIT.frame, side: 5, crown: 0.75, level: 0.7 }, fade: { ...FIT.fade, zone: true, strength: 0.8 },
   } },
 ];
 let preset = 0;
@@ -283,7 +324,7 @@ const sw = (group: string, label: string, help: string, get: () => boolean, set:
 const num = (group: string, label: string, help: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void): Row =>
   ({ group, label, help, kind: 'number', min, max, step, get, set });
 
-const C = 'Camera', F = 'Camera: framing', LK = 'Camera: looking about', S = 'Camera: smoothing', NW = 'Camera: walls and close-ups', W = 'Camera: wall on your right', K = 'Camera: keep your Pokémon in view', SIL = 'Camera: outline behind walls';
+const C = 'Camera', F = 'Camera: framing', LK = 'Camera: looking about', S = 'Camera: smoothing', FL = 'Camera: edges and landings', NW = 'Camera: walls and close-ups', W = 'Camera: wall on your right', K = 'Camera: keep your Pokémon in view', SIL = 'Camera: outline behind walls';
 /** the testing panel's camera rows (rules/picture.ts TESTING_ROWS takes them, after the picture's rows). Each `help` is
  *  shown under its row in plain words (the owner, 2026-12-21: "add some comments so when i tweak something I can read
  *  what it changes"); docs/CAMERA_GUIDE.md says the same at more length */
@@ -293,14 +334,30 @@ export const CAMX_ROWS: Row[] = [
   num(C, 'Distance (share of far)', 'Higher moves the camera farther back. Room for wide Pokémon and Room when centred can keep the camera back even if you lower this. The normal camera uses 0.6.', 0.3, 1, 0.01, () => CAMX.distance, (v) => { CAMX.distance = v; }),
   num(C, 'Height (m)', `Raises or lowers the camera from eye level, or from the automatic height above the head when centred. Higher shows more ground. Lower brings your Pokémon closer to the crosshair. (Up to ${HEIGHT_MAX} m.)`, -1, HEIGHT_MAX, 0.05, () => CAMX.height, (v) => { CAMX.height = v; }),
   num(C, 'Field of view (°, 0 = game\'s)', 'How wide the camera sees, top to bottom. Higher: wider view, everything looks smaller and farther. Lower: zoomed in. 0 keeps the game\'s 64°. Your Settings field-of-view slider adds to it.', 0, 90, 1, () => CAMX.fov, (v) => { CAMX.fov = v; }),
-  num(C, 'Size exponent', 'How the distance changes between small and big Pokémon. 1: every Pokémon looks the same size on screen. Lower: big Pokémon look a bit bigger, small ones a bit smaller (closer to real life).', 0.3, 1, 0.05, () => CAMX.size.exponent, (v) => { CAMX.size.exponent = v; }),
+  num(C, 'Size exponent', 'How the distance changes between small and big Pokémon. 1: every Pokémon looks the same size on screen. Lower: big Pokémon look a bit bigger, small ones a bit smaller (closer to real life). When centred it changes Room when centred too.', 0.3, 1, 0.05, () => CAMX.size.exponent, (v) => { CAMX.size.exponent = v; }),
   sw(C, 'Height grows with size', 'On: the Height row is for a medium Pokémon and grows for bigger ones, so every Pokémon is seen from the same angle. Off: the same height above every Pokémon\'s eyes.', () => CAMX.size.height, (v) => { CAMX.size.height = v; }),
   num(C, 'Size reference (m)', 'The Pokémon size the Distance and Height rows are set for. 1.21 m is a medium Pokémon. You rarely need to change this.', 0.5, 3, 0.01, () => CAMX.size.reference, (v) => { CAMX.size.reference = v; }),
   sw(C, 'Draw at the frame\'s moment', 'On: your Pokémon and the camera are drawn exactly where they are right now. Off: drawn a split second behind (the normal game), which can feel a touch floaty.', () => CAMX.predict, (v) => { CAMX.predict = v; }),
   sw(C, 'Raw mouse', 'On: the mouse turns the camera by exactly how far you move it, with no speed-up from your computer\'s mouse settings. Click into the game again after changing it.', () => CAMX.rawMouse, (v) => { CAMX.rawMouse = v; }),
-  sw(F, 'Centre behind Pokémon', 'On puts the camera directly behind your Pokémon and raises it to see over the head. Side offset and shoulder swaps have no effect while centred.', () => CAMX.frame.centred, (v) => { CAMX.frame.centred = v; }),
-  num(F, 'Room when centred', 'Minimum distance in multiples of the full idle and walking height, up to the far limit. Higher gives the feet more room above the move bar.', 1, 3, 0.05, () => CAMX.frame.tall, (v) => { CAMX.frame.tall = v; }),
-  num(F, 'Gap to the crosshair (°)', 'Higher moves your Pokémon farther left, or lower on screen when centred. A gap under 3° when centred can make your Pokémon go see-through.', 0, 20, 0.5, () => CAMX.frame.side, (v) => { CAMX.frame.side = v; }),
+  sw(F, 'Centre behind Pokémon', 'On puts the camera directly behind your Pokémon and raises it to see over the head. Most side offset and shoulder swaps have no effect while centred.', () => CAMX.frame.centred, (v) => { CAMX.frame.centred = v; }),
+  sw(F, 'Fit every Pokémon', 'On: the camera measures each Pokémon as you see it from behind, so the same numbers suit all of them. Off: it goes by the largest pose from any side. Only when centred.', () => CAMX.frame.fit, (v) => { CAMX.frame.fit = v; }),
+  num(F, 'Fit: allow for wide bodies', 'With Fit on, how much width counts as size. 0: every Pokémon is equally tall on screen, so wide ones cover more. 0.5: every Pokémon covers the same area, so wide ones look shorter.', 0, 0.5, 0.05, () => CAMX.frame.shape, (v) => { CAMX.frame.shape = v; }),
+  num(F, 'Fit: closer to big Pokémon', 'With Fit on, how much closer the camera comes to Pokémon bigger than Charmander, and how much nearer the crosshair their heads stand. 0: every Pokémon looks the same size. Higher: big ones fill more of the screen. Smaller Pokémon do not change.', 0, 0.6, 0.02, () => CAMX.frame.grow, (v) => { CAMX.frame.grow = v; }),
+  num(F, 'Fit: closest walking pose (°)', 'With Fit on, no idle or walking pose seen from behind comes nearer the crosshair than this. A Pokémon with raised wings sits lower to keep it.', 0, 5, 0.5, () => CAMX.frame.peak, (v) => { CAMX.frame.peak = v; }),
+  num(F, 'Fit: stand over the typical head', 'With Fit on. 0: the camera stays above the highest pose, so one raised arm or ear lifts it. Above 0: above the usual height of the middle of the body, seen from behind. Lower: the camera is lower, and more of the head may reach the crosshair. Use it with Soft circle on.', 0, 1, 0.05, () => CAMX.frame.crown, (v) => { CAMX.frame.crown = v; }),
+  num(F, 'Fit: lower over big Pokémon', 'With the row above over 0. 0: the camera looks over every head at the same angle, so it is much higher over big ones. 1: as many centimetres over a big head as over Charmander\'s. Smaller Pokémon do not change.', 0, 1, 0.05, () => CAMX.frame.level, (v) => { CAMX.frame.level = v; }),
+  num(F, 'Room when centred', 'Minimum distance in multiples of the full idle and walking height (with Fit on, of its size seen from behind), up to the far limit. Higher gives the feet more room above the move bar.', 1, 4, 0.05, () => CAMX.frame.tall, (v) => { CAMX.frame.tall = v; }),
+  num(F, 'Gap to the crosshair (°)', 'Higher moves your Pokémon farther left, or lower on screen when centred. A gap under See-through near the crosshair can make your Pokémon go see-through when centred.', 0, 20, 0.5, () => CAMX.frame.side, (v) => { CAMX.frame.side = v; }),
+  num(F, 'Side offset when centred (°)', 'Moves your Pokémon left of the middle by about this many degrees, to uncover targets behind its head. Below 0 moves it right. 0: exactly in the middle. No effect when not centred.', -15, 15, 0.5, () => CAMX.frame.across, (v) => { CAMX.frame.across = v; }),
+  sw(F, 'Line up the standing pose', 'On: the gap is measured from your Pokémon standing still, seen from behind, so standing heads line up between Pokémon. Taller walking poses may then reach closer to the crosshair. Off: measured from its tallest standing or walking pose. Only when centred.', () => CAMX.frame.standing, (v) => { CAMX.frame.standing = v; }),
+  num(F, 'See-through near the crosshair (°)', 'Your Pokémon starts to go see-through when it reaches higher than this many degrees below the crosshair. Lower: it can stand closer to the crosshair and stay solid. The normal camera uses 3.', 0, 10, 0.5, () => CAMX.fade.below, (v) => { CAMX.fade.below = v; }),
+  sw(F, 'Soft circle', 'On: only the part of your Pokémon right round the crosshair goes see-through, with a soft edge, and the rest stays solid. Off: your whole Pokémon goes see-through at once when it reaches the crosshair.', () => CAMX.fade.zone, (v) => { CAMX.fade.zone = v; }),
+  num(F, 'Soft circle: clear part (°)', 'How far from the crosshair the circle is at its clearest.', 0, 10, 0.5, () => CAMX.fade.inner, (v) => { CAMX.fade.inner = v; }),
+  num(F, 'Soft circle: solid from (°)', 'How far from the crosshair your Pokémon is solid again. Higher: a wider, softer circle, and more of the head is see-through.', 1, 20, 0.5, () => CAMX.fade.outer, (v) => { CAMX.fade.outer = v; }),
+  num(F, 'Soft circle: opens by (°)', 'The most the circle widens while your Pokémon covers the crosshair, for example against a wall. 0: it keeps its size.', 0, 20, 0.5, () => CAMX.fade.open, (v) => { CAMX.fade.open = v; }),
+  num(F, 'Soft circle: change over (s)', 'How long it takes to widen or close, and how long your Pokémon takes to go see-through when the camera is right behind it. Lower: quicker. Higher: calmer.', 0, 0.6, 0.05, () => CAMX.fade.ease, (v) => { CAMX.fade.ease = v; }),
+  num(F, 'Crosshair see-through strength', 'How see-through it goes there (with Soft circle on, in its middle). 1: the normal camera. 0: never, so your Pokémon can cover what you aim at. It still goes see-through when the camera is right up against it.', 0, 1, 0.05, () => CAMX.fade.strength, (v) => { CAMX.fade.strength = v; }),
+  num(F, 'Vertical gap (°)', 'Higher moves your Pokémon lower on screen, by roughly this many degrees: the camera swings up over it and stays as far away. High values can push the feet off the bottom. 0 turns it off. No effect when centred: use Gap to the crosshair there.', 0, 30, 0.5, () => CAMX.frame.lower, (v) => { CAMX.frame.lower = v; }),
   num(F, 'Most side offset', 'The most the camera may slide sideways to keep that gap, as a share of its distance. Lower: the camera first moves farther back to keep the gap (every Pokémon looks smaller), and only when it can go no farther does your Pokémon move toward the middle. The normal camera uses 0.75.', 0, 1.5, 0.05, () => CAMX.frame.shoulderMax, (v) => { CAMX.frame.shoulderMax = v; }),
   num(F, 'Room for wide Pokémon', 'A wide Pokémon is seen from at least this many times its width away, so it fits on screen. Higher: wide Pokémon get more room. The normal camera uses 0.9.', 0, 2, 0.05, () => CAMX.frame.wide, (v) => { CAMX.frame.wide = v; }),
   num(F, 'Far limit per metre of height', 'The farthest the camera may go is this many times your Pokémon\'s height (Distance is a share of that). Higher: everything can sit farther back. Never beyond 9 m. The normal camera uses 3.5.', 1, 8, 0.1, () => CAMX.frame.k, (v) => { CAMX.frame.k = v; }),
@@ -325,6 +382,13 @@ export const CAMX_ROWS: Row[] = [
   sw(NW, 'Pull in at once', 'On: the camera jumps in front of a wall instantly (never blocked, but can snap). Off: it slides in at the speed above.', () => CAMX.obstacle.instant, (v) => { CAMX.obstacle.instant = v; }),
   num(NW, 'Hold (s)', 'After a wall is gone, how long the camera waits before moving back out. Higher: steadier near walls; lower: returns sooner.', 0, 1.5, 0.05, () => CAMX.obstacle.hold, (v) => { CAMX.obstacle.hold = v; }),
   num(NW, 'Going out (s)', 'How long the camera takes to move back out to its normal distance.', 0.05, 2, 0.05, () => CAMX.obstacle.out, (v) => { CAMX.obstacle.out = v; }),
+  sw(FL, 'Smooth falls and landings', 'On: walking off an edge never lifts your Pokémon or the camera, the camera slows down before a landing instead of stopping dead, and a ledge behind you pushes it in smoothly. Only with Centre behind Pokémon and Fit every Pokémon on.', () => CAMX.fall.on, (v) => { CAMX.fall.on = v; }),
+  num(FL, 'Landing: slow down over (s)', 'How long before touching down the camera starts to slow, and how long after it comes to rest. 0: it stops with your Pokémon. Higher: softer.', 0, 0.3, 0.01, () => CAMX.fall.ease, (v) => { CAMX.fall.ease = v; }),
+  num(FL, 'Landing: most sink (°)', 'How far your Pokémon may sink in the picture while the camera slows, in degrees. Lower: tighter. Higher: softer, mostly for small Pokémon.', 0, 12, 0.5, () => CAMX.fall.sag, (v) => { CAMX.fall.sag = v; }),
+  num(FL, 'Fall: look ahead (s)', 'How far ahead along a fall the camera checks for a ledge or wall in its way. 0: it moves in only when it is blocked. Higher: moves in earlier and more slowly.', 0, 0.6, 0.05, () => CAMX.fall.ahead, (v) => { CAMX.fall.ahead = v; }),
+  num(FL, 'Feet line up over (m)', 'In the air your Pokémon is drawn a little higher, so its feet match its body. This is the height over the ground across which that comes in. Lower: feet line up sooner, but it moves faster near the ground.', 0.3, 3, 0.1, () => CAMX.fall.span, (v) => { CAMX.fall.span = v; }),
+  num(FL, 'Lift while falling', 'How much of the way fallen that lift may use. 0: none while falling. 1: your Pokémon can seem to hang at the edge for a moment.', 0, 1, 0.05, () => CAMX.fall.share, (v) => { CAMX.fall.share = v; }),
+  sw(FL, 'Stay over the head when pushed in', 'On: a camera pushed in by a wall or ledge stays above your Pokémon\'s head, so the crosshair stays clear. Off: it drops toward the eyes.', () => CAMX.fall.level, (v) => { CAMX.fall.level = v; }),
   sw(NW, 'Look ahead', 'On: the camera starts moving in early when you turn or run toward a wall, so it slides instead of snapping. Off: it reacts only to where you are now.', () => CAMX.ahead, (v) => { CAMX.ahead = v; }),
   num(NW, 'Look ahead time (s)', 'How far ahead in time the look ahead checks. Higher: moves in earlier and more often.', 0, 0.4, 0.01, () => CAMX.aheadTime, (v) => { CAMX.aheadTime = v; }),
   num(NW, 'Look ahead turn (rad)', 'How much of a fast mouse turn the look ahead takes into account.', 0, 1, 0.05, () => CAMX.aheadTurn, (v) => { CAMX.aheadTurn = v; }),

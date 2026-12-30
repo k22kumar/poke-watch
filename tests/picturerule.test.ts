@@ -69,6 +69,16 @@ test('the card batch: each card\'s body (radius, height) reaches its instance\'s
   assert.deepEqual([B[0], B[1]].map((v) => +v.toFixed(3)), [0.46, 1.2], 'push carries the own silhouette card\'s body');
 });
 
+test('the soft circle\'s mark (task TW3): only the own card carries it, and it alone shows the fading twin', () => {
+  const b = new CardBatch(4, new MeshBasicNodeMaterial(), new MeshBasicNodeMaterial()), B = b.attrs[6].array as Float32Array, marks = () => [B[2], B[6], B[10]];
+  b.fill(new Float32Array(3 * 20), 3, undefined, undefined, 1); b.commit();
+  assert.deepEqual(marks(), [0, 1, 0], 'the second card is the player\'s own');
+  assert.ok(b.fadeMesh!.visible, 'its see-through part is drawn by the fading twin');
+  b.fill(new Float32Array(3 * 20), 3); b.commit();
+  assert.deepEqual(marks(), [0, 0, 0], 'no own card: no mark is left from the frame before');
+  assert.ok(!b.fadeMesh!.visible, 'and nothing fades');
+});
+
 test('the world\'s depth pre-pass leaves out the cards, a prop fading near the lens, and what is transparent or writes no depth', () => {
   const g = new BoxGeometry(1, 1, 1), solid = () => new Mesh(g, new MeshBasicNodeMaterial());
   const card = new CardBatch(1, new MeshBasicNodeMaterial()).mesh, prop = solid(), wall = solid();

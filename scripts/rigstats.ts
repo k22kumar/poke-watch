@@ -54,7 +54,7 @@ function ride() {
       if (!ready) { rig.snapTo(x, y, z, yaw); ready = true; }
       rig.yaw = yaw;
       const t0 = performance.now(), r0 = W!.rays;
-      rig.update({ dt: 1 / 60, x, y, z, grounded, eye: an.eye.up, height: an.height, outline: classOutline(bodyOf(spc, ctx.rules.size).visualM), law: lawFor(spc.id), lookYaw: 0, lookPitch: 0, probe: W, ...(CAMX.on ? { radius: partnerFootprint(spc, ctx.rules) || an.height / 3 } : {}) });
+      rig.update({ dt: 1 / 60, x, y, z, grounded, eye: an.eye.up, height: an.height, outline: classOutline(bodyOf(spc, ctx.rules.size).visualM), law: lawFor(spc.id), lookYaw: 0, lookPitch: 0, probe: W, ...(CAMX.on ? { radius: partnerFootprint(spc, ctx.rules) || an.height / 3, support: ctx.world.supportAt(x, y, z), fall: { vy: grounded ? 0 : ctx.player.vy, gravity: ctx.rules.player.gravity, under: (a: number, b: number, c: number) => ctx.world.supportAt(a, b, c) } } : {}) });
       st.ms += performance.now() - t0; st.rays += W!.rays - r0;
       const fade = gapFade(rig.lensGap) > 0;
       st.n++; if (moving) st.mv++; else st.st++;

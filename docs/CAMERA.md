@@ -106,14 +106,14 @@ With the vertical dial on at 0 s the Pokémon's picture rides its feet on steps 
 
 **Presets** (the owner, 2026-12-21, from measurements of Plants vs. Zombies: Garden Warfare 2's camera; values as
 given): the panel's preset buttons or `?campreset=<index>` select 0 the starting values, 1 "GW2
-tight", 2 "GW2 soft", 3 "GW2 tight + swap", 4 "Sticky at eye height", 5 "Balanced at eye height" and 6
-"Balanced centred" (`CAMX_PRESETS`).
+tight", 2 "GW2 soft", 3 "GW2 tight + swap", 4 "Sticky at eye height", 5 "Balanced at eye height", 6
+"Balanced centred", 7 "Fit every Pokémon", 8 "Fit, smooth falls" and 9 "Fit, low and clear" (`CAMX_PRESETS`).
 "GW2 tight" is the rigid camera the owner decided after
 the measurements (2026-12-21): no smoothing on any axis, no follow-through, no turn smoothing, no look ahead, pulled in at
 once, 70°, the size exponent 0.7 with the height growing by it, distance 0.57 and height 1.2 m (the calibration in
 docs/tasks/TW3.md "The rigid camera"), drawn at the frame's moment, raw mouse. "GW2 soft" keeps the first "GW2 tight" as
 its base; "GW2 tight + swap" follows the new one. Each applies over the starting values. The URL index alone
-leaves the flag as it is. A click in the panel enables the experiment. During play, 0–6 select and C swaps the
+leaves the flag as it is. A click in the panel enables the experiment. During play, 0–9 select and C swaps the
 last two presets. The panel restores edits for each preset without rebuilding the controls.
 What they give at our lens and framing law:
 docs/tasks/TW3.md "Presets and the GW2 measurements" (`npx tsx scripts/camxframing.ts static|scenes`).
@@ -123,10 +123,27 @@ proportional distance and allows more room for wide sprites. It starts 3° down 
 near cover. See [the tuning guide](CAMERA_GUIDE.md#try-preset-5) and [the comparison across sizes](tasks/TW3.md#balanced-at-eye-height).
 
 Preset 6 keeps preset 5's response and field of view. With **Centre behind Pokémon** on, the shoulder is zero
-and the gap is measured below the crosshair. The camera looks over the top of the idle/walk outline, accounting
-for the sprite's vertical stretch. Distance must accommodate both the width and the full drawn height, subject
-to the far limit. Height adds a trim to the automatic lift. The collision probe still starts at the anatomical
+unless **Side offset when centred** is set, and the gap is measured below the crosshair. The camera looks over the
+top of the idle/walk outline (of the standing pose with **Line up the standing pose** on), accounting for the
+sprite's vertical stretch. Distance must accommodate both the width and the full drawn height (scaled by the size
+exponent), subject to the far limit. Height adds a trim to the automatic lift. The collision probe still starts at the anatomical
 eye. See [how to compare the two](CAMERA_GUIDE.md#compare-presets-5-and-6) and [the measurements](tasks/TW3.md#balanced-centred).
+
+Preset 7 turns on **Fit every Pokémon** (`frame.fit`): every length comes from the body as seen from behind
+(`render/framing.ts` `SeenBody`). The rule and its measurements: docs/tasks/TW3.md "The camera that fits every Pokémon".
+
+Preset 8 is preset 7 with **Smooth falls and landings** (`CAMX.fall`): over an edge neither the picture nor the lens goes
+up, the lens slows before a landing instead of stopping dead, and a ledge or wall behind the body pushes the lens in along
+a curve while it stays over the head. At rest and on level ground the two presets are the same. The rules, what they were
+chosen over and the measurements (`npx tsx scripts/camfall.ts`): docs/tasks/TW3.md "Edges, falls and landings".
+
+Preset 9 is preset 8 with the lens over the typical head (`CAMX.frame.crown`, `frame.level`) instead of the highest pose, so big
+bodies are seen from lower, and with a soft circle round the crosshair (`CAMX.fade.zone`) instead of a whole see-through
+Pokémon: docs/tasks/TW3.md "Lower, and a soft circle".
+
+**Vertical gap** (shoulder view only) swings the arm up about the eye at the same distance, to at most 85°. Near the
+crosshair the own Pokémon goes see-through by `Rig3D.keepOut`: **See-through near the crosshair** (3°) and **Crosshair
+see-through strength** (1), in both views; the limit to the side stays 7°. With the flag off it is `FRAMING.reticle`.
 
 **What smoothing never does** (the brief's rules, each tested in `tests/camx.test.ts` and `tests/rig3d-aim.test.ts`):
 the view's yaw and pitch are exactly the player's input unless the rotation dial is above 0, and nothing else turns the

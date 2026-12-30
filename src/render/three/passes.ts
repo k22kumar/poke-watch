@@ -14,7 +14,7 @@
 // mark share of render/gate.ts, not the depth buffer, hides the second: Q15.8; docs/VISIBILITY.md); "silhouette through cover", the own Pokémon's x-ray, writes
 // its card's depth into the signal pass and is laid over the graded frame where the world hides it ("the own silhouette"
 // below).
-import { NoToneMapping, RenderPipeline, SRGBColorSpace, Vector3, type Camera, type Scene, type WebGPURenderer } from 'three/webgpu';
+import { NoToneMapping, RenderPipeline, SRGBColorSpace, Vector2, Vector3, type Camera, type Scene, type WebGPURenderer } from 'three/webgpu';
 import { Fn, If, abs, convertToTexture, getViewPosition, floor, ivec2, step, reference, screenCoordinate, clamp, dot, float, length, max, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, pow, renderOutput, round, screenUV, smoothstep, textureSize, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
@@ -23,6 +23,7 @@ import { MSAA_SAMPLES, type AaMode } from '../../rules/picture';
 import { PASS_NEEDS, type PostPassId } from '../../rules/styles/passes';
 import type { ResolvedStyle } from '../../rules/styles/resolve';
 import { srgbToLinear, type LightUniforms } from '../world3d/lighting';
+import { zoneNode } from './billboard';
 
 type N = any; // TSL node chains are loosely typed in @types/three 0.187 (S2 F42)
 const tsize: N = textureSize, v2: N = vec2, v4: N = vec4, iv2: N = ivec2;
@@ -116,6 +117,11 @@ export class SilhouetteTones {
   readonly own = new Vector3(0.55, 0.95, 1); readonly light = new Vector3(0.96, 0.97, 1); readonly dark = new Vector3(0.04, 0.05, 0.09);
   readonly uOwn: N = uniform(this.own); readonly uLight: N = uniform(this.light); readonly uDark: N = uniform(this.dark);
   readonly uOpacity: N = uniform(0.55);
+  /** task TW3: the dark keyline's strength (1: as drawn since I2c), the soft circle round the crosshair (as
+   *  render/three/billboard.ts CreatureUniforms.zone; its middle's see-through 0: none) and the picture's half size as
+   *  tangents (across, up) */
+  readonly uKey: N = uniform(1);
+  readonly zone = new Vector3(0, 1, 0); readonly half = new Vector2(1, 1); readonly uZone: N = uniform(this.zone); readonly uHalf: N = uniform(this.half);
 }
 
 /** the frame's pixel ratio (device pixels per CSS pixel; task TW2), written by the scene: every size the passes give in
@@ -184,11 +190,12 @@ export function buildPipeline(renderer: WebGPURenderer, scene: Scene, signals: S
         let ring: N = float(0);
         for (const [dx, dy] of RING) ring = ring.add(hidden(iv2(px.add(vec2(dx, dy).mul(k)))));
         const edge: N = clamp(ring.div(4), 0, 1).mul(float(1).sub(cov));
-        const fillA: N = cov.mul(sil.uOpacity), keyA: N = edge.mul(0.9);
+        const fillA: N = cov.mul(sil.uOpacity), keyA: N = edge.mul(0.9).mul(sil.uKey);
         // over the frame: the fill, then the keyline (premultiplied: rgb already weighted, a the total cover)
         const a: N = fillA.add(keyA.mul(float(1).sub(fillA)));
         const rgb: N = sil.uOwn.mul(fillA).mul(float(1).sub(keyA)).add(sil.uDark.mul(keyA));
-        out.assign(v4(rgb, a));
+        const shown: N = float(1).sub(zoneNode(sil.uZone, length(screenUV.sub(0.5).mul(2).mul(sil.uHalf))));
+        out.assign(v4(rgb, a).mul(shown));
       });
       return out;
     })();

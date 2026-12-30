@@ -34,6 +34,9 @@ export interface ThreeCamera {
    *  render/three/view.ts), `conceal` its concealment row (1 fades as today, 0 never), `sil` the own silhouette's
    *  strength 0..1 (1 with the flag off). Absent: today's camera */
   tac?: number; conceal?: number; sil?: number;
+  /** task TW3 (CAMX.fade.zone): the soft circle round the crosshair the own card goes see-through in, as tangents of its two
+   *  radii and how see-through its middle is (render/framing.ts zoneTangents). Absent: none */
+  zone?: [number, number, number];
 }
 
 /** one instance list the page filled this frame: `count` instances of the list's stride in `data` */
@@ -47,7 +50,8 @@ export interface ThreeFrame {
   /** creature cards per sheet, 20 floats each: x y z scale | w h ax ay | u0 v0 u1 v1 | flash dissolve dx bias | r g b dy;
    *  `pull`, one float per card: how far nearer the camera its depth is drawn (m; task TW1, FRAMING.cardDepth). `body`, two
    *  floats per card: its body's radius and height (m; task TW2-P, the picture rule; 0: the card keeps TW1's depth) */
-  sprites: Map<string, ThreeList & { pull?: Float32Array; body?: Float32Array }>;
+  sprites: Map<string, ThreeList & { pull?: Float32Array; body?: Float32Array;
+    /** the own card's place in the list, where the soft circle (ThreeCamera.zone) reaches it */ own?: number }>;
   /** the player's own card for the x-ray silhouette (null: not drawn this frame), with its pull and body */
   xray: { id: string; data: Float32Array; pull?: number; body?: [number, number] } | null;
   /** ground decals (shadows, rings, zones, surface states), 12 floats: x y z r | r g b a | kind thickness progress rot */

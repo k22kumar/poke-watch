@@ -39,6 +39,7 @@ import { UI } from './ui/ui';
 import { PerfHud } from './ui/perfhud';
 import { FpsMeter, fpsText } from './ui/fpscounter';
 import { CamLab, type LabStation } from './ui/camlab';
+import { CamValues, type CamValuesInput } from './ui/camvalues';
 import { ObjectPanel } from './ui/objectpanel';
 import { objectChange } from './sim/objects';
 import { envelope } from './rules/envelope';
@@ -123,6 +124,14 @@ if (camxFrom(params)) CAMX.on = true;
 // a shared camera's changed values (?cam=path:value,...: a tester's report link; src/ui/tuning.ts shows them as edits)
 { const cam = params.get('cam'); if (cam) applyCamxValues(camxValuesFrom(cam)); }
 let lab: CamLab | null = null;
+// live camera values on screen (?values=1, or the tuning panel's "Values"; src/ui/camvalues.ts), off by default
+const camValues = new CamValues(document.body, location.search);
+const readCamValues = (): CamValuesInput => {
+  const p = ctx!.player;
+  return { rig: renderer.rig, drawn: renderer.subjectBox(), speed: Math.hypot(p.x - p.px, p.z - p.pz) / ctx!.dt };
+};
+/** shown in a run, with the tuning panel open too, but not over a pause or another menu */
+const showCamValues = (now: number) => camValues.update(now, ctx && !paused && ctx.state === 'play' ? readCamValues : null);
 /** mouse look consumed this frame (|dx| + |dy|), for the overlay */
 let lookMoved = 0;
 const autoplay = params.has('autoplay');
@@ -187,6 +196,7 @@ const ui = new UI({
   signals3d: true,
 
   camLab: camlab,
+  camValues: { on: () => camValues.on, toggle: () => camValues.toggle() },
   tuningCursor: (open) => {
     if (open) { input.releaseLock(); input.clearButtons(); }
     else if (!paused && !ui.menuOpen() && ctx?.state === 'play') captureForPlay();
@@ -635,6 +645,7 @@ function frame(now: number) {
   if (ctx && debugCaps) ui.capsDebug(ctx, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale);
   if (perfHud) perfHud.frame({ t: now, frame: rawMs, sim: tSim1 - tSim0, render: tR - tSim1, ui: performance.now() - tR, ticks: fr.steps, mouse: lookMoved });
   lab?.update();
+  showCamValues(now);
 }
 
 // music director input: how crowded the player's surroundings are (sampled 4x a second)
@@ -691,6 +702,7 @@ function advance(seconds: number, opts: { bot?: boolean; input?: Partial<InputFr
     draw(c, 1, per, ctx ? per : 0);
     if (ctx) { ui.update(c, per, 60); stationCueTick(c); ui.drawNumbers(renderer.numsShown(), (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); drawAwareness(c); if (debugCaps) ui.capsDebug(c, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); }
     lab?.update(true);
+    showCamValues(Infinity);
   }
 }
 
