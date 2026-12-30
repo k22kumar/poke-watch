@@ -28,7 +28,8 @@ Three rules for this record, and for every later entry in it:
 Every command here prints numbers only. Do not paste the raw output of `ioreg`, `system_profiler`, `ps` or `pmset` into
 a record: it carries serial numbers, hardware ids and the names of the machine's apps.
 
-CPU-seconds, wall time and peak memory of a command and every process it starts (user plus sys is the CPU time):
+CPU-seconds and wall time of a command and every process it starts (user plus sys is the CPU time), and the peak memory
+of its largest process. The gate runner records the same reading for every gate (`cpuSec`, `peakMemMB`; QM2):
 
 ```
 /usr/bin/time -l sh -c 'npm test >/dev/null 2>&1'
@@ -72,11 +73,13 @@ Fan speed and temperatures need an added tool (QM1 uses `macmon`) or an administ
 "Device Utilization" is not a load measure on this machine: it read 75 % while the system drew 6 W.
 
 The session numbers come from the Claude Code session files of this repository on this machine, as in
-docs/LOOP_AUDIT.md (`node tools/loopstats.mjs`). The audit's scans were one-off scripts with these rules; QM2 moves
-them into `tools/loopstats.mjs`:
+docs/LOOP_AUDIT.md. The load section of `node tools/loopstats.mjs` prints them: heavy commands per week, and the
+repeats from the gate runner's log. The rules live in `scripts/lib/loadstats.mjs` (`heavyRuns`, `heavyScan`,
+`repeats`; tests: `tests/runcost.test.ts`), moved there from the audit's one-off scripts by QM2:
 - A gate run is a Bash command that runs `scripts/gates.ts` without `--list`. A whole-suite run is `npm test`,
-  `npm run check`, or `tsx --test` with `tests/*.test.ts`.
-- Count a command only when that text is outside quotes and heredocs, and the shell segment is not `grep`, `git`,
+  `npm run check`, or `tsx --test` with `tests/*.test.ts`. The section counts the two apart; a gate run holds a
+  whole-suite run too.
+- A command counts only when that text is outside quotes and heredocs, and the shell segment is not `grep`, `git`,
   `echo` or a wait loop. A looser match counted 77 text mentions as runs.
 - A command's time is its result's time minus its start. A background command ends at its end notice.
 - Another machine, or this one after old session files are removed, shows other numbers.
@@ -147,8 +150,8 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
    gate. A `gpu-release` failure of 26 s costs another run of about 295 s with the whole suite. Tasks QM6 and QM7.
 8. **The render profile draws the same merge check twice in software** (measured; checked by a second reader).
    `range-3d` and `site-3d` both run `tests/browser/range.py` on SwiftShader: 510 frames each on the CPU. Both
-   environments are a recorded requirement (D50). The CPU time of these gates is not recorded. Task QM6, the owner's
-   decision; QM2 measures the CPU time.
+   environments are a recorded requirement (D50). Measured by QM2 (2026-12-30): 439 and 431 CPU-seconds, 53 % of a
+   render run's 1633; `range-3d` alone keeps about 6 cores busy for 70 s. Task QM6, the owner's decision.
 9. **The runner's limits are not real, and a killed run does not stop** (read in code). A software-drawn gate counts
    as one slot and uses several cores. The runner handles only the interrupt signal and has no time limit per gate;
    `tools/sitecheck.mjs`, `tools/gpugate.mjs` and `tools/bootcheck.mjs` outlive a termination signal. The `est` values
@@ -156,7 +159,7 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
    `.venv` skips the Python gates: 13 runs, 11 whole reruns (none since 2026-12-21, by habit). The copy of the build
    under `<run>/site-3d/site` is never pruned. Task QM4.
 10. **The runner records wall time only, and a result dies with its worktree** (read in code). No task can prove a
-    saving in CPU time, and repeats cannot be counted without the session files. Task QM2.
+    saving in CPU time, and repeats cannot be counted without the session files. Done by QM2 (2026-12-30).
 11. **Part of the suite's work proves nothing new: an estimated 15 to 20 %** (mechanisms read in code; the seconds are
     one investigator's estimates). `tests/envplants.test.ts` reads and parses three 1 MB files 3,267 times (19 s).
     `tests/fixtures/testmaps.ts` makes an 80 m map by default for scenes of 13 to 30 m (35 s). The seven replay
@@ -189,7 +192,8 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
 
 - Fan speed and the chip's temperature.
 - The open game's cost in watts, per state.
-- The CPU-seconds of every gate other than `npm test`, and the graphics chip's share.
+- The graphics chip's share. (The CPU-seconds of the `render` gates: docs/tasks/QM2.md "Measured". The gates of the
+  other profiles are recorded by their next runs.)
 
 Verification. A second reader checked findings 8, 13 and 14 and S1. The audit's lead checked again, in git or in the
 code, findings 1 to 3, 5, 10, 12 and 16, the first two items of 11, and the mechanisms of S1 and S2. Findings 4, 6, 7,
