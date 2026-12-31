@@ -1652,15 +1652,16 @@ screen: the gamepad is polled, the music fades and the banner counts down on it.
 - **A still frame passes no time.** The camera, the effects, the rings, the damage numbers and the creatures' idle
   movement stand in a pause and go on after it. `tests/stillgate.test.ts` plays two runs, one with pauses, and compares
   them frame by frame.
-- **Particles are made on the sim's clock**, the clock they age on: every source a frame has takes `simDt`, and
-  `PixelLayer.held` refuses the sources that roll once per frame when there is none. A tick's own effects are always
-  made. `tests/particleclock.test.ts` runs each source alone: add a new source to its list.
+- **A frame without sim time makes no particle.** Particles age on the sim's clock, so in a pause they would pile up.
+  `PixelLayer.held` refuses every one that a frame makes. A tick's own effects are always made. In play the sources run on
+  the frame's own time. `tests/particleclock.test.ts` runs each source alone: add a new source to its list.
 - **The time away is no frame's time.** `ThreeView.gap()` tells the scene that frames were held back, so neither the
   statistics nor dynamic resolution takes the interval. The tab shown again restarts the page's own frame clock. The first
   4 frames of play after a standing screen pass at most 33 ms each (`RESUME_FRAMES`, `RESUME_STEP`), so a slow first draw
   is not a jump.
 - **The title** draws every frame while the window has the focus. Without it, 30 frames a second
   (`UNFOCUSED_TITLE_FPS`); the turn is as fast. In play a lost focus with the mouse is a pause (`Input.onLockLost`).
+- The banner and the balance rules' "why" text (`?balance=why`) are updated on every frame of the loop, drawn or not.
 - The HUD's looping CSS animations stand with the screen (`#ui.stands`, `src/ui/style.css`): one that runs makes the
   browser composite the page at the display's rate.
 

@@ -62,6 +62,19 @@ const spread = (p, png) => p.evaluate(async (src) => {
   return { w: im.naturalWidth, h: im.naturalHeight, sd: Math.sqrt(q / n - (m / n) ** 2) };
 }, `data:image/png;base64,${png.toString('base64')}`);
 
+/** two screenshots compared. The graphics chip does not repeat itself to the last bit: measured, 1 or 2 pixels of one
+ *  scene drawn twice are up to 6 of 255 apart (docs/tasks/QM8.md), the code before QM8 too. More than that is a change */
+const same = async (p, x, y, what) => {
+  const d = await p.evaluate(async (srcs) => {
+    const px = [];
+    for (const src of srcs) { const im = new Image(); im.src = src; await im.decode(); const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d'); g.drawImage(im, 0, 0); px.push(g.getImageData(0, 0, c.width, c.height).data); }
+    const [u, v] = px; let n = u.length === v.length ? 0 : Infinity, most = 0;
+    for (let i = 0; i < u.length; i += 4) { const e = Math.max(Math.abs(u[i] - v[i]), Math.abs(u[i + 1] - v[i + 1]), Math.abs(u[i + 2] - v[i + 2])); if (e) { n++; most = Math.max(most, e); } }
+    return { n, most };
+  }, [x, y].map((s) => `data:image/png;base64,${s.toString('base64')}`));
+  check(d.n <= 8 && d.most <= 8, `${what} (${d.n} pixels apart, by at most ${d.most} of 255)`);
+};
+
 async function title() {
   const p = await open('');
   await p.waitForTimeout(500);
@@ -92,14 +105,14 @@ async function pause() {
   const two = await p.screenshot();
   check(one.equals(two), 'the paused picture does not change');
   await redraws(p, 'pokewatch.redraw()', () => p.evaluate(() => window.pokewatch.redraw()));
-  check(two.equals(await p.screenshot()), 'and drawn again it is the same picture, to the pixel');
+  await same(p, two, await p.screenshot(), 'and drawn again it is the same picture');
 
   await redraws(p, 'a resized window', () => p.setViewportSize({ width: 1000, height: 640 }));
   const small = await spread(p, await p.screenshot());
   check(small.w === 1000 && small.h === 640 && small.sd > 8, `the picture fills the new size (${small.w} x ${small.h}, spread ${small.sd.toFixed(1)})`);
   await redraws(p, 'the old size again', () => p.setViewportSize({ width: 1280, height: 720 }));
   await quiet(p);
-  check(one.equals(await p.screenshot()), 'back at the old size it is the first picture again');
+  await same(p, one, await p.screenshot(), 'back at the old size it is the first picture again');
 
   await p.getByRole('button', { name: 'Settings' }).click();
   await p.waitForTimeout(400);
@@ -120,6 +133,24 @@ async function pause() {
   const shut = await over(p, 1000);
   check(shut.draws === 0, `the panel closed: the pause stands again (${shut.draws} frames)`);
 
+  await p.close();
+}
+
+/** the balance rules' "why" text is read in a pause (the rule file is edited beside the game): it follows on without a draw */
+async function why() {
+  const p = await open('?go=1&autoplay=1&seed=3&balance=why');
+  await p.waitForTimeout(2000);
+  await p.keyboard.press('KeyP');
+  await p.waitForTimeout(500);
+  let seen = 0;
+  for (let k = 0; k < 4; k++) {
+    // what a saved rule file does to a run (setBalance, and the frames onChange owes)
+    await p.evaluate((name) => { window.pokewatch.ctx.balance.fp = name; window.pokewatch.redraw(); }, `check-${k}`);
+    await p.waitForTimeout(1000);
+    if ((await p.locator('#balance-why').textContent()).includes(`check-${k}`)) seen++;
+  }
+  const still = await over(p, 1000);
+  check(seen === 4 && still.draws === 0, `the balance rules changed in a pause: the "why" text shows ${seen} of 4 within a second, and the pause stands (${still.draws} frames drawn)`);
   await p.close();
 }
 
@@ -209,5 +240,5 @@ async function ended() {
 }
 
 // each on a page of its own, side by side: what is counted is each page's own frames
-try { await Promise.all([title(), pause(), resume(), pad(), ended()]); } finally { await b.close(); }
+try { await Promise.all([title(), pause(), why(), resume(), pad(), ended()]); } finally { await b.close(); }
 process.exit(fail ? 1 : 0);

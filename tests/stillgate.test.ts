@@ -143,7 +143,7 @@ test('the numbers and the effects a pause cut short are still there after it, an
 
 test('the page: what changes a still picture owes it a frame', () => {
   // the page's own wiring has no headless seam (main.ts is the browser entry): the causes are named here, so removing one
-  // is a red test; tools/loadcheck.mjs plays them in a browser
+  // is a red test; tools/stillcheck.mjs plays them in a browser
   const main = readFileSync('src/main.ts', 'utf8');
   const body = (head: string) => { const i = main.indexOf(head); assert.ok(i >= 0, head); return main.slice(i, main.indexOf('\n}', i)); };
   for (const head of ['function resize()', 'function applySignalStyle()', 'balanceFile.onChange = ']) assert.match(body(head), /still\.owe\(\)/, head);

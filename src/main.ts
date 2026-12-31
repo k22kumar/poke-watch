@@ -619,6 +619,7 @@ function frame(now: number) {
   setStands(how !== 'live');
   if (how === 'live') real = still.time(real);
   if (how !== 'live') { ui.bannerTick(real); three?.gap?.(); }
+  balanceView?.update(c, balanceFile.parsed, real); // text only, and a pause is when the rule file is edited: on every frame
   if (how === 'skip') { lookInput(real, false); return; }
   updateLockHint(c);
   // the match's art is still loading: no tick, no draw (the canvas keeps the last frame, the loading line is up)
@@ -664,7 +665,6 @@ function frame(now: number) {
   const tR = performance.now();
   perf.sim = perf.sim * 0.9 + (tSim1 - tSim0) * 0.1; perf.render = perf.render * 0.9 + (tR - tSim1) * 0.1;
   ui.update(c, shown, fps);
-  balanceView?.update(ctx, balanceFile.parsed, real);
   stationCueTick(c);
   ui.drawNumbers(renderer.numsShown(), (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale);
   if (ctx) drawAwareness(ctx);

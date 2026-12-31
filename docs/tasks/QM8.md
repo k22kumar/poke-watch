@@ -50,9 +50,10 @@ Branch `feat/qm8-idle-load`.
 
 ### Built
 
-1. **Particles on the sim's clock** (`src/render/renderer.ts`, `src/render/pixelfx.ts`). The frame made them on its own
-   time, and they aged on the sim's, which stands in a pause. All 12 sources are now on the sim's clock.
-   `tests/particleclock.test.ts` runs the real frame model with each source alone: all 12 fail on the code before.
+1. **No particle without sim time** (`src/render/renderer.ts`, `src/render/pixelfx.ts`). The frame made them on its own
+   time, and they aged on the sim's, which stands in a pause. `PixelLayer.held` now refuses every one a frame makes while
+   the sim stands. In play they are made as before, a hit stop's slowed frames too. `tests/particleclock.test.ts` runs the
+   real frame model with each of the 13 sources alone: all 13 fail on the code before.
 2. **The still gate** (`src/render/stillgate.ts`, `src/main.ts`): docs/RENDER3D.md "A screen that stands still". A pause
    is drawn once, then only when something changes it. An ended run plays its last effects out for 3 s, then stands.
 3. **The time away is no frame's time**: the tab shown again restarts the frame clock, and neither the statistics nor
@@ -60,7 +61,8 @@ Branch `feat/qm8-idle-load`.
    screen pass at most 33 ms each. Without that, a first draw slowed to 200 ms (forced) became a jump of 83 ms in play,
    once for each slow frame; with it the longest step is 33 ms. Ordinary resumes step by 17 ms.
 4. **The title without the window's focus** draws 30 frames a second; its backdrop turns as fast.
-5. **The HUD's looping CSS animations** stand with the screen.
+5. **The HUD's looping CSS animations** stand with the screen. The banner's countdown and the balance rules' "why" text run
+   on: they are text, and the rule file is edited beside a paused game.
 6. `tools/stillcheck.mjs` plays all of it on the built page. It is the gate `still-3d` of the `render` profile. On the
    build before, its pause check reads 300 frames and 1500 render passes in 5 s.
 
@@ -108,10 +110,11 @@ main 974c869.
 - **Play is the same picture**: `tools/framecheck.mjs` against 974c869, on WebGL 2 and WebGPU: the hero at the spawn, a
   shot and a crowd are pixel-identical. The title differs by 97 and 186 pixels, all air particles: capture mode gave the
   title no time for them, unlike the page, and now it does.
-  On WebGL 2 the final code was compared 12 times. In 11 all three were identical. In one, 2 pixels of the spawn and the
+  That holds for the final code, compared once on each. On WebGL 2 the code of the first review was compared 12 times. In 11 all three were identical. In one, 2 pixels of the spawn and the
   shot were 5 levels apart: the frame that differed was the old build's, and the new build's was the usual one.
 - **A redrawn pause is the same picture**: after a redraw, and after the window was resized and set back three times, 0
-  pixels differ (3 seeds).
+  pixels differ (3 seeds). With six pages open at once, 1 or 2 of 921,600 pixels were 1 of 255 apart in 3 of 5 runs.
+  `still-3d` allows 8 pixels, 8 of 255 apart.
 
 ### Limits
 
