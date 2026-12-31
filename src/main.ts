@@ -309,7 +309,7 @@ function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   renderer.resize(window.innerWidth, window.innerHeight, dpr);
   three?.resize(window.innerWidth, window.innerHeight);
-  still.owe();
+  still.owe(); titlePace.ask();
 }
 
 /** one drawn frame: the page's frame model (its camera and the instance lists) and the three.js scene */

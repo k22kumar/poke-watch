@@ -7,7 +7,7 @@ import './setup/nav';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { END_SETTLE, OWED, RESUME_FRAMES, RESUME_STEP, StillGate, TitlePacer, UNFOCUSED_TITLE_FPS, type FrameKind, type Scene } from '../src/render/stillgate';
+import { END_SETTLE, OWED, RESUME_FRAMES, RESUME_STEP, StillGate, TITLE_FPS, TitlePacer, UNFOCUSED_TITLE_FPS, type FrameKind, type Scene } from '../src/render/stillgate';
 import { Renderer } from '../src/render/renderer';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { NO_INPUT, type InputFrame, type SimContext, type SimEvent } from '../src/sim/types';
@@ -82,13 +82,41 @@ test('an ended run plays its last effects out, then stands', () => {
   }
 });
 
-test('the title: every frame with the focus, a slower even rate without it, and the same speed of turn', () => {
-  for (const hz of [60, 120]) for (const focused of [true, false]) {
+test('the title: at most 60 frames a second with the focus, 30 without it, and the same speed of turn on any display', () => {
+  assert.equal(TITLE_FPS, 60); assert.equal(UNFOCUSED_TITLE_FPS, 30); // the owner's numbers (D67)
+  for (const hz of [30, 50, 60, 75, 90, 120, 144, 165, 240]) for (const focused of [true, false]) {
+    const p = new TitlePacer(), want = Math.min(hz, focused ? TITLE_FPS : UNFOCUSED_TITLE_FPS);
+    let n = 0, t = 0, wait = 0, most = 0;
+    for (let f = 0; f < hz * 10; f++) {
+      const s = p.next(1 / hz, focused); wait++;
+      if (s > 0) { n++; t += s; most = Math.max(most, wait); wait = 0; }
+    }
+    assert.ok(Math.abs(n - want * 10) <= 1, `${hz} Hz, focus ${focused}: ${n} frames in 10 s, not ${want * 10}`);
+    assert.ok(Math.abs(t - 10) < 0.05, `${hz} Hz, focus ${focused}: ${t} s of turn in 10 s`);
+    assert.ok(most <= Math.ceil(hz / want - 1e-9), `${hz} Hz, focus ${focused}: a wait of ${most} frames`);
+  }
+});
+
+test('the title on a 60 Hz display: an uneven frame is drawn too, and a long one brings no run of quick ones', () => {
+  const p = new TitlePacer();
+  let n = 0;
+  for (let f = 0; f < 600; f++) if (p.next(DT + (f % 2 ? 0.0008 : -0.0008), true) > 0) n++;
+  assert.equal(n, 600);
+  const q = new TitlePacer();
+  assert.equal(q.next(0.25, true), 0.25, 'all of a long frame is turned');
+  n = 0;
+  for (let f = 0; f < 12; f++) if (q.next(1 / 120, true) > 0) n++;
+  assert.ok(n <= 7, `${n} of the next 12 frames at 120 Hz`);
+});
+
+test('the title: a resized window is drawn on the next frame, focus or not', () => {
+  for (const focused of [true, false]) {
     const p = new TitlePacer();
-    let n = 0, t = 0;
-    for (let f = 0; f < hz * 10; f++) { const s = p.next(1 / hz, focused); if (s > 0) { n++; t += s; } }
-    assert.equal(n, focused ? hz * 10 : UNFOCUSED_TITLE_FPS * 10, `${hz} Hz, focus ${focused}`);
-    assert.ok(Math.abs(t - 10) < 0.05, `${t} s of turn in 10 s`);
+    while (!p.next(1 / 240, focused)) { /* to a drawn frame */ }
+    assert.equal(p.next(1 / 240, focused), 0, 'the next one waits');
+    p.ask();
+    assert.ok(Math.abs(p.next(1 / 240, focused) - 2 / 240) < 1e-9, 'unless the picture is gone, and no turn is lost');
+    assert.equal(p.next(1 / 240, focused), 0, 'once');
   }
 });
 
@@ -147,6 +175,7 @@ test('the page: what changes a still picture owes it a frame', () => {
   const main = readFileSync('src/main.ts', 'utf8');
   const body = (head: string) => { const i = main.indexOf(head); assert.ok(i >= 0, head); return main.slice(i, main.indexOf('\n}', i)); };
   for (const head of ['function resize()', 'function applySignalStyle()', 'balanceFile.onChange = ']) assert.match(body(head), /still\.owe\(\)/, head);
+  assert.match(body('function resize()'), /titlePace\.ask\(\)/, 'a resized title is drawn at once');
   assert.match(body('function ui_applySettings()'), /resize\(\)/, 'every setting goes through resize');
   assert.match(main, /onArt = .*still\.owe\(\)/);
   assert.match(main, /visibilitychange.*lastFrame = performance\.now\(\).*still\.back\(\)/);

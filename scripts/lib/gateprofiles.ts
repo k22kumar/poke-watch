@@ -141,9 +141,9 @@ export const GATES: Record<string, GateDef> = {
     script: 'tools/sitecheck.mjs', needs: ['build'], browser: 'python', est: 150, judge: 'okLines',
   },
   'still-3d': {
-    id: 'still-3d', what: 'a screen that stands still is not drawn again: a pause and an ended run draw nothing and make no particle, each thing that changes a pause redraws it, the resume has no jump and no burst, play draws every frame (Chrome\'s new headless mode on the real GPU)',
+    id: 'still-3d', what: 'a screen that stands still is not drawn again: a pause and an ended run draw nothing and make no particle, each thing that changes a pause redraws it, the resume has no jump and no burst, the title keeps to its rates and its speed of turn, play draws every frame, on a 144 Hz display too (Chrome\'s new headless mode on the real GPU)',
     from: 'ROADMAP QM8; docs/tasks/QM8.md', run: ['node', 'tools/stillcheck.mjs', '{build}'], script: 'tools/stillcheck.mjs',
-    needs: ['build'], browser: 'node', est: 30, judge: 'okLines',
+    needs: ['build'], browser: 'node', est: 45, judge: 'okLines',
   },
   'boot-3d': {
     id: 'boot-3d', what: 'the shipped page\'s boot failures: Rapier, recast or the three.js side file refused, or WebGL off, shows a plain message and starts nothing (headless, SwiftShader)',

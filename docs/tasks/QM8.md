@@ -153,3 +153,60 @@ main 974c869.
 
 F344 (docs/ROADMAP.md).
 
+## Follow-up: the title in use (2026-12-30)
+
+Branch `feat/qm8-title-60`. The owner's answer to the question QM8 left open (D67): "cap the focused title screen at 60
+FPS. Keep the unfocused title at 30 FPS and let gameplay use the full display refresh rate. Please check that the backdrop
+still turns at the same speed and that starting a game restores the full frame rate."
+
+### Built
+
+- `TitlePacer` (`src/render/stillgate.ts`) has two rates: `TITLE_FPS` 60, `UNFOCUSED_TITLE_FPS` 30. What a drawn frame is
+  late by counts towards the next one. Without that a 144 Hz display would draw 48 and 28.8, not 60 and 30.
+- The hero pick and the other title menus stand over the same backdrop, so they have the same rate.
+- A resize asks for the next frame (`TitlePacer.ask`). It clears the canvas, and a frame that waits would show it empty.
+  The title without the focus had that fault since QM8: the check reads 8 of 20 resizes drawn at once on the code before,
+  20 of 20 now.
+- `still-3d` plays the title and the start of a match on a simulated 144 Hz display. Its picture comparison now hides the
+  menus as well as the HUD (all of `#ui`). The scene and the damage numbers are still compared.
+- Changed assertion: `tests/stillgate.test.ts` "the title" asked for every frame with the focus. It now asks for the
+  display's rate up to 60, on nine displays from 30 to 240 Hz.
+
+### Measured
+
+The built page in headless Chrome. Displays of 120 and 144 Hz are simulated: a timer calls the page's animation frames.
+
+| At 144 Hz (`still-3d`) | Before | After |
+|---|---|---|
+| Title with the focus, frames a second | 144.2 | 59.9 |
+| Title without the focus, frames a second | 28.7 | 30.0 |
+| Turn of the backdrop, with and without the focus (set: 0.0800 rad/s) | 0.0801 and 0.0798 rad/s | 0.0799 and 0.0800 rad/s |
+| Hero pick, frames a second | 143.2 | 59.9 |
+| A match started through the menus, frames a second | 143.9 of 143.9 | 143.9 of 143.9 |
+
+| Title with the focus at 120 Hz, 1728 x 1117 at pixel ratio 2, two readings of 8 s each in turn | Before | After |
+|---|---|---|
+| Frames a second | 121.2, 120.8 | 60.4, 60.4 |
+| Graphics time | 53.5 %, 53.3 % | 22.1 %, 22.2 % |
+| Instructions, thousand million a second | 2.12, 2.08 | 1.34, 1.26 |
+| CPU of one core | 27.8 %, 28.6 % | 21.5 %, 19.0 % |
+
+- `tools/framecheck.mjs` against a clean build of main: the title, its backdrop, the spawn, a shot and a crowd are
+  pixel-identical on WebGL 2 and WebGPU.
+- Power was not read, and nothing was read on a real 120 or 144 Hz display.
+
+### Trade-off
+
+60 is not an even share of 144: on such a display the title's frames are 2 or 3 display frames apart (five frames in
+every twelve). An even step would be 48 or 72 a second. The turn is slow, and its angle is right on every frame.
+
+### Decided without asking (D10)
+
+- The average is 60 where the display's rate has no even share of it, not the nearest even step under it. The alternative
+  was 48 at 144 Hz. Criterion: 600 frames in 10 s, one more or less, on the faster ones of the nine tested rates.
+- A frame up to 1 ms early counts as on time, so that a 60 Hz display's uneven frames are all drawn. A few other rates
+  therefore draw a little more than 60: 62.5 at 125, 250 and 500 Hz (the review), and never more than 64.
+
+### Found, not fixed
+
+F350 (docs/ROADMAP.md), closed: the gate `camx-conceal` failed beside other graphics work, and TW3-P removed it.

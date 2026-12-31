@@ -180,7 +180,7 @@ G1b (render side) and "G2" reads G2a (headless) or G2b, by the scopes in the tab
 | QM5 | The same proof for less work in the suite | queued, foundation | After QM1 and QM2. No brief yet (docs/LOAD_AUDIT.md findings 11 and 12). Every test, case and assertion stays; only setup changes. Estimated 90 to 110 of the 579 CPU-seconds of a suite run, and a lower memory peak. QM1's profile: 64 % of the camouflage-lint file's 8 s is one helper function made again for every pixel (`labLin` in `scripts/lib/rangelint.ts`). QM1's build count names the tests that rebuild one mesh most (`tests/rig3d-aim.test.ts`: 900 times, 22 s). |
 | QM6 | A check runs again only when something changed | queued, foundation | After QM2. No brief yet. It starts with the owner's decisions 3 to 6 and 8 of docs/LOAD_AUDIT.md (the run after a merge, a records-only commit, one failed speed check, the reviewer's own run, the merge check drawn twice in software), then builds what the owner picks (findings 5 to 8). |
 | QM7 | Speed checks that work beside an open game | queued, foundation | After QM1 and QM2. No brief yet (finding 15). `gpu-release`, `perf-sim` and `shapechange` report "disturbed", never pass or fail, and the owner never closes the game for a check. The budgets stay (D49, D50). |
-| QM8 | An open game costs less when nobody plays | done (2026-12-30) | `feat/qm8-idle-load`. Brief and record: docs/tasks/QM8.md; D67. A pause and an ended run are drawn once and then only when something changes them: 60 frames and 300 render passes a second before, 0 after, also after ten minutes; a pause's processor share fell from about 30 to 57 % of a core to about 6 %, its graphics time to 0, and the machine's power from about 13 W to between 7 and 8 W (7 W with no game). None of the 13 particle sources makes any while the sim stands, so none pile up (2,501 after ten minutes before, 31 to 31 after) and nothing bursts on resume. The title without the window's focus draws 30 frames a second. Play keeps its code for particles and its clock, but for the first 4 frames after a pause (at most 33 ms each); three compared scenes of play are pixel-identical. New gate `still-3d`. Not built: a kept shadow map (it changes on every frame of play). Open for the owner: the frame rate of the title in use. F344 found. |
+| QM8 | An open game costs less when nobody plays | done (2026-12-30) | `feat/qm8-idle-load`. Brief and record: docs/tasks/QM8.md; D67. A pause and an ended run are drawn once and then only when something changes them: 60 frames and 300 render passes a second before, 0 after, also after ten minutes; a pause's processor share fell from about 30 to 57 % of a core to about 6 %, its graphics time to 0, and the machine's power from about 13 W to between 7 and 8 W (7 W with no game). None of the 13 particle sources makes any while the sim stands, so none pile up (2,501 after ten minutes before, 31 to 31 after) and nothing bursts on resume. The title without the window's focus draws 30 frames a second. In use it draws at most 60 (the owner's answer, `feat/qm8-title-60`, same day). Play keeps its code for particles and its clock, but for the first 4 frames after a pause (at most 33 ms each); three compared scenes of play are pixel-identical. New gate `still-3d`. Not built: a kept shadow map (it changes on every frame of play). F344 found. |
 | QM9 | Navigation meshes built once per process | queued, bet | After QM1 and QM5, with the owner's go. No brief yet. The bet: one suite run builds the same navigation mesh about 2,000 times (QM1 counted 2,563 builds, 255 of 512 s; about 214 s repeat a build of the same process), and tiles kept for the life of a process give the same navigation. Product code (F76). Proof: `navhash` and every replay "as recorded". |
 
 ### Owner decisions (2026-11-22)
@@ -1189,8 +1189,9 @@ docs/reference/range-concept).
   2. The limits: "Do not reduce active gameplay FPS, resolution, graphics quality, simulation accuracy or visual effects to
      achieve these optimizations", and "Preserve intentional menu animations, controller input, audio behaviour, resizing
      and immediate responsiveness when resuming."
+  3. The title in use, asked after QM8: "cap the focused title screen at 60 FPS. Keep the unfocused title at 30 FPS and let
+     gameplay use the full display refresh rate."
   - This settles what the QM8 row left to the owner for a pause (it stands still) and for a window without the focus.
-    Still the owner's: how often the title draws while it is in use. It draws at the display's rate today.
 - **D68 The combat HUD: bars at the bottom centre, status effects above them (2026-12-30)** (`/design`, from the owner's two
   HUD requests of that day). Asked in game terms, with a mockup and the measurements of docs/COMBAT_HUD.md. The answers as given:
   "1A, 2 — above HP, 3A".
@@ -1852,6 +1853,11 @@ The audit's findings are in docs/LOAD_AUDIT.md, each with its task (QM1 to QM9).
   other source is. A 120 Hz display shows twice the trail of a 60 Hz one, and slow motion shows more of it. Read in code.
   Not changed: per-second chances would change the picture of play on one of the two displays, and QM8 changes nothing in
   play.
+- **F350. The gate `camx-conceal` fails beside other graphics work** [closed 2026-12-30: TW3-P removed the gate]: with two copies side by
+  side it failed 7 of 7 times on a clean main and 6 of 7 on the QM8 follow-up; alone it passed 4 of 4 on a clean main. It
+  counts up to 208,430 pixels where it must count 0. One red gate run had the byte-identical page of a green one. What in
+  the tool depended on time was not looked for. The concealment part that `vis-3d` runs since TW3-P passed 3 of 3 alone and
+  6 of 6 in pairs.
 
 ### Found in TW3-P (2026-12-30)
 
