@@ -1,9 +1,12 @@
-# The combat HUD (D68, D71)
+# The combat HUD (D68, D71, D73)
 
 **2026-12-31 (D71): the owner chose the V2 Split, [docs/tasks/combat-hud/v2/HUD.html](tasks/combat-hud/v2/HUD.html).** Health and status
 effects stand on the left; the actions and the stamina bar on the right. It replaces the layout of section 2, the picture rule of
 section 3 as far as it only serves bars under the Pokémon, the cards of section 7 and the picks of section 10. The marks (section 4) and the
-signals (section 5) stand. This file is rewritten after the V2.1 mockup ([V2.1.md](tasks/combat-hud/V2.1.md)).
+signals (section 5) stand.
+
+**2026-12-31 (D73): the owner approved the refined version, [v2.1.html](tasks/combat-hud/v2.1.html). Section 0 is the design in force.**
+Sections 1 to 10 are the way there. Where they differ from section 0, section 0 holds.
 
 Where the player reads health, stamina, status effects and moves in a fight, and how each one signals a change.
 
@@ -14,6 +17,43 @@ The mockup: [docs/tasks/combat-hud/index.html](tasks/combat-hud/index.html). It 
 move and a status effect that builds up. Its colours, icons and sizes are placeholders.
 
 *2026-12-30, second round: the mockup has a softer look and compares variants (section 10). The picks are in section 10.*
+
+## 0. The design in force (D71, D73)
+
+The mockup is the reference. Sizes are in px at 1920 × 1080; the build uses shares of the screen's height. "Left" and "right" are measured from
+the centre of the screen. Nothing is built yet (task HC).
+
+| Part | Place | Size |
+|---|---|---|
+| Health bar | right end 206 left of the centre, 34 over the bottom edge | 372 × 36 |
+| Health number, maximum | left of the bar, 15 away | 46 and 20 tall; "!" before it at critical health |
+| Status row | centred above the health bar, 12 away | badges 34, one every 52; shields before the first |
+| Dash, Guard | from 208 right of the centre | tiles 60, one every 83; then a thin divider |
+| Moves | right of the divider | tiles 78, one every 118 |
+| Key caps, names | on the tile's lower edge; under the tile | text 18 |
+| Price line | between the names and the stamina bar | 4 tall |
+| Stamina bar | under all the actions, 34 over the bottom edge | 496 × 17 |
+| Evolve prompt | above the moves, at the right | text 18 |
+| Map (kept free, task HM) | bottom left, 20 from the edge; above the health group where fewer than 214 px are free beside it | 180 × 180 |
+
+**Letters:** Source Sans 3, shipped with the game, so that Mac and Windows look the same.
+
+**Two reasons, two places.** Time shows on the tile: the edge goes round, the icon dims, and seconds show from 1.5 s. Stamina shows under it: "cannot
+pay" stripes the key cap and breaks up the price line. Both can show at once. A lock is a bar across the tile.
+
+**The price line** is on a small scale: a Dash is as wide as its tile, and every other price is measured against it. A free action has none. The bar's
+own scale did not fit: a Dash would be 163 px long in a place of 83 px.
+
+**Status rings** have a dark band behind them, so they read on snow. So have the ring of a lasting effect and the time bar under a shield.
+
+**Long names.** Names keep a gap of 8 px. If two would come closer, the whole row is squeezed by one factor, to 84 % at most. The height never
+changes. Below 84 % the longest name gives its first word as one letter.
+
+**Narrow screens.** Each group shrinks toward the Pokémon until it ends 20 px inside the screen (4:3: to 94 %). The 206 px of free ground and the
+text's 18 px do not shrink.
+
+**Approved, and waiting for something else:** "Exhausted" over an enemy whose stamina has run out (no enemy has stamina yet); the map (HM).
+**Off in the owner's picks:** a full charge row under stamina, and short messages under the aim (health critical, no dash left).
 
 ## 1. What the owner asked (2026-12-30)
 
