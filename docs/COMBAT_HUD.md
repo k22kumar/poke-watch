@@ -10,7 +10,8 @@ Sections 1 to 10 are the way there. Where they differ from section 0, section 0 
 
 Where the player reads health, stamina, status effects and moves in a fight, and how each one signals a change.
 
-**Status: hypothesis. Built behind `?hud=split`, off by default (task HC, 2026-12-31): section 0.1.** It waits for the owner's verdict after play. The rules that spend
+**Status: validated (the owner, 2026-12-31, after playing it: keep, D77). Built behind `?hud=split` (task HC): section 0.1.** Task HC-P makes it
+the game's HUD, with bigger badges for your own status effects. The rules that spend
 stamina are docs/COMBAT_RESOURCES.md and task STM. The rules of the status effects are docs/STATUS.md.
 
 The mockup: [docs/tasks/combat-hud/index.html](tasks/combat-hud/index.html). It has buttons for a hit, a dash, a Guard, a
