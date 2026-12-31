@@ -26,7 +26,8 @@ import { RANGE } from '../src/mods';
 import { spawnRaidParty } from '../src/sim/modes/hold';
 import { RANGE_TARGETS } from '../src/rules/targets';
 
-const SHIPPED = fs.readFileSync('content/balance.txt', 'utf8');
+/** a rule file with no rule on. Only the first test reads content/balance.txt: the owner tunes it */
+const NO_RULES = 'reload: now\n\n# rule: an example\n#   run speed + 5%\n';
 const PROBES = fs.readFileSync('tests/fixtures/balance-probes.txt', 'utf8');
 const rules = (text: string): RuleSet => {
   const p = parseRules(text);
@@ -39,12 +40,8 @@ const value = (set: RuleSet, a: BalanceAttrs, id: ParamId, base: number) => appl
 
 // ------------------------------------------------------------------------------------------------ the file
 
-test('the shipped rule file has no rule on and reads with no problem (the game plays as designed)', () => {
-  const p = parseRules(SHIPPED);
-  assert.deepEqual(p.problems, []);
-  assert.equal(activeRules(p.set).length, 0);
-  assert.equal(p.set.reload, 'now');
-  assert.equal(fingerprint(p.set), fingerprint(EMPTY_RULES));
+test('the shipped rule file reads with no problem (a rule may be on: docs/DATA.md section 8)', () => {
+  assert.deepEqual(parseRules(fs.readFileSync('content/balance.txt', 'utf8')).problems.map(problemText), []);
 });
 
 test('the reader understands every form the how-to shows', () => {
@@ -372,7 +369,7 @@ test('the on-screen note names a problem even when it skipped no rule; only a ru
   assert.doesNotMatch(problemText(outside.problems[0]), /skipped/);
   const typo = parseRules('rule: t\n  when: species is charmandr\n  run speed + 1');
   assert.match(problemText(typo.problems[0]), /The rule is skipped\.$/);
-  assert.equal(summary(parseRules(SHIPPED)), '0 rules on');
+  assert.equal(summary(parseRules(NO_RULES)), '0 rules on');
 });
 
 test('the "why" view (?balance=why) lists the matched rule, a changed value against its base, and the file\'s problems', () => {
@@ -388,16 +385,16 @@ test('the "why" view (?balance=why) lists the matched rule, a changed value agai
 
 test('live reload: a poll with a changed file updates the rules and fires onChange once; an unchanged file fires nothing', async () => {
   const saved = globalThis.fetch;
-  let served = SHIPPED;
+  let served = NO_RULES;
   globalThis.fetch = (async () => new Response(served)) as typeof fetch;
   try {
     const f = new BalanceFile();
     let fired = 0;
     f.onChange = () => { fired++; };
-    f.text = SHIPPED; // what the page bundled
+    f.text = NO_RULES; // what the page bundled
     await f.poll();
     assert.equal(fired, 0, 'unchanged');
-    served = SHIPPED + '\nrule: r\n  run speed + 5%\n';
+    served = NO_RULES + '\nrule: r\n  run speed + 5%\n';
     await f.poll();
     assert.equal(fired, 1);
     assert.equal(activeRules(f.parsed.set).length, 1);

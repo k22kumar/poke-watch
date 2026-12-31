@@ -15,7 +15,8 @@
 // ran on (`context`: tree hashes, versions, energy mode, thermal pressure; task QM2, scripts/lib/runcost.ts). Every run
 // adds one line to gate-runs.jsonl in the shared git folder, which outlives the worktree (`node tools/loopstats.mjs`
 // reads it). Paths in both are relative to the repository. A note says when the `test` gate's CPU time passes the median
-// of the last recorded runs by 20 %. None of this decides a verdict.
+// of the last recorded runs by 20 %. The table ends with the balance rules that are on in the commit (task DA1,
+// scripts/lib/balancenotice.ts). None of this decides a verdict.
 //   --jobs N       CPU slots for the parallel phase (default: os.availableParallelism() - 4, at least 1: four cores stay
 //                  free). The parallel phase runs under `nice -n 10`; the alone phase at normal priority. Browser gates
 //                  run one at a time.
@@ -35,6 +36,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { balanceNotice } from './lib/balancenotice';
 import { GATES, PROFILE_NAMES, limitOf, type GateDef, type ProfileName } from './lib/gateprofiles';
 import {
   BUILD_COPIES, COMPARES, KEEP_BUILDS, browserMissing, buildsToPrune, defaultJobs, judge, checkSummary, fill, git, limitWorkers, parseProfiles, planProfiles,
@@ -225,6 +227,7 @@ for (const d of diagnostics) console.log(`diagnostic ${d.gate}: ${d.text}`);
 const c = summary.counts;
 console.log(`\n${c.pass} pass, ${c.fail} fail, ${c.skipped} skipped, ${c['not built yet']} not built yet; wall ${summary.wallSec.toFixed(1)} s; summary ${files.join(', ')}`);
 if (costNote) console.log(`note: ${costNote}`);
+for (const l of balanceNotice(root, head)) console.log(l); // DA1: a committed rule goes live with the next push
 if (pruned.length) console.log(`removed the builds of ${pruned.length} older run(s) under .gates/ (the newest ${KEEP_BUILDS} keep theirs)`);
 console.log(summary.ok ? (summary.complete ? 'GATES PASS' : 'GATES PASS, INCOMPLETE (skipped or not built yet: not passes)') : 'GATES FAIL');
 process.exitCode = summary.ok ? 0 : 1;

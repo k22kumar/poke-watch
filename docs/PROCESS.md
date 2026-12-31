@@ -127,7 +127,8 @@ second renumbers its own on rebase.
 Report to the owner in this order. It replaces CLAUDE.md's "Report as" order for tasks run through `/next-task`.
 1. **Decisions needed**: the owner's questions, in game terms ("Asking the owner").
 2. **Ready to play**: how to open it (exact commands), the variants, what to look for.
-3. **What landed**: the commits, and any deviations from the brief.
+3. **What landed**: the commits, any deviations from the brief, and each active balance rule with its changes ("Merge and
+   push").
 4. **Gates**: each command and its result.
 5. **Decided without asking**: the D10 choices, one plain sentence each.
 6. **Found not fixed**: new F-rows.
@@ -211,12 +212,16 @@ These rules keep the rounds few (LE, D56; the numbers behind them: docs/LOOP_AUD
   4. Run `npx tsx scripts/gates.ts --profile base` on `main` (its build is private). If it fails, stop and report; do
      not push.
   5. Release the lock: `node .claude/hooks/lock.mjs release --who "<task id> merge"`.
+- **Name the active balance rules** (DA1). A committed rule of `content/balance.txt` ships. The gate runner's summary on
+  `main` names each active rule with its changes, or says "no balance rule is on". Copy that line into the merge report.
+  When the summary says that the file in the folder is not committed, report that line too. An active rule never stops a
+  merge.
 - Docs commits on `main` (briefs, DESIGN entries, check-ins) take the same lock.
 - **Push.** Pushing `main` deploys the live site. It is the owner's step, always, also after a merge Claude Code made
   (D17). Never push `main`, and do not ask "Push now?": the owner
   pushes when they choose (owner, 2026-12-06: "I would like any future task to not have to ask me about pushing just
   merge if its done all good and I will push myself main when I feel like it"). End the report with how many commits
-  `main` is ahead of `origin/main`. The permission prompt for `git push` stays as the guard. When the owner says they
+  `main` is ahead of `origin/main`, and which balance rules a push would make live. The permission prompt for `git push` stays as the guard. When the owner says they
   pushed, watch the deploy (`gh run watch`). Never force-push.
 
 ## Rebase

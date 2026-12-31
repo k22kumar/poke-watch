@@ -6,6 +6,7 @@
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
+import { tsImport } from 'tsx/esm/api';
 import { writeArt } from './lib/artfiles.mjs';
 import { writeEnvArt } from './lib/envfiles.mjs';
 import { hudFontCss, menuFontCss } from './lib/fonts.mjs';
@@ -54,6 +55,11 @@ const size = Buffer.byteLength(html);
 console.log(path.join(OUT, 'index.html'), (size / 1024).toFixed(0) + ' KB');
 // no single-file variant (owner, 2026-11-22): a page that fetches its art cannot be one file
 fs.rmSync(path.join(OUT, 'poke-watch-artifact.html'), { force: true });
+// which balance rules are on (task DA1): information only, never a failure
+try {
+  const { balanceNotice } = await tsImport('./lib/balancenotice.ts', import.meta.url);
+  for (const l of balanceNotice(process.cwd())) console.log(l);
+} catch (e) { console.log(`balance rules: the notice could not be made (${e.message})`); }
 if (size > PAGE_BUDGET) {
   console.error(`${path.join(OUT, 'index.html')} is ${(size / 1e6).toFixed(2)} MB, over the ${PAGE_BUDGET / 1e6} MB budget: art, music and other data belong in side files (docs/ROADMAP.md "Item 3: A1 plan")`);
   process.exit(1);

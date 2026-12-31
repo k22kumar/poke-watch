@@ -134,7 +134,7 @@ Commit nothing, write nothing, create no branch or worktree.
 4. Leave the worktree with ExitWorktree (`action: "keep"`).
 5. In the shared checkout, run the merge steps of `docs/PROCESS.md` "Merge and push" (the lock, the snapshot,
    `git merge --no-ff <branch>`, the `base` profile on `main`, the lock's release), with `<ID> merge` as the lock's
-   name.
+   name. Keep the lines "balance rules on in ..." that the gate summary prints: the report names every active rule.
 6. Remove the worktree only if its `git status --porcelain` is empty: `git worktree remove ../poke-watch-<id>` (never
    `--force`). Delete the branch with `git branch -d <branch>`.
 
@@ -142,7 +142,9 @@ Commit nothing, write nothing, create no branch or worktree.
 
 1. Never push. The owner pushes `main` themselves, when they choose (owner, 2026-12-06). Do not ask "Push now?".
    Report to the owner in the format of `docs/PROCESS.md` "Reports", decisions first.
-2. Say how many commits `main` is ahead of `origin/main` (`git rev-list --count origin/main..main`).
+2. Say how many commits `main` is ahead of `origin/main` (`git rev-list --count origin/main..main`), and name the
+   balance rules that a push would make live, each with its changes, or say that no balance rule is on
+   (`docs/PROCESS.md` "Merge and push").
 3. If the owner later says they pushed, watch the deploy with `gh run watch` and report its result.
 4. Offer the owner's check-in if step 0 found changed files outside `docs/tasks/`.
 

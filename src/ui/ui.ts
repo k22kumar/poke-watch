@@ -28,6 +28,7 @@ import type { SimContext } from '../sim/types';
 import { COAT_NAMES } from '../rules/reactions';
 import { h, btn } from './dom';
 import { TuningPanel } from './tuning';
+import { RUN_ROWS, runValue, setRunValue } from './runrows';
 import { HudConsole } from './hudconsole';
 import { NO_FORCE, consoleModel, type ConsoleKeys, type HudForce } from './hudmodel';
 import { HudSplit } from './hudsplit';
@@ -68,7 +69,7 @@ interface UIHooks {
   camLab: boolean;
   /** the live camera values on screen (ui/camvalues.ts): the tuning panel's button reads and flips them */
   camValues: { on(): boolean; toggle(): void };
-  tuning(): { rules: any; ctx: SimContext | null; god(on: boolean): void; killAll(): void };
+  tuning(): { ctx: SimContext | null; god(on: boolean): void; killAll(): void };
   /** developer roster (docs/PLAYABILITY.md): `dev` (?dev=1) adds the All Pokémon view to the partner screen */
   dev: boolean;
   /** draw the split HUD in the console's place (?hud=split, task HC) */
@@ -1009,22 +1010,15 @@ export class UI {
   private buildRunControls() {
     const T = this.hooks.tuning();
     const el = h('div', {}, h('h4', {}, 'Play as'));
-    const groups: [string, [string, number, number, number][]][] = [
-      ['Player', [['hero.topSpeed', 3, 15, 0.1], ['player.dashCooldown', 0.2, 4, 0.1], ['player.regenPerSec', 0, 5, 0.05], ['damage.playerMult', 0.2, 6, 0.1]]],
-      ['Enemies', [['enemy.steerRate', 1, 30, 0.5], ['enemy.knockDecay', 1, 20, 0.5]]],
-      ['Progression', [['xp.base', 1, 40, 0.5], ['xp.linear', 0, 15, 0.1], ['xp.exponent', 1, 2.6, 0.02], ['damage.critChance', 0, 1, 0.01], ['damage.stab', 1, 3, 0.05]]],
-      ['Feel', [['sim.hitstopScale', 0, 1, 0.01], ['feel.hitstopPlayerHurt', 0, 0.5, 0.01], ['camera.lead', 0, 4, 0.1]]],
-    ];
-    const get = (path: string) => path.split('.').reduce((o: any, k) => o?.[k], T.rules);
-    const set = (path: string, v: number) => { const ks = path.split('.'); const last = ks.pop()!; const o = ks.reduce((o: any, k) => o[k], T.rules); o[last] = v; };
-    for (const [g, rows] of groups) {
-      el.append(h('h4', {}, g));
-      for (const [path, min, max, step] of rows) {
-        const val = h('span', {}, String(get(path)));
-        const inp = h('input', { type: 'range', min, max, step, value: get(path), 'aria-label': path }) as HTMLInputElement;
-        inp.oninput = () => { set(path, Number(inp.value)); val.textContent = inp.value; };
-        el.append(h('div', { class: 'row' }, h('span', {}, path.split('.')[1]), inp, val));
-      }
+    // (the panel opens only in a match: main.ts onAction)
+    let group = '';
+    if (T.ctx) for (const r of RUN_ROWS) {
+      const ctx = T.ctx;
+      if (r.group !== group) { group = r.group; el.append(h('h4', {}, group)); }
+      const val = h('span', {}, String(runValue(ctx.rules, r)));
+      const inp = h('input', { type: 'range', min: r.min, max: r.max, step: r.step, value: runValue(ctx.rules, r), 'aria-label': r.path }) as HTMLInputElement;
+      inp.oninput = () => { setRunValue(ctx, r, Number(inp.value)); val.textContent = inp.value; };
+      el.append(h('div', { class: 'row' }, h('span', {}, r.path.split('.')[1]), inp, val));
     }
     // play as another Pokémon: restarts this run (same mode and seed) as the chosen species; the list is the developer
     // roster (sim/playability.ts), so it grows with the registry

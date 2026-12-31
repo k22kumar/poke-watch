@@ -7,7 +7,13 @@ match starts, and `npm run dev` reloads it each time you save it.
 The owner asked for this on 2026-12-02 (decision D28, task BR): "I want to be able to experiment with movement balance
 myself." The rules reach every Pokémon: your own and the enemies (the owner, 2026-12-02: "Every Pokémon now").
 
-The file ships with no rules. Then the game plays exactly as designed.
+With no rule on, the game plays exactly as designed.
+
+**A rule in the file ships.** The build puts the committed `content/balance.txt` in the page. When you commit a rule that is
+on and push `main`, the rule is live for every player. The tests stay green with a rule on. So that no trial goes live
+unnoticed, the build, the gate runner's summary and the pre-review check print each active rule with its changes
+(`scripts/lib/balancenotice.ts`), and the merge report names them (docs/PROCESS.md "Merge and push"). To keep a trial on
+your machine only, do not commit the file, or put `off` in the rule before you commit.
 
 ## Quick start
 
