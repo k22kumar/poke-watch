@@ -97,6 +97,8 @@ exit code. The notes differ in timings, in the run's own folder, and in the test
 - `shapechange` read p99 2.55 ms before, 2.98 ms after and 2.46 ms at 5ae52fe (budget 3 ms). It runs alone after the parallel
   gates, and QM4 changes nothing in it. Something else ran beside it in the second reading; what, was not looked for. QM7's
   subject.
+- The same at 5bebd4a, after the stop was reworked (review round 1): 464 s, the suite 124 s and 557 CPU-seconds, every verdict as
+  before. The reviewer's `base` run there: 52.7 s, the suite 623 CPU-seconds.
 - Power was not read.
 
 Stopping a run. Each row is a runner started with `npx tsx`, with one gate that ignores signals and a child of it in a process
@@ -159,3 +161,7 @@ processes carried the run's mark before; none was left 3.5 s after.
 - Blocking: a `ps` that failed counted as "no process left". Now it is read again; without any reading the gate's own process is
   still killed, and the runner says that a process may be left.
 - Record: the table of stops, docs/TESTING.md "To stop a run", and `nohup` under "Not covered". Done.
+
+### Review round 2 (2026-12-31): ACCEPT, 1 record item
+
+- Record: "Measured" had no reading of the reworked code. Added.
