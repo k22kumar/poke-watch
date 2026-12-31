@@ -20,7 +20,7 @@ Three rules for this record, and for every later entry in it:
    noise. It made the test suite no faster (QM1, one run in each mode), and the owner changed it to Automatic (D64).
 4. The complaint does not follow the amount of checking (finding 4). It points at what else ran: the open game, the dev
    server, four render-profile runs in one evening, and the energy mode.
-5. Real waste exists: a rebuild every second by the dev server while a game tab is open, a page that draws at the
+5. Real waste exists: a rebuild every second by the dev server while a game tab is open (fixed by QM3), a page that draws at the
    display's rate in every state, repeats that prove nothing new, and work inside the suite that proves nothing.
 6. Fewer test workers do not make less heat. They halve the peak and double the time.
 
@@ -311,6 +311,8 @@ The Automatic row uses the High Power idle; with 6.6 W it gives 3.0 kJ and still
 - Command: `node scripts/spike/qm1-dev.mjs`. The page ran in headless Chromium, at the title. The output was
   printed once and not kept, and no thermal pressure was read.
 - A hidden tab was not measured. The bytes are the builds times the size of the files that changed.
+- After QM3, with the page open for 60 s: no rebuild, 0.85 CPU-seconds, nothing written (docs/tasks/QM3.md "Measured").
+  Since QM3 the "rebuilt" line prints only when the page's bytes changed.
 
 ### Navigation builds (S2)
 
@@ -367,7 +369,7 @@ at the end of every state (one reading each).
 
 | # | Verdict | Number |
 |---|---|---|
-| S1 | Confirmed | 60 builds in 60 s with a page open, 0 without; 45 % of a core; about 1 GB written a minute. QM3 goes ahead |
+| S1 | Confirmed | 60 builds in 60 s with a page open, 0 without; 45 % of a core; about 1 GB written a minute. Fixed by QM3 (2026-12-30): 0 rebuilds, 1.4 % of a core, nothing written |
 | S2 | Confirmed | 2,563 builds, 255 s of 512 s; about 214 s are repeats inside one process |
 | S3 | Still open | The owner chose to skip it (2026-12-30) |
 | S4 | Not supported | The owner (2026-12-30) remembers changing the mode, "but no clear change" in the fans. The suite takes the same time and about the same power in both modes. The fans' own speed was not read |
