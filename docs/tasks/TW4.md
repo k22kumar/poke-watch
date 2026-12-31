@@ -156,3 +156,85 @@ F88, F90, F241, F275, F330, F340, F341; docs/research/sprite-body-mismatch.md (t
 - The sight test in the tick breaks `perf-sim-mesh-50`.
 
 Take the next free F- and D-numbers across `main` and the branches in flight. Set the row to its end state on the branch.
+
+## The owner's answers (2026-12-31)
+
+Asked before the code, with the measurements of `scripts/aimmiss.ts` ("Record", below). The words as given.
+
+1. **What attacks hit, the body or the whole picture** (offered: keep the body, recommended; as wide as the picture; decide after
+   playing):
+   > Use simplified, Pokémon-specific combat hurtboxes that accurately closely approximate each Pokémon's physical body. Keep combat
+   > hurtboxes separate from movement collision. Keep stable body hitboxes rather than making collision follow every sprite frame. But
+   > check unusually wide Pokémon individually. If about 20% of Avalugg's visible picture lets Water Gun pass through, that deserves
+   > adjustment; a low average across the roster doesn't resolve that case. Fit the main visible body reasonably closely, without making
+   > every animation change what can be hit.
+   >
+   > Use a single primitive where it provides sufficient accuracy. Use multiple primitives for Pokémon with complex body shapes. Do not
+   > use exact visual mesh collision or require every Pokémon to use an upright capsule.
+   >
+   > Include substantial physical body parts. Exclude decorative effects and minor details where appropriate. Minimize visible false
+   > hits and false misses.
+   >
+   > Ensure that the crosshair communicates actual attack feasibility. Do not use crosshair feedback as a substitute for accurate
+   > hurtboxes.
+
+   Asked when to build it: "Own task, right after (Recommended)" (offered: in this task; body shapes first). Row HB.
+2. **A shot's room at corners** (offered: half its width, recommended; only its middle, as today; its full width):
+   > Use the effective physical collision volume of each attack when evaluating obstructions. Do not use a centerline-only check for
+   > attacks with meaningful physical width.
+   >
+   > Distinguish the physical collision volume from decorative visual effects. Keep the effective collision volume consistent with the
+   > attack's visual representation.
+   >
+   > Use attack-specific collision shapes and dimensions rather than a universal collision radius or arbitrary percentage of visual width.
+   > Keep the current centre-line rule for now. I want to preserve "if the crosshair sees past the corner, I can shoot past it." Make the
+   > shot's appearance match that behaviour as closely as practical. Only introduce extra clearance if playtesting shows the clipping
+   > looks worse than having otherwise clear shots blocked.
+
+   Read as: the centre line decides now; the room is data per attack, 0 for each, so it can grow after playtesting. The owner was told
+   this reading and that "half its width" meant about 0.19 m on each side, not 0.375 m.
+3. **An enemy seen over a low wall that the shot's path meets** (asked because answer 2 and D53 item 5 differ there): "The wall takes
+   the hit (Recommended)" (offered: the shot goes over; decide after playing).
+4. **Red** (asked because the answer below and D66 item 1 differ): "Red = clear enemy (Recommended)" (offered: red = blocked).
+5. **The pass marks** (offered: use these marks, recommended; a smoother sweep; decide after playing):
+   > Accept the proposed criteria with the following refinements:
+   >
+   > Attack previews and crosshair feedback must use the same trajectory and collision rules as the actual attack.
+   >
+   > Hidden enemies must not influence pre-attack feedback, aim direction, convergence distance or aim correction. Actual attacks must
+   > still interact with them normally.
+   >
+   > Correct unintended misses caused by camera-to-attack-origin parallax across horizontal and vertical aiming.
+   >
+   > Preserve deliberate projectile leading and aiming at empty space. Do not introduce unintended target tracking or automatic aim
+   > correction.
+   >
+   > Ensure smooth, predictable changes in attack direction without unexpected snapping or redirection.
+   >
+   > Treat the proposed 3:1 angular ratio as an initial test threshold, not a permanent design requirement.
+   >
+   > Test close-range combat, distant combat, airborne targets, elevation differences, environmental obstructions, moving targets and
+   > transitions between targets and empty space.
+   >
+   > Validate the system across different Pokémon body proportions, attack origins, attack types and representative multiplayer network
+   > conditions.
+   >
+   > Use automated tests to verify mechanical correctness. Use competitive playtesting to evaluate readability, responsiveness,
+   > predictability, fairness and skill expression.
+   >
+   > Establish general rules that remain applicable as the Pokémon roster and attack library expand. Avoid solutions that only resolve the
+   > current Water Gun test cases.Those are useful checks, with these refinements:
+   > - The aiming indicator and actual collision must use the same rules. Verify this on stationary targets within range; moving targets
+   >   can dodge during projectile travel.
+   > - Hidden enemies must not change aiming feedback or shot direction before contact.
+   > - Aiming ahead of a flying enemy should follow the chosen line naturally. Fix unwanted depth changes without adding a downward bias or
+   >   automatic lead.
+   > - Sweeping across enemies must produce no sudden direction changes. "At most 3° per 1° turned" is only a safety ceiling; ordinary
+   >   mouse aiming should stay close to 1:1.
+   >
+   > Test close and distant targets, wide and tiny Pokémon, elevated enemies, and cover edges. Passing the measurements makes it ready for
+   > the final playtest; the playtest decides whether it feels finished. Two details worth catching: half of a 75 cm shot's width means
+   > 37.5 cm clearance, so that is a substantial change to corners. Also, red currently means "blocked" in your game—keep that meaning
+   > consistent rather than also using red for "this will hit an enemy."
+
+   The game has no online play, so network conditions cannot be tested; the owner was told.
