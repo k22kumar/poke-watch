@@ -1929,6 +1929,21 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   marks a sliver early or late at a cover's edge (measured on Snorlax only: shown from 1.4 % of the body drawn, hidden
   when none draws).
 
+### Found in a stuck deploy (2026-12-31)
+
+- **F373. A deploy can hang in `npm test` until someone cancels it** [open, deployment reliability; engineering, no task yet]: the
+  deploy of `9fc0b7e` stayed in `npm test` for about 55 minutes, until the next push cancelled it. A whole deploy normally takes 4
+  to 8 minutes. The next deploy (`42e7139`, the same code) passed in 6. Seen once, not reproduced. While a deploy hangs, the live
+  site keeps its previous version.
+  - Known: the printed results stop just before `tests/devserver.test.ts` (QM3). At the cancel, one test process and two
+    `esbuild` processes were still running. QM7, the new work in that deploy, did not change that file.
+  - Suspected cause, not confirmed: "npm run dev writes no file" starts `scripts/dev.mjs` and ends it with `p.kill()`. That server's
+    `esbuild` process inherits its error stream. If `esbuild` outlives the server, it holds the test's pipe open, and the test
+    process cannot end. Why `esbuild` would stay alive is not known.
+  - To do: (1) investigate the test's cleanup: reproduce the hang or rule the cause out, then make the test end the server with
+    everything it started and close its output streams. (2) Add `timeout-minutes: 20` to the `build` job of
+    `.github/workflows/deploy.yml`, which has no limit of its own, so that a hang of any cause ends as a failed deploy.
+
 ### Found in TW4 (2026-12-31)
 
 - **F354. The aim assist of a gamepad or a touch screen no longer bends the attacks that joined the aimed path** [TW8 or the
