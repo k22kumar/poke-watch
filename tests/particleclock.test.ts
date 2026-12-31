@@ -34,7 +34,7 @@ const biome = (ctx: SimContext, particles: string) => {
 };
 
 /** every source of particles a drawn frame has (src/render/renderer.ts fill3), each alone on an empty field */
-const SOURCES: Record<string, (ctx: SimContext, r: Renderer) => void> = {
+const SOURCES: Record<string, (ctx: SimContext) => void> = {
   'rain': (ctx) => { ctx.weather.element = 'tide'; ctx.weather.t = 100; },
   'petals in the air': (ctx) => biome(ctx, 'petals'),
   'embers in the air': (ctx) => biome(ctx, 'embers'),
@@ -53,21 +53,20 @@ const SOURCES: Record<string, (ctx: SimContext, r: Renderer) => void> = {
     Pr.x[i] = Pr.ox[i] = P.x; Pr.z[i] = Pr.oz[i] = P.z - 4; Pr.y[i] = P.y + 1; Pr.vz[i] = -20;
   },
   'a rolling body\'s dust': (ctx) => { const P = ctx.player; assert.ok(spawnBody(ctx, 'boulder', P.x, P.z - 4, 0, -8) >= 0); },
-  'the spark under a charged stone': (ctx, r) => {
+  'the spark under a charged stone': (ctx) => {
     Object.defineProperty(ctx.world, 'biome', { value: { ...ctx.world.biome, id: 'chargestone' } });
-    const P = ctx.player, has = r.px.fxAtlas.has.bind(r.px.fxAtlas); // the location's own stone, which the page loads as art
-    r.px.fxAtlas.has = (k: string) => k === 'bodyBoulder.chargestone' || has(k);
+    const P = ctx.player;
     for (const x of [-3, 0, 3]) assert.ok(spawnBody(ctx, 'boulder', P.x + x, P.z - 4, 0, 0) >= 0);
   },
   'the low-health aura': (ctx) => { ctx.player.hp = 1; assert.ok(pinchActive(ctx), 'the partner\'s ability is on at low health'); },
 };
 
-function stage(setup: (ctx: SimContext, r: Renderer) => void) {
+function stage(setup: (ctx: SimContext) => void) {
   const ctx = createRun({ species: 'charmander', seed: 7, ruleOverrides: { world: { map: MAP } } as never });
   // the open field has no air particles of its own, so each source is alone
   Object.defineProperty(ctx.world, 'biome', { value: { ...ctx.world.biome, particles: null }, configurable: true, writable: true });
+  setup(ctx);
   const r = new Renderer(pageCanvas());
-  setup(ctx, r);
   r.width = 1280; r.height = 720;
   r.setStage(ctx);
   return { ctx, r };

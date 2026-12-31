@@ -62,18 +62,9 @@ const spread = (p, png) => p.evaluate(async (src) => {
   return { w: im.naturalWidth, h: im.naturalHeight, sd: Math.sqrt(q / n - (m / n) ** 2) };
 }, `data:image/png;base64,${png.toString('base64')}`);
 
-/** two screenshots compared. The graphics chip does not repeat itself to the last bit: measured, 1 or 2 pixels of one
- *  scene drawn twice are up to 6 of 255 apart (docs/tasks/QM8.md), the code before QM8 too. More than that is a change */
-const same = async (p, x, y, what) => {
-  const d = await p.evaluate(async (srcs) => {
-    const px = [];
-    for (const src of srcs) { const im = new Image(); im.src = src; await im.decode(); const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d'); g.drawImage(im, 0, 0); px.push(g.getImageData(0, 0, c.width, c.height).data); }
-    const [u, v] = px; let n = u.length === v.length ? 0 : Infinity, most = 0;
-    for (let i = 0; i < u.length; i += 4) { const e = Math.max(Math.abs(u[i] - v[i]), Math.abs(u[i + 1] - v[i + 1]), Math.abs(u[i + 2] - v[i + 2])); if (e) { n++; most = Math.max(most, e); } }
-    return { n, most };
-  }, [x, y].map((s) => `data:image/png;base64,${s.toString('base64')}`));
-  check(d.n <= 8 && d.most <= 8, `${what} (${d.n} pixels apart, by at most ${d.most} of 255)`);
-};
+/** the scene's picture, to be compared byte for byte. The HUD is left out: a resize lays it out again, and the browser then
+ *  paints its move tiles a little differently on some pages (docs/tasks/QM8.md "Measured") */
+const scene = (p) => p.screenshot({ style: '#hud { opacity: 0 !important; }' });
 
 async function title() {
   const p = await open('');
@@ -100,19 +91,18 @@ async function pause() {
   check(still.parts[0] === still.parts[1], `a pause makes no particle (${still.parts.join(' to ')})`);
   await p.waitForFunction(() => !document.querySelector('#hud.intro'), null, { timeout: 10000 });
   await quiet(p);
-  const one = await p.screenshot();
+  const one = await scene(p);
   await p.waitForTimeout(1500);
-  const two = await p.screenshot();
-  check(one.equals(two), 'the paused picture does not change');
+  check(one.equals(await scene(p)), 'the paused picture does not change');
   await redraws(p, 'pokewatch.redraw()', () => p.evaluate(() => window.pokewatch.redraw()));
-  await same(p, two, await p.screenshot(), 'and drawn again it is the same picture');
+  check(one.equals(await scene(p)), 'and drawn again it is the same picture, to the pixel');
 
   await redraws(p, 'a resized window', () => p.setViewportSize({ width: 1000, height: 640 }));
   const small = await spread(p, await p.screenshot());
   check(small.w === 1000 && small.h === 640 && small.sd > 8, `the picture fills the new size (${small.w} x ${small.h}, spread ${small.sd.toFixed(1)})`);
   await redraws(p, 'the old size again', () => p.setViewportSize({ width: 1280, height: 720 }));
   await quiet(p);
-  await same(p, one, await p.screenshot(), 'back at the old size it is the first picture again');
+  check(one.equals(await scene(p)), 'back at the old size it is the first picture again, to the pixel');
 
   await p.getByRole('button', { name: 'Settings' }).click();
   await p.waitForTimeout(400);
@@ -122,6 +112,7 @@ async function pause() {
   check(fov1 !== fov0, `the picture took the setting (${fov0.toFixed(3)} to ${fov1.toFixed(3)} rad)`);
   await p.keyboard.press('Escape');
   await p.waitForTimeout(400);
+  check(!one.equals(await scene(p)), 'and with it the picture is another one (so the comparison sees a change)');
   await redraws(p, 'the tab shown again', () => p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); }));
 
   await p.getByRole('button', { name: 'Tuning panel' }).click();

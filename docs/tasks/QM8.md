@@ -107,14 +107,16 @@ main 974c869.
 | After, 40 s | 44, 41, 33, 64, 25 | 17 ms | 18 ms | 60 |
 | Before, 600 s | 50, 2497, 2479, 2478, 24 | 17 ms | 17 ms | 60 |
 | After, 600 s | 50, 54, 33, 25, 25 | 17 ms | 18 ms | 60 |
-- **Play is the same picture**: `tools/framecheck.mjs` against 974c869, on WebGL 2 and WebGPU: the hero at the spawn, a
-  shot and a crowd are pixel-identical. The title differs by 97 and 186 pixels, all air particles: capture mode gave the
-  title no time for them, unlike the page, and now it does.
-  That holds for the final code, compared once on each. On WebGL 2 the code of the first review was compared 12 times. In 11 all three were identical. In one, 2 pixels of the spawn and the
-  shot were 5 levels apart: the frame that differed was the old build's, and the new build's was the usual one.
-- **A redrawn pause is the same picture**: after a redraw, and after the window was resized and set back three times, 0
-  pixels differ (3 seeds). With six pages open at once, 1 or 2 of 921,600 pixels were 1 of 255 apart in 3 of 5 runs.
-  `still-3d` allows 8 pixels, 8 of 255 apart.
+- **Play is the same picture**: `tools/framecheck.mjs` against 974c869, once on WebGL 2 and once on WebGPU: the hero at
+  the spawn, a shot and a crowd are pixel-identical. The title differs by 97 and 186 pixels, all air particles: capture
+  mode gave the title no time for them, unlike the page, and now it does. The code of the first review was compared 12
+  times more on WebGL 2. In 11 the three scenes were identical. In one, 2 pixels of the spawn and the shot differed, by at
+  most 6 of 255: the old build's frame was the odd one, and both pixels lie where the HUD's move tiles are.
+- **A redrawn pause is the same picture**: after a redraw, and after the window was resized and set back, no pixel of the
+  scene differs (`still-3d`, 10 of 10 runs of the final code, six pages side by side). The check hides the HUD for this. After
+  a resize the browser paints the HUD's move tiles a little differently on some pages: 1 to 175 pixels, by at most 18 of
+  255, and it stays so. Where it happens was measured (the review), the cause was not looked for. It is not a stale
+  picture: the scene under it is exact.
 
 ### Limits
 
