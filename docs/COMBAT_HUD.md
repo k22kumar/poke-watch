@@ -1,4 +1,9 @@
-# The combat HUD (D68)
+# The combat HUD (D68, D71)
+
+**2026-12-31 (D71): the owner chose the V2 Split, [docs/tasks/combat-hud/v2/HUD.html](tasks/combat-hud/v2/HUD.html).** Health and status
+effects stand on the left; the actions and the stamina bar on the right. It replaces the layout of section 2, the picture rule of
+section 3 as far as it only serves bars under the Pokémon, the cards of section 7 and the picks of section 10. The marks (section 4) and the
+signals (section 5) stand. This file is rewritten after the V2.1 mockup ([V2.1.md](tasks/combat-hud/V2.1.md)).
 
 Where the player reads health, stamina, status effects and moves in a fight, and how each one signals a change.
 

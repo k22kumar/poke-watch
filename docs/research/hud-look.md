@@ -1,6 +1,12 @@
 # HUD look: the split, the price of an action, and a look of its own (2026-12-31)
 
-**Status: a proposal (`/design`). Nothing here is built and no decision is taken.** It follows docs/research/hud-study.md. That study's
+**2026-12-31, the owner's answer (D71): the V2 Split.** Look: the reference's, not Facet or Sprite. The picks as sent: "Look: Reference;
+Layout: Stamina under the Pokémon; Stamina pays for: + every attack; Price shown as: A length under the action; Colours: The Pokémon's own;
+Dash and Guard: Next to the Pokémon; Move names: On; Lettering: Barlow; Scale: 100%; Space for the Pokémon: Clears every ring." The same
+message chose V2 Split over earlier layout picks. The mockup ignores Colours and Lettering when the look is Reference, so the owner did not see
+those two; V2's colours and letters stand.
+
+**Status: answered; the text below is the proposal as it was. Nothing here is built.** It follows docs/research/hud-study.md. That study's
 audit, evidence, principles and tests stand; its layout advice ("one strip") and its look are replaced by this file.
 The mockup: [looks.html](../tasks/combat-hud/looks.html). The first mockup stays at [index.html](../tasks/combat-hud/index.html).
 Left out on the owner's word: the minimap, the sense system, Break, the final crosshair.

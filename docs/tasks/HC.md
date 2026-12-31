@@ -1,5 +1,8 @@
 # HC: the combat HUD at the bottom centre
 
+**STALE, on hold (2026-12-31, D71).** The owner chose the V2 Split. This brief is rewritten from the approved V2.1 mockup
+(docs/tasks/combat-hud/V2.1.md). Do not start it.
+
 **Type:** gameplay experiment. Display and camera picture only: no rule of the sim changes.
 **Written:** 2026-12-30, main 2ce722d.
 **Assumes:** D68, D65, D59, D60 (docs/STATUS.md R19, R20, R26, R39 to R44b, as changed by D68); TW3-P is merged and preset 9 is the

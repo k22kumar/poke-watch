@@ -205,6 +205,11 @@ docs/VISION.md 5.7 stands: a Pokémon earns Candy, and the player chooses when t
 ## 7. Open
 
 - Which attacks cost stamina: selected moves (section 3.3), or abilities and ranged attacks too (the owner, 2026-12-31).
+- **Exhaustion** (an idea of the owner, 2026-12-31; not decided): a Pokémon that has run out of stamina "will animate slower and visiibly
+  look tired and eventiually go sleep if they try to do too much (willl flesh this out later)". It conflicts with section 3.4 ("An empty bar ...
+  never stuns, slows or weakens") and docs/tasks/STM.md rule 2, which stand until the owner decides. To answer: whether only the look is
+  slower or also attacks and movement; what counts as "too much"; how this Sleep differs from Sleep that an opponent causes
+  (docs/STATUS.md R29). If every attack costs stamina, attacking alone could lead to sleep.
 - One word for "Break" and "Breakthrough". Recommended: "Break" for the action, "evolve" for evolving.
 - The button for Break, and how a player picks the second Break.
 - The survival budget in the move values (the seed sheet uses 30 as a placeholder), and the owner's own values: the

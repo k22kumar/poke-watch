@@ -496,6 +496,7 @@ marked as yours.
 
 **R40. Which plates.** Full plates for yourself, your teammates and your focused target. Every other visible enemy gets
 a reduced plate: its health bar, and a badge only for a running Major. Plates hide with the body (docs/VISIBILITY.md).
+*D71 (2026-12-31):* a plate also says when that Pokémon has run out of stamina ("Exhausted"). It never shows an amount.
 The distances are data. Reason: the game has both competitive team fights and crowded co-op encounters.
 
 **R41. The crosshair gauge.** The gauge under the crosshair shows the Majors in the room (2 at most, R25): icon and
@@ -520,6 +521,7 @@ places. Reason: protection can continue after a Major has left its place.
 - *Changed by D68 (2026-12-30):* your own plate no longer stands over your Pokémon. With the centred camera it would meet the crosshair
   for 56 of the 58 heroes. Your status effects stand in a row above the health bar at the bottom centre (docs/COMBAT_HUD.md). L2 and L1
   end as switches. T2, the room, the row and the look (R44b) stand. Teammates' and enemies' plates stay over them.
+- *Changed by D71 (2026-12-31):* the health bar and the row above it stand left of your Pokémon, not at the centre.
 - With T2, a status effect shows its name for about 2 s when it arrives or triggers, then only its icon.
 - L1 (the console plate) stays a switch in the first playtest build.
 - The layouts page records these choices from the owner's HUD answer of 2026-12-20: the console keeps a persistent HP
