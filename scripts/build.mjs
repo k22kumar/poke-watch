@@ -10,21 +10,23 @@ import { writeArt } from './lib/artfiles.mjs';
 import { writeEnvArt } from './lib/envfiles.mjs';
 import { rapierWasm } from './lib/rapierwasm.mjs';
 import { navWasm } from './lib/navwasm.mjs';
+import { diskOutput } from './lib/output.mjs';
 import { assertNoThree, buildThree } from './lib/threebundle.mjs';
 
 /** dist/index.html's size budget (bytes): the page is code; art and music are side files */
 const PAGE_BUDGET = 3_000_000;
 
 const OUT = process.argv.includes('--out') ? process.argv[process.argv.indexOf('--out') + 1] : 'dist';
-fs.mkdirSync(OUT, { recursive: true });
+// a file that is already there with the same bytes is not written again (task QM3)
+const { write, prune } = diskOutput(OUT);
 // the game's art files first: the bundle is built with their names
-const art = await writeArt(path.join(OUT, 'art'));
+const art = await writeArt(path.join(OUT, 'art'), undefined, write);
 console.log(`${path.join(OUT, 'art')}/ ${art.files} files, ${(art.bytes / 1024).toFixed(0)} KB`);
 // the three.js side file first: the page is built with its name
-// the environment art's files (task EA2b) go under dist/art/env/ after the Pokémon art replaced dist/art/; the side file is built with their names
-const env = writeEnvArt(OUT);
+// the environment art's files (task EA2b) go under dist/art/env/; the side file is built with their names
+const env = writeEnvArt(OUT, undefined, write);
 console.log(`${path.join(OUT, 'art/env')}/ ${env.files} files, ${(env.bytes / 1024).toFixed(1)} KB`);
-const three = await buildThree(OUT, { minify: !process.argv.includes('--dev'), define: { __ENV_ART__: JSON.stringify(env.manifest) } });
+const three = await buildThree(OUT, { minify: !process.argv.includes('--dev'), define: { __ENV_ART__: JSON.stringify(env.manifest) }, write });
 console.log(`${path.join(OUT, three.url)} ${(three.bytes / 1024).toFixed(0)} KB (three.js ${(three.three / 1024).toFixed(0)} KB)`);
 const out = await esbuild.build({
   entryPoints: ['src/main.ts'], bundle: true, format: 'iife', target: 'es2022', minify: !process.argv.includes('--dev'), write: false, sourcemap: false, legalComments: 'none',
@@ -35,18 +37,19 @@ const out = await esbuild.build({
   metafile: true,
   // the Rapier wasm is fetched from dist/physics/ (content-hashed name; src/physics/web.ts)
   // the recast-navigation wasm is fetched from dist/nav/ (content-hashed name; src/nav/web.ts)
-  plugins: [rapierWasm(OUT), navWasm(OUT)],
+  plugins: [rapierWasm(OUT, write), navWasm(OUT, write)],
 });
 assertNoThree(out.metafile);
 const js = out.outputFiles.find((f) => f.path.endsWith('.js')).text;
-fs.rmSync(path.join(OUT, 'music'), { recursive: true, force: true });
-for (const f of out.outputFiles) if (!f.path.endsWith('.js')) { fs.mkdirSync(path.dirname(f.path), { recursive: true }); fs.writeFileSync(f.path, f.contents); }
+for (const f of out.outputFiles) if (!f.path.endsWith('.js')) write(f.path, f.contents);
 const tpl = fs.readFileSync('index.html', 'utf8');
 // the UI font ships inside the page (SIL OFL Pixelify Sans subset, content/fonts/)
 const font = fs.readFileSync('content/fonts/PixelifySans.woff').toString('base64');
 const css = `@font-face{font-family:'Pixelify Sans';src:url(data:font/woff;base64,${font}) format('woff');font-weight:400 700;font-display:block}\n` + fs.readFileSync('src/ui/style.css', 'utf8');
 const html = tpl.replace('/*__CSS__*/', () => css).replace('/*__JS__*/', () => js.replace(/<\/script/g, '<\\/script'));
-fs.writeFileSync(path.join(OUT, 'index.html'), html);
+write(path.join(OUT, 'index.html'), html);
+// what an earlier build left in the build's own folders, now that the page names this one's files
+prune(['art', 'music', 'nav', 'physics', 'three']);
 const size = Buffer.byteLength(html);
 console.log(path.join(OUT, 'index.html'), (size / 1024).toFixed(0) + ' KB');
 // no single-file variant (owner, 2026-11-22): a page that fetches its art cannot be one file

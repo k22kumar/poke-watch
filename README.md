@@ -11,7 +11,7 @@ The Pokémon are built in, generated from four sources by `scripts/build-content
 
 - Zero runtime dependencies: TypeScript + a hand-written WebGL2 renderer.
 - Deterministic fixed-step simulation (60 Hz, seeded RNG streams): the same seed and inputs always give the same match, so it runs headless in Node for tests, replay hashes and bots.
-- The output is a static site: `dist/index.html` (the code, under 3 MB) with the Pokémon art in `dist/art/` and the music in `dist/music/`, fetched as needed. Serve the folder (`npm run dev`, GitHub Pages); opened from `file://` the browser refuses the fetches.
+- The output is a static site: `dist/index.html` (the code, under 3 MB) with the Pokémon art in `dist/art/` and the music in `dist/music/`, fetched as needed. Serve the folder (GitHub Pages does; `npm run dev` serves a build of its own from memory); opened from `file://` the browser refuses the fetches.
 
 > **Fan-made, non-commercial project. Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company.** Pokémon names, designs, cries and data are © those companies. The sprites are CC BY-NC 4.0 (most are credited to CHUNSOFT, from the Pokémon Mystery Dungeon games). Do not sell or monetise it. Read [Licensing and takedown](#licensing-and-takedown) before sharing it.
 

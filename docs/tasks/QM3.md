@@ -173,3 +173,73 @@ read. A headless tab cannot be hidden: the page was told that it is (its `visibi
 - Record: the file watch does not report a file that was only read, as this record and the script said. Both corrected.
   The commit message of 2c5b7a8 keeps the wrong reason.
 - Record: "for as long as it was open" was not measured. Corrected.
+
+## Nothing written (2026-12-31)
+
+Branch `chore/qm3-start-writes`. The owner, on the 64 MB that each start wrote: "we should address this seriously and fix
+as best we should follow best practices no needlessly waste resources if we dont need to".
+
+**Goal:** the dev server writes no file, and nothing that did not change is written or fetched twice. **Out of scope:** the
+page's code, and what the production build makes. **Accept when:** 0 bytes from the server for a start, a page load and a
+save of a source file; every file it serves has the bytes it had; every file of a production build is identical to main's.
+**Gate profile:** `base`. **Stop:** a file of the production build differs.
+
+### Built
+
+1. **The dev server serves from memory** (`scripts/lib/output.mjs` `memoryOutput`, `scripts/dev.mjs`). The disk was only a
+   way from the build to the server in one process. `dist/` now belongs to `npm run build` alone, which closes F337.
+2. **The browser keeps what cannot change** (`scripts/lib/devserve.mjs`). A file named after its own content is served as
+   `immutable`. The page, the rule file and an error are `no-store`. Everything was `no-cache` with nothing to compare
+   by, so the browser fetched and stored every file again on each load.
+3. **`scripts/build.mjs` writes a file only when its bytes changed**, and deletes its own stale files last (`diskOutput`).
+   It used to delete its folders first and write all of them again. The page now never names a file that is not there yet.
+4. `DEV_PORT` gives the dev server another port; 0 is a free one. The default is still 5173.
+5. `tests/devserver.test.ts`: the real `scripts/dev.mjs` starts and serves with every write of its process forbidden
+   (Node's permission model); the cache rule for each kind of file; the build's writes and deletions.
+
+### Measured
+
+A copy of main and a copy of the branch, on another port, one after the other. The bytes are the kernel's counters of the
+server and its esbuild process, and of a headless Chrome with a new profile on the disk. "To the disk" is what the kernel
+wrote for them; the drive's own writes were not read. One reading each.
+
+| Event | Written before (to the disk) | Written after (to the disk) |
+|---|---|---|
+| Server: first start, no `dist/` | 53.8 MB (45.4) | 0 |
+| Server: next start | 40.2 MB (32.7) | 0 |
+| Server: three saves of `src/main.ts` | 38.2 MB (38.1) | 0 |
+| Browser: first page load, a match on the range | 56.7 MB (49.1) | 40.3 MB (34.6) |
+| Browser: second page load | 53.0 MB (49.5) | 13.5 MB (13.1) |
+| Browser: third page load | 54.1 MB (49.4) | 1.7 MB (1.4) |
+| `npm run build` again, nothing changed | not counted (all 1,006 files were written again) | 0 of 1,006 files |
+
+- An earlier reading of main gave 62.9 MB for a first start and 41.6 MB for the next. The 64 MB above was a first start.
+- The browser's second load is probably its compiled copy of the scripts. That was not looked into.
+- Ready after a start: 358 and 378 ms before, 254 and 273 ms after.
+- **Memory did not grow.** Node and esbuild together after page loads and saves: 757 and 677 MB before, 715 and 742 MB
+  after. The files take about 53 MB of it. Most of the rest is esbuild and what each build of the page leaves behind.
+- **The same bytes are served.** All 1,007 files that the old server wrote were asked of the new one, also after
+  `npm run build` had run beside it. 1,006 were identical. The page differed by the name of the folder that the copy
+  stood in, which its debugging data holds; from one folder name it is identical too.
+- **The production build is the same**: 1,006 files, each with the SHA-256 of main's.
+
+### Trade-offs
+
+- `npm run dev` no longer leaves a build in `dist/`; `npm run build` makes one. No tool or test used it. Two texts named it:
+  README.md (corrected) and CLAUDE.md "Parallel sessions", which still says that `npm run dev` writes `dist/`. CLAUDE.md
+  changes on the owner's word only.
+- The test that forbids file writes leans on Node's permission model. A later Node may forbid the network under it too,
+  and the test would then fail without a fault. `.nvmrc` pins 24, where it does not.
+- The page (12.7 MB with its debugging data) is sent whole on each load, as before.
+
+### Decided without asking (D10)
+
+- **Memory, not a folder of the server's own.** A folder would also close F337, but each save would still write the
+  12.7 MB page. Criterion: 0 bytes written by the server.
+
+### Review round 1 (2026-12-31): ACCEPT, 4 record items
+
+- All four corrected, but for the line in CLAUDE.md, which waits for the owner.
+- Noted, not changed: two code comments are out of date (`scripts/lib/writechanged.mjs` line 2, `src/ui/balancelive.ts`
+  line 2: `dist/balance.txt`). On a disk that ignores letter case, a file renamed only in its case is deleted by one build
+  and written by the next; every art name is lower case, and the deploy builds into an empty folder.

@@ -318,6 +318,8 @@ The Automatic row uses the High Power idle; with 6.6 W it gives 3.0 kJ and still
 - Measured again on 2026-12-30 with esbuild's own build starts counted, 60 s a state (docs/tasks/QM3.md "The hidden
   tab"): no tab, a tab on the title, a tab told that it is hidden, and the tab closed: 0 builds, 0 files and 0 bytes
   written, 0.9 to 1.4 % of a core each. The hidden tab asked for nothing; before that change it asked once a second.
+- Since 2026-12-31 the server keeps its files in memory: a start, a page load and a save of a source file write 0 bytes
+  (docs/tasks/QM3.md "Nothing written").
 
 ### Navigation builds (S2)
 

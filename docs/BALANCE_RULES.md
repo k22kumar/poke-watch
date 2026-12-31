@@ -245,6 +245,6 @@ These per-Pokémon values are left out on purpose. Each needs its own decision b
   `tests/balance.test.ts` checks that every player value has a base. Task PC adds mass and resistance this way.
 - Rules that read the match state (for example "while below half health") are not built. They would be a new selector
   kind evaluated per tick, apart from the attribute selectors, which are fixed for a Pokémon and cached.
-- The production build bundles the file (`__BALANCE__`). Only `npm run dev` reloads it (`__BALANCE_LIVE__`): it serves a
-  copy as `dist/balance.txt`, and the page reads it once a second while its tab is shown. A hidden tab does not ask; it
+- The production build bundles the file (`__BALANCE__`). Only `npm run dev` reloads it (`__BALANCE_LIVE__`): it serves
+  the file as `balance.txt`, and the page reads it once a second while its tab is shown. A hidden tab does not ask; it
   reads the file as soon as it is shown again.
