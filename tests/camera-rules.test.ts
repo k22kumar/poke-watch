@@ -311,11 +311,11 @@ test('a size exponent under 1 draws big Pokémon bigger and small ones smaller',
 });
 
 test('the see-through rows set where and how much the Pokémon fades near the crosshair', () => {
-  const zone = atRest('charmander', (c) => { c.fade.strength = 0.5; c.fade.inner = 2; c.fade.outer = 6; }).rig;
+  const zone = atRest('charmander', (c) => { c.fade.zone = true; c.fade.strength = 0.5; c.fade.inner = 2; c.fade.outer = 6; }).rig;
   assert.deepEqual(zone.zone(), { inner: 2, outer: 6, clear: 0.5 });
   assert.deepEqual(zone.zone(3), { inner: 5, outer: 9, clear: 0.5 }, 'widened');
-  // with the soft circle off, the rows of the whole picture's rule
-  const whole = atRest('charmander', (c) => { c.fade.zone = false; c.fade.below = 1; c.fade.strength = 0.5; }).rig;
+  // as shipped, the whole picture's rule
+  const whole = atRest('charmander', (c) => { c.fade.below = 1; c.fade.strength = 0.5; }).rig;
   assert.equal(whole.zone(), null);
   assert.deepEqual([whole.keepOut.below, whole.keepOut.strength], [1, 0.5]);
 });

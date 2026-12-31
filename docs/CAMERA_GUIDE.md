@@ -82,9 +82,9 @@ Good Pokémon to compare: Tynamo (tiny), Charmander, Dugtrio (low and wide), Sal
 | Big Pokémon closer still | Raise **Closer to big Pokémon** (0 makes every Pokémon look equally big) | 0.32 |
 | A lower camera behind every Pokémon | Lower **Stand over the typical head** (not to 0, which turns it off) | 0.75 |
 | A lower camera behind big ones only | Raise **Lower over big Pokémon**, then lower **Closest pose** | 0.7, 1.5° |
-| More of the head solid | Lower **Soft circle: solid from** or **Crosshair see-through strength** | 4°, 0.8 |
-| A clearer view when your Pokémon is in the way | Raise **Soft circle: opens by** | 5° |
-| A calmer change | Raise **Soft circle: change over** | 0.15 s |
+| My Pokémon more solid | Lower **Crosshair see-through strength** | 0.8 |
+| My Pokémon see-through less often | Lower **See-through near the crosshair** | 1.5° |
+| A calmer change | Raise **See-through: change over** | 0.15 s |
 | The camera comes in earlier near walls | Raise **Look ahead time** | 0.4 s |
 
 ## Camera
@@ -112,13 +112,13 @@ Good Pokémon to compare: Tynamo (tiny), Charmander, Dugtrio (low and wide), Sal
 | Room behind | How far behind your Pokémon the camera stands, in multiples of its size seen from behind, up to the far limit. Higher gives the feet more room above the move bar. |
 | Gap to the crosshair | How far under the crosshair your Pokémon's head stands. Higher moves your Pokémon lower on screen. |
 | Side offset | Moves your Pokémon left of the middle by about this many degrees, to uncover targets behind its head. Below 0 moves it right. 0: exactly in the middle. |
-| See-through near the crosshair | With Soft circle off, your Pokémon starts to go see-through when it reaches higher than this many degrees below the crosshair. It also limits how far the picture is lifted in the air. |
-| Soft circle | On: only the part of your Pokémon round the crosshair goes see-through, with a soft edge. Off: your whole Pokémon goes see-through at once when it reaches the crosshair. |
+| See-through near the crosshair | Your Pokémon starts to go see-through when it reaches higher than this many degrees below the crosshair. It also limits how far the picture is lifted in the air. |
+| Soft circle | On: only the part of your Pokémon round the crosshair goes see-through, with a soft edge. Off (the game's setting): your whole Pokémon goes see-through, softly, when it reaches the crosshair. |
 | Soft circle: clear part | How far from the crosshair the circle is at its clearest. |
 | Soft circle: solid from | How far from the crosshair your Pokémon is solid again. Higher: a wider, softer circle, and more of the head is see-through. |
 | Soft circle: opens by | The most the circle widens while your Pokémon covers the crosshair, for example against a wall. 0: it keeps its size. |
-| Soft circle: change over | How long the circle takes to widen or close, and how long your Pokémon takes to go see-through when the camera is right behind it. Lower: quicker. Higher: calmer. |
-| Crosshair see-through strength | How see-through it goes there. 1: fully. 0: never, so your Pokémon can cover what you aim at. It still goes see-through when the camera is right up against it. |
+| See-through: change over | How long your Pokémon takes to go see-through and to come back. Lower: quicker. Higher: calmer. |
+| Crosshair see-through strength | How see-through it goes there. 1: the most. 0: never, so your Pokémon can cover what you aim at. It still goes see-through when the camera is right up against it. |
 | Room for wide Pokémon | A wide Pokémon is seen from at least this many times its width away, so it fits on screen. Higher: more room for wide Pokémon. |
 | Far limit per metre of height | The farthest the camera may go is this many times your Pokémon's height. Distance is a share of this limit. The limit never goes past 9 m (the levels are built for 9 m). |
 | Far limit, smallest | The far limit is never shorter than this, so tiny Pokémon still get room. |

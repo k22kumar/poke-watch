@@ -80,6 +80,7 @@ docs/tasks/TW3.md ("The camera that fits every Pokémon" to the end), docs/CAMER
   - On the see-through: "i dont like the see through effect it looks like just burning a hole through the pokemon, if pokemon need to
     become see through should be whole thing". This replaces the soft circle the owner chose with preset 9. Their earlier words still
     count: "The current flashing effect when camera obstruction occurs is distracting, particularly during fast-paced combat."
+  - After playing a copy where the whole Pokémon fades softly: "this is alot better thanks i like it".
   - Not reported yet: whether the target is easy to pick up again.
 
 ## Gate profile
@@ -102,7 +103,8 @@ and what it supersedes: ROADMAP D69.
 ### Scope, item by item
 
 1. **The camera's data** is `CAMERA` in `src/rules/camera.ts` (it was `camx.ts`). Its values are preset 9's, as the owner chose them;
-   only the tight-space values are new: the look ahead, and going down under a roof (`under`). The flag, presets 0 to 8, the shoulder and its swap, the old law (`FRAMING.law`, `lawOf`) and their rows are
+   but for the tight-space values (the look ahead,
+   and going down under a roof, `under`) and the soft circle, which is off since the playtest (`fade.zone`). The flag, presets 0 to 8, the shoulder and its swap, the old law (`FRAMING.law`, `lawOf`) and their rows are
    gone. A link with `camx` or `campreset` opens the game's camera and prints a warning.
 2. **The 37 tests**: the next section.
 3. **Pinned**: `tests/camera-rules.test.ts` (it was `camx.test.ts`) and `tests/camshape.test.ts` hold the rules of docs/tasks/TW3.md on every
@@ -117,6 +119,22 @@ and what it supersedes: ROADMAP D69.
 7. **The gates** `rigstats-camx`, `camx-conceal` and `gpu-release-camx` are gone. `rigstats` and `gpu-release` ride the game's camera, which is now this
    one. `vis-3d` took over "solid cover never fades".
 8. **The records**: docs/CAMERA.md, docs/CAMERA_GUIDE.md, docs/RENDER3D.md, docs/DESIGN.md, ROADMAP D69.
+
+### The see-through after the playtest
+
+The whole Pokémon fades, softly both ways (`OwnFade`); the soft circle is off (`CAMERA.fade.zone`). Measured before it was built in:
+
+| | As the older switch | Eased, by each drawn frame (the copy the owner played) | As built: eased, by the typical head |
+|---|---|---|---|
+| Playable bodies that flash, in 18 scenes (`scripts/camfall.ts`) | 7 to 33 | 0 | 0 |
+| Playable bodies at least half see-through, the most in a scene | 15 | 6 | 3 |
+| Of 240, walking on open ground: the fade pulses with the steps | not measured | 48 | 0 |
+| Of 240, standing on open ground: the same | not measured | 74 | 0 |
+| Playable bodies over a fifth see-through when hit; attacking | not measured | 42; 20 | 0; 0 |
+
+The owner's copy did not show the pulsing: Croconaw and Charmander do not have it. In the tunnel Croconaw fades by the same 60 % in
+both. What it costs: a raised pose can cover the crosshair while the picture is solid. Of the 58 playable bodies, 15 do when
+attacking and 18 when hit, mostly for 0.2 s or less.
 
 ### The 37 tests
 
@@ -163,6 +181,11 @@ body's axis, no shoulder) and `camvalues` (the names of what sets the distance).
 
 - **Going down under a roof, and the longer look ahead**, are how the lens "eases in before it would jump". Compared: a longer look ahead
   alone brought the lens in close in the tunnel and faded the Pokémon there. Test: `tests/rig3d-enclosed.test.ts`.
+- **No pose starts the see-through**; the typical head decides, the one the camera stands over. Compared: each drawn frame (it pulses),
+  and a hold after each frame (it needs 1.5 s to stop the pulsing, so the picture stays faded long after it is clear). Test:
+  `tests/camshape.test.ts` "no pose makes a Pokémon see-through".
+- **The outline behind walls eases out with the see-through**; without the soft circle it went at once.
+- **The soft circle stays a row of the panel, off**: the owner's answer on the panel names it. Its values are preset 9's.
 - **Rows that change this camera stay in the panel**, also where they are off today (the smoothing springs). The rows of the shoulder
   cameras went, the number keys and `C` with them. Test: `tests/tuning.test.ts`.
 - **A link made on top of preset 9 keeps its changes**; one on top of another preset opens the game's camera with a warning.

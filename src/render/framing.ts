@@ -121,10 +121,10 @@ export function zoneTangents(Z: CrosshairZone): [number, number] {
 }
 /** the rows the own Pokémon's see-through is drawn by (rules/camera.ts CAMERA.fade) */
 export interface OwnFadeRows { zone: boolean; open: number; ease: number }
-/** The own Pokémon's see-through from frame to frame. Without the soft circle: the whole picture at once
- *  where the frame reaches into the keep-out (fadeFor), out over a quarter of a second, and the close camera's rule. With
- *  it: the circle's widening and the close camera's rule only, each eased both ways, so a pose, a step or a wall's edge
- *  that comes and goes never switches the picture */
+/** The own Pokémon's see-through from frame to frame: the whole picture where the frame reaches into the keep-out
+ *  (fadeFor), and the close camera's rule. With the soft circle on, the circle's widening takes the keep-out's place. Each is
+ *  eased both ways over `ease` s, so a pose, a step or a wall's edge that comes and goes never switches the picture.
+ *  What the keep-out is measured with: fadeCard */
 export class OwnFade {
   /** the whole picture's see-through (0 solid), and how far the soft circle has widened (deg) */
   whole = 0; open = 0;
@@ -132,18 +132,20 @@ export class OwnFade {
   /** `box`: the frame about to be drawn against the keep-out (null: not measured); `near`: the close camera's
    *  see-through (Rig3D.ownFade); `strength`: how much of the keep-out's applies */
   step(box: SubjectBox | null, near: number, strength: number, F: OwnFadeRows, dt: number): number {
-    if (F.zone) {
-      const q = F.ease > 0 ? 1 - Math.exp(-dt / F.ease) : 1;
-      this.keep = 0;
-      this.open += (Math.min(F.open, box ? coverOf(box) / 2 : 0) - this.open) * q;
-      this.near += (near - this.near) * q;
-      if (near === 0 && this.near < 0.005) this.near = 0;
-      return (this.whole = this.near);
-    }
-    this.open = 0; this.near = near;
-    this.keep = Math.max(box ? fadeFor(box.depth) * strength : 0, this.keep - dt / 0.25);
-    return (this.whole = Math.max(near, this.keep));
+    const q = F.ease > 0 ? 1 - Math.exp(-dt / F.ease) : 1;
+    const to = (v: number, want: number) => { const n = v + (want - v) * q; return want === 0 && n < 0.005 ? 0 : n; };
+    this.open = to(this.open, F.zone && box ? Math.min(F.open, coverOf(box) / 2) : 0);
+    this.keep = to(this.keep, !F.zone && box ? fadeFor(box.depth) * strength : 0);
+    this.near = to(this.near, near);
+    return (this.whole = Math.max(this.near, this.keep));
   }
+}
+/** The card the own Pokémon's see-through is judged by: the drawn frame up to the typical head, the one the camera stands
+ *  over (`crown`, crownAt), `lift` m up. Where the camera and the body stand decides, never a pose: a step, an attack or a
+ *  flinch that reaches the crosshair is gone before a fade would clear it, and would make the picture pulse. With `crown` 0,
+ *  or a body not measured: the frame as drawn */
+export function fadeCard(c: CardBounds, body: SeenBody | undefined, crown: number, lift: number): CardBounds {
+  return body && crown > 0 ? { ...c, t: crownAt(body, crown), dy: lift } : c;
 }
 /** how far (deg) a drawn frame covers the crosshair: how much it would have to move down, left or right to clear it */
 export const coverOf = (b: SubjectBox): number => Math.max(0, Math.min(b.top, b.right, -b.left));

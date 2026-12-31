@@ -1011,6 +1011,9 @@ which a screen does not. Between ticks the arm still jumped by up to 2.8 m (Eele
 
 ### Lower, and a soft circle (2026-12-30)
 
+*(The soft circle is superseded: after playing it the owner chose a fade of the whole Pokémon. docs/tasks/TW3-P.md "The see-through after
+the playtest". The lower camera stands.)*
+
 The owner (2026-12-30): "The camera feels slightly too high on taller Pokémon. I suspect a lower camera position may provide a
 better experience, but investigate the underlying cause before changing any parameters." And: "The current flashing effect
 when camera obstruction occurs is distracting, particularly during fast-paced combat." The solution must hold beyond the

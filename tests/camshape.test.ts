@@ -4,12 +4,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Rig3D } from '../src/render/rig3d';
-import { OwnFade, cardOf, crownAt, subjectBox, zoneFade, type CrosshairZone, type Outline, type SubjectBox } from '../src/render/framing';
+import { OwnFade, cardOf, crownAt, fadeCard, subjectBox, zoneFade, type CrosshairZone, type Outline, type SubjectBox } from '../src/render/framing';
 import { shippedCamera, type CameraValues } from '../src/rules/camera';
 import { FRAMING } from '../src/rules/framing';
 import { anatomyOf } from '../src/rules/anatomy';
 import { SPECIES_BY_ID } from '../src/rules/species';
 import { framedSpecies, spriteOutline } from '../scripts/lib/silhouette';
+import { overlayReach } from '../src/assets/measure';
 import { SHAPES, measureShape, type Shape } from './fixtures/shapes';
 
 const R2D = 180 / Math.PI;
@@ -86,31 +87,34 @@ test('soft circle: clearest in the middle, solid outside, and smooth between: a 
   for (let d = 0; d < 6; d += 0.05) assert.ok(zoneFade(d, Z) - zoneFade(d + 0.05, Z) < 0.03, `${d}°`);
 });
 
-test('soft circle: a pose or a wall that comes and goes every few frames never flashes the picture', () => {
+test('see-through: a pose or a wall that comes and goes every few frames never flashes the picture, whole or circle', () => {
   const box = (top: number): SubjectBox => ({ left: -10, right: 10, top, bottom: -20, dist: 4, depth: top + 3 });
-  const F = { zone: true, open: 5, ease: 0.15 };
-  for (const dt of [1 / 30, 1 / 60, 1 / 144]) for (const every of [1, 3, 8]) {
-    const f = new OwnFade(), old = new OwnFade();
-    let most = 0, wide = 0, flash = 0, w0 = 0, o0 = 0, old0 = 0;
-    for (let k = 0; k < 400; k++) {
-      const on = Math.floor(k / every) % 2 === 0, b = box(on ? 6 : -8);
-      f.step(b, on ? 0.75 : 0, 0.8, F, dt); old.step(b, 0, 1, { ...F, zone: false }, dt);
-      if (k) { most = Math.max(most, Math.abs(f.whole - w0)); wide = Math.max(wide, Math.abs(f.open - o0)); flash = Math.max(flash, Math.abs(old.whole - old0)); }
-      w0 = f.whole; o0 = f.open; old0 = old.whole;
+  for (const zone of [false, true]) {
+    const F = { zone, open: 5, ease: 0.15 };
+    for (const dt of [1 / 30, 1 / 60, 1 / 144]) for (const every of [1, 3, 8]) {
+      const f = new OwnFade();
+      let most = 0, wide = 0, w0 = 0, o0 = 0;
+      for (let k = 0; k < 400; k++) {
+        const on = Math.floor(k / every) % 2 === 0;
+        f.step(box(on ? 6 : -8), on ? 0.75 : 0, 0.8, F, dt);
+        if (k) { most = Math.max(most, Math.abs(f.whole - w0)); wide = Math.max(wide, Math.abs(f.open - o0)); }
+        w0 = f.whole; o0 = f.open;
+      }
+      // (0.005: what is left of a fade below that goes at once)
+      const step = 1 - Math.exp(-dt / F.ease), tag = `${zone ? 'circle' : 'whole'}, ${1 / dt} fps, every ${every}`;
+      assert.ok(most < 0.75 * step + 0.005 && wide < F.open * step + 0.005, `${tag}: ${most}, ${wide}°`);
     }
-    assert.ok(most < 0.75 * (1 - Math.exp(-dt / F.ease)) + 1e-9 && wide < F.open * (1 - Math.exp(-dt / F.ease)) + 1e-9, `${1 / dt} fps, every ${every}: ${most}, ${wide}°`);
-    if (every === 8) assert.ok(flash > 2 * most, `the rule before changes by ${flash} in a frame, this one by ${most}`);
+    // clear again: the picture is wholly solid, not nearly
+    const f = new OwnFade();
+    for (let k = 0; k < 30; k++) f.step(box(6), 0.75, 0.8, F, 1 / 60);
+    assert.ok(f.whole > 0.5);
+    for (let k = 0; k < 120; k++) f.step(box(-8), 0, 0.8, F, 1 / 60);
+    assert.deepEqual([f.whole, f.open], [0, 0]);
   }
-  // clear again: the picture is wholly solid, not nearly
-  const f = new OwnFade();
-  for (let k = 0; k < 30; k++) f.step(box(6), 0.75, 0.8, F, 1 / 60);
-  for (let k = 0; k < 120; k++) f.step(box(-8), 0, 0.8, F, 1 / 60);
-  assert.equal(f.whole, 0);
-  assert.ok(f.open < 0.01);
 });
 
 test('soft circle: standing over the crosshair never makes the whole picture see-through, for any body', () => {
-  const x = shippedCamera();
+  const x = shippedCamera((c) => { c.fade.zone = true; });
   for (const b of ALL) {
     const rig = rest(b, { ...x, height: -0.4 }), f = new OwnFade(), B = b.outline;
     for (let k = 0; k < 10; k++) f.step(subjectBox(rig, [0, 0, 0], { l: B.left, r: B.right, t: B.top, b: B.drop ?? 0 }, rig.keepOut), 0, x.fade.strength, x.fade, 1 / 60);
@@ -119,10 +123,40 @@ test('soft circle: standing over the crosshair never makes the whole picture see
   }
 });
 
-test('soft circle off: the whole picture goes see-through at once over the crosshair, and comes back over a quarter of a second', () => {
+test('as shipped the whole picture goes see-through over the crosshair, softly both ways, and no part of it on its own', () => {
   const o = spriteOutline('charmander')!, box = subjectBox({ eye: [0, 0.6, -2], yaw: 0, viewPitch: 0 }, [0, 0, 0], cardOf(o.silhouette.body, o.scale), { side: 7, below: 3 });
-  const f = new OwnFade(), F = { zone: false, open: 5, ease: 0.15 };
-  assert.ok(f.step(box, 0, 1, F, 1 / 60) >= 0.5);
-  const at = f.whole;
-  assert.ok(Math.abs(f.step(null, 0, 1, F, 0.05) - (at - 0.2)) < 1e-9);
+  const x = shippedCamera(), f = new OwnFade(), S = x.fade.strength;
+  assert.equal(x.fade.zone, false);
+  assert.equal(rest(POKEMON[0], x).zone(), null, 'no circle is handed to the shader');
+  const first = f.step(box, 0, S, x.fade, 1 / 60);
+  assert.ok(first > 0 && first < 0.15, `the first frame ${first}`);
+  for (let k = 0; k < 120; k++) f.step(box, 0, S, x.fade, 1 / 60);
+  const full = f.whole;
+  assert.ok(full >= 0.5 * S - 1e-6 && full <= 0.75 * S + 1e-6, `at rest ${full}`);
+  assert.ok(f.step(null, 0, S, x.fade, 1 / 60) > 0.85 * full, 'and it comes back softly');
+  // the close camera's rule is the stronger one where both apply
+  for (let k = 0; k < 120; k++) f.step(box, 0.95, S, x.fade, 1 / 60);
+  assert.ok(Math.abs(f.whole - 0.95) < 1e-3);
+});
+
+test('no pose makes a Pokémon see-through: not a step, an attack or a flinch; on open ground at the starting angle every one is solid', () => {
+  const x = shippedCamera(), CLIPS = ['idle', 'walk', 'attack', 'shoot', 'charge', 'hurt'] as const;
+  for (const b of POKEMON) {
+    const o = spriteOutline(b.name)!;
+    for (const pitch of [0, 12, 25, 45]) {
+      const rig = rest(b, x, pitch), tag = `${b.name}, ${pitch}°`;
+      const fade = CLIPS.flatMap((state) => [3, 4, 5].flatMap((row) => (o.silhouette.frames[state]?.[row] ?? []).filter((f) => f).map((f) => {
+        const ov = overlayReach(o.clips[state]), card = fadeCard(cardOf(f!, o.scale, ov.x, ov.y), b.outline.body, x.frame.crown, 0);
+        const own = new OwnFade(), box = subjectBox(rig, [0, 0, 0], card, rig.keepOut);
+        for (let k = 0; k < 90; k++) own.step(box, 0, x.fade.strength, x.fade, 1 / 60);
+        return own.whole;
+      })));
+      assert.ok(Math.max(...fade) - Math.min(...fade) < 0.05, `${tag}: ${Math.min(...fade)} to ${Math.max(...fade)}`);
+      if (pitch === 0) assert.equal(Math.max(...fade), 0, tag);
+    }
+  }
+  // in the air the picture's lift counts; a body nobody measured is judged as drawn
+  const c = { l: -1, r: 1, t: 9, b: 0, dy: 0.4 }, B = POKEMON[0].outline.body;
+  assert.deepEqual(fadeCard(c, B, x.frame.crown, 0.2), { ...c, t: crownAt(B, x.frame.crown), dy: 0.2 });
+  assert.equal(fadeCard(c, undefined, x.frame.crown, 0.2), c);
 });

@@ -12,7 +12,7 @@ import '../tests/setup/nav';
 import { applyCameraValues, cameraValuesFrom, shippedCamera, type CameraValues } from '../src/rules/camera';
 import { Rig3D } from '../src/render/rig3d';
 import { rigWorldFor } from '../src/render/rigworld';
-import { LEAN_FROM, OwnFade, cardOf, cardPoint, seen, subjectBox, zoneFade } from '../src/render/framing';
+import { LEAN_FROM, OwnFade, cardOf, cardPoint, fadeCard, seen, subjectBox, zoneFade } from '../src/render/framing';
 import { aboveAnchor, airLift, liftRoom, smoothLift, belowAnchor, drawnRise, edgeLift } from '../src/render/airfeet';
 import { drawnFeet, type TickBody } from '../src/render/drawnfeet';
 import { TEXELS_PER_METRE, clipLength, dirIndex, frameAt } from '../src/assets/art';
@@ -118,7 +118,7 @@ export function ride(ctx: SimContext, T: Tick[], x: CameraValues, s: Scene, fps:
       : airLift(lift, liftFeet, py, support, below * rise, dt, FRAMING.airFeet.rate, edge);
     liftFeet = py;
     const fr = frameAt(clip, state === 'walk' ? (B.animT + phase) * walkRate : t), fb = sil.frames[state][row]?.[Math.min(fr, clip.frames[row].length - 1)];
-    const ov = overlayReach(clip), box = subjectBox(rig, [px, sy, pz], cardOf(fb!, so.scale, ov.x, ov.y + lift), rig.keepOut);
+    const ov = overlayReach(clip), box = subjectBox(rig, [px, sy, pz], fadeCard(cardOf(fb!, so.scale, ov.x, ov.y + lift), so.outline.body, x.fade.zone ? 0 : x.frame.crown, lift), rig.keepOut);
     const whole = fade.step(box, rig.ownFade(rig.lensGap), rig.keepOut.strength, x.fade, dt), Z = rig.zone(fade.open);
     // the picture's own opacity: how solid a spread of its texels is drawn, and the most solid one within a degree of the crosshair
     const key = `${state}${row},${fr}`, at = pixels.get(key) ?? texels(sp.id, state, row, Math.min(fr, clip.frames[row].length - 1), so.scale);

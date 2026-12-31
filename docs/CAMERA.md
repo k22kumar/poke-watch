@@ -29,8 +29,9 @@ docs/CAMERA_GUIDE.md explains every number in plain language.
   below it.
 - **Response.** The view is exactly the mouse or the stick. The lens is locked to the body: no lag, no follow-through.
   The own Pokémon and the camera are drawn at the frame's own moment, and the mouse is read raw.
-- **See-through.** Only a soft circle round the crosshair is see-through: 80 % within 1° of it, solid from 4° out, up to
-  5° wider where the body covers the crosshair. The whole Pokémon fades only where the lens is pressed against it.
+- **See-through.** The whole Pokémon goes see-through, never a part of it: where its typical head comes within 1.5° of the
+  crosshair (40 to 60 %), and where the lens is pressed against it (up to 95 %). It eases in and out over 0.15 s. A pose never
+  starts it: not a step, an attack or a flinch. On open ground at the starting angle every Pokémon is solid.
 - **Edges, falls and landings.** Walking off an edge lifts neither the picture nor the lens. The lens slows before a
   landing.
 

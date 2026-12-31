@@ -208,6 +208,9 @@ during fast-paced combat." **Verdict (2026-12-30, after playing preset 9): keep,
 - **Camera T, the shoulder camera of 2026-11-28** (the lens at the eye's height, 60 % of the far bound), and **the rule that props never
   stop the lens** (2026-11-18): superseded, 2026-12-30, by the camera the owner chose in TW3 (D69). TW3's presets 0 to 8 were not
   chosen.
+- **The soft circle** (only the part of the own Pokémon round the crosshair goes see-through; preset 9): rejected in play, 2026-12-30
+  ("it looks like just burning a hole through the pokemon"); the whole Pokémon fades softly instead (D69). It stays a row of the
+  testing panel, off.
 - **Camera follow-through**: rejected, 2026-11-28 ("I don't want follow-through actually").
 - **The lens lowering when aiming level** (CL-Q4 as first recorded): amended, 2026-11-28 (docs/CAMERA.md).
 - **Shots that need sight from the eye, for the player's aimed attacks** (CL-Q10, CL-Q11; on at X1a, F51):

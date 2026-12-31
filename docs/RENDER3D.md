@@ -340,7 +340,8 @@ What the rig does each frame, in order:
   from the lens to the near plane's centre and corners (a 16:9 frame with margin). The near plane is
   `CAMERA.clearance` (0.30 m), down to half the eye's height for a low eye, never under 0.10 m (`RIG3D.nearFrac`, `nearMin`;
   F96).
-- **See-through:** the soft circle round the crosshair, and the whole card by the lens's distance to the body (`ownFade`).
+- **See-through:** the whole own card, by how far its typical head reaches into the space under the crosshair (`fadeCard`, `fadeFor`)
+  and by the lens's distance to the body (`ownFade`), eased (`OwnFade`). The outline behind walls eases out with it.
 
 The rest of this section, "Tight places" and "Enclosed places" are the records of the camera before TW3-P (the right
 shoulder at the eye's height). Their numbers are that camera's. Their fixes still hold, but for the shoulder's own.
@@ -719,8 +720,8 @@ the anchor (JL's side frames: Tauros' hooves on the ring), so the anchor is the 
 feet. In the air they hung below the body: in JL's frames Tauros' jump frame hung 0.33 m below its feet, so a jump at a
 wall looked lower than the body was.
 
-*(The game's camera, since TW3-P, makes only a soft circle round the crosshair see-through on the own card. The card's texels
-inside it are drawn by the fading twin and the others, with their depth, by the solid one: `CreatureUniforms.zone`,
+*(The game's camera, since TW3-P, fades the whole own card. With the testing panel's "Soft circle" on, only a circle round the
+crosshair is see-through on it: the card's texels inside it are drawn by the fading twin and the others, with their depth, by the solid one: `CreatureUniforms.zone`,
 `ThreeCamera.zone`, docs/tasks/TW3.md "Lower, and a soft circle".)*
 
 *(Since TW3-P the player's own card is drawn by another rule, `smoothLift`: docs/tasks/TW3.md "Edges, falls and

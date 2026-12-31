@@ -43,7 +43,7 @@ import { rigWorldFor, type RigWorld } from './rigworld';
 import { anatomyOf } from '../rules/anatomy';
 import { ShotDraw, lineHeading, mouthPoint } from './shotdraw';
 import type { WorldModel } from '../world/model';
-import { cardOf, classOutline, OwnFade, zoneTangents, LEAN_FROM, outlineOf, subjectBox, type CardBounds, type Outline, type SubjectBox } from './framing';
+import { cardOf, classOutline, fadeCard, OwnFade, zoneTangents, LEAN_FROM, outlineOf, subjectBox, type CardBounds, type Outline, type SubjectBox } from './framing';
 
 /** sprite tint per coat (rules/reactions.ts AG index) */
 const COAT_TINT: [number, number, number][] = [[1, 1, 1], [1.3, 0.85, 0.6], [0.72, 0.9, 1.35], [0.8, 1.15, 1.3], [1.3, 1.25, 0.6]];
@@ -827,8 +827,8 @@ export class Renderer {
     this.silSheet = null;
     // third person: with the lens right at the Pokémon's back (a wall or a deck behind it) the sprite would fill the
     // screen; it fades instead (a smooth alpha since task TW2, like props near the lens): 75 % by 0.45 m, and nearly all of it as the
-    // lens reaches the near plane (a Pokémon backed into a wall, the lens slid in right behind it). The x-ray silhouette
-    // is not drawn then: with the sprite at the near plane it filled the screen with cyan stipple
+    // lens reaches the near plane (a Pokémon backed into a wall, the lens slid in right behind it). The outline behind walls
+    // goes with it: with the sprite at the near plane it filled the screen with cyan stipple
     const gap = this.rig.lensGap;
     const near = this.rig.ownFade(gap);
     // third person: the sprite shares the rig's stair smoothing (CHASE_CONFIG.step, up to step.sprite of its own height:
@@ -852,25 +852,28 @@ export class Renderer {
       this.airFeetY = py;
     } else { this.airLift = 0; this.airFeetY = NaN; }
     // the keep-out around the crosshair (CHASE_CONFIG.reticle, CAMERA.fade.below): the framing keeps the sprite out of it; where it cannot
-    // (a wall behind, a slab over the head, a frame that reaches past the typical one), the sprite dissolves by
-    // how far the frame about to be drawn reaches in: at once going in, eased out over a quarter of a second
+    // (a wall behind, a slab over the head, a view turned far down), the sprite dissolves by
+    // how far its typical head reaches in (fadeCard), eased in and out (CAMERA.fade.ease)
     let box: SubjectBox | null = null;
     const sil = ps?.art.silhouette;
     if (sil && ps) {
       const clip = ps.art.clips[state], dir = dirIndex(P.facing - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
       const fb = sil.frames[state]?.[row]?.[Math.min(frameAt(clip, t), clip.frames[row].length - 1)];
-      if (fb) { const ov = overlayReach(clip); box = subjectBox({ eye: this.eye, yaw: this.yaw, viewPitch: this.pitch }, [px, sy, pz], cardOf(fb, ps.size.scale, ov.x, ov.y + this.airLift), this.rig.keepOut); }
+      if (fb) { const ov = overlayReach(clip); box = subjectBox({ eye: this.eye, yaw: this.yaw, viewPitch: this.pitch }, [px, sy, pz],
+        fadeCard(cardOf(fb, ps.size.scale, ov.x, ov.y + this.airLift), ps.outline?.body, this.rig.x.fade.zone ? 0 : this.rig.x.frame.crown, this.airLift), this.rig.keepOut); }
     }
-    // CAMERA.fade.zone: or only a soft circle round the crosshair does (the card shader)
+    // CAMERA.fade.zone: or only a soft circle round the crosshair does (the card shader). The outline behind walls goes as the
+    // picture does, so it never switches either
     const soft = this.rig.zone() !== null, close = this.ownFade.step(box, near, this.rig.keepOut.strength, { ...this.rig.x.fade, zone: soft }, dt);
     const Z = this.rig.zone(this.ownFade.open);
-    if (Z) { const T = zoneTangents(Z); this.cam3.zone = [T[0], T[1], Z.clear]; this.cam3.sil = this.rig.silhouette * (1 - close); } else delete this.cam3.zone;
+    if (Z) { const T = zoneTangents(Z); this.cam3.zone = [T[0], T[1], Z.clear]; } else delete this.cam3.zone;
+    this.cam3.sil = this.rig.silhouette * (1 - close);
     this.drawn = null;
     if (!blink && !this.debugHide.actors && !this.debugHide.player) {
       const foot = partnerFootprint(P.species, ctx.rules), tall = partnerHeight(P.species, ctx.rules);
       if (soft && ps) ps.own = ps.batch.count;
       push(id, px, sy, pz, 1, P.facing, state, t, flash, close, [1, 1, 1], inGrass ? -0.12 : 0, this.airLift, foot, tall);
-      if (ps && ps.batch.count && (soft ? close < 0.99 : close <= 0)) { this.silSheet = ps; this.silData.set(ps.batch.data.subarray((ps.batch.count - 1) * 20, ps.batch.count * 20)); this.silPull = this.cardPull(foot, px, sy, pz); this.silBody = [foot, tall]; }
+      if (ps && ps.batch.count && close < 0.99) { this.silSheet = ps; this.silData.set(ps.batch.data.subarray((ps.batch.count - 1) * 20, ps.batch.count * 20)); this.silPull = this.cardPull(foot, px, sy, pz); this.silBody = [foot, tall]; }
       // the frame just drawn, for subjectBox(): its measured outline at the drawn scale, with its procedural offset
       const fb = ps?.art.silhouette?.frames[state]?.[lastRow]?.[lastFrame];
       if (fb) this.drawn = { anchor: [px, sy, pz], card: cardOf(fb, lastScale, lastDx, lastDy), state, row: lastRow, frame: lastFrame, fade: close };

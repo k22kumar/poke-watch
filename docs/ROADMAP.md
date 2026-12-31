@@ -1223,6 +1223,10 @@ docs/reference/range-concept).
     playtest with Croconaw: follow the target into the tunnel, then try a dash and a fast turn there. If the player can pick the target
     back up comfortably and the checks and review pass, go ahead and merge into local main. If they keep losing the target, hold
     the merge and tell me where it happens."
+  - The see-through, after playing it: "i dont like the see through effect it looks like just burning a hole through the pokemon,
+    if pokemon need to become see through should be whole thing". The whole Pokémon fades now, softly. After playing that: "this is
+    alot better thanks i like it". It supersedes preset 9's soft circle. Their words on the older switch hold: "The current
+    flashing effect when camera obstruction occurs is distracting".
 
 ## Item 3: A1 plan (2026-11-22)
 
@@ -1711,7 +1715,8 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
   Butterfree 50 %, Charizard 75 %, Snorlax 55 %; ten bodies not at all. The lab's closer cameras reserve the widest
   frame of all (attack, shoot, hurt) and none of the fifteen dissolves. Whichever camera is approved needs the rule
   settled (docs/tasks/camera-review.md "The closer framing"). Measured again per sprite state on seventeen bodies (2026-11-28): with the ordinary outline 7° left of the crosshair (the lab's camera T) the idle, walk and basic-attack frames are clear for all seventeen, and the hurt frame dissolves five (Magnemite, Charmander, Butterfree, Charizard 75 %, Snorlax 61 %): being hit ghosts the Pokémon for the frames of the flinch.
-  *Closed by TW3-P (2026-12-30, D69): the body stands under the crosshair, and only a soft circle round it is see-through.*
+  *Closed by TW3-P (2026-12-30, D69): the body stands under the crosshair, and no pose makes it see-through, an attack or a flinch neither (`fadeCard`; 240 bodies,
+  `tests/camshape.test.ts`).*
 - **F132. Nothing nearer than the side offset can be under the reticle** [owner, with the side-offset decision]: the
   crosshair's line passes the Pokémon at its side offset, so a target nearer than that is never on it: 0.7 m for
   Tynamo, 1.3 m Charmander, 2.8 m Hariyama, 3.4 to 4.6 m for the giants, from the Pokémon's centre (the game's rig and

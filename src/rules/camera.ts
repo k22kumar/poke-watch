@@ -61,12 +61,14 @@ export const CAMERA = {
   look: { neutral: 4, up: 72, down: 73 },
   /** The own Pokémon goes see-through as the camera comes close to it: from `from` m, three quarters gone short of `mid`
    *  m, then on toward 95 % (Rig3D.ownFade; the distances are the reference body's and follow the camera's distance).
-   *  `zone`: near the crosshair only a soft circle of its picture goes see-through: `strength` within `inner` degrees,
-   *  solid from `outer` degrees out. Where the picture covers the crosshair the circle widens by half as many degrees as
-   *  it reaches past it, at most `open`, over about `ease` s; the see-through of a close camera follows over `ease` s too.
-   *  With `zone` off the whole picture goes see-through by `strength` once it reaches above `below` degrees under the
-   *  crosshair. `below` also bounds the picture's lift in the air (render/airfeet.ts liftRoom) */
-  fade: { from: 0.95, mid: 0.45, below: 1.5, strength: 0.8, zone: true, inner: 1, outer: 4, open: 5, ease: 0.15 },
+   *  Near the crosshair the whole picture goes see-through once it reaches above `below` degrees under it: half to three
+   *  quarters × `strength` (render/framing.ts fadeFor). The typical head decides (`frame.crown`), never a pose, so a step,
+   *  an attack or a flinch does not make it pulse (render/framing.ts fadeCard). Both rules ease in and out over about
+   *  `ease` s. `below` also bounds the picture's lift in the air (render/airfeet.ts liftRoom).
+   *  `zone` on (the owner turned it down in play, 2026-12-30): near the crosshair only a soft circle of the picture goes
+   *  see-through instead: `strength` within `inner` degrees, solid from `outer` degrees out. Where the picture covers the
+   *  crosshair the circle widens by half as many degrees as it reaches past it, at most `open` */
+  fade: { from: 0.95, mid: 0.45, below: 1.5, strength: 0.8, zone: false, inner: 1, outer: 4, open: 5, ease: 0.15 },
   /** the lens follows the feet across the ground through a critically damped spring of `time` s; off: 1:1 */
   horizontal: { on: false, time: 0.06 },
   /** the lens follows the feet up and down on the ground through a spring of `time` s (0: 1:1); off: the step smoothing
@@ -207,18 +209,18 @@ export const CAMERA_ROWS: Row[] = [
   num(F, 'Allow for wide bodies', 'How much width counts as size. 0: every Pokémon is equally tall on screen, so wide ones cover more. 0.5: every Pokémon covers the same area, so wide ones look shorter.', 0, 0.5, 0.05, () => CAMERA.frame.shape, (v) => { CAMERA.frame.shape = v; }),
   num(F, 'Closer to big Pokémon', 'How much closer the camera comes to Pokémon bigger than Charmander, and how much nearer the crosshair their heads stand. 0: every Pokémon looks the same size. Higher: big ones fill more of the screen. Smaller Pokémon do not change.', 0, 0.6, 0.02, () => CAMERA.frame.grow, (v) => { CAMERA.frame.grow = v; }),
   num(F, 'Closest pose (°)', 'The least gap a big Pokémon\'s head keeps under the crosshair. With the row below at 0, no idle or walking pose seen from behind comes nearer than this.', 0, 5, 0.5, () => CAMERA.frame.peak, (v) => { CAMERA.frame.peak = v; }),
-  num(F, 'Stand over the typical head', '0: the camera stays above the highest pose, so one raised arm or ear lifts it. Above 0: above the usual height of the middle of the body, seen from behind. Lower: the camera is lower, and more of the head may reach the crosshair. Use it with Soft circle on.', 0, 1, 0.05, () => CAMERA.frame.crown, (v) => { CAMERA.frame.crown = v; }),
+  num(F, 'Stand over the typical head', '0: the camera stays above the highest pose, so one raised arm or ear lifts it. Above 0: above the usual height of the middle of the body, seen from behind. Lower: the camera is lower, and more of the head may reach the crosshair.', 0, 1, 0.05, () => CAMERA.frame.crown, (v) => { CAMERA.frame.crown = v; }),
   num(F, 'Lower over big Pokémon', 'With the row above over 0. 0: the camera looks over every head at the same angle, so it is much higher over big ones. 1: as many centimetres over a big head as over Charmander\'s. Smaller Pokémon do not change.', 0, 1, 0.05, () => CAMERA.frame.level, (v) => { CAMERA.frame.level = v; }),
   num(F, 'Room behind', 'How far behind your Pokémon the camera stands, in multiples of its size seen from behind, up to the far limit. Higher gives the feet more room above the move bar.', 1, 4, 0.05, () => CAMERA.frame.tall, (v) => { CAMERA.frame.tall = v; }),
   num(F, 'Gap to the crosshair (°)', 'How far under the crosshair your Pokémon\'s head stands. Higher moves your Pokémon lower on screen.', 0, 20, 0.5, () => CAMERA.frame.side, (v) => { CAMERA.frame.side = v; }),
   num(F, 'Side offset (°)', 'Moves your Pokémon left of the middle by about this many degrees, to uncover targets behind its head. Below 0 moves it right. 0: exactly in the middle.', -15, 15, 0.5, () => CAMERA.frame.across, (v) => { CAMERA.frame.across = v; }),
-  num(F, 'See-through near the crosshair (°)', 'With Soft circle off, your Pokémon starts to go see-through when it reaches higher than this many degrees below the crosshair. It also limits how far the picture is lifted in the air. Lower: it can stand closer to the crosshair and stay solid.', 0, 10, 0.5, () => CAMERA.fade.below, (v) => { CAMERA.fade.below = v; }),
-  sw(F, 'Soft circle', 'On: only the part of your Pokémon right round the crosshair goes see-through, with a soft edge, and the rest stays solid. Off: your whole Pokémon goes see-through at once when it reaches the crosshair.', () => CAMERA.fade.zone, (v) => { CAMERA.fade.zone = v; }),
+  num(F, 'See-through near the crosshair (°)', 'Your Pokémon starts to go see-through when it reaches higher than this many degrees below the crosshair. It also limits how far the picture is lifted in the air. Lower: it can stand closer to the crosshair and stay solid.', 0, 10, 0.5, () => CAMERA.fade.below, (v) => { CAMERA.fade.below = v; }),
+  sw(F, 'Soft circle', 'On: only the part of your Pokémon right round the crosshair goes see-through, with a soft edge, and the rest stays solid. Off: your whole Pokémon goes see-through, softly, when it reaches the crosshair.', () => CAMERA.fade.zone, (v) => { CAMERA.fade.zone = v; }),
   num(F, 'Soft circle: clear part (°)', 'How far from the crosshair the circle is at its clearest.', 0, 10, 0.5, () => CAMERA.fade.inner, (v) => { CAMERA.fade.inner = v; }),
   num(F, 'Soft circle: solid from (°)', 'How far from the crosshair your Pokémon is solid again. Higher: a wider, softer circle, and more of the head is see-through.', 1, 20, 0.5, () => CAMERA.fade.outer, (v) => { CAMERA.fade.outer = v; }),
   num(F, 'Soft circle: opens by (°)', 'The most the circle widens while your Pokémon covers the crosshair, for example against a wall. 0: it keeps its size.', 0, 20, 0.5, () => CAMERA.fade.open, (v) => { CAMERA.fade.open = v; }),
-  num(F, 'Soft circle: change over (s)', 'How long it takes to widen or close, and how long your Pokémon takes to go see-through when the camera is right behind it. Lower: quicker. Higher: calmer.', 0, 0.6, 0.05, () => CAMERA.fade.ease, (v) => { CAMERA.fade.ease = v; }),
-  num(F, 'Crosshair see-through strength', 'How see-through it goes there (with Soft circle on, in its middle). 1: fully. 0: never, so your Pokémon can cover what you aim at. It still goes see-through when the camera is right up against it.', 0, 1, 0.05, () => CAMERA.fade.strength, (v) => { CAMERA.fade.strength = v; }),
+  num(F, 'See-through: change over (s)', 'How long your Pokémon takes to go see-through and to come back. Lower: quicker. Higher: calmer.', 0, 0.6, 0.05, () => CAMERA.fade.ease, (v) => { CAMERA.fade.ease = v; }),
+  num(F, 'Crosshair see-through strength', 'How see-through it goes there. 1: the most. With Soft circle on, 1 is fully clear in the circle\'s middle. 0: never, so your Pokémon can cover what you aim at. It still goes see-through when the camera is right up against it.', 0, 1, 0.05, () => CAMERA.fade.strength, (v) => { CAMERA.fade.strength = v; }),
   num(F, 'Room for wide Pokémon', 'A wide Pokémon is seen from at least this many times its width away, so it fits on screen. Higher: wide Pokémon get more room.', 0, 2, 0.05, () => CAMERA.frame.wide, (v) => { CAMERA.frame.wide = v; }),
   num(F, 'Far limit per metre of height', 'The farthest the camera may go is this many times your Pokémon\'s height (Distance is a share of that). Higher: everything can sit farther back. Never beyond 9 m.', 1, 8, 0.1, () => CAMERA.frame.k, (v) => { CAMERA.frame.k = v; }),
   num(F, 'Far limit, smallest (m)', 'The far limit is never shorter than this, so tiny Pokémon still get some room.', 0.5, 5, 0.1, () => CAMERA.frame.min, (v) => { CAMERA.frame.min = v; }),
