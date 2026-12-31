@@ -200,7 +200,7 @@ QM1's verdicts are under "The verdicts" below: S1 and S2 confirmed, S3 open, S4 
 ## Not measured
 
 - Fan speed and the chip's temperature.
-- The cost of a fresh pause, and of a fully covered window. The dev server with a hidden tab.
+- The cost of a fresh pause, and of a fully covered window.
 - A whole suite run on the efficiency cores.
 - The graphics chip's share. (The CPU-seconds of the `render` gates: docs/tasks/QM2.md "Measured". The gates of the
   other profiles are recorded by their next runs.)
@@ -311,9 +311,12 @@ The Automatic row uses the High Power idle; with 6.6 W it gives 3.0 kJ and still
 
 - Command: `node scripts/spike/qm1-dev.mjs`. The page ran in headless Chromium, at the title. The output was
   printed once and not kept, and no thermal pressure was read.
-- A hidden tab was not measured. The bytes are the builds times the size of the files that changed.
+- QM1 did not measure a hidden tab. The bytes are the builds times the size of the files that changed.
 - After QM3, with the page open for 60 s: no rebuild, 0.85 CPU-seconds, nothing written (docs/tasks/QM3.md "Measured").
   Since QM3 the "rebuilt" line prints only when the page's bytes changed.
+- Measured again on 2026-12-30 with esbuild's own build starts counted, 60 s a state (docs/tasks/QM3.md "The hidden
+  tab"): no tab, a tab on the title, a tab told that it is hidden, and the tab closed: 0 builds, 0 files and 0 bytes
+  written, 0.9 to 1.4 % of a core each. The hidden tab asked for nothing; before that change it asked once a second.
 
 ### Navigation builds (S2)
 

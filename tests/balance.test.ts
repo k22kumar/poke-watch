@@ -9,7 +9,7 @@ import './setup/nav';
 import fs from 'node:fs';
 import { activeRules, applyParam, attrsOf, BALANCE_PARAMS, curveAt, EMPTY_RULES, fingerprint, matchRules, type BalanceAttrs, type ParamId, type RuleSet } from '../src/rules/balance';
 import { parseRules, problemText } from '../src/rules/balancefile';
-import { BalanceFile, summary } from '../src/ui/balancelive';
+import { BalanceFile, summary, whileShown } from '../src/ui/balancelive';
 import { render as renderWhy } from '../src/ui/balanceview';
 import { lineageOf } from '../src/rules/lineage';
 import { defaultRules } from '../src/rules/defaults';
@@ -406,4 +406,31 @@ test('live reload: a poll with a changed file updates the rules and fires onChan
   } finally {
     globalThis.fetch = saved;
   }
+});
+
+test('the live reload asks while the page is shown, never while it is hidden, and at once when it is back (QM3)', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const page = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
+  const show = (state: DocumentVisibilityState) => { page.visibilityState = state; page.dispatchEvent(new Event('visibilitychange')); };
+  let polls = 0;
+  const since = () => { const n = polls; polls = 0; return n; };
+  whileShown(() => { polls++; }, 1000, page as unknown as Document);
+  t.mock.timers.tick(60_000);
+  assert.equal(since(), 60, 'shown: once a second, so a saved rule is there within a second');
+  show('hidden');
+  t.mock.timers.tick(600_000);
+  assert.equal(since(), 0, 'hidden for ten minutes: nothing');
+  show('visible');
+  assert.equal(since(), 1, 'back: at once');
+  t.mock.timers.tick(60_000);
+  assert.equal(since(), 60, 'and once a second again, one timer');
+  // a tab opened in the background starts when it is first shown
+  const back = Object.assign(new EventTarget(), { visibilityState: 'hidden' as DocumentVisibilityState });
+  whileShown(() => { polls++; }, 1000, back as unknown as Document);
+  show('hidden');
+  t.mock.timers.tick(5_000);
+  assert.equal(since(), 0);
+  back.visibilityState = 'visible'; back.dispatchEvent(new Event('visibilitychange'));
+  t.mock.timers.tick(5_000);
+  assert.equal(since(), 6);
 });
