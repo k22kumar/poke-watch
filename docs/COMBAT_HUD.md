@@ -8,8 +8,7 @@ stamina are docs/COMBAT_RESOURCES.md and task STM. The rules of the status effec
 The mockup: [docs/tasks/combat-hud/index.html](tasks/combat-hud/index.html). It has buttons for a hit, a dash, a Guard, a
 move and a status effect that builds up. Its colours, icons and sizes are placeholders.
 
-*2026-12-30, second round: the mockup has a softer look and compares variants (section 10). The owner has not picked yet. Until then
-sections 2 to 7 stand as written, and section 10 says what a pick would change.*
+*2026-12-30, second round: the mockup has a softer look and compares variants (section 10). The picks are in section 10.*
 
 ## 1. What the owner asked (2026-12-30)
 
@@ -172,7 +171,18 @@ supports it. The times are starting values.
 
 ## 10. The second round: a softer look, and places for later pieces (2026-12-30)
 
-**Status: waiting for the owner's picks.** The mockup changed; no rule of stamina and no balance value did.
+**Status: picked (the owner, 2026-12-30).** The mockup changed; no rule of stamina and no balance value did.
+
+**The picks, as sent:** "Treatment: Open; Colours: Sage and mist; Move cards: Soft tiles; Inside a running status: Lighter, coloured
+icon; Warnings: Medium; HUD scale: 85%; Bar width: Wide; Status icons: From the number; Dash and Guard: Key and name; Places kept: Show;
+Where the map goes: Bottom left."
+
+- docs/STATUS.md R44b stands: colour stays on the icon only.
+- Wide bars at 85 % are 40.8 units long, the length of the normal bars at 100 %. The pick makes everything else smaller, not the bars.
+- **Conflict:** at 85 % the small text is 16.5 px at 1080p, under the 18 px floor of docs/STATUS.md R44a and of HC's pass marks. Text
+  needs its own floor, apart from the scale.
+- With the picks, the owner asked for a study of the whole HUD that may replace this layout ("Do not assume the existing HUD layout,
+  visual style, information architecture, or implementation is correct"). HC waits for it.
 
 ### What the owner asked
 
