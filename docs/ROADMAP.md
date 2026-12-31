@@ -1225,7 +1225,8 @@ docs/reference/range-concept).
     the merge and tell me where it happens."
   - The see-through, after playing it: "i dont like the see through effect it looks like just burning a hole through the pokemon,
     if pokemon need to become see through should be whole thing". The whole Pokémon fades now, softly. After playing that: "this is
-    alot better thanks i like it". It supersedes preset 9's soft circle. Their words on the older switch hold: "The current
+    alot better thanks i like it"; on finding the target again after a dash and a fast turn in the tunnel: "yep could find great!". It
+    supersedes preset 9's soft circle. Their words on the older switch hold: "The current
     flashing effect when camera obstruction occurs is distracting".
 
 ## Item 3: A1 plan (2026-11-22)

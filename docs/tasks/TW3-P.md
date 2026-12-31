@@ -73,7 +73,7 @@ docs/tasks/TW3.md ("The camera that fits every Pokémon" to the end), docs/CAMER
   human playtest with Croconaw: follow the target into the tunnel, then try a dash and a fast turn there. If the player can pick
   the target back up comfortably and the checks and review pass, go ahead and merge into local main. If they keep losing the
   target, hold the merge and tell me where it happens."
-- **The playtest, first part (owner, 2026-12-30; Croconaw, the test ground's tunnel).** The merge is held.
+- **The playtest (owner, 2026-12-30; Croconaw, the test ground's tunnel).**
   - On the tunnel: "This tunnel doesnt looks like im supposed to be able to go through it, it feels like im too tall and should get
     stuck", with the instruction to look for the architecture's cause first and not to fix this place alone. The cause is not the camera:
     ROADMAP F91, note of 2026-12-30.
@@ -81,7 +81,9 @@ docs/tasks/TW3.md ("The camera that fits every Pokémon" to the end), docs/CAMER
     become see through should be whole thing". This replaces the soft circle the owner chose with preset 9. Their earlier words still
     count: "The current flashing effect when camera obstruction occurs is distracting, particularly during fast-paced combat."
   - After playing a copy where the whole Pokémon fades softly: "this is alot better thanks i like it".
-  - Not reported yet: whether the target is easy to pick up again.
+  - On the target, asked "When you dashed and turned fast inside the tunnel, could you find the Rattata again comfortably?": "yep
+    could find great!" The merge's condition is met. The owner played the copy with the eased fade by each drawn frame; the rule as
+    built came after it ("The see-through after the playtest").
 
 ## Gate profile
 
@@ -102,9 +104,9 @@ and what it supersedes: ROADMAP D69.
 
 ### Scope, item by item
 
-1. **The camera's data** is `CAMERA` in `src/rules/camera.ts` (it was `camx.ts`). Its values are preset 9's, as the owner chose them;
-   but for the tight-space values (the look ahead,
-   and going down under a roof, `under`) and the soft circle, which is off since the playtest (`fade.zone`). The flag, presets 0 to 8, the shoulder and its swap, the old law (`FRAMING.law`, `lawOf`) and their rows are
+1. **The camera's data** is `CAMERA` in `src/rules/camera.ts` (it was `camx.ts`). Its values are preset 9's, as the owner chose them,
+   but for the tight-space values (the look ahead, and going down under a roof, `under`) and the soft circle, which is off since the
+   playtest (`fade.zone`). The flag, presets 0 to 8, the shoulder and its swap, the old law (`FRAMING.law`, `lawOf`) and their rows are
    gone. A link with `camx` or `campreset` opens the game's camera and prints a warning.
 2. **The 37 tests**: the next section.
 3. **Pinned**: `tests/camera-rules.test.ts` (it was `camx.test.ts`) and `tests/camshape.test.ts` hold the rules of docs/tasks/TW3.md on every
