@@ -4,6 +4,7 @@
 // is the approved mockup, docs/tasks/combat-hud/v2.1.html. The testing panel's "HUD" tab edits the split's values live
 // (HUD_ROWS below); a new page starts on the values here.
 import type { TestingRow } from './picture';
+import { AG, COAT_NAMES } from './reactions';
 
 /** Shares of full health at or under which a display changes. Four rules with their own limits, held together (data audit
  *  A14, D72): making them agree is the owner's decision, not a clean-up */
@@ -110,13 +111,14 @@ export const STATUS_RANKS: readonly StatusRank[] = ['major', 'damage', 'minor', 
 
 /** One row per status effect the HUD can show: its name, its rank, its drawing (src/ui/statusart.ts) and its colour, on
  *  the icon only (R44b). The first block is what the game has today; task ST replaces it with the second, which only the
- *  HUD lab shows until then. In a full room the order here decides between two of one rank */
+ *  HUD lab shows until then. A coat's name is the reaction table's, and its row's key is that name in small letters. The order
+ *  of the rows means nothing: within a rank the room keeps the order in which ui/splitmodel.ts lists the effects */
 export const STATUS_ROWS: Record<string, { name: string; rank: StatusRank; art: string; colour: string }> = {
   paralysis: { name: 'Paralysis', rank: 'minor', art: 'bolt', colour: '#ffd84a' },
-  scorched: { name: 'Scorched', rank: 'minor', art: 'flame', colour: '#ff9a5a' },
-  soaked: { name: 'Soaked', rank: 'minor', art: 'drop', colour: '#6fa8ff' },
-  chilled: { name: 'Chilled', rank: 'minor', art: 'flake', colour: '#8fe0ee' },
-  charged: { name: 'Charged', rank: 'minor', art: 'surge', colour: '#ffe07a' },
+  scorched: { name: COAT_NAMES[AG.heat], rank: 'minor', art: 'flame', colour: '#ff9a5a' },
+  soaked: { name: COAT_NAMES[AG.wet], rank: 'minor', art: 'drop', colour: '#6fa8ff' },
+  chilled: { name: COAT_NAMES[AG.cold], rank: 'minor', art: 'flake', colour: '#8fe0ee' },
+  charged: { name: COAT_NAMES[AG.charge], rank: 'minor', art: 'surge', colour: '#ffe07a' },
   pinch: { name: 'Ability', rank: 'self', art: 'star', colour: '#ff8f70' },
   boost: { name: 'Boost', rank: 'self', art: 'up', colour: '#ffb066' },
   rain: { name: 'Rain', rank: 'self', art: 'rain', colour: '#7fb2ff' },

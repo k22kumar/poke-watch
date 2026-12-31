@@ -10,6 +10,7 @@ import { RANGE } from '../src/mods';
 import { HUD_ROWS, LOW_HEALTH_LIMITS, SPLIT, STATUS_RANKS, STATUS_ROWS, type Split } from '../src/rules/hud';
 import { PROTOTYPE, heroKit } from '../src/rules/heroes';
 import { MOVE_BY_KEY } from '../src/rules/moves';
+import { COAT_NAMES } from '../src/rules/reactions';
 import { SPECIES_BY_ID } from '../src/rules/species';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { BTN, NO_INPUT, type SimContext } from '../src/sim/types';
@@ -17,7 +18,7 @@ import { DEFAULT_KEYS } from '../src/input/bindings';
 import { ACTION_ART } from '../src/ui/actionart';
 import { LAB_KEYS } from '../src/ui/camlab';
 import { Trail } from '../src/ui/hudsplit';
-import type { ConsoleKeys } from '../src/ui/hudmodel';
+import { consoleModel, type ConsoleKeys } from '../src/ui/hudmodel';
 import { actionPlaces, actionsLeft, actionsWidth, fitNames, groupScale, healthReach, lighter, mapPlace, priceLine, staminaMarks, textSize } from '../src/ui/splitfit';
 import { REAL, SCENES, SPLIT_LAB_KEYS, STATUS_STEPS, forceOf, nextStep, type SplitLabState } from '../src/ui/splitlab';
 import { EffectClock, refusedPress, roomOf, splitModel, type EffectModel, type SplitForce } from '../src/ui/splitmodel';
@@ -98,8 +99,15 @@ test('a refused press: only stamina in the way answers, and a locked or a payabl
 
 test('health turns critical at the one low-health line, and never reads 0 while you stand', () => withRun((ctx) => {
   const P = ctx.player;
-  P.hp = P.maxHp * LOW_HEALTH_LIMITS.cue * 0.99; assert.equal(show(ctx).low, true);
-  P.hp = P.maxHp * (LOW_HEALTH_LIMITS.cue + 0.03); assert.equal(show(ctx).low, false);
+  // across the line in small steps: always what the corner console says
+  let on = 0, off = 0;
+  for (let s = LOW_HEALTH_LIMITS.cue - 0.02; s < LOW_HEALTH_LIMITS.cue + 0.02; s += 0.0005) {
+    P.hp = P.maxHp * s;
+    const low = show(ctx).low;
+    assert.equal(low, consoleModel(ctx, K).low, `${P.hp} of ${P.maxHp}`);
+    if (low) on++; else off++;
+  }
+  assert.ok(on > 0 && off > 0);
   P.hp = 0.2; assert.equal(show(ctx).hp, 1);
 }));
 
@@ -118,7 +126,15 @@ test("today's status effects: in rank order, at most the places of the room, dra
   assert.equal(show(ctx, {}, clock).effects.find((e) => e.id === 'paralysis')!.left, 1, 'a new one starts whole');
 }));
 
-test('a full room keeps the most urgent, and the order in the list decides within a rank', () => {
+test('a coat is named by the reaction table, and each has its row', () => withRun((ctx) => {
+  for (let c = 1; c < COAT_NAMES.length; c++) {
+    ctx.player.m.coat = c as never; ctx.player.m.coatT = 3; ctx.player.m.coatDeep = 2 as never;
+    const e = show(ctx).effects[0];
+    assert.equal(e.name, COAT_NAMES[c]); assert.equal(e.colour, STATUS_ROWS[e.id].colour);
+  }
+}));
+
+test('a full room keeps the most urgent, and the order they are listed in decides within a rank', () => {
   const e = (id: string): EffectModel => ({ id, name: id, colour: '#fff', stacks: 1, of: 5, left: null, next: false });
   assert.deepEqual(roomOf([e('slow'), e('confusion'), e('burn'), e('stun')], 3).map((x) => x.id), ['stun', 'burn', 'slow']);
 });
@@ -162,7 +178,7 @@ const FONT = (JSON.parse(fs.readFileSync(new URL('./fixtures/hudfont.json', impo
 /** a name's width in px: the font's own advances, as the page draws them (size-adjust 109 %, letter-spacing −0.35 px) */
 const wide = (s: string, size: number) => [...s].reduce((w, c) => { assert.ok(FONT[c] !== undefined, `the shipped letters lack "${c}" (in "${s}")`); return w + FONT[c] * 1.09 * size - 0.35; }, 0);
 const SHAPES: [string, number][] = [['16:9', 1920], ['16:10', 1728], ['4:3', 1440], ['21:9', 2520]];
-/** the number's widest reading, "888/888", as tools/hudsplit.mjs reads it in the browser: at most this */
+/** the number's widest reading, "888/888" or "!" with "88/888", in px: 127 in the browser with the shipped letters */
 const NUMBER = 128;
 
 test('58 kits on four screen shapes: no names touch, nothing leaves the screen, the text stays 18 px, the middle stays free', () => {

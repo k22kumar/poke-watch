@@ -70,7 +70,7 @@ export class HudSplit {
   private places: number[] = []; private scale = 1;
   private readonly badges = new Map<string, Badge>();
   private free: SVGSVGElement[] = [];
-  private pillLeft = 0; private breath = 0;
+  private pillLeft = 0; private pillOf = ''; private breath = 0;
   private low = false; private short = false; private who = '';
   private size = [0, 0]; private fonts = 0;
   private readonly pen = document.createElement('canvas').getContext('2d')!;
@@ -234,7 +234,7 @@ export class HudSplit {
     // one element per effect, from its first stack to its end
     const live = new Set<string>();
     // (two at once: the more urgent one says its name, and the row is sorted by rank)
-    let said: { text: string; x: number } | null = null, repeating: SVGSVGElement | null = null;
+    let said: { id: string; text: string; x: number } | null = null, repeating: SVGSVGElement | null = null;
     M.effects.forEach((e, j) => {
       live.add(e.id);
       const b = this.badge(e.id), first = !b.sig, near = e.stacks !== null && e.of - e.stacks === 1, x = xOf(j);
@@ -246,7 +246,7 @@ export class HudSplit {
         b.sig = sig; b.stacks = e.stacks;
         if (!fresh) {
           if (triggered) this.move(b.root, 'trigger'); else if (grew) this.move(b.root, 'pop');
-          if (!said && (first || triggered || (near && !b.near))) said = { text: e.name + (e.stacks !== null ? ' +1' : ''), x };
+          if (!said && (first || triggered || (near && !b.near))) said = { id: e.id, text: e.name + (e.stacks !== null ? ' +1' : ''), x };
         }
         b.near = near;
       }
@@ -266,14 +266,14 @@ export class HudSplit {
       setStyle(b.root, 'left', `${(-S.pitch * ((S.places - 1) / 2 + 0.92 + j * 0.81)).toFixed(2)}px`);
       if (first) {
         b.svg.innerHTML = shieldSvg(s, R); b.sig = 'on';
-        if (!fresh) said = { text: shieldName(M.shields), x: 0 };
+        if (!fresh) said = { id, text: shieldName(M.shields), x: 0 };
       }
       b.svg.querySelector('.drain')!.setAttribute('width', (shieldBar(R) * Math.max(0, Math.min(1, s.left))).toFixed(1));
     });
     for (const [id, b] of this.badges) if (!live.has(id)) { b.root.remove(); this.badges.delete(id); }
-    // the name on arrival, one at a time
+    // the name on arrival, one at a time; it goes with its status effect
     if (said) this.say(said);
-    else if (this.pillLeft > 0) this.pillLeft -= dt;
+    else if (this.pillLeft > 0) this.pillLeft = live.has(this.pillOf) ? this.pillLeft - dt : 0;
     this.pill.classList.toggle('hidden', this.pillLeft <= 0);
     const label = M.effects.map((e) => `${e.name} ${e.stacks !== null ? `${e.stacks} of ${e.of}` : 'active'}`).concat(M.shields.length ? [shieldName(M.shields)] : []).join(', ') || 'No status effects';
     if (this.status.getAttribute('aria-label') !== label) this.status.setAttribute('aria-label', label);
@@ -290,7 +290,8 @@ export class HudSplit {
     return b;
   }
 
-  private say(said: { text: string; x: number }) {
+  private say(said: { id: string; text: string; x: number }) {
+    this.pillOf = said.id;
     const size = textSize(SPLIT, this.scale), w = said.text.length * size * 0.58 + 22;
     setText(this.pill, said.text);
     this.pill.style.width = `${w}px`;

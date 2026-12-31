@@ -4,6 +4,7 @@
 import { ABILITIES, abilityOf } from '../rules/abilities';
 import { ELEMENT_DEFS } from '../rules/elements';
 import { LOW_HEALTH_LIMITS, SPLIT, STATUS_RANKS, STATUS_ROWS, type Split } from '../rules/hud';
+import { COAT_NAMES } from '../rules/reactions';
 import { memberCombat } from '../sim/balance';
 import { pinchActive } from '../sim/combat';
 import { canBreakthrough } from '../sim/evolution';
@@ -85,14 +86,12 @@ export class EffectClock {
   end(live: readonly string[]) { for (const id of this.at.keys()) if (!live.includes(id)) this.at.delete(id); }
 }
 
-const COATS = ['', 'scorched', 'soaked', 'chilled', 'charged'];
-
 /** today's effects on your Pokémon (ST replaces them). A running one drains where the sim holds a time */
 function todaysEffects(ctx: SimContext, clock: EffectClock): EffectModel[] {
   const P = ctx.player, out: EffectModel[] = [];
   const add = (id: string, t: number | null, name = STATUS_ROWS[id].name, colour = STATUS_ROWS[id].colour) => out.push({ id, name, colour, stacks: null, of: 0, left: t === null ? null : clock.share(id, t), next: false });
   if (P.paraT > 0) add('paralysis', P.paraT);
-  if (P.m.coat) add(COATS[P.m.coat], P.m.coatT, STATUS_ROWS[COATS[P.m.coat]].name + (P.m.coatDeep === 2 ? '' : ' (light)'));
+  if (P.m.coat) { const name = COAT_NAMES[P.m.coat]; add(name.toLowerCase(), P.m.coatT, name + (P.m.coatDeep === 2 ? '' : ' (light)')); }
   const ab = abilityOf(P.species);
   if (ab && pinchActive(ctx)) add('pinch', null, ABILITIES[ab].name);
   if (P.buffT > 0) add('boost', P.buffT);
@@ -146,8 +145,8 @@ export function splitModel(ctx: SimContext, K: ConsoleKeys, clock: EffectClock, 
 
   const E = ctx.rules.evolution, may = F.evolve ?? (E.freeTrigger && canBreakthrough(ctx));
   return {
-    // by the health itself, not by the rounded number: the same moment as the console's cue
-    hp, maxHp, low: (F.hp ? hp / maxHp : P.hp / P.maxHp) <= LOW_HEALTH_LIMITS.cue,
+    // by the numbers it shows, as the console does
+    hp, maxHp, low: hp / maxHp <= LOW_HEALTH_LIMITS.cue,
     stamina: { value, max, unit, marks: X.stamina.marks ? staminaMarks(max, unit) : [], short: unit > 0 && short(unit) },
     actions,
     effects: roomOf(F.effects ?? todaysEffects(ctx, clock), X.status.places),

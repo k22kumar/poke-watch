@@ -39,7 +39,7 @@ const step = (p, s) => p.evaluate((s) => window.pokewatch.advance(s, { frames: M
 /** waits until every signal that runs in real time is over (a name, which counts the game's time, stays) */
 const settle = (p) => p.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.target?.closest?.('.sp')), null, { timeout: 15000 });
 /** a scene of the lab, still: its short signals run in real time and are over */
-const scene = async (p, i) => { await p.evaluate((i) => window.pokewatchHudLab.go({ scene: i + 1 }), i); await step(p, 1); await settle(p); };
+const scene = async (p, i) => { await p.evaluate(() => window.pokewatchHudLab.go({})); await step(p, 1 / 60); await p.evaluate((i) => window.pokewatchHudLab.go({ scene: i + 1 }), i); await step(p, 1); await settle(p); };
 
 // ---------------------------------------------------------------- the elements, by name, in both pages
 const RECTS = (sel) => {
@@ -61,6 +61,15 @@ const PAIRS = [
   ['price line', '#view .cost', '.sp-cost', 1], ['Evolve', '#view .evolve', '.sp-evolve'],
 ];
 
+const EXTRAS = ([name, shield, divider]) => {
+  const res = {}, put = (k, e) => { if (e?.getClientRects().length) { const r = e.getBoundingClientRect(); res[k] = [r.left, r.top, r.width, r.height]; } };
+  put('name over a badge', document.querySelector(name));
+  document.querySelectorAll(shield).forEach((e, i) => put(`shield part ${i + 1}`, e));
+  const d = document.querySelector(divider), s = d && getComputedStyle(d, '::after');
+  if (s && s.content !== 'none') { const r = d.getBoundingClientRect(); res.divider = [r.right - parseFloat(s.right), r.top + parseFloat(s.top), parseFloat(s.width), parseFloat(s.height)]; }
+  return res;
+};
+
 const mockup = async () => {
   const m = await b.newPage({ viewport: { width: 1920, height: 1080 } });
   await m.goto('file://' + path.resolve('docs/tasks/combat-hud/v2.1.html'));
@@ -79,6 +88,9 @@ const mockup = async () => {
     const ring = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; });
     const ra = await m.evaluate(ring, '#view .badges g > circle:nth-of-type(2)'), rb = await p.evaluate(ring, '.sp-badge[data-status]:not([data-status^=shield]) circle:nth-of-type(2)');
     ra.forEach((r, k) => { A[`status ${k + 1}`] = [r[0], r[1]]; if (rb[k]) B[`status ${k + 1}`] = [rb[k][0], rb[k][1]]; if (rb[k] && Math.abs(rb[k][2] / r[2] - 1.15) > 0.02) { A[`status ${k + 1} width`] = [r[2]]; B[`status ${k + 1} width`] = [rb[k][2]]; } });
+    // the name over a badge, the shields (the shape and its time bar's band) and the divider, each found by its own mark
+    Object.assign(A, await m.evaluate(EXTRAS, ['#view .briefName rect', '#view .badges path[fill="rgba(14,18,30,.9)"], #view .badges rect[height="8"]', '#view .smallMove:nth-child(2)']));
+    Object.assign(B, await p.evaluate(EXTRAS, ['.sp-pill', '.sp-badge[data-status^=shield] path[fill="rgba(14,18,30,.9)"], .sp-badge[data-status^=shield] rect[height="8"]', '.sp-divide']));
     if (rb.length !== ra.length) say(false, `${SCENES[i]}: ${rb.length} status effects, the mockup has ${ra.length}`);
     const off = [];
     for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) {

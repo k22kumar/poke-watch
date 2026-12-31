@@ -73,17 +73,17 @@ real readings. The lab changes what the HUD shows, never the game. The testing p
 **What it reads today**
 - Stamina is the two Reflex charges, 4 each: it reads 0 to 8 with one mark. (The mockup shows 12, which is three charges. STM brings the 12.)
 - A dash and the start of a Guard cost one charge each. No move has a price, so only Dash and Guard have a price line.
-- Status effects: paralysis, a coat, the boost, the pinch ability and the weather, in that order. Paralysis counts as minor: today it slows and
+- Status effects: paralysis, a coat, the pinch ability, the boost and the weather, in that order. Paralysis counts as minor: today it slows and
   locks nothing. At most three show. A ring drains from the effect's last top-up, because the sim holds only the time left.
 - Knocked out, every action is locked, on the range too (F353). For 0.35 s after a Guard that met nothing, Dash and Guard are locked.
 - A cooldown at or over 1.5 s shows its seconds. The type dot is the type's colour, 40 % toward white, so that it reads on the dark tile.
-- Two status effects at once: the more urgent one says its name.
+- Two status effects at once: the more urgent one says its name. The name goes when its effect ends.
 
 **Measured** (`tools/hudsplit.mjs`, 1920 × 1080 if nothing else is said)
 
 | Check | Result |
 |---|---|
-| Every element of the mockup against the game, five scenes, 207 elements | the largest difference 0.02 px |
+| Every element of the mockup against the game, five scenes, 218 elements (a badge one stack away by its place only, because it stands at 115 %) | the name over a badge 1.0 px at most, everything else 0.02 px |
 | Lit part of a status ring against the band round it, on flat grass, dark and snow | 12.3, 15.3 and 10.7 to 1 at least |
 | Names of 58 kits on 16:9, 16:10, 4:3, 21:9 (`tests/hudsplit.test.ts`) | none touch; 31 of 464 rows are squeezed, none needs a first word cut |
 | Text, screen edges, map place, free ground on those shapes and at 720p | 18 px or more at 1080p; nothing leaves the screen; the 206 px stay free |

@@ -123,7 +123,7 @@ Branch `feat/hc-split-hud`. What was built, how to see it and every measurement:
 |---|---|
 | Flag off: the frames are identical to `main` | `tools/framecheck.mjs` against a build of 733cdd4: 10 of 10 frames pixel-identical (title, backdrop, spawn, shot, crowd; both backends) |
 | Every replay as recorded | `scripts/checksum.ts all`: all as recorded. The HUD never writes the sim, so the flag cannot reach a replay |
-| Every element of the mockup at its place and size within 2 px | 207 elements in five scenes, the largest difference 0.02 px |
+| Every element of the mockup at its place and size within 2 px | 218 elements in five scenes: the name over a badge 1.0 px at most, everything else 0.02 px |
 | Status ring at least 4.5 to 1 on grass, dark, snow | 12.3, 15.3, 10.7 at least |
 | The states told apart in grey | yes; the two most alike (ready, in use) differ in 4.9 % of the tile's pixels |
 | No names touch, text 18 px, nothing leaves the screen | 58 kits × 4 shapes in `tests/hudsplit.test.ts`; Charmander, Corviknight and Tauros in the browser |
@@ -150,7 +150,7 @@ Branch `feat/hc-split-hud`. What was built, how to see it and every measurement:
 | Dash and Guard are locked for the 0.35 s after a Guard that met nothing | ready | the sim refuses both |
 | The arrow at the next effect shows only in the lab | worked out by the HUD | docs/STATUS.md: the sim alone decides; it comes with ST |
 | The type dot is 40 % toward white | the plain type colour | the mockup's dots are lighter than the game's type colours; the dark ones vanish on the tile |
-| Health turns critical by the health itself, not by the rounded number | the number | the same moment as the corner console |
+| Health turns critical by the numbers shown | by the unrounded health | the same moment as the corner console, and the number agrees with the colour |
 | The Evolve plate fills while the key is held | as the mockup, no progress | the console shows the progress today |
 | "Darker shadow behind maximum health" is on the panel, off | on | on snow it takes the maximum from 3.7 to 7.6 to 1; the approved picture has it off |
 
