@@ -167,6 +167,8 @@ still turns at the same speed and that starting a game restores the full frame r
 - A resize asks for the next frame (`TitlePacer.ask`). It clears the canvas, and a frame that waits would show it empty.
   The title without the focus had that fault since QM8: the check reads 8 of 20 resizes drawn at once on the code before,
   20 of 20 now.
+- `still-3d` plays the title and the start of a match on a simulated 144 Hz display. Its picture comparison now hides the
+  menus as well as the HUD (all of `#ui`). The scene and the damage numbers are still compared.
 - Changed assertion: `tests/stillgate.test.ts` "the title" asked for every frame with the focus. It now asks for the
   display's rate up to 60, on nine displays from 30 to 240 Hz.
 
@@ -195,14 +197,16 @@ The built page in headless Chrome. Displays of 120 and 144 Hz are simulated: a t
 
 ### Trade-off
 
-60 is not an even share of 144: on such a display the title's frames are 2, 2 and 3 display frames apart. An even step
-would be 48 or 72 a second. The turn is slow, and its angle is right on every frame.
+60 is not an even share of 144: on such a display the title's frames are 2 or 3 display frames apart (five frames in
+every twelve). An even step would be 48 or 72 a second. The turn is slow, and its angle is right on every frame.
 
 ### Decided without asking (D10)
 
-- The average is 60 on every faster display, not the nearest even step under it. The alternative was 48 at 144 Hz.
-  Criterion: 600 frames in 10 s, one more or less.
+- The average is 60 where the display's rate has no even share of it, not the nearest even step under it. The alternative
+  was 48 at 144 Hz. Criterion: 600 frames in 10 s, one more or less, on the faster ones of the nine tested rates.
+- A frame up to 1 ms early counts as on time, so that a 60 Hz display's uneven frames are all drawn. A few other rates
+  therefore draw a little more than 60: 62.5 at 125, 250 and 500 Hz (the review), and never more than 64.
 
 ### Found, not fixed
 
-F350 (docs/ROADMAP.md): the gate `camx-conceal` fails when other graphics work runs beside it.
+F350 (docs/ROADMAP.md), closed: the gate `camx-conceal` failed beside other graphics work, and TW3-P removed it.

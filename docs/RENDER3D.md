@@ -1705,7 +1705,9 @@ screen: the gamepad is polled, the music fades and the banner counts down on it.
   4 frames of play after a standing screen pass at most 33 ms each (`RESUME_FRAMES`, `RESUME_STEP`), so a slow first draw
   is not a jump.
 - **The title** and its menus draw at most 60 frames a second (`TITLE_FPS`), 30 without the window's focus
-  (`UNFOCUSED_TITLE_FPS`), on a display of any rate; the turn is as fast (`TitlePacer`). A resize is drawn on the next
+  (`UNFOCUSED_TITLE_FPS`), on a faster display
+  too; the turn is as fast (`TitlePacer`). A frame up to 1 ms early counts as on time, so a few rates draw a little more
+  (62.5 at 125 Hz). A resize is drawn on the next
   frame. Play has no limit. In play a lost focus with the mouse is a pause (`Input.onLockLost`).
 - The banner and the balance rules' "why" text (`?balance=why`) are updated on every frame of the loop, drawn or not.
 - The HUD's looping CSS animations stand with the screen (`#ui.stands`, `src/ui/style.css`): one that runs makes the
