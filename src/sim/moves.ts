@@ -857,7 +857,7 @@ function beam3D(ctx: SimContext, s: MoveSpec): boolean {
     hits++;
     return true;
   });
-  const ex = end.x, ey = end.y, ez = end.z, endH = end.t * hl, why = end.why === WHY.range ? 'range' : end.why === WHY.world ? 'world' : 'actor', endKind = end.kind;
+  const ex = end.x, ey = end.y, ez = end.z, endH = end.t * hl, why = end.why === WHY.range ? 'range' : end.why === WHY.solid ? 'world' : 'actor', endKind = end.kind;
   // planar side effects, under the clipped beam: enemy shots it crosses, the ground it paints
   forceOnShots(ctx, pushPower(s), holdPower(s), s.element, TEAM.player, s.name, currentCastSlot(), (x, z, r) => {
     const bx = x - mx, bz = z - mz, along = bx * hx + bz * hz;

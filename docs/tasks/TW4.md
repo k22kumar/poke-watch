@@ -273,7 +273,7 @@ rests on. "Side": an origin 0.8 footprints to the side, which adds 0.28 to 0.32 
 | Sweeps: at most 3° per 1°, no step | 15 scenes, 58 heroes. Sideways: 3.00 at most, median 1.1 to 2.1. Up and down: 2.96 at most from 4 m on. **3 m away: 3.16** (Corviknight; median 2.77): the camera alone, see F355. Ordinary aiming past an enemy 14 m away: under 1.3 |
 | No state for less than its hold | A pole, a fence and a doorway at walking speed: every state stays 0.06 s or longer |
 | Told apart in greyscale | Three shapes; out of reach is the plain ring dimmed (`tests/hudmodel.test.ts`) |
-| `perf-sim-mesh-50` | Passes: p95 0.380 ms, p99 0.433 ms (at most 2 and 3 ms). The branch point on the same machine, minutes earlier: 0.213 and 0.286 ms. About two thirds of the rise is the distance rule (one run each: p95 0.443 ms with it, 0.332 ms without) |
+| `perf-sim-mesh-50` | Passes: p95 0.380 ms, p99 0.433 ms (at most 2 and 3 ms). The branch point on the same machine, minutes earlier: 0.213 and 0.286 ms. About two thirds of the rise is the distance rule (one run each: p95 0.443 ms with it, 0.332 ms without). The 500-Pokémon benchmark, never judged (D49): p95 2.173 ms, p99 2.392 ms; 1.778 and 2.089 ms on 2026-12-17 |
 
 An enemy under the crosshair decides beside a nearer one: 30 placements (one 3 or 5 m away, the other 6 to 12 m, 2 to 12° apart,
 level and 2 m up) × 58 heroes, no shot lost that a shot at the farther enemy alone would have hit.

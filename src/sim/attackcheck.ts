@@ -64,7 +64,7 @@ const PATHQ = spatialQuery({ mask: MASK.shot, block: SK.enemy | SK.body, pierce:
 /** how a straight path ended: at its length, on the world, on a body, on an enemy; where, on what, and whether it met the
  *  enemy asked for */
 export const END = { why: 0, t: 0, x: 0, y: 0, z: 0, kind: 0, id: -1 };
-export const WHY = { range: 0, world: 1, body: 2, enemy: 3, target: 4 } as const;
+export const WHY = { range: 0, solid: 1, body: 2, enemy: 3, target: 4 } as const;
 /** Follow a straight path from A's origin along (ux, uy, uz) for `len` m, by the shot's rules: it passes `pierce` actors and
  *  stops on the next, or on the world. Writes END. `target`: stop on this enemy, whatever pierce is left (−1: none).
  *  `counted`: enemies that do not count are not there */
@@ -74,7 +74,7 @@ export function followPath(ctx: SimContext, A: AimState, ux: number, uy: number,
   let left = pierce < 0 ? Infinity : pierce, at = -1, why: number = WHY.range;
   for (let k = 0; k < n && at < 0; k++) {
     const kind = PATH.kind[k], id = PATH.id[k];
-    if (kind & SK_WORLD) { at = k; why = WHY.world; }
+    if (kind & SK_WORLD) { at = k; why = WHY.solid; }
     else if (kind === SK.enemy) {
       if (id === target) { at = k; why = WHY.target; }
       else if (!counted || enemyCounts(ctx, id)) { if (left > 0) left--; else { at = k; why = WHY.enemy; } }
@@ -151,7 +151,7 @@ export function followBeam(ctx: SimContext, s: MoveSpec, A: AimState, touch: (ki
   const cf = combatFlags(ctx), room = needsOf(ctx.rules, s.key, s.archetype).room, need = ctx.enemies.cap + ctx.bodies.cap;
   if (BEAMC.cap < need) BEAMC = new Contacts(need);
   let end = beamLength(ctx, s), why: number = WHY.range, kind = 0, id = -1;
-  if (worldOf(ctx).raycast(A.ox, A.oy, A.oz, A.ux, A.uy, A.uz, end, SK_WORLD, BEAMW, room, 0, cf)) { end = BEAMW.t; why = WHY.world; kind = BEAMW.kind; }
+  if (worldOf(ctx).raycast(A.ox, A.oy, A.oz, A.ux, A.uy, A.uz, end, SK_WORLD, BEAMW, room, 0, cf)) { end = BEAMW.t; why = WHY.solid; kind = BEAMW.kind; }
   BEAMQ.actorR = s.radius; BEAMQ.actorH = s.radius;
   const n = sweep(ctx, A.ox, A.oy, A.oz, A.ux, A.uy, A.uz, end, BEAMQ, BEAMC);
   let left = s.pierce < 0 ? Infinity : s.pierce;
@@ -220,7 +220,7 @@ export function vortexAt(ctx: SimContext, s: MoveSpec, A: AimState): typeof END 
   const reach = reachOf(ctx, s), len = A.dist < reach ? A.dist : reach, room = needsOf(ctx.rules, s.key, s.archetype).room;
   const stop = worldOf(ctx).raycast(A.ox, A.oy, A.oz, A.ux, A.uy, A.uz, len, SK_WORLD, WAY, room, 0, combatFlags(ctx));
   const t = stop ? Math.max(0, WAY.t - (WAY.t < A.dist - 1e-3 ? SET_BACK : 0)) : len;
-  END.why = stop ? WHY.world : WHY.range; END.t = stop ? WAY.t : len; END.kind = stop ? WAY.kind : 0; END.id = stop ? WAY.id : -1;
+  END.why = stop ? WHY.solid : WHY.range; END.t = stop ? WAY.t : len; END.kind = stop ? WAY.kind : 0; END.id = stop ? WAY.id : -1;
   END.x = A.ox + A.ux * t; END.y = A.oy + A.uy * t; END.z = A.oz + A.uz * t;
   return END;
 }
@@ -247,7 +247,7 @@ export function checkAttack(ctx: SimContext, s: MoveSpec, A: AimState): void {
   const len = Math.min(reach, need);
   let met = false, first = false, stops = 0, paths = 1;
   // END, once a path is followed: does it stop the attack?
-  const stopped = () => (END.why === WHY.world || END.why === WHY.body) && !(END.kind === A.hitKind && END.id === A.hitId && END.kind === SK.body)
+  const stopped = () => (END.why === WHY.solid || END.why === WHY.body) && !(END.kind === A.hitKind && END.id === A.hitId && END.kind === SK.body)
     && (X >= 0 || END.t < A.dist - limit);
   const block = () => { if (stops++ === 0) { A.blockKind = END.kind; A.bx = END.x; A.by = END.y; A.bz = END.z; } };
   switch (s.archetype) {
@@ -282,7 +282,7 @@ export function checkAttack(ctx: SimContext, s: MoveSpec, A: AimState): void {
       for (let k = 0; k < SAMPLES; k++) {
         const f = fanTurn(ctx, A.ux, A.uy, A.uz, (k / (SAMPLES - 1) - 0.5) * 2 * s.radius);
         followPath(ctx, A, f.x, f.y, f.z, len, 0, N.room, -1, -1, true);
-        if (END.why === WHY.world && END.t < len - limit) shut++;
+        if (END.why === WHY.solid && END.t < len - limit) shut++;
       }
       A.share = shut / SAMPLES;
       if (!met) { followPath(ctx, A, A.ux, A.uy, A.uz, len, 0, N.room, -1, X, true); if (stopped()) block(); }
