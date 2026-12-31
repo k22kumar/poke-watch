@@ -105,6 +105,7 @@ Deviations from the brief:
 ### Decided without asking (D10)
 
 1. The four rows that another session's checks disturbed were thrown away and measured again. The script now waits for
-   a quiet minute and marks a disturbed row.
+   a quiet minute and marks a disturbed row. The first navigation-count run was thrown away too: the counter threw on
+   hand-built maps and broke 20 tests. The repaired counter's run passed.
 2. The efficiency-core run was stopped after 180 s, as the brief allows. Its whole time is an estimate.
 
