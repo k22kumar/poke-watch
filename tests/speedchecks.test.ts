@@ -47,6 +47,12 @@ test('speed checks: a reading over its limit is disturbed, one that could not be
   assert.ok(readings(burst).gpu! < both.gpu!);
   assert.match(disturbance(burst, both)!, /graphics chip 30 % of one second \(limit 20 %\)/);
   assert.equal(disturbance([...Array(8).fill(lap(null, 0.05)), lap(null, 0.5, 0.1)], both), null, 'the rest of a second is no busiest second');
+  // one second of light work can put the number over the budget: a fail needs a chip that was quiet all the time
+  const light = [0, 0.09, 0, 0, 0, 0, 0, 0].map((g) => lap(null, g)), idle = [0, 0.02, 0, 0.01, 0, 0, 0, 0].map((g) => lap(null, g));
+  assert.equal(disturbance(light, both), null, 'within the budget: a verdict');
+  assert.match(disturbance(light, both, [], true)!, /graphics chip 9\.0 % of one second \(limit 3 % for a number over the budget\)/);
+  assert.equal(disturbance(idle, both, [], true), null, 'a slow build on a quiet chip fails');
+  assert.ok(both.gpuPeakOver! < both.gpuPeak!, 'the stricter limit never lets more through');
   // the machine itself slowed down
   assert.match(disturbance([lap(0)], { cores: 4 }, [{ energyMode: 'automatic', thermalPressure: 0 }, { energyMode: 'automatic', thermalPressure: 2 }])!, /thermal pressure 2/);
   assert.match(disturbance([lap(0)], { cores: 4 }, [{ energyMode: 'low', thermalPressure: 0 }])!, /low power mode/);

@@ -110,12 +110,18 @@ headless browsers used the chip for part of the time; those readings are in the 
 | The title or a paused game, and another session | 26 %, 55 %, 52 % | 2.01, 1.87, **4.25** |
 | A game that plays for a part of the 8 seconds | 3 %, 8 %, 9 %; in the busiest second 24 %, 30 %, 26 % | 2.75, 2.37, **4.56** |
 | Other graphics work for a part of the time (the reviewer) | 7 to 9 % | 2.86, 2.91, 3.09 |
+| Light graphics work for 1 s in 8 (the reviewer, 8 runs) | 1 to 3 %; in the busiest second 5 to 15 % | 2.50 to 3.35 five times, **4.39, 5.26, 5.51** at 9, 7 and 7 % |
+| The same (3 runs) | 2 to 5 %; in the busiest second 11, 5 and 15 % | 2.48, **4.18**, 2.39 |
 
 - On a quiet machine the number is between 1.99 and 2.63 ms. Beside other work it is between 1.87 and 9.04 ms. That other work can make it
   smaller is not established. A number that moves this much proves nothing, so a disturbed one within the budget is no pass.
 - The limits: 10 % of all the time, over every quiet and paused reading and under the title's; and 20 % of the busiest second. The check judges
   its slowest 5 % of frames, about 0.4 of the 8 seconds. So a short load moves the number while the mean stays low: 9 % gave 4.56 ms, a
   wrong FAIL (review round 1). Of the quiet and paused seconds the busiest read 20 % (at 2.50 ms), all others 12 % or less.
+- These two limits miss a second of light work, which can also put the number over the budget (4.18 ms at 5 %). No single limit separates it from
+  ordinary use of the computer. So a number **over the budget** has a stricter one: no second over 3 %. Then a FAIL comes only from a chip that
+  was quiet the whole time (quiet seconds read 0 to 2 %), and any other number over the budget is disturbed and is read again. This cannot
+  let a slow build through, because a disturbed check is no pass. What it costs: a slow build may need some repeats before it is called a FAIL.
 
 `shapechange` (p95 at most 2, p99 at most 3 ms) and `perf-sim-mesh-50` (the same bar), min of 3:
 
@@ -133,7 +139,8 @@ headless browsers used the chip for part of the time; those readings are in the 
   move the min of 3, but the raw p99 went from 0.67 to 1.57 ms.
 - The first commit had 4 cores for both. The `full` run then repeated two checks whose numbers had not moved, which cost 2.5 minutes.
 
-A planted slowdown is a FAIL, not "disturbed": `gpu-release` with 900 Pokémon 4.02 ms (others 8 % of the chip); `shapechange` with 260
+A planted slowdown is a FAIL, not "disturbed": `gpu-release` with 900 Pokémon 4.51 ms (others at most
+1 % in any second; its two tries before met ordinary use, 19 and 3 % in one second, and said "disturbed"); `shapechange` with 260
 Pokémon p95 2.31, p99 3.53 ms (others 2.1 cores); `perf-sim` at 50 with Node's optimiser off p95 4.94, p99 10.62 ms (others 6.8 cores).
 
 **In the runner.** Two runs met a load, and the check passed by itself in the same run.
@@ -154,6 +161,9 @@ Pokémon p95 2.31, p99 3.53 ms (others 2.1 cores); `perf-sim` at 50 with Node's 
   about the machine. Their effect on the numbers was not measured. Cost: work that finishes in low power mode waits until the mode changes.
 - *Two limits for the graphics chip, the mean and the busiest second.* Alternatives: the mean alone (it let a wrong FAIL through); the busiest second
   alone (the title holds the chip 14 to 19 % of every second, and a quiet one can read 20 %).
+- *A stricter limit for a number over the budget.* Alternatives: the strict limit for every number (ordinary use of the computer would hold back
+  checks that pass); a control scene in the same run (more code, and QM6 brings `main`'s version as the control). The wait before a repeat uses
+  the ordinary limits, so a slow build beside light work repeats until a quiet moment or the end of `--wait`.
 - *The limits and the waiting time are at the top of `scripts/lib/machineload.mjs`* (`LIMITS`, `REPEAT`), not in the gates' table: `gpugate.mjs`
   runs in plain Node and cannot read the TypeScript table. A gate names its row (`speed`).
 - *30 minutes of waiting.* A run holds its session meanwhile. `--wait` changes it.
@@ -173,3 +183,9 @@ Pokémon p95 2.31, p99 3.53 ms (others 2.1 cores); `perf-sim` at 50 with Node's 
 - Blocking: `gpu-release` judged beside a load that covered only a part of the measured time, because the mean stayed under 10 %. Now the
   busiest second has a limit too. A test holds a burst whose mean is under the limit.
 - Record: the quiet readings, "also faster", what the runs show, the place of the settings, the name of the first version. Done.
+
+### Review round 2 (2026-12-31): FIX, 1 blocking item, 3 record items
+
+- Blocking: light graphics work for one second in eight, under both limits, still gave a wrong FAIL in 3 of 8 runs. Now a number over the budget
+  needs a chip that was quiet in every second. A test holds such a burst.
+- Record: the readings of the short bursts, the planted slowdown read again, this entry. Done.

@@ -55,7 +55,7 @@ const { machine, ...gl } = await measure('webgl');
 console.log(JSON.stringify(gl));
 // the page did what the gate measures; a page that did not is a FAIL, whatever else the machine did
 const sound = !gl.error && /WebGL/.test(gl.actual ?? '') && gl.gpuMs && gl.pokemon >= CROWD_N && gl.res === `${W}x${H}` && /^authored:/.test(gl.shipped?.model ?? '');
-if (sound && reportMachine('gpu-release', machine.laps, machine.states, `WebGL 2 GPU p95 ${gl.gpuMs.p95.toFixed(2)} ms`)) process.exit(DISTURBED_EXIT);
+if (sound && reportMachine('gpu-release', machine.laps, machine.states, `WebGL 2 GPU p95 ${gl.gpuMs.p95.toFixed(2)} ms`, gl.gpuMs.p95 > BUDGET)) process.exit(DISTURBED_EXIT);
 const glOk = sound && gl.gpuMs.p95 <= BUDGET;
 console.log(`${glOk ? 'ok  ' : 'FAIL'} WebGL 2 GPU p95 ${gl.gpuMs ? gl.gpuMs.p95.toFixed(2) : 'n/a'} ms <= ${BUDGET} ms at ${gl.res ?? '?'} with ${gl.pokemon ?? '?'} Pokémon on the shipped ${gl.shipped?.map ?? '?'} (${gl.actual ?? gl.error})`);
 if (!glOk) fail = true;

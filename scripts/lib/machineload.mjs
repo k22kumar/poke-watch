@@ -11,10 +11,11 @@ export const DISTURBED_EXIT = 75;
 
 /** What other programs may use while a speed check measures (docs/tasks/QM7.md "Measured"). `gpu`: the share of the time that
  *  their work holds the graphics chip, 0 to 1. `gpuPeak`: the same in the busiest second. The check judges its slowest frames, so
- *  a short load moves the number while the mean stays low. `cores`: the processor cores that they keep busy. The key is a
+ *  a short load moves the number while the mean stays low. `gpuPeakOver`: the limit in place of `gpuPeak` when the number is over
+ *  its budget: a fail needs a chip that was quiet in every second, because a second of light work can make one. `cores`: the processor cores that they keep busy. The key is a
  *  gate's `speed`. */
 export const LIMITS = {
-  'gpu-release': { gpu: 0.1, gpuPeak: 0.2 },
+  'gpu-release': { gpu: 0.1, gpuPeak: 0.2, gpuPeakOver: 0.03 },
   'perf-sim': { cores: 8 },
   shapechange: { cores: 5 },
 };
@@ -91,11 +92,15 @@ export function readings(laps) {
   return { cores: c.length ? Math.max(...c.map((l) => l.cores)) : null, gpu: sec ? g.reduce((n, l) => n + l.gpu * l.sec, 0) / sec : null, gpuPeak: g.length ? Math.max(0, ...g.filter((l) => l.sec >= WHOLE_LAP).map((l) => l.gpu)) : null };
 }
 
-/** Why a reading is disturbed, or null. Low power mode and thermal pressure slow the machine itself, so they count too. */
-export function disturbance(laps, limit, states = []) {
-  const r = readings(laps), why = [];
-  if (limit.gpu !== undefined && r.gpu !== null && r.gpu > limit.gpu) why.push(`other programs held the graphics chip ${(100 * r.gpu).toFixed(0)} % of the time (limit ${100 * limit.gpu} %)`);
-  else if (limit.gpuPeak !== undefined && r.gpuPeak !== null && r.gpuPeak > limit.gpuPeak) why.push(`other programs held the graphics chip ${(100 * r.gpuPeak).toFixed(0)} % of one second (limit ${100 * limit.gpuPeak} %)`);
+/** a share as a number of percent, with a decimal where it is small */
+const percent = (x) => (100 * x).toFixed(x < 0.1 ? 1 : 0);
+
+/** Why a reading is disturbed, or null. Low power mode and thermal pressure slow the machine itself, so they count too. `over`:
+ *  the number is over its budget, and the stricter limit holds. That never helps a slow build: a disturbed check is no pass. */
+export function disturbance(laps, limit, states = [], over = false) {
+  const r = readings(laps), why = [], strict = over && limit.gpuPeakOver !== undefined, peak = strict ? limit.gpuPeakOver : limit.gpuPeak;
+  if (limit.gpu !== undefined && r.gpu !== null && r.gpu > limit.gpu) why.push(`other programs held the graphics chip ${percent(r.gpu)} % of the time (limit ${100 * limit.gpu} %)`);
+  else if (peak !== undefined && r.gpuPeak !== null && r.gpuPeak > peak) why.push(`other programs held the graphics chip ${percent(r.gpuPeak)} % of one second (limit ${100 * peak} %${strict ? ' for a number over the budget' : ''})`);
   if (limit.cores !== undefined && r.cores !== null && r.cores > limit.cores) why.push(`other programs kept ${r.cores.toFixed(1)} processor cores busy (limit ${limit.cores})`);
   if (states.some((s) => s.energyMode === 'low')) why.push('the computer was in low power mode');
   const hot = Math.max(0, ...states.map((s) => s.thermalPressure ?? 0));
@@ -104,16 +109,16 @@ export function disturbance(laps, limit, states = []) {
 }
 
 /** The two lines of a speed check: `machine:` with its readings and, when it was disturbed, `disturbed:` with the reason and
- *  the number that it does not judge. Returns the reason, or null. */
-export function reportMachine(check, laps, states, measured) {
+ *  the number that it does not judge. `over`: that number is over its budget. Returns the reason, or null. */
+export function reportMachine(check, laps, states, measured, over = false) {
   const r = readings(laps), limit = LIMITS[check], hot = Math.max(...states.map((s) => s.thermalPressure ?? -1));
   const said = [
-    limit.gpu !== undefined && `graphics chip ${r.gpu === null ? 'not read' : `${(100 * r.gpu).toFixed(0)} %`} (limit ${100 * limit.gpu} %)`,
-    limit.gpuPeak !== undefined && r.gpuPeak !== null && `at most ${(100 * r.gpuPeak).toFixed(0)} % in a second (limit ${100 * limit.gpuPeak} %)`,
+    limit.gpu !== undefined && `graphics chip ${r.gpu === null ? 'not read' : `${percent(r.gpu)} %`} (limit ${100 * limit.gpu} %)`,
+    limit.gpuPeak !== undefined && r.gpuPeak !== null && `at most ${percent(r.gpuPeak)} % in a second (limit ${100 * (over ? limit.gpuPeakOver ?? limit.gpuPeak : limit.gpuPeak)} %)`,
     limit.cores !== undefined && `${r.cores === null ? 'cores not read' : `${r.cores.toFixed(1)} cores`} (limit ${limit.cores})`,
   ].filter(Boolean).join(', ');
   console.log(`machine: other programs' use: ${said}; thermal pressure ${hot < 0 ? 'not read' : hot}`);
-  const why = disturbance(laps, limit, states);
+  const why = disturbance(laps, limit, states, over);
   if (why) console.log(`disturbed: ${why}; no verdict on ${measured}`);
   return why;
 }
