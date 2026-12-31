@@ -1294,10 +1294,12 @@ From `docs/hero-shooter-pivot.md` §11 unless marked. The queue item each belong
   request; `chore/no-personal-paths`). Nine lines in six files, all replaced: a path in the repository or beside it is
   relative, any other keeps its last parts after `(outside)/`; no measured number changed. `tools/actorsheet.ts`,
   `tools/benchsheet2.ts` and `tools/watersheet.ts` wrote such paths into their `results.json`; they use `recordPath`
-  (`scripts/lib/runcost.ts`) now. Local commit hooks in the shared `.git/hooks` block a new one, in the files, the
-  file names, the message and the commit's author; they are not in the repository, so a new clone does not have them.
-  The old commits keep the lines: the history is not rewritten. Still true: the contact sheets' `.html` pages that
-  these tools write hold full paths, so commit the pictures and not the pages.
+  (`scripts/lib/runcost.ts`) now. Local commit hooks in the shared `.git/hooks` stop a new one in a commit's files,
+  file names, message and author. They do not check an automatic merge, and they are not in the repository, so a new
+  clone does not have them. The old commits keep the lines: the history is not rewritten. Two sources are left, and
+  only the hooks stop them: the `.html` pages of `tools/actorsheet.ts` (in its frames folder), `tools/benchsheet2.ts`,
+  `tools/gtsheet.ts` and `tools/plantsheet.ts` hold full paths, so commit the pictures and not the pages; and
+  `tools/s2matrix.mjs` and `tools/vsperf.mjs` save a failed run's error text, which holds the build path as typed.
 
 ### Found in C1 (2026-11-23)
 
