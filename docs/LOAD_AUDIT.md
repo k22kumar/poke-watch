@@ -21,7 +21,7 @@ Three rules for this record, and for every later entry in it:
 4. The complaint does not follow the amount of checking (finding 4). It points at what else ran: the open game, the dev
    server, four render-profile runs in one evening, and the energy mode.
 5. Real waste exists: a rebuild every second by the dev server while a game tab is open (fixed by QM3), a page that
-   draws at the display's rate in every state (fixed for a pause, the end screen and a title without the focus by QM8),
+   draws at the display's rate in every state (fixed for a pause, the end screen and the title by QM8),
    repeats that prove nothing new, and work inside the suite that proves nothing.
 6. Fewer test workers do not make less heat. They halve the peak and double the time.
 
@@ -176,8 +176,8 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
     reader; measured by QM1: 120 draws a second and 12 to 22 W above no game on the laptop screen). `src/main.ts` has
     no frame cap, no drawing on demand and no handling of focus or visibility: playing, paused, the end screen and the
     title all draw. A hidden tab stops only because the browser stops animation frames. The scene draws at the
-    display's full pixel ratio. Done for a pause, the end screen and a title without the focus by QM8 (2026-12-30).
-    Play and the title in use draw at the display's rate: the owner's choice.
+    display's full pixel ratio. Done by QM8 (2026-12-30): a pause and the end screen stand still, the title draws at most
+    60 frames a second, 30 without the focus. Play draws at the display's rate: the owner's choice (D67).
 14. **A paused run gets dearer with time** (read in code; checked by a second reader; QM1 read about 27 W paused with
     a full list against 21 W playing). Ambient particles spawn on the
     wall clock and age on the sim clock, which stands still: up to 2,500 after about 8 minutes

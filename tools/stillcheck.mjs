@@ -3,6 +3,7 @@
 // and without the focus, play, a pause and everything that must still redraw one, the resume, the tab shown again, and a
 // run that has ended.
 //   node tools/stillcheck.mjs <build dir>
+// Last, alone, the title and a match on a display of 144 Hz.
 // The pad is a virtual one, a page's own `navigator.getGamepads`.
 // Prints `ok` or `FAIL` lines; exits 1 on a FAIL. A headless page cannot be hidden, so the tab's return is the page's own
 // event after a blocked main thread, and the missing focus is `document.hasFocus` answering false.
@@ -62,9 +63,11 @@ const spread = (p, png) => p.evaluate(async (src) => {
   return { w: im.naturalWidth, h: im.naturalHeight, sd: Math.sqrt(q / n - (m / n) ** 2) };
 }, `data:image/png;base64,${png.toString('base64')}`);
 
-/** the scene's picture, to be compared byte for byte. The HUD is left out: a resize lays it out again, and the browser then
- *  paints its move tiles a little differently on some pages (docs/tasks/QM8.md "Measured") */
-const scene = (p) => p.screenshot({ style: '#hud { opacity: 0 !important; }' });
+/** the scene's picture, to be compared byte for byte. The HUD and the menus are left out: a resize lays them out again, and
+ *  the browser then paints the move tiles a little differently on some pages (docs/tasks/QM8.md "Measured") */
+const scene = (p) => p.screenshot({ style: '#ui { opacity: 0 !important; }' });
+/** the backdrop's turn, rad/s (src/main.ts BACKDROP_TURN) */
+const TURN = 0.08;
 
 async function title() {
   const p = await open('');
@@ -75,6 +78,50 @@ async function title() {
   const off = await over(p, 3000);
   check(off.draws / off.s <= 32 && off.draws / off.s >= Math.min(25, off.raf / off.s / 3), `the title without the focus: ${(off.draws / off.s).toFixed(1)} frames a second of ${(off.raf / off.s).toFixed(1)}`);
   check(Math.abs(off.turn / on.turn - 1) < 0.15, `its backdrop turns as fast (${on.turn.toFixed(4)} and ${off.turn.toFixed(4)} rad/s)`);
+  await p.close();
+}
+
+/** a display of 144 Hz, which headless Chrome does not have: the page's animation frames come from a timer on that grid */
+async function fast() {
+  const HZ = 144;
+  const p = await open('', `(${(hz) => {
+    let q = new Map(), id = 0, k = 0;
+    window.requestAnimationFrame = (f) => { q.set(++id, f); return id; };
+    window.cancelAnimationFrame = (i) => { q.delete(i); };
+    const t0 = performance.now(), chan = new MessageChannel();
+    const tick = () => {
+      const n = Math.floor((performance.now() - t0) * hz / 1000);
+      if (n > k) { k = n; const run = q; q = new Map(); for (const f of run.values()) f(t0 + k * 1000 / hz); }
+      setTimeout(() => chan.port2.postMessage(0), 1);
+    };
+    chan.port1.onmessage = tick; tick();
+  }})(${HZ})`);
+  await p.waitForTimeout(500);
+  const rate = (o) => o.draws / o.s, loop = (o) => o.raf / o.s;
+  const on = await over(p, 4000);
+  check(loop(on) > 100 && rate(on) <= 61 && rate(on) >= 55, `at ${loop(on).toFixed(0)} Hz the title with the focus: ${rate(on).toFixed(1)} frames a second`);
+  check(Math.abs(on.turn / TURN - 1) < 0.03, `its backdrop turns at ${on.turn.toFixed(4)} rad/s (${TURN})`);
+  await p.evaluate(() => { document.hasFocus = () => false; });
+  const off = await over(p, 4000);
+  check(rate(off) <= 31 && rate(off) >= 27, `without the focus: ${rate(off).toFixed(1)} frames a second of ${loop(off).toFixed(0)}`);
+  check(Math.abs(off.turn / TURN - 1) < 0.03, `its backdrop turns at ${off.turn.toFixed(4)} rad/s`);
+  // a resize clears the canvas: the very next frame draws it, or the title would blink
+  const late = await p.evaluate(() => new Promise((done) => {
+    let n = 0, bad = 0;
+    const go = () => { if (n++ === 20) { done(bad); return; } const d = window.__c.draws; window.dispatchEvent(new Event('resize')); requestAnimationFrame(() => { if (window.__c.draws === d) bad++; setTimeout(go, 13); }); };
+    requestAnimationFrame(go);
+  }));
+  check(late === 0, `a resized title is drawn on the next frame (${20 - late} of 20)`);
+  await p.evaluate(() => { delete document.hasFocus; });
+  // a match, through the menus
+  await p.locator('.title-actions button', { hasText: 'Play' }).first().click();
+  await p.locator('.mon.hero[aria-label^="Charmander,"]').first().click();
+  const pick = await over(p, 1500);
+  check(rate(pick) <= 62, `the hero pick, over the same backdrop: ${rate(pick).toFixed(1)} frames a second`);
+  await p.locator('.select-actions button', { hasText: 'Start' }).first().click();
+  await p.waitForFunction(() => window.pokewatch.ctx && !window.pokewatch.loading && window.pokewatch.ctx.time > 0.5, null, { timeout: 60000 });
+  const play = await over(p, 3000);
+  check(play.sim > 2.5 && play.draws >= play.raf - 2 && loop(play) > 100, `a match started from it: every frame (${rate(play).toFixed(1)} of ${loop(play).toFixed(1)} a second)`);
   await p.close();
 }
 
@@ -231,5 +278,5 @@ async function ended() {
 }
 
 // each on a page of its own, side by side: what is counted is each page's own frames
-try { await Promise.all([title(), pause(), why(), resume(), pad(), ended()]); } finally { await b.close(); }
+try { await Promise.all([title(), pause(), why(), resume(), pad(), ended()]); await fast(); } finally { await b.close(); }
 process.exit(fail ? 1 : 0);

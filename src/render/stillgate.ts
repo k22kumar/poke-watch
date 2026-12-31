@@ -55,19 +55,30 @@ export class StillGate {
   }
 }
 
-/** the title's backdrop turns slowly behind the menus. In a window the player is not using, that turn is drawn at this
- *  rate instead of the display's; the turn's speed is the same (0.15° a frame) */
-export const UNFOCUSED_TITLE_FPS = 30;
+/** the title's backdrop turns slowly behind the menus. It is drawn at most this often a second, however fast the display
+ *  is, and less often in a window the player is not using. The turn's speed is the same at any rate. Play has no limit */
+export const TITLE_FPS = 60, UNFOCUSED_TITLE_FPS = 30;
+/** a frame this much early (seconds) still counts as on time, so a 60 Hz display's uneven frames are all drawn */
+const SLACK = 0.001;
 
-/** Seconds of the title to draw now, or 0 to wait: every frame while the window has the focus */
+/** Seconds of the title to draw now, or 0 to wait */
 export class TitlePacer {
   private due = 0;
+  private since = 0;
+  private asked = false;
+
+  /** the picture is gone (a resize clears the canvas): the next frame is drawn whatever the rate */
+  ask() { this.asked = true; }
+
   next(dt: number, focused: boolean): number {
-    this.due += dt;
-    // a frame's rounding: at 60 Hz every second frame, at 120 Hz every fourth
-    if (!focused && this.due < 1 / UNFOCUSED_TITLE_FPS - 0.002) return 0;
-    const t = this.due;
-    this.due = 0;
+    this.due += dt; this.since += dt;
+    const step = 1 / (focused ? TITLE_FPS : UNFOCUSED_TITLE_FPS);
+    if (this.since <= 0 || (!this.asked && this.due < step - SLACK)) return 0;
+    // what is over counts towards the next one: 144 Hz has no even share of 60 (it draws after 2, 2 and 3 frames). A long
+    // frame leaves less than one step over, so it is not made up for with a run of quick ones
+    this.due = Math.max(0, this.due - step) % step;
+    const t = this.since;
+    this.since = 0; this.asked = false;
     return t;
   }
 }
