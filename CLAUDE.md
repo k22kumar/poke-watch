@@ -161,6 +161,15 @@ technical detail, exact constraints and important nuance.
   is its capsule on the character controller (`WorldQuery.mover`), and wide footprints route with the wide navigation
   groups (`src/sim/navseam.ts`).
 
+## Data first (docs/DATA.md)
+- Put a value in data when the owner could want a different one and the code would not change. This covers numbers,
+  content and the conditions of a rule.
+- Find its home first (docs/DATA.md section 3). Extend that table. Do not make a second source.
+- Keep mathematics, tolerances, capacities and file layouts in code.
+- Do not compare a content name (`=== 'blaze'`) in `src/sim/`. Put the trait on that content's row.
+- Change the data, its checks, its doc and its tests in one commit. A test pins a relation, never a tuned value (D22).
+- A move to data does not change play: every replay prints "as recorded".
+
 ## The Hold on 3D maps
 - The Hold's point is the map's first `contest` marker, and the Raid party starts at the `staging` marker named
   `stageB` (`src/sim/modes/hold.ts`; ROADMAP F296); no authored map has them yet.

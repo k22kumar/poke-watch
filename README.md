@@ -187,6 +187,7 @@ export const lifesteal: Mod = {
 
 ## Docs
 
+- `docs/DATA.md`: the data standard: what is data, where each kind lives, the fixed order of the layers, and the steps for every task.
 - `docs/OVERHAUL_3D.md`: the 3D overhaul: decisions D1–D7, the WorldModel contract, the migration rules and the tasks.
 - `docs/hero-shooter-pivot.md`: the pivot from the survivor game: inventory, decisions (Q1–Q51), the removal order and progress.
 - `docs/HEROES.md`: stats, speed band, kits, the prototype list. `docs/STATS_GROWTH_TARGET.md`: the stats and growth design.

@@ -85,7 +85,8 @@ Commit nothing, write nothing, create no branch or worktree.
    Write to a shared-checkout path and any git command aimed at the shared checkout (even `git -C <shared> status`), so
    nothing can land there by mistake. It also refuses a compound command with git in it that it cannot verify: run
    plain, separate git commands from the worktree.
-3. Implement the brief per `CLAUDE.md` and the rules for its type (`docs/PROCESS.md` "Work types").
+3. Implement the brief per `CLAUDE.md` and the rules for its type (`docs/PROCESS.md` "Work types"). For the values,
+   content and conditions it adds or touches, follow `docs/DATA.md` section 10.
 4. Commit, then run the brief's gate profile once on that commit: `npx tsx scripts/gates.ts --profile <profile>`. It
    includes `npm run check`'s steps: do not run `npm run check` again. While coding, use the quick loop of
    `docs/TESTING.md`.

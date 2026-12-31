@@ -16,15 +16,18 @@ Write the parts in this order:
 4. **Goal**. For gameplay work, add the experience goal in the owner's words.
 5. **Scope**: what the task builds or changes.
 6. **Out of scope**: what it must not touch.
-7. **Records to read**, with section numbers.
-8. **Open questions**, sorted as in `/next-task` step 2: decide now, can wait (how the work keeps both answers open),
+7. **Data**: the values, content and conditions this task adds or touches, and the table for each (`docs/DATA.md`
+   section 3). "None" is an answer. A brief written before 2026-12-31 has no such part: the task lists them when it
+   starts.
+8. **Records to read**, with section numbers.
+9. **Open questions**, sorted as in `/next-task` step 2: decide now, can wait (how the work keeps both answers open),
    needs play (a "what to look for" line).
-9. For an experiment: the **hypothesis**, the **variants**, the **flag** (off by default) and **what to look for**.
-10. **Gate profile**: the `scripts/gates.ts` profile, and any gate the brief allows to be skipped or not built yet.
-11. **Stop conditions**: what makes the task stop and report.
-12. **F-number note**: take the next free F- and D-numbers across `main` and the branches in flight at the time of
+10. For an experiment: the **hypothesis**, the **variants**, the **flag** (off by default) and **what to look for**.
+11. **Gate profile**: the `scripts/gates.ts` profile, and any gate the brief allows to be skipped or not built yet.
+12. **Stop conditions**: what makes the task stop and report.
+13. **F-number note**: take the next free F- and D-numbers across `main` and the branches in flight at the time of
     writing (`docs/PROCESS.md` "F-numbers and D-numbers").
-13. The line "Set the row to its end state on the branch."
+14. The line "Set the row to its end state on the branch."
 
 ## When a brief goes
 

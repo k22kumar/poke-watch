@@ -163,7 +163,7 @@ undo (the stop list). Do not ask about the push ("Merge and push").
 `.claude/agents/task-reviewer.md` reviews every task before it merges, with fresh context. Its ACCEPT is technical: it
 says the work is built correctly, never that the gameplay is wanted (D20). Its checks (the brief is current, scope,
 the owner's work and the guards, experiments, claims and gates, "Decided without asking", hash-invariant refactors,
-flagged twins, numbers, own gates, records) are written once, in that file's "Checks".
+flagged twins, numbers, own gates, records, data) are written once, in that file's "Checks".
 
 It returns ACCEPT, FIX (numbered, each with file:line, why and the expected result) or OWNER (questions with options).
 FIX and OWNER may come together. `/next-task` runs at most 3 review rounds.

@@ -21,6 +21,8 @@ changes a test, and never starts a task.
 - Read before you answer: `docs/PROCESS.md`, `docs/DESIGN.md`, `docs/ROADMAP.md` (decisions, rows), the subsystem doc of
   the mechanic (CLAUDE.md lists them), the code and its current values in `src/rules/`, the tests that pin it, and the
   queued briefs in `docs/tasks/`.
+- For a mechanic, a number or content, read `docs/DATA.md` too. Each brief you write names the data it adds or touches
+  and the table for each (its "Data" part).
 
 ## A new idea, or a feel complaint
 

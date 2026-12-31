@@ -89,6 +89,11 @@ Do every check. Note each result, with the command or file:line that shows it.
 10. **Judged on its own gates.** New 3D behaviour is judged on its own gates, not on parity with the tile game (D8).
 11. **Records.** The task's ROADMAP row is set to its end state on the branch. New F-rows use free numbers across `main`
     and the branches in flight. D10 choices are recorded.
+12. **Data.** Read the new numbers, content and conditions in the changed code against docs/DATA.md sections 1 to 4. A
+    value the owner could want to tune is in its table, with its unit and limits. Nothing got a second source. No new
+    comparison with a content name in `src/sim/`. The data, its checks, its doc and its tests changed together. A move to data
+    changed no replay. An item is blocking when it makes a second source or changes play; a number the task could have
+    moved is a record item.
 
 ## Blocking and record items
 
