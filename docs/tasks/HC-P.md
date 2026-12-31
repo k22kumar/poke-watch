@@ -108,10 +108,10 @@ Branch `feat/hc-p-split-default`. The HUD as shipped: docs/COMBAT_HUD.md section
 |---|---|
 | Every replay as recorded | the report's gate table (`checksum.ts all`) |
 | The page with no query equals `main`'s with `?hud=split`, apart from the status row | 0 pixels differ outside the row, at 1920 × 1080 and 1440 × 1080, with the real readings and in the lab's five scenes. In the first shot after the red glow of a hit, up to 8452 pixels differ by 1 of 255 while it fades; `main` against `main` shows the same, and 0.7 s later none differ |
-| With a badge of 34 and a distance of 52 the status row equals `main`'s | 16:9: 0 pixels differ in the five states of the lab. 4:3: the name over a badge stands 1 px higher, and nothing else differs (below) |
+| With a badge of 34 and a distance of 52 the status row equals `main`'s | 16:9: 0 pixels differ in the five states of the lab. 4:3: the name over a badge stands 1 px higher (below); no other part moves (a few hundred edge pixels of the row differ by at most 10 of 255) |
 | No part of a full status row touches another part, the number, the map's place or the free ground; the name clears the badge at every size | the least room on the four shapes is 5.2 px; 5.5 px at every size from 20 to 60 (`tools/hudsplit.mjs`, section `status`) |
 | The lit part of a status ring at least 4.5 to 1 | grass 12.3, dark 15.4, snow 10.7 |
-| No name of the console is left; `index.html` is smaller | one mention of a deleted test file, in the header of `tests/reticle.test.ts`; 2,091,639 to 2,074,669 bytes |
+| No name of the console is left; `index.html` is smaller | one mention of a deleted test file, in the header of `tests/reticle.test.ts`; 2,091,639 to 2,074,664 bytes |
 
 ### Where it departs from the brief
 
@@ -144,12 +144,12 @@ New: the name over a badge against every size of the slider, the parts of the st
 | Choice | Alternatives | Why |
 |---|---|---|
 | The name's distance (5.5 px) counts from the most room a badge takes while it stands: one stack away, breathing | from the badge's edge | a fixed distance from the edge is too short at 60 px, where that badge grows by 15 px. At 34 px it gives the old place |
-| The map's kept place counts with the name's real height | the fixed 68 px of before | the name's distance is a slider now. At 34 px it is the old place |
+| The map's kept place counts with the name's real height | the fixed 68 px of before | the name's distance is a slider now. At 34 px it is the old place (1 px higher at 4:3) |
 | The two values that differ from the mockup stand in the check, not in the mockup | a changed mockup | the mockup stays as the owner approved it |
 | The lab can move a slider of the panel (`tune`), for the check | clicks on the panel | the check walks 41 badge sizes in seconds |
 
-For a fifth of a second, while a stack arrives and makes it "one away", a badge is larger still. At 42 px it clears the name then too; from 44 px on
-the panel it can touch it for that moment.
+For a fifth of a second, while a stack arrives and makes it "one away", a badge is larger still. At the shipped 42 px its dark band then meets the
+name by about 0.3 px for one frame; a bigger badge on the panel meets it by a little more. At 34 px it stayed 0.8 px clear (measured by the reviewer).
 
 ### Needs play
 
