@@ -273,7 +273,7 @@ rests on. "Side": an origin 0.8 footprints to the side, which adds 0.28 to 0.32 
 | Sweeps: at most 3° per 1°, no step | 15 scenes, 58 heroes. Sideways: 3.00 at most, median 1.1 to 2.1. Up and down: 2.96 at most from 4 m on. **Not met 3 m away: 3.16** up and down (Corviknight; median 2.77): F355. Ordinary aiming past an enemy 14 m away: under 1.3 |
 | No state for less than its hold | A pole, a fence and a doorway at walking speed: every state stays 0.06 s or longer |
 | Told apart in greyscale | Three shapes; out of reach is the plain ring dimmed (`tests/hudmodel.test.ts`) |
-| `perf-sim-mesh-50` | Passes: p95 about 0.39 ms, p99 about 0.44 ms (at most 2 and 3 ms; the report has the gate's numbers). The branch point on the same machine, minutes earlier: 0.213 and 0.286 ms. About two thirds of the rise is the distance rule (one run each: p95 0.443 ms with it, 0.332 ms without). The 500-Pokémon benchmark, never judged (D49): p95 about 2.2 ms, p99 about 2.5 ms; 1.778 and 2.089 ms on 2026-12-17 |
+| `perf-sim-mesh-50` | Passes: p95 about 0.39 ms, p99 about 0.44 ms (at most 2 and 3 ms; the report has the gate's numbers). The branch point on the same machine, minutes earlier: 0.213 and 0.286 ms. About two thirds of the rise is the distance rule (one run each: p95 0.443 ms with it, 0.332 ms without). The 500-Pokémon benchmark, never judged (D49): p95 about 2.2 ms, p99 about 2.4 ms; 1.778 and 2.089 ms on 2026-12-17 |
 
 An enemy under the crosshair decides beside a nearer one: 30 placements (one 3 or 5 m away, the other 6 to 12 m, 2 to 12° apart,
 level and 2 m up) × 58 heroes, no shot lost that a shot at the farther enemy alone would have hit.
@@ -318,11 +318,13 @@ level and 2 m up) × 58 heroes, no shot lost that a shot at the farther enemy al
   `needsBy`), the distance rule (`distance`), which enemies count (`sight`), when an attack is blocked (`blocked`). The origins: `rules.anatomy.origins` (same file). The crosshair's
   look and hold: `src/ui/reticle.ts`. The testing panel's row: `src/rules/aimtrial.ts`.
 - No system names a move or a species.
-- In the rows of `rules.archetypes`, because the aimed and the planar path (the bots) both use them: the fans, how far past its range a
+- In the rows of `rules.archetypes`, because the aimed and the planar path (the bots) both use them: the fans (a drain's apart), how far past its range a
   kind picks a target, the lock, a volley's stray and gap, the homing turn, the out-and-back shot's way home, where a strike lands,
   a chain's width. They were numbers in `src/sim/moves.ts` and `src/sim/effects.ts`. The planar path plays as before: 11 moves in three
   combat modes, 15 s each with enemies and without, are identical tick by tick.
-- Left in code, for DA4a: what only one place reads (a chain's falloff, a dash's divisor, a boomerang's extra time).
+- Left in code, for DA4a: what only one place reads (a chain's falloff, a dash's divisor, a boomerang's extra time); how the planar
+  drain spaces its shots, 1 and 0.2, where the aimed one reads `drain.fan` (a drain fires one shot today); and the planar shot's
+  life, `× 1.25 + 0.2`, the older twin of `rules.aim.reachMult` and `reachPad`.
 - The testing panel's switch writes into the running game's copy of the rules on each frame (`src/main.ts`). docs/DATA.md section 5
   wants one function for that; DA2 builds it.
 

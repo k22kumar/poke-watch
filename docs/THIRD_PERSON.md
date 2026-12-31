@@ -204,8 +204,8 @@ composition, not from its code.
 ## Aiming and attacks
 
 Task TW4 (2026-12-31; D53 items 5 and 6, D66, D70). It replaces the shot along the crosshair's line (D51) and the shot from
-the eye (`viewSight`). The rules are in `src/sim/aim.ts` and `src/sim/attackcheck.ts`; the numbers are `rules.aim` and
-`rules.anatomy.origins` in `src/rules/defaults.ts`. Nothing names a species or a move in code.
+the eye (`viewSight`). The rules are in `src/sim/aim.ts` and `src/sim/attackcheck.ts`; the numbers are `rules.aim`,
+`rules.anatomy.origins` and the kind's row in `rules.archetypes`, all in `src/rules/defaults.ts`. Nothing names a species or a move in code.
 
 **Where an attack starts.** Every attack leaves the Pokémon from a named origin on its body: `mouth`, `hands` or `body`. The
 origins follow from the body's shape (`src/rules/anatomy.ts`), and a species can have its own row. The move's kind picks the
@@ -231,7 +231,7 @@ the shot passes. With no enemy near the crosshair, T is what the crosshair rests
 crosshair gives its own distance. Near an enemy, T keeps that enemy's distance as far as a player may lead a runner
 (`distance.leadSpeed`), then goes back to what the crosshair rests on. A farther enemy or a rock that is nearer to the crosshair
 takes over from a near one. The launch turns at most `distance.turnMost` (3) degrees for each degree of the crosshair, so it never
-jumps. The testing panel's "Aiming" row switches the rule off, to compare. Measured with `scripts/aimmiss.ts` (58 heroes, Water Gun,
+jumps (one exception, 3 m from an enemy: below). The testing panel's "Aiming" row switches the rule off, to compare. Measured with `scripts/aimmiss.ts` (58 heroes, Water Gun,
 a 1.0 m enemy, the crosshair where the enemy will be):
 
 | Scene | Rule off: height miss, median (worst); heroes whose shot passes under it | Rule on |
@@ -245,8 +245,8 @@ a 1.0 m enemy, the crosshair where the enemy will be):
 What it costs:
 - A shot aimed at a wall close beside an enemy lands high on the wall: T has the enemy's distance.
 - Steps remain where the picture itself has one: the edge of a wall, an enemy that comes out from behind it.
-- With an enemy 3 m away, up and down, the launch turns up to 3.2° for 1°. The camera alone does that: it turns in place behind a
-  tall Pokémon.
+- With an enemy 3 m away, up and down, the launch turns up to 3.16° for 1° (F355). With T at the enemy's distance the camera alone
+  turns the launch this fast: the lens turns in place behind a tall Pokémon.
 
 **What the crosshair says.** `checkAttack` follows the attack's own path with the attack's own functions, on every tick, for the
 move the player is about to use. It writes one of four states to `ctx.aim.state`:
