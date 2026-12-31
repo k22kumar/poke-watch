@@ -1021,7 +1021,8 @@ possible. Validation uses body eye heights. I4 decides whether to limit camera p
 - **"What you see is what you can hit."** Shots need line of sight from the clamped view point, so a capped giant
   cannot fire over cover it cannot see over. Size is balanced by hitbox, not by view.
   *Superseded for the player's aimed attacks by D51 (owner, 2026-12-07; ROADMAP "Owner decisions"): the viewer is the
-  camera. What the crosshair's line meets is what the attack hits (task AC).*
+  camera. What the crosshair's line meets is what the attack hits (task AC).* *Superseded again by TW4 (2026-12-31; D53, D70):
+  the attack leaves the Pokémon and the first thing on its own way takes the hit; the crosshair says so before the shot.*
 - **Consequence for the generator.** The Q7 camera table, the camera reasoning behind 3.70 m and the 8.00 m
   short-side rule (Q7a) are recomputed from the new camera law through the single framing source in `src/rules`
   (Q7c). Validation sight samples use the clamped view height. The camera-peek note (f) is resolved by this.
@@ -1128,6 +1129,11 @@ corner that the camera sees round and the Pokémon's eye does not. For those att
 attack-origin exploits" and "must not provide unintended information advantages" no longer apply. The owner was told
 that a Pokémon hidden behind a wall can then hit an enemy that cannot see it. The clauses still bind concealment,
 enemy detection and the hero bots (ROADMAP F275). The quote above is kept as given.*
+
+*TW4 (2026-12-31; D53 item 5, D66, D70) replaces that rule: every aimed attack starts on the Pokémon and is stopped by what is
+between, and only an enemy the Pokémon sees changes the crosshair or the aim. Q15c's two clauses hold for these attacks again,
+except that the owner keeps "if the crosshair sees past the corner, I can shoot past it" for the attack's middle line (D70 item
+2). docs/THIRD_PERSON.md "Aiming and attacks".*
 
 **CL grilling answers under Q15c (owner, 2026-11-25).**
 
@@ -1342,6 +1348,8 @@ enemy detection and the hero bots (ROADMAP F275). The quote above is kept as giv
   - *Superseded for the player's aimed attacks by D51 (owner, 2026-12-07; task AC): they fly along the crosshair's
     line from where it passes the eye's plane, and are drawn from the table's mouth, easing onto that line within
     about 1 m. The eye launch stays for the hero bots (CL-Q12, Stage 7A).*
+  - *Superseded by TW4 (2026-12-31): `rules.aim.viewSight` and the eye launch are gone. Attacks leave from the table's named
+    origins, which closes F88. The eye stays the point that sees (which enemies count, the information gate).*
 - **CL-Q11, the check's target end and a blocked shot (question f): the check ends at T, and a blocked shot fires
   and is reported.** T is the aim point (the first thing the crosshair ray meets). Under the flag the check is the
   shot's own volume swept from the eye point to T (`aim.ts` step 4). A blocked shot fires and meets the blocker (cover

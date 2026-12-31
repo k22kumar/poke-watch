@@ -190,28 +190,84 @@ composition, not from its code.
   the single framing source, `src/rules/framing.ts` (WORLDGEN3D Q7c), and `CHASE_CONFIG` reads them unchanged. The 3D
   rig has its own camera, `CAMERA` in `src/rules/camera.ts` (D69, 2026-12-30: the lens over the head, on the body's
   axis): docs/CAMERA.md "The game's camera". It replaced CL's law (the lens at the eye's height, at 60 %).
-- **Aim = camera.** The crosshair ray (`InputFrame.aim`, `aimRayOf(view)`) is the sample's lens and axis. The sim
-  traces it for the direct shots (bolt, orb) and beams: they leave the body's muzzle (class
-  height × 0.6 above the feet, ahead by the footprint) toward what the crosshair is on, in 3D, with no magnetism or lead,
-  and the crosshair turns red when cover stands between muzzle and target (Phase 2B/2C, `docs/THIRD_PERSON_IMPLEMENTATION.md`
-  §13, §14). This is the standard camera-ray targeting with physical attack origins: the camera picks the point, the body
-  is where the attack starts, and an obstruction the camera does not see is reported, not hidden. Under
-  `rules.aim.viewSight` (CL, off until X1a) the attack starts at the anatomical eye instead (`src/rules/anatomy.ts`,
-  `sim/aim.ts eyePoint`), the trace from the eye's plane, so what the eye sees is what the shot can reach. Under
-  `rules.aim.crosshairLine` (D51, task AC; on in the shipped game, and it wins over `viewSight` for the player) the
-  attack's origin is the crosshair's line itself: the shot starts where the line passes the eye's plane and flies along
-  it, so what the camera sees under the crosshair is what the shot hits (`sim/aim.ts`, "The crosshair's line"). The
-  body's mouth (the anatomy table's `mouth`) is then only where the attack is drawn from (docs/RENDER3D.md "The drawn
-  shot"); which origin is the gameplay one for other attacks stays ROADMAP F88. Every other move still
+- **Aim = camera.** The crosshair ray (`InputFrame.aim`, `aimRayOf(view)`) is the sample's lens and axis. The camera picks the
+  point; the attack starts on the Pokémon and flies there: "Aiming and attacks" below. Every other move
   reads `aimX/aimZ`: the crosshair ray against the terrain, 4–26 m from the Pokémon, nudged by the shoulder offset so they
   converge on the crosshair (`chaseAim`: the sideways part is eased in over the first 16 m, so with the wider shoulder
   the planar ring sits further inside the crosshair's ground point at close range than it did). R2 keeps the aim maths
   pole-safe (§18); Phase 3 sets the device assistance on the planar moves (§15). Clearance and the stair smoothing move
   the ray's origin (parallel) but never its direction. The 3D view draws no mark at the aim point or where a shot stops
-  (AR, owner 2026-12-02: aiming as in a conventional third-person shooter); the crosshair alone shows clear, blocked or
-  past reach. The tile view keeps its ground reticle until X1b (F176).
+  (AR, owner 2026-12-02: aiming as in a conventional third-person shooter); the crosshair alone shows its state. The tile view keeps its ground reticle until X1b (F176).
 - **Facing:** the sim turns the Pokémon toward its movement direction (and to the aim while a move is winding up). The
   camera never reads the facing; sprites pick their direction from the facing relative to the camera yaw.
+
+## Aiming and attacks
+
+Task TW4 (2026-12-31; D53 items 5 and 6, D66, D70). It replaces the shot along the crosshair's line (D51) and the shot from
+the eye (`viewSight`). The rules are in `src/sim/aim.ts` and `src/sim/attackcheck.ts`; the numbers are `rules.aim` and
+`rules.anatomy.origins` in `src/rules/defaults.ts`. Nothing names a species or a move in code.
+
+**Where an attack starts.** Every attack leaves the Pokémon from a named origin on its body: `mouth`, `hands` or `body`. The
+origins follow from the body's shape (`src/rules/anatomy.ts`), and a species can have its own row. The move's kind picks the
+origin, and a move can have its own row (`rules.aim.needs`, `needsBy`; read through `src/rules/moveneeds.ts`). A wall between the
+body and the origin moves the origin back to the body's middle line. A deck over the head pulls it down.
+
+**Where it goes.** The crosshair's line is the camera's ray. The aim point T is a point on that line. The attack flies straight
+from its origin to T with its own size and range, and the first thing in between stops it. Nothing bends it: no magnetism, no
+lead. The renderer draws every attack where the sim has it.
+
+**What stops it.** The world, with leaves open, and wall props solid up to their tops (`combatFlags`). The attack's middle line
+decides at a corner, so an attack passes where the crosshair sees past the corner (D70 item 2). `needs.room` is the clearance an
+attack wants from the world: a number per kind or per move, 0 for all of them today. A move that pierces, bypasses or goes round
+obstacles declares `passes`.
+
+**Which enemies count.** One rule for the crosshair and for the aim distance (`enemyCounts`): the Pokémon's eye sees a point of
+the enemy's body past everything that blocks sight, leaves included, and the player's picture shows one too. An enemy that does
+not count changes nothing before the attack: not the crosshair, not T, not the launch. The attack still hits it when it is in the
+way.
+
+**The aim distance.** The origin stands off the crosshair's line, so how far along the line T stands decides how high and how deep
+the shot passes. With no enemy near the crosshair, T is what the crosshair rests on. An enemy that counts and is under the
+crosshair gives its own distance. Near an enemy, T keeps that enemy's distance as far as a player may lead a runner
+(`distance.leadSpeed`), then goes back to what the crosshair rests on. A farther enemy or a rock that is nearer to the crosshair
+takes over from a near one. The launch turns at most `distance.turnMost` (3) degrees for each degree of the crosshair, so it never
+jumps. The testing panel's "Aiming" row switches the rule off, to compare. Measured with `scripts/aimmiss.ts` (58 heroes, Water Gun,
+a 1.0 m enemy, the crosshair where the enemy will be):
+
+| Scene | Rule off: height miss, median (worst); heroes whose shot passes under it | Rule on |
+|---|---|---|
+| on flat ground, 10 m away | 0.32 m (0.33); 0 | 0.06 m (0.12); 0 |
+| jumping, 1 m up, 10 m | 0.85 m (1.06); 22 | 0.06 m (0.11); 0 |
+| 2 m up, 10 m | 1.06 m (1.51); 40 | 0.06 m (0.10); 0 |
+| 4 m up, 9 m | 1.71 m (2.12); 58 | 0.09 m (0.12); 0 |
+| 2 m up, 5 m | 1.24 m (1.61); 58 | 0.07 m (0.13); 0 |
+
+What it costs:
+- A shot aimed at a wall close beside an enemy lands high on the wall: T has the enemy's distance.
+- Steps remain where the picture itself has one: the edge of a wall, an enemy that comes out from behind it.
+- With an enemy 3 m away, up and down, the launch turns up to 3.2° for 1°. The camera alone does that: it turns in place behind a
+  tall Pokémon.
+
+**What the crosshair says.** `checkAttack` follows the attack's own path with the attack's own functions, on every tick, for the
+move the player is about to use. It writes one of four states to `ctx.aim.state`:
+
+| State | When | On screen (placeholder shapes until TW7; `src/ui/reticle.ts`) |
+|---|---|---|
+| `target` | an enemy that counts is under the crosshair and the attack reaches it | red, a smaller ring with four ticks |
+| `blocked` | the world or a body stops the attack before it gets there | white, an open ring with a bar |
+| `far` | the enemy is past the attack's reach | the plain ring, dimmed |
+| `plain` | everything else: empty space, a wall aimed at on purpose, another enemy that takes the hit first | white, a ring |
+
+A state stays on screen for 0.06 s after the aim has left it, so a pole between the Pokémon and its target does not make the
+crosshair flicker (`ReticleHold`). A volley, a fan and a cone also report the share of their width that is blocked (`share`).
+The player may always attack. Only a move whose design needs a target (`needs.target`) waits for one.
+
+**Not on this path.** Thrown and placed moves and the ones around the body keep the ground aim (`aimX/aimZ`) until TW5 (F342). The
+bot and scripted input with no ray use the planar path. The aim assist of a gamepad or a touch screen works on the planar path
+only.
+
+**Tests:** `tests/attackaim.test.ts` (the crosshair against the attack for every kind, hidden enemies, walls, corners),
+`tests/aimdistance.test.ts` (the aim distance), `tests/aim3d.test.ts`, `tests/beam3d.test.ts`, `tests/camlaw.test.ts` (the origins).
 
 ## Overhaul: what was wrong (2026-11-18)
 Each problem was reproduced on the rig at HEAD b89fb55 before changing it, with a headless probe driving the real sim and
@@ -553,7 +609,8 @@ Measured figures are from `docs/camaudit/2026-11-18-after.json`; "before" is the
   spent 10 to 41 % of them looking over 60° down after one it could not reach (2 to 15 % before). The trade is
   `reticle.side` and `shoulderMax`: a smaller shoulder puts the widest rows of the sprite back in the keep-out, where
   they dissolve.
-- **The muzzle is further from the crosshair's line (criterion E5: not met).** The lens stands 1.4 to 6.6 m over the feet
+- **The muzzle is further from the crosshair's line (criterion E5: not met).** *(Closed by TW4, 2026-12-31: "Aiming and
+  attacks". The numbers here are the old rig's.)* The lens stands 1.4 to 6.6 m over the feet
   and 0.5 to 4 m to the side; shots leave the Pokémon at 0.6 × its class height. The crosshair was blocked in 28 to 38 %
   of a bot fight's aimed frames, against 7 to 27 % (the mark was "no more than 5 points over"; one species of seven
   meets it). Part of that is the bot's chase above; with the crosshair on an enemy, terrain or a wall stopped the shot in

@@ -238,3 +238,95 @@ Asked before the code, with the measurements of `scripts/aimmiss.ts` ("Record", 
    > consistent rather than also using red for "this will hit an enemy."
 
    The game has no online play, so network conditions cannot be tested; the owner was told.
+
+## Record (2026-12-31)
+
+Branch `feat/tw4-aiming`. The rules as built: docs/THIRD_PERSON.md "Aiming and attacks".
+
+### Step 1: the measurements before the change (`scripts/aimmiss.ts miss,cover,corners,width`)
+
+58 heroes with the shipped camera, a 1.0 m enemy 10 m away, the crosshair just ahead of it, the shot aimed at what the crosshair
+rests on. "Side": an origin 0.8 footprints to the side, which adds 0.28 to 0.32 m of side miss (median; worst 0.61 m).
+
+| Scene | Height miss, median (worst) | Heroes whose Water Gun passes under it |
+|---|---|---|
+| on flat ground | 0.30 m (0.37) | 0 |
+| jumping, 1 m up | 0.85 m (1.08) | 16 |
+| 2 m up, a wall at 40 m | 0.91 m (1.70) | 29 |
+| 2 m up, open sky | 1.04 m (1.70) | 41 |
+| 4 m up, open sky | 1.62 m (2.48) | 57 |
+
+- The stop of step 1 does not apply: most heroes miss a flier without the distance rule.
+- Low cover 5 m away: 58 heroes see over 0.45 m and 9 hit it; 46 and 43 at 0.90 m; 14 and 14 at 1.45 m.
+- Corners of the shape test ground, the share of free shots a wider shot would lose: 0.1 m 1.4 %, 0.2 m 2.8 %, 0.3 m 4.2 %,
+  0.4 m 5.9 %, 0.7 m 11.0 %, 0.9 m 15.8 %.
+- The picture against the body: a 0.4 m shot misses 0 % of the median hero's picture and 19.8 % of Avalugg's.
+
+### The pass marks
+
+| Mark | Result |
+|---|---|
+| The check and the attack agree | `tests/attackaim.test.ts`: every aimed kind, five heroes, open ground, a low wall and two corners, 1,990 shots at still enemies (1,532 on target, 361 out of reach, 97 blocked): the crosshair says on target exactly when the attack hits. Blocked shots end where the crosshair said |
+| Hidden enemies change nothing before contact | The same run with and without the enemy: identical state, aim point and launch on every tick it is hidden behind a wall, in a hedge, or behind a deck that hides it from the picture only. The attack still hits it |
+| Aiming ahead of an enemy 2 m up | 0 of 58 heroes pass under or over it, at 5, 10 and 15 m, and the same on the ground, 1 m and 4 m up. With the rule off: 58, 40 and 36. Runners and fliers at 5 m/s are hit |
+| The aim point is on the line | Within 1e-9 m on every tick of the sweeps |
+| Sweeps: at most 3° per 1°, no step | 15 scenes, 58 heroes. Sideways: 3.00 at most, median 1.1 to 2.1. Up and down: 2.96 at most from 4 m on. **3 m away: 3.16** (Corviknight; median 2.77): the camera alone, see F355. Ordinary aiming past an enemy 14 m away: under 1.3 |
+| No state for less than its hold | A pole, a fence and a doorway at walking speed: every state stays 0.06 s or longer |
+| Told apart in greyscale | Three shapes; out of reach is the plain ring dimmed (`tests/hudmodel.test.ts`) |
+| `perf-sim-mesh-50` | Passes: p95 0.380 ms, p99 0.433 ms (at most 2 and 3 ms). The branch point on the same machine, minutes earlier: 0.213 and 0.286 ms. About two thirds of the rise is the distance rule (one run each: p95 0.443 ms with it, 0.332 ms without) |
+
+An enemy under the crosshair decides beside a nearer one: 30 placements (one 3 or 5 m away, the other 6 to 12 m, 2 to 12° apart,
+level and 2 m up) × 58 heroes, no shot lost that a shot at the farther enemy alone would have hit.
+
+### Decided without asking (D10)
+
+- **The distance rule is a limit, not a weight.** The research file's weights either jumped where two enemies meet or gave an enemy
+  under the crosshair the nearer one's distance. Alternatives measured: weights by gap (steps of up to 208° for 1°), one limit
+  for every direction (a tall hero's shot at an enemy 12 m away passed 2 m over it because another stood 4 m away). Built: the
+  launch turns at most `turnMost` for each degree, per direction. One number, the owner's ceiling.
+- **How far the enemy's distance holds:** as far as a player leads a runner, 6 m/s × the shot's flight time. An instant attack has no
+  such zone.
+- **Sixteen enemies and rocks are weighed** (`most`). With 8, one aim in 40 in a crowd of 50 was off, by up to 20°; with 16, 2.9°.
+- **Rocks count too,** so a crosshair on a boulder is not given a near enemy's distance.
+- **Origins:** three names (`mouth`, `hands`, `body`) by body shape. No species row was needed: on the 58 heroes' pictures
+  (`tools/originsheet.ts`) every origin is on the picture or within 0.17 m of it. Only Thunder Punch and Arm Thrust leave from the
+  hands; strikes, dashes and moves round the body leave from the body.
+- **Every aimed kind is on one path,** with the same functions for the attack and the check: strikes, homing shots, drains,
+  volleys, cones, dashes, chains, boomerangs and vortexes too. They now respect walls and height.
+- **The first shot of a volley flies straight** to the aim point; the others stray as before. A volley leaves from the body as it moves.
+- **Thunder Shock** is an instant bolt along the aim with a 0.4 m radius. It no longer snaps to an enemy within 5 m.
+- **The bots** (step 9): the eye rule is gone for everybody. Bots send no ray and keep the planar path (F275 closed).
+- **The crosshair:** 0.06 s of hold; the shapes and the red are placeholders for TW7.
+- **The replay tracks:** `range-mewtwo-eye` went with its subject; `range-kinds` covers seven aimed kinds and casts with nobody there.
+  The six others were recorded again once. Tick by tick against the branch point, each is identical until its first aimed attack.
+
+### Data (docs/DATA.md, D72)
+
+- New values, all in `rules.aim` (`src/rules/defaults.ts`): the kinds on the aimed path, what each kind and move needs (`needs`,
+  `needsBy`), a volley's stray and gap, a homing shot's lock, a chain's width, the distance rule (`distance`), which enemies count
+  (`sight`), when an attack is blocked (`blocked`). The origins: `rules.anatomy.origins` (same file). The crosshair's
+  look and hold: `src/ui/reticle.ts`. The testing panel's row: `src/rules/aimtrial.ts`.
+- No system names a move or a species.
+- Left in code, as DA4a's brief plans: the homing turn, the out-and-back shot's return and the fans of `src/sim/moves.ts` and
+  `src/sim/effects.ts`. The aimed path uses the planar path's numbers.
+
+### Tests retired or changed
+
+- Retired with the rule they tested (D8): `tests/crosshairline.test.ts` (D51's line and the drawn shot's easing) and the eye-launch
+  scenes of `tests/viewsight.test.ts` (CL-Q10, CL-Q11, CL-Q13, its rungs and its replay twin). The corner and over-a-wall scenes are in
+  `tests/attackaim.test.ts` under the new rule.
+- Changed because the contract moved (D53, D66, D70): `aim3d`, `beam3d`, `camera-rules`, `camlaw`, `freelook`, `hudmodel`,
+  `rig3d-aim`, `shipped`, `browser/range.py`. The report names each line.
+
+### Found
+
+F354 to F357 (ROADMAP "Found in TW4").
+
+### Needs play
+
+- Aim ahead of a runner, a jumper and a flier, with the testing panel's "Aiming" row on and off.
+- Low cover: you see an enemy over a wall and the wall takes the hit. Fair, or too often?
+- Fire past an enemy at the wall behind it. Do you notice that the shot lands high?
+- Do shots leave from a believable place on every Pokémon?
+- Stand 3 m from one enemy and aim at another just behind it.
+- Is the red crosshair clear, and is the blocked one?
