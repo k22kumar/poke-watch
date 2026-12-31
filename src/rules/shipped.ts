@@ -13,7 +13,7 @@ export const TILE_ONLY_PARAMS = ['loc', 'map', 'world', 'stage', 'stageTime', 't
 /** the retired dev parameters (X1b-1, D52): the tile game (`?tiles=1`) and the flags that turned the 3D pieces on one by
  *  one before the cutover. The page prints a warning for each and changes nothing */
 export const RETIRED_PARAMS = ['tiles', 'physics', 'nav', 'render'] as const;
-/** the retired camera experiment (TW3-P, D68): its switch and its saved cameras. The game opens with its own camera, which
+/** the retired camera experiment (TW3-P, D69): its switch and its saved cameras. The game opens with its own camera, which
  *  is the one the experiment chose; `?cam=<path>:<value>,…` carries changes to it (src/rules/camera.ts) */
 export const RETIRED_CAMERA_PARAMS = ['camx', 'campreset'] as const;
 

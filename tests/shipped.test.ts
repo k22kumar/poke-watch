@@ -60,7 +60,7 @@ test('the 3D page ignores the tile-only parameters, with a warning each', () => 
   assert.deepEqual(p.overrides, page('').overrides, 'they change nothing');
 });
 
-test('the retired camera experiment (TW3-P, D68): a link that still names it opens the game with its own camera, with a warning for each parameter', () => {
+test('the retired camera experiment (TW3-P, D69): a link that still names it opens the game with its own camera, with a warning for each parameter', () => {
   const p = page('camx=1&campreset=9');
   assert.deepEqual(p.overrides, page('').overrides);
   assert.deepEqual(p.ignored, [...RETIRED_CAMERA_PARAMS]);

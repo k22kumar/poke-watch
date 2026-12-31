@@ -1,4 +1,4 @@
-// The game's camera rig (docs/CAMERA.md "The game's camera"; the owner's choice of 2026-12-30, ROADMAP D68), for the
+// The game's camera rig (docs/CAMERA.md "The game's camera"; the owner's choice of 2026-12-30, ROADMAP D69), for the
 // three.js scene. Pure maths: no GL, no DOM, never writes the sim, so it runs under Node (tests/rig3d.test.ts,
 // scripts/rigstats.ts).
 //

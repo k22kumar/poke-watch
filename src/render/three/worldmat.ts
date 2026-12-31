@@ -36,7 +36,7 @@ export class WorldLight {
 }
 
 /** What stops no shot fades between the lens and the Pokémon (task I2b; its look task TW2, D54 item 4; which geometry:
- *  TacFade below, D61, D68: what stops a shot stops the lens instead). The world material of what may fade keeps I2b's two
+ *  TacFade below, D61, D69: what stops a shot stops the lens instead). The world material of what may fade keeps I2b's two
  *  rules of where a prop gives way (render/tilestage.ts BB_FS): within 1.1 m of the line from the lens to the Pokémon,
  *  on the lens's side of it, and near the lens out to where the Pokémon stands (full from 3/8 of that in). Dressing near
  *  a low lens takes the second rule too (owner, D16; F97): G1b's dressing materials pass it.

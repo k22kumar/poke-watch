@@ -234,7 +234,7 @@ test('R2: the view matrix from yaw and pitch is orthonormal up to and at ±90°,
 
 // ================================================================================================ R3: the full envelope
 // docs/THIRD_PERSON_IMPLEMENTATION.md §19, audit F4 and F9, owner decisions B and C. How far
-// the view looks above and below the horizon is the camera's own (rules/camera.ts CAMERA.look; D68 replaced decision E's
+// the view looks above and below the horizon is the camera's own (rules/camera.ts CAMERA.look; D69 replaced decision E's
 // 89°). Past 40° down the lens leaves the elevation cap and rises over the Pokémon; looking up the lens
 // stays low and an edge cue shows the body.
 /** the 3D rig settled on open ground at view pitch `pitch` (deg, + down) (X1b-2: the tile ChaseRig before) */
