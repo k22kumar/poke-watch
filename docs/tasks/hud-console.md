@@ -11,6 +11,9 @@ The proposal, the four layouts compared and the mockups this was built from are 
 for aim and blocked-shot feedback. Let me force low health and one or zero Reflex charges so I can see whether I
 notice them while tracking an enemy in a busy fight. Check the layout at 1080p and at a smaller viewport."
 
+*2026-12-30 (D68): the owner said what to change. The design is docs/COMBAT_HUD.md; task HC builds it behind a flag. Until the owner
+keeps it, this console stays the game's HUD.*
+
 ## The owner's verdict (2026-11-28)
 
 "I think I want to come back to this another time after I get main mechanics right. Keep for now but not happy with

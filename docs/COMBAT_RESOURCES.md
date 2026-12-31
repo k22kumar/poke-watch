@@ -101,6 +101,9 @@ not follow the draft's own tables. Do not build from the draft before these are 
 - The dash, the block and selected moves spend it. It refills by itself. Walking and basic attacks do not stop the refill.
 - An empty bar stops only the actions that need stamina. It never stuns, slows or weakens.
 - Starting guess: a full bar buys 3 dashes and refills over about two duels.
+- *2026-12-30 (D68), after the trial through the rule file.* The owner likes that the dash and the block share one resource. The start values:
+  12 at full, 4 for a dash, ten seconds to refill one dash. A Pokémon may have only the dash or only the block. The marks follow the
+  price of a dash. How the bar looks and signals: docs/COMBAT_HUD.md.
 
 ### 3.5 The full charge
 
@@ -175,8 +178,9 @@ move. Each goes on refilling by its own rule.
 
 ## 5. The order of tests
 
-1. **Stamina, through the rule file.** The owner plays 3 dashes with the slower refill. No code.
-2. **STM: the stamina bar.** An experiment, after 1.
+1. **Stamina, through the rule file.** Done (2026-12-30): the owner set it to 3 dashes and ten seconds
+   for one, and likes that the dash and the block share one resource.
+2. **HC, then STM.** First the bars at the bottom centre with today's rules (D68), then stamina with real prices.
 3. **FLN: fight length.** An experiment on the four test lines, after the owner's stamina verdict.
 4. **BKT: one Break against one Ultimate.** The owner wants it early. It needs opponents that fight back: on the range
    only one target shoots, at 0.3 of its damage, so being unhurt is worth almost nothing there.

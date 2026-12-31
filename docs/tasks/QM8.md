@@ -108,6 +108,8 @@ main 974c869.
 - **Play is the same picture**: `tools/framecheck.mjs` against 974c869, on WebGL 2 and WebGPU: the hero at the spawn, a
   shot and a crowd are pixel-identical. The title differs by 97 and 186 pixels, all air particles: capture mode gave the
   title no time for them, unlike the page, and now it does.
+  On WebGL 2 the final code was compared 12 times. In 11 all three were identical. In one, 2 pixels of the spawn and the
+  shot were 5 levels apart: the frame that differed was the old build's, and the new build's was the usual one.
 - **A redrawn pause is the same picture**: after a redraw, and after the window was resized and set back three times, 0
   pixels differ (3 seeds).
 
