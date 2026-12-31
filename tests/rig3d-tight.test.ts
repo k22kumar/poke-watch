@@ -7,7 +7,7 @@
 //   - no move of the lens in one frame larger than JERK m (scripts/lib/tightcases.ts; before the fix the stairs moved it
 //     up to 2.5 m, the rocks up to 1.8 m).
 // Before the fix every one of these tracks failed at least one line (the numbers are in docs/RENDER3D.md). TW3-P: the
-// tracks are ridden by the camera the owner chose (ROADMAP D65); its arm starts on the body's axis, so what moved the old
+// tracks are ridden by the camera the owner chose (ROADMAP D68); its arm starts on the body's axis, so what moved the old
 // camera's shoulder here now moves the arm.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

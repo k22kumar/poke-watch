@@ -246,7 +246,7 @@ test('pointer lock: while locked, game clicks stop at the window capture phase; 
 });
 
 test('raw mouse (task TW3): the request asks for raw movement; a refused option is asked again plainly, and only that answer counts', async () => {
-  // the experiment camera's "Raw mouse" (rules/camx.ts CAMX.rawMouse; main.ts sets input.rawMouse)
+  // the camera's "Raw mouse" (rules/camera.ts CAMERA.rawMouse; main.ts sets input.rawMouse)
   const s = await stub();
   const calls: unknown[] = [];
   let reject: (() => void) | null = null;

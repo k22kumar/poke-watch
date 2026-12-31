@@ -20,6 +20,8 @@ import { BTN, NO_INPUT, freshAimState, type InputFrame, type SimContext } from '
 import { aimRayOf } from '../src/render/hostframe';
 import { classOutline } from '../src/render/framing';
 import { Rig3D, type RigProbe } from '../src/render/rig3d';
+import { rigWorldFor } from '../src/render/rigworld';
+import { crosshairTarget, withAim } from '../scripts/lib/aimbot';
 
 const D2R = Math.PI / 180;
 
@@ -159,4 +161,27 @@ test('while the body falls, what the crosshair is on is what the shot is aimed a
       }
     } finally { disposeRun(ctx); }
   }
+});
+
+test('the replays\' scripted aim looks through the game\'s camera: its ray starts at the rig\'s own lens and passes the target (TW3-P)', () => {
+  // open ground, and a wall close behind the body that holds the lens in: the ray is the drawn view's in both
+  for (const [where, map] of [['open', testMap([], 16)], ['a wall behind', testMap([{ x0: -4, x1: 5, z0: -4, z1: -1, top: 3.7 }], 16)]] as const)
+    for (const species of ['tynamo', 'charmander', 'hariyama']) {
+      const ctx = createRun({ seed: 1, species, ruleOverrides: { world: { map } } } as never);
+      try {
+        ctx.enemies.clear();
+        const P = ctx.player; P.x = P.px = 0.5; P.z = P.pz = 0.5; P.facing = 0;
+        target(ctx, 2, 8);
+        const a = withAim(ctx, { ...NO_INPUT }).aim!, T = crosshairTarget(ctx), an = anatomyOf(P.species, ctx.rules);
+        const d = [T[0] - a.ox, T[1] - a.oy, T[2] - a.oz], L = Math.hypot(...d);
+        assert.ok(Math.hypot(d[0] / L - a.dx, d[1] / L - a.dy, d[2] / L - a.dz) < 1e-5, `${species}, ${where}: the ray passes the target`);
+        const rig = new Rig3D();
+        rig.userPitch = -Math.asin(a.dy) / D2R - rig.x.look.neutral;
+        rig.snapTo(P.x, P.y, P.z, Math.atan2(a.dx, a.dz));
+        rig.update({ dt: 1 / 60, x: P.x, y: P.y, z: P.z, grounded: P.grounded, eye: an.eye.up, height: an.height, outline: classOutline(bodyOf(P.species, ctx.rules.size).visualM),
+          radius: partnerFootprint(P.species, ctx.rules), lookYaw: 0, lookPitch: 0, probe: rigWorldFor(ctx, ctx.world.model) });
+        const off = Math.hypot(rig.eye[0] - a.ox, rig.eye[1] - a.oy, rig.eye[2] - a.oz);
+        assert.ok(off < 0.02, `${species}, ${where}: the ray starts ${off.toFixed(3)} m from the drawn lens`);
+      } finally { disposeRun(ctx); }
+    }
 });

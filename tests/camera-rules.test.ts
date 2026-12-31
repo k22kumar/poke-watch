@@ -1,5 +1,5 @@
 // The rules of the game's camera (rules/camera.ts, render/rig3d.ts, render/world3d/tactical.ts; docs/CAMERA.md "The
-// game's camera", ROADMAP D65): what it does at walls, cover, edges, falls and landings, for every body. The view is the
+// game's camera", ROADMAP D68): what it does at walls, cover, edges, falls and landings, for every body. The view is the
 // player's input, the lens keeps the world's limits, a hidden own Pokémon is brought back into view, a fall never lifts
 // the picture. No feel value is pinned (D22): each number a test needs is set here or read from CAMERA. The arm and the
 // framing on bodies nobody drew for it: tests/rig3d.test.ts and tests/camshape.test.ts.

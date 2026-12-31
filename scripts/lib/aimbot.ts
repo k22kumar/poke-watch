@@ -20,7 +20,7 @@ import type { AimRay, InputFrame, SimContext } from '../../src/sim/types';
  *  one a Node run assumes (render/framing.ts classOutline).
  *  The rig uses the engine's trigonometry, so the lens is rounded to `GRID` m before the ray is made: the replay hashes
  *  do not depend on the last bits of a machine's sine */
-const GRID = 1e-5, PASSES = 4, D2R = Math.PI / 180;
+const GRID = 1e-5, PASSES = 7, D2R = Math.PI / 180;
 const onGrid = (v: number) => Math.round(v / GRID) * GRID;
 const rigs = new WeakMap<SimContext, { rig: Rig3D; world: RigWorld | null }>();
 function cameraRay(ctx: SimContext, tx: number, ty: number, tz: number): AimRay {
@@ -30,13 +30,16 @@ function cameraRay(ctx: SimContext, tx: number, ty: number, tz: number): AimRay 
   const { rig } = R, probe = (R.world = rigWorldFor(ctx, ctx.world.model, R.world)), neutral = rig.x.look.neutral;
   const outline = classOutline(bodyOf(P.species, ctx.rules.size).visualM), radius = partnerFootprint(P.species, ctx.rules) || an.height / 3;
   const yaw = Math.atan2(tx - P.x, tz - P.z);
-  // the lens moves with the view's pitch, so the pitch that puts the crosshair on the target is found by a few passes
+  // the lens moves with the view's pitch, so the pitch that puts the crosshair on the target is found by a few passes. Each
+  // step is a steady share of the one before, so the rest of the way is taken at once (a big body near its target needs it)
   let want = Math.atan2(P.y + an.eye.up - ty, Math.hypot(tx - P.x, tz - P.z)) / D2R - neutral;
-  for (let k = 0; k < PASSES; k++) {
+  for (let k = 0, last = 0; k < PASSES; k++) {
     rig.userPitch = want;
     rig.snapTo(P.x, P.y, P.z, yaw);
     rig.update({ dt: 1 / 60, x: P.x, y: P.y, z: P.z, grounded: P.grounded, eye: an.eye.up, height: an.height, outline, radius, lookYaw: 0, lookPitch: 0, probe });
-    want = Math.atan2(rig.eye[1] - ty, Math.hypot(tx - rig.eye[0], tz - rig.eye[2])) / D2R - neutral;
+    const by = Math.atan2(rig.eye[1] - ty, Math.hypot(tx - rig.eye[0], tz - rig.eye[2])) / D2R - neutral - want, share = last ? by / last : 0;
+    if (k < PASSES - 1) want += share > 0 && share < 0.9 ? by / (1 - share) : by;
+    last = by;
   }
   const ex = onGrid(rig.eye[0]), ey = onGrid(rig.eye[1]), ez = onGrid(rig.eye[2]), f = Math.fround;
   let dx = tx - ex, dy = ty - ey, dz = tz - ez;

@@ -14,7 +14,7 @@
 // --sweep adds rock-1's 24 approaches (8 headings × 3 jump times); --trace prints every frame of the cases run.
 // --enclosed (task CE, docs/tasks/CE.md) runs the enclosed places instead (scripts/lib/tightcases.ts enclosedCases: the
 // test ground's tunnel, arch, bridge, crest, overhang and stair, and the range's stairs and rock), each walked, turned,
-// flicked, dashed and jumped (CE_VARIANTS), for one body of each size class and a giant (CE_SPECIES), and prints per run
+// flicked, dashed and jumped, and with the crosshair kept on a moving target (CE_VARIANTS), for one body of each size class and a giant (CE_SPECIES), and prints per run
 // the largest move of the lens against the same rig with nothing in the way (`rel`: what the world made the camera do),
 // the frames over JERK m, and the rig's moves on the worst frame (RIG_MOVE); --json <file> writes every run's summary.
 // --set key=value[,key=value…] overrides the rig's own numbers (render/rig3d.ts RIG3D) for the run: a comparison of

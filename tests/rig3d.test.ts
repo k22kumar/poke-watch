@@ -1,4 +1,4 @@
-// The game's camera rig (render/rig3d.ts; docs/CAMERA.md "The game's camera", ROADMAP D65) and its world probe
+// The game's camera rig (render/rig3d.ts; docs/CAMERA.md "The game's camera", ROADMAP D68) and its world probe
 // (render/rigworld.ts): the arm, the pull-in, the far bound and the clearance. The rules of the picture (the head under the
 // crosshair, keep in view, falls) are in tests/camera-rules.test.ts. The camera's numbers live in rules/camera.ts CAMERA and
 // nowhere here (D22): each test reads the value it checks, or gives the rig its own.

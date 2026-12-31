@@ -1,4 +1,4 @@
-// The game's camera as data (the owner's choice of 2026-12-30, ROADMAP D65; docs/CAMERA.md "The game's camera"): every
+// The game's camera as data (the owner's choice of 2026-12-30, ROADMAP D68; docs/CAMERA.md "The game's camera"): every
 // number the camera draws with. render/rig3d.ts composes it, the testing panel's "Camera" rows change it live, and a link
 // can carry changes (`?cam=<path>:<value>,…`). One set of numbers for every Pokémon: none has its own.
 //
