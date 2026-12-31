@@ -1861,6 +1861,12 @@ The audit's findings are in docs/LOAD_AUDIT.md, each with its task (QM1 to QM9).
   crosshair kept on a moving target, 5 of 60 runs: Tauros, Hariyama and Wailord under the arch and on the crest. A flick or a dash
   cuts the arm sooner than the lens may move. At the tunnel's mouth the lintel hides a target inside for 20 frames
   (Croconaw, Charmander). Options: a faster move where a corner forces it, a wider mouth on the maps (a map rule), or accept it.
+- **F349. A pose of a few Pokémon covers the crosshair for a moment** [the camera or TW4; needs play]: no pose starts the see-through
+  (docs/tasks/TW3-P.md "The see-through after the playtest"), so a picture that reaches the crosshair stays solid. Of the 58 playable
+  bodies: standing 5 (Avalugg 0.60 s per run of the clip), walking 4 (Salamence 0.80 s), attacking 15, shooting 11, hit 18 (0.17 s). The
+  owner wants "the crosshair clear" and no flashing; the owner played Croconaw and Charmander, which do neither standing or walking.
+  Options, for every body alike: a steady fade while a standing or walking clip covers the crosshair for more than a share of its time;
+  a higher `frame.crown`; or accept it.
 
 ### Found in TW3 (2026-12-20)
 

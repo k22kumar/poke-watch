@@ -940,8 +940,8 @@ export class Rig3D {
     let top: number;
     this.topWant = this.airPeak = B.peak; this.airDrop = B.drop;
     if (FR.crown > 0) {
-      // over the typical head: what reaches higher for a moment, or beside the middle, may pass the crosshair, where
-      // the soft circle keeps the view clear. The gap comes from the lens's height over the head in metres: the
+      // over the typical head: what reaches higher for a moment, or beside the middle, may pass the crosshair, and
+      // the picture stays solid there (framing.ts fadeCard). The gap comes from the lens's height over the head in metres: the
       // reference body's, growing with the distance to the power 1 − level, never under `peak`
       const D0 = FR.tall * REFERENCE_SIZE, over = D0 * Math.tan(q + FR.side * D2R) * Math.pow(back / D0, 1 - clamp(FR.level, 0, 1));
       this.sideWant = back > D0 ? Math.max(Math.min(FR.peak, FR.side), Math.atan(over / back) / D2R - X.look.neutral) : FR.side;

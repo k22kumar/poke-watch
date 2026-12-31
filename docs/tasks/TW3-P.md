@@ -135,8 +135,22 @@ The whole Pokémon fades, softly both ways (`OwnFade`); the soft circle is off (
 | Playable bodies over a fifth see-through when hit; attacking | not measured | 42; 20 | 0; 0 |
 
 The owner's copy did not show the pulsing: Croconaw and Charmander do not have it. In the tunnel Croconaw fades by the same 60 % in
-both. What it costs: a raised pose can cover the crosshair while the picture is solid. Of the 58 playable bodies, 15 do when
-attacking and 18 when hit, mostly for 0.2 s or less.
+both.
+
+What it costs: a pose can cover the crosshair while the picture is solid, also standing and walking. The copy the owner played faded a
+Pokémon then. Of the 58 playable bodies, seen straight from behind at the starting angle on open ground, those with an opaque texel over
+the crosshair in the middle three columns at some moment, and the longest per run of the clip:
+
+| Clip | Bodies | Longest |
+|---|---|---|
+| Standing | 5 | Avalugg 0.60 s |
+| Walking | 4 | Salamence 0.80 s |
+| Attack | 15 | Quilava 0.32 s |
+| Shoot | 11 | Rookidee 0.45 s |
+| Charge | 3 | 0.33 s |
+| Hit | 18 | 0.17 s |
+
+The review measured the same within 1° of the crosshair: 6, 4, 15, 11, 3 and 15 bodies. Follow-up: F349.
 
 ### The 37 tests
 
@@ -179,6 +193,12 @@ Also changed, though green with preset 9 on: the tests of the presets, the short
 stops the lens now), `shipped` (the order of the ignored parameters, and a new test of the retired ones), `viewsample` (the lens is on the
 body's axis, no shoulder) and `camvalues` (the names of what sets the distance).
 
+Changed with the see-through after the playtest: in `tests/camshape.test.ts` "a pose or a wall that comes and goes every few frames never
+flashes the picture" now covers the whole picture too; "as shipped the whole picture goes see-through over the crosshair, softly both
+ways" replaces the test of the switch at once and the way back over a quarter of a second; "no pose makes a Pokémon see-through" is new;
+the circle's own test turns the circle on. In `tests/camera-rules.test.ts` the test of the see-through rows turns the circle on for its
+rows and reads the whole picture's rule as shipped.
+
 ### Decided without asking (D10)
 
 - **Going down under a roof, and the longer look ahead**, are how the lens "eases in before it would jump". Compared: a longer look ahead
@@ -215,4 +235,4 @@ the camera; it used to pass through them and fade them.
 
 ### Found not fixed
 
-F348 (what still jumps). F333 stays open: the other Pokémon are drawn up to one tick late beside the own one.
+F348 (what still jumps). F349 (a pose over the crosshair). F333 stays open: the other Pokémon are drawn up to one tick late beside the own one.

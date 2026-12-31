@@ -15,7 +15,7 @@ part that is theirs.
 | "A shot aimed at a wall close to an enemy lands slightly beside the crosshair" | With the enemy at 10 m and the wall at 40 m it lands 2.2 m (a 0.55 m Pokémon) to 4.4 m (1.58 m) too high |
 | A thrown move's arc stops on what it hits | Thrown moves pass through walls today (F342). TW5 owns it |
 | Q and E arm a move; Focus shows the arc | Today Q is the Signature and E is Guard, and Focus is not built (docs/DESIGN.md "Controls") |
-| Open question 4, a big Pokémon hiding its target | Closed: the chosen camera's soft circle already clears the picture round the crosshair (docs/tasks/TW3.md "Lower, and a soft circle") |
+| Open question 4, a big Pokémon hiding its target | Closed: the chosen camera's soft circle already clears the picture round the crosshair (docs/tasks/TW3.md "Lower, and a soft circle"). *2026-12-30 (D69): that reason is gone, the owner turned the circle down in play. The whole Pokémon fades where its typical head comes near the crosshair, and a pose can cover it for a moment (ROADMAP F349). Read the question as open* |
 | The examples Rock Throw, Pin Missile, Stealth Rock | In the move data Rock Throw is a melee strike and Pin Missile a random volley. Stealth Rock is not in it |
 
 Open question 1 is answered by D66 item 2, and questions 2 and 3 are TW5's to ask again (D66 item 3).
