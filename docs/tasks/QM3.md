@@ -93,12 +93,21 @@ load, edits and saves. One run before (59efae3) and one on the final code.
 
 1. **A plain file server with esbuild's watch, not a server in front of esbuild's.** esbuild's server builds on every
    request, not only for `balance.txt`: one page load made 7 builds. A front server that passes requests on would keep
-   those. The brief's concern, an old page for a moment after a save, does not arise, because the page's request waits
-   for a build: 9 of 9 requests sent right after a save got the new page. Criterion: the brief's four acceptance
-   lines.
+   those. The brief's concern is an old page for a moment after a save. The page's request waits for a build, so it does
+   not arise for a save made while no build runs: 9 of 9 requests sent right after a save got the new page. A request
+   that arrives while a build from before the save still runs gets that build's page, and the next load is new.
+   esbuild's server had the same limit. Criterion: the brief's four acceptance lines.
 2. **A page load always builds (0.4 s), also when no source changed.** The alternative, comparing the times of every
    source file first, saves that once per load and can miss a file.
 3. **The comparison reads the disk, not a memory of the last write**, because `npm run build` writes the same `dist/`.
    The next page load then puts the dev page back.
-4. **The server listens on every network interface, as esbuild's did.** Nothing about who can reach it changed.
+4. **The server listens on `0.0.0.0`, as esbuild's did**, so who can reach it did not change.
 5. **A folder's address answers 404.** esbuild's server listed the folder. Nothing uses that.
+
+### Review round 1 (2026-12-30): ACCEPT, 2 record items
+
+- Record: decision 1 claimed that an old page never arises. Corrected above, and in the header of `scripts/dev.mjs`.
+- Record: decision 4 was wrong: the server also answered over IPv6. The code now does what the text says. That is a
+  code change, so the branch had a second round. After it, the server listens on `0.0.0.0` only, and a shorter run
+  gave the same result.
+- Noted by the reviewer: the three.js side file differs by checkout. Older than QM3: F338.

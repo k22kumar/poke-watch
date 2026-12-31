@@ -1,7 +1,7 @@
 // Dev server: rebuilds dist/index.html when a source file changes and serves dist/ at http://localhost:5173. The Pokémon
 // art (dist/art/) is written once at start (restart after regenerating src/content/art.json); the music goes to
-// dist/music/. Two things start a build: esbuild's watch, and a request for the page, which waits for it and so is never
-// older than the last save. No other request builds, and a build that changes nothing writes nothing (task QM3).
+// dist/music/. Two things start a build: esbuild's watch, and a request for the page, which waits for it (or for the one
+// already running). No other request builds, and a build that changes nothing writes nothing (task QM3).
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -46,5 +46,5 @@ copyBalance();
 fs.watchFile(BALANCE, { interval: 250 }, () => { copyBalance(); console.log(`[${new Date().toLocaleTimeString()}] ${BALANCE} saved: the page applies it within a second`); });
 const ctx = await esbuild.context({ entryPoints: ['src/main.ts'], outdir: 'dist', bundle: true, loader: { '.mp3': 'file' }, assetNames: 'music/[name].[hash]', publicPath: '.', define: { __ART__: JSON.stringify({ manifest: art.manifest, heroes: art.heroes }), __THREE_URL__: JSON.stringify(three.url), __BALANCE__: JSON.stringify(fs.readFileSync(BALANCE, 'utf8')), __BALANCE_LIVE__: 'true' }, format: 'iife', target: 'es2022', write: false, sourcemap: 'inline', plugins: [rapierWasm('dist'), navWasm('dist'), writeHtml] });
 await ctx.watch();
-await new Promise((ok, fail) => { devServer('dist', () => ctx.rebuild()).once('error', fail).listen(PORT, ok); });
+await new Promise((ok, fail) => { devServer('dist', () => ctx.rebuild()).once('error', fail).listen(PORT, '0.0.0.0', ok); });
 console.log(`Poke-Watch dev server: http://localhost:${PORT}  (edit src/** and reload)`);
