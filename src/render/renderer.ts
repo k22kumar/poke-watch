@@ -630,8 +630,11 @@ export class Renderer {
   private fill3(ctx: SimContext, alpha: number, dt: number, simDt: number, px: number, py: number, pz: number, fx: number, fz: number) {
     const sk = skyFor(artKey(ctx));
     const view: StageView = { x: this.eye[0], z: this.eye[2], r: chaseViewR(sk.fogFar), fx, fz };
+    // every particle a frame makes (weather, air, fire, steam, trails) is made on the sim's clock, the one the particles
+    // age on: a frame without sim time (a pause, the end screen) makes none (QM8)
+    this.px.held = simDt <= 0;
     if (ctx.weather.element === 'tide' && this.quality > 0) {
-      for (let k = 0; k < Math.min(12, Math.ceil(dt * 260)); k++) {
+      for (let k = 0; k < Math.min(12, Math.ceil(simDt * 260)); k++) {
         const x = this.camX + rnd(-15, 15), z = this.camZ + rnd(-11, 13);
         this.px.spawn('drop', x, ctx.world.height(x, z) + rnd(5, 9), z, 0.6, -14, 0.3, 0.55, 1, 0);
       }
@@ -649,8 +652,8 @@ export class Renderer {
       // the DOM marks on enemies follow their enemy's share while it lives, then keep the last one (I2c)
       for (const n of this.nums) latchShare(n, E.alive, this.gate.vis);
     }
-    this.drawSprites(ctx, alpha, px, py, pz, dt, view);
-    this.fillDecals(ctx, alpha, dt, px, py, pz);
+    this.drawSprites(ctx, alpha, px, py, pz, dt, simDt, view);
+    this.fillDecals(ctx, alpha, dt, simDt, px, py, pz);
     // the signals (I2c): the registry's kinds from sim state, the gate and the transients
     for (let k = this.sigT.length - 1; k >= 0; k--) { const t = this.sigT[k]; t.life -= dt; if (t.life <= 0) this.sigT.splice(k, 1); }
     { const W = ctx.world;
@@ -661,7 +664,8 @@ export class Renderer {
     this.queuePixelFx(ctx, alpha);
     this.px.queueParticles(this.eye, 0.55);
     this.parts.update(simDt);
-    this.ambient(ctx, dt);
+    this.ambient(ctx, simDt);
+    this.px.held = false; // an event's particles (handleEvents) come from a tick: always made
     this.fillGlows(ctx, alpha);
     this.fillRibbons(dt);
     const L = (b: InstanceBatch) => ({ data: b.data, count: b.count });
@@ -703,7 +707,7 @@ export class Renderer {
   }
   private playerId = '';
 
-  private drawSprites(ctx: SimContext, alpha: number, px: number, py: number, pz: number, dt: number, view: StageView) {
+  private drawSprites(ctx: SimContext, alpha: number, px: number, py: number, pz: number, dt: number, simDt: number, view: StageView) {
     for (const s of this.sheets.values()) { s.batch.begin(); s.own = -1; }
     const E = ctx.enemies;
     const r2 = (view.r + 4) * (view.r + 4);
@@ -795,7 +799,7 @@ export class Renderer {
     const P = ctx.player;
     this.playerId = P.species.id;
     // Overgrow / Blaze / Torrent active: a rising aura in the type's colour
-    if (pinchActive(ctx) && Math.random() < dt * 14) {
+    if (pinchActive(ctx) && Math.random() < simDt * 14) {
       const el = P.species.elements[0];
       const fx = ELEMENT_FX[el] ?? ELEMENT_FX.plain;
       const a = Math.random() * TAU;
@@ -913,7 +917,7 @@ export class Renderer {
     const C = FRAMING.cardDepth, e = this.eye;
     return Math.min(foot * C.pull, C.most * Math.hypot(x - e[0], y - e[1], z - e[2]));
   }
-  private fillDecals(ctx: SimContext, alpha: number, dt: number, px: number, py: number, pz: number) {
+  private fillDecals(ctx: SimContext, alpha: number, dt: number, simDt: number, px: number, py: number, pz: number) {
     const D = this.decals, T = this.decalsTop;
     D.begin(); T.begin();
     // the signals are the registry's, packed by render/signalfill.ts (fill3); these lists keep the effects
@@ -940,13 +944,13 @@ export class Renderer {
         const nb = (i0 < C.w - 1 && same(k + 1) ? 1 : 0) | (i0 > 0 && same(k - 1) ? 2 : 0) | (same(k + C.w) ? 4 : 0) | (same(k - C.w) ? 8 : 0);
         const flick = 0.85 + 0.15 * Math.sin(this.time * 9 + k * 1.7);
         if (st === 1) put(D, x, z, 0.5, [0.32, 0.5, 0.9], Math.min(0.22, tm * 0.08), 5, nb, 0, 0, y);
-        else if (st === 2) { put(D, x, z, 0.5, [1, 0.42 * flick + 0.1, 0.08], 0.7 * flick, 5, nb, 0, 0, y); if (Math.random() < dt * 10) this.px.spawn(Math.random() < 0.65 ? 'flame' : 'ember', x + rnd(-0.4, 0.4), y + 0.25, z + rnd(-0.4, 0.4), rnd(-0.2, 0.2), rnd(1.2, 2.4), rnd(-0.2, 0.2), rnd(0.35, 0.6), 1); }
+        else if (st === 2) { put(D, x, z, 0.5, [1, 0.42 * flick + 0.1, 0.08], 0.7 * flick, 5, nb, 0, 0, y); if (Math.random() < simDt * 10) this.px.spawn(Math.random() < 0.65 ? 'flame' : 'ember', x + rnd(-0.4, 0.4), y + 0.25, z + rnd(-0.4, 0.4), rnd(-0.2, 0.2), rnd(1.2, 2.4), rnd(-0.2, 0.2), rnd(0.35, 0.6), 1); }
         else if (st === 3) { const crack = tm < 2 && Math.floor(this.time * 8 + k) % 3 === 0; put(D, x, z, 0.5, crack ? [0.62, 0.76, 0.86] : [0.9, 0.97, 1], 0.95, 5, nb, 0, 0, y); }
         else if (st === 4) put(D, x, z, 0.5, [0.2, 0.18, 0.17], Math.min(0.55, tm * 0.05), 5, nb, 0, 0, y);
         else if (st === 5) put(D, x, z, 0.5, [0.55, 0.45, 0.32], Math.min(0.6, tm * 0.1), 5, nb, 0, 0, y);
         else if (st === 6) put(D, x, z, 0.5, [0.3, 0.68, 0.24], Math.min(0.7, tm * 0.12), 5, nb, 0, 0, y); // Burrow's Grass patch
-        if (C.charge[k] > 0) { const cn = (n: number) => n >= 0 && n < C.charge.length && C.charge[n] > 0; const cm = (i0 < C.w - 1 && cn(k + 1) ? 1 : 0) | (i0 > 0 && cn(k - 1) ? 2 : 0) | (cn(k + C.w) ? 4 : 0) | (cn(k - C.w) ? 8 : 0); put(D, x, z, 0.5, [1, 0.95, 0.3], Math.floor(this.time * 30 + k) % 2 ? 0.85 : 0.45, 5, cm, 0, 0, y + 0.02); if (Math.random() < dt * 12) this.px.spawn('spark', x + rnd(-0.4, 0.4), y + 0.3, z + rnd(-0.4, 0.4), rnd(-1, 1), rnd(0.5, 1.5), rnd(-1, 1), 0.2, 1); }
-        if (C.steam[k] > 0 && Math.random() < dt * 6) this.px.spawn('snow', x + rnd(-0.4, 0.4), y + 0.3, z + rnd(-0.4, 0.4), rnd(-0.2, 0.2), rnd(0.8, 1.6), rnd(-0.2, 0.2), 0.7, 1);
+        if (C.charge[k] > 0) { const cn = (n: number) => n >= 0 && n < C.charge.length && C.charge[n] > 0; const cm = (i0 < C.w - 1 && cn(k + 1) ? 1 : 0) | (i0 > 0 && cn(k - 1) ? 2 : 0) | (cn(k + C.w) ? 4 : 0) | (cn(k - C.w) ? 8 : 0); put(D, x, z, 0.5, [1, 0.95, 0.3], Math.floor(this.time * 30 + k) % 2 ? 0.85 : 0.45, 5, cm, 0, 0, y + 0.02); if (Math.random() < simDt * 12) this.px.spawn('spark', x + rnd(-0.4, 0.4), y + 0.3, z + rnd(-0.4, 0.4), rnd(-1, 1), rnd(0.5, 1.5), rnd(-1, 1), 0.2, 1); }
+        if (C.steam[k] > 0 && Math.random() < simDt * 6) this.px.spawn('snow', x + rnd(-0.4, 0.4), y + 0.3, z + rnd(-0.4, 0.4), rnd(-0.2, 0.2), rnd(0.8, 1.6), rnd(-0.2, 0.2), 0.7, 1);
       } }
     // shadows
     const E = ctx.enemies;
@@ -990,7 +994,7 @@ export class Renderer {
       if (k === ZK.meteor || k === ZK.hostileSlam || k === ZK.dashHit) continue;
       if (k === ZK.steam) {
         put(D, Z.x[i], Z.z[i], Z.radius[i], [0.92, 0.95, 1], Math.min(1, lifeF * 2) * 0.55, 4);
-        if (Math.random() < dt * 14 * Z.radius[i]) { const a = rnd(0, TAU), rr = Math.sqrt(Math.random()) * Z.radius[i]; this.px.spawn('snow', Z.x[i] + Math.cos(a) * rr, this.ground(ctx, Z.x[i], Z.z[i]) + 0.3, Z.z[i] + Math.sin(a) * rr, rnd(-0.3, 0.3), rnd(0.6, 1.4), rnd(-0.3, 0.3), 1.1, 1.6); }
+        if (Math.random() < simDt * 14 * Z.radius[i]) { const a = rnd(0, TAU), rr = Math.sqrt(Math.random()) * Z.radius[i]; this.px.spawn('snow', Z.x[i] + Math.cos(a) * rr, this.ground(ctx, Z.x[i], Z.z[i]) + 0.3, Z.z[i] + Math.sin(a) * rr, rnd(-0.3, 0.3), rnd(0.6, 1.4), rnd(-0.3, 0.3), 1.1, 1.6); }
         continue;
       }
       if (Z.pull[i] > 0) put(D, Z.x[i], Z.z[i], Z.radius[i], c, Math.min(1, lifeF * 3), 3, 0.2, this.time * 1.5);

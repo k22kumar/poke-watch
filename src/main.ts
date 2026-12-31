@@ -699,7 +699,7 @@ function advance(seconds: number, opts: { bot?: boolean; input?: Partial<InputFr
       }
     }
     audioTick(per);
-    draw(c, 1, per, ctx ? per : 0);
+    draw(c, 1, per, per); // the title's air runs on the frame's time, as in frame()
     if (ctx) { ui.update(c, per, 60); stationCueTick(c); ui.drawNumbers(renderer.numsShown(), (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); drawAwareness(c); if (debugCaps) ui.capsDebug(c, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); }
     lab?.update(true);
     showCamValues(Infinity);
