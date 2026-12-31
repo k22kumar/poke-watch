@@ -20,8 +20,9 @@ Three rules for this record, and for every later entry in it:
    noise. It made the test suite no faster (QM1, one run in each mode), and the owner changed it to Automatic (D64).
 4. The complaint does not follow the amount of checking (finding 4). It points at what else ran: the open game, the dev
    server, four render-profile runs in one evening, and the energy mode.
-5. Real waste exists: a rebuild every second by the dev server while a game tab is open (fixed by QM3), a page that draws at
-   the display's rate in every state, repeats that prove nothing new, and work inside the suite that proves nothing.
+5. Real waste exists: a rebuild every second by the dev server while a game tab is open (fixed by QM3), a page that
+   draws at the display's rate in every state (fixed for a pause, the end screen and a title without the focus by QM8),
+   repeats that prove nothing new, and work inside the suite that proves nothing.
 6. Fewer test workers do not make less heat. They halve the peak and double the time.
 
 ## How to measure again
