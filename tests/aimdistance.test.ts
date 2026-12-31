@@ -72,8 +72,8 @@ test('a runner and a flier that keep their course are hit by a shot aimed where 
 });
 
 test('sweeps past one enemy and past two: the launch turns at most 3° for 1° of the crosshair and never jumps, for every hero', () => {
-  // nearer than 4 m the camera alone turns the launch up to 3.2 times as fast up and down (it turns in place behind the
-  // Pokémon; the same with the rule off): scripts/aimmiss.ts sweep
+  // nearer than 4 m the camera alone turns the launch up to 3.2 times as fast, up and down, when the aim point stays at the
+  // enemy's distance (the lens turns in place behind the Pokémon; ROADMAP F355): scripts/aimmiss.ts sweep
   const scenes: [string, number[][]][] = [
     ['one, 6 m', [[0, 0, 6, 1, 0.35]]], ['5 m and 15 m', [[0, 0, 5, 1, 0.35], [5, 0, 15, 1, 0.35]]],
     ['a flier 4 m away over one at 12 m', [[0, 2, 4, 1, 0.35], [0, 0, 12, 1.3, 0.35]]], ['one 12 m away behind one at 4 m', [[0, 0, 4, 1.45, 0.35], [0, 0, 12, 1.3, 0.35]]],

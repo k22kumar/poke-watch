@@ -452,7 +452,10 @@ function sampleInput(c: SimContext, view: ViewSample): InputFrame {
     inp.aimX = aim[0]; inp.aimZ = aim[1];
     // the crosshair ray itself (InputFrame.aim): the sim traces it for the direct shots (sim/aim.ts). The aiming device
     // rides along (Phase 3, rules.aim.assist): the mouse aims directly, the stick with visible, sight-checked assistance
-    inp.aim = aimRayOf(view); c.rules.aim.distance.on = AIM_TRIAL.distance; inp.aimDev = input.pad() || input.aimSource === 'stick' ? 'stick' : 'mouse';
+    inp.aim = aimRayOf(view); inp.aimDev = input.pad() || input.aimSource === 'stick' ? 'stick' : 'mouse';
+    // the testing panel's aiming switch, written into this run's own copy of the rules (docs/DATA.md section 5 wants one
+    // function for a change during a run: DA2 builds it, and this line moves there)
+    c.rules.aim.distance.on = AIM_TRIAL.distance;
   }
   renderer.aim.on = c.rules.combat.mode !== 'auto' && c.state === 'play';
   renderer.aim.x = aim[0]; renderer.aim.z = aim[1];

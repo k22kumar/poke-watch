@@ -58,7 +58,8 @@ export function shotQuery(ctx: SimContext, q: SpatialQuery, radius: number, room
   q.actorR = radius; q.actorH = radius; q.worldR = room; q.flags = combatFlags(ctx);
   return q;
 }
-const PATH = new Contacts(32);
+/** a path's contacts: room for every enemy and body in the pools, so a crowd that does not count never pushes out one that does */
+let PATH = new Contacts(64);
 const PATHQ = spatialQuery({ mask: MASK.shot, block: SK.enemy | SK.body, pierce: Infinity, selfKind: SK.player, selfId: 0 });
 
 /** how a straight path ended: at its length, on the world, on a body, on an enemy; where, on what, and whether it met the
@@ -69,6 +70,8 @@ export const WHY = { range: 0, solid: 1, body: 2, enemy: 3, target: 4 } as const
  *  stops on the next, or on the world. Writes END. `target`: stop on this enemy, whatever pierce is left (−1: none).
  *  `counted`: enemies that do not count are not there */
 export function followPath(ctx: SimContext, A: AimState, ux: number, uy: number, uz: number, len: number, radius: number, room: number, pierce: number, target: number, counted: boolean): typeof END {
+  const most = ctx.enemies.cap + ctx.bodies.cap;
+  if (PATH.cap < most) PATH = new Contacts(most);
   shotQuery(ctx, PATHQ, radius, room);
   const n = sweep(ctx, A.ox, A.oy, A.oz, ux, uy, uz, len, PATHQ, PATH);
   let left = pierce < 0 ? Infinity : pierce, at = -1, why: number = WHY.range;
@@ -97,22 +100,23 @@ export function fanTurn(ctx: SimContext, ux: number, uy: number, uz: number, off
   return FAN;
 }
 /** the angle between two shots of a fan (rad): the move's own, else its kind's */
-export function fanSpread(s: MoveSpec): number {
-  return s.spread ?? (s.archetype === 'orb' ? 0.18 : 0.12);
+export function fanSpread(ctx: SimContext, s: MoveSpec): number {
+  return s.spread ?? ctx.rules.archetypes[s.archetype].fan ?? 0;
 }
 
+/** m to the middle of a body within which this move takes it for its target */
+export function pickReach(ctx: SimContext, s: MoveSpec): number { return s.range + (ctx.rules.archetypes[s.archetype].pick ?? 0); }
 /** m from the origin within which this move reaches along a straight line */
 export function reachOf(ctx: SimContext, s: MoveSpec): number {
-  const pad = ctx.rules.aim.pickPad[s.archetype] ?? 0;
   switch (s.archetype) {
     case 'beam': return beamLength(ctx, s);
-    case 'chain': case 'strike': return s.range + pad;
+    case 'chain': case 'strike': return pickReach(ctx, s);
     case 'cone': return s.range * ctx.player.derived.area;
     case 'vortex': return s.range;
     case 'dash': return ctx.rules.player.dashSpeed * s.duration;
     case 'nova': case 'spin': case 'aura': return s.radius;
-    // out for 40 % of its life, then back (effects.ts)
-    case 'boomerang': return s.speed * 0.4 * boomerangLife(s);
+    // its way out (effects.ts)
+    case 'boomerang': return s.speed * ctx.rules.archetypes.boomerang.out * boomerangLife(s);
     default: return shotReach(ctx, s);
   }
 }
@@ -170,13 +174,14 @@ export function followBeam(ctx: SimContext, s: MoveSpec, A: AimState, touch: (ki
 // ------------------------------------------------------------------------------------------- close attacks
 
 /** where a strike lands: the middle of its ball, on the attack's own line. On a body the crosshair is on and the strike can
- *  reach, three quarters of the way to it; else 0.6 × its range ahead; never past what the world stops */
+ *  reach, `on` × the way to it; else `free` × its range ahead (rules.archetypes.strike); never past what the world stops */
 export const BLOW = { x: 0, y: 0, z: 0, r: 0 };
 export function strikeAt(ctx: SimContext, s: MoveSpec, A: AimState): typeof BLOW {
-  let d = s.range * 0.6;
+  const K = ctx.rules.archetypes.strike;
+  let d = s.range * K.free;
   if (A.hitKind === SK.enemy || A.hitKind === SK.body) {
     const c = cylinderOf(ctx, A.hitKind, A.hitId);
-    if (dhypot(c.x - A.ox, c.z - A.oz) - c.r <= reachOf(ctx, s)) d = A.dist * 0.75;
+    if (dhypot(c.x - A.ox, c.z - A.oz) - c.r <= reachOf(ctx, s)) d = A.dist * K.on;
   }
   const room = needsOf(ctx.rules, s.key, s.archetype).room;
   if (worldOf(ctx).raycast(A.ox, A.oy, A.oz, A.ux, A.uy, A.uz, d, SK_WORLD, WAY, room, 0, combatFlags(ctx))) d = WAY.t;
@@ -231,8 +236,8 @@ export function vortexAt(ctx: SimContext, s: MoveSpec, A: AimState): typeof END 
 const SAMPLES = 5;
 /** the angle of path k of `n` for a volley (its strays) or a fan (its own shots) */
 function sampleTurn(ctx: SimContext, s: MoveSpec, k: number, n: number): number {
-  if (s.archetype === 'barrage') return n < 2 ? 0 : (k / (n - 1) - 0.5) * 2 * ctx.rules.aim.volley.stray;
-  return (n < 2 ? 0 : (k / (n - 1) - 0.5) * (s.count - 1)) * fanSpread(s);
+  if (s.archetype === 'barrage') return n < 2 ? 0 : (k / (n - 1) - 0.5) * 2 * ctx.rules.archetypes.barrage.stray;
+  return (n < 2 ? 0 : (k / (n - 1) - 0.5) * (s.count - 1)) * fanSpread(ctx, s);
 }
 
 /** Give the resolved aim `A` of move `s` its crosshair state (the header's table): A.state, share, reach, blocked and what
@@ -253,7 +258,7 @@ export function checkAttack(ctx: SimContext, s: MoveSpec, A: AimState): void {
   switch (s.archetype) {
     case 'bolt': case 'orb': case 'barrage': case 'homing': case 'drain': case 'boomerang': case 'chain': {
       const fan = s.archetype === 'bolt' || s.archetype === 'orb' || s.archetype === 'barrage';
-      const radius = s.archetype === 'chain' ? R.chainRadius : s.radius, pierce = s.archetype === 'chain' ? 0 : s.pierce;
+      const radius = s.archetype === 'chain' ? ctx.rules.archetypes.chain.width : s.radius, pierce = s.archetype === 'chain' ? 0 : s.pierce;
       paths = fan ? Math.min(SAMPLES, s.count) : 1;
       for (let k = 0; k < paths; k++) {
         const f = fanTurn(ctx, A.ux, A.uy, A.uz, sampleTurn(ctx, s, k, paths));

@@ -150,26 +150,26 @@ const LIN = new Contacts(32);
 /** every actor in order (pierce is counted below, so repeat contacts with an actor already hit spend none) */
 const LINQ = spatialQuery({ mask: MASK.shot, block: SK.enemy | SK.body, pierce: Infinity, selfKind: SK.player, selfId: 0 });
 
-/** where an out-and-back shot turns for home: this share of its life */
-const BACK_AT = 0.4;
+/** s: a homing shot whose target is gone forgets it once it is this old */
+const FORGET = 0.1;
 
 /** an aimed shot that steers (Pr.traj 2 and 3), before it moves: a homing one toward the middle of its target, an
  *  out-and-back one home to the partner's middle. False when it came home and ended */
 function steer3D(ctx: SimContext, i: number, dt: number): boolean {
-  const Pr = ctx.projectiles, E = ctx.enemies, P = ctx.player;
+  const Pr = ctx.projectiles, E = ctx.enemies, P = ctx.player, H = ctx.rules.archetypes.homing, O = ctx.rules.archetypes.boomerang;
   let tx: number, ty: number, tz: number, sp: number, turn: number;
   if (Pr.traj[i] === 2) {
     const t = Pr.target[i];
     if (t < 0) return true;
-    if (!E.alive[t]) { if (Pr.t[i] > 0.1) Pr.target[i] = -1; return true; }
-    tx = E.x[t]; ty = E.y[t] + E.tall[t] / 2; tz = E.z[t]; sp = Pr.speed[i] * (1 + Pr.t[i] * 0.8); turn = 7;
+    if (!E.alive[t]) { if (Pr.t[i] > FORGET) Pr.target[i] = -1; return true; }
+    tx = E.x[t]; ty = E.y[t] + E.tall[t] / 2; tz = E.z[t]; sp = Pr.speed[i] * (1 + Pr.t[i] * H.gain); turn = H.turn;
   } else {
-    if (Pr.t[i] < Pr.maxLife[i] * BACK_AT) return true;
-    tx = P.x; ty = P.y + partnerHeight(P.species, ctx.rules) / 2; tz = P.z; sp = Pr.speed[i] * 1.2; turn = 5;
+    if (Pr.t[i] < Pr.maxLife[i] * O.out) return true;
+    tx = P.x; ty = P.y + partnerHeight(P.species, ctx.rules) / 2; tz = P.z; sp = Pr.speed[i] * O.back; turn = O.turn;
   }
   const dx = tx - Pr.x[i], dy = ty - Pr.y[i], dz = tz - Pr.z[i], L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, k = Math.min(1, turn * dt);
   Pr.vx[i] += ((dx / L) * sp - Pr.vx[i]) * k; Pr.vy[i] += ((dy / L) * sp - Pr.vy[i]) * k; Pr.vz[i] += ((dz / L) * sp - Pr.vz[i]) * k;
-  if (Pr.traj[i] === 3 && L < 1 && Pr.t[i] > 0.5) { Pr.kill(i); return false; }
+  if (Pr.traj[i] === 3 && L < O.home && Pr.t[i] > O.after) { Pr.kill(i); return false; }
   return true;
 }
 
@@ -191,7 +191,7 @@ function fly3D(ctx: SimContext, i: number, dt: number) {
   const vx = Pr.vx[i], vy = Pr.vy[i], vz = Pr.vz[i], v = Math.sqrt(vx * vx + vy * vy + vz * vz), rem = Pr.rem[i];
   const x0 = Pr.x[i], y0 = Pr.y[i], z0 = Pr.z[i];
   if (!(v > 0) || !(rem > 0)) { shotEnd(ctx, i, 'range', 0, x0, y0, z0); return; }
-  const seg = Math.min(v * dt, rem), ux = vx / v, uy = vy / v, uz = vz / v, again = Pr.traj[i] === 3 ? 0.45 : 999;
+  const seg = Math.min(v * dt, rem), ux = vx / v, uy = vy / v, uz = vz / v, again = Pr.traj[i] === 3 ? ctx.rules.archetypes.boomerang.again : 999;
   const n = sweep(ctx, x0, y0, z0, ux, uy, uz, seg, shotQuery(ctx, LINQ, Pr.radius[i], Pr.room[i]), LIN);
   const E = ctx.enemies;
   for (let k = 0; k < n; k++) {
@@ -275,21 +275,21 @@ export const projectileSystem = {
         const t = Pr.target[i];
         if (t >= 0 && E.alive[t]) {
           const dx = E.x[t] - Pr.x[i], dz = E.z[t] - Pr.z[i], L = dhypot(dx, dz) || 1;
-          const turn = Math.min(1, 7 * dt);
-          const sp = Pr.speed[i] * (1 + Pr.t[i] * 0.8);
+          const H = ctx.rules.archetypes.homing, turn = Math.min(1, H.turn * dt);
+          const sp = Pr.speed[i] * (1 + Pr.t[i] * H.gain);
           Pr.vx[i] += ((dx / L) * sp - Pr.vx[i]) * turn;
           Pr.vz[i] += ((dz / L) * sp - Pr.vz[i]) * turn;
-        } else if (Pr.t[i] > 0.1) {
+        } else if (Pr.t[i] > FORGET) {
           Pr.target[i] = -1;
         }
       } else if (kind === PK.boomerang) {
-        const out = Pr.t[i] < Pr.maxLife[i] * BACK_AT;
+        const O = ctx.rules.archetypes.boomerang, out = Pr.t[i] < Pr.maxLife[i] * O.out;
         if (!out) {
           const dx = P.x - Pr.x[i], dz = P.z - Pr.z[i], L = dhypot(dx, dz) || 1;
-          const sp = Pr.speed[i] * 1.2;
-          Pr.vx[i] += ((dx / L) * sp - Pr.vx[i]) * Math.min(1, 5 * dt);
-          Pr.vz[i] += ((dz / L) * sp - Pr.vz[i]) * Math.min(1, 5 * dt);
-          if (L < 1 && Pr.t[i] > 0.5) { Pr.kill(i); continue; }
+          const sp = Pr.speed[i] * O.back;
+          Pr.vx[i] += ((dx / L) * sp - Pr.vx[i]) * Math.min(1, O.turn * dt);
+          Pr.vz[i] += ((dz / L) * sp - Pr.vz[i]) * Math.min(1, O.turn * dt);
+          if (L < O.home && Pr.t[i] > O.after) { Pr.kill(i); continue; }
         }
       } else if (kind === PK.orbit) {
         const a = Pr.ax[i] + Pr.t[i] * Pr.speed[i]; // phase + rad/s * t
@@ -329,7 +329,7 @@ export const projectileSystem = {
         // a shot passes over a creature on the floor below (or under one on the ledge above)
         if (kind !== PK.orbit && Math.abs(Pr.y[i] - (E.y[e] + E.tall[e] * 0.5)) > 1.1 + E.tall[e] * 0.5) continue;
         if (Pr.recentlyHit(i, e, ctx.time)) continue;
-        const cool = kind === PK.orbit || kind === PK.boomerang ? 0.45 : 999;
+        const cool = kind === PK.boomerang ? ctx.rules.archetypes.boomerang.again : kind === PK.orbit ? 0.45 : 999;
         Pr.markHit(i, e, ctx.time + cool);
         damageEnemy(ctx, e, Pr.dmg[i], fill(ctx, i, Pr.vx[i] || dx, Pr.vz[i] || dz));
         if (Pr.pierce[i] >= 0) {

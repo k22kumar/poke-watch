@@ -43,7 +43,7 @@
 //
 // Every trace uses one cover policy for attacks (combatFlags): foliage is open unless rules.aim.foliageCover, and wall
 // props end at their measured tops (R1b; sim/spatial.ts header). The bot and the fixed views send no ray and stay on
-// moves.ts's planar path. Allocation-free: callers own the AimState; lists and queries are module scratch. Reads the world
+// moves.ts's planar path. Callers own the AimState; lists and queries are module scratch, as large as the pools. Reads the world
 // and the actors as they are now; changes nothing.
 
 import { Contacts, MASK, QF, RayHit, SK, SK_WORLD, spatialQuery, sweep } from './spatial';
@@ -302,31 +302,51 @@ function passBy(x: number, z: number, r: number, y0: number, y1: number): void {
   GAP_T = t;
 }
 
-const NEAR_CAP = 32;
-/** what is weighed: its id (a body of the pool b: -2 - b), how far along the line it stands (never past what the crosshair
- *  rests on), its gap (rad), its lean, its claim before the others', how much the lean may have fallen and risen since the
- *  crosshair left it, and where the line enters it when the crosshair is on it (else -1) */
-const nId = new Int32Array(NEAR_CAP), nT = new Float64Array(NEAR_CAP), nGap = new Float64Array(NEAR_CAP), nLean = new Float64Array(NEAR_CAP), nClaim = new Float64Array(NEAR_CAP);
-const nFall = new Float64Array(NEAR_CAP), nRise = new Float64Array(NEAR_CAP), nIn = new Float64Array(NEAR_CAP);
+/** what stands near the crosshair, in the order it was found: its id (a body of the pool b: -2 - b), how far along the line it
+ *  stands (never past what the crosshair rests on), its gap (rad), its lean, its claim before the others', how much the lean
+ *  may have fallen and risen since the crosshair left it, where the line enters it when the crosshair is on it (else -1), and
+ *  whether it counts (0: not asked yet). Room for every enemy and body in the pools, so nobody is left out unasked */
+let nCap = 0, nId = new Int32Array(0), nSees = new Uint8Array(0), order = new Int32Array(0);
+let nT = new Float64Array(0), nGap = nT, nLean = nT, nClaim = nT, nFall = nT, nRise = nT, nIn = nT;
 let nN = 0;
+/** the ones that count, the nearest to the crosshair first: places of the list (rules.aim.distance.most at most) */
+let near = new Int32Array(0), nearN = 0;
+function roomFor(n: number): void {
+  if (n <= nCap) return;
+  const F = () => new Float64Array(n);
+  nCap = n; nId = new Int32Array(n); nSees = new Uint8Array(n); order = new Int32Array(n); near = new Int32Array(n);
+  nT = F(); nGap = F(); nLean = F(); nClaim = F(); nFall = F(); nRise = F(); nIn = F();
+}
 const DEG = Math.PI / 180;
 /** the enemy that counts under the crosshair, nearest first (-1: none), and how far along the line T stands */
 let DIRECT = -1, FAR = 0;
-/** the list's place k becomes a copy of its place j */
-function copyNear(k: number, j: number): void {
-  nId[k] = nId[j]; nT[k] = nT[j]; nGap[k] = nGap[j]; nLean[k] = nLean[j]; nClaim[k] = nClaim[j]; nFall[k] = nFall[j]; nRise[k] = nRise[j]; nIn[k] = nIn[j];
-}
-/** lay one into the list, the nearest to the crosshair first */
+/** lay one into the list; `order` runs from the nearest to the crosshair */
 function weigh(id: number, t: number, gap: number, lean: number, claim: number, enter: number): void {
-  let k = nN < NEAR_CAP ? nN++ : NEAR_CAP;
-  while (k > 0 && (nGap[k - 1] > gap || (nGap[k - 1] === gap && nT[k - 1] > t))) { if (k < NEAR_CAP) copyNear(k, k - 1); k--; }
-  if (k < NEAR_CAP) { nId[k] = id; nT[k] = t; nGap[k] = gap; nLean[k] = lean; nClaim[k] = claim; nFall[k] = FALL; nRise[k] = RISE; nIn[k] = enter; }
+  const at = nN++;
+  nId[at] = id; nSees[at] = 0; nT[at] = t; nGap[at] = gap; nLean[at] = lean; nClaim[at] = claim; nFall[at] = FALL; nRise[at] = RISE; nIn[at] = enter;
+  let k = at;
+  for (; k > 0 && (nGap[order[k - 1]] > gap || (nGap[order[k - 1]] === gap && nT[order[k - 1]] > t)); k--) order[k] = order[k - 1];
+  order[k] = at;
+}
+/** Fill `near` with the first `most` of the list that count. Sight is asked here, so one that does not count takes no place
+ *  and changes nothing */
+function settle(ctx: SimContext, most: number): void {
+  const B = ctx.bodies;
+  nearN = 0;
+  for (let k = 0; k < nN && nearN < most; k++) {
+    const at = order[k], b = -2 - nId[at];
+    if (!nSees[at]) {
+      const r = b >= 0 ? tpl(ctx, b).radius : 0;
+      nSees[at] = (b >= 0 ? seen(ctx, COUNT_EYE, B.x[b], B.z[b], r, B.y[b], 2 * r) : countsFrom(ctx, nId[at], COUNT_EYE)) ? 1 : 2;
+    }
+    if (nSees[at] === 1) near[nearN++] = at;
+  }
 }
 
 /** the call's own numbers, for consider(): what the crosshair rests on and the background's lean; how far O stands from the
  *  line and on which side of it (right and up in the view, unit); from the lens to O's plane; how much farther a point of the
  *  line stands from the Pokémon's axis, measured along the line, than from O's plane; the lead as a share of the distance; the
- *  widest gap that still matters (in lean) */
+ *  widest gap that still matters (in lean), from the claims that count */
 let aRest = 0, aBack = 0, aP = 0, aSide = 0, aUp = -1, aArm = 0, aMid = 0, aLead = 0, aReach = 0;
 /** The most the lean may fall and rise while the crosshair turns by (side, up) rad, for something `far` m along the line. The
  *  launch turns with the crosshair (sideways the camera goes round the Pokémon: 1 for 1; up and down it may turn in place
@@ -368,7 +388,6 @@ function consider(ctx: SimContext, pass: number, id: number, x: number, z: numbe
   const claim = !may ? aBack : gap <= hold ? lean : width > 0 && gap < hold + width ? lean - ((gap - hold) / width) * all : aBack;
   if (pass === 0) {
     if (!direct && claim <= aBack) return;
-    aReach = Math.max(aReach, FALL + all);
   } else if ((may && (direct || claim > aBack)) || RISE >= aReach) return;
   weigh(id, t, gap, lean, claim, direct ? GAP_IN : -1);
 }
@@ -384,31 +403,31 @@ function aimDistance(ctx: SimContext, rest: number, wx: number, wy: number, wz: 
   DIRECT = -1; FAR = rest; nN = 0;
   aRest = rest; aBack = on ? datan2(p, rest) : 0; aP = p; aArm = arm; aMid = mid; aLead = lead; aReach = 0;
   if (on) { aSide = (wx * rightX + wz * rightZ) / p; aUp = (wx * upX + wy * upY + wz * upZ) / p; }
+  roomFor(E.cap + B.cap);
   for (let e = 0; e < E.hi; e++) if (enemyLive(ctx, e)) consider(ctx, 0, e, E.x[e], E.z[e], E.radius[e], E.y[e], E.tall[e], true, on);
   if (!nN) return;
+  frameEye(ctx, COUNT_EYE);
+  settle(ctx, R.most);
+  if (!nearN) return;
   if (on) {
+    for (let k = 0; k < nearN; k++) { const at = near[k]; aReach = Math.max(aReach, nFall[at] + nLean[at] - aBack); }
     for (let e = 0; e < E.hi; e++) if (enemyLive(ctx, e)) consider(ctx, 1, e, E.x[e], E.z[e], E.radius[e], E.y[e], E.tall[e], true, on);
     for (let b = 0; b < B.hi; b++) if (B.alive[b] && !held(ctx, SK.body, b)) { const r = tpl(ctx, b).radius; consider(ctx, 1, -2 - b, B.x[b], B.z[b], r, B.y[b], 2 * r, false, on); }
-  }
-  // the first of them that count: sight is asked only here
-  frameEye(ctx, COUNT_EYE);
-  let m = 0;
-  for (let k = 0; k < nN && m < R.most; k++) {
-    const id = nId[k], b = -2 - id, r = b >= 0 ? tpl(ctx, b).radius : 0;
-    if (b >= 0 ? seen(ctx, COUNT_EYE, B.x[b], B.z[b], r, B.y[b], 2 * r) : countsFrom(ctx, id, COUNT_EYE)) copyNear(m++, k);
+    settle(ctx, R.most);
   }
   // the enemy under the crosshair is the one its line enters first
-  let at = -1;
-  for (let k = 0; k < m; k++) if (nId[k] >= 0 && nIn[k] >= 0 && (at < 0 || nIn[k] < nIn[at])) at = k;
-  if (at >= 0) { DIRECT = nId[at]; FAR = nT[at]; }
+  let first = -1;
+  for (let k = 0; k < nearN; k++) { const at = near[k]; if (nId[at] >= 0 && nIn[at] >= 0 && (first < 0 || nIn[at] < nIn[first])) first = at; }
+  if (first >= 0) { DIRECT = nId[first]; FAR = nT[first]; }
   if (!on) return;
   let lean = aBack;
-  for (let i = 0; i < m; i++) {
+  for (let a = 0; a < nearN; a++) {
     // its own lean as far as it may have fallen since the crosshair left it, and a farther one's as far as it may have risen:
     // halfway between the two, and never below the first
-    const edge = nLean[i] - nFall[i];
+    const i = near[a], edge = nLean[i] - nFall[i];
     let claim = nClaim[i];
-    for (let k = 0; k < m && claim > lean; k++) {
+    for (let b = 0; b < nearN && claim > lean; b++) {
+      const k = near[b];
       if (nLean[k] >= nLean[i]) continue;
       const half = (edge + nLean[k] + nRise[k]) / 2, v = half > edge ? half : edge;
       if (v < claim) claim = v;

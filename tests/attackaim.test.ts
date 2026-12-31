@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { anatomyOf } from '../src/rules/anatomy';
+import { defaultRules } from '../src/rules/defaults';
 import { enemyCounts, eyeSeesEnemy, frameEye, resolveSpatial } from '../src/sim/aim';
 import { checkAttack } from '../src/sim/attackcheck';
 import { spawnBody } from '../src/sim/bodies';
@@ -115,6 +116,41 @@ test('an enemy the Pokémon cannot see changes nothing before the shot: the same
   assert.ok(hidden > 600 && near > 40 && shown > 20, `hidden ${hidden}, of them near the crosshair ${near}, in view ${shown}`);
 });
 
+test('a crowd of hidden enemies changes nothing either, however many stand near the crosshair', () => {
+  // they are packed under the wall's top edge; the crosshair passes just over it, nearer to them than to the ones in view
+  const wall: Box[] = [{ x0: -6, z0: 5, x1: 6, z1: 6, top: 3.7 }];
+  const packed = (k: number): Foe => [1.2 - 0.05 * (k % 48), 2.5 - 0.1 * (k % 3), 7 + 0.1 * (k % 5), 1, 0.35];
+  const shown: Foe[] = [[1.6, 5.4, 8, 1, 0.35], ...Array.from({ length: 24 }, (_, k): Foe => [-3 + 0.25 * k, 5.6 + 0.4 * (k % 4), 8 + 0.5 * (k % 9), 1, 0.35])];
+  let near = 0, far = 0;
+  for (const hero of ['charmander', 'hariyama']) for (const views of [1, shown.length]) {
+    const A = aimScene(hero, 'water_gun', wall), B = aimScene(hero, 'water_gun', wall), eye = new Eyepiece(A), crowd: number[] = [];
+    for (let k = 0; k < 50; k++) crowd.push(place(A, ...packed(k)));
+    for (const f of shown.slice(0, views)) { place(A, ...f); place(B, ...f); }
+    const c = eye.on([0, 4.2, 7]);
+    for (let yaw = -10; yaw <= 14; yaw += 1) for (let pitch = -8; pitch <= 2; pitch += 0.5) {
+      const ray = eye.ray(c.yaw + yaw * D2R, c.pitch + pitch), a = look(A, ray), b = look(B, ray), tag = `${hero}, ${views} in view, ${yaw}/${pitch}`;
+      if (crowd.some((e) => enemyCounts(A, e))) { far++; continue; } // seen from this view
+      if (b.dist < 16 && b.dist > 8 && b.hitKind !== SK.enemy) near++;
+      same(a, b, tag);
+    }
+    disposeRun(A); disposeRun(B);
+  }
+  if (process.env.SHOW) console.log({ near, far });
+  assert.ok(near > 100, `${near} views in which an enemy near the crosshair gave its distance`);
+});
+
+test('forty enemies hidden in leaves on the line to one in view: the crosshair is still on it', () => {
+  const hedge = [{ archetype: 'hedge', x: 0, z: 5 }], far: Foe = [0, 0, 11, 3, 0.8];
+  const A = aimScene('charmander', 'fury_attack', [], {}, 40, hedge), B = aimScene('charmander', 'fury_attack', [], {}, 40, hedge), eye = new Eyepiece(A);
+  const crowd = Array.from({ length: 40 }, () => place(A, 0, 0, 6.3, 1, 0.35));
+  place(A, ...far); place(B, ...far);
+  const v = eye.on([0, 0.9, 11]), ray = eye.ray(v.yaw, v.pitch), a = look(A, ray), b = look(B, ray);
+  assert.ok(crowd.every((e) => !enemyCounts(A, e)), 'the hedge hides them all');
+  same(a, b, 'the hedge');
+  assert.equal(a.state, 'target');
+  disposeRun(A); disposeRun(B);
+});
+
 test('leaves hide an enemy: it changes nothing before the shot, and the shot passes the leaves and hits it', () => {
   const hedge = [{ archetype: 'hedge', x: 0, z: 5 }];
   for (const behind of [false, true]) { // with nothing behind it, and with an enemy in view on the same line
@@ -222,6 +258,30 @@ test('a move whose design needs a target waits until the crosshair is on one it 
   place(ctx, 0, 0, 6);
   assert.equal(fires(), true, 'on a target');
   disposeRun(ctx);
+});
+
+test('a kind\'s numbers have one home: the aimed path and the planar one (no crosshair ray) both follow its row', () => {
+  // the directions of the shots of one cast, and the farthest an out-and-back shot gets
+  const fire = (move: string, aimed: boolean, row: Record<string, number>) => {
+    const kind = compileMove(defaultRules, move).archetype, ctx = aimScene('charmander', move, [], { archetypes: { [kind]: { ...row, count: 3 } } } as never);
+    const ray = new Eyepiece(ctx).ray(0, 0), inp = aimInput(ray, BTN.basic), Pr = ctx.projectiles, born = new Set<number>(), turns: number[] = [];
+    let far = 0;
+    for (let t = 0; t < 60; t++) {
+      step(ctx, { ...inp, btn: t ? 0 : inp.btn, press: t ? 0 : inp.press, ...(aimed ? {} : { aim: undefined, aimX: 0, aimZ: 10 }) });
+      for (let i = 0; i < Pr.hi; i++) if (Pr.alive[i]) { if (!born.has(i)) { born.add(i); turns.push(Math.atan2(Pr.vx[i], Pr.vz[i])); } far = Math.max(far, Math.hypot(Pr.x[i], Pr.z[i])); }
+    }
+    disposeRun(ctx);
+    return { wide: Math.max(...turns) - Math.min(...turns), far, n: turns.length };
+  };
+  for (const aimed of [true, false]) {
+    const tag = aimed ? 'aimed' : 'planar';
+    const v = fire('fury_attack', aimed, { stray: 0.22 }), v0 = fire('fury_attack', aimed, { stray: 0 });
+    assert.ok(v.n >= 3 && v.wide > 0.01 && v0.wide < 1e-3, `${tag}: a volley strays by its row (${v.wide.toFixed(3)}, ${v0.wide.toFixed(3)})`);
+    const h = fire('swift', aimed, { loose: 0.25 }), h0 = fire('swift', aimed, { loose: 0 });
+    assert.ok(Math.abs(h.wide - 0.5) < 0.02 && h0.wide < 1e-3, `${tag}: homing shots with no target fan by their row (${h.wide.toFixed(3)}, ${h0.wide.toFixed(3)})`);
+    const b = fire('razor_leaf', aimed, { out: 0.4, fan: 0 }), b0 = fire('razor_leaf', aimed, { out: 0.2, fan: 0 });
+    assert.ok(b.wide < 1e-3 && b0.far < 0.75 * b.far, `${tag}: an out-and-back shot turns by its row (${b.far.toFixed(1)} m, ${b0.far.toFixed(1)} m)`);
+  }
 });
 
 test('the check only reads: asking changes no state and takes no random number', () => {

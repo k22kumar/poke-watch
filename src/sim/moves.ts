@@ -19,7 +19,7 @@ import { shotWeight } from '../rules/capabilities';
 import { agentOf, applyAgent } from './cells';
 import { BTN, freshAimState, type MoveSlot, type MoveSpec, type SimContext, type SimEvent } from './types';
 import { HEAD, aimedByRay, assistSees, enemyCounts, enemyLive, launchHeading, resolveSpatial, shotReach, spatialFor } from './aim';
-import { BLOW, FAN, WHY, boomerangLife, checkAttack, coneMeets, fanSpread, fanTurn, followBeam, followPath, reachOf, strikeAt, strikeMeets, vortexAt, wayOpen } from './attackcheck';
+import { BLOW, FAN, WHY, boomerangLife, checkAttack, coneMeets, fanSpread, fanTurn, followBeam, followPath, pickReach, reachOf, strikeAt, strikeMeets, vortexAt, wayOpen } from './attackcheck';
 import { SK } from './spatial';
 import { AG } from '../rules/reactions';
 import { GROUND, worldOf } from './worldquery';
@@ -366,13 +366,13 @@ const castEv = (ctx: SimContext, s: MoveSpec, tx = AIM.px, tz = AIM.pz) => {
   ctx.events.push({ t: 'cast', archetype: s.archetype, element: s.element, x: p.x, z: p.z, tx, tz, key: s.key, ...(AIM.assist >= 0 ? { assist: AIM.assist } : {}) });
 };
 /** target for a cast that needs one: the aimed enemy, else the enemy nearest the aim point */
-function needTarget(ctx: SimContext, s: MoveSpec, around = 5): number {
+function needTarget(ctx: SimContext, s: MoveSpec): number {
   if (AIM.t >= 0) return AIM.t;
   if (!AIM.manual) return -1;
-  const t = nearPoint(ctx, AIM.px, AIM.pz, around);
+  const t = nearPoint(ctx, AIM.px, AIM.pz, ctx.rules.archetypes[s.archetype].lock ?? 0);
   if (t < 0) return -1;
   const p = P(ctx), E = ctx.enemies;
-  if (dhypot(E.x[t] - p.x, E.z[t] - p.z) > s.range + 3) return -1;
+  if (dhypot(E.x[t] - p.x, E.z[t] - p.z) > pickReach(ctx, s)) return -1;
   return t;
 }
 
@@ -384,13 +384,13 @@ const castEv3 = (ctx: SimContext, s: MoveSpec, tx = A3.tx, tz = A3.tz, ty = A3.t
     o: { o: [A3.ox, A3.oy, A3.oz], t: [A3.tx, A3.ty, A3.tz], kind: A3.hitKind, id: A3.hitId, blocked: A3.blocked, state: A3.state } });
 };
 /** the enemy an aimed homing shot flies to: the one the crosshair is on, else the enemy that counts nearest the aim point
- *  (within rules.aim.lockRadius), never past the move's lock range */
+ *  (within its kind's `lock`, in 3D), never past the move's own reach for a target */
 function lockOn(ctx: SimContext, s: MoveSpec): number {
-  const p = P(ctx), E = ctx.enemies, R = ctx.rules.aim, most = s.range + (R.pickPad[s.archetype] ?? 0);
+  const p = P(ctx), E = ctx.enemies, lock = ctx.rules.archetypes[s.archetype].lock ?? 0, most = pickReach(ctx, s);
   const inRange = (e: number) => dhypot(E.x[e] - p.x, E.z[e] - p.z) <= most;
   if (A3.hitKind === SK.enemy) return inRange(A3.hitId) ? A3.hitId : -1;
-  let best = -1, bd = R.lockRadius * R.lockRadius;
-  const n = ctx.grid.query(A3.tx, A3.tz, R.lockRadius + ctx.rules.spatial.gridSlack);
+  let best = -1, bd = lock * lock;
+  const n = ctx.grid.query(A3.tx, A3.tz, lock + ctx.rules.spatial.gridSlack);
   for (let k = 0; k < n; k++) {
     const e = ctx.grid.result[k];
     if (!enemyLive(ctx, e) || !inRange(e)) continue;
@@ -399,11 +399,11 @@ function lockOn(ctx: SimContext, s: MoveSpec): number {
   }
   return best;
 }
-/** aimed homing shots: they leave along the launch, fanned by `turn` rad each, and curl onto their target */
-function homing3D(ctx: SimContext, s: MoveSpec, slot: number, turn: number): boolean {
-  const t = lockOn(ctx, s);
+/** aimed homing shots: they leave along the launch, fanned by their kind's `fan`, and curl onto their target */
+function homing3D(ctx: SimContext, s: MoveSpec, slot: number): boolean {
+  const t = lockOn(ctx, s), fan = t >= 0 ? fanSpread(ctx, s) : ctx.rules.archetypes.homing.loose;
   for (let k = 0; k < s.count; k++) {
-    fanTurn(ctx, A3.ux, A3.uy, A3.uz, (k - (s.count - 1) / 2) * (t >= 0 ? turn : 0.25));
+    fanTurn(ctx, A3.ux, A3.uy, A3.uz, (k - (s.count - 1) / 2) * fan);
     const i = spawnShot3D(ctx, s, FAN.x, FAN.y, FAN.z, slot, PK.homing, 2);
     if (i >= 0) ctx.projectiles.target[i] = t;
   }
@@ -428,11 +428,11 @@ export const ARCHETYPES: Record<string, Archetype> = {
         return true;
       }
       let tx: number, tz: number;
-      const t = AIM.t;
-      if (t >= 0 && dhypot(E.x[t] - p.x, E.z[t] - p.z) <= s.range + 1 + E.radius[t]) {
-        tx = (p.x + E.x[t]) / 2 + (E.x[t] - p.x) * 0.25; tz = (p.z + E.z[t]) / 2 + (E.z[t] - p.z) * 0.25;
+      const t = AIM.t, K = ctx.rules.archetypes.strike, more = K.on - 0.5;
+      if (t >= 0 && dhypot(E.x[t] - p.x, E.z[t] - p.z) <= pickReach(ctx, s) + E.radius[t]) {
+        tx = (p.x + E.x[t]) / 2 + (E.x[t] - p.x) * more; tz = (p.z + E.z[t]) / 2 + (E.z[t] - p.z) * more;
       } else if (AIM.manual || t >= 0) {
-        tx = p.x + AIM.ux * s.range * 0.6; tz = p.z + AIM.uz * s.range * 0.6;
+        tx = p.x + AIM.ux * s.range * K.free; tz = p.z + AIM.uz * s.range * K.free;
       } else return false;
       if (s.single) single(ctx, tx, tz, s.radius, s, s.dmg); else aoe(ctx, tx, tz, s.radius, s, s.dmg, false);
       face(ctx);
@@ -464,15 +464,15 @@ export const ARCHETYPES: Record<string, Archetype> = {
   },
   homing: {
     cast(ctx, s, slot) {
-      if (A3.on) return homing3D(ctx, s, slot, 0.7);
-      const p = P(ctx);
+      if (A3.on) return homing3D(ctx, s, slot);
+      const p = P(ctx), fan = fanSpread(ctx, s), loose = ctx.rules.archetypes.homing.loose;
       const t = needTarget(ctx, s);
       if (t < 0 && !AIM.manual) return false;
       face(ctx);
       for (let k = 0; k < s.count; k++) {
         // with a target the shots fan out behind and curl in; without one they fly along the aim
         const off = (k - (s.count - 1) / 2);
-        const a = t >= 0 ? p.facing + off * 0.7 + Math.PI : p.facing + off * 0.25;
+        const a = t >= 0 ? p.facing + off * fan + Math.PI : p.facing + off * loose;
         const i = t >= 0 ? spawnProjectile(ctx, PK.homing, s, p.x, p.z, -dsin(a), -dcos(a), slot) : spawnProjectile(ctx, PK.homing, s, p.x, p.z, dsin(a), dcos(a), slot);
         if (i >= 0) ctx.projectiles.target[i] = t;
       }
@@ -484,7 +484,7 @@ export const ARCHETYPES: Record<string, Archetype> = {
   bolt: { cast: (ctx, s, slot) => straight(ctx, s, slot) },
   drain: {
     cast(ctx, s, slot) {
-      if (A3.on) return homing3D(ctx, s, slot, 0.2);
+      if (A3.on) return homing3D(ctx, s, slot);
       const p = P(ctx), E = ctx.enemies;
       const t = needTarget(ctx, s);
       if (t < 0 && !AIM.manual) return false;
@@ -499,12 +499,12 @@ export const ARCHETYPES: Record<string, Archetype> = {
   },
   barrage: {
     cast(ctx, s, slot) {
-      const p = P(ctx);
+      const p = P(ctx), K = ctx.rules.archetypes.barrage;
       if (A3.on) {
         // the first shot now, straight at the aim point; the rest one by one, each from the body and along the aim of its
         // own moment (volleyTick)
         spawnShot3D(ctx, s, A3.ux, A3.uy, A3.uz, slot);
-        const gap = Math.max(1, Math.round(ctx.rules.aim.volley.gap / Math.max(1, s.speed) / ctx.dt));
+        const gap = Math.max(1, Math.round(K.gap / Math.max(1, s.speed) / ctx.dt));
         p.volley = s.count > 1 ? { spec: s, slot, left: s.count - 1, gap, next: ctx.tick + gap, depth: castDepth } : null;
         face(ctx);
         castEv3(ctx, s);
@@ -513,12 +513,12 @@ export const ARCHETYPES: Record<string, Archetype> = {
       if (AIM.t < 0 && !AIM.manual) return false;
       const base = datan2(AIM.ux, AIM.uz);
       for (let k = 0; k < s.count; k++) {
-        const a = base + ctx.rng.combat.range(-0.22, 0.22);
+        const a = base + ctx.rng.combat.range(-K.stray, K.stray);
         const i = spawnProjectile(ctx, PK.straight, s, p.x, p.z, dsin(a), dcos(a), slot);
         if (i >= 0) {
           // stagger: start slightly behind so the volley streams out
-          ctx.projectiles.x[i] -= dsin(a) * k * 0.9;
-          ctx.projectiles.z[i] -= dcos(a) * k * 0.9;
+          ctx.projectiles.x[i] -= dsin(a) * k * K.gap;
+          ctx.projectiles.z[i] -= dcos(a) * k * K.gap;
           ctx.projectiles.life[i] += k * 0.04;
         }
       }
@@ -555,7 +555,7 @@ export const ARCHETYPES: Record<string, Archetype> = {
       const p = P(ctx);
       if (A3.on) {
         for (let k = 0; k < s.count; k++) {
-          fanTurn(ctx, A3.ux, A3.uy, A3.uz, (k - (s.count - 1) / 2) * 0.5);
+          fanTurn(ctx, A3.ux, A3.uy, A3.uz, (k - (s.count - 1) / 2) * fanSpread(ctx, s));
           const i = spawnShot3D(ctx, s, FAN.x, FAN.y, FAN.z, slot, PK.boomerang, 3);
           if (i >= 0) ctx.projectiles.life[i] = ctx.projectiles.maxLife[i] = boomerangLife(s);
         }
@@ -566,7 +566,7 @@ export const ARCHETYPES: Record<string, Archetype> = {
       if (AIM.t < 0 && !AIM.manual) return false;
       const base = datan2(AIM.ux, AIM.uz);
       for (let k = 0; k < s.count; k++) {
-        const a = base + (k - (s.count - 1) / 2) * 0.5;
+        const a = base + (k - (s.count - 1) / 2) * fanSpread(ctx, s);
         const i = spawnProjectile(ctx, PK.boomerang, s, p.x, p.z, dsin(a), dcos(a), slot);
         if (i >= 0) ctx.projectiles.life[i] = ctx.projectiles.maxLife[i] = boomerangLife(s);
       }
@@ -614,7 +614,7 @@ export const ARCHETYPES: Record<string, Archetype> = {
       const pts: number[] = [];
       if (A3.on) {
         // an instant bolt from the body along the aim: the first enemy on it, or whatever stops it, or nothing at all
-        const end = followPath(ctx, A3, A3.ux, A3.uy, A3.uz, reachOf(ctx, s), ctx.rules.aim.chainRadius, N.room, 0, -1, false);
+        const end = followPath(ctx, A3, A3.ux, A3.uy, A3.uz, reachOf(ctx, s), ctx.rules.archetypes.chain.width, N.room, 0, -1, false);
         t = end.why === WHY.enemy ? end.id : -1;
         x = A3.ox; y = A3.oy; z = A3.oz;
         pts.push(x, y, z);
@@ -878,7 +878,7 @@ function volleyTick(ctx: SimContext): void {
   if (ctx.tick > v.next || !resolveSpatial(ctx, v.spec, A3)) { p.volley = null; return; }
   castDepth = v.depth;
   setCastSlot(v.slot);
-  const stray = ctx.rules.aim.volley.stray;
+  const stray = ctx.rules.archetypes.barrage.stray;
   fanTurn(ctx, A3.ux, A3.uy, A3.uz, ctx.rng.combat.range(-stray, stray));
   spawnShot3D(ctx, v.spec, FAN.x, FAN.y, FAN.z, v.slot);
   if (--v.left <= 0) p.volley = null; else v.next = ctx.tick + v.gap;
@@ -888,7 +888,7 @@ function straight(ctx: SimContext, s: MoveSpec, slot: number): boolean {
   const p = P(ctx), E = ctx.enemies;
   const t = AIM.t;
   if (t < 0 && !AIM.manual) return false;
-  const sp = fanSpread(s);
+  const sp = fanSpread(ctx, s);
   if (A3.on) {
     // from the body straight to the aim point; a fan turns about the launch (sim/attackcheck.ts fanTurn)
     for (let k = 0; k < s.count; k++) {

@@ -16,12 +16,40 @@ interface ArchetypeTemplate {
   duration: number; // lifetime of zones / orbits (s)
   knock: number; // knockback impulse (m/s)
   tick: number; // damage tick interval for zones (s)
+  // The rest belongs to some kinds only: KindRows names them. A move aimed with the crosshair (sim/aim.ts) and one on the
+  // planar path (the bots) read the same numbers.
+  /** rad between two shots of one cast */
+  fan?: number;
+  /** m beyond `range` (to the middle of the body) at which the kind still takes a target */
+  pick?: number;
+  /** m round the aim point in which a move with nobody under the crosshair finds a target */
+  lock?: number;
+}
+type Row = ArchetypeTemplate;
+/** the numbers a kind of move has for itself */
+interface KindRows {
+  /** where the blow lands: `on` × the way to the body it is on, or `free` × the range ahead with nobody there */
+  strike: Row & { pick: number; on: number; free: number };
+  bolt: Row & { fan: number };
+  orb: Row & { fan: number };
+  /** `loose`: `fan` with no target. A shot turns toward its target by `turn` × the difference each second and gains `gain` ×
+   *  its speed each second; a drain's shot flies the same way */
+  homing: Row & { fan: number; loose: number; pick: number; lock: number; turn: number; gain: number };
+  drain: Row & { fan: number; pick: number; lock: number };
+  /** `width`: m, how near to its line the first bolt of an aimed chain meets a body (`radius` is how far it jumps on) */
+  chain: Row & { pick: number; lock: number; width: number };
+  /** `stray`: rad, how far its shots stray to each side; `gap`: m between them along the flight. The first shot of an aimed
+   *  volley flies straight at the aim point */
+  barrage: Row & { stray: number; gap: number };
+  /** out for `out` × its life, then home at `back` × its speed, turning by `turn` × the difference each second. It ends within
+   *  `home` m of the Pokémon once it is `after` s old, and hits the same body again after `again` s */
+  boomerang: Row & { fan: number; out: number; back: number; turn: number; home: number; after: number; again: number };
 }
 
 /** what a move needs to be used (rules.aim.needs) */
 export interface MoveNeeds { origin: string; room: number; target: boolean; passes: boolean; instant: boolean }
 
-const T = (t: Partial<ArchetypeTemplate>): ArchetypeTemplate => ({
+const T = <X extends Partial<ArchetypeTemplate>>(t: X): ArchetypeTemplate & X => ({
   dmg: 20, cd: 1.2, range: 14, speed: 14, count: 1, radius: 0.6, pierce: 0, duration: 0, knock: 4, tick: 0.3, ...t,
 });
 
@@ -219,15 +247,6 @@ export const defaultRules = {
     /** [B] a shot's reach from its origin = range × reachMult + speed × reachPad: the distance a planar shot of the same
      *  move flies (its life is range / speed × 1.25 + 0.2 s) */
     reachMult: 1.25, reachPad: 0.2,
-    /** [B] m added to `range` for the kinds that pick a body: a chain's first jump, a homing shot's lock, a strike */
-    pickPad: { chain: 3, homing: 3, drain: 3, strike: 1 } as Record<string, number>,
-    /** [B] m, 3D: with no enemy under the crosshair, a homing shot takes the enemy nearest the aim point within this */
-    lockRadius: 5,
-    /** [B] m: how near to its line a chain's instant bolt meets a body (a bolt shot's radius) */
-    chainRadius: 0.4,
-    /** [B] a volley: the angle its shots stray to each side (rad), and the gap between them along the flight (m). The first
-     *  shot flies straight at the aim point */
-    volley: { stray: 0.22, gap: 0.9 },
     /** What a move needs (task TW4; D53 items 5 and 6): `any`, then the row of its kind (archetype), then its own row in
      *  `needsBy`; the last one wins.
      *    origin   the named attack origin it leaves from (rules.anatomy.origins)
@@ -488,16 +507,16 @@ export const defaultRules = {
     fallbackAttack: 'tackle',
   },
   archetypes: {
-    strike: T({ dmg: 26, cd: 0.85, range: 4.6, radius: 1.9, knock: 7 }),
+    strike: T({ dmg: 26, cd: 0.85, range: 4.6, radius: 1.9, knock: 7, pick: 1, on: 0.75, free: 0.6 }),
     dash: T({ dmg: 30, cd: 2.2, range: 9, speed: 26, radius: 1.5, knock: 9, duration: 0.24 }),
-    homing: T({ dmg: 18, cd: 1.1, range: 18, speed: 13, radius: 0.55, count: 1 }),
-    orb: T({ dmg: 26, cd: 1.0, range: 16, speed: 12, radius: 0.7, pierce: 1 }),
+    homing: T({ dmg: 18, cd: 1.1, range: 18, speed: 13, radius: 0.55, count: 1, fan: 0.7, loose: 0.25, pick: 3, lock: 5, turn: 7, gain: 0.8 }),
+    orb: T({ dmg: 26, cd: 1.0, range: 16, speed: 12, radius: 0.7, pierce: 1, fan: 0.18 }),
     lob: T({ dmg: 30, cd: 1.8, range: 14, speed: 11, radius: 3, knock: 6 }),
-    bolt: T({ dmg: 14, cd: 0.7, range: 18, speed: 26, radius: 0.4, pierce: 2, count: 1 }),
+    bolt: T({ dmg: 14, cd: 0.7, range: 18, speed: 26, radius: 0.4, pierce: 2, count: 1, fan: 0.12 }),
     beam: T({ dmg: 22, cd: 2.0, range: 15, radius: 0.9, pierce: -1, knock: 3, duration: 0.3 }),
-    chain: T({ dmg: 20, cd: 1.4, range: 10, radius: 6, count: 4, knock: 1.5 }),
-    barrage: T({ dmg: 8, cd: 1.2, range: 16, speed: 22, radius: 0.35, count: 5, knock: 1.5 }),
-    boomerang: T({ dmg: 16, cd: 1.6, range: 11, speed: 16, radius: 0.9, pierce: -1, knock: 3 }),
+    chain: T({ dmg: 20, cd: 1.4, range: 10, radius: 6, count: 4, knock: 1.5, pick: 3, lock: 5, width: 0.4 }),
+    barrage: T({ dmg: 8, cd: 1.2, range: 16, speed: 22, radius: 0.35, count: 5, knock: 1.5, stray: 0.22, gap: 0.9 }),
+    boomerang: T({ dmg: 16, cd: 1.6, range: 11, speed: 16, radius: 0.9, pierce: -1, knock: 3, fan: 0.5, out: 0.4, back: 1.2, turn: 5, home: 1, after: 0.5, again: 0.45 }),
     vortex: T({ dmg: 7, cd: 3.2, range: 14, radius: 3.6, duration: 2.6, tick: 0.3, knock: 0 }),
     nova: T({ dmg: 24, cd: 2.4, range: 0, radius: 4.8, knock: 11 }),
     spin: T({ dmg: 9, cd: 2.4, radius: 2.8, duration: 1.3, tick: 0.2, knock: 5 }),
@@ -506,12 +525,12 @@ export const defaultRules = {
     orbit: T({ dmg: 12, cd: 4.5, radius: 2.8, speed: 3.2, count: 3, duration: 3.2, pierce: -1, knock: 4 }),
     trail: T({ dmg: 6, cd: 3.5, radius: 1.5, duration: 2.2, tick: 0.3, count: 10, knock: 0 }),
     meteor: T({ dmg: 46, cd: 2.6, range: 16, radius: 3.4, duration: 0.65, knock: 10 }),
-    drain: T({ dmg: 16, cd: 1.3, range: 16, speed: 12, radius: 0.6 }),
+    drain: T({ dmg: 16, cd: 1.3, range: 16, speed: 12, radius: 0.6, fan: 0.2, pick: 3, lock: 5 }),
     smite: T({ dmg: 55, cd: 3.0, range: 20, radius: 1.8, knock: 2 }),
     trap: T({ dmg: 4, cd: 4, range: 12, radius: 3.0, duration: 3, tick: 0.5, knock: 0 }),
     buff: T({ dmg: 0, cd: 9, duration: 5 }),
     weather: T({ dmg: 0, cd: 14, duration: 8 }),
-  } as Record<string, ArchetypeTemplate>,
+  } as KindRows & Record<string, ArchetypeTemplate>,
   // Aimed combat (blueprint section 4). Every slot casts while its button is held (hold repeats on cooldown):
   // slot 0, the basic attack, is primary fire; slots 1-3 are Move A, Move B and the Signature. Dash and Guard share
   // Reflex charges.
