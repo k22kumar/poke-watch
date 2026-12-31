@@ -216,7 +216,7 @@ side files load, the subpath, the live balance file).
 | hero pick: the featured lines first | the menu works on the loaded art | yes: the portraits | yes |
 | spawn: Charmander playing on the range | a match starts after its art, the engines and the scene loaded | yes: all loaders | yes |
 | spawn: the Snorlax dummy stands there | the targets spawn | no | yes (it costs nothing) |
-| physics: the run asks Rapier | the wasm compiled and the run uses it | yes: from the disk the streaming compile fails and the fallback runs | yes |
+| physics: the run asks Rapier | the wasm compiled and the run uses it | yes: the browser decides the file's type from the disk, the server on the site | yes |
 | nav: the run built its navmeshes | the same for recast | yes: the same | yes |
 | shipped: the aim rule on, the three.js scene drawn | the side file loaded; the shipped rules | yes: the script's address | yes |
 | shipped: the scene was prepared | the pipelines were made before the first frame | yes: it needs the environment art, which is fetched | yes |
@@ -230,3 +230,88 @@ side files load, the subpath, the live balance file).
 
 What stays open: a file that is fetched only after the first shot, and that fails only from the disk. Its loader is a file of `src/` that fetches, so it is on
 `PAGE_FILES`, and a change to it plays both forms whole (the planted fault 8 below).
+
+### The planted faults
+
+Each in a throwaway copy with its own build. "Old pair": the complete play from the disk and on the site. "New pair": the short play from the disk, the
+complete one on the site.
+
+| Fault | Site, complete | Disk, short | Disk, complete | Old pair | New pair |
+|---|---|---|---|---|---|
+| 1. A shot does no damage (direct hit, burn and coat) | caught | not seen | not run | caught | caught |
+| 2. The Breakthrough does not finish | caught | not seen | not run | caught | caught |
+| 3. The first shot makes a new pipeline | caught | not seen | not run | caught | caught |
+| 4. The three.js side file is asked for by an absolute path | caught | caught | not run | caught | caught |
+| 5. The recast wasm file is missing | caught (staging) | caught | not run | caught | caught |
+| 6. The fallback for wasm without its content type is gone | not seen | not seen | not seen | missed | missed |
+| 7. A console error at the first hit | caught | not seen | not run | caught | caught |
+| 8. A file that loads during play fails from the disk only | not seen | not seen | caught | caught | caught: its loader is on `PAGE_FILES`, so both plays are complete |
+
+- "Not run": the site caught the fault, so both pairs do.
+- Fault 6 escapes both pairs alike, so it is no stop. The installed Chromium (158) gives a wasm file from the disk the type `application/wasm`, and the site check
+  does too. So no gate runs the fallback (F371).
+- The first form of fault 1 took only the direct hit away. The dummy's health still dropped by the burn, and both pairs passed (F372).
+
+### Measured
+
+**The margins of the speed table**: the spread of quiet readings of one version, five each (ms).
+
+| Check | Readings | Spread | Margin |
+|---|---|---|---|
+| `gpu-release` p95 | 2.49, 2.45, 2.48, 2.43, 2.38 | 0.11; QM7's quiet readings of one version span 2.46 to 2.63 | 0.2 |
+| `shapechange` p95 | 1.101, 1.016, 1.072, 1.065, 1.142 | 0.126 | 0.13 |
+| `shapechange` p99 | 2.545, 2.506, 2.537, 2.496, 2.591 | 0.095 | 0.1 |
+| `perf-sim-mesh-50` p95 | 0.387, 0.381, 0.383, 0.380, 0.398 | 0.018 | 0.02 |
+| `perf-sim-mesh-50` p99 | 0.445, 0.435, 0.438, 0.432, 0.460 | 0.028 | 0.03 |
+
+**A planted slowdown on the real checks**, in a throwaway copy, against a `main` without it (ms). The simulation: one tick in ten does 2 ms of extra
+work. The picture: every frame is drawn three times. All three end as a confirmed regression.
+
+| Check | This version | `main` | This version, later |
+|---|---|---|---|
+| `shapechange` p95, at most 2 | 2.34, 2.33 | 0.98 | 2.33 |
+| `perf-sim-mesh-50` p95, at most 2 | 2.33, 2.33 | 0.38 | 2.34 |
+| `gpu-release` p95, at most 4 | 5.33, 5.47 | 2.51 | 5.57 (two tries before it were disturbed and repeated) |
+
+- `main` reads what the quiet readings above read, so the table tells the two apart.
+- The first graphics plant changed the resolution. The gate calls that a wrong scene, but the retry took its number for a speed over the budget. Now a
+  number counts only with the `machine:` line, which the gate prints for the right scene; a wrong scene is an ordinary failure. A test holds it.
+
+**A `render` run before and after.** Two throwaway copies with the same small change to a source file (a comment), one on `main` and one on this branch,
+one run after the other with nothing else running. Every check has the same verdict: 13 pass in both.
+
+| | Before | After |
+|---|---|---|
+| The whole run, CPU-seconds | 1594 | 1274 (320 less, a fifth) |
+| The whole run, wall time | 280 s | 235 s |
+| `range-3d`, CPU-seconds and wall time | 422, 73.9 s | 72, 26.1 s |
+| The other twelve, CPU-seconds | 1172 | 1202 (the suite has 15 more tests; two runs, so the rest is noise) |
+
+**No gate reads `docs/`.** A `full` run with `--fresh` in a throwaway copy whose `docs/` held only `docs/OWNER_PATHS`: 21 pass, 0 fail, `holdplay`
+not built yet, 637 s. `shapechange` and `gpu-release` were disturbed once each and passed on the repeat.
+
+**F338.** The production build of this branch is the same bytes as the build that the unchanged script makes in the shared checkout.
+
+### Decided without asking (D10)
+
+- The inputs are in the summary in full and in the run log as one short name. Alternative: only the short name; then a run that is not reused
+  cannot say which input differs.
+- The runner asks for the short play with `range.py --short`. Alternative: a second script; then two files hold the same checks.
+- `main`'s version is a clean snapshot of the merge base with its own build. Alternative: a build from the shared checkout, which can hold
+  uncommitted files.
+- The newest failure on the same inputs ends the search for a pass. Alternative: any pass counts; then an old pass hides a check that fails
+  now and then.
+- The margins are the spread of five quiet readings, rounded up. A check that is slower than `main` by more is inconclusive, not a pass.
+- `src/main.ts` is not on `PAGE_FILES`: it changes in most tasks, and the loaders that it calls are on the list.
+- A commit with no change against `main` (a merge commit) plays both forms whole when it runs fresh: the runner cannot see what changed.
+- A test follows the imports of each gate's script and fails when one names a path in `docs/` other than `docs/OWNER_PATHS`.
+- `range-3d` counts as 3 slots and 26 s in its short form, 6 slots and 73 s in its complete form (measured above). The gate's own numbers stay the
+  complete form's, as before this task, and `short` holds the others. So the test of QM4's limit (`tests/gates.test.ts`) judges the
+  complete form, unchanged. One result differs, on a machine or a `--jobs` with only 2 slots: with the short play, the suite is the longest path of
+  a `render` run (250 s against 248), so by QM4's rule (D64) its workers are not limited. On this machine they are, and a new test holds that.
+
+### Not covered
+
+- A gate that walks the whole repository without naming `docs/` would escape that test. The run without `docs/` above found none today.
+- Two inputs are not compared: the version of the operating system beyond its release number, and the graphics driver, which comes with it.
+- F371 and F372.

@@ -197,6 +197,7 @@ test('speed checks: each real check\'s output gives its numbers, and only a numb
   assert.deepEqual(of('gpu-release', 1, gpu('FAIL', 4.51)), ['over', { p95: 4.51 }, 0]);
   assert.deepEqual(of('gpu-release', DISTURBED_EXIT, 'disturbed: other programs held the graphics chip 12 % of the time (limit 10 %); no verdict on WebGL 2 GPU p95 2.48 ms\n'), ['disturbed', { p95: 2.48 }, 0]);
   assert.equal(of('gpu-release', 1, 'FAIL WebGL 2 GPU p95 n/a ms <= 4 ms at ? with ? Pokémon (Error)\n')[0], 'none', 'a page that did not run is an ordinary failure');
+  assert.equal(readingOf(GATES['gpu-release'], 1, gpu('FAIL', 4.32).replace('1920x1080', '3072x1728'), { version: 'this', commit: 'x', wallSec: 1, cpuSec: 1, log: '' }).result, 'none', 'so is a wrong scene, which gives a number without the machine\'s line');
   const perf = (p95: number, p99: number) => `p50 0.3 ms  p95 9.000 ms  p99 9.000 ms  max 9 ms\nmin of 3: p50 0.270 ms  p95 ${p95.toFixed(3)} ms  p99 ${p99.toFixed(3)} ms  max 0.575 ms\ngate (min of 3) p95 <= 2 ms: ${p95 <= 2 ? 'PASS' : 'FAIL'}   p99 <= 3 ms: ${p99 <= 3 ? 'PASS' : 'FAIL'}\n`;
   assert.deepEqual(of('perf-sim-mesh-50', 0, perf(0.387, 0.445)), ['within', { p95: 0.387, p99: 0.445 }, 0]);
   assert.deepEqual(of('perf-sim-mesh-50', 1, perf(1, 3.2)), ['over', { p95: 1, p99: 3.2 }, 0]);

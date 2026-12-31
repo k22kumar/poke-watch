@@ -20,10 +20,11 @@ export function numbersIn(g: Speed, out: string): Record<string, number> | null 
   return all.every(([, v]) => Number.isFinite(v)) ? Object.fromEntries(all) : null;
 }
 
-/** What one reading of a check says. `none`: the check did not get as far as a number, so it is no reading. */
+/** What one reading of a check says. `none`: no reading, so an ordinary failure. The check gave no number, or it measured the
+ *  wrong thing: `gpu-release` then prints its number without the `machine:` line (a wrong scene or resolution). */
 export function readingOf(g: Speed, exit: number | null, out: string, of: Pick<Reading, 'version' | 'commit' | 'wallSec' | 'cpuSec' | 'log'>): Reading {
-  const numbers = numbersIn(g, out), machine = /^machine: (.*)$/m.exec(out)?.[1] ?? 'not read', hot = /thermal pressure (\d+)/.exec(machine);
-  const result = isDisturbed(g, exit) ? 'disturbed' : numbers && exit === 0 ? 'within' : numbers && new RegExp(g.retry!.over, 'm').test(out) ? 'over' : 'none';
+  const numbers = numbersIn(g, out), load = /^machine: (.*)$/m.exec(out), machine = load?.[1] ?? 'not read', hot = /thermal pressure (\d+)/.exec(machine);
+  const result = isDisturbed(g, exit) ? 'disturbed' : numbers && exit === 0 ? 'within' : numbers && load && new RegExp(g.retry!.over, 'm').test(out) ? 'over' : 'none';
   return { ...of, result, numbers: numbers ?? {}, machine, thermalPressure: hot ? Number(hot[1]) : null };
 }
 
