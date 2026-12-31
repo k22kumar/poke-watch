@@ -1856,7 +1856,8 @@ The audit's findings are in docs/LOAD_AUDIT.md, each with its task (QM1 to QM9).
 - **F350. The gate `camx-conceal` fails beside other graphics work** [closed 2026-12-30: TW3-P removed the gate]: with two copies side by
   side it failed 7 of 7 times on a clean main and 6 of 7 on the QM8 follow-up; alone it passed 4 of 4 on a clean main. It
   counts up to 208,430 pixels where it must count 0. One red gate run had the byte-identical page of a green one. What in
-  the tool depends on time was not looked for.
+  the tool depended on time was not looked for. The concealment part that `vis-3d` runs since TW3-P passed 3 of 3 alone and
+  6 of 6 in pairs.
 
 ### Found in TW3-P (2026-12-30)
 
