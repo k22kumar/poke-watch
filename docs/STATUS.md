@@ -533,6 +533,8 @@ places. Reason: protection can continue after a Major has left its place.
 Shield", "Size: Z2 34 px". The analysis and the evidence: [docs/research/status-look.md](research/status-look.md).
 - **Icons.** Solid icons: heavy strokes, closed shapes filled, a dark keyline round each icon. The page's drawings are
   placeholders. The build draws original icons in this style (docs/ICONS.md "Rules for adding icons").
+- *D73 (2026-12-31):* Poison is three bubbles: its drop was too close to Burn's flame without colour. Every ring has a dark band behind it, so
+  it reads on snow. The rest of the look stands.
 - **Colour.** Each status has its own colour, on its icon only. The rings, the cells, the lock chip and the marks stay
   neutral: white, grey and the amber of "one away" and "next out". A state never rests on colour alone.
 - **Frames.** One round frame for every rank. A badge does not mark its rank. The order of the places (R39) and the
