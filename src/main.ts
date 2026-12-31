@@ -28,7 +28,7 @@ import { anatomyOf } from './rules/anatomy';
 import { cameraDistance, FRAMING } from './rules/framing';
 import { startObjective } from './sim/objectives';
 import { createRun, disposeRun, step } from './sim/run';
-import { memberCombat, setBalance, whyOf } from './sim/balance';
+import { setBalance, whyOf } from './sim/balance';
 import { BalanceFile, summary as balanceSummary } from './ui/balancelive';
 import { BalanceView } from './ui/balanceview';
 import { bootRapier } from './physics/web';
@@ -45,7 +45,6 @@ import { CamValues, type CamValuesInput } from './ui/camvalues';
 import { ObjectPanel } from './ui/objectpanel';
 import { objectChange } from './sim/objects';
 import { envelope } from './rules/envelope';
-import { HudLab } from './ui/hudlab';
 import { SplitLab } from './ui/splitlab';
 import { RETICLE, ReticleHold, reticleSize, reticleSvg } from './ui/reticle';
 import { CHASE_CONFIG, RETICLE_Y } from './render/camera';
@@ -170,8 +169,6 @@ function ui_applySettings() {
   three?.display?.({ scale: settings.renderScale, aa: settings.aa, dyn: settings.dynRes });
   try { localStorage.setItem('poke-watch.settings', JSON.stringify(settings)); } catch { /* storage unavailable */ }
 }
-/** the split HUD (task HC, docs/COMBAT_HUD.md): a trial, off by default; without it the console is drawn as ever */
-const splitHud = params.get('hud') === 'split';
 const ui = new UI({
   // Start / Restart run inside the button's click (a user gesture): take the mouse there, so the run starts with mouse look
   start: (mode, species, seed) => { startRun(mode, species, seed); captureForPlay(); },
@@ -214,31 +211,22 @@ const ui = new UI({
     killAll: () => { if (!ctx) return; const E = ctx.enemies; for (let i = 0; i < E.hi; i++) if (E.alive[i]) killEnemy(ctx, i); },
   }),
   dev: params.has('dev'),
-  splitHud,
   roster: () => playRoster(),
   sizeRules: () => runSizeRules(ctx),
   become: (id) => become(id),
 });
 
-// the gameplay HUD is the right console (task HU, docs/tasks/hud-console.md; owner, 2026-11-28: "We will keep the new
-// HUD UI/UX"). ?hudlab adds keys that force what the console shows (ui/hudlab.ts); without it nothing of the lab runs
-const hudlab = params.has('hudlab') && !splitHud ? new HudLab({
-  force: () => ui.force,
-  setForce: (f) => { ui.force = f; },
-  reflexMax: () => (ctx ? memberCombat(ctx, ctx.player.m).reflexCharges : 2),
-}) : null;
-if (hudlab) (window as any).pokewatchHudLab = hudlab;
-// the split HUD's own lab: its keys force each state, and the approved mockup's scenes (ui/splitlab.ts)
-if (splitHud && params.has('hudlab')) (window as any).pokewatchHudLab = new SplitLab({
+// ?hudlab: the HUD's lab (ui/splitlab.ts), whose keys force each state and the approved mockup's scenes; without it nothing of
+// the lab runs
+if (params.has('hudlab')) (window as any).pokewatchHudLab = new SplitLab({
   now: () => { const M = ui.splitShown; return { maxHp: M?.maxHp ?? 100, dash: M?.stamina.unit || 1, max: M?.stamina.max ?? 1 }; },
   set: (f) => { ui.splitForce = f; still.owe(); },
   map: () => ui.splitMap,
   press: (p) => ui.actionPress(p),
 });
-/** the split HUD answers a dash or a Guard that stamina refuses: told of each press once, before the tick spends it */
+/** the HUD answers a dash or a Guard that stamina refuses: told of each press once, before the tick spends it */
 let askedBefore = { dash: false, guard: false };
 function tellPress(inp: InputFrame) {
-  if (!splitHud) return;
   const now = { dash: inp.dash, guard: ((inp.btn ?? 0) & BTN.guard) !== 0 };
   ui.actionPress({ dash: now.dash && !askedBefore.dash, guard: now.guard && !askedBefore.guard });
   askedBefore = now;

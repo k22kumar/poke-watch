@@ -14,6 +14,9 @@ notice them while tracking an enemy in a busy fight. Check the layout at 1080p a
 *2026-12-30 (D68): the owner said what to change. The design is docs/COMBAT_HUD.md; task HC built it behind `?hud=split` (docs/COMBAT_HUD.md 0.1). Until the owner
 keeps it, this console stays the game's HUD.*
 
+*2026-12-31 (D77): the owner kept the new HUD. Task HC-P made it the game's HUD and deleted this console, its lab and its tests. This file is a closed
+record.*
+
 ## The owner's verdict (2026-11-28)
 
 "I think I want to come back to this another time after I get main mechanics right. Keep for now but not happy with

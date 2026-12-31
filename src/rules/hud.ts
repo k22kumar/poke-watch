@@ -1,26 +1,24 @@
 // The HUD's values (docs/COMBAT_HUD.md; docs/DATA.md section 3): the low-health limits every display and the music read,
-// and the split HUD's sizes, colours, times and switches (task HC, D71, D73). Display only: nothing here reaches the sim.
-// Sizes are in px at a view 1080 px high; the page scales them with the view's height. The reference for each split value
-// is the approved mockup, docs/tasks/combat-hud/v2.1.html. The testing panel's "HUD" tab edits the split's values live
+// and the HUD's sizes, colours, times and switches (tasks HC and HC-P; D71, D73, D77). Display only: nothing here reaches the sim.
+// Sizes are in px at a view 1080 px high; the page scales them with the view's height. The reference for each value is the
+// approved mockup, docs/tasks/combat-hud/v2.1.html, but for the status badges (D77). The testing panel's "HUD" tab edits them live
 // (HUD_ROWS below); a new page starts on the values here.
 import type { TestingRow } from './picture';
 import { AG, COAT_NAMES } from './reactions';
 
-/** Shares of full health at or under which a display changes. Four rules with their own limits, held together (data audit
+/** Shares of full health at or under which a display changes. Three rules with their own limits, held together (data audit
  *  A14, D72): making them agree is the owner's decision, not a clean-up */
 export const LOW_HEALTH_LIMITS = {
-  /** the HUD's low-health cue: the red bar and the "!" (the console and the split) */
+  /** the HUD's low-health cue: the red bar and the "!" */
   cue: 0.2,
   /** the corner card at the start of a run: its bar turns red, and yellow */
   cardRed: 0.2,
   cardYellow: 0.5,
-  /** the console's health bar turns yellow */
-  consoleYellow: 0.5,
   /** the music counts you as in danger strictly under this, with an enemy near */
   music: 0.3,
 };
 
-/** The split HUD (`?hud=split`): health and status effects left of the Pokémon, the actions with stamina under them on the
+/** The HUD: health and status effects left of the Pokémon, the actions with stamina under them on the
  *  right. "Left" and "right" are measured from the centre of the screen, "bottom" from its lower edge */
 export const SPLIT = {
   layout: {
@@ -42,7 +40,9 @@ export const SPLIT = {
   },
   status: {
     /** a badge's width, the distance between two, and the row's height over the health bar */
-    badge: 34, pitch: 52, gap: 12,
+    badge: 42, pitch: 64, gap: 12,
+    /** the name over a badge: its distance from the most room the badge takes, one stack away (ui/splitfit.ts nameBottom) */
+    nameOver: 5.5,
     /** the places of the room (docs/STATUS.md R19) */
     places: 3,
     /** empty places show, faintly */
@@ -149,7 +149,7 @@ const colour = (key: keyof Split['colours'], label: string): TestingRow => {
 };
 const L = SPLIT.layout, H = SPLIT.health, S = SPLIT.status, A = SPLIT.actions, T = SPLIT.stamina, C = SPLIT.price, G = SPLIT.signals;
 
-/** the testing panel's "HUD" tab, shown with `?hud=split`. The first group is what the owner compares in play (HC) */
+/** the testing panel's "HUD" tab, the HUD's own. The first group is what the owner compared in play (HC) */
 export const HUD_ROWS: TestingRow[] = [
   row('compare', A, 'dimShort', 'Dim fast cooldowns', 'a move that comes back in under 1.5 s dims while it does. Off: only its edge goes round'),
   row('compare', C, 'on', 'Price lines', 'a line under each action that costs stamina; a dash is as wide as its tile'),
@@ -176,6 +176,7 @@ export const HUD_ROWS: TestingRow[] = [
   row('status', S, 'badge', 'Badge size (px)', '', 20, 60, 1),
   row('status', S, 'pitch', 'Badge distance (px)', 'from the middle of one to the middle of the next', 30, 90, 1),
   row('status', S, 'gap', 'Over the health bar (px)', '', 0, 40, 1),
+  row('status', S, 'nameOver', 'Name over a badge (px)', 'from the largest the badge gets, one stack away', 0, 40, 0.5),
   row('status', S, 'places', 'Places', 'how many status effects show at once', 1, 5, 1),
   row('status', S, 'empty', 'Empty places', 'a faint ring for each free place'),
   row('status', S, 'nameTime', 'Name shows for (s)', 'when a status effect arrives or triggers', 0, 6, 0.25),

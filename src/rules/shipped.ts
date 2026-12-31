@@ -16,6 +16,8 @@ export const RETIRED_PARAMS = ['tiles', 'physics', 'nav', 'render'] as const;
 /** the retired camera experiment (TW3-P, D69): its switch and its saved cameras. The game opens with its own camera, which
  *  is the one the experiment chose; `?cam=<path>:<value>,…` carries changes to it (src/rules/camera.ts) */
 export const RETIRED_CAMERA_PARAMS = ['camx', 'campreset'] as const;
+/** the retired HUD switch (HC-P, D77): the game has one HUD, the one that `?hud=split` opened as a trial */
+export const RETIRED_HUD_PARAMS = ['hud'] as const;
 
 /** what the page needs to know about the authored 3D maps (src/rules/maps, src/world/gen needsShapes) */
 export interface MapCatalogue {
@@ -53,6 +55,7 @@ export function pageSetup(params: URLSearchParams, maps: MapCatalogue): PageSetu
   for (const k of TILE_ONLY_PARAMS) if (params.has(k)) { ignored.push(k); warnings.push(`?${k}= is a tile-game parameter: the game ignores it (the tile game was removed at X1b)`); }
   for (const k of RETIRED_PARAMS) if (params.has(k)) { ignored.push(k); warnings.push(`?${k}= is retired: the game ignores it (the 3D game is the only game since X1b)`); }
   for (const k of RETIRED_CAMERA_PARAMS) if (params.has(k)) { ignored.push(k); warnings.push(`?${k}= is retired: the game opens with its own camera (TW3-P)`); }
+  for (const k of RETIRED_HUD_PARAMS) if (params.has(k)) { ignored.push(k); warnings.push(`?${k}= is retired: the game has one HUD (HC-P)`); }
   const cam = params.get('cam');
   // changes to one of the experiment's other cameras would mean something else on this one; and before `cam` carried
   // values, it named a fixed view (D4)

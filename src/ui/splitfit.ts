@@ -1,7 +1,8 @@
-// Where the split HUD's pieces stand (task HC; docs/COMBAT_HUD.md section 0): the actions' places, how long names fit, how
+// Where the HUD's pieces stand (task HC; docs/COMBAT_HUD.md section 0): the actions' places, how long names fit, how
 // far the groups shrink on a narrow screen, and the place kept for the map. Pure: no DOM. Lengths are in px at a view 1080
 // px high, so `view` is the view's width at that height (1920 at 16:9).
 import type { Split } from '../rules/hud';
+import { badgeReach } from './statusart';
 
 /** the space between two actions' columns; a column is a pitch less this wide */
 export const COLUMN_GAP = 18;
@@ -57,13 +58,30 @@ export const actionsLeft = (X: Split) => X.layout.clear + ACTIONS_IN;
 /** the text's size inside a group drawn at `scale`, so that it never shows smaller than `text` */
 export const textSize = (X: Split, scale: number) => X.layout.text / scale;
 
+/** the shields' size, as a share of a badge's; the first one's middle left of the first place's, and from one to the next, as
+ *  shares of the badges' distance */
+export const SHIELD = 0.78, SHIELD_FIRST = 0.92, SHIELD_STEP = 0.81;
+/** the middle of the status row over the health bar: a badge stands `gap` over it, with 5 px for its ring's outer half */
+export const rowMiddle = (X: Split) => X.status.gap + X.status.badge / 2 + 5;
+/** a badge one stack away breathes: this much of its size, both ways */
+export const BREATH = 0.05;
+/** The lower edge of the name over a badge, from the badge's middle: `nameOver` px over the most room a badge takes while
+ *  it stands (one stack away and breathing, or the double ring). So a name clears its badge at every badge size */
+export function nameBottom(X: Split): number {
+  const R = badgeReach(X.status.badge / 2);
+  return Math.max(R.ring * (X.signals.nearTo + BREATH), R.double) + X.status.nameOver;
+}
+/** the name's height, for a text of `size` px */
+export const nameHeight = (size: number) => size + 12;
+
 /** the place kept for the map (task HM), from the screen's lower left corner */
 export function mapPlace(X: Split, view: number, reach: number, scale: number): { left: number; bottom: number; size: number } {
   const L = X.layout, M = X.map, beside = scale === 1 && view / 2 - reach >= L.edge + M.size + M.beside;
   // above: the health group's own height, its status row, and the room of a name over a badge
-  return { left: L.edge, bottom: beside ? M.bottom : Math.round(L.bottom + scale * (X.health.height + X.status.gap + X.status.badge + ABOVE_ROW)), size: M.size };
+  return { left: L.edge, bottom: beside ? M.bottom : Math.round(L.bottom + scale * (X.health.height + rowMiddle(X) + nameBottom(X) + nameHeight(textSize(X, scale)) + OVER_NAME)), size: M.size };
 }
-const ABOVE_ROW = 68;
+/** the room between a name over a badge and the map */
+const OVER_NAME = 19;
 
 /** The marks of the stamina bar, as shares of it: one price of a dash after the other, from the empty end. The last part
  *  is shorter where the price does not divide the bar */

@@ -1,4 +1,4 @@
-// The split HUD (task HC, ?hud=split; docs/COMBAT_HUD.md sections 0 and 5, "Built"): what it shows of a run
+// The game's HUD, the split (tasks HC and HC-P; docs/COMBAT_HUD.md sections 0 and 5, "Built"): what it shows of a run
 // (ui/splitmodel.ts), where it stands on every screen shape and with every hero's names (ui/splitfit.ts), its data
 // (rules/hud.ts) and its lab. Its picture against the approved mockup is tools/hudsplit.mjs, in the browser.
 import { test } from 'node:test';
@@ -18,13 +18,12 @@ import { DEFAULT_KEYS } from '../src/input/bindings';
 import { ACTION_ART } from '../src/ui/actionart';
 import { LAB_KEYS } from '../src/ui/camlab';
 import { Trail } from '../src/ui/hudsplit';
-import { consoleModel, type ConsoleKeys } from '../src/ui/hudmodel';
-import { actionPlaces, actionsLeft, actionsWidth, fitNames, groupScale, healthReach, lighter, mapPlace, priceLine, staminaMarks, textSize } from '../src/ui/splitfit';
+import { BREATH, SHIELD, SHIELD_FIRST, SHIELD_STEP, actionPlaces, actionsLeft, actionsWidth, fitNames, groupScale, healthReach, lighter, mapPlace, nameBottom, nameHeight, priceLine, rowMiddle, staminaMarks, textSize } from '../src/ui/splitfit';
 import { REAL, SCENES, SPLIT_LAB_KEYS, STATUS_STEPS, forceOf, nextStep, type SplitLabState } from '../src/ui/splitlab';
-import { EffectClock, refusedPress, roomOf, splitModel, type EffectModel, type SplitForce } from '../src/ui/splitmodel';
-import { STATUS_ART, badgeSvg, drain } from '../src/ui/statusart';
+import { EffectClock, refusedPress, roomOf, splitModel, type EffectModel, type HudKeys, type SplitForce } from '../src/ui/splitmodel';
+import { STATUS_ART, badgeSvg, drain, shieldSvg } from '../src/ui/statusart';
 
-const K: ConsoleKeys = { basic: 'J', moveA: 'K', moveB: 'R', dash: 'Shift', guard: 'E', touch: 'F' };
+const K: HudKeys = { basic: 'J', moveA: 'K', moveB: 'R', dash: 'Shift', guard: 'E', touch: 'F' };
 const run = (species = 'charmander', ruleOverrides: object = {}) => { const ctx = createRun({ seed: 1, species, mode: RANGE, ruleOverrides } as never); for (const m of ctx.player.moves) { m.cd = 0; m.windup = 0; } return ctx; };
 const withRun = (f: (ctx: SimContext) => void, species?: string, rules?: object) => { const ctx = run(species, rules); try { f(ctx); } finally { disposeRun(ctx); } };
 const show = (ctx: SimContext, F: SplitForce = {}, clock = new EffectClock(), X: Split = SPLIT) => splitModel(ctx, K, clock, F, X);
@@ -35,6 +34,8 @@ test('a fresh run: Dash, Guard, then the moves in slot order, all ready; full he
   assert.deepEqual(M.actions.map((a) => a.name), ['Dash', 'Guard', ...P.moves.slice(0, 3).map((m) => m.spec.name)]);
   assert.deepEqual(M.actions.map((a) => a.key), ['Shift', 'E', 'LMB', 'RMB', 'R'].slice(0, 2 + Math.min(3, P.moves.length)));
   assert.ok(M.actions.every((a) => a.state === 'ready' && !a.short && a.seconds === 0));
+  assert.deepEqual(M.actions.slice(2).map((a) => a.glyph), P.moves.slice(0, 3).map((m) => m.spec.archetype));
+  assert.ok(M.actions.slice(2).every((a) => /^#[0-9a-f]{6}$/.test(a.colour)));
   assert.equal(M.hp, M.maxHp); assert.equal(M.low, false);
   assert.equal(M.stamina.max, ctx.rules.combat.reflexCharges * SPLIT.stamina.perCharge);
   assert.equal(M.stamina.value, M.stamina.max);
@@ -59,6 +60,48 @@ test('a cooldown shows its seconds from the limit on; under it only the edge goe
   assert.equal(long.state, 'cooling'); assert.equal(long.brief, false); assert.equal(long.seconds, Math.ceil(whole / 2 - 1e-6)); assert.ok(Math.abs(long.gone - 0.5) < 1e-6);
   assert.equal(short.state, 'cooling'); assert.equal(short.brief, true); assert.equal(short.seconds, 0);
 }));
+
+test('a move keeps its place, name, drawing and key in every state, and the others stay as they are', () => withRun((ctx) => {
+  const P = ctx.player, same = (i: number) => { const a = show(ctx).actions[i]; return [a.name, a.art, a.glyph, a.colour, a.key]; }, before = same(3);
+  P.moves[1].cd = 2.3;
+  const early = show(ctx).actions[3].gone;
+  assert.equal(show(ctx).actions[3].state, 'cooling'); assert.deepEqual(same(3), before); assert.equal(show(ctx).actions[2].state, 'ready');
+  P.moves[1].cd = 0.4;
+  assert.ok(show(ctx).actions[3].gone > early, 'the share gone by grows');
+  P.breakT = 1;
+  assert.equal(show(ctx).actions[3].state, 'locked'); assert.deepEqual(same(3), before);
+}));
+
+test('locked: Ability 1 and 2 while carrying, every action in a Breakthrough or a faint; locked wins over a cooldown', () => withRun((ctx) => {
+  const P = ctx.player, moves = () => show(ctx).actions.filter((a) => a.id === 'move').map((a) => a.state);
+  P.carrying = true;
+  assert.deepEqual(moves(), ['ready', 'locked', 'locked'].slice(0, P.moves.length));
+  P.carrying = false; P.breakT = 1;
+  assert.ok(show(ctx).actions.every((a) => a.state === 'locked'));
+  P.breakT = 0; P.faintT = 1; P.moves[1].cd = 3;
+  assert.ok(show(ctx).actions.every((a) => a.state === 'locked'));
+}));
+
+test('stamina is one pool that Dash and Guard share: it reads the charges, and a part of one, and both fall short together', () => withRun((ctx) => {
+  const P = ctx.player, per = SPLIT.stamina.perCharge, read = (reflex: number) => { P.reflex = reflex; const M = show(ctx); return [M.stamina.value / per, M.stamina.short, M.actions[0].short, M.actions[1].short]; };
+  assert.deepEqual(read(ctx.rules.combat.reflexCharges), [ctx.rules.combat.reflexCharges, false, false, false]);
+  const [part, ...enough] = read(1.35); assert.ok(Math.abs((part as number) - 1.35) < 1e-9); assert.deepEqual(enough, [false, false, false]);
+  const [low, ...short] = read(0.6); assert.ok(Math.abs((low as number) - 0.6) < 1e-9); assert.deepEqual(short, [true, true, true]);
+}));
+
+test('Evolve is offered only where the mode lets the player trigger it and the Pokémon can evolve now; the hold fills it', () => {
+  const ctx = run('charmander'), last = run('tauros'), hold = createRun({ seed: 1, species: 'charmander' } as never);
+  try {
+    assert.ok(ctx.rules.evolution.freeTrigger, 'the range lets the player trigger it');
+    assert.deepEqual(show(ctx).evolve, { key: 'F', progress: 0 }, 'a Charmander on the range is offered it');
+    ctx.player.touchT = ctx.rules.evolution.holdTime / 2;
+    assert.ok(Math.abs(show(ctx).evolve!.progress - 0.5) < 1e-9);
+    ctx.player.breakT = 1;
+    assert.equal(show(ctx).evolve, null, 'not during the Breakthrough itself');
+    assert.equal(show(last).evolve, null, 'a Pokémon with no next form is never offered it');
+    if (!hold.rules.evolution.freeTrigger) assert.equal(show(hold).evolve, null, 'nor in a mode without the free trigger');
+  } finally { disposeRun(ctx); disposeRun(last); disposeRun(hold); }
+});
 
 test('"cannot pay" shows beside a cooldown, and never on an action in use or without a price', () => withRun((ctx) => {
   ctx.player.moves[0].cd = 0.1;
@@ -99,12 +142,12 @@ test('a refused press: only stamina in the way answers, and a locked or a payabl
 
 test('health turns critical at the one low-health line, and never reads 0 while you stand', () => withRun((ctx) => {
   const P = ctx.player;
-  // across the line in small steps: always what the corner console says
+  // across the line in small steps: always by the numbers shown
   let on = 0, off = 0;
   for (let s = LOW_HEALTH_LIMITS.cue - 0.02; s < LOW_HEALTH_LIMITS.cue + 0.02; s += 0.0005) {
     P.hp = P.maxHp * s;
-    const low = show(ctx).low;
-    assert.equal(low, consoleModel(ctx, K).low, `${P.hp} of ${P.maxHp}`);
+    const { low, hp, maxHp } = show(ctx);
+    assert.equal(low, hp / maxHp <= LOW_HEALTH_LIMITS.cue, `${P.hp} of ${P.maxHp}`);
     if (low) on++; else off++;
   }
   assert.ok(on > 0 && off > 0);
@@ -216,6 +259,34 @@ test("the map's place never meets the health group, the status row or a name ove
     assert.ok(M.left >= 0 && M.left + M.size <= view / 2 - SPLIT.layout.clear && M.bottom + M.size < 1080, shape);
     assert.ok(M.left + M.size <= left || M.bottom >= top, `${shape}: ${JSON.stringify(M)}`);
   }
+});
+
+/** the badge's slider on the panel */
+const BADGES = (() => { const r = HUD_ROWS.find((x) => x.label === 'Badge size (px)')!; assert.ok(r.kind === 'number'); return Array.from({ length: r.max - r.min + 1 }, (_, i) => r.min + i); })();
+/** a badge's parts as drawn, from its middle: how far up the rings and the lock's chip reach */
+const up = (svg: string) => Math.max(...[...svg.matchAll(/<circle r="([\d.]+)"[^>]*stroke-width="([\d.]+)"/g)].map((m) => +m[1] + +m[2] / 2), ...[...svg.matchAll(/<rect x="[-\d.]+" y="(-[\d.]+)"/g)].map((m) => -m[1] + 0.5));
+
+test('the name over a badge follows its size: it clears the badge at every size of the slider, one stack away too, and the map clears the name', () => {
+  const X = copy(), e = (o: Partial<EffectModel>): EffectModel => ({ id: 'stun', name: 'Stun', colour: '#ffd84a', stacks: null, of: 5, left: null, next: false, ...o });
+  for (const badge of BADGES) {
+    X.status.badge = badge;
+    const r = badge / 2, near = up(badgeSvg(e({ stacks: 4 }), r)) * (X.signals.nearTo + BREATH), most = Math.max(near, up(badgeSvg(e({ left: 0.5 }), r)), up(badgeSvg(e({}), r)));
+    assert.ok(nameBottom(X) - most >= X.status.nameOver - 0.1, `${badge} px: the name at ${nameBottom(X)}, the badge up to ${most}`);
+    for (const [shape, view] of SHAPES) {
+      const reach = healthReach(X, NUMBER), k = groupScale(X, view, reach, 2, 3), M = mapPlace(X, view, reach, k), name = X.layout.bottom + k * (X.health.height + rowMiddle(X) + nameBottom(X) + nameHeight(textSize(X, k)));
+      const beside = M.left + M.size <= view / 2 - (X.layout.clear + k * (reach - X.layout.clear));
+      assert.ok(beside || M.bottom >= name, `${badge} px, ${shape}: the map at ${M.bottom}, the name up to ${name}`);
+    }
+  }
+});
+
+test('the status row at the shipped size: no badge or shield touches the next, and the row clears the health bar', () => {
+  const S = SPLIT.status, r = S.badge / 2, e = (o: Partial<EffectModel>): EffectModel => ({ id: 'stun', name: 'Stun', colour: '#ffd84a', stacks: null, of: 5, left: null, next: false, ...o });
+  const near = up(badgeSvg(e({ stacks: 4 }), r)) * (SPLIT.signals.nearTo + BREATH), arrow = -Number(/<path d="M(-[\d.]+) [-\d.]+v/.exec(badgeSvg(e({ stacks: 2, next: true }), r))![1]) + 0.6;
+  assert.ok(near + Math.max(arrow, near) < S.pitch, `one stack away beside the arrow of the next one: ${near} and ${arrow} in ${S.pitch}`);
+  const bar = /<rect x="[-\d.]+" y="([\d.]+)" width="([\d.]+)" height="8"/.exec(shieldSvg({ axis: 'movement', left: 1 }, r * SHIELD))!, half = +bar[2] / 2;
+  assert.ok(half * 2 < SHIELD_STEP * S.pitch, 'two shields'); assert.ok(half + near < SHIELD_FIRST * S.pitch, 'a shield and the first badge');
+  assert.ok(rowMiddle(SPLIT) > Math.max(near, +bar[1] + 8), 'over the health bar');
 });
 
 test('long names: the row is squeezed as one, then the longest gives its first word as a letter', () => {

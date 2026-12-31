@@ -10,7 +10,7 @@ import { BODY_KINDS, BODY_TEMPLATES } from '../rules/materials';
 import { weightClass } from '../rules/species';
 import { debugLine, debugTag } from '../sim/caplog';
 import { ELEMENT_DEFS, type Element } from '../rules/elements';
-import { HUD_ROWS, LOW_HEALTH_LIMITS } from '../rules/hud';
+import { LOW_HEALTH_LIMITS } from '../rules/hud';
 import { SPECIES, SPECIES_BY_ID, type SpeciesDef } from '../rules/species';
 import { bodyOf, type SizeRules } from '../rules/sizing';
 import { traversalOf, unrecruitableReason } from '../rules/profiles';
@@ -18,21 +18,16 @@ import { ACTIONS, DEFAULT_KEYS, DEFAULT_PAD, PAD_BUTTONS, RESERVED_KEYS, SLOTS, 
 import type { ControlReadiness } from '../sim/playability';
 import { BIOMES, STAGES } from '../rules/stages';
 import { MOVE_BY_KEY } from '../rules/moves';
-import { ABILITIES, abilityOf } from '../rules/abilities';
 import { MODES, TITLE_MODES } from '../mods';
 import type { Mode } from '../mods/types';
 import { compileMove, levelled } from '../sim/moves';
-import { pinchActive } from '../sim/combat';
 import { FEATURED, PROTOTYPE, heroKit, lineage } from '../rules/heroes';
 import type { SimContext } from '../sim/types';
-import { COAT_NAMES } from '../rules/reactions';
 import { h, btn } from './dom';
 import { TuningPanel } from './tuning';
 import { RUN_ROWS, runValue, setRunValue } from './runrows';
-import { HudConsole } from './hudconsole';
-import { NO_FORCE, consoleModel, type ConsoleKeys, type HudForce } from './hudmodel';
 import { HudSplit } from './hudsplit';
-import { EffectClock, NO_SPLIT_FORCE, refusedPress, splitModel, type SplitForce, type SplitModel } from './splitmodel';
+import { EffectClock, NO_SPLIT_FORCE, refusedPress, splitModel, type HudKeys, type SplitForce, type SplitModel } from './splitmodel';
 import { tagLineOf } from '../rules/tags';
 import { drawText, textWidth } from './font';
 import { registry } from '../assets/registry';
@@ -72,8 +67,6 @@ interface UIHooks {
   tuning(): { ctx: SimContext | null; god(on: boolean): void; killAll(): void };
   /** developer roster (docs/PLAYABILITY.md): `dev` (?dev=1) adds the All Pokémon view to the partner screen */
   dev: boolean;
-  /** draw the split HUD in the console's place (?hud=split, task HC) */
-  splitHud: boolean;
   /** every species graded for player control, in registry order (sim/playability.ts plus the host's art check) */
   roster(): ControlReadiness[];
   /** the size rules of the run on screen (ctx.rules.size), the defaults before one: the developer roster's class labels */
@@ -136,20 +129,17 @@ export class UI {
   private screens: Record<string, HTMLElement> = {};
   private backs: Record<string, () => void> = {};
   private hud!: Record<string, HTMLElement>;
-  /** display-only overrides of what the console shows (the HUD lab): never written to the sim */
-  force: HudForce = NO_FORCE;
-  private con = new HudConsole();
-  /** the split HUD in the console's place (task HC, ?hud=split), or null */
-  private split: { hud: HudSplit; clock: EffectClock; shown: SplitModel | null } | null = null;
+  /** the fight's HUD (docs/COMBAT_HUD.md): health and status effects, the actions and stamina */
+  private split = { hud: new HudSplit(), clock: new EffectClock(), shown: null as SplitModel | null };
+  /** display-only overrides of what it shows (the HUD lab): never written to the sim */
   splitForce: SplitForce = NO_SPLIT_FORCE;
-  private conKeys: ConsoleKeys | null = null; private conKeysOf = -1;
+  private hudKeys: HudKeys | null = null; private hudKeysOf = -1;
   private introT = 0;
   private mode: Mode = TITLE_MODES[0];
   private species = 'charmander';
   private bannerT = 0;
   private hpLagTimer = 0;
   private lastSpecies = '';
-  private lastStatus = '';
   private padPrev: boolean[] = [];
   private padRepeat = 0;
   /** Settings → Controls → Bindings: the slot waiting for a key or a pad button (null when none), and the screen to go
@@ -316,7 +306,7 @@ export class UI {
     const hud = h('div', {});
     this.hud = {
       portrait: h('div', { class: 'hud-portrait' }), name: h('span', { class: 'nm' }), types: h('span', { class: 'types' }),
-      hpFill: h('div', { class: 'fill' }), hpLag: h('div', { class: 'lag' }), hpText: h('div', { class: 'hptext' }), status: h('div', { class: 'status' }),
+      hpFill: h('div', { class: 'fill' }), hpLag: h('div', { class: 'lag' }), hpText: h('div', { class: 'hptext' }),
       vignette: h('div', { class: 'vignette' }),
       squad: h('div', { class: 'squad hidden', role: 'group', 'aria-label': 'Squad' }), tagcd: h('div', { class: 'tagcd' }),
       obj: h('div', { class: 'box objbox hidden', role: 'status', 'aria-live': 'polite' }), objTitle: h('div', { class: 'ot' }), objBar: h('div', { class: 'ob' }), objTime: h('small', {}),
@@ -325,6 +315,9 @@ export class UI {
     H.obj.append(h('div', { class: 'orow' }, H.objTitle, H.objTime), h('div', { class: 'obar' }, H.objBar));
     hud.append(
       H.vignette,
+      // the split HUD: over the red of a hit, under every message
+      this.split.hud.root,
+      // the corner card shows for a few seconds at the start of a run (intro)
       h('div', { class: 'box infobox' }, H.portrait, h('div', { class: 'col' },
         h('div', { class: 'hud-name' }, H.name),
         H.types,
@@ -333,20 +326,7 @@ export class UI {
           H.hpText))),
       H.squad,
       H.obj,
-      this.con.root,
     );
-    if (this.hooks.splitHud) {
-      // the split HUD (docs/COMBAT_HUD.md) in the console's place: over the red of a hit, under every message
-      this.split = { hud: new HudSplit(), clock: new EffectClock(), shown: null };
-      this.con.root.remove();
-      H.vignette.after(this.split.hud.root);
-    }
-    // the gameplay HUD is the right console (task HU, docs/tasks/hud-console.md; the owner, 2026-11-28: "We will keep
-    // the new HUD UI/UX"): health, Reflex and the kit as one block inset from the bottom-right corner
-    // (ui/hudconsole.ts), the status chips in its health block. The corner card shows for a few seconds at the start of
-    // a run (intro). The old HUD's move strip and control hints went at X1b-2 (F139)
-    hud.classList.add('layout-console');
-    this.con.chips.append(H.status);
     this.add('hud', hud);
     const touchControls = h('div', { id: 'touch-controls', class: 'touch-controls' },
       h('button', { type: 'button', class: 'touch-btn basic', 'data-touch-action': 'basic', 'aria-label': 'Attack' }, 'Atk'),
@@ -372,7 +352,7 @@ export class UI {
     this.tuner = new TuningPanel(tuning, () => this.toggleTuning(), () => {
       const sp = this.hooks.tuning().ctx?.player.species;
       return sp ? { id: sp.id, name: sp.name } : undefined;
-    }, this.hooks.camValues, this.hooks.splitHud ? HUD_ROWS : []);
+    }, this.hooks.camValues);
   }
 
   /** the match's art is loading (main.ts startRun): a short line over the frozen first frame */
@@ -567,7 +547,7 @@ export class UI {
   }
 
   // ------------------------------------------------------------ HUD
-  /** the console shows who you are (the corner card) for a moment, then gives the corner back */
+  /** the corner card shows who you are for a moment, then gives the corner back */
   private intro() {
     const hud = this.screens.hud;
     hud.classList.add('intro');
@@ -579,7 +559,7 @@ export class UI {
     this.hideAll();
     this.show('hud');
     this.intro();
-    this.lastSpecies = ''; this.lastStatus = '';
+    this.lastSpecies = '';
     this.stageBanner(ctx);
   }
 
@@ -664,43 +644,28 @@ export class UI {
     if (this.hpLagTimer > 0.1) { this.hpLagTimer = 0; H.hpLag.style.width = hpf + '%'; }
     H.hpText.textContent = `${Math.ceil(P.hp)}/${Math.round(P.maxHp)}`;
 
-    // status chips: paralysis, active ability, boost, weather
-    const ab = abilityOf(P.species);
-    const chips: string[] = [];
-    if (P.paraT > 0) chips.push('<span class="st par">PAR</span>');
-    if (ab && pinchActive(ctx)) chips.push(`<span class="st pinch">${ABILITIES[ab].name}!</span>`);
-    if (P.buffT > 0) chips.push('<span class="st boost">Boost</span>');
-    if (ctx.weather.element) chips.push(`<span class="st wx" style="--c:${ELEMENT_DEFS[ctx.weather.element].color}">${ctx.weather.element === 'tide' ? 'Rain' : ctx.weather.element === 'blaze' ? 'Harsh sun' : typeName(ctx.weather.element) + ' weather'}</span>`);
-    if (P.m.coat) chips.push(`<span class="st coat c${P.m.coat}">${COAT_NAMES[P.m.coat]}${P.m.coatDeep === 2 ? '' : ' (light)'}</span>`);
-    const sk = chips.join('');
-    if (sk !== this.lastStatus) { this.lastStatus = sk; H.status.innerHTML = sk; }
-
     // the squad: one card per Pokémon (field one marked), with HP, grey health and what Tag will do
     this.updateSquad(ctx);
 
-    // the console draws from its own model of the same sim state (ui/hudmodel.ts)
-    {
-      // the key labels are resolved once per change of the bindings, not per frame
-      if (!this.conKeys || this.conKeysOf !== this.bindKey) {
-        const K = this.keyLabels();
-        this.conKeys = { basic: K.basic, moveA: K.moveA, moveB: K.moveB, dash: K.dash, guard: K.guard, touch: K.touch };
-        this.conKeysOf = this.bindKey;
-      }
-      if (this.split) {
-        this.split.shown = splitModel(ctx, this.conKeys, this.split.clock, this.splitForce);
-        this.split.hud.update(this.split.shown, dt, `${P.species.id}|${P.m.fainted || P.respawnT > 0}`);
-      } else this.con.update(consoleModel(ctx, this.conKeys, this.force));
+    // the split HUD draws from its own model of the same sim state (ui/splitmodel.ts); the key labels are resolved once per
+    // change of the bindings, not per frame
+    if (!this.hudKeys || this.hudKeysOf !== this.bindKey) {
+      const K = this.keyLabels();
+      this.hudKeys = { basic: K.basic, moveA: K.moveA, moveB: K.moveB, dash: K.dash, guard: K.guard, touch: K.touch };
+      this.hudKeysOf = this.bindKey;
     }
+    this.split.shown = splitModel(ctx, this.hudKeys, this.split.clock, this.splitForce);
+    this.split.hud.update(this.split.shown, dt, `${P.species.id}|${P.m.fainted || P.respawnT > 0}`);
   }
 
-  /** what the split HUD shows now, for its lab and its checks; null with the console */
-  get splitShown(): SplitModel | null { return this.split?.shown ?? null; }
-  get splitMap() { return this.split?.hud.map ?? null; }
+  /** what the split HUD shows now, for its lab and its checks; null before the first match */
+  get splitShown(): SplitModel | null { return this.split.shown; }
+  get splitMap() { return this.split.hud.map; }
 
   /** a dash or a Guard was pressed (main.ts): the split HUD answers one that stamina refuses */
   actionPress(press: { dash: boolean; guard: boolean }) {
-    const S = this.split, id = S?.shown && refusedPress(S.shown, press);
-    if (S && id) S.hud.refuse(id);
+    const S = this.split, id = S.shown && refusedPress(S.shown, press);
+    if (id) S.hud.refuse(id);
   }
 
   // ------------------------------------------------------------ squad strip
@@ -934,10 +899,10 @@ export class UI {
     for (const [a, cs] of Object.entries(keys)) out[a] = cs.includes('ShiftLeft') && cs.includes('ShiftRight') ? 'Shift' : cs.length ? keyName(cs[0]) : '—';
     return out;
   }
-  /** changes when the bindings do, so the console redraws its keys */
+  /** changes when the bindings do, so the HUD redraws its keys */
   private bindKey = 0;
 
-  /** the bindings changed: the console redraws its key labels */
+  /** the bindings changed: the HUD redraws its key labels */
   refreshKeys() { this.bindKey++; }
 
   /** a map that could not be generated (habitat recipes report why before any match starts) */

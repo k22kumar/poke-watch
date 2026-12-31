@@ -1,4 +1,4 @@
-// The split HUD (task HC; `?hud=split`; docs/COMBAT_HUD.md sections 0 and 5): health and status effects left of the
+// The game's HUD (tasks HC and HC-P; docs/COMBAT_HUD.md sections 0 and 5): health and status effects left of the
 // Pokémon, the actions with stamina under them on the right, drawn from a SplitModel (ui/splitmodel.ts). The reference is
 // the approved mockup, docs/tasks/combat-hud/v2.1.html; the styles are the `.sp` rules of ui/style.css, its sizes, colours
 // and times SPLIT (rules/hud.ts). Built once; update() touches the page only where something changed.
@@ -7,7 +7,7 @@
 import { SPLIT, splitEdits } from '../rules/hud';
 import { ACTION_ART, artSvg } from './actionart';
 import { glyphImg } from './pixicons';
-import { actionPlaces, actionsLeft, fitNames, groupScale, healthReach, mapPlace, priceLine, textSize } from './splitfit';
+import { BREATH, SHIELD, SHIELD_FIRST, SHIELD_STEP, actionPlaces, actionsLeft, fitNames, groupScale, healthReach, mapPlace, nameBottom, nameHeight, priceLine, rowMiddle, textSize } from './splitfit';
 import type { ActionModel, ShieldModel, SplitModel } from './splitmodel';
 import { badgeSvg, drain, placeSvg, shieldBar, shieldSvg } from './statusart';
 
@@ -114,10 +114,10 @@ export class HudSplit {
     const reach = healthReach(X, Math.max(num(digits), num(digits - 1) + 32) + 7 + text('8'.repeat(digits), H.max, 640, -0.7) + text('/', H.max - 1, 640, -0.7));
     this.scale = groupScale(X, width, reach, small, moves);
     this.places = actionPlaces(X, small, moves);
-    const px = (v: number) => `${v}px`, S = X.status, A = X.actions, V: Record<string, string> = {
+    const px = (v: number) => `${v}px`, A = X.actions, V: Record<string, string> = {
       '--clear': px(X.layout.clear), '--acts': px(actionsLeft(X)), '--bottom': px(X.layout.bottom), '--k': this.scale.toFixed(4), '--tx': px(textSize(X, this.scale)),
       '--hp-w': px(H.width), '--hp-h': px(H.height), '--num': px(H.number), '--max': px(H.max), '--num-gap': px(H.gap),
-      '--row': px(S.gap + S.badge / 2 + 5),
+      '--row': px(rowMiddle(X)), '--name-b': px(nameBottom(X)), '--name-h': px(nameHeight(textSize(X, this.scale))),
       '--small': px(A.small), '--small-col': px(A.smallPitch - 18), '--tile': px(A.tile), '--col': px(A.pitch - 18), '--dim-short': String(A.dimShort ? A.dimShortTo : 0.88), '--dim-long': String(A.dimLong),
       '--st-h': px(X.stamina.height), '--price-h': px(X.price.height), '--price-b': px(X.price.bottom), '--evolve-gap': px(X.evolve.gap),
       '--paper': X.colours.paper, '--health': X.colours.health, '--stamina': X.colours.stamina, '--critical': X.colours.critical, '--lost': X.colours.lost,
@@ -254,16 +254,16 @@ export class HudSplit {
       // one stack away: larger, and only the most urgent one breathes (the row is sorted by rank)
       const breathes = near && !repeating;
       if (breathes) repeating = b.svg;
-      const wave = breathes && !this.calm.matches ? 0.05 * G.strength * Math.sin((2 * Math.PI * this.breath) / G.breathe) : 0;
+      const wave = breathes && !this.calm.matches ? BREATH * G.strength * Math.sin((2 * Math.PI * this.breath) / G.breathe) : 0;
       setStyle(b.svg, 'transform', near ? `scale(${(G.nearTo + wave).toFixed(3)})` : 'none');
     });
     this.breath = repeating ? (this.breath + dt) % G.breathe : 0;
     // the shields stand before the first place
-    const shielded = M.shields.map((s) => `shield-${s.axis}`), R = r * 0.78;
+    const shielded = M.shields.map((s) => `shield-${s.axis}`), R = r * SHIELD;
     M.shields.forEach((s, j) => {
       const id = shielded[j], b = this.badge(id), first = !b.sig;
       live.add(id);
-      setStyle(b.root, 'left', `${(-S.pitch * ((S.places - 1) / 2 + 0.92 + j * 0.81)).toFixed(2)}px`);
+      setStyle(b.root, 'left', `${(-S.pitch * ((S.places - 1) / 2 + SHIELD_FIRST + j * SHIELD_STEP)).toFixed(2)}px`);
       if (first) {
         b.svg.innerHTML = shieldSvg(s, R); b.sig = 'on';
         if (!fresh) said = { id, text: shieldName(M.shields), x: 0 };
