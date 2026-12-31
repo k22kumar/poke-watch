@@ -71,7 +71,7 @@ not guard it as well.
   (`--wait <minutes>`; 0 turns the repeats off). Start a run in the background when a game is open. A paused game leaves the
   checks alone; the title and a match disturb `gpu-release`. The run that ends "GATES DISTURBED" is not a pass: run the profile
   again later. Do not lift a limit to get a verdict.
-- `gpu-release` says FAIL only when the graphics chip was quiet in every second. A number over the budget beside any other graphics work is
+- `gpu-release` says FAIL only when other programs held the graphics chip for no second over 3 %. Any other number over the budget is
   disturbed, and the runner reads it again (QM7).
 - By hand, a speed check with `--gate` (`gpugate.mjs` always) exits with 75 when it was disturbed.
 - Browser gates run one at a time (they share the GPU and broke each other's first load: F140).

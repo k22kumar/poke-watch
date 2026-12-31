@@ -119,9 +119,11 @@ headless browsers used the chip for part of the time; those readings are in the 
   its slowest 5 % of frames, about 0.4 of the 8 seconds. So a short load moves the number while the mean stays low: 9 % gave 4.56 ms, a
   wrong FAIL (review round 1). Of the quiet and paused seconds the busiest read 20 % (at 2.50 ms), all others 12 % or less.
 - These two limits miss a second of light work, which can also put the number over the budget (4.18 ms at 5 %). No single limit separates it from
-  ordinary use of the computer. So a number **over the budget** has a stricter one: no second over 3 %. Then a FAIL comes only from a chip that
-  was quiet the whole time (quiet seconds read 0 to 2 %), and any other number over the budget is disturbed and is read again. This cannot
-  let a slow build through, because a disturbed check is no pass. What it costs: a slow build may need some repeats before it is called a FAIL.
+  ordinary use of the computer. So a number **over the budget** has a stricter one: no second over 3 %. Then a FAIL comes only from a run with no
+  second over 3 % (an idle chip reads 0 to 3 % in a second; ordinary use of the computer reads more, up to 20 %), and any other number over the
+  budget is disturbed and is read again. This cannot
+  let a slow build through, because a disturbed check is no pass. What it costs: a slow build may need some repeats
+  before it is called a FAIL, and one that never meets a quiet moment within `--wait` ends "disturbed". It does not merge either way.
 
 `shapechange` (p95 at most 2, p99 at most 3 ms) and `perf-sim-mesh-50` (the same bar), min of 3:
 
@@ -140,7 +142,7 @@ headless browsers used the chip for part of the time; those readings are in the 
 - The first commit had 4 cores for both. The `full` run then repeated two checks whose numbers had not moved, which cost 2.5 minutes.
 
 A planted slowdown is a FAIL, not "disturbed": `gpu-release` with 900 Pokémon 4.51 ms (others at most
-1 % in any second; its two tries before met ordinary use, 19 and 3 % in one second, and said "disturbed"); `shapechange` with 260
+1 % in any second; its two tries before met ordinary use, 19 and just over 3 % in one second, and said "disturbed"); `shapechange` with 260
 Pokémon p95 2.31, p99 3.53 ms (others 2.1 cores); `perf-sim` at 50 with Node's optimiser off p95 4.94, p99 10.62 ms (others 6.8 cores).
 
 **In the runner.** Two runs met a load, and the check passed by itself in the same run.
@@ -176,6 +178,8 @@ Pokémon p95 2.31, p99 3.53 ms (others 2.1 cores); `perf-sim` at 50 with Node's 
 
 - Linux and Windows: no graphics reading, no thermal reading. The checks give a verdict there and say "not read".
 - A program that runs on the graphics chip and ends between two readings (1 s) takes that second's time with it.
+- Work that falls across two readings of a second is split between them: 5 % of a second can read as about 2.5 % in each, under the strict limit. A
+  wrong FAIL is then still possible. None was measured under 5 %.
 - Memory traffic of other programs is not read.
 
 ### Review round 1 (2026-12-31): FIX, 1 blocking item, 5 record items
@@ -189,3 +193,8 @@ Pokémon p95 2.31, p99 3.53 ms (others 2.1 cores); `perf-sim` at 50 with Node's 
 - Blocking: light graphics work for one second in eight, under both limits, still gave a wrong FAIL in 3 of 8 runs. Now a number over the budget
   needs a chip that was quiet in every second. A test holds such a burst.
 - Record: the readings of the short bursts, the planted slowdown read again, this entry. Done.
+
+### Review round 3 (2026-12-31): ACCEPT, 4 record items
+
+- Record: what an idle second reads, the planted slowdown's second reading, the gap between two readings, the slow build that never meets a quiet
+  moment. Done.
