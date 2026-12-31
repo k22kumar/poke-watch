@@ -77,3 +77,70 @@ QM6.md scope 4. docs/TESTING.md "Machine load". `scripts/gates.ts`, `scripts/lib
 - A gate's verdict on a quiet machine changes.
 
 Take the next free F- and D-numbers across `main` and the branches in flight. Set the row to its end state on the branch.
+
+## Record (2026-12-31, `chore/qm7-speed-checks`)
+
+**How it works.** `scripts/lib/machineload.mjs` reads the machine; the three checks and the runner share it.
+- *The graphics chip.* macOS counts the graphics time of each program (`ioreg`, no root). The module adds up what grew during the measured
+  seconds, and leaves out the check's own processes (its process tree). It keeps no program's name.
+- *The processor.* The busy time of all cores, less the check's own time, one reading per pass. `perf-sim` and `shapechange` time the same
+  ticks in three passes and judge the fastest, so of three passes the quietest counts.
+- *The machine itself.* Low power mode or thermal pressure at the start or the end.
+- A check that is over a limit prints `machine:` and `disturbed:` lines, its number included, and exits with 75. A page that did not run
+  (an error, no graphics times, a wrong scene) is still a FAIL.
+- The runner gives the gate the status `disturbed`, lets the rest finish, then takes a reading of 5 s until three in a row are quiet, and
+  runs the check alone. `--wait` (30 minutes) limits all waiting of a run together. Disturbed checks wait side by side: a game on the
+  graphics chip does not hold back a check that needs the processor. The summary keeps each earlier try (`earlier`) and its log.
+
+### Measured
+
+The other loads: the built game in headless Chrome at 1728 x 1117, pixel ratio 2, 60 frames a second, and `npm test`. Another session's
+headless browsers used the chip for part of the time; those readings are in the table as "another session".
+
+`gpu-release`, WebGL 2 p95 at most 4.0 ms:
+
+| Beside | Others' share of the chip | p95 (ms) |
+|---|---|---|
+| Nothing | 7 %, 5 % | 2.46, 2.50 |
+| A paused game | 3 %, 3 % | 2.55, 2.58 |
+| The title | 17 % | **4.45** |
+| A game that plays | 24 % | **5.16** |
+| A game that plays, and another session | 58 % | **9.04** |
+| Another session | 25 %, 34 %, 52 % | 2.35, 2.07, 3.41 |
+| The title or a paused game, and another session | 26 %, 55 %, 52 % | 2.01, 1.87, **4.25** |
+
+- Other work moves the number both ways. That it can also be faster is measured; the cause is not (a higher clock of the busy chip is likely).
+  So a disturbed number within the budget proves nothing, and it is no pass.
+- The limit is 10 %: over every quiet and paused reading, under the title's.
+
+`shapechange` (p95 at most 2, p99 at most 3 ms) and `perf-sim-mesh-50` (the same bar), min of 3:
+
+| Beside | Others' cores | `shapechange` p95, p99 | `perf-sim-mesh-50` p95, p99 |
+|---|---|---|---|
+| Nothing | 1 to 2 | 1.06, 2.49 | 0.40, 0.45 |
+| A paused game | under 1 | 1.04, 2.52 | 0.38, 0.43 |
+| `npm test` with 4 workers | 6 to 9 | 1.19, 2.64 | not read |
+| `npm test`, 15 workers, for about half of the check | 15 | 1.23, 2.82 | 0.38, 0.43 |
+
+- The limit is 4 cores: over a game (1.8 cores, QM1), under the smallest suite run. `perf-sim-mesh-50` has the same limit. The suite did not
+  move its min of 3; its raw p99 went from 0.67 to 1.57 ms.
+- Not measured: a hidden tab. Headless Chrome cannot hide a page. QM1 read 0 draws a second there, like a pause since QM8.
+- Not measured: the owner's own window at 120 frames a second. It draws more than the stand-in, so it is over the limit sooner.
+
+### Decided without asking (D10)
+
+- *A status of its own, not a kind of "fail"*. The row says "never pass or fail". `counts.disturbed` is in a summary only when it is not 0, so older
+  summaries and the tests of their form stay valid.
+- *Low power mode and thermal pressure count as disturbed.* Alternatives: only print them. Both slow the machine itself, so a verdict would be
+  about the machine. Their effect on the numbers was not measured. Cost: work that finishes in low power mode waits until the mode changes.
+- *30 minutes of waiting.* A run holds its session meanwhile. `--wait` changes it.
+- *The reading is in the checks, not around them in the runner.* Only the check knows the seconds in which it measures, and a check that is run by
+  hand has the same guard.
+- *The first try runs although the machine is already busy.* A wait first would hold the run for a load that ends by itself.
+- *`okLines` gates may show a line of their own in the note*, so that `gpu-release` shows its number and its reading.
+
+### Not covered
+
+- Linux and Windows: no graphics reading, no thermal reading. The checks give a verdict there and say "not read".
+- A program that runs on the graphics chip and ends between two readings (1 s) takes that second's time with it.
+- Memory traffic of other programs is not read.

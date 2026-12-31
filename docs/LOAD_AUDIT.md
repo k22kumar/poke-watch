@@ -185,7 +185,8 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
     wall clock and age on the sim clock, which stands still: up to 2,500 after about 8 minutes
     (`src/render/renderer.ts`, `src/render/pixelfx.ts`). Done by QM8 (2026-12-30).
 15. **The speed checks cannot tell a disturbed machine from a slow build** (read in code). `gpu-release`,
-    `perf-sim` and `shapechange` judge a number and look at nothing else. Task QM7.
+    `perf-sim` and `shapechange` judge a number and look at nothing else. Done by QM7 (2026-12-31, docs/tasks/QM7.md): each reads
+    what other programs do while it measures, says "disturbed" over a limit, and the runner repeats it on a quiet machine.
 16. **Committed records hold absolute paths of this machine** (measured, `git grep`). F336; the owner decides about
     the published lines. D63 keeps such paths out of new commits.
 
@@ -240,7 +241,7 @@ code, findings 1 to 3, 5, 10, 12 and 16, the first two items of 11, and the mech
 - One queue for every session on the machine: pile-ups are 10 % of the heavy time, most of it in one week. Look again
   when QM2's log shows them.
 - Low Power mode all the time: it lowers the heat and slows the speed checks, which would then fail wrongly. Possible
-  after QM7.
+  after QM7. QM7 (2026-12-31): a speed check gives no verdict in Low Power mode, so finished work would wait until the mode changes.
 - A quiet mode on the efficiency cores: about 1 W above idle, for an estimated 11 minutes a run (QM1), and the
   software-drawn gates have time limits. The owner wants no quiet mode (D64).
 - The guard table's tests in one process (about 10 s): the guard is the owner's safety tool, so each row keeps its

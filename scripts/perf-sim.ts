@@ -38,6 +38,7 @@ import type { SimContext } from '../src/sim/types';
 import { PhysicsMover } from '../src/sim/physseam';
 import { REALISTIC_CROWD } from './lib/gateprofiles';
 import { mapById } from '../src/rules/maps';
+import { DISTURBED_EXIT, machineState, quietest, reportMachine, startWatch } from './lib/machineload.mjs';
 for (const gone of ['--physics', '--nav']) if (process.argv.includes(gone)) throw new Error(`${gone} was removed (X1b-3: every run is on Rapier and the navmesh)`);
 await initPhysicsNode(); PhysicsWorld.clock = () => performance.now();
 await initNavNode(); NavBridge.clock = () => performance.now(); NavGraph.clock = () => performance.now();
@@ -81,6 +82,8 @@ if (!mapById(meshMap)) throw new Error(`mesh:${meshMap}: no authored 3D map by t
 const MESH_RULES: Record<string, unknown> = { world: { map: meshMap } };
 const raw: number[] = [], best: number[] = [];
 let coated = 0, coatSamples = 0;
+/** QM7: what other programs do, one lap per pass (scripts/lib/machineload.mjs) */
+const before = machineState(), watch = startWatch({ cores: true });
 for (const [species, seed] of [['totodile', 1], ['cyndaquil', 2], ['bulbasaur', 3]] as [string, number][]) {
   let mins: Float64Array | null = null, mask: Uint8Array | null = null;
   for (let r = 0; r < (process.argv.includes('--repeat') ? repeat : 1); r++) {
@@ -108,6 +111,7 @@ for (const [species, seed] of [['totodile', 1], ['cyndaquil', 2], ['bulbasaur', 
         if (ctx.tick % 60 === 0) { let c = 0; for (let i = 0; i < ctx.enemies.hi; i++) if (ctx.enemies.alive[i] && ctx.enemies.coat[i]) c++; coated += c; coatSamples++; }
       }
     }
+    watch.lap();
     if (!mins) { mins = Float64Array.from(times); mask = Uint8Array.from(inBand); }
     else for (let i = 0; i < Math.min(mins.length, times.length); i++) mins[i] = Math.min(mins[i], times[i]);
   }
@@ -154,5 +158,9 @@ console.log(`coated enemies on average: ${(coated / Math.max(1, coatSamples)).to
 // a scalability benchmark": above REALISTIC_CROWD the line is printed as the benchmark's and never fails the run.
 const q = pct(gateOn), p95ok = q(0.95) <= 2, p99ok = q(0.99) <= 3;
 const bench = engine === 'rapier' && navEngine === 'navmesh' && target > REALISTIC_CROWD;
-console.log(`${bench ? 'benchmark' : 'gate'} (${repeat > 1 ? 'min of ' + repeat : 'raw'}) p95 <= 2 ms: ${p95ok ? 'PASS' : 'FAIL'}   p99 <= 3 ms: ${p99ok ? 'PASS' : 'FAIL'}${bench ? `   (D49: on the 3D stack the bar holds up to ${REALISTIC_CROWD} Pokémon; this crowd is a benchmark, not judged)` : ''}`);
-if (process.argv.includes('--gate') && !bench && !(p95ok && p99ok)) process.exitCode = 1;
+// QM7: beside other programs' work the numbers are printed and `--gate` gives no verdict; the benchmark is never judged
+const why = reportMachine('perf-sim', quietest(watch.laps, repeat), [before, machineState()], `p95 ${q(0.95).toFixed(3)} ms, p99 ${q(0.99).toFixed(3)} ms`);
+const held = !!why && !bench && process.argv.includes('--gate');
+if (held) process.exitCode = DISTURBED_EXIT;
+else console.log(`${bench ? 'benchmark' : 'gate'} (${repeat > 1 ? 'min of ' + repeat : 'raw'}) p95 <= 2 ms: ${p95ok ? 'PASS' : 'FAIL'}   p99 <= 3 ms: ${p99ok ? 'PASS' : 'FAIL'}${bench ? `   (D49: on the 3D stack the bar holds up to ${REALISTIC_CROWD} Pokémon; this crowd is a benchmark, not judged)` : ''}`);
+if (process.argv.includes('--gate') && !held && !bench && !(p95ok && p99ok)) process.exitCode = 1;
