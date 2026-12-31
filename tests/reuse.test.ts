@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
 import { GATES, PAGE_FILES } from '../scripts/lib/gateprofiles';
-import { checkSummary, planProfile, summarize, type GateResult, type Summary } from '../scripts/lib/gaterun';
+import { checkSummary, defaultJobs, limitWorkers, planProfile, summarize, type GateResult, type Job, type Summary } from '../scripts/lib/gaterun';
 import { bothPlaysAsked, runnerFindings } from '../scripts/lib/prereview';
 import { bothPlays, findReuse, importsOf, reusedSummary, type Ask } from '../scripts/lib/reuse';
 import { GATE_ENV, gateEnv, type RunInputs } from '../scripts/lib/runcost';
@@ -188,6 +188,16 @@ test('plays: both are complete when the way the page loads changed, when nobody 
   assert.equal(need(['src/sim/moves.ts'], true), true, '--both-plays');
   assert.equal(bothPlaysAsked('# X\n## Scope\n`--both-plays`\n## Gate profile\n`render`\n'), false);
   assert.equal(bothPlaysAsked('# X\n## Gate profile\n`render`, with `--both-plays`\n'), true);
+});
+
+test('plays: with the short play the browser checks are still a render run\'s longest path, so the suite keeps to its slots (QM4)', () => {
+  const jobs = planProfile('render').map((g): Job => {
+    const { est = 60, slots = 1 } = g.short ?? g;
+    return { key: g.id, argv: g.run, cwd: root, log: '', slots, est, alone: !!g.alone, after: g.needs ?? [], group: g.browser ? 'browser' : undefined };
+  });
+  const { est, slots, short } = GATES['range-3d'];
+  assert.ok(short!.est < est! && short!.slots < slots!, 'the short play is the smaller one');
+  assert.equal(limitWorkers(jobs, 'test', GATES.test.limited!, defaultJobs(16)), GATES.test.slots);
 });
 
 test('plays: the list of files that decide how the page loads holds every loader of src/ and every script of the build', async () => {

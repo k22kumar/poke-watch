@@ -76,9 +76,9 @@ export interface GateDef {
    *  its budget; a failure without it is an ordinary failure. `margin`: how much slower than main's reading a retry may be
    *  (ms); it is the spread of quiet readings of one version (docs/tasks/QM6.md "Measured") */
   retry?: { numbers: Record<string, string>; over: string; margin: Record<string, number> };
-  /** the gate has a short form: these arguments ask for it. `est` and `slots` are the short form's, `complete` holds the
-   *  complete one's. The complete form runs when `bothPlays` (scripts/lib/reuse.ts) says so (QM6, D75) */
-  short?: { args: string[]; complete: { est: number; slots: number } };
+  /** the gate has a short form: these arguments ask for it, and these are its `est` and `slots`. The gate's own `est` and `slots`
+   *  are the complete form's, which runs when `bothPlays` (scripts/lib/reuse.ts) says so (QM6, D75) */
+  short?: { args: string[]; est: number; slots: number };
   /** a benchmark (D49): it runs and prints its numbers, which are never judged; only a run that does not finish fails it.
    *  The runner prints "reported" for it, not "pass" */
   benchmark?: boolean;
@@ -156,8 +156,8 @@ export const GATES: Record<string, GateDef> = {
     id: 'range-3d', what: 'the shipped page opened from the disk, no query (X1a): Rapier and recast loaded and used, the generated 3D range with colliders, the three.js scene drawing it; it stops before the first shot, and plays the whole merge check when the way the page loads changed (QM6)',
     from: 'ROADMAP G1b, X1a; docs/tasks/X1a.md item 12; CLAUDE.md Browser checks',
     run: ['{python}', '-I', 'tests/browser/range.py', '{build}/index.html', '{run}/range-3d'],
-    script: 'tests/browser/range.py', needs: ['build'], browser: 'python', slots: 3, est: 28, note: ['^(PASS|FAILED: .*)$'],
-    short: { args: ['--short'], complete: { est: 73, slots: 6 } },
+    script: 'tests/browser/range.py', needs: ['build'], browser: 'python', slots: 6, est: 73, note: ['^(PASS|FAILED: .*)$'],
+    short: { args: ['--short'], est: 26, slots: 3 },
   },
   'site-3d': {
     id: 'site-3d', what: 'the build staged as the deploy stages it, served over HTTP under a Pages-style subpath (/poke-watch/), and the shipped page\'s merge check there',

@@ -91,7 +91,7 @@ const recordedCtx: Ctx = { root: '.', run: path.relative(root, runDir), build: p
 const changes = branchChanges(root), plays = bothPlays(changes, argv.includes('--both-plays'));
 const formOf = (g: GateDef) => (g.short ? (plays.need ? 'complete' as const : 'short' as const) : undefined);
 const runOf = (g: GateDef) => (formOf(g) === 'short' ? [...g.run, ...g.short!.args] : g.run);
-const sized = (g: GateDef) => (formOf(g) === 'complete' ? g.short!.complete : { est: g.est ?? 60, slots: g.slots ?? 1 });
+const sized = (g: GateDef) => { const { est = 60, slots = 1 } = formOf(g) === 'short' ? g.short! : g; return { est, slots }; };
 const envOf = new Map<string, Record<string, string>>();
 const cmdOf = (g: GateDef) => [...Object.entries(envOf.get(g.id) ?? {}).map(([k, v]) => `${k}=${v}`), shellLine(fill(runOf(g), recordedCtx))].join(' ');
 
