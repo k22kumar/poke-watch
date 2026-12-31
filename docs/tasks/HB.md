@@ -1,5 +1,9 @@
 # HB: Combat hurtboxes: each Pokémon is hit on its own body
 
+*2026-12-31: the owner checks this task in HB-V (docs/tasks/HB-V.md). Its part A gives the approval of step 2, and its part B is the
+playtest at the end. Read its "Two findings" before you go on. This task is done only with the owner's approval there: at the merge its
+row says ready to play.*
+
 - **Type:** production implementation (sim). It pauses once for the owner (step 2) and ends with the owner's playtest.
 - **Written:** 2026-12-31, `main` 733cdd4, by `/design` with the owner's answers of that day (D70 item 1, D74).
 - **Assumes:** D70, D74; D26 (drawing, sensing, targeting and obstruction are separate); D61 item 2 (the camera, sight,
