@@ -88,7 +88,7 @@ shorter run on the final code (the page open for 15 s) gave the same result.
 - The "rebuilt" line no longer counts builds that change nothing. The CPU reading shows there are none: one build costs
   about 0.4 s, and 60 s with the page open cost 0.85 s in all.
 - The production build: all 1006 files of `node scripts/build.mjs --out <dir>` have the same SHA-256 before and after.
-- A hidden tab was not measured.
+- A hidden tab was not measured (it is below, "The hidden tab").
 
 ### Decided without asking (D10)
 
@@ -116,3 +116,49 @@ shorter run on the final code (the page open for 15 s) gave the same result.
 ### Review round 2 (2026-12-30): ACCEPT, 1 record item
 
 - Record: "Measured" did not say that its long run came before the listen change. Fixed above.
+
+## The hidden tab (2026-12-30, after the merge)
+
+Branch `chore/qm3-idle-tab`, from the owner's request to investigate QM3 and QM8 again: hidden and idle tabs must not
+cause work, and the first record had not measured them. Scope item 3 is now built.
+
+### What was left
+
+With a tab open, the server built nothing and wrote nothing: the first record holds. Two things remained.
+
+1. **A hidden tab asked for `balance.txt` once a second for as long as it was open** (20 requests in 20 s, counted).
+   `src/ui/balancelive.ts` now asks only while the tab is shown, and at once when it is shown again (`whileShown`).
+   The interval for a shown tab is the same.
+2. **The server copied `content/balance.txt` on every event of its file watch.** Node's watch also reports a file that
+   was only read. The copy now goes through `writeChanged`, and the "saved" line prints only when the bytes changed.
+
+### Measured
+
+A copy of `scripts/dev.mjs` on another port, with a line printed at each build esbuild starts, so a build that changes
+nothing counts too. The page was the title in headless Chrome. CPU and bytes are the kernel's counters of the server
+and of its esbuild process. "Handed to the disk" is what the kernel wrote for them; the drive's own writes were not
+read. A headless tab cannot be hidden: the page was told that it is (its `visibilityState` and the event).
+
+| State, 60 s each | Builds | Files changed in `dist/` | Written by the programs | Handed to the disk | CPU of a core | Requests |
+|---|---|---|---|---|---|---|
+| No tab | 0 | 0 | 0 | 0 | 1.4 % | 0 |
+| Tab open on the title | 0 | 0 | 0 | 0 | 1.0 % | 60 |
+| Tab hidden | 0 | 0 | 0 | 0 | 0.9 % | 0 (before: one a second) |
+| Tab closed | 0 | 0 | 0 | 0 | 0.9 % | 0 |
+
+- About 0.9 of each CPU reading is esbuild's own watch, which looks at the source files in turn. The node side is about
+  0.1 %.
+- One page load: 1 build. A save of `src/main.ts` reached `dist/` after 1.3 s with no request, and a request sent right
+  after a save got the new page.
+- A save of `content/balance.txt` reached the open tab after 1.0 s. A rule saved while the tab was hidden was read 12 ms
+  after the tab was shown.
+- The production build: 1005 of 1006 files are the same bytes. `index.html` is 236 bytes larger: the new function, which
+  only a development page calls.
+- One start of the server writes 64 MB (55 MB handed to the disk): the art, the environment art and the three.js file,
+  the same bytes each time. Not changed: it is once per start, and it clears stale files.
+
+### Decided without asking (D10)
+
+- **The poll stays, and stops while hidden**, instead of a connection that the server pushes on. A push would save 60
+  small requests a minute of a shown tab, about 0.1 % of a core, and add a protocol to keep. Criterion: zero builds, zero
+  writes and under 5 % of a core with a tab open.

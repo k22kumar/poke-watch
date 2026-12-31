@@ -1,7 +1,7 @@
 // The balance rule file in the browser (task BR, D28; docs/BALANCE_RULES.md). The build bundles content/balance.txt
 // (`__BALANCE__`); under `npm run dev` (`__BALANCE_LIVE__`) the page also reads the served copy (dist/balance.txt, kept in
-// step by scripts/dev.mjs) once a second and hands every saved change to `onChange`. Reading never throws: a line it
-// cannot read is a problem, named on screen and in the console, and its rule is skipped.
+// step by scripts/dev.mjs) once a second while its tab is shown, and hands every saved change to `onChange`. Reading
+// never throws: a line it cannot read is a problem, named on screen and in the console, and its rule is skipped.
 import { parseRules, problemText, type ParsedRules } from '../rules/balancefile';
 
 declare const __BALANCE__: string | undefined;
@@ -19,10 +19,10 @@ export class BalanceFile {
 
   constructor() {
     report(this.parsed);
-    if (live && location.protocol.startsWith('http')) setInterval(() => void this.poll(), 1000);
+    if (live && location.protocol.startsWith('http')) whileShown(() => void this.poll(), 1000);
   }
 
-  /** read the served file once (every second under `npm run dev`); exported for the tests */
+  /** read the served file once (every second under `npm run dev`, while the tab is shown); exported for the tests */
   async poll() {
     if (this.busy) return;
     this.busy = true;
@@ -41,6 +41,19 @@ export class BalanceFile {
       this.busy = false;
     }
   }
+}
+
+/** Run `poll` every `everyMs` while the page is shown, and at once when it is shown again: a hidden tab asks the dev
+ *  server for nothing, and a rule saved meanwhile is there as soon as the tab is back (task QM3) */
+export function whileShown(poll: () => void, everyMs: number, page: Pick<Document, 'visibilityState' | 'addEventListener'> = document) {
+  let timer: ReturnType<typeof setInterval> | null = null;
+  const follow = () => {
+    const shown = page.visibilityState === 'visible';
+    if (shown && timer === null) timer = setInterval(poll, everyMs);
+    if (!shown && timer !== null) { clearInterval(timer); timer = null; }
+  };
+  follow();
+  page.addEventListener('visibilitychange', () => { follow(); if (page.visibilityState === 'visible') poll(); });
 }
 
 function report(p: ParsedRules) {
