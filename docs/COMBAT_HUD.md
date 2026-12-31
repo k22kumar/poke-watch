@@ -8,6 +8,9 @@ stamina are docs/COMBAT_RESOURCES.md and task STM. The rules of the status effec
 The mockup: [docs/tasks/combat-hud/index.html](tasks/combat-hud/index.html). It has buttons for a hit, a dash, a Guard, a
 move and a status effect that builds up. Its colours, icons and sizes are placeholders.
 
+*2026-12-30, second round: the mockup has a softer look and compares variants (section 10). The owner has not picked yet. Until then
+sections 2 to 7 stand as written, and section 10 says what a pick would change.*
+
 ## 1. What the owner asked (2026-12-30)
 
 - "Keep the HP and stamina bars at the bottom centre of the screen." "Keep the move cards in the bottom-right corner for now."
@@ -166,3 +169,87 @@ supports it. The times are starting values.
 | Where do the moves go? | "1A" (they stay in the corner) | Section 2. Was recommended: one row with the bars. |
 | Where do your own status icons go? | "2 — above HP" | Sections 2 and 6. Was recommended: left of the health number. |
 | What do I write up? | "3A" (two tasks, the HUD first and then the stamina rules) | HC, then STM. |
+
+## 10. The second round: a softer look, and places for later pieces (2026-12-30)
+
+**Status: waiting for the owner's picks.** The mockup changed; no rule of stamina and no balance value did.
+
+### What the owner asked
+
+- "Refine the existing combat HUD mockup rather than redesigning it from scratch." "Make the HP bar visually dominant." "Keep stamina
+  approximately half the height of HP."
+- "Use softer, less saturated resource colours." "Reduce the prominence of white outlines and heavy borders." "Use consistent dark,
+  neutral, slightly translucent backgrounds." "Reduce excessive animation, scaling, brightness changes, and glow effects."
+- "Preserve segmented status buildup rings. Use continuous rings for active status duration when applicable." "Make accumulating and
+  active statuses distinguishable through their interior appearance as well as their rings."
+- "Prioritize the soft translucent tile direction." "Reserve space for the future charge indicator without displaying an empty
+  placeholder."
+- "Do not change the actual stamina mechanics or balance during this HUD refinement task."
+- "this game eventually wil have minimap so need dedicated space for that ui element it will always be on, if this needs to be seperate
+  task no problem"; "need to also consider things like objective or team etc".
+
+### What the mockup compares
+
+The recommended variant is first. The page's **Compare** view shows every variant of one control in all the situations.
+
+| Control | Variants |
+|---|---|
+| Treatment | open (dark bars, no outline); a thin edge; one plate behind the number, the bars and the keys; the first mockup's look |
+| Colours | sage and mist; ivory and slate; teal and sand |
+| Move cards | soft tiles; framed; icons only |
+| Inside a running status effect | filled with its colour, dark icon; a lighter grey, coloured icon; the same as while it builds |
+| Warnings | medium; quiet; strong |
+| Status icons | from the bar's left edge; centred; from the number's edge |
+| Dash and Guard | symbol and key; key and name; symbol |
+| HUD scale, bar width | 100 % (85 to 130 %); 40 units (32, 48) |
+
+- **Sizes.** Health 40 × 2.9 and stamina 40 × 1.45, each with a dark margin round its fill. The top of the health bar stays at 7.4 units,
+  so the feet rule of section 3 does not change. The charge row keeps its place under stamina and draws nothing.
+- **What follows from the values:** the division marks and the stripes from the price in force; Dash, Guard and the moves from the price,
+  the action the Pokémon has, and a running lock; the ring's parts from the number of stacks; the move's edge and number from its
+  own cooldown. Healths, moves and cooldowns are the game's.
+- **A fast move stays steady.** A move with a cooldown under 1.5 s shows only its edge going round. The main attack comes back in
+  0.85 s for the middle hero (58 measured; 42 of them under 1.5 s), and a card that dims and counts at that rate would flicker in the corner all through a fight.
+- **A status effect's badge is one element** from its first stack to its end, so its movement is never cut by an update.
+
+### What the frames show
+
+Looked at in stills, in a blurred view (the corner of the eye), in grey, and in three lights. Nothing here is a play result.
+
+| | Normal play | Critical health | Too little stamina | Three status effects | Moves cooling down |
+|---|---|---|---|---|---|
+| Open | the quietest; covers 1.0 % of the screen | the red block reads when blurred | stripes and dimmed symbols | building and running differ in grey too | as the card style |
+| Thin edge | almost the same as open, on grass and on snow | almost the same as open | as open | as open | as open |
+| One plate | best for the number on snow; covers 2.1 % | the number reads best | as open | the row stands outside the plate | as open |
+| First mockup | the white stamina bar is brighter than health | the loudest | strong | its rings are the only difference between building and running | white edges on every card |
+
+- **Contrast** (WCAG ratio, day / dark / snow). Sage health on its bar: 5.5 / 8.5 / 4.7. Ivory: 8.1 / 12.5 / 6.9. Teal: 5.1 / 7.9 / 4.3.
+  The critical red: 4.2 / 6.6 / 3.6. Sage on bare grass is 1.0, so the dark margin round the fill is what separates it from the ground.
+- **Status icons.** Centred, they stand on the ground ring and the feet of Hariyama. From the left edge they touch one foot. A centred row
+  also moves every icon when one arrives.
+- **Icons only** is the weakest on bright ground: on snow a white icon has only its thin shadow to separate it.
+- **The Guard symbol is a shield.** The status row has a shield too (docs/STATUS.md R42). Look for a mix-up in play (section 7.11 there).
+
+### Places kept for later pieces
+
+The game has none of these yet. Task HC draws nothing for them, but keeps their places free. Sizes are starting values in units.
+
+| Piece | Size | Map bottom left (recommended) | Map top left | Map top right |
+|---|---|---|---|---|
+| Map, always on | 22 × 22 | bottom left | top left | top right |
+| Your team | 22 × 11, or 20 × 6 beside the objective | top left | top centre, left of the objective | top left |
+| Objective and time | 30 × 6 | top centre | top centre | top centre |
+| Knock-outs | 26 × 11 | top right | top right | under the map |
+| Evolve, later Break | 23 × 3.4 | above the moves | above the moves | above the moves |
+
+- All three places for the map are about as far from the crosshair (22 to 23° on a 24-inch screen at 60 cm), so distance does not decide.
+  Bottom left is recommended because nothing else is planned there and it balances the moves on the right.
+- **Room.** At 16:9 and 21:9 no two pieces touch, at any scale and bar width of the mockup. At 4:3 pieces touch from 115 %, and at 16:10 at
+  130 %. HC limits the scale or narrows the bars there.
+- The design of the map, the team and the objective is its own task: ROADMAP row HM.
+
+### What a pick would change
+
+- **"Filled with its colour"** changes docs/STATUS.md R44b ("Status colour on the icon only") for a running status effect. "Lighter,
+  coloured icon" keeps R44b as it is.
+- The picks replace the sizes of section 2, the marks and stripes of section 4 stay, and the signals of section 5 get the chosen strength.
