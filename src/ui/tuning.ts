@@ -101,7 +101,7 @@ function dial(r: TestingRow, camera?: CameraEdits, update?: (editing: boolean) =
   let sync: () => void;
   if (r.kind === 'colour') {
     const color = h('input', { type: 'color', 'aria-label': name }) as HTMLInputElement;
-    const reset = btn('Team colour', () => { r.set(''); sync(); }, 'tune-btn');
+    const reset = btn(r.clear ?? 'Team colour', () => { r.set(''); sync(); }, 'tune-btn');
     color.oninput = () => { r.set(color.value); sync(); };
     line.append(color, reset);
     sync = () => { color.value = r.get() || '#8cf2ff'; };
@@ -155,24 +155,27 @@ function dial(r: TestingRow, camera?: CameraEdits, update?: (editing: boolean) =
   return { root, sync };
 }
 
-const tabs = ['Camera', 'Picture', 'Run'] as const;
+const tabs = ['Camera', 'Picture', 'HUD', 'Run'] as const;
 type Tab = typeof tabs[number];
 
 export class TuningPanel {
   private camera = new CameraEdits();
   private tab: Tab = 'Camera';
-  private panes = { Camera: h('div', {}), Picture: h('div', {}), Run: h('div', {}) };
+  private panes = { Camera: h('div', {}), Picture: h('div', {}), HUD: h('div', {}), Run: h('div', {}) };
   private sync = () => {};
   private urlTimer?: number;
 
   /** `species`: the Pokémon played now, for the report and its link. `values`: the live values on screen */
   constructor(private root: HTMLElement, close: () => void,
     private species: () => { id: string; name: string } | undefined = () => undefined,
-    private values?: { on(): boolean; toggle(): void }) {
+    private values?: { on(): boolean; toggle(): void },
+    /** the rows of the HUD tab; without any the panel has no such tab */
+    private hudRows: readonly TestingRow[] = []) {
     root.setAttribute('aria-label', 'Live tuning');
     root.setAttribute('role', 'region');
     const nav = h('div', { class: 'tune-tabs', role: 'group', 'aria-label': 'Settings category' });
     const buttons = tabs.map((name) => btn(name, () => this.show(name), 'tune-btn'));
+    buttons[tabs.indexOf('HUD')].hidden = !hudRows.length;
     const exit = btn('×', close, 'tune-close', { 'aria-label': 'Close tuning', title: 'Close tuning' });
     nav.append(...buttons, exit);
     root.append(nav, ...Object.values(this.panes));
@@ -191,12 +194,13 @@ export class TuningPanel {
   open(run: HTMLElement) {
     if (!this.panes.Camera.childElementCount) {
       this.buildCamera();
-      const picture = this.panes.Picture;
-      picture.className = 'tune-scroll';
-      let group = '';
-      for (const r of pictureRows) {
-        if (r.group !== group) { group = r.group; picture.append(h('h4', {}, group)); }
-        picture.append(dial(r).root);
+      for (const [pane, rows] of [[this.panes.Picture, pictureRows], [this.panes.HUD, this.hudRows]] as const) {
+        pane.className = 'tune-scroll';
+        let group = '';
+        for (const r of rows) {
+          if (r.group !== group) { group = r.group; pane.append(h('h4', {}, group)); }
+          pane.append(dial(r).root);
+        }
       }
       this.panes.Run.className = 'tune-scroll';
     }

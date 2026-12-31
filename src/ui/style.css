@@ -457,3 +457,74 @@ canvas#game { cursor: crosshair; }
 /* a screen that stands still (main.ts setStands, QM8): the looping animations of the HUD and the Breakthrough stand too,
    or the browser composites the page for them at the display's rate */
 #ui.stands #hud *, #ui.stands #overlay-evolve, #ui.stands #overlay-evolve * { animation-play-state: paused; }
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   The split HUD (task HC, ?hud=split; docs/COMBAT_HUD.md section 0): ui/hudsplit.ts builds it and sets its sizes and
+   colours from SPLIT (rules/hud.ts). It is laid out at a view 1080 px high and scaled to the window, so px here are px at
+   1080p. The reference is docs/tasks/combat-hud/v2.1.html. */
+.sp { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.sp * { box-sizing: border-box; }
+.sp .hidden { display: none; }
+.sp-view { position: absolute; left: 0; bottom: 0; height: 1080px; transform-origin: 0 100%; line-height: 1; letter-spacing: 0; color: #f6f8f9; font-family: 'HUD Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; text-rendering: geometricPrecision; --surface: rgba(14, 21, 30, .86); --shade: 0 1px 2px #101720d9, 0 2px 6px #0c1118a3, 0 2px 14px #0c111860; }
+.sp-view::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(10, 19, 29, .32), transparent 18%); }
+.sp-view.low::before { background: linear-gradient(to top, #29121552, transparent 15%), radial-gradient(ellipse at 50% 49%, transparent 61%, rgba(144, 41, 35, .07) 83%, rgba(137, 32, 28, .32) 104%); }
+/* health, and the status effects over it. Both groups shrink toward the Pokémon on a narrow screen (--k) */
+.sp-health { position: absolute; right: calc(50% + var(--clear)); bottom: var(--bottom); width: var(--hp-w); height: var(--hp-h); transform: scale(var(--k)); transform-origin: 100% 100%; }
+.sp-read { position: absolute; right: calc(100% + var(--num-gap)); bottom: -8px; height: 52px; display: flex; align-items: baseline; justify-content: end; gap: 4px; text-shadow: var(--shade); white-space: nowrap; }
+.sp-read b { font-size: var(--num); line-height: 48px; font-weight: 800; letter-spacing: -1.9px; }
+.sp-read span { font-size: max(var(--max), var(--tx)); font-weight: 640; opacity: .93; letter-spacing: -.7px; }
+.shaded .sp-read span { text-shadow: 0 0 2px #0a121b, 0 0 4px #0a121be6, 0 0 7px #0a121bcc, var(--shade); }
+.sp-read span::before { content: '/'; padding-right: 3px; opacity: .78; font-size: .95em; }
+.sp-alert { display: none; align-self: center; align-items: center; justify-content: center; margin-right: 5px; background: var(--critical); border-radius: 6px; color: #391c1b; width: 23px; height: 25px; font-weight: 900; font-size: max(19px, var(--tx)); font-style: normal; text-shadow: none; box-shadow: 0 1px 5px #40212166; }
+.low .sp-alert { display: flex; }
+.low .sp-read b { color: #ffcec3; }
+.sp-rail { position: absolute; left: 0; right: 0; display: flex; padding: 3px; background: var(--surface); border-radius: 6px; box-shadow: 0 1px 4px #0c121e38, 0 0 0 1px #ffffff12; }
+.sp-hp { top: 0; height: var(--hp-h); }
+.sp-in { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 3px; }
+.sp-in i, .sp-in s { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: var(--health); }
+.sp-in s { background: var(--lost); opacity: .6; }
+.sp-in em { position: absolute; bottom: 0; width: 2px; height: 35%; margin-left: -1px; background: #0d1827aa; }
+.low .sp-hp { box-shadow: 0 0 0 2px #ffd2c8ed, 0 2px 6px #551b1977; }
+.low .sp-hp i { background: var(--critical); }
+.sp-status { position: absolute; left: 50%; bottom: calc(100% + var(--row)); width: 0; height: 0; filter: drop-shadow(0 1.5px 2px #14213255); }
+.sp-badge { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.sp-status svg { position: absolute; overflow: visible; margin: 0; left: 0; top: 0; translate: -50% -50%; }
+.sp-pill { position: absolute; top: -61px; height: calc(var(--tx) + 12px); line-height: calc(var(--tx) + 11px); border-radius: 99px; background: rgba(244, 246, 250, .95); box-shadow: 0 0 0 .5px rgba(10, 12, 20, .88); color: #141826; font-size: var(--tx); font-weight: 800; text-align: center; white-space: nowrap; }
+/* the actions, their price lines, and stamina under them */
+.sp-acts { position: absolute; left: calc(50% + var(--acts)); bottom: var(--bottom); display: flex; gap: 18px; align-items: flex-end; padding-bottom: 31px; transform: scale(var(--k)); transform-origin: 0 100%; }
+.sp-act { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; width: var(--col); }
+.sp-small { width: var(--small-col); }
+.sp-divide { margin-right: 7px; }
+.sp-divide::after { content: ''; position: absolute; top: 3px; right: -16px; width: 1px; height: 53px; background: #14232d55; box-shadow: 1px 0 #ffffff45; }
+.sp-face { position: relative; width: var(--tile); height: var(--tile); display: grid; place-items: center; background: rgba(18, 26, 37, .74); border-radius: 15px; box-shadow: inset 0 1px 0 #ffffff29, inset 0 0 0 1px #e6f1ff22, 0 3px 10px #0c1b2b29; }
+.sp-small .sp-face { width: var(--small); height: var(--small); border-radius: 12px; }
+.sp-move .sp-face::after { content: ''; position: absolute; top: 8px; left: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--type); box-shadow: 0 0 0 1px #0c171a88; }
+.sp-sigil { display: block; width: 51px; height: 51px; filter: drop-shadow(0 1px 1px #15202acc); }
+.sp-pix { width: 48px; height: 48px; }
+.sp-face:not(.cool) > .sp-sigil { margin-bottom: 4px; }
+.sp-small .sp-sigil { width: 36px; height: 36px; transform: translateY(-5px); }
+.sp-key { position: absolute; bottom: -7px; z-index: 1; min-width: 26px; padding: 3px 7px 4px; border-radius: 5px; background: #17222dfc; color: #f3f6f9; box-shadow: 0 1px 2px #121f2966, inset 0 0 0 1px #ffffff44; font-size: var(--tx); line-height: 18px; font-weight: 690; text-align: center; white-space: nowrap; }
+.sp-name { padding-top: 6px; font-size: var(--tx); font-weight: 660; letter-spacing: -.35px; white-space: nowrap; text-shadow: 0 1px 3px #0a141ef2, 0 1px 6px #0a141ec9, 0 2px 11px #0b151ecc; }
+.nonames .sp-name { display: none; }
+.sp-edge { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sp-face b { position: absolute; top: 17px; font-size: 34px; font-weight: 780; letter-spacing: -1px; text-shadow: 0 1px 5px #13213269; }
+.sp-face b:empty { display: none; }
+.sp-face.cool, .sp-face.locked { background: #111b28d6; }
+.cool .sp-sigil, .locked .sp-sigil { opacity: var(--dim-long); }
+.brief .sp-sigil { opacity: var(--dim-short); }
+.poor .sp-sigil { opacity: .43; }
+.nopay .sp-key { background: repeating-linear-gradient(115deg, #1b2630 0 4px, #5a6c78 4px 7px); color: #fff; text-shadow: 0 0 2px #0b1219, 0 0 3px #0b1219, 0 0 4px #0b1219; box-shadow: 0 1px 2px #121f2966, inset 0 0 0 1px #ffffff66; }
+.locked::before { content: ''; position: absolute; left: 50%; top: 35px; z-index: 1; width: 60px; height: 4px; border: 1px solid #152032; border-radius: 3px; background: #ffe4db; transform: translateX(-50%) rotate(-47deg); }
+.sp-small .locked::before { width: 50px; top: 21px; }
+.on .sp-face { box-shadow: inset 0 0 0 2px #ceeefa, 0 2px 5px #10223555; color: #d3f1ff; }
+.on .sp-key { background: #c4e8f6; color: #102632; }
+.press .sp-face { box-shadow: inset 0 0 0 3px #e9f2f6c4, 0 2px 6px #0a182a3d; }
+.sp-st { left: 2px; right: 11px; bottom: 0; height: var(--st-h); border-radius: 4px; }
+.sp-st i { background: var(--stamina); }
+.sp-st em { height: 100%; background: #111b28bb; }
+.sp-st.short { box-shadow: 0 0 0 1px #dce5e45c; }
+.sp-st.short i { background: repeating-linear-gradient(116deg, #afc8d6 0 6px, #526474 6px 11px); }
+.sp-cost { position: absolute; bottom: var(--price-b); height: var(--price-h); border-radius: 2px; background: var(--stamina); box-shadow: 0 0 0 1.5px #111b28d9; }
+.sp-cost.no { background: repeating-linear-gradient(90deg, #c3d6e0 0 5px, #2b3a47 5px 10px); }
+.sp-evolve { position: absolute; right: 4px; bottom: calc(100% + var(--evolve-gap)); display: flex; align-items: center; gap: 8px; white-space: nowrap; background: linear-gradient(90deg, #7fae9a99 var(--p, 0%), transparent 0), #14202cb8; border: 1px solid #ffffff20; border-radius: 9px; padding: 6px 12px 6px 9px; font-weight: 610; font-size: var(--tx); color: #edf5f2; }
+.sp-evolve kbd { min-width: 21px; text-align: center; padding: 2px 4px; border-radius: 4px; line-height: 18px; font: inherit; color: #eff7f9; background: #ffffff1a; box-shadow: 0 0 0 1px #ffffff5c; }

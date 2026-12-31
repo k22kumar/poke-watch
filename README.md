@@ -244,6 +244,6 @@ The code in this repository is the author's. The game content is not:
 - Sprites come from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) (CC BY-NC 4.0, attribution required, non-commercial only). Most are official Pokémon Mystery Dungeon art credited to CHUNSOFT.
 - Cries and icons come from PokeAPI repositories whose own licence is CC0, but whose contents are © The Pokémon Company.
 - Per-asset provenance and credits: [docs/ASSETS.md](docs/ASSETS.md), the in-game Credits screen, and `content/report.json`.
-- Font: Pixelify Sans, SIL OFL 1.1 (`content/fonts/PixelifySans-OFL.txt`).
+- Fonts: Pixelify Sans, SIL OFL 1.1 (`content/fonts/PixelifySans-OFL.txt`); Source Sans 3, SIL OFL 1.1 (`content/fonts/SourceSans3-OFL.txt`).
 
 Hosting these assets publicly is redistribution of third-party intellectual property, and rights holders can ask for removal. If you are a rights holder and want something taken down, open an issue and it will be removed promptly.

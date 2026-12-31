@@ -107,13 +107,14 @@ export const PICTURE = {
 /** the testing values' shape (the three.js side file reads the page's object through its host: render/threehost.ts) */
 export type Picture = typeof PICTURE;
 
-/** one row of the testing panel: a number on a slider, or a colour ('' = the default) */
+/** one row of the testing panel: a number on a slider, or a colour ('' = the default; `clear` names the button that puts
+ *  it back, 'Team colour' without it) */
 export type TestingRow = {
   group: string; label: string; help: string;
   /** the panel draws its rows again after this one changes (a preset that sets other rows) */
   refresh?: boolean;
 } & ({ kind: 'number'; min: number; max: number; step: number; get(): number; set(v: number): void }
-  | { kind: 'colour'; get(): string; set(v: string): void });
+  | { kind: 'colour'; clear?: string; get(): string; set(v: string): void });
 
 /** The testing panel's rows (task TW2: "one live testing panel later tasks extend"; TW3 adds the camera's dials here).
  *  The panel (ui/ui.ts, the tuning panel's "Testing values") draws one control per row, grouped by `group`, in order */

@@ -9,6 +9,7 @@ import path from 'node:path';
 import { writeArt } from './lib/artfiles.mjs';
 import { devServer } from './lib/devserve.mjs';
 import { writeEnvArt } from './lib/envfiles.mjs';
+import { hudFontCss } from './lib/fonts.mjs';
 import { rapierWasm } from './lib/rapierwasm.mjs';
 import { navWasm } from './lib/navwasm.mjs';
 import { memoryOutput } from './lib/output.mjs';
@@ -30,7 +31,7 @@ const pageHtml = {
       const js = res.outputFiles?.find((f) => f.path.endsWith('.js'))?.text ?? '';
       for (const f of res.outputFiles ?? []) if (!f.path.endsWith('.js')) write(f.path, f.contents);
       const tpl = fs.readFileSync('index.html', 'utf8');
-      const css = fs.readFileSync('src/ui/style.css', 'utf8');
+      const css = hudFontCss() + fs.readFileSync('src/ui/style.css', 'utf8');
       const changed = write('dist/index.html', tpl.replace('/*__CSS__*/', () => css).replace('/*__JS__*/', () => js.replace(/<\/script/g, '<\\/script')));
       if (changed) console.log(`[${new Date().toLocaleTimeString()}] rebuilt the page`);
     });
