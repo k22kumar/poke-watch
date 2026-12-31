@@ -1634,6 +1634,41 @@ player; the cascades' depth less 2 m about the eye).
 the noise); the batches' draw order (nothing). **Not built** (the owner, 2026-12-10): shadow-only caster proxies per
 family; the class switches put their ceiling at about 0.17 ms.
 
+## A screen that stands still (QM8)
+
+Task QM8 (docs/tasks/QM8.md; docs/LOAD_AUDIT.md findings 13 and 14). The page's loop runs at the display's rate on every
+screen: the gamepad is polled, the music fades and the banner counts down on it. Drawing the scene is what costs.
+`src/render/stillgate.ts` decides for each frame of a run (`src/main.ts` `frame`):
+
+| Frame | When | What it does |
+|---|---|---|
+| live | play; the first 3 s after a run ends (`END_SETTLE`); a pause with the testing panel or the camera lab open | draws, and time passes |
+| still | a pause's first frame, and each frame the picture owes | draws the same moment again: no time passes |
+| skip | every other frame of a pause or an ended run | draws nothing; the canvas keeps its picture |
+
+- **What owes a frame** (`StillGate.owe`): a resize, a setting, the signals' look, art that arrived, the balance rules,
+  the tab shown again, and any key, click or control of a menu (a pad's press is a click). From the console:
+  `pokewatch.redraw()`. New code that changes a standing picture from anywhere else must call `still.owe()`.
+- **A still frame passes no time.** The camera, the effects, the rings, the damage numbers and the creatures' idle
+  movement stand in a pause and go on after it. `tests/stillgate.test.ts` plays two runs, one with pauses, and compares
+  them frame by frame.
+- **Particles are made on the sim's clock**, the clock they age on: every source a frame has takes `simDt`, and
+  `PixelLayer.held` refuses the sources that roll once per frame when there is none. A tick's own effects are always
+  made. `tests/particleclock.test.ts` runs each source alone: add a new source to its list.
+- **The time away is no frame's time.** `ThreeView.gap()` tells the scene that frames were held back, so neither the
+  statistics nor dynamic resolution takes the interval. The tab shown again restarts the page's own frame clock.
+- **The title** draws every frame while the window has the focus. Without it, 30 frames a second
+  (`UNFOCUSED_TITLE_FPS`); the turn is as fast. In play a lost focus with the mouse is a pause (`Input.onLockLost`).
+- The HUD's looping CSS animations stand with the screen (`#ui.stands`, `src/ui/style.css`): one that runs makes the
+  browser composite the page at the display's rate.
+
+**The shadow map is not kept between live frames.** three can keep it (`shadow.autoUpdate`), but nothing would be saved:
+what it reads changed on every one of 899 frames of play and on every one of 899 standing still (the range's targets
+walk). A prop also leaves the shadow map where it fades near the lens (read in code: its material's discard runs in the
+shadow pass), so the map depends on the lens, which turns on the title. A still or skipped frame needs no such rule.
+
+**The check:** `node tools/stillcheck.mjs <build dir>` (gate `still-3d`) plays it in headless Chrome.
+
 ## The clean picture (TW2)
 
 Task TW2 (docs/tasks/TW2.md; D53 item 2 as corrected by D54; the owner's answers: docs/playtests/2026-12-17-test-ground.md

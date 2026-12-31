@@ -140,6 +140,11 @@ export const GATES: Record<string, GateDef> = {
     run: ['node', 'tools/sitecheck.mjs', '{build}', '{run}/site-3d', '--python', '{python}'],
     script: 'tools/sitecheck.mjs', needs: ['build'], browser: 'python', est: 150, judge: 'okLines',
   },
+  'still-3d': {
+    id: 'still-3d', what: 'a screen that stands still is not drawn again: a pause and an ended run draw nothing and make no particle, each thing that changes a pause redraws it, the resume has no jump and no burst, play draws every frame (Chrome\'s new headless mode on the real GPU)',
+    from: 'ROADMAP QM8; docs/tasks/QM8.md', run: ['node', 'tools/stillcheck.mjs', '{build}'], script: 'tools/stillcheck.mjs',
+    needs: ['build'], browser: 'node', est: 30, judge: 'okLines',
+  },
   'boot-3d': {
     id: 'boot-3d', what: 'the shipped page\'s boot failures: Rapier, recast or the three.js side file refused, or WebGL off, shows a plain message and starts nothing (headless, SwiftShader)',
     from: 'ROADMAP X1a; docs/tasks/X1a.md item 2',
@@ -228,6 +233,8 @@ export const PROFILES: Record<ProfileName, string[]> = {
   hazards: [...BASE, 'holdplay'],
   full: [],
 };
+// (QM8) on its own line, so a branch that edits the render list above merges with this one
+PROFILES.render.push('still-3d');
 PROFILES.full = [...new Set(Object.entries(PROFILES).filter(([k]) => k !== 'full').flatMap(([, v]) => v))];
 
 export const PROFILE_NAMES = Object.keys(PROFILES) as ProfileName[];

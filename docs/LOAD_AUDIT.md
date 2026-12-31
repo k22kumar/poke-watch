@@ -175,11 +175,12 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
     reader; measured by QM1: 120 draws a second and 12 to 22 W above no game on the laptop screen). `src/main.ts` has
     no frame cap, no drawing on demand and no handling of focus or visibility: playing, paused, the end screen and the
     title all draw. A hidden tab stops only because the browser stops animation frames. The scene draws at the
-    display's full pixel ratio. Task QM8: waste that no player sees first; the rates are the owner's choices.
+    display's full pixel ratio. Done for a pause, the end screen and a title without the focus by QM8 (2026-12-30).
+    Play and the title in use draw at the display's rate: the owner's choice.
 14. **A paused run gets dearer with time** (read in code; checked by a second reader; QM1 read about 27 W paused with
     a full list against 21 W playing). Ambient particles spawn on the
     wall clock and age on the sim clock, which stands still: up to 2,500 after about 8 minutes
-    (`src/render/renderer.ts`, `src/render/pixelfx.ts`). Task QM8.
+    (`src/render/renderer.ts`, `src/render/pixelfx.ts`). Done by QM8 (2026-12-30).
 15. **The speed checks cannot tell a disturbed machine from a slow build** (read in code). `gpu-release`,
     `perf-sim` and `shapechange` judge a number and look at nothing else. Task QM7.
 16. **Committed records hold absolute paths of this machine** (measured, `git grep`). F336; the owner decides about
