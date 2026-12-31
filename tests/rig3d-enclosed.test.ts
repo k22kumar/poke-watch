@@ -29,6 +29,7 @@ function smooth(id: string, v: CeVariant, species: string, opt: { faded?: boolea
   assert.ok(s.maxRel <= JERK + 1e-9, `${at}: the lens moved ${s.maxRel.toFixed(2)} m in one frame against the unblocked camera (tick ${s.relAt})`);
   assert.equal(s.behindSolid, 0, `${at}: the lens behind a solid on ${s.behindSolid} frames`);
   if (opt.faded !== false) assert.equal(s.faded, 0, `${at}: the player's own Pokémon faded over half on ${s.faded} frames`);
+  return s;
 }
 
 test('CE: walking into the tunnel and through it, the shoulder comes in smoothly at the mouth (was a 0.69 m hop, SH3)', () => {
@@ -60,6 +61,48 @@ test('CE: dashing and flicking the view, the lens never glides along behind a so
     const s = run(id, v, sp);
     assert.equal(s.behindSolid, 0, `${id}+${v}, ${sp}: the lens behind a solid on ${s.behindSolid} frames`);
   }
+});
+
+test('TW3-P: following a moving target through the tunnel and down the stairs, the camera stays calm', () => {
+  // the owner, 2026-12-30: "Verify the fix while tracking a moving target through the tunnel and turning down the stairs.
+  // [...] Check that I can follow the target without fighting the camera". Before (preset 9 as chosen): Croconaw in the
+  // tunnel 4.25 m in a frame, the target thrown 12.3 degrees off the crosshair by the camera, 59 frames faded over half;
+  // Charmander there 2.23 m and 4.2 degrees; down the stairs 2.26 m (Croconaw), 1.65 m (Charmander), 0.97 m (Tauros)
+  for (const [id, sp] of [['tunnel', 'charmander'], ['tunnel', 'croconaw'], ['stairs-down', 'charmander'], ['stairs-down', 'croconaw'], ['stairs-down', 'tauros'], ['stairs-down', 'wailord']] as const) {
+    const s = smooth(id, 'track', sp);
+    assert.ok(s.maxPull <= 2.5, `${id}+track, ${sp}: the camera's own move took the target ${s.maxPull.toFixed(1)} degrees off the crosshair in one frame`);
+  }
+});
+
+test('TW3-P: walking under a roof keeps the camera behind the Pokémon, lower, and the Pokémon whole', () => {
+  // before: the lens came in 3.97 m at the tunnel's mouth and the Pokémon was faded over half on 54 frames
+  for (const id of ['tunnel', 'bridge-under', 'arch-under']) smooth(id, 'walk', 'croconaw');
+  const c = CASES.get('tunnel')!, inside = measure(c, 'croconaw').filter((r) => r.x > 7 && r.x < 10);
+  assert.ok(inside.length > 10, 'the walk goes through the tunnel');
+  assert.ok(Math.min(...inside.map((r) => r.dist)) > 3, `the lens stays behind it in the tunnel (nearest ${Math.min(...inside.map((r) => r.dist)).toFixed(2)} m)`);
+});
+
+test('TW3-P: tight spaces never turn, tilt or zoom the view', () => {
+  // two rigs, the same input, one under a low roof with a wall coming: the views stay equal frame by frame
+  const roof = 1.5, c = FRAMING.lensClear;
+  const probe: RigProbe = {
+    free(_x, oy, oz, _dx, dy, dz, len) { let l = len; if (dy > 1e-9) l = Math.min(l, (roof - c - oy) / dy); if (dz > 1e-9) l = Math.min(l, (6 - c - oz) / dz); return Math.max(0, l); },
+    up: (_x, y, _z, len) => Math.min(len, roof - y),
+    near: (_x, y, z) => y > roof - c + 1e-6 || z > 6 - c + 1e-6,
+    sees: (_ox, _oy, _oz, _x, y, z) => y < roof && z < 6,
+  };
+  const a = new Rig3D(), b = new Rig3D();
+  a.snapTo(0, 0, 0, Math.PI); b.snapTo(0, 0, 0, Math.PI);
+  let lowest = 0;
+  for (let t = 0; t < 180; t++) {
+    const f = { dt: 1 / 60, x: 0, y: 0, z: t * 0.02, grounded: true, eye: 0.85, height: 1, outline: classOutline(0.8), lookYaw: 0.01 * Math.sin(t / 9), lookPitch: 0.003 * Math.cos(t / 7) };
+    a.update({ ...f, probe }); b.update({ ...f, probe: null });
+    const v = a.sample(16, 9), w = b.sample(16, 9);
+    assert.deepEqual([v.yaw, v.viewPitch, v.fov, ...v.dir], [w.yaw, w.viewPitch, w.fov, ...w.dir], `frame ${t}: the view is the player's`);
+    assert.ok(a.eye[1] <= roof - c + 1e-6, `frame ${t}: the lens is under the roof (${a.eye[1].toFixed(2)} m)`);
+    lowest = Math.max(lowest, a.low);
+  }
+  assert.ok(lowest > 0.3, 'the arm went down under the roof');
 });
 
 test('CE: a lens whose capped point the eye cannot see does not glide there: it hops to a point the eye sees', () => {

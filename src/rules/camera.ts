@@ -88,9 +88,10 @@ export const CAMERA = {
   /** at a wall: how fast the lens comes in (m/s), how long it holds once there is room (s), how long it takes to go back
    *  out (s); `instant`: in at once */
   obstacle: { in: 15, hold: 0.25, out: 0.45, instant: false },
-  /** the look ahead: the lens starts coming in where the view's turn (at most `aheadTurn` rad of it) and the body's move
-   *  will cut the arm in `aheadTime` s */
-  ahead: false, aheadTime: 0.08, aheadTurn: 0.3,
+  /** Tight spaces (the owner, 2026-12-30: "ease the camera in before it would jump and ease it back out once there's room").
+   *  `ahead`: the lens starts coming in where the view's turn (at most `aheadTurn` rad of it) and the body's move will cut
+   *  the arm within `aheadTime` s. `under`: below a roof the lens goes down instead of coming in, so it keeps its distance */
+  ahead: true, aheadTime: 0.4, aheadTurn: 1.2, under: true,
   /** the space kept clear in front of the lens (m) */
   clearance: 0.3,
   /** the camera keeps the own Pokémon in view (D57 item 2): when geometry that stops shots hides more than `threshold`
@@ -248,8 +249,9 @@ export const CAMERA_ROWS: Row[] = [
   num(FL, 'Lift while falling', 'How much of the way fallen that lift may use. 0: none while falling. 1: your Pokémon can seem to hang at the edge for a moment.', 0, 1, 0.05, () => CAMERA.fall.share, (v) => { CAMERA.fall.share = v; }),
   sw(FL, 'Stay over the head when pushed in', 'On: a camera pushed in by a wall or ledge stays above your Pokémon\'s head, so the crosshair stays clear. Off: it drops toward the eyes.', () => CAMERA.fall.level, (v) => { CAMERA.fall.level = v; }),
   sw(NW, 'Look ahead', 'On: the camera starts moving in early when you turn or run toward a wall, so it slides instead of snapping. Off: it reacts only to where you are now.', () => CAMERA.ahead, (v) => { CAMERA.ahead = v; }),
-  num(NW, 'Look ahead time (s)', 'How far ahead in time the look ahead checks. Higher: moves in earlier and more often.', 0, 0.4, 0.01, () => CAMERA.aheadTime, (v) => { CAMERA.aheadTime = v; }),
-  num(NW, 'Look ahead turn (rad)', 'How much of a fast mouse turn the look ahead takes into account.', 0, 1, 0.05, () => CAMERA.aheadTurn, (v) => { CAMERA.aheadTurn = v; }),
+  num(NW, 'Look ahead time (s)', 'How far ahead in time the look ahead checks. Higher: moves in earlier and more often.', 0, 0.8, 0.05, () => CAMERA.aheadTime, (v) => { CAMERA.aheadTime = v; }),
+  num(NW, 'Look ahead turn (rad)', 'How much of a fast mouse turn the look ahead takes into account.', 0, 2, 0.05, () => CAMERA.aheadTurn, (v) => { CAMERA.aheadTurn = v; }),
+  sw(NW, 'Go down under roofs', 'On: in a tunnel or under an arch the camera goes down and stays behind your Pokémon. Off: it comes in close instead.', () => CAMERA.under, (v) => { CAMERA.under = v; }),
   num(NW, 'Space from walls (m)', 'How close the camera may get to a wall or the ground before it moves. Lower: hugs walls closer (you may see into corners). Higher: keeps more space. For a small Pokémon the space never goes above half the height of its eyes, so raising it changes nothing there.', 0.1, 1, 0.05, () => CAMERA.clearance, (v) => { CAMERA.clearance = v; }),
   num(NW, 'See-through starts (m)', 'When the camera gets this close to your Pokémon, your Pokémon starts to go see-through so it does not fill the screen. This is the distance for Charmander; bigger Pokémon start sooner.', 0.2, 3, 0.05, () => CAMERA.fade.from, (v) => { CAMERA.fade.from = v; }),
   num(NW, 'Mostly see-through (m)', 'By about this distance your Pokémon is mostly see-through, and it keeps fading closer in. Keep it below the row above.', 0.1, 2, 0.05, () => CAMERA.fade.mid, (v) => { CAMERA.fade.mid = v; }),

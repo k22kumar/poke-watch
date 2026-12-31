@@ -19,7 +19,7 @@ import type { MeshWorld } from '../../src/sim/meshworld';
 import { anatomyOf } from '../../src/rules/anatomy';
 import { SPECIES_BY_ID } from '../../src/rules/species';
 import { bodyOf, partnerFootprint } from '../../src/rules/sizing';
-import { classOutline } from '../../src/render/framing';
+import { cardPoint, classOutline } from '../../src/render/framing';
 import { Rig3D, RIG_MOVE } from '../../src/render/rig3d';
 import { rigWorldFor } from '../../src/render/rigworld';
 import { RayHit, SK } from '../../src/world/sight';
@@ -37,6 +37,9 @@ export interface TightCase {
   /** the view turned before tick t's frame, as the page turns it (render/renderer.ts look → Rig3D.look, between frames):
    *  [dyaw, dpitch] in rad (+ turns right, + looks down). Absent: the view holds `yaw` (task CE) */
   look?(t: number): [number, number] | null;
+  /** the point the player keeps the crosshair on (a moving target, m), turning the view before every frame by just what
+   *  that takes (task TW3-P). With it, `look` is not read */
+  track?(ctx: SimContext, t: number): [number, number, number];
 }
 
 /** walk at (x, z) at full stick; null within `stop` m */
@@ -170,6 +173,12 @@ export interface TightRow {
   /** the lens is behind a solid that stops it (not a prop, which the lens passes and the scene dissolves), seen from
    *  the origin (task CE: `behind` counts props too) */
   behindSolid: boolean;
+  /** how far the typical head stands under the crosshair (deg; below 0: over it) */
+  head: number;
+  /** following a target (TightCase.track): how far the world's part of the lens's move turned the target off the
+   *  crosshair this frame (deg: what the player has to correct for the camera, not for the target); is the target hidden from
+   *  the lens while the Pokémon's eye sees it, and seen by the lens while a solid hides it from the eye */
+  pull: number; lost: boolean; revealed: boolean;
 }
 
 const MESH = { world: { map: 'range' } };
@@ -196,7 +205,12 @@ export function measure(c: TightCase, species: string): TightRow[] {
       const cy = P.y < P.safeY && P.hzRecover === 'fall' ? Math.max(P.y, P.safeY) : P.y;
       rig.moves = 0;
       // the page turns the view between frames, then draws the frame (src/main.ts lookInput, render/renderer.ts)
-      const lk = c.look?.(t);
+      const goal = c.track?.(ctx, t);
+      let lk = c.look?.(t);
+      if (goal) {
+        const v = rig.sample(16, 9), dx = goal[0] - v.eye[0], dz = goal[2] - v.eye[2], turn = v.yaw - Math.atan2(goal[0] - P.x, goal[2] - P.z);
+        lk = [Math.atan2(Math.sin(turn), Math.cos(turn)), Math.atan2(v.eye[1] - goal[1], Math.hypot(dx, dz)) - v.viewPitch];
+      }
       if (lk && t > 0) { rig.look(lk[0], lk[1]); ideal.look(lk[0], lk[1]); }
       const lookMoves = rig.moves;
       rig.moves = 0;
@@ -216,9 +230,23 @@ export function measure(c: TightCase, species: string): TightRow[] {
       const ie = ideal.eye, wx = e[0] - ie[0], wz = e[2] - ie[2], cyw = Math.cos(rig.yaw), syw = Math.sin(rig.yaw);
       const rx = -wx * cyw + wz * syw, ry = e[1] - ie[1], rz = wx * syw + wz * cyw;
       const rel = lastI ? Math.hypot(rx - lastI[0], ry - lastI[1], rz - lastI[2]) : 0;
+      let pull = 0, lost = false, revealed = false;
+      if (goal) {
+        const to = [goal[0] - e[0], goal[1] - e[1], goal[2] - e[2]], far = Math.hypot(...to);
+        const sees = (p: readonly number[]) => { const a = goal[0] - p[0], b = goal[1] - p[1], g = goal[2] - p[2], l = Math.hypot(a, b, g); return !W.raycast(p[0], p[1], p[2], a / l, b / l, g / l, l, SOLID, H, 0, 0, 0); };
+        if (lastI) {
+          // the move in the view's frame, back in the world's, less its part along the line to the target
+          const mr = rx - lastI[0], my = ry - lastI[1], mf = rz - lastI[2], m = [-mr * cyw + mf * syw, my, mr * syw + mf * cyw];
+          const along = (m[0] * to[0] + m[1] * to[1] + m[2] * to[2]) / far;
+          pull = (Math.atan2(Math.sqrt(Math.max(0, m[0] ** 2 + m[1] ** 2 + m[2] ** 2 - along * along)), far) * 180) / Math.PI;
+        }
+        const eyeSees = sees(o), lensSees = sees(e);
+        lost = eyeSees && !lensSees; revealed = lensSees && !eyeSees;
+      }
+      const v = rig.sample(16, 9), hp = cardPoint(v, [P.x, cy, P.z], 0, rig.cornerTop), head = (Math.atan2(e[1] - hp[1], Math.hypot(hp[0] - e[0], hp[2] - e[2])) - v.viewPitch) * 180 / Math.PI;
       const body = lastB ? Math.hypot(P.x - lastB[0], cy - lastB[1], P.z - lastB[2]) : 0;
       last = [e[0], e[1], e[2]]; lastI = [rx, ry, rz]; lastB = [P.x, cy, P.z];
-      rows.push({ t, x: P.x, y: P.y, z: P.z, grounded: P.grounded, dist: d, arm: rig.boomUsed, side: rig.shoulderUsed, drop: an.eye.up - (o[1] - P.y), gap: rig.lensGap, fade: rig.ownFade(rig.lensGap), behind, under, wet, jump, step: rig.stepOffset, shoulder: rig.shoulderWant, rel, body, moves: rig.moves, lookMoves, behindSolid });
+      rows.push({ t, x: P.x, y: P.y, z: P.z, grounded: P.grounded, dist: d, arm: rig.boomUsed, side: rig.shoulderUsed, drop: an.eye.up - (o[1] - P.y), gap: rig.lensGap, fade: rig.ownFade(rig.lensGap), behind, under, wet, jump, step: rig.stepOffset, shoulder: rig.shoulderWant, rel, body, moves: rig.moves, lookMoves, behindSolid, head, pull, lost, revealed });
     }
   } finally { disposeRun(ctx); }
   return rows;
@@ -231,6 +259,10 @@ export interface TightSummary {
   maxRel: number; jerks: number; relAt: number;
   /** frames behind a solid that stops the lens (props excepted) */
   behindSolid: number;
+  /** following a target: the largest pull off it in a frame (deg), the frames it was lost and revealed (TightRow) */
+  maxPull: number; lost: number; revealed: number;
+  /** the least the typical head stood under the crosshair (deg) */
+  minHead: number;
 }
 /** a frame's move against the unblocked rig over this is abrupt (m; task CE starts from CT's 0.5 m in one frame) */
 export const JERK = 0.5;
@@ -245,6 +277,7 @@ export function summarise(rows: readonly TightRow[]): TightSummary {
     behind: cnt((r) => r.behind), under: cnt((r) => r.under), wet: cnt((r) => r.wet),
     maxDrop: max((r) => r.drop), maxJump: max((r) => r.jump), jumps: cnt((r) => r.jump > 0.5), maxStep: max((r) => Math.abs(r.step)), shoulder: rows[0]?.shoulder ?? 0,
     maxRel: max((r) => r.rel), jerks: cnt((r) => r.rel > JERK), relAt: rows.reduce((b, r) => (r.rel > rows[b].rel ? r.t : b), 0), behindSolid: cnt((r) => r.behindSolid),
+    maxPull: max((r) => r.pull), lost: cnt((r) => r.lost), revealed: cnt((r) => r.revealed), minHead: Math.min(...rows.map((r) => r.head)),
   };
 }
 
@@ -281,10 +314,30 @@ export function shapeCases(): TightCase[] {
 //           right and left: a player snapping round
 //   dash    the turn, with a dash every CE_LOOK.dashEvery ticks
 //   jump    the turn, with a jump every CE_LOOK.jumpEvery ticks
+//   track   the crosshair kept on a target that runs CE_TARGET.ahead m ahead and dodges from side to side (task TW3-P: the
+//           owner's "tracking a moving target through the tunnel and turning down the stairs"). Between the tunnel's walls
+//           the target runs straight on
 /** the view turns and the actions of the CE variants (a measure's inputs, not game numbers) */
 export const CE_LOOK = { sweep: 1.2, period: 2.5, pitch: 0.2, flick: 2.0, flickFrames: 8, flickEvery: 50, dashEvery: 45, jumpEvery: 40 };
-export type CeVariant = 'walk' | 'turn' | 'flick' | 'dash' | 'jump';
-export const CE_VARIANTS: readonly CeVariant[] = ['walk', 'turn', 'flick', 'dash', 'jump'];
+export const CE_TARGET = { ahead: 7, side: 4, period: 3.5, height: 0.8 };
+export type CeVariant = 'walk' | 'turn' | 'flick' | 'dash' | 'jump' | 'track';
+export const CE_VARIANTS: readonly CeVariant[] = ['walk', 'turn', 'flick', 'dash', 'jump', 'track'];
+
+/** the target of the `track` runs: ahead of the player along the walk, dodging across it, on the ground under it */
+function dodging(c: TightCase): NonNullable<TightCase['track']> {
+  const T = CE_TARGET, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+  let y = NaN, from = -1;
+  return (ctx, t) => {
+    if (t === 0) { y = NaN; from = -1; }
+    const P = ctx.player, x = P.x + fx * T.ahead, z = P.z + fz * T.ahead;
+    if (from < 0 && (c.id !== 'tunnel' || x > 12.5)) from = t;
+    const s = from < 0 ? 0 : T.side * Math.sin((2 * Math.PI * (t - from)) / (T.period * 60));
+    const gx = x + fz * s, gz = z - fx * s, g = (ctx.world as unknown as MeshWorld).supportAt(gx, P.y + 1, gz);
+    const want = (g > -Infinity ? g : P.y) + T.height;
+    y = Number.isNaN(y) ? want : y + (want - y) * 0.15; // it steps up and down smoothly
+    return [gx, y, gz];
+  };
+}
 
 /** the turn: the derivative of a sweep, per frame */
 function sweepLook(t: number): [number, number] {
@@ -299,6 +352,7 @@ function flickLook(t: number): [number, number] | null {
 /** case `c` walked the way `v` names */
 export function ceVariant(c: TightCase, v: CeVariant): TightCase {
   if (v === 'walk') return c;
+  if (v === 'track') return { ...c, id: `${c.id}+track`, note: `${c.note} (track)`, ticks: Math.max(c.ticks, 300), track: dodging(c) };
   const look = v === 'flick' ? flickLook : sweepLook;
   const input = v === 'dash' ? (ctx: SimContext, t: number) => ({ ...c.input(ctx, t), dash: t % CE_LOOK.dashEvery === 10 })
     : v === 'jump' ? (ctx: SimContext, t: number) => ({ ...c.input(ctx, t), ...jumpAt(t % CE_LOOK.jumpEvery, 6) })
