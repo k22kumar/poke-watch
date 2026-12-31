@@ -55,7 +55,7 @@ function repository(numbers: { task: number[]; main: number[] }, branch: (task: 
   for (const k of ['PERF_RULES', 'NODE_OPTIONS', 'NODE_TEST_CONTEXT', 'GATES_PYTHON']) delete env[k];
   /** the runner in a checkout: its exit code, what it printed, and the summary of its commit */
   const gates = (at: string, ...args: string[]) => new Promise<{ code: number | null; out: string; s: Summary }>((resolve) => {
-    const c = spawn(process.execPath, ['--import', 'tsx', 'scripts/gates.ts', '--profile', 'base', '--wait', '0', ...args], { cwd: at, env });
+    const c = spawn(process.execPath, ['--import', 'tsx', 'scripts/gates.ts', ...(args.includes('--profile') ? [] : ['--profile', 'base']), '--wait', '0', ...args], { cwd: at, env });
     let out = '';
     c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
     c.on('close', (code) => {
@@ -150,7 +150,7 @@ test('runner: --again reads only the inconclusive check again, keeps every readi
 
 test('runner: a confirmed regression or an inconclusive result stands: no plain or fresh run turns it into a pass', { skip }, async () => {
   // the reading that would follow is a good one (1): it is never taken
-  const cases = ([[[3, 3, 3, 1, 1], 'confirmed regression', /Fix the code/], [[3, 3, 1, 1, 1], 'inconclusive', /--profile base --again/]] as const).map(async ([task, verdict, step]) => {
+  const cases = ([[[3, 3, 3, 1, 1], 'confirmed regression', /Fix the code/], [[3, 3, 1, 1, 1], 'inconclusive', /the same command with --again \(2 of 2 left\)/]] as const).map(async ([task, verdict, step]) => {
     const r = repository({ task: [...task], main: [1] });
     try {
       const a = await r.gates(r.task);
@@ -173,8 +173,38 @@ test('runner: a confirmed regression or an inconclusive result stands: no plain 
   await Promise.all(cases);
 });
 
+test('runner: after a run of several profiles, --again counts for the check, not for a profile, and a pass runs nothing else', { skip }, async () => {
+  const never = repository({ task: [3, 3, 1, 3, 1, 3, 1, 1, 1], main: [1, 1, 1, 1] }), passes = repository({ task: [3, 3, 1, 1, 1], main: [1, 1] });
+  const got = (r: typeof never) => ['base', 'render'].map((p) => { const g = speed(JSON.parse(fs.readFileSync(path.join(r.task, '.gates', `${r.git(r.task, 'rev-parse', '--short=12', 'HEAD')}-${p}.json`), 'utf8')) as Summary); return [g.verdict, g.readings!.length, g.repeated]; });
+  try {
+    await Promise.all([(async () => {
+      const a = await never.gates(never.task, '--profile', 'base,render');
+      assert.equal(a.code, 1, a.out);
+      await never.gates(never.task, '--profile', 'base', '--again');
+      const b = await never.gates(never.task, '--profile', 'render', '--again');
+      assert.match(b.out, /inconclusive after 2 repeats/);
+      for (const p of ['base', 'render', 'base,render']) {
+        const c = await never.gates(never.task, '--profile', p, '--again');
+        assert.equal(c.code, 1, c.out);
+        assert.match(c.out, /inconclusive after 2 repeats/);
+        assert.match((await never.gates(never.task, '--profile', p)).out, /It was repeated 2 times: stop, and give the owner the readings/);
+      }
+      assert.deepEqual(got(never), [['inconclusive', 10, 2], ['inconclusive', 10, 2]], 'no other profile gets more readings');
+      assert.equal(never.ran(), 1);
+    })(), (async () => {
+      await passes.gates(passes.task, '--profile', 'base,render');
+      const b = await passes.gates(passes.task, '--profile', 'base,render', '--again'); // the same command, as the runner says
+      assert.equal(b.code, 0, b.out);
+      assert.match(b.out, /read again: perf-sim-mesh-50, nothing else ran/);
+      for (const p of ['base', 'render', 'base,render']) assert.match((await passes.gates(passes.task, '--profile', p)).out, /reused, nothing ran/);
+      assert.deepEqual(got(passes), [['pass after a retry', 7, 1], ['pass after a retry', 7, 1]], 'the readings stay in both');
+      assert.equal(passes.ran(), 1);
+    })()]);
+  } finally { never.end(); passes.end(); }
+});
+
 test('pre-review: it reads the recorded result again itself: complete, valid, for the head\'s inputs', { skip }, async () => {
-  const r = repository({ task: [1], main: [] }, (task) => {
+  const r = repository({ task: [1, 1], main: [] }, (task) => {
     fs.copyFileSync(path.join(root, 'scripts/prereview.ts'), path.join(task, 'scripts/prereview.ts'));
     fs.cpSync(path.join(root, '.claude/hooks'), path.join(task, '.claude/hooks'), { recursive: true });
     fs.writeFileSync(path.join(task, 'docs/OWNER_PATHS'), '/owner/\n');
@@ -194,7 +224,6 @@ test('pre-review: it reads the recorded result again itself: complete, valid, fo
     const runs = path.join(r.shared, '.git/gate-runs.jsonl'), whole = fs.readFileSync(runs, 'utf8'), was = JSON.parse(whole.split('\n')[0]) as RunLine;
     const said = (g: object) => fs.writeFileSync(runs, whole + JSON.stringify({ ...was, ok: false, gates: { 'perf-sim-mesh-50': { status: 'fail', wallSec: 1, cpuSec: 1, ...g } } }) + '\n');
     for (const verdict of ['confirmed regression', 'inconclusive']) { said({ verdict }); assert.match(line('earlier'), new RegExp(`^FAIL .*perf-sim-mesh-50: ${verdict} in the run of ${first.s.commit} \\(base\\), on the same files`)); }
-    said({}); assert.match(line('earlier'), /^note .*perf-sim-mesh-50: fail in the run of .*a later run passed/);
     fs.writeFileSync(runs, whole);
     // a log that no longer supports the status
     const log = path.join(r.task, speed(first.s).log!), text = fs.readFileSync(log, 'utf8');
@@ -205,6 +234,12 @@ test('pre-review: it reads the recorded result again itself: complete, valid, fo
     const f = path.join(r.task, '.gates', `${first.s.commit}-base.json`), s = JSON.parse(fs.readFileSync(f, 'utf8')) as Summary;
     s.context!.inputs!.treeNoDocs = 'f'.repeat(40); fs.writeFileSync(f, JSON.stringify(s));
     assert.match(line('evidence'), /^FAIL .*the files outside docs\/ differ/);
+    // an ordinary failure: the newest result of its gate, then with a pass after it
+    said({}); assert.match(line('earlier'), /^FAIL .*perf-sim-mesh-50: fail in the run of .*it has not passed since/);
+    const rerun = await r.gates(r.task);
+    assert.match(rerun.out, /not reused: the run of \w+ \(base\) had the same inputs: failed there: perf-sim-mesh-50/, 'the runner does not reuse the older pass either');
+    assert.match(line('earlier'), /^note .*perf-sim-mesh-50: fail in the run of .*it passed in a later run/);
+    assert.match(line('evidence'), /^ok .*a fresh run/);
   } finally { r.end(); }
 });
 

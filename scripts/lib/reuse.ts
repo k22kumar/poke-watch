@@ -85,15 +85,18 @@ export function findReuse(root: string, ask: Ask, prefer?: string): { file: stri
   return found ?? { why: best.why };
 }
 
+/** A failure or a verdict in the run log. `passed`: that gate passed on the same inputs at the same time or later. */
+export interface Earlier { id: string; status: string; passed: boolean; line: RunLine }
+
 /** What the run log says about these gates on the very same inputs (`key`, inputsKey), in any checkout. `open`: the newest verdict of a
  *  speed check that was read again, when it is a confirmed regression or inconclusive. Only other files or an `--again` that ends as
- *  a pass clears it; a later plain pass does not. `seen`: the other failures and verdicts, which a later run may have passed over. */
-export function earlierResults(log: RunLine[], key: string, ids: string[]): Record<'open' | 'seen', { id: string; status: string; line: RunLine }[]> {
-  const lines = log.filter((l) => l.inputs === key && !l.dirty && !l.reused), open = [], seen = [];
+ *  a pass clears it; a later plain pass does not. `seen`: the newest failure or verdict of each other gate that has one. */
+export function earlierResults(log: RunLine[], key: string, ids: string[]): Record<'open' | 'seen', Earlier[]> {
+  const lines = log.filter((l) => l.inputs === key && !l.dirty && !l.reused), open: Earlier[] = [], seen: Earlier[] = [];
   for (const id of ids) {
-    const mine = lines.flatMap((line) => { const g = line.gates[id]; return g && (g.verdict || g.status === 'fail') ? [{ id, status: g.verdict ?? 'fail', line }] : []; });
-    const last = mine.filter((x) => x.line.gates[id].verdict).at(-1);
-    if (last && last.status !== 'pass after a retry') open.push(last); else if (mine.length) seen.push(mine.at(-1)!);
+    const all = lines.filter((l) => l.gates[id]), verdict = all.filter((l) => l.gates[id].verdict).at(-1), last = all.filter((l) => l.gates[id].verdict || l.gates[id].status === 'fail').at(-1);
+    const at = (line: RunLine): Earlier => ({ id, status: line.gates[id].verdict ?? 'fail', passed: all.slice(all.indexOf(line)).some((l) => l.gates[id].status === 'pass'), line });
+    if (verdict && verdict.gates[id].status === 'fail') open.push(at(verdict)); else if (last) seen.push(at(last));
   }
   return { open, seen };
 }

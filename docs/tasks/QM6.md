@@ -304,7 +304,8 @@ not built yet, 637 s. `shapechange` and `gpu-release` were disturbed once each a
 - A standing verdict (a confirmed regression, or inconclusive) is read from the run log, which every worktree shares and no run overwrites. While it
   stands, no run on the same files starts, also not with `--fresh`. Found by the review: a plain run after such a result could end as a clean pass
   with one good reading. Alternative: carry the old readings into the new result; then a second run still costs its minutes and can still
-  overwrite the first one's logs.
+  overwrite the first one's logs. The log also counts the repeats, so the limit of two holds for the check and not for a profile's summary, and
+  it says whether an ordinary failure came before or after the pass (both found by the review's second round).
 - The margins are the spread of five quiet readings, rounded up. A check that is slower than `main` by more is inconclusive, not a pass.
 - `src/main.ts` is not on `PAGE_FILES`: it changes in most tasks, and the loaders that it calls are on the list.
 - A commit with no change against `main` (a merge commit) plays both forms whole when it runs fresh: the runner cannot see what changed.
@@ -316,6 +317,8 @@ not built yet, 637 s. `shapechange` and `gpu-release` were disturbed once each a
 
 ### Not covered
 
+- A run that is stopped before its end (an interrupt, a shutdown) writes no line in the run log. So a slow first reading of such a run does not stand, and
+  the next run starts again.
 - A gate that walks the whole repository without naming `docs/` would escape that test. The run without `docs/` above found none today.
 - Two inputs are not compared: the version of the operating system beyond its release number, and the graphics driver, which comes with it.
 - F371 and F372.

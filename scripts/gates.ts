@@ -45,7 +45,7 @@
 // version, main's, this version. The result is a confirmed regression (fail), a pass after a retry, or inconclusive (fail).
 // A confirmed regression or an inconclusive result stands for these files (`earlierResults`, from the run log): no run of a profile
 // with that check starts, `--fresh` neither, so nobody gets a pass by running until one reading is good.
-//   --again        read only the inconclusive speed checks of the recorded run with identical inputs again; at most twice (AGAIN_LIMIT)
+//   --again        read only the profile's inconclusive speed checks on these files again; at most twice (AGAIN_LIMIT), whatever profile names them
 //   --list         print the profile's commands, one per line, and exit
 // Flag-off references (a gate's `reference`): the gate's flag-off command, run once per base commit in a clean snapshot of
 // that commit (.gates/ref/<commit>/tree, git archive plus a link to node_modules), cached under .gates/ref/<commit>/; the
@@ -73,7 +73,7 @@ if (!profiles) {
   process.exit(2);
 }
 const again = argv.includes('--again'), fresh = argv.includes('--fresh');
-if (again && (fresh || profiles.length > 1)) { console.error('--again repeats the inconclusive speed checks of one recorded profile: give one profile, without --fresh'); process.exit(2); }
+if (again && fresh) { console.error('--again reads only the inconclusive speed checks again: give it without --fresh'); process.exit(2); }
 const waitMin = Number(opt('--wait') ?? REPEAT.waitMin);
 if (!(waitMin >= 0)) { console.error('--wait needs a number of minutes'); process.exit(2); }
 const profile = profiles.join('+');
@@ -135,7 +135,7 @@ function log(line: Pick<RunLine, 'ok' | 'wallSec' | 'gates'> & Partial<RunLine>,
   } catch (e) { return `the run log was not written: ${recordText((e as Error).message, root)}`; }
 }
 const logged = (g: GateResult): RunLine['gates'][string] => ({
-  status: g.status, wallSec: g.wallSec, cpuSec: g.cpuSec ?? null, ...(g.form ? { form: g.form } : {}), ...(g.verdict ? { verdict: g.verdict } : {}),
+  status: g.status, wallSec: g.wallSec, cpuSec: g.cpuSec ?? null, ...(g.form ? { form: g.form } : {}), ...(g.verdict ? { verdict: g.verdict } : {}), ...(g.repeated ? { repeated: g.repeated } : {}),
   ...(g.readings ? { readings: g.readings.map((r) => ({ version: r.version, result: r.result, numbers: r.numbers })) } : {}),
 });
 const seconds = () => Math.round((performance.now() - t0) / 100) / 10;
@@ -168,51 +168,63 @@ async function retried(r: GateResult, before: Reading[], c: Ctx): Promise<GateRe
   };
 }
 
-// ---- --again: the inconclusive speed checks of the recorded run with these inputs, and nothing else
+// ---- what the run log says about these files (QM6): it is one for all checkouts and profiles, and no run overwrites it
+const earlier = () => { const f = runLogPath(root); return earlierResults(f && !dirty && fs.existsSync(f) ? parseRunLog(fs.readFileSync(f, 'utf8')) : [], inputsKey(inputs), plan.map((g) => g.id)); };
+
+// ---- --again: the inconclusive speed checks on these files, and nothing else. A run of several profiles wrote one summary for each:
+// every summary that holds the check gets the new readings, and the run log counts the repeats
 if (again) {
-  const why = dirty ? 'the checkout has uncommitted changes' : null;
-  const from = why ? undefined : recorded(root).find(({ s }) => s.profile === profile && !s.reused && !s.dirty && s.context?.inputs && s.context.end && !s.context.end.dirty && s.context.end.commit === s.commit && !inputsDiffer(s.context.inputs, inputs));
-  const open = from?.s.gates.filter((g) => g.verdict === 'inconclusive') ?? [];
-  if (!from || !open.length) { console.error(`--again: ${why ?? (from ? `the run of ${from.s.commit} has no inconclusive speed check` : `no recorded run of ${profile} has these inputs`)}`); process.exit(2); }
-  const spent = open.some((g) => (g.repeated ?? 0) >= AGAIN_LIMIT), done: GateResult[] = [];
+  const stop = (why: string): never => { console.error(`--again: ${why}`); process.exit(2); };
+  if (dirty) stop('the checkout has uncommitted changes');
+  const open = earlier().open.filter((x) => x.status === 'inconclusive');
+  if (!open.length) stop(`no speed check of ${profile} is inconclusive on these files`);
+  const held = recorded(root).filter(({ s }) => !s.reused && !s.dirty && s.context?.inputs && s.context.end && !s.context.end.dirty && s.context.end.commit === s.commit && !inputsDiffer(s.context.inputs, inputs));
+  const work = open.map((x) => {
+    const holders = held.filter(({ s }) => s.gates.some((g) => g.id === x.id && g.verdict === 'inconclusive'));
+    if (!holders.length) stop(`the readings of ${x.id} are in the checkout ${x.line.checkout}: ask there`);
+    return { holders, gate: holders[0].s.gates.find((g) => g.id === x.id)!, spent: x.line.gates[x.id].repeated ?? 0 };
+  });
+  const files = new Map(work.flatMap((w) => w.holders).map((h) => [h.file, h])), spent = work.some((w) => w.spent >= AGAIN_LIMIT);
   if (!spent) {
-    for (const g of open) {
+    const done: GateResult[] = [];
+    for (const { gate: g, spent: n } of work) {
       const run = path.dirname(path.dirname(path.join(root, g.log!))), c: Ctx = { ...ctx, run, build: path.join(run, 'build') };
       if (GATES[g.id].needs?.includes('build') && !fs.existsSync(path.join(c.build, 'index.html')) && !buildInto(root, c.build)) { console.error('--again: the build failed'); process.exit(1); }
-      done.push({ ...await retried(g, g.readings!, c), repeated: (g.repeated ?? 0) + 1 });
+      done.push({ ...await retried(g, g.readings!, c), repeated: n + 1 });
     }
-    const { gates: old, schema: _s, ok: _o, complete: _c, counts: _n, references, diagnostics, ...facts } = from.s;
-    from.s = summarize(facts, old.map((g) => done.find((d) => d.id === g.id) ?? g), references, diagnostics);
-    const problems = checkSummary(from.s);
-    if (problems.length) throw new Error(`gates: the summary breaks its own schema: ${problems.join('; ')}`);
-    fs.writeFileSync(path.join(root, from.file), JSON.stringify(from.s, null, 1) + '\n');
-    const said = log({ ok: from.s.ok, wallSec: seconds(), gates: Object.fromEntries(done.map((g) => [g.id, logged({ ...g, readings: g.readings!.slice(open.find((x) => x.id === g.id)!.readings!.length) })])) });
+    for (const h of files.values()) {
+      const { gates: old, schema: _s, ok: _o, complete: _c, counts: _n, references, diagnostics, ...facts } = h.s;
+      h.s = summarize(facts, old.map((g) => done.find((d) => d.id === g.id) ?? g), references, diagnostics);
+      const problems = checkSummary(h.s);
+      if (problems.length) throw new Error(`gates: the summary breaks its own schema: ${problems.join('; ')}`);
+      fs.writeFileSync(path.join(root, h.file), JSON.stringify(h.s, null, 1) + '\n');
+    }
+    const said = log({ ok: done.every((g) => g.status === 'pass'), wallSec: seconds(), gates: Object.fromEntries(done.map((g) => [g.id, logged({ ...g, readings: g.readings!.slice(work.find((w) => w.gate.id === g.id)!.gate.readings!.length) })])) });
     if (said) console.log(`note: ${said}`);
   }
-  if (!from.s.ok) {
-    table(from.s.gates, statusWord);
-    nextStep(from.s.gates);
-    console.log(FAIL_WORDS);
-    process.exit(1);
-  }
+  const gates = [...new Map([...files.values()].flatMap((h) => h.s.gates).map((g) => [g.id, g])).values()], ok = gates.every((g) => g.status !== 'fail' && g.status !== 'disturbed');
+  table(gates, statusWord);
+  nextStep(gates);
+  // only the check was read: when a recorded run now stands for the profile, the plain command says so without a run
+  console.log(ok ? `read again: ${work.map((w) => w.gate.id).join(', ')}, nothing else ran. Now give the command without --again` : FAIL_WORDS);
+  process.exit(ok ? 0 : 1);
 }
 
 // ---- a speed check whose verdict still stands for these files: no other run gets it a pass (QM6, D75)
-if (!dirty) {
-  const file = runLogPath(root), past = file && fs.existsSync(file) ? parseRunLog(fs.readFileSync(file, 'utf8')) : [];
-  const { open } = earlierResults(past, inputsKey(inputs), plan.map((g) => g.id));
-  for (const { id, status, line } of open) {
-    console.log(`${status}: ${id}, on the same files, in the run of ${line.commit} (${line.profile}, checkout ${line.checkout}); readings there: ${line.gates[id].readings?.map((r) => `${r.version === 'main' ? 'main ' : ''}${Object.entries(r.numbers).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')} ms ${r.result}`).join('; ') ?? 'not kept'}`);
-    console.log(status === 'inconclusive' ? `  Nothing ran. Read it again there: --profile ${line.profile} --again, at most ${AGAIN_LIMIT} times; then stop, and give the owner the readings` : '  Nothing ran. Fix the code: the same files get no other verdict');
-  }
-  if (open.length) { console.log(FAIL_WORDS); process.exit(1); }
+const { open: standing, seen } = earlier();
+for (const { id, status, line } of standing) {
+  const g = line.gates[id], left = AGAIN_LIMIT - (g.repeated ?? 0);
+  console.log(`${status}: ${id}, on the same files, in the run of ${line.commit} (${line.profile}, checkout ${line.checkout}); readings there: ${g.readings?.map((r) => `${r.version === 'main' ? 'main ' : ''}${Object.entries(r.numbers).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')} ms ${r.result}`).join('; ') ?? 'not kept'}`);
+  console.log(`  Nothing ran. ${status !== 'inconclusive' ? 'Fix the code: the same files get no other verdict' : left > 0 ? `Read it again in that checkout: the same command with --again (${left} of ${AGAIN_LIMIT} left)` : `It was repeated ${AGAIN_LIMIT} times: stop, and give the owner the readings`}`);
 }
+if (standing.length) { console.log(FAIL_WORDS); process.exit(1); }
 
 // ---- a recorded run with identical inputs stands for this one (QM6, D75)
 if (!fresh) {
+  const failed = seen.find((x) => !x.passed); // the newest result of a gate on these files, perhaps of another checkout or profile
   const asks = profiles.map((p) => {
     const prefer = path.join('.gates', `${head}-${p}.json`);
-    return { p, prefer, hit: dirty ? { why: 'the checkout has uncommitted changes' } : findReuse(root, { ids: planProfiles([p]).map((g) => g.id), inputs, bothPlays: plays.need }, prefer) };
+    return { p, prefer, hit: dirty ? { why: 'the checkout has uncommitted changes' } : failed ? { why: `the run of ${failed.line.commit} (${failed.line.profile}) had the same inputs: failed there: ${failed.id}` } : findReuse(root, { ids: planProfiles([p]).map((g) => g.id), inputs, bothPlays: plays.need }, prefer) };
   });
   const no = asks.flatMap((a) => ('why' in a.hit ? [`${profiles.length > 1 ? `${a.p}: ` : ''}${a.hit.why}`] : []));
   if (no.length) console.log(`not reused: ${no.join('; ')}`);

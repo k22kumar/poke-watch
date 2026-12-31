@@ -146,8 +146,9 @@ export interface RunLine {
   profile: string; jobs: number; ok: boolean; wallSec: number;
   /** QM6: the inputs' name (inputsKey), and the commit whose fresh run this one reused */
   inputs?: string; reused?: string;
-  /** `form`: short or complete, for a gate that has both; `readings`: every reading of a speed check that was read again (QM6) */
-  gates: Record<string, { status: string; wallSec: number | null; cpuSec: number | null; form?: string; verdict?: string; readings?: { version: string; result: string; numbers: Record<string, number> }[] }>;
+  /** `form`: short or complete, for a gate that has both; `readings`: every reading of a speed check that was read again,
+   *  and `repeated`: how often `--again` has done so for these inputs (QM6) */
+  gates: Record<string, { status: string; wallSec: number | null; cpuSec: number | null; form?: string; verdict?: string; repeated?: number; readings?: { version: string; result: string; numbers: Record<string, number> }[] }>;
 }
 
 /** The log in the git folder that every worktree shares, so it outlives the worktree. Null outside a checkout. */

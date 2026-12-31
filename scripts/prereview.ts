@@ -111,7 +111,10 @@ else {
       const log = runLogPath(root), past = earlierResults(log && fs.existsSync(log) ? parseRunLog(fs.readFileSync(log, 'utf8')) : [], inputsKey(inputs), ids);
       const where = (x: typeof past.open[number]) => `${x.id}: ${x.status} in the run of ${x.line.commit} (${x.line.profile}), on the same files`;
       for (const x of past.open) say('fail', 'earlier', `${where(x)}; nothing merges on it (docs/PROCESS.md "Gates")`);
-      for (const x of past.seen.filter((y) => !s.gates.find((z) => z.id === y.id)?.verdict)) say('note', 'earlier', `${where(x)}; a later run passed. The report says why`);
+      for (const x of past.seen) {
+        if (!x.passed) say('fail', 'earlier', `${where(x)}, and it has not passed since. Find the cause, then run npx tsx scripts/gates.ts --profile ${profile}`);
+        else if (!s.gates.find((y) => y.id === x.id)?.verdict) say('note', 'earlier', `${where(x)}; it passed ${x.status === 'fail' ? 'in a later run. The report says why it failed' : 'then: the report quotes the readings'}`);
+      }
     }
   }
 }

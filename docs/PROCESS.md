@@ -113,13 +113,15 @@ Rules:
   The result is one of three:
   - *confirmed regression*: a fail. Fix the code.
   - *pass after a retry*: a pass. The report quotes its readings and says "cause not established". Never call the machine the cause.
-  - *inconclusive*: not a pass; nothing merges on it. Run the same command with `--again`: it reads only that check again. After two such
-    repeats, stop and give the owner the readings.
+  - *inconclusive*: not a pass; nothing merges on it. Run the same command with `--again`: it reads only that check again. When that
+    ends as a pass, give the command without `--again`. After two such repeats of the check, whichever profile named it, stop and give the owner
+    the readings.
 
   A confirmed regression and an inconclusive result stand for as long as the files outside `docs/` are the same. No run of a profile with that check
   starts, also not with `--fresh` or after a commit of records. Only a change to the code, or an `--again` that ends as a pass, clears it.
-  The pre-review check reads the run log itself and fails while such a result stands. The check also prints an `earlier` note when another gate failed on the same files before it
-  passed: say in the report why.
+  The pre-review check reads the run log itself and fails while such a result stands. Its `earlier` line also names any other gate
+  that failed on the same files, in any checkout. When the gate passed after that, the line is a note: say in the report why it failed. When it has not
+  passed since, the line is a FAIL: find the cause, then run the profile again.
 - **The merge check plays once (D75).** `site-3d` plays all of it on the staged site. `range-3d` opens the page from the disk and stops before
   the first shot. Both play all of it when the branch changes a file that decides how the page is built or loaded (`PAGE_FILES` in
   `scripts/lib/gateprofiles.ts`), when the runner cannot tell, or with `--both-plays`. A brief asks for both when its "Gate profile" part names
