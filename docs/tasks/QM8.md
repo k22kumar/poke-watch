@@ -202,3 +202,7 @@ would be 48 or 72 a second. The turn is slow, and its angle is right on every fr
 
 - The average is 60 on every faster display, not the nearest even step under it. The alternative was 48 at 144 Hz.
   Criterion: 600 frames in 10 s, one more or less.
+
+### Found, not fixed
+
+F350 (docs/ROADMAP.md): the gate `camx-conceal` fails when other graphics work runs beside it.

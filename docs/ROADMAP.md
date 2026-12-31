@@ -1824,6 +1824,10 @@ The audit's findings are in docs/LOAD_AUDIT.md, each with its task (QM1 to QM9).
   other source is. A 120 Hz display shows twice the trail of a 60 Hz one, and slow motion shows more of it. Read in code.
   Not changed: per-second chances would change the picture of play on one of the two displays, and QM8 changes nothing in
   play.
+- **F350. The gate `camx-conceal` fails beside other graphics work** [open; TW3-P removes the gate]: with two copies side by
+  side it failed 7 of 7 times on a clean main and 6 of 7 on the QM8 follow-up; alone it passed 4 of 4 on a clean main. It
+  counts up to 208,430 pixels where it must count 0. One red gate run had the byte-identical page of a green one. What in
+  the tool depends on time was not looked for.
 
 ### Found in TW3 (2026-12-20)
 
