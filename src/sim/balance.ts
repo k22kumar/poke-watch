@@ -170,11 +170,9 @@ export function enemyGuard(ctx: SimContext, e: number, cls: Channel): number {
 
 // ------------------------------------------------------------------------------------------------ reload
 
-/** A new rule set reaches a running match (the file was saved with `reload: now`). Recorded with the tick; every
- *  member and every live enemy takes its new values at once, health keeping its share */
-export function setBalance(ctx: SimContext, set: RuleSet) {
-  const fp = fingerprint(set);
-  ctx.balance = { set, active: activeRules(set).length > 0, fp, log: [...ctx.balance.log, { tick: ctx.tick, fp, set }], enemyKey: new Map(), entries: [] };
+/** Work out every member's values again from the run's rules and balance rules, health keeping its share: after a reload,
+ *  and after the tuning panel changes a rule that a member's values come from (src/ui/runrows.ts) */
+export function reapplyMembers(ctx: SimContext) {
   for (const p of ctx.players) {
     for (const m of p.squad) {
       const share = m.maxHp > 0 ? m.hp / m.maxHp : 1;
@@ -184,6 +182,14 @@ export function setBalance(ctx: SimContext, set: RuleSet) {
     }
     p.reflex = Math.min(p.reflex, memberCombat(ctx, p.m).reflexCharges);
   }
+}
+
+/** A new rule set reaches a running match (the file was saved with `reload: now`). Recorded with the tick; every
+ *  member and every live enemy takes its new values at once, health keeping its share */
+export function setBalance(ctx: SimContext, set: RuleSet) {
+  const fp = fingerprint(set);
+  ctx.balance = { set, active: activeRules(set).length > 0, fp, log: [...ctx.balance.log, { tick: ctx.tick, fp, set }], enemyKey: new Map(), entries: [] };
+  reapplyMembers(ctx);
   const E = ctx.enemies;
   for (let i = 0; i < E.hi; i++) {
     if (!E.alive[i]) continue;

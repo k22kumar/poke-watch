@@ -161,7 +161,7 @@ code *(DA2)*. It never fails, because most numbers in code are correct where the
 
 - **A valid balance change must not break a test without need.** Test behaviour and invariants apart from tunable
   values: "a dash costs one charge", not "a dash recharges in 1.8 s". Tests that need values bring their own fixture.
-  No test reads a live tuning file, except to check that it has no error *(DA1)*.
+  No test reads a live tuning file, except to check that it has no error.
 - **Keep an exact-value test where the value is an intentional requirement**: a contract with the maps, a budget, a
   canon fact, a value the owner fixed. Say so in the test. docs/PROCESS.md "Tests" has the three kinds (D22).
 - **Record a baseline before you migrate behaviour.** Where no test or replay plays a branch, write its test on the

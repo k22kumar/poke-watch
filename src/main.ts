@@ -209,7 +209,6 @@ const ui = new UI({
     else if (!paused && !ui.menuOpen() && ctx?.state === 'play') captureForPlay();
   },
   tuning: () => ({
-    rules: ctx?.rules ?? {},
     ctx,
     god: (on) => { god = on; },
     killAll: () => { if (!ctx) return; const E = ctx.enemies; for (let i = 0; i < E.hi; i++) if (E.alive[i]) killEnemy(ctx, i); },

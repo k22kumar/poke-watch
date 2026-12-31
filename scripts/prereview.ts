@@ -5,7 +5,7 @@
 //                                [--owner-approved <path>]... [--deleted-named <path|folder/|pattern>]...
 //                                [--reviewed <commit>]
 // Run it in the task's worktree. It prints one line per check (ok, note or FAIL), then the facts a report quotes (the
-// gate table, the scenario count), and exits 1 when a check fails. A note is for the reviewer to read.
+// gate table, the scenario count, the balance rules that are on), and exits 1 when a check fails. A note is for the reviewer to read.
 //   --owner-approved <path>  the brief is the owner's instruction to change this owner's path or guard file: the line
 //                            becomes a note, and the reviewer checks the recorded approval (repeat for more paths)
 //   --deleted-named <value>  a deleted or moved file that the brief names by a folder, a pattern, a path's tail or a
@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { balanceNotice } from './lib/balancenotice';
 import { GATES, PROFILE_NAMES } from './lib/gateprofiles';
 import { checkSummary, type Summary } from './lib/gaterun';
 import {
@@ -168,6 +169,7 @@ if (summary) for (const l of gateFacts(summary, Object.values(GATES).filter((x) 
 const replays = path.join(root, 'tests', 'fixtures', 'replays.json');
 if (fs.existsSync(replays)) console.log(`  replay scenarios recorded: ${Object.keys((JSON.parse(fs.readFileSync(replays, 'utf8')) as { scenarios: object }).scenarios).length}`);
 console.log(`  commits ${base.slice(0, 12)}..${head}: ${g('rev-list', '--count', `${base}..HEAD`).out}; files changed: ${changed.length}`);
+for (const l of balanceNotice(root)) console.log(`  ${l}`);
 const n = out.filter((f) => f.level === 'fail').length;
 console.log(failed(out) ? `\nPRE-REVIEW FAIL (${n}): fix these before the review` : '\nPRE-REVIEW PASS');
 process.exitCode = failed(out) ? 1 : 0;
