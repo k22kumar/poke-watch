@@ -17,7 +17,7 @@ Three rules for this record, and for every later entry in it:
 2. A whole-suite run is loud by design. It fills all 16 cores for about 33 s, and the system draws about 83 W against
    about 10 W idle.
 3. The energy mode on the power adapter was High Power. Apple says that mode lets the fans run faster and adds fan
-   noise. It gave no speed here (QM1), and the owner changed it to Automatic (D64).
+   noise. It made the test suite no faster (QM1, one run in each mode), and the owner changed it to Automatic (D64).
 4. The complaint does not follow the amount of checking (finding 4). It points at what else ran: the open game, the dev
    server, four render-profile runs in one evening, and the energy mode.
 5. Real waste exists: a rebuild every second by the dev server while a game tab is open, a page that draws at the
@@ -133,15 +133,17 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
 
 1. **A whole-suite run fills every core at any runner setting** (measured). `--jobs` and a gate's `slots` count slots,
    not cores: `npm test` starts 15 workers whatever they say. `--jobs 3` and `--jobs 12` give the same 44 to 45 s.
-   `nice` gives way to other programs and removes no work. Task QM4; the worker count stays (D64).
+   `nice` gives way to other programs and removes no work. Task QM4; the suite stays fast (D64), and QM4 may limit its
+   workers only where the tests are not a run's longest path.
 2. **The energy mode on the adapter was High Power** (measured). Apple: "High Power Mode allows the fans to run at
-   higher speeds" and "you may hear additional fan noise"; Automatic is the default. QM1 found no gain in speed from
-   it. The owner stays on Automatic (D64).
+   higher speeds" and "you may hear additional fan noise"; Automatic is the default. QM1 found the test suite no faster
+   with it (one run in each mode). The owner stays on Automatic (D64).
 3. **Fewer workers trade the peak for time, at about equal heat** (measured, the table above). QM1 measured it again
    with the same result. The owner keeps the fast run (D64).
 4. **The complaint does not follow the amount of checking** (measured). Gate runs took 14 to 16 h a week in early
    December and 0.5 to 2.4 h a week since. The complaint came on 2026-12-29 and 2026-12-30. What ran then: the open
-   game, the dev server, four render-profile runs in one evening, and the energy mode. Task QM1 separates them.
+   game, the dev server, four render-profile runs in one evening, and the energy mode. QM1 gives the watts of each
+   source; what made the fans loud stays open without fan speed.
 5. **The run after a merge repeats a check of identical content** (measured in git). A `--no-ff` merge of a branch
    that holds `main`'s tip makes a commit whose tree equals the branch head's. Of 57 such runs on record one failed,
    from packages that differed between the two checkouts (one investigator's reading). Task QM6, the owner's decision.
@@ -170,8 +172,8 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
     every pixel. Task QM5.
 12. **33 of the 64 test files that build a run never free it** (counted). The cost is memory, not time. Task QM5.
 13. **The page draws a full frame at the display's rate in every visible state** (read in code; checked by a second
-    reader; measured by QM1: 120 draws a second on the laptop screen, 10 to 22 W above no game). `src/main.ts` has no
-    frame cap, no drawing on demand and no handling of focus or visibility: playing, paused, the end screen and the
+    reader; measured by QM1: 120 draws a second and 12 to 22 W above no game on the laptop screen). `src/main.ts` has
+    no frame cap, no drawing on demand and no handling of focus or visibility: playing, paused, the end screen and the
     title all draw. A hidden tab stops only because the browser stops animation frames. The scene draws at the
     display's full pixel ratio. Task QM8: waste that no player sees first; the rates are the owner's choices.
 14. **A paused run gets dearer with time** (read in code; checked by a second reader; QM1 read about 27 W paused with
@@ -183,7 +185,7 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
 16. **Committed records hold absolute paths of this machine** (measured, `git grep`). F336; the owner decides about
     the published lines. D63 keeps such paths out of new commits.
 
-## Suspected by the audit
+## Suspected, not confirmed
 
 QM1's verdicts are under "The verdicts" below: S1 and S2 confirmed, S3 open, S4 not supported.
 
@@ -268,11 +270,12 @@ scripts are on the branch `spike/qm1`, never merged: `git show spike/qm1:scripts
 How the power numbers are made. The battery controller's counters move once a minute. Each load starts on such a tick
 and is read to the first tick after its end. "Energy above idle" is the mean power of that window minus the idle power,
 times the window. "Power during the run" is that energy spread over the run's own time, plus idle. A two-minute pause
-follows each load. The load before it is over by then: the pauses read 7.6 to 8.0 W.
+follows each load. The load before it is over by then: the pauses read 7.6 to 8.0 W, and 6.6 W after the Automatic run.
+The Automatic row uses the High Power idle; with 6.6 W it gives 3.0 kJ and still 77 W.
 
 ### The suite
 
-`npm test`: 1047 tests, 987 pass and 60 todo in every whole run.
+`npm test`: 1047 tests, 987 pass and 60 todo in every whole run of the table.
 
 | State | Wall time | CPU-seconds | Cores busy (mean) | Seconds with all 16 busy | Memory of all processes | Power during the run | Energy above idle | Thermal pressure |
 |---|---|---|---|---|---|---|---|---|
@@ -286,6 +289,7 @@ follows each load. The load before it is over by then: the pauses read 7.6 to 8.
 
 - Command: `node scripts/spike/qm1-power.mjs <out dir> idle w15 w11 w8 w4 ecores`. One run each. The Automatic row
   ran the same 1047 tests on the spike branch after QM2's merge, without QM2's new test file.
+- The first navigation-count run was thrown away too: the counter itself broke 20 tests, and the repeat passed.
 - The first pass ran beside another session's checks. Its idle, 15, 11 and 8-worker rows were thrown away and measured
   again; the 4-worker and efficiency-core rows had no such load (busy core-seconds within 6 % of the run's own for the
   4-worker row). The script now waits for a quiet minute and marks a row that other programs disturbed.
@@ -304,14 +308,15 @@ follows each load. The load before it is over by then: the pauses read 7.6 to 8.
 | The game page open and visible | 60 | 60 | 27.2 | about 970 MB (16.2 MB a build) |
 | The page closed | 15 | 0 | 0.2 | 0 |
 
-- Command: `node scripts/spike/qm1-dev.mjs`. The page ran in headless Chromium, at the title.
+- Command: `node scripts/spike/qm1-dev.mjs`. The page ran in headless Chromium, at the title. The output was
+  printed once and not kept, and no thermal pressure was read.
 - A hidden tab was not measured. The bytes are the builds times the size of the files that changed.
 
 ### Navigation builds (S2)
 
 One suite run with a counter around `NavWorld.build` (`QM1_NAVLOG=<file> npm test` on the spike branch):
 
-- 2,563 full builds in 74 processes, 255 s of the 506 s that the tests' times sum to. The times are wall time inside a
+- 2,563 full builds in 74 processes, 255 s of the 512 s that the tests' times sum to. The times are wall time inside a
   process, while 15 processes share the machine.
 - About 214 s of it repeats a build that the same process had already made from the same map and the same rules. The
   estimate gives every build of a file that file's mean cost.
@@ -326,15 +331,16 @@ One suite run with a counter around `NavWorld.build` (`QM1_NAVLOG=<file> npm tes
 - 5.2 s (64 %) is one side effect of the loader, not colour work. `labLin` in `scripts/lib/rangelint.ts` makes its inner
   function `t` again on every call, once per pixel and tone. `tsx` names every such function through a helper
   (`__name`), and the naming costs more than the conversion.
-- Moving `t` out of `labLin` should remove most of it with the same numbers. QM5 proves that; the repeats of one pixel
-  for each tone are the smaller part.
+- Moving `t` out of `labLin` should remove most of it with the same numbers. QM5 proves that.
+- The conversion also repeats for each tone, and the naming cost sits inside those repeats. The two savings overlap:
+  QM5 measures which to take.
 
 ### The open game
 
-In the owner's Chrome (one incognito window), on a private build of the game, guided by
-`node scripts/spike/qm1-game.mjs <build dir> <out file>`. The page counted the scene's draws by itself, in place of
-`pokewatchThree.collect(30)`. Each number is one whole minute after a settling time of up to a minute; the paused row
-is nine minutes in a row. Thermal pressure was 0 in every state.
+In the owner's Chrome, on a private build of the game, guided by `node scripts/spike/qm1-game.mjs <build dir> <out
+file>`. The page counted the scene's draws by itself, in place of `pokewatchThree.collect(30)`. Each number is one
+whole minute after a settling time of up to a minute; the paused row is nine minutes in a row. Thermal pressure was 0
+at the end of every state (one reading each).
 
 | State | Power | Cores busy | Draws a second | Particles in the list |
 |---|---|---|---|---|
@@ -346,7 +352,7 @@ is nine minutes in a row. Thermal pressure was 0 in every state.
 | Visible without focus | 21.1 W | 1.8 | 120 | 46 |
 | Covered by another window | 17.9 W | 1.8 | 120 | 48 |
 | Tab hidden | 6.8 W | 0.4 | 0 | 25 |
-| Paused, nine minutes | 26.2 to 28.2 W | 1.4 to 1.8 | 120 | 2,501 |
+| Paused, without focus, nine minutes | 26.2 to 28.2 W | 1.4 to 1.8 | 120 | 2,501 |
 
 - **A paused game drew more power than a played one**: about 27 W against 21 W. Its particle list was full (2,501) in
   the first minute read, so the cost of a fresh pause is not in the table. The full list is the likely cause (finding
@@ -362,6 +368,6 @@ is nine minutes in a row. Thermal pressure was 0 in every state.
 | # | Verdict | Number |
 |---|---|---|
 | S1 | Confirmed | 60 builds in 60 s with a page open, 0 without; 45 % of a core; about 1 GB written a minute. QM3 goes ahead |
-| S2 | Confirmed | 2,563 builds, 255 s of 506 s; about 214 s are repeats inside one process |
+| S2 | Confirmed | 2,563 builds, 255 s of 512 s; about 214 s are repeats inside one process |
 | S3 | Still open | The owner chose to skip it (2026-12-30) |
 | S4 | Not supported | The owner (2026-12-30) remembers changing the mode, "but no clear change" in the fans. The suite takes the same time and about the same power in both modes. The fans' own speed was not read |
