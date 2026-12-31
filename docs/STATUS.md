@@ -602,6 +602,9 @@ These replace §6's "Fairness of the race" and "Reading the race" (there is no r
 - The cures, per type design (R27).
 - Diminishing returns, after the first combat playtests (R17).
 - What the dream shop offers (the growth design).
+- Break (D65, 2026-12-30, docs/COMBAT_RESOURCES.md section 6): which Breaks may start during a full lock (Rest is the
+  only exemption today), and a stagger after a broken block, which is a Stun under these rules. D65's direction for
+  "resources other than health": Rest does not refill stamina, the full charge or any move.
 - The numbers (§5), now with the room's size, the safe window per axis and the late-input buffer.
 - The icon size inside a Z2 badge (R44b): the page draws it 17 px tall. XAG 101 asks for at least 18 px at 1080p on PC
   for content inside icons. Ask the owner in the ST brief whether the icon grows to 18 px inside the same 34 px badge.

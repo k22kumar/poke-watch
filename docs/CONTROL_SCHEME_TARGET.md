@@ -10,6 +10,10 @@ file says where it is going.
 > two things here: evolution is no longer rest-gated; it is a **Breakthrough**, triggered by holding F (Touch) at any
 > time you can afford it. Rest (Down) now opens the **dream shop**. Where this file says otherwise, that file wins.
 
+> **Open again in part (2026-12-30, D65).** The combat resource direction (`docs/COMBAT_RESOURCES.md`) reopens two
+> removals below, the universal block and reloading, as things to test. It also needs a button for Break, which evolving
+> goes through. No button is chosen yet.
+
 ## Layout (keyboard and mouse)
 
 Ten buttons beyond WASD and mouse-look. Each has one universal meaning. A species changes numbers and animation, never

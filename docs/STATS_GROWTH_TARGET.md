@@ -33,6 +33,9 @@ wins. That includes the rest-gated evolution in `docs/CONTROL_SCHEME_TARGET.md`.
 
 ## Breakthroughs (evolution)
 
+- *D65 (2026-12-30) changes this section: evolving in a fight happens only through Break and costs Candy and the full
+  charge; a Pokémon that does not evolve has Break like everyone, so the burst count goes. Hypothesis, not built: the
+  hold-F form below stays in the game until then. docs/COMBAT_RESOURCES.md sections 3.6 and 3.7.*
 - Hold F any time you can afford it: rooted and invulnerable for about 2 s, status cleared, full heal.
 - An evolver's breakthroughs are its evolutions. A non-evolver gets one burst with no stat step (count is a playtest
   dial: 0, 1 or 2).
@@ -51,6 +54,9 @@ wins. That includes the rest-gated evolution in `docs/CONTROL_SCHEME_TARGET.md`.
 
 ## Kit and gating
 
+- *D65 (2026-12-30) changes this section: stamina is one continuous bar, not three pips; the Ultimate is optional, takes
+  a move slot and gets no charge from damage taken; each move's limit is set by hand, not from PP; a ranged basic attack
+  may reload. Hypothesis, not built. docs/COMBAT_RESOURCES.md section 3.*
 - Primary and Ultimate are fixed by species. Q and E are learned from the level-up learnset in canonical order and can
   be replaced. Start with the primary plus the first learnset move.
 - Kits are generated from move templates and official move data, with an override table.
