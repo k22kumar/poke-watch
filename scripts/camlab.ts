@@ -14,11 +14,10 @@
 import '../tests/setup/physics';
 import '../tests/setup/nav';
 import { anatomyOf } from '../src/rules/anatomy';
-import { lawFor } from '../src/rules/framing';
 import { SPECIES_BY_ID } from '../src/rules/species';
-import { bodyOf } from '../src/rules/sizing';
+import { bodyOf, partnerFootprint } from '../src/rules/sizing';
 import { classOutline } from '../src/render/framing';
-import { Rig3D, gapFade } from '../src/render/rig3d';
+import { Rig3D } from '../src/render/rig3d';
 import { PropIndex, RigWorld } from '../src/render/rigworld';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { worldOf } from '../src/sim/worldquery';
@@ -59,7 +58,7 @@ for (const id of species) {
     // 1.5 m east of the terrace's east face (the terrace is 16 m west of the spawn's column, 15 to 33 m north of it)
     const x0 = ctx.world.spawn[0] - 17, z0 = ctx.world.spawn[1] - 23.5;
     P.x = P.px = x0; P.z = P.pz = z0; P.y = P.py = ctx.world.height(x0, z0); P.facing = Math.PI / 2;
-    const body = bodyOf(sp, ctx.rules.size), an = anatomyOf(sp, ctx.rules), outline = classOutline(body.visualM), law = lawFor(id);
+    const body = bodyOf(sp, ctx.rules.size), an = anatomyOf(sp, ctx.rules), outline = classOutline(body.visualM);
     const rig = new Rig3D();
     rig.snapTo(P.x, P.y, P.z, Math.PI / 2);
     const st = { n: 0, clip: 0, under: 0, pulled: 0, fade: 0, max: 0, q: 0, hop: 0, gap: Infinity };
@@ -68,13 +67,14 @@ for (const id of species) {
       const b = SCRIPT.find((s) => t >= s[0] - 1e-9 && t < s[1] - 1e-9);
       if (b && (b[3] || b[4])) rig.look(b[3] * TICK, b[4] * TICK);
       step(ctx, { ...NO_INPUT, ...(b ? b[2] : {}) } as InputFrame);
-      rig.update({ dt: TICK, x: P.x, y: P.y, z: P.z, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline, law, lookYaw: 0, lookPitch: 0, probe: W });
+      rig.update({ dt: TICK, x: P.x, y: P.y, z: P.z, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline, lookYaw: 0, lookPitch: 0, probe: W,
+        radius: partnerFootprint(sp, ctx.rules) || an.height / 3, support: ctx.world.supportAt(P.x, P.y, P.z), fall: { vy: P.vy, gravity: ctx.rules.player.gravity, under: (a: number, b: number, c: number) => ctx.world.supportAt(a, b, c) } });
       st.n++;
       const e = rig.eye;
       if (W.near(e[0], e[1], e[2]) && Math.hypot(e[0] - rig.origin[0], e[2] - rig.origin[2]) > 0.05) st.clip++;
       if (e[1] < ctx.world.height(e[0], e[2]) - 1e-6) st.under++;
       if (rig.pulled) st.pulled++;
-      if (gapFade(rig.lensGap) > 0) st.fade++;
+      if (rig.ownFade(rig.lensGap) > 0) st.fade++;
       st.gap = Math.min(st.gap, rig.lensGap);
       if (last) { const d = Math.abs(rig.boomUsed - last[0]) + Math.abs(rig.shoulderUsed - last[1]); st.max = Math.max(st.max, d); if (d > 0.25) st.q++; if (d > 1) st.hop++; }
       last = [rig.boomUsed, rig.shoulderUsed];

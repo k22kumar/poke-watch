@@ -9,7 +9,7 @@ import './setup/physics';
 import './setup/nav';
 import { anatomyOf } from '../src/rules/anatomy';
 import { bodyOf, partnerFootprint, partnerRadius } from '../src/rules/sizing';
-import { FRAMING, lawFor } from '../src/rules/framing';
+import { FRAMING } from '../src/rules/framing';
 import { testMap } from './fixtures/testmaps';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { spawnEnemy } from '../src/sim/enemies';
@@ -20,7 +20,8 @@ import { BTN, NO_INPUT, freshAimState, type InputFrame, type SimContext } from '
 import { aimRayOf } from '../src/render/hostframe';
 import { classOutline } from '../src/render/framing';
 import { Rig3D, type RigProbe } from '../src/render/rig3d';
-import { CAMX, CAMX_PRESETS, applyCamxPreset } from '../src/rules/camx';
+import { rigWorldFor } from '../src/render/rigworld';
+import { crosshairTarget, withAim } from '../scripts/lib/aimbot';
 
 const D2R = Math.PI / 180;
 
@@ -59,7 +60,7 @@ function target(ctx: SimContext, x: number, z: number): number {
  *  cannot reach T: a target nearer than the side offset is never under the crosshair (ROADMAP F132) */
 function aimAt(rig: Rig3D, ctx: SimContext, T: readonly number[]) {
   const P = ctx.player, an = anatomyOf(P.species, ctx.rules), o = classOutline(bodyOf(P.species, ctx.rules.size).visualM);
-  const f = { dt: 1, x: P.x, y: P.y, z: P.z, grounded: true, eye: an.eye.up, height: an.height, outline: o, law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe: GROUND };
+  const f = { dt: 1, x: P.x, y: P.y, z: P.z, grounded: true, eye: an.eye.up, height: an.height, outline: o, lookYaw: 0, lookPitch: 0, probe: GROUND };
   const dx = T[0] - P.x, dz = T[2] - P.z, d = Math.hypot(dx, dz), bearing = Math.atan2(dx, dz);
   const settle = () => { for (let k = 0; k < 3; k++) rig.update(f); };
   rig.snapTo(P.x, P.y, P.z, bearing);
@@ -70,7 +71,7 @@ function aimAt(rig: Rig3D, ctx: SimContext, T: readonly number[]) {
     let lo = -60, hi = 85;
     for (let k = 0; k < 40; k++) {
       const p = (lo + hi) / 2;
-      rig.userPitch = p - (rig.x.on ? rig.x.look.neutral : FRAMING.neutralPitch);
+      rig.userPitch = p - rig.x.look.neutral;
       settle();
       const need = -Math.atan2(T[1] - rig.eye[1], Math.hypot(T[0] - rig.eye[0], T[2] - rig.eye[2])) / D2R;
       if (need > p) lo = p; else hi = p;
@@ -140,70 +141,47 @@ test('close range: the first target the crosshair can be put on and hit is withi
   }
 });
 
-test('TW3: with the experiment camera on (?camx=1; rules/camx.ts) the same truths hold: the crosshair on a small target is on it, clear, and the shot lands, near and far, from the muzzle and from the eye', () => {
-  // the experiment's rig frames from farther back (its distance row), and its ray tells the aim that its lens passes no
-  // solid a shot meets (AimRay.lensPass): the shot still goes where the crosshair is. The same grid as the first test
-  CAMX.on = true;
-  try {
-    for (const viewSight of [false, true]) for (const id of BODIES) {
-      const S = sizes(id);
-      for (const past of [0.45, 1, 2.5, 6, 12]) for (const side of [0, 35]) {
-        const d = Math.max(S.offset, S.foot + S.r) + past, r = shot(id, viewSight, d, side);
-        const tag = `camx, ${id}, ${viewSight ? 'eye' : 'muzzle'}, ${d.toFixed(2)} m, ${side}°`;
-        assert.ok(r.reach && r.on && r.clear && r.landed, `${tag}: reach ${r.reach}, on ${r.on}, clear ${r.clear}, landed ${r.landed}`);
+test('while the body falls, what the crosshair is on is what the shot is aimed at, a moving target included, in every frame', () => {
+  for (const id of BODIES) {
+    const ctx = scene(id, false);
+    try {
+      const P = ctx.player, E = ctx.enemies, e = target(ctx, 0.5, 9), an = anatomyOf(P.species, ctx.rules), o = classOutline(bodyOf(P.species, ctx.rules.size).visualM), out = freshAimState(), rig = new Rig3D();
+      rig.snapTo(0.5, 3.7, 0.5, 0);
+      for (let k = 0, y = 3.7, v = 0; k < 45; k++) {
+        v += 0.5; y = Math.max(0, y - v / 60);
+        P.y = P.py = y;
+        rig.update({ dt: 1 / 60, x: P.x, y, z: P.z, grounded: y === 0, eye: an.eye.up, height: an.height, outline: o, lookYaw: 0, lookPitch: 0, probe: GROUND, support: 0, fall: { vy: y ? -v : 0, gravity: 30, under: () => 0 } });
+        // the target runs across the view at the crosshair's place on it, nearer and farther
+        const s = rig.sample(1280, 720), d = Math.hypot(rig.eye[0] - P.x, rig.eye[2] - P.z) + 6 + 3 * Math.sin(k / 7);
+        E.x[e] = E.px[e] = s.eye[0] + s.dir[0] * d; E.z[e] = E.pz[e] = s.eye[2] + s.dir[2] * d; E.y[e] = E.py[e] = s.eye[1] + s.dir[1] * d - E.tall[e] / 2;
+        if (E.y[e] < 0) continue; // the line is in the ground there
+        ctx.grid.rebuild(E.hi, E.x, E.z, E.alive);
+        ctx.input = input(aimRayOf(s));
+        assert.ok(resolveSpatial(ctx, P.moves[0].spec, out) && out.hitKind === SK.enemy && out.hitId === e, `${id}, frame ${k}: the aim is on it (${out.hitKind})`);
       }
-    }
-  } finally { CAMX.on = false; }
+    } finally { disposeRun(ctx); }
+  }
 });
 
-test('TW3: with the experiment camera on, close range: the first target the crosshair can be put on and hit is within 2 m of the side offset', () => {
-  CAMX.on = true;
-  try {
-    for (const viewSight of [false, true]) for (const id of BODIES) {
-      const S = sizes(id);
-      let first = Infinity;
-      for (let d = S.foot + S.r + 0.05; d < S.offset + 2 && !Number.isFinite(first); d += 0.1) { const r = shot(id, viewSight, d, 0); if (r.reach && r.clear && r.landed) first = d; }
-      assert.ok(Number.isFinite(first), `camx, ${id}, ${viewSight ? 'eye' : 'muzzle'}: no hit within 2 m of the side offset (${S.offset.toFixed(2)} m)`);
-    }
-  } finally { CAMX.on = false; }
-});
-
-for (const preset of [1, 5, 6, 7, 8, 9]) test(`TW3: with "${CAMX_PRESETS[preset].name}" the crosshair on a small target is on it, clear, and the shot lands`, () => {
-  CAMX.on = true;
-  applyCamxPreset(preset);
-  try {
-    for (const viewSight of [false, true]) for (const id of BODIES) {
-      const S = sizes(id);
-      for (const past of [0.45, 1, 2.5, 6, 12]) for (const side of [0, 35]) {
-        const d = Math.max(S.offset, S.foot + S.r) + past, r = shot(id, viewSight, d, side);
-        assert.ok(r.reach && r.on && r.clear && r.landed, `${CAMX_PRESETS[preset].name}, ${id}, ${viewSight ? 'eye' : 'muzzle'}, ${d.toFixed(2)} m, ${side}°: reach ${r.reach}, on ${r.on}, clear ${r.clear}, landed ${r.landed}`);
-      }
-    }
-  } finally { applyCamxPreset(0); CAMX.on = false; }
-});
-
-test('TW3: while the body falls, what the crosshair is on is what the shot is aimed at, a moving target included, in every frame', () => {
-  CAMX.on = true;
-  try {
-    for (const preset of [7, 8, 9]) for (const id of BODIES) {
-      applyCamxPreset(preset);
-      const ctx = scene(id, false);
+test('the replays\' scripted aim looks through the game\'s camera: its ray starts at the rig\'s own lens and passes the target (TW3-P)', () => {
+  // open ground, and a wall close behind the body that holds the lens in: the ray is the drawn view's in both
+  for (const [where, map] of [['open', testMap([], 16)], ['a wall behind', testMap([{ x0: -4, x1: 5, z0: -4, z1: -1, top: 3.7 }], 16)]] as const)
+    for (const species of ['tynamo', 'charmander', 'hariyama']) {
+      const ctx = createRun({ seed: 1, species, ruleOverrides: { world: { map } } } as never);
       try {
-        const P = ctx.player, E = ctx.enemies, e = target(ctx, 0.5, 9), an = anatomyOf(P.species, ctx.rules), o = classOutline(bodyOf(P.species, ctx.rules.size).visualM), out = freshAimState(), rig = new Rig3D();
-        rig.snapTo(0.5, 3.7, 0.5, 0);
-        for (let k = 0, y = 3.7, v = 0; k < 45; k++) {
-          v += 0.5; y = Math.max(0, y - v / 60);
-          P.y = P.py = y;
-          rig.update({ dt: 1 / 60, x: P.x, y, z: P.z, grounded: y === 0, eye: an.eye.up, height: an.height, outline: o, law: lawFor(id), lookYaw: 0, lookPitch: 0, probe: GROUND, support: 0, fall: { vy: y ? -v : 0, gravity: 30, under: () => 0 } });
-          // the target runs across the view at the crosshair's place on it, nearer and farther
-          const s = rig.sample(1280, 720), d = Math.hypot(rig.eye[0] - P.x, rig.eye[2] - P.z) + 6 + 3 * Math.sin(k / 7);
-          E.x[e] = E.px[e] = s.eye[0] + s.dir[0] * d; E.z[e] = E.pz[e] = s.eye[2] + s.dir[2] * d; E.y[e] = E.py[e] = s.eye[1] + s.dir[1] * d - E.tall[e] / 2;
-          if (E.y[e] < 0) continue; // the line is in the ground there
-          ctx.grid.rebuild(E.hi, E.x, E.z, E.alive);
-          ctx.input = input(aimRayOf(s));
-          assert.ok(resolveSpatial(ctx, P.moves[0].spec, out) && out.hitKind === SK.enemy && out.hitId === e, `preset ${preset}, ${id}, frame ${k}: the aim is on it (${out.hitKind})`);
-        }
+        ctx.enemies.clear();
+        const P = ctx.player; P.x = P.px = 0.5; P.z = P.pz = 0.5; P.facing = 0;
+        target(ctx, 2, 8);
+        const a = withAim(ctx, { ...NO_INPUT }).aim!, T = crosshairTarget(ctx), an = anatomyOf(P.species, ctx.rules);
+        const d = [T[0] - a.ox, T[1] - a.oy, T[2] - a.oz], L = Math.hypot(...d);
+        assert.ok(Math.hypot(d[0] / L - a.dx, d[1] / L - a.dy, d[2] / L - a.dz) < 1e-5, `${species}, ${where}: the ray passes the target`);
+        const rig = new Rig3D();
+        rig.userPitch = -Math.asin(a.dy) / D2R - rig.x.look.neutral;
+        rig.snapTo(P.x, P.y, P.z, Math.atan2(a.dx, a.dz));
+        rig.update({ dt: 1 / 60, x: P.x, y: P.y, z: P.z, grounded: P.grounded, eye: an.eye.up, height: an.height, outline: classOutline(bodyOf(P.species, ctx.rules.size).visualM),
+          radius: partnerFootprint(P.species, ctx.rules), lookYaw: 0, lookPitch: 0, probe: rigWorldFor(ctx, ctx.world.model) });
+        const off = Math.hypot(rig.eye[0] - a.ox, rig.eye[1] - a.oy, rig.eye[2] - a.oz);
+        assert.ok(off < 0.02, `${species}, ${where}: the ray starts ${off.toFixed(3)} m from the drawn lens`);
       } finally { disposeRun(ctx); }
     }
-  } finally { applyCamxPreset(0); CAMX.on = false; }
 });

@@ -1195,6 +1195,10 @@ enemy detection and the hero bots (ROADMAP F275). The quote above is kept as giv
     camera"):* aiming level or up does not lower the lens. It is at the eye's height for every view at or above the
     neutral pitch, and rises looking down as stated here. The lens is never higher than this answer put it, so the
     generator's ceiling figure stands.
+  - *Superseded (D69, 2026-12-30; docs/CAMERA.md "The game's camera"):* the lens stands over the head, not at the eye. In the open, at
+    the starting angle, it is above the 3.66 m ceiling figure for 25 of the 240 measured bodies: Hariyama 3.92 m, Wailord
+    4.21 m, Stakataka 5.82 m (the highest). The ceiling figure did not move. Under a lower roof the lens goes down
+    (docs/RENDER3D.md "Tight spaces (task TW3-P)"). Whether the figure changes is a map rule (ROADMAP F138).
   - Numbers for the generator, on the draft eye fractions of sim height by shape (humanoid 0.90; upright, squiggle
     0.85; quadruped, wings, armor 0.80; bug-wings 0.75; legs, heads 0.70; ball, blob, arms, fish, tentacles 0.60;
     awaiting the owner): tallest eye 3.12 m (Celesteela), tallest hero eye 2.06 m (Hariyama). The `camera-clearance`
@@ -1288,6 +1292,8 @@ enemy detection and the hero bots (ROADMAP F275). The quote above is kept as giv
     width; its right edge clear of the crosshair with the side offset inside `shoulderMax` 0.75); never past the far
     bound. The generator's short side and keep-out stay sized from the far bound's max (9.0 m): no clearance moved.
     Sizing them for the closer camera is a map rule, approved separately (ROADMAP F138).
+  - *Superseded (D69, 2026-12-30):* the 60 %, `FRAMING.law` and the side offset are gone. The distance comes from the
+    body's size (`CAMERA` in `src/rules/camera.ts`), never past the far bound (`FRAMING.farMax`, 9.0 m). No clearance moved.
   - Excluded: authored boss bodies (`SpeciesDef.scale`: Sudowoodo eye 3.72 m, above the 3.70 m clear height; Articuno and Houndoom 3.60 m; Magcargo 2.87 m) are excluded from the eye bound and from the anatomy lint: no mode uses a boss role today. If one returns on generated maps, or such a body becomes a partner, the bound and the clear height are a planned layout change (ROADMAP F99).
   - **Generator numbers** (camera clearance sized for the Extra Large class, Q7): the `camera-clearance` ceiling is
     the tallest eye + 0.45 m deck clearance (3.66 m for a giant at the cap with the largest fraction, 3.57 m for the

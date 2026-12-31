@@ -111,7 +111,8 @@ composition, not from its code.
   `tests/camframe.test.ts` holds the first two.
 
 - **Player input:** mouse / right stick turn yaw (free) and pitch: the view looks from 89° above the horizon to 89° below it
-  (`CHASE_CONFIG.aimPitch`, owner decision E), 11° below with no input (it was 6°: the lens stands higher, and 11° keeps
+  (`CHASE_CONFIG.aimPitch`, owner decision E; *the game's camera since 2026-12-30: 72° above to 73° below, 4° below with no input,
+  D69*), 11° below with no input (it was 6°: the lens stands higher, and 11° keeps
   the crosshair's ground point inside the planar aim range for every class). The view axis, which is also the crosshair
   ray the sim receives, is `aimPitch.neutral + userPitch` and nothing else (Phase 4A): no slope, wall, jump, step or
   clearance turns it.
@@ -187,8 +188,8 @@ composition, not from its code.
 - **The 3D camera (CL, 2026-11-25).** This section describes the old renderer's rig, which stays as it is. Its framing
   inputs (`frame`, `reticle`, `shoulderMax`, `elevation`, the neutral pitch, the lens and deck clearances) now live in
   the single framing source, `src/rules/framing.ts` (WORLDGEN3D Q7c), and `CHASE_CONFIG` reads them unchanged. The 3D
-  rig's law is different (the lens at the anatomical eye's height, 60 % of 3.5 × the anatomy table's height back, an
-  information gate against camera peek): docs/CAMERA.md "The game's camera" (CL's law as amended on 2026-11-28).
+  rig has its own camera, `CAMERA` in `src/rules/camera.ts` (D69, 2026-12-30: the lens over the head, on the body's
+  axis): docs/CAMERA.md "The game's camera". It replaced CL's law (the lens at the eye's height, at 60 %).
 - **Aim = camera.** The crosshair ray (`InputFrame.aim`, `aimRayOf(view)`) is the sample's lens and axis. The sim
   traces it for the direct shots (bolt, orb) and beams: they leave the body's muzzle (class
   height × 0.6 above the feet, ahead by the footprint) toward what the crosshair is on, in 3D, with no magnetism or lead,

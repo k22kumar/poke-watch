@@ -1,18 +1,18 @@
-// Task TW3's preset 8 against preset 7 on the way down (docs/tasks/TW3.md "Edges, falls and landings"): the real sim
-// walks, jumps and dashes every playable body off ledges of a test map once, and each camera then rides that same track
+// The camera on the way down (docs/tasks/TW3.md "Edges, falls and landings"): the real sim
+// walks, jumps and dashes every playable body off ledges of a test map once, and the shipped camera (and with --cam the same camera with those changes) then rides that same track
 // at a chosen frame rate, with the drawn feet, the card's lift, the frame of the walk being played and the near-crosshair
 // see-through computed as the page computes them. A diagnostic, never a gate: what it measures is judged by play.
-// usage: npx tsx scripts/camfall.ts [--presets 7,8] [--fps 60,30,120,var] [--phases n] [--species a,b|pro] [--only name,name] [--cam k:v,…]
+// usage: npx tsx scripts/camfall.ts [--fps 60,30,120,var] [--phases n] [--species a,b|pro] [--only name,name] [--cam k:v,…]
 //        [--trace species:scenario] [--by scenario|species] [--still] [--offsets n] [--jobs n]
 // The view turns by a hair before every frame, as a moving mouse makes the page do; --still leaves it out.
 // A screen's frames do not fall on the sim's ticks: --offsets n repeats each run with the frames 0, 1/n, 2/n, … of a tick late.
 import { spawn } from 'node:child_process';
 import '../tests/setup/physics';
 import '../tests/setup/nav';
-import { CAMX, applyCamxPreset, applyCamxValues, camxValuesFrom, type CamX } from '../src/rules/camx';
+import { applyCameraValues, cameraValuesFrom, shippedCamera, type CameraValues } from '../src/rules/camera';
 import { Rig3D } from '../src/render/rig3d';
 import { rigWorldFor } from '../src/render/rigworld';
-import { LEAN_FROM, OwnFade, cardOf, cardPoint, seen, subjectBox, zoneFade } from '../src/render/framing';
+import { LEAN_FROM, OwnFade, cardOf, cardPoint, fadeCard, seen, subjectBox, zoneFade } from '../src/render/framing';
 import { aboveAnchor, airLift, liftRoom, smoothLift, belowAnchor, drawnRise, edgeLift } from '../src/render/airfeet';
 import { drawnFeet, type TickBody } from '../src/render/drawnfeet';
 import { TEXELS_PER_METRE, clipLength, dirIndex, frameAt } from '../src/assets/art';
@@ -91,10 +91,10 @@ function texels(id: string, state: 'idle' | 'walk', row: number, frame: number, 
   return all.filter((_, i) => i % step === 0);
 }
 /** one camera over one track */
-export function ride(ctx: SimContext, T: Tick[], x: CamX, s: Scene, fps: number | 'var', phase = 0, late = 0): Frame[] {
+export function ride(ctx: SimContext, T: Tick[], x: CameraValues, s: Scene, fps: number | 'var', phase = 0, late = 0): Frame[] {
   const P = ctx.player, sp = P.species, so = spriteOutline(sp.id)!, an = anatomyOf(sp, ctx.rules), M = ctx.world as unknown as MeshWorld;
   const rig = new Rig3D(); rig.x = x;
-  const probe = rigWorldFor(ctx, M.model, null, true), sil = so.silhouette, walkClip = so.clips.walk;
+  const probe = rigWorldFor(ctx, M.model), sil = so.silhouette, walkClip = so.clips.walk;
   const walkRate = (clipLength(walkClip) / Math.max(1, walkClip.durations.length)) * 1.6, foot = partnerFootprint(sp, ctx.rules) || an.height / 3;
   const yaw = (s.yaw ?? 0) * D2R, out: Frame[] = [];
   rig.snapTo(T[0].x, T[0].y, T[0].z, yaw); rig.look(0, (s.pitch ?? 0) * D2R);
@@ -114,11 +114,11 @@ export function ride(ctx: SimContext, T: Tick[], x: CamX, s: Scene, fps: number 
     const dir = dirIndex(B.facing - (rig.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
     const rise = drawnRise(px - rig.eye[0], sy - rig.eye[1], pz - rig.eye[2], LEAN_FROM), below = belowAnchor(sil, state, row, so.scale);
     const edge = edgeLift(rig, [px, sy, pz], below, true, (qx, qz) => M.supportAt(qx, py, qz), FRAMING.airFeet.edge, sy - py);
-    lift = rig.smoothFalls ? smoothLift(lift, liftFeet, py, support, below * rise, dt, { span: rig.liftSpan, share: x.fall.share }, edge, liftRoom(rig, [px, sy, pz], aboveAnchor(sil, state, row, so.scale), rise, x.fade.below))
+    lift = x.fall.on ? smoothLift(lift, liftFeet, py, support, below * rise, dt, { span: rig.liftSpan, share: x.fall.share }, edge, liftRoom(rig, [px, sy, pz], aboveAnchor(sil, state, row, so.scale), rise, x.fade.below))
       : airLift(lift, liftFeet, py, support, below * rise, dt, FRAMING.airFeet.rate, edge);
     liftFeet = py;
     const fr = frameAt(clip, state === 'walk' ? (B.animT + phase) * walkRate : t), fb = sil.frames[state][row]?.[Math.min(fr, clip.frames[row].length - 1)];
-    const ov = overlayReach(clip), box = subjectBox(rig, [px, sy, pz], cardOf(fb!, so.scale, ov.x, ov.y + lift), rig.keepOut);
+    const ov = overlayReach(clip), box = subjectBox(rig, [px, sy, pz], fadeCard(cardOf(fb!, so.scale, ov.x, ov.y + lift), so.outline.body, x.fade.zone ? 0 : x.frame.crown, lift), rig.keepOut);
     const whole = fade.step(box, rig.ownFade(rig.lensGap), rig.keepOut.strength, x.fade, dt), Z = rig.zone(fade.open);
     // the picture's own opacity: how solid a spread of its texels is drawn, and the most solid one within a degree of the crosshair
     const key = `${state}${row},${fr}`, at = pixels.get(key) ?? texels(sp.id, state, row, Math.min(fr, clip.frames[row].length - 1), so.scale);
@@ -176,7 +176,7 @@ export function measure(F: Frame[]): Metrics {
 }
 
 if (process.argv[1]?.endsWith('camfall.ts')) {
-  const presets = (flag('--presets') ?? '7,8').split(',').map(Number), rates = (flag('--fps') ?? '60').split(',').map((f) => (f === 'var' ? 'var' as const : Number(f)));
+  const changes = flag('--cam'), cameras = changes ? ['shipped', 'changed'] : ['shipped'], rates = (flag('--fps') ?? '60').split(',').map((f) => (f === 'var' ? 'var' as const : Number(f)));
   const tr = flag('--trace')?.split(':'), ids = tr ? [tr[0]] : (flag('--species') ?? 'pro') === 'pro' ? [...PROTOTYPE] : flag('--species')!.split(',');
   const phases = Number(flag('--phases') ?? 1), offsets = Number(flag('--offsets') ?? 1), only = tr ? [tr[1]] : flag('--only')?.split(','), scenes = SCENES.filter((s) => !only || only.some((o) => s.name.includes(o)));
   const map = testMap(BOXES, 40, [2, 12]), by = flag('--by') ?? 'scenario';
@@ -196,8 +196,8 @@ if (process.argv[1]?.endsWith('camfall.ts')) {
     const wc = spriteOutline(id)!.clips.walk, period = Math.max(1, wc.durations.length) / 1.6;
     for (const s of scenes) {
       const T = track(ctx, s);
-      for (const p of presets) for (const fps of rates) {
-        const x = structuredClone(CAMX) as CamX; applyCamxPreset(p, x); if (flag('--cam')) applyCamxValues(camxValuesFrom(flag('--cam')!), x); x.on = true;
+      for (const p of cameras) for (const fps of rates) {
+        const x = shippedCamera((q) => { if (p === 'changed') applyCameraValues(cameraValuesFrom(changes!), q); });
         for (let ph = 0; ph < phases * offsets; ph++) {
         const F = ride(ctx, T, x, s, fps, ((ph % phases) / phases) * period, Math.floor(ph / phases) / offsets);
         if (tr) for (const f of F) console.log(p, f.t.toFixed(3), f.air ? 'a' : 'G', 'feet', f.feet.toFixed(3), 'lens', f.eye[1].toFixed(3), 'card', f.card.toFixed(3), 'lift', f.lift.toFixed(3), 'top', f.top.toFixed(1), 'fade', f.fade.toFixed(2), 'boom', f.boom.toFixed(2), 'parts', f.parts);
@@ -216,7 +216,7 @@ if (process.argv[1]?.endsWith('camfall.ts')) {
     const mx = (q: keyof Metrics) => Math.max(...v.map((r) => r.m[q])), md = (q: keyof Metrics) => [...v.map((r) => r.m[q])].sort((a, b) => a - b)[v.length >> 1];
     const cnt = (f: (m: Metrics) => boolean) => new Set(v.filter((r) => f(r.m)).map((r) => r.id)).size;
     const [n, f, p] = k.split('|');
-    console.log(`${n.padEnd(18)} ${f.padStart(3)}fps P${p} fade ${String(cnt((m) => m.fadeSecs > 0)).padStart(2)} (${mx('fadeSecs').toFixed(2)}s) cross ${String(cnt((m) => m.crossFrames > 0)).padStart(2)} (${mx('crossDeg').toFixed(1)}°) up lens ${(100 * mx('lensUp')).toFixed(1)} card ${(100 * mx('cardUp')).toFixed(1)} landed ${(100 * mx('kick')).toFixed(1)}cm | lens/feet ${mx('lensRatio').toFixed(2)} step ${(100 * md('lensStep')).toFixed(0)}/${(100 * mx('lensStep')).toFixed(0)}cm accel ${md('landAccel').toFixed(0)}/${mx('landAccel').toFixed(0)} jerk ${(md('jerk') / 1000).toFixed(1)}k aim ${md('aimAccel').toFixed(0)}°/s² settle ${md('settle').toFixed(2)}/${mx('settle').toFixed(2)}s under ${(100 * mx('under')).toFixed(1)}cm | hang ${(100 * md('hang')).toFixed(0)}/${(100 * mx('hang')).toFixed(0)} float ${(100 * mx('float')).toFixed(1)}cm | boom ${md('boomStep').toFixed(2)}/${mx('boomStep').toFixed(2)}m turns ${mx('boomTurns')} solid ${mx('inSolid')} hidden ${cnt((m) => m.hidden > 0)} (${mx('hidden').toFixed(2)}s) lost ${cnt((m) => m.lost > 0)} (${mx('lost').toFixed(2)}s) low ${md('low').toFixed(0)}/${mx('low').toFixed(0)}° over 14°: ${cnt((m) => m.lowSecs > 0)} (${md('lowSecs').toFixed(2)}/${mx('lowSecs').toFixed(2)}s) | flash ${cnt((m) => m.flashes > 0)} (${mx('flashes')}×, ${(100 * mx('flash')).toFixed(0)}%) thin ${(100 * mx('thinMost')).toFixed(0)}% aimed ${(100 * mx('aimed')).toFixed(0)}%`);
+    console.log(`${n.padEnd(18)} ${f.padStart(3)}fps ${p} fade ${String(cnt((m) => m.fadeSecs > 0)).padStart(2)} (${mx('fadeSecs').toFixed(2)}s) cross ${String(cnt((m) => m.crossFrames > 0)).padStart(2)} (${mx('crossDeg').toFixed(1)}°) up lens ${(100 * mx('lensUp')).toFixed(1)} card ${(100 * mx('cardUp')).toFixed(1)} landed ${(100 * mx('kick')).toFixed(1)}cm | lens/feet ${mx('lensRatio').toFixed(2)} step ${(100 * md('lensStep')).toFixed(0)}/${(100 * mx('lensStep')).toFixed(0)}cm accel ${md('landAccel').toFixed(0)}/${mx('landAccel').toFixed(0)} jerk ${(md('jerk') / 1000).toFixed(1)}k aim ${md('aimAccel').toFixed(0)}°/s² settle ${md('settle').toFixed(2)}/${mx('settle').toFixed(2)}s under ${(100 * mx('under')).toFixed(1)}cm | hang ${(100 * md('hang')).toFixed(0)}/${(100 * mx('hang')).toFixed(0)} float ${(100 * mx('float')).toFixed(1)}cm | boom ${md('boomStep').toFixed(2)}/${mx('boomStep').toFixed(2)}m turns ${mx('boomTurns')} solid ${mx('inSolid')} hidden ${cnt((m) => m.hidden > 0)} (${mx('hidden').toFixed(2)}s) lost ${cnt((m) => m.lost > 0)} (${mx('lost').toFixed(2)}s) low ${md('low').toFixed(0)}/${mx('low').toFixed(0)}° over 14°: ${cnt((m) => m.lowSecs > 0)} (${md('lowSecs').toFixed(2)}/${mx('lowSecs').toFixed(2)}s) | flash ${cnt((m) => m.flashes > 0)} (${mx('flashes')}×, ${(100 * mx('flash')).toFixed(0)}%) thin ${(100 * mx('thinMost')).toFixed(0)}% aimed ${(100 * mx('aimed')).toFixed(0)}%`);
   }
   }
 }

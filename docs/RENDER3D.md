@@ -317,47 +317,34 @@ WebGL 2 5.03 → 5.74, WebGPU 6.90 → 7.19. The page's CPU render time p95 at 1
 
 ## The 3D rig (I2b)
 
-`src/render/rig3d.ts` (pure, Node-tested: `tests/rig3d.test.ts`, `tests/rig3d-aim.test.ts`) frames the scene with the
-game's camera (docs/CAMERA.md "The game's camera": CL's law, WORLDGEN3D CL-Q4, CL-Q5, CL-Q8, CL-Q9, with CL-Q4 and
-CL-Q8 amended by the owner on 2026-11-28 after the camera review). It is the page renderer's rig from construction
-(`Renderer.rig`; since X1b-2, when the tile `ChaseRig` and the swap to the 3D rig at boot went), and `Renderer.useModel`
-gives it the scene's map when the scene boots. It writes the `ViewSample`, so the crosshair ray, the aim and the HUD read
-it.
+`src/render/rig3d.ts` (pure, Node-tested) frames the scene with the game's camera. **Since task TW3-P (2026-12-30, D69) it
+is the camera the owner chose in TW3**: the rule, its numbers and the tests that hold it are in docs/CAMERA.md "The game's
+camera". It is the page renderer's rig from construction (`Renderer.rig`), and `Renderer.useModel` gives it the scene's
+map when the scene boots. It writes the `ViewSample`, so the crosshair ray, the aim and the HUD read it.
 
-- **Origin:** the anatomy table's eye on the body's axis (`anatomyOf(...).eye.up`), pulled down under an overhang.
-- **Law:** `rigLaw(outline, height, law)`: one pure function for every body. Its numbers are `FRAMING.law` in
-  `src/rules/framing.ts` (`k` 3.5, `min` 1.8, `max` 9.0: the far bound; `share` 0.6; `wide` 0.9; `shoulderMax` 0.75).
-  A Pokémon's own row of `FRAMING.lawOf` (empty today) reaches the rig as the frame's `law` (`lawFor(species)`).
-- **Lens:** at the eye's height for every view at or above the neutral pitch (no cap; the floor min(0.60, eye) never
-  lifts it): aiming level does not lower it. The arm is D = `followDistance(height, left, right)` back at today's
-  orbit (`boomElevation`: 14° at the neutral pitch, 40° at the cap, the overhead rise past it), measured from the
-  hand: lens = hand + A, A = −forward × D cos e + up × D max(0, sin e − sin 14°), so looking down the lens rises by
-  D (sin e − sin 14°) (CL-Q4). D is 60 % of the far bound (`cameraDistance`), no closer than 0.9 × the outline's full
-  width, never past the far bound.
-- **Shoulder:** `render/framing.ts shoulderFor` on the ordinary outline (idle and walk frames; the attack, shoot and
-  hurt frames are not reserved, F131): its right edge `reticle.side` (7°) left of the crosshair at D, the offset at
-  most 0.75 D.
-- **Lock:** the lens is locked to the body. No lag, no follow-through (owner, 2026-11-28).
-- **Pull-in:** the shoulder, then the arm, comes in to what the world leaves free (`render/rigworld.ts`): terrain, walls,
-  deck undersides, liquid surfaces and the map edge stop it; props never do (`src/rules/lenspasses.ts`: cover, foliage,
-  trunk; owner 2026-11-18). Coming in, the lens moves at most `RIG3D.in` (15 m/s) along the arm and hops only where its
-  own point would clip; it goes back out over 0.45 s after 0.25 s of room (today's boomTime). Held in or on its way
-  out, a lens whose point is within the clearance of a solid beside the arm goes on out to the first clear point
-  (`RIG3D.outStep`, `outSteps`; F130, fixed 2026-11-28). Coming all the way in, the lens ends at the eye: it never
-  shows more than the sight origin. *(Task CT, 2026-12-02: the shoulder and the arm are chosen together, the shoulder's
-  hand needs only what the eye reaches, and the arm's clear point is searched along all of it: "Tight places" below.)*
-  *(Task CE, 2026-12-06: the shoulder and the arm move together as one point; a point is good when its near plane is
-  clear and the eye sees it; the lens hops only where its point is not good, to the nearest good point; it looks ahead
-  along the view's turn and the body's move: "Enclosed places" below.)*
-- **The clip test** is what the clearance protects: the slice of the view between the lens and its near plane, five
-  rays from the lens to the near plane's centre and corners (a 16:9 frame with margin). The near plane is
-  `FRAMING.lensClear` (0.30 m), down to half the eye's height for a low eye, never under 0.10 m (`RIG3D.nearFrac`,
-  `nearMin`; F96).
-- **Fade:** the player's own Pokémon dissolves by the lens's distance to its body, today's thresholds (from 0.95 m, 75 %
-  by 0.45 m, 95 % at the near plane; `gapFade`), and by the keep-out depth as today (`fadeFor`).
-- **Stairs:** today's render-only stair smoothing (CHASE_CONFIG.step); the eye and every sim query ride the feet 1:1.
-  Since task CT every probe starts from the feet as the sim has them, and the offset is applied to the composed lens
-  last, cut so that it never takes the lens into the clearance of a solid or the origin under the feet.
+What the rig does each frame, in order:
+
+- **Origin:** the anatomy table's eye on the body's axis (`anatomyOf(...).eye.up`), pulled down under an overhang. Every
+  probe starts from the feet as the sim has them (task CT).
+- **Arm:** `armFor`: behind the body at the distance its size asks for, over its typical head. It orbits that head as the
+  view turns up and down.
+- **The world's cut:** the look ahead ("Tight spaces (task TW3-P)" below), then what the arm leaves free
+  (`render/rigworld.ts`). What stops a shot stops the lens; the rest fades (`src/rules/camera.ts obstructionOf`). Liquid
+  surfaces and the map edge stop it too.
+- **The move** (`LensShare`): the lens moves as one point, at most `obstacle.in` (15 m/s), faster only for a cut the look
+  ahead saw late (`RUSH`, 20 m/s). It hops only where its point is blocked or hidden from the eye, to the nearest good
+  point ("Enclosed places" below). It goes back out over 0.45 s after 0.25 s of room.
+- **Offsets**, applied last and each cut so it never takes the lens into a solid or behind one: the stair smoothing, the
+  rise in the air and the landing, the rise that keeps the body in view.
+- **The clip test** is what the clearance protects: the slice of the view between the lens and its near plane, five rays
+  from the lens to the near plane's centre and corners (a 16:9 frame with margin). The near plane is
+  `CAMERA.clearance` (0.30 m), down to half the eye's height for a low eye, never under 0.10 m (`RIG3D.nearFrac`, `nearMin`;
+  F96).
+- **See-through:** the whole own card, by how far its typical head reaches into the space under the crosshair (`fadeCard`, `fadeFor`)
+  and by the lens's distance to the body (`ownFade`), eased (`OwnFade`). The outline behind walls eases out with it.
+
+The rest of this section, "Tight places" and "Enclosed places" are the records of the camera before TW3-P (the right
+shoulder at the eye's height). Their numbers are that camera's. Their fixes still hold, but for the shoulder's own.
 
 **Measured** (`npx tsx scripts/rigstats.ts [filter] [--species id]`: the rig rides each replay track, looking along the
 track's crosshair heading; this machine, 2026-12-02, after task CT). Fade share while moving / stationary, pull-in
@@ -386,6 +373,11 @@ swap squad 7.9 %. On the
 adapter's River Gorge the lowest eye fades over half the time it moves (ROADMAP F121). The probe costs 12–53 µs a frame
 in Node on Rapier (15–66 rays; 2–8 µs on tiles; 15–31 µs before CT, which tries more shoulders on frames
 with the arm pulled in).
+
+*(TW3-P, 2026-12-30, the camera of D69 on the seven replay tracks of today, `rigstats --gate`: pulled in 15.9 %, fading while
+moving 1.1 % (Caterpie's track 9.1 %, the others at most 1.7 %), stationary 0.1 %, 7 hops, 0 frames within the clearance
+over 24,007. Before its tight spaces: 14.1 %, 1.2 %, 0.1 %, 13 hops. The probe costs 64–110 µs a frame in Node, 79–124
+rays.)*
 
 ### Tight places (task CT)
 
@@ -579,6 +571,59 @@ of it. Two replay tracks on the frozen test ground (D8) are over CL-Q9's per-map
 gorge-hold on tile physics now (1.5 % to 7.9 %), and grotto-totodile further than before (25.9 % to 27.4 %); the 3D
 stack's gorge-hold-3d stays at 1.5 % (F265), and the probe costs about twice what it did (F264).
 
+### Tight spaces (task TW3-P)
+
+The camera the owner chose in TW3 stands straight behind the Pokémon and farther back than the shoulder camera did. In
+tight spaces it jumped: 3.97 m in one frame walking into the test ground's tunnel (Croconaw), 3.39 m turning on the range's stairs. The
+owner (2026-12-30) approved a change of how it meets obstructions; the words are in docs/tasks/TW3-P.md.
+
+**The rules** (`Rig3D.tight`, `bestArm`; the values are `CAMERA.ahead`, `aheadTime`, `aheadTurn`, `under`):
+
+1. **It looks along the way.** The body's move and the view's turn are carried 0.4 s on, in steps of 0.05 s. The view's
+   turn counts for at most 1.2 rad. The lens is asked to be where the arm will be free, along a smooth curve, 0.05 s before the
+   cut. A wall that will stop the body ends the look, and so does a drop it will fall off (more than 0.3 m, or steeper than
+   0.9 m down for each metre on). In the air the fall's own look ahead answers for the body's move, and this one for the
+   view's turn.
+2. **A corner that will pass through the lens** sends the lens in before it comes, not back out round it. A lens that meets a
+   corner on its way in goes on past it where that is at most 0.42 m.
+3. **Under a roof the arm goes down**, as far as leaves the crosshair's line over the body, and keeps its distance. A lens over a roof goes
+   in first and then down, so it never passes through the roof's edge. It comes up again after 0.25 s of room, over 0.45 s.
+4. **It does not come so close that the body fades**, unless the cut is at most 0.1 s away.
+5. **The view is not touched**: no turn, no tilt, no zoom (`tests/rig3d-enclosed.test.ts`).
+
+**Measured** (`scripts/camtight.ts --enclosed`; before: preset 9 as chosen; after: with these rules). A jump: a move of the
+lens over 0.5 m in one frame against the same rig with nothing in the way.
+
+| 300 runs: 10 places × 6 bodies × 5 ways of moving | Before | After |
+|---|---|---|
+| Runs with a jump | 133 | 52 |
+| walking; turning; flicking; dashing; jumping (60 runs each) | 5; 27; 34; 45; 22 | 0; 3; 16; 24; 9 |
+| Frames with a jump | 321 | 99 |
+| The largest | 7.55 m | 4.04 m (Wailord dashing on the crest) |
+| Frames with the lens behind a solid | 18 | 1 |
+| Frames with the body faded over half | 1,077 | 1,195 |
+| walking; turning; flicking; dashing; jumping | 67; 129; 136; 618; 127 | 0; 165; 183; 707; 140 |
+
+No run without a jump before has one after.
+
+| 60 runs with the crosshair kept on a moving target (`track`) | Before | After |
+|---|---|---|
+| Runs with a jump; the largest | 15; 9.32 m | 5; 2.25 m |
+| The most the camera's own move takes the target off the crosshair in a frame | 32.8° | 7.8° |
+| Frames with the body faded over half | 78 | 0 |
+| Frames with the target hidden from the lens while the eye sees it | 509 | 528 |
+| Frames with the target seen by the lens and not by the eye | 2,119 | 2,088 |
+
+| The two places the owner named, with a moving target | Before | After |
+|---|---|---|
+| Tunnel, Croconaw: largest move; target off the crosshair; frames faded; frames hidden | 4.25 m; 12.3°; 59; 13 | 0.41 m; 1.4°; 0; 20 |
+| Tunnel, Charmander | 2.23 m; 4.2°; 0; 20 | 0.33 m; 1.8°; 0; 20 |
+| Stairs down, Croconaw | 2.26 m; 2.0°; 0; 0 | 0.27 m; 0.3°; 0; 0 |
+| Stairs down, Charmander | 1.65 m; 0.9°; 0; 0 | 0.25 m; 0.4°; 0; 0 |
+
+**What is left** (ROADMAP F348): the arch, the bridge and the crest with Tauros, Hariyama and Wailord, and fast flicks, dashes
+and jumps. At the tunnel's mouth the lintel hides the target for about a third of a second.
+
 ## Camera lab (task CR)
 
 `?camlab` adds `src/ui/camlab.ts`: a readout of the game's camera and keys that restart the same
@@ -675,11 +720,11 @@ the anchor (JL's side frames: Tauros' hooves on the ring), so the anchor is the 
 feet. In the air they hung below the body: in JL's frames Tauros' jump frame hung 0.33 m below its feet, so a jump at a
 wall looked lower than the body was.
 
-*(The experiment camera's preset 9 makes only a soft circle round the crosshair see-through on the own card. The card's texels
-inside it are drawn by the fading twin and the others, with their depth, by the solid one: `CreatureUniforms.zone`,
+*(The game's camera, since TW3-P, fades the whole own card. With the testing panel's "Soft circle" on, only a circle round the
+crosshair is see-through on it: the card's texels inside it are drawn by the fading twin and the others, with their depth, by the solid one: `CreatureUniforms.zone`,
 `ThreeCamera.zone`, docs/tasks/TW3.md "Lower, and a soft circle".)*
 
-*(The experiment camera's preset 8 draws the player's own card by another rule, `smoothLift`: docs/tasks/TW3.md "Edges, falls and
+*(Since TW3-P the player's own card is drawn by another rule, `smoothLift`: docs/tasks/TW3.md "Edges, falls and
 landings".)*
 
 **The rule (the owner's pick, 2026-12-07, D45: "Use the air-feet variant"; render/airfeet.ts).** Every card on the 3D
@@ -1712,7 +1757,7 @@ and the signals' keyline and stroke minimums (`keyPx`, `strokePx`). The ink line
   separate.
 
 **Props between the camera and the Pokémon** (D54 item 4; `worldmat.ts LensDissolve`). I2b's rules of where a prop gives
-way stay (the prop roles, the 1.1 m line, the near-lens zone; TW3 revisits them). In place of the 50 % screen door and
+way stay (the 1.1 m line, the near-lens zone; which geometry gives way is "The fade between the lens and the Pokémon" below). In place of the 50 % screen door and
 the ordered dissolve, smooth partial transparency: inside the line a prop keeps `minOpacity`, near the lens
 `nearOpacity` (the near-lens zone reaches out to where the Pokémon stands, so at today's close camera it covers most of
 what stands between them), across a soft band of `edge` metres at the rules' edges. The line follows the lens and the
@@ -1759,43 +1804,39 @@ preset): left as it is. The signal patterns (`signals.ts`: dots, stripes, chevro
 I2c's signal language) are in a mark's own space, not the screen's, and are TW7's. The water's streaks and rings
 (`watermat.ts`) and the world's noise are in world space. Nothing else.
 
-## The experiment camera's fade (TW3)
+## The fade between the lens and the Pokémon
 
-With the experiment camera on (`?camx=1`; docs/CAMERA.md "The experiment camera (TW3)"), what fades between the lens and
-the own Pokémon follows what the geometry does in play, not its material role (D61 item 2). With the flag off the
-scene draws today's rule ("The clean picture (TW2)" above): the frame check against `main` stays pixel-identical (10 of
-10 frames, both backends), because the experiment builds nothing until its flag is first on.
+What fades between the lens and the own Pokémon follows what the geometry does in play, not its material (D61 item 2; built
+by TW3, the only rule since TW3-P).
 
 - **The class of each drawn vertex** (`src/render/world3d/tactical.ts` `ObstructionIndex`): the collider of its own role
-  that holds it (within 5 cm) gives it `obstructionOf(blocksShots, blocksSight)` (`src/rules/camx.ts`): retract (stops
+  that holds it (within 5 cm) gives it `obstructionOf(blocksShots, blocksSight)` (`src/rules/camera.ts`): retract (stops
   shots), conceal (stops sight only), clear (stops neither); a role with an open triangle collider (terrain) is retract;
   a role drawn only (a cut trunk's top) takes the collider it is part of; a face with no collider (dressing, a part the
-  small-part rule dropped) is conceal inside a concealment volume, else clear. Written once per mesh as the attribute
-  `aTac` the first time the flag is on.
-- **The fade** (`worldmat.ts` `TacFade`): the experiment's materials fade a fragment by its class: clear fades by TW2's
-  rule and values; retract never fades (the camera moves instead); conceal fades only as far as the flag-off camera fades
-  it (the roles that fade today, times the row "Leaves and grass fade (1) / never (0)"), so an enemy that concealment
-  hides with the flag off stays hidden. A mesh that may fade (a role that fades today, dressing, or a role with a
-  collider that does not stop shots) gets the experiment's solid and fading materials; a mesh whose vertices are all
-  retract keeps no twin. On the range today: the cover rungs and the trunks stop shots, so they never fade (the camera
-  stops in front of them); the railings by the lethal edge (role `trim`, the grate kind) now fade where they stand in the
-  way; the tall grass is concealment and fades as today.
-- **The check** (`node tools/vischeck.mjs <build>/index.html <out> conceal`, gate `camx-conceal`): Snorlax at 32 places
-  in and behind the tall grass and behind the cover rungs, the same lens with the flag off and on, one fresh page per mode
-  so both draw at the same sim time, the ambient petals off (F324); the pixels drawn only with the flag on are 0.
-- **Drawn at the frame's moment** (the row "Draw at the frame's moment", on in "GW2 tight"; 2026-12-21): the renderer
-  draws the own Pokémon (its picture, shadow, ring and signals) and the camera at the latest sim tick carried forward
-  by its velocity, instead of between the last two ticks; a fall carried forward never goes under the ground. Every other
-  body stays interpolated (F333).
-- **The own silhouette** (D61 item 3): its fill keeps TW2's look and is drawn where the world hides the own card, as
-  before; with the flag on its opacity is TW2's row times a strength the rig eases in and out (`Rig3D.silhouette`): on
-  once more than the row's threshold of the body's sample points stay hidden after the camera has moved, off once no more
-  than the threshold less the margin is. No other Pokémon is drawn through geometry.
+  small-part rule dropped) is conceal inside a concealment volume, else clear. It is written once per mesh as the attribute
+  `aTac` when the world is built, so the materials compile with the rest (F329).
+- **An object that moves or changes** is classed by its colliders as they are now (`ObstructionIndex.sync`, at each new
+  revision; F332).
+- **The fade** (`worldmat.ts` `TacFade`): clear fades by "The clean picture (TW2)"'s rule and values. Retract never fades: the
+  camera moves instead. Conceal fades by the same rule times the row "Leaves and grass fade (1) / never (0)", where its role is one
+  that may fade (`src/rules/lenspasses.ts`, dressing). On the range the cover rungs and the trunks stop shots, so they never fade; the
+  railings by the lethal edge (role `trim`) fade where they stand in the way; the tall grass is concealment and fades. A
+  mesh whose vertices are all retract has no fading twin. The art bench's placed art (`?envart=1`) has no collider record and
+  fades by its role.
+- **The check** (`node tools/vischeck.mjs <build>/index.html <out> check`, gate `vis-3d`): with Snorlax behind the cover rungs, no pixel
+  shows with the see-through on that it hides with the see-through off. The tall grass near the lens does show what
+  stands in it: the tool prints it and does not judge it (F328).
+- **Drawn at the frame's moment** (the row "Draw at the frame's moment"): the renderer draws the own Pokémon (its picture,
+  shadow, ring and signals) and the camera at the latest sim tick carried forward by its velocity, instead of between the last two
+  ticks. A fall carried forward never goes under the ground. Every other body stays interpolated (F333).
+- **The own silhouette** (D61 item 3) is drawn where the world hides the own card. Its strength eases in and out
+  (`Rig3D.silhouette`): on once more than the row's threshold of the body's sample points stay hidden after the camera has
+  moved, off once no more than the threshold less the margin is. Its fill and its dark edge take the same strength (F335).
 
 ## Dev parameters
 
 `tiles=1`, `render=three`, `physics=rapier`, `nav=navmesh` and the tile-only parameters (`loc`, `map`, `world`,
-`stage`, `stageTime`, `tp`, `cam`) print a warning and change nothing (X1b-1; the tile page went at X1b-2).
+`stage`, `stageTime`, `tp`) print a warning and change nothing (X1b-1; the tile page went at X1b-2).
 On the page: `backend=webgpu|webgl|auto` (WebGL forces the WebGL 2 backend; it overrides the
 saved graphics choice), `profile=lowpoly`, `tod=<hour>`,
 `shadow=0`, `perf=1` (the overlay and GPU timestamps), `lamps=0` (no lamp channel). `camlab`: the camera lab
@@ -1806,7 +1847,8 @@ saved graphics choice), `profile=lowpoly`, `tod=<hour>`,
 `grade=<lift>,<gamma>,<gain>,<saturation>`. Checks and benches: `signalcheck=1`, `bench3=backdrop:<n>,cards:<n>,strokes:<n>`.
 Signals (I2c): `sigkey=<keyline share>`, `sigunder=<underlay opacity>`, `sigpat=<a pattern>` (the hostile telegraph's
 area), `team=<preset>`, `sigkinds=1` (one mark of every scene kind, no pulse), `sigbg=rrggbb` (a flat ground behind
-the signals), `sigwall=wall|prop` (a slab between the lens and the Pokémon).
+the signals), `sigwall=wall|prop` (a slab between the lens and the Pokémon; it has
+no collider, so the outline is drawn at full strength with it).
 The clean picture (TW2): `aa=off|fxaa|smaa|msaa` and `rscale=<a render scale step>` win over the saved Display choice
 (for measuring); `window.pokewatch.picture` holds the testing values live (`src/rules/picture.ts PICTURE`), and the
 report's `display` field gives the pixel ratio, the scale as drawn, the anti-aliasing and the see-through twins shown.
@@ -1824,8 +1866,9 @@ classes `low`, `tall`, `gt`, `world`, `cards` stop casting into, or reading, the
 (the vegetation's batches keep their matrices in a uniform buffer: the draw before VS), `shadowtype=pcf|basic`, `shadowsize=<texels>`, and the cascades, off by default: `shadowmode=box|csm`, `cascades=<1..4>`,
 `shadowfar=<m>`, `csmsplit=practical|uniform|logarithmic`, `csmfade=0|1`. `passes=1` reports per-pass GPU times on the
 WebGPU backend.
-The experiment camera (TW3): `camx=1` turns it on; `window.pokewatch.renderer.rig.x` holds its values live
-(`src/rules/camx.ts CAMX`).
+The game's camera: `cam=<path>:<value>,…` changes its values (docs/CAMERA.md "Changing it");
+`window.pokewatch.renderer.rig.x` holds them live (`src/rules/camera.ts CAMERA`). `camx` and `campreset` are retired: they
+print a warning and change nothing.
 `window.pokewatchThree` has `report()` (its `mesh` field: the map's source, the builders' triangles, the layers), `collect(seconds)`, `lighting()`, `setHour(h)` and `probe()`.
 
 ## Measuring

@@ -28,7 +28,7 @@ export class CreatureUniforms {
   readonly uLean: N = uniform(0);
   /** the lamp channel's time-of-day strength (LightUniforms.lamp; written by the scene's `apply` alone, D12) */
   readonly uLamp: N = uniform(0);
-  /** task TW3 (CAMX.fade.zone): the soft circle round the crosshair the own card goes see-through in: the tangents of its
+  /** CAMERA.fade.zone: the soft circle round the crosshair the own card goes see-through in: the tangents of its
    *  two radii and how see-through its middle is; written once a frame, read only by the card marked as the own one */
   readonly zone = new Vector4(0, 1, 0, 0); readonly uZone: N = uniform(this.zone);
 }

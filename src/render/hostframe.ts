@@ -14,12 +14,10 @@ import type { AimRay } from '../sim/types';
 /** The crosshair ray of a view sample as the sim receives it (InputFrame.aim, docs/THIRD_PERSON_IMPLEMENTATION.md §13):
  *  the lens and the unit view axis (the crosshair is the screen centre, RETICLE_Y = 0.5), each through Math.fround so a
  *  recording stores exactly what the sim saw. Built once per frame from the frame's one sample, never from the live rig. */
-export function aimRayOf(view: { readonly eye: readonly number[]; readonly dir: readonly number[]; readonly lensPass?: 0 }): AimRay {
+export function aimRayOf(view: { readonly eye: readonly number[]; readonly dir: readonly number[] }): AimRay {
   const f = Math.fround;
-  const r: AimRay = { ox: f(view.eye[0]), oy: f(view.eye[1]), oz: f(view.eye[2]), dx: f(view.dir[0]), dy: f(view.dir[1]), dz: f(view.dir[2]) };
-  // task TW3: the experiment camera's lens passes no solid a shot meets, so the aim passes none on the lens's side
-  if (view.lensPass === 0) r.lensPass = 0;
-  return r;
+  // the lens passes no solid that a shot meets, so the aim passes none on the lens's side (`lensPass: 0`; D61)
+  return { ox: f(view.eye[0]), oy: f(view.eye[1]), oz: f(view.eye[2]), dx: f(view.dir[0]), dy: f(view.dir[1]), dz: f(view.dir[2]), lensPass: 0 };
 }
 
 /** look sensitivity: radians per pointer-locked mouse count (the same for yaw and pitch, as in most PC shooters: an unequal

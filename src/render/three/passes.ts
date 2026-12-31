@@ -117,7 +117,7 @@ export class SilhouetteTones {
   readonly own = new Vector3(0.55, 0.95, 1); readonly light = new Vector3(0.96, 0.97, 1); readonly dark = new Vector3(0.04, 0.05, 0.09);
   readonly uOwn: N = uniform(this.own); readonly uLight: N = uniform(this.light); readonly uDark: N = uniform(this.dark);
   readonly uOpacity: N = uniform(0.55);
-  /** task TW3: the dark keyline's strength (1: as drawn since I2c), the soft circle round the crosshair (as
+  /** task TW3: the dark keyline's strength (it eases with the fill: F335), the soft circle round the crosshair (as
    *  render/three/billboard.ts CreatureUniforms.zone; its middle's see-through 0: none) and the picture's half size as
    *  tangents (across, up) */
   readonly uKey: N = uniform(1);

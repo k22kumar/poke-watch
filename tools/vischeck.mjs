@@ -10,10 +10,12 @@
 //           ?vis=eye, the anti-peek gate, for the record (where Snorlax vanishes).
 //   same    --ref <other index.html>: the frames of the sweep under ?vis=eye on this build against the same frames with
 //           no parameter on the other build (today's game before VR): every pixel equal.
-//   conceal (task TW3) the experiment camera against concealment: Snorlax in and behind the tall grass and behind the cover
-//           ladder's rungs, the same lens with the flag off and on; the pixels drawn only with the flag on must be 0.
-//           --never sets the experiment's concealment row to 0 (leaves and grass never fade), so the pixels drawn only
-//           with the flag off are what today's fade shows through concealment (ROADMAP F328)
+//           It then runs `conceal`.
+//   conceal the see-through between the lens and the own Pokémon against hiding (D61 item 2): Snorlax behind the cover
+//           ladder's rungs (solid cover) and in and behind the tall grass, seen by the game's camera with its
+//           see-through on and with it off (nothing fades). Solid cover never fades: the pixels drawn only with it on
+//           must be 0 behind the rungs. The tall grass near the lens does fade (rules/camera.ts CAMERA.conceal), so what
+//           it shows there is printed and not judged (ROADMAP F328)
 // usage: node tools/vischeck.mjs <build dir>/index.html <out dir> [check|same|wall|conceal] [--ref <index.html>] [--eye] [--backend webgpu|webgl] [--query 'k=v&…'] [--headed]
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -22,11 +24,11 @@ import { decodePng, encodePng } from '../scripts/lib/png.mjs';
 const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[1] : d);
 const flag = (k) => argv.includes(k) && argv.splice(argv.indexOf(k), 1).length > 0;
-const headed = flag('--headed'), withEye = flag('--eye'), never = flag('--never');
+const headed = flag('--headed'), withEye = flag('--eye');
 const backend = opt('--backend', 'webgpu'), ref = opt('--ref', '');
 const extra = opt('--query', '');
 const [file, out, what = 'check'] = argv;
-if (!file || !out) { console.error('usage: node tools/vischeck.mjs <index.html> <out dir> [check|same] [--ref <index.html>] [--eye]'); process.exit(2); }
+if (!file || !out) { console.error('usage: node tools/vischeck.mjs <index.html> <out dir> [check|conceal|same|wall] [--ref <index.html>] [--eye]'); process.exit(2); }
 mkdirSync(out, { recursive: true });
 
 // the pose: the partner 4.5 m south of the cover ladder's 3.70 m rung (x −48..−45, z −51..−50), looking north along x = −46.5;
@@ -135,6 +137,53 @@ async function sweep(q, tag) {
   return { rows, open: open_, logs };
 }
 
+/** the see-through against hiding: see `conceal` in the header */
+async function conceal() {
+  const cases = [
+    { id: 'rungs', judged: true, at: POSE.at, look: POSE.look, spots: [-48, -47, -46.5, -46, -45].map((x) => [x, SNORLAX_Z]) },
+    { id: 'grass-behind', at: [-12, 14.6], look: [-12, 24], spots: [-13.2, -12, -10.8].flatMap((x) => [16.6, 18.6].map((z) => [x, z])) },
+    { id: 'grass-inside', at: [-12, 17.2], look: [-12, 24], spots: [-13.2, -10.8].flatMap((x) => [15.8, 18.4].map((z) => [x, z])) },
+  ];
+  // one fresh page per mode, both at once, each running the same steps, so both frames of a place are drawn at the same sim time
+  const [off, on] = await Promise.all([false, true].map(async (fades) => {
+    const { p, slot, logs } = await open(file, '');
+    // no drifting petals: nothing but Snorlax may differ from the frame without it
+    await p.evaluate((f) => { const W = window.pokewatch, b = W.ctx.world.biome; try { b.particles = null; } catch { /* frozen */ } if (!f) W.picture.seeThrough.minOpacity = W.picture.seeThrough.nearOpacity = 1; }, fades);
+    await p.evaluate('window.pokewatch.advance(6, { frames: 360 })');
+    const out = [];
+    for (const C of cases) {
+      await p.evaluate(({ at, look }) => {
+        const W = window.pokewatch, c = W.ctx, P = c.player;
+        P.x = P.px = at[0]; P.z = P.pz = at[1]; P.y = P.py = c.world.height(at[0], at[1], 40); P.vx = P.vz = P.vy = 0;
+        W.renderer.snapCamera(c);
+        W.renderer.look(W.renderer.rig.yaw - Math.atan2(look[0] - at[0], look[1] - at[1]), 0);
+      }, { at: C.at, look: C.look });
+      const empty = (await frame(p, slot, AWAY[0] - 9, AWAY[1])).img, rows = [];
+      for (const [x, z] of C.spots) { const f = await frame(p, slot, x, z); rows.push({ ...mask(f.img, empty, f.box), img: f.img, x, z }); }
+      out.push({ empty, rows, eye: await p.evaluate(() => [...window.pokewatch.renderer.eye]), twins: await p.evaluate(() => window.pokewatchThree.report().display.twinsShown) });
+    }
+    await p.close();
+    return { out, logs };
+  }));
+  let differ = 0, moved = 0;
+  cases.forEach((C, ci) => {
+    const a = off.out[ci], c = on.out[ci];
+    moved = Math.max(moved, Math.hypot(...c.eye.map((v, k) => v - a.eye[k])));
+    for (let i = 0; i < a.empty.data.length; i++) if (a.empty.data[i] !== c.empty.data[i]) differ++;
+    const rows = c.rows.map((q, i) => { let extra = 0; const e = q.m.map((v, k) => (v && !a.rows[i].m[k] ? (extra++, 1) : 0)); return { ...q, off: a.rows[i].n, extra, e }; });
+    const n = rows.reduce((q, w) => q + w.extra, 0), w = rows.reduce((q, r) => (r.extra > q.extra ? r : q));
+    if (w.extra) save(w.img, w.e, `conceal-${C.id}-extra`);
+    console.log(`${C.id}: Snorlax pixels (nothing fades / as shipped / only as shipped) per place, ${c.twins} fading meshes shown:`);
+    console.log('  ' + rows.map((q) => `${q.x.toFixed(1)},${q.z.toFixed(1)}: ${q.off} / ${q.n} / ${q.extra}`).join('\n  '));
+    if (C.judged) line(n === 0, `conceal: ${C.id}: solid cover never fades: no Snorlax pixel shows that it hides (${n} pixels; the worst place ${w.extra})`);
+    else console.log(`reported ${C.id}: ${n} pixels show through the fading leaves (F328, not judged)`);
+  });
+  line(moved < 0.01, `conceal: the two pages' lenses agree at every place (${moved.toFixed(4)} m)`);
+  // (a check whose two pages draw the same proves nothing)
+  line(differ > 0, `conceal: the see-through is on in one page and off in the other (${differ} bytes of their frames differ)`);
+  line(!off.logs.length && !on.logs.length, 'conceal: no page error');
+}
+
 if (what === 'check') {
   const C = await sweep('', 'camera (default)');
   const O = C.open;
@@ -167,6 +216,7 @@ if (what === 'check') {
     const at = E.rows.find((r) => r.x === mid.x);
     if (at) { save(at.img, at.m, 'eye-part'); console.log(`  eye at x ${mid.x.toFixed(2)}: ${at.n} pixels (${(at.n / E.open.n * 100).toFixed(0)} % of its open), share ${at.seen.toFixed(2)}: ${out}/eye-part.png`); }
   }
+  await conceal();
 } else if (what === 'same') {
   if (!ref) { console.error('same needs --ref <index.html>'); process.exit(2); }
   const pages = [await open(file, 'vis=eye'), await open(ref, '')];
@@ -198,69 +248,7 @@ if (what === 'check') {
     console.log(`wall-${v.id}: Snorlax (radius ${r.toFixed(2)} m) at ${x.toFixed(2)}, ${z}, seen from ${v.at.map((n) => n.toFixed(1))}: ${out}/wall-${v.id}.png`);
   }
   await p.close();
-} else if (what === 'conceal') {
-  // Task TW3 (D61 item 2; ROADMAP F328): the experiment camera (?camx=1, rules/camx.ts) must not show an enemy that
-  // concealment hides with the flag off. Snorlax stands at each of a set of places in and behind the range's tall grass
-  // (its concealment volume, x −14..−10, z 16..19) and behind the cover ladder's rungs (solid cover), seen from the same
-  // lens with the flag off and on (the experiment's distance set to today's share, so the two lenses agree); the pixels
-  // it draws with the flag on and not with it off are counted. 0 at every place is the gate
-  const cases = [
-    { id: 'grass-behind', at: [-12, 14.6], look: [-12, 24], spots: [-13.2, -12.6, -12, -11.4, -10.8].flatMap((x) => [16.6, 17.6, 18.6].map((z) => [x, z])) },
-    { id: 'grass-inside', at: [-12, 17.2], look: [-12, 24], spots: [-13.2, -12.6, -11.4, -10.8].flatMap((x) => [15.8, 16.4, 18.4].map((z) => [x, z])) },
-    { id: 'rungs', at: POSE.at, look: POSE.look, spots: [-48, -47, -46.5, -46, -45].map((x) => [x, SNORLAX_Z]) },
-  ];
-  // one fresh page per mode, each running the same steps, so both frames of a place are drawn at the same sim time
-  const shots = { off: [], on: [] }, eyes = { off: [], on: [] };
-  for (const mode of ['off', 'on']) {
-    const { p, slot } = await open(file, mode === 'on' ? 'camx=1' : '');
-    // no drifting petals: the experiment's materials, built once its flag is on, take draws from the capture's seeded
-    // random stream, so the two pages' petals fall in other places (ROADMAP F324); let those in the air expire
-    await p.evaluate(() => { const b = window.pokewatch.ctx.world.biome; try { b.particles = null; } catch { /* frozen */ } });
-    await p.evaluate('window.pokewatch.advance(6, { frames: 360 })');
-    for (const C of cases) {
-      await p.evaluate(({ at, look, never }) => {
-        const W = window.pokewatch, c = W.ctx, P = c.player;
-        W.renderer.rig.x.distance = 0.6;
-        if (never) W.renderer.rig.x.conceal = 0;
-        P.x = P.px = at[0]; P.z = P.pz = at[1]; P.y = P.py = c.world.height(at[0], at[1], 40); P.vx = P.vz = P.vy = 0;
-        W.renderer.snapCamera(c);
-        W.renderer.look(W.renderer.rig.yaw - Math.atan2(look[0] - at[0], look[1] - at[1]), 0);
-      }, { at: C.at, look: C.look, never });
-      const empty = (await frame(p, slot, AWAY[0] - 9, AWAY[1])).img;
-      // the flag-on page must run the experiment: its flag on and the world drawn with its fade materials (a check that
-      // passes with the experiment off proves nothing)
-      const run = await p.evaluate(() => ({ on: window.pokewatch.renderer.rig.x.on, camx: window.pokewatchThree.report().camx }));
-      if (C === cases[0]) line(mode === 'on' ? run.on === true && run.camx?.on === true && run.camx.meshes > 0 : run.on === false && !run.camx?.on,
-        `conceal: the ${mode} page ${mode === 'on' ? 'runs' : 'does not run'} the experiment (flag ${run.on}, fade ${run.camx?.on}, ${run.camx?.meshes ?? 0} meshes on its materials)`);
-      eyes[mode].push(await p.evaluate(() => [...window.pokewatch.renderer.eye]));
-      const list = [];
-      for (const [x, z] of C.spots) { const f = await frame(p, slot, x, z); list.push({ k: mask(f.img, empty, f.box), img: f.img, x, z }); }
-      shots[mode].push(list);
-    }
-    await p.close();
-  }
-  let total = 0, worst = 0, bad = 0;
-  cases.forEach((C, ci) => {
-    const a = eyes.off[ci], c = eyes.on[ci], lensMove = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
-    const rows = shots.on[ci].map((r, i) => {
-      const o = shots.off[ci][i].k.m, m = r.k.m;
-      let extra = 0;
-      const e = new Uint8Array(m.length);
-      let less = 0;
-      for (let j = 0; j < m.length; j++) { if (m[j] && !o[j]) { extra++; e[j] = 1; } else if (o[j] && !m[j]) less++; }
-      return { ...r, off: shots.off[ci][i].k.n, on: r.k.n, extra, less, e };
-    });
-    const n = rows.reduce((q, r) => q + r.extra, 0);
-    console.log(`  ${C.id}: pixels drawn only with the flag off (what the flag-off fade shows that the experiment hides): ${rows.reduce((q, r) => q + r.less, 0)}`);
-    total += n; worst = Math.max(worst, ...rows.map((r) => r.extra));
-    const w = rows.reduce((q, r) => (r.extra > q.extra ? r : q), rows[0]);
-    if (w.extra) save(w.img, w.e, `conceal-${C.id}-extra`);
-    if (lensMove > 0.01) bad++;
-    console.log(`${C.id}: the lens moved ${lensMove.toFixed(3)} m between the flag off and on; Snorlax pixels (off / on / on only) per place:`);
-    console.log('  ' + rows.map((r) => `${r.x.toFixed(1)},${r.z.toFixed(1)}: ${r.off} / ${r.on} / ${r.extra}`).join('\n  '));
-  });
-  line(bad === 0, `conceal: the two lenses agree at every case (${bad} cases differ by over 1 cm)`);
-  line(total === 0, `conceal: with the flag on no enemy pixel shows that the flag-off camera hides (${total} pixels in all; the worst place ${worst})`);
-} else { console.error(`unknown mode ${what}`); process.exit(2); }
+} else if (what === 'conceal') await conceal();
+else { console.error(`unknown mode ${what}`); process.exit(2); }
 await b.close();
 process.exit(failed ? 1 : 0);

@@ -3,13 +3,13 @@
   "scenarios": {
     "range-charmander": {
       "checkpoints": [
-        "7f12260b",
-        "53bc83b6",
-        "145585f0",
-        "f2450cdb",
-        "4409f18a"
+        "0dcc6df0",
+        "dce50cf9",
+        "c02de9b8",
+        "3d86289f",
+        "220d10ed"
       ],
-      "end": "5f01c726"
+      "end": "a02dd0e7"
     },
     "range-caterpie": {
       "checkpoints": [
@@ -39,17 +39,17 @@
         "4869dfc7",
         "0dbf0b44"
       ],
-      "end": "cc3eee9f"
+      "end": "958a0af2"
     },
     "range-swap": {
       "checkpoints": [
-        "b7ac5dc2",
-        "7d045112",
-        "805788b8",
-        "5eb18416",
-        "7530062b"
+        "4c963deb",
+        "23bf9a4a",
+        "54f1ff08",
+        "52c9e891",
+        "f865a63b"
       ],
-      "end": "e742703a"
+      "end": "53fb1d5c"
     },
     "shapes-change": {
       "checkpoints": [
@@ -57,7 +57,7 @@
         "a4405ffe",
         "5693ab88"
       ],
-      "end": "dd44e9e5"
+      "end": "b5600cfb"
     },
     "range-mewtwo-eye": {
       "checkpoints": [
@@ -67,7 +67,7 @@
         "4869dfc7",
         "0dbf0b44"
       ],
-      "end": "24454991"
+      "end": "ef36d27a"
     }
   }
 }

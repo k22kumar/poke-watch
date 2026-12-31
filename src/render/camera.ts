@@ -1,46 +1,23 @@
-// The third-person camera's shared definitions (docs/CAMERA.md, docs/THIRD_PERSON.md): the configuration the game's 3D
-// rig reads (render/rig3d.ts, CL's law), the view sample every tick of a frame aims with (render/hostframe.ts), the aim
-// point under the crosshair, the off-frame cue for the player's own Pokémon and the bearing the objective arrow uses.
+// The third-person camera's shared definitions (docs/CAMERA.md, docs/THIRD_PERSON.md): the fixed numbers the rig
+// reads beside the camera's values (rules/camera.ts CAMERA; render/rig3d.ts), the view sample every tick of a frame aims
+// with (render/hostframe.ts), the aim point under the crosshair, the off-frame cue for the player's own Pokémon and the
+// bearing the objective arrow uses.
 // Pure maths (no GL, no DOM, never touches the sim). The fixed north-up views and the tile game's chase rig went at
 // X1b-2 (D4, D52).
-import { FRAMING } from '../rules/framing';
+import { CAMERA, type CameraValues } from '../rules/camera';
 
 /** the camera a saved copy of the settings names (ui/settings.ts): third person, the only camera since the cutover (D4) */
 export const CAMERA_DEFAULT = 'chase';
 
-/** The rig's configuration. The framing-law inputs come from the single framing source (src/rules/framing.ts FRAMING,
- *  WORLDGEN3D Q7c), unchanged; the rest is the rig's own */
+/** The rig's fixed numbers: what no testing row changes (the camera's values are rules/camera.ts CAMERA) */
 export const CHASE_CONFIG = {
-  /** framing from the sprite as it is drawn (render/framing.ts; the outline is measured from the art, assets/measure.ts):
-   *  back distance = `boom` × (the body's drawn height / `ref`) ^ `exp`, inside [`min`, `max`]: one law for every sprite.
-   *  The drawn height is the outline's top plus what it draws below its anchor (a PMD anchor is the middle of the
-   *  footprint; the picture reaches a fifth of its height below it at the median, three quarters for a few). With the top
-   *  pinned `reticle.below` under the crosshair line and exp 1, every body's lowest drawn point lands at about the same
-   *  height in the frame (0.88 to 0.94 of it): over the HUD's move bar in a 1080p window, at most 2 % of the frame under
-   *  it at 720p (scripts/camframe.ts "HUD"). `settle`: smoothing (s) when the squad tags a Pokémon with another outline
-   *  (an evolution or any size change counts: the outline changes). `max` 14 (F3, docs/archive/size-extremes-plan.md; was 9):
-   *  the law itself sets every partner's distance under it, the largest giant (Eternatus, capture-only) wanting 13.75 m,
-   *  so no partner is held short of its framing */
-  frame: { ...FRAMING.frame },
-  /** the keep-out around the crosshair (degrees, render/framing.ts): the player's own Pokémon lies left of `side` or
-   *  below `below`. The outline's top-right corner is put on the keep-out's lower-left corner: `below` is how far the arm
-   *  sits over the view axis, `side` sets the shoulder offset. `reach`: the most the fixed combat allowance may move that
-   *  corner (attack, shoot, charge and hurt frames that reach past the body's outline; framing.ts reserveCorner) */
-  reticle: { ...FRAMING.reticle },
-  /** the shoulder offset is at most this share of the back distance (a body too long for it sideways is listed by
-   *  scripts/camframe.ts; its side rows fall to the fade) */
-  shoulderMax: FRAMING.shoulderMax,
-  /** the vertical field of view (deg) before the player's offset (Settings: Field of view), and the reachable range */
-  fov: 64,
+  /** s: the framing eases to another body over this (a tag, an evolution) */
+  settle: 0.45,
+  /** the keep-out around the crosshair, sideways (degrees): with the soft circle off, the own Pokémon goes see-through
+   *  where its picture is right of `side` degrees left of the crosshair and above `fade.below` degrees under it */
+  reticle: { side: 7 },
+  /** the reachable vertical fields of view (deg), the player's offset (Settings: Field of view) included */
   fovRange: [40, 85] as [number, number],
-  /** the player owns the view direction (Phase 4A / R3, docs/THIRD_PERSON_IMPLEMENTATION.md §16, §19): the view axis (the
-   *  crosshair ray) is `neutral` + the player's pitch, inside `up` degrees above and `down` below the horizon. The arm's
-   *  elevation follows the pitch (boomElevation: view pitch + `reticle.below`, inside `elevation`); past the elevation
-   *  cap it rises with the view (owner decision C, the 40° start approved 2026-11-17); under a deck CHASE_CONFIG.deck
-   *  caps it. `tiltMax`: the most the subject tilt may add (chaseTilt, F3): a partner whose neutral crosshair would meet
-   *  flat ground past `aim.max` is framed with just enough extra pitch to bring it back to `aim.max`; every other partner
-   *  gets none */
-  aimPitch: { neutral: FRAMING.neutralPitch, up: 89, down: 89, tiltMax: 10 },
   /** R3 (§19, audit F9): billboards seen from steeper than the stretch can square (acos(1 / 1.6) = 51.3°, the shaders'
    *  stretch cap) lean back by the excess, top away from a lens above them (toward one below), so from overhead a sprite
    *  keeps the height it has at 51.3° instead of flattening into a sliver. Below 51.3° nothing changes. False: upright */
@@ -49,7 +26,7 @@ export const CHASE_CONFIG = {
    *  `fade`: how far past the frame edge (fraction of the half-screen) the cue takes to reach full opacity */
   cue: { fade: 0.15 },
   /** the arm's elevation is kept inside this (deg) below the overhead rise: the orbit range */
-  elevation: [...FRAMING.elevation] as [number, number],
+  elevation: [2, 40] as [number, number],
   /** grounded steps: the sim moves a supported body up or down a tile edge (0.25 and 0.5 m are the common ones, up to
    *  rules.player.stepHeight) in one tick. While the body is on the ground (the sim's own flag over
    *  the span drawn; a synthetic frame without it: within `ground` m of the support under it at both ends of a rig tick),
@@ -62,12 +39,6 @@ export const CHASE_CONFIG = {
    *  step whole, and the 20 smallest move against the lens on its first frame instead (11 of them by over 0.1 m).
    *  In the air the rig follows the body 1:1 */
   step: { rate: 4, max: 0.6, ground: 0.05, sprite: 0.35 },
-  /** P1: the lens, and every point of the arm, stays `clear` m from terrain, bare walls and deck undersides (the near
-   *  plane is 0.3 m): over a floor, under a slab, and beside rock or a wall along x and z */
-  lens: { clear: FRAMING.lensClear },
-  /** under a deck the lens stays `clearance` m under the slab (the framing source's value, as `lens.clear`; the 3D rig
-   *  reads its own copy through its probe: render/rigworld.ts) */
-  deck: { clearance: FRAMING.deckClearance },
   /** the planar aim point is kept this far from the Pokémon (m) */
   aim: { min: 4, max: 26 },
 };
@@ -91,16 +62,11 @@ export interface ViewSample {
   readonly fov: number;
   /** viewport (CSS px) and its aspect, and where the crosshair sits (fraction of height from the top) */
   readonly width: number; readonly height: number; readonly aspect: number; readonly reticleY: number;
-  /** task TW3: 0 when the experiment camera draws: its lens passes no solid a shot meets, so the aim passes none either
-   *  (sim/types.ts AimRay.lensPass). Absent: today's camera */
-  readonly lensPass?: 0;
 }
 /** what chaseAim reads: a ViewSample, or the rig itself (its public fields are its composed view) */
 export interface AimView { readonly eye: readonly [number, number, number]; readonly yaw: number; readonly viewPitch: number; readonly fov: number }
 
 export interface ChaseSettings {
-  /** the band the player's pitch offset is clamped to (deg, + looks down): lookPitchRange() */
-  pitchRange: [number, number];
   /** FOV offset the player chose (deg), -10..+12 */
   fovOffset: number;
 }
@@ -120,27 +86,25 @@ export function smoothDamp(cur: number, target: number, vel: number, smoothTime:
 }
 const CFG = CHASE_CONFIG;
 
-/** the band (deg, + looks down) the player's pitch offset `userPitch` is clamped to: the absolute view limits
- *  (CHASE_CONFIG.aimPitch up / down about the horizon) expressed around the neutral pitch */
-export function lookPitchRange(): [number, number] {
-  const A = CFG.aimPitch;
-  return [-A.up - A.neutral, A.down - A.neutral];
+/** the band (deg, + looks down) the player's pitch offset is held in: CAMERA.look's limits about the horizon, expressed
+ *  around its starting angle */
+export function lookPitchRange(L: CameraValues['look'] = CAMERA.look): [number, number] {
+  return [-L.up - L.neutral, L.down - L.neutral];
 }
-/** The arm's elevation (deg, before a deck) for the player's pitch offset `up`: the view pitch + reticle.below, inside
- *  CHASE_CONFIG.elevation, and never below the view pitch (R3, owner decisions C and E). Up to the elevation cap the arm
- *  sits `reticle.below` over the view axis (the composition's vertical term); past it the lens rises with the view
- *  (elevation = view pitch): the crosshair ray then passes the pivot's vertical line at the pivot, so its ground point
- *  stays ahead of the feet and moves toward them as the view goes down, and the lens never swings faster than the look.
- *  `overhead` scales the rise, 0..1 (0: the elevation without it). Continuous in `up`. */
-export function boomElevation(up: number, overhead = 1): number {
-  const E = CFG.elevation, A = CFG.aimPitch, p = A.neutral + up, e = clamp(p + CFG.reticle.below, E[0], E[1]);
-  return p <= e ? e : e + (p - e) * overhead;
+/** The arm's elevation (deg) for a view `pitch` degrees below the horizon: the view's pitch + `gap` (how far the head
+ *  stands under the crosshair), inside CHASE_CONFIG.elevation, and never below the view's pitch (R3, owner decisions C and
+ *  E). Past the elevation cap the lens rises with the view: the crosshair's ray then passes the head's vertical line at the
+ *  head, so its ground point stays ahead of the feet and moves toward them as the view goes down, and the lens never
+ *  swings faster than the look. Continuous in `pitch` */
+export function armElevation(pitch: number, gap: number): number {
+  const E = CFG.elevation;
+  return Math.max(pitch, clamp(pitch + gap, E[0], E[1]));
 }
 
 /** The aim point for the camera: where the crosshair ray meets the terrain, at least `min` and at most `max` metres
  *  from the Pokémon. Shots converge on the crosshair like they do in a third-person shooter: the lens sits on a
- *  shoulder, so the point is offset sideways by the lens' own offset (eased in over the first 16 m so a close
- *  target does not swing the shot). With no shoulder the point lies in the vertical plane of the camera yaw. */
+ *  shoulder where it has a sideways offset, so the point is offset by it too (eased in over the first 16 m so a close
+ *  target does not swing the shot). With none, as shipped, the point lies in the vertical plane of the camera yaw. */
 export function chaseAim(rig: AimView, px: number, pz: number, aspect: number, ground: (x: number, z: number) => number, min = CFG.aim.min, max = CFG.aim.max): [number, number] {
   void aspect;
   const sy = Math.sin(rig.yaw), cy = Math.cos(rig.yaw);

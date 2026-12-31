@@ -6,24 +6,27 @@
 // tests/camlaw.test.ts, tests/freelook.test.ts and tests/viewsample.test.ts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHASE_CONFIG, RETICLE_Y, bearingOf, boomElevation, chaseAim, lookPitchRange } from '../src/render/camera';
+import { CHASE_CONFIG, RETICLE_Y, armElevation, bearingOf, chaseAim, lookPitchRange } from '../src/render/camera';
+import { CAMERA } from '../src/rules/camera';
 import { Rig3D, type Rig3DFrame } from '../src/render/rig3d';
-import { classOutline, type Outline } from '../src/render/framing';
+import { classOutline } from '../src/render/framing';
 
 const flat = () => 0;
 /** a 1.1 m body on open ground, nothing in the way (the ideal arm) */
 const frame = (o: Partial<Rig3DFrame> = {}): Rig3DFrame => ({ dt: 1 / 60, x: 0, y: 0, z: 0, grounded: true, eye: 0.8, height: 1.1, outline: classOutline(1.1), lookYaw: 0, lookPitch: 0, probe: null, ...o });
 const settle = (r: Rig3D, f: Partial<Rig3DFrame>, secs: number) => { for (let t = 0; t < secs; t += 1 / 60) r.update(frame(f)); };
 const D2R = Math.PI / 180;
-/** an outline with no reach and no keep-out to its side: the lens sits straight behind the Pokémon (no shoulder) */
-const NARROW: Outline = { top: 1.3, right: 0, left: 0, combat: [] };
-const withNoShoulder = (fn: () => void) => { const was = CHASE_CONFIG.reticle.side; CHASE_CONFIG.reticle.side = 0; try { fn(); } finally { CHASE_CONFIG.reticle.side = was; } };
 
-test('config: one low framing, never a top-down one: with no input the arm sits reticle.below over the neutral view', () => {
-  assert.equal(boomElevation(0), CHASE_CONFIG.aimPitch.neutral + CHASE_CONFIG.reticle.below);
-  assert.ok(boomElevation(0) <= 15, `arm elevation ${boomElevation(0)}° with no input`);
-  assert.ok(CHASE_CONFIG.aimPitch.neutral <= 12, `the view looks ${CHASE_CONFIG.aimPitch.neutral}° below the horizon`);
-  assert.equal(CHASE_CONFIG.elevation[1], 40, 'the arm only rises past 40° when the player looks further down than that');
+test('one low framing, never a top-down one: with no input the arm rises from the view by the head\'s gap, and orbits up only as the player looks down', () => {
+  const rest = armElevation(CAMERA.look.neutral, CAMERA.frame.side);
+  assert.ok(rest <= 15, `arm elevation ${rest}° with no input`);
+  assert.ok(CAMERA.look.neutral <= 12, `the view looks ${CAMERA.look.neutral}° below the horizon`);
+  let last = -Infinity;
+  for (let p = -CAMERA.look.up; p <= CAMERA.look.down; p += 1) {
+    const e = armElevation(p, CAMERA.frame.side);
+    assert.ok(e >= last - 1e-9 && e >= CHASE_CONFIG.elevation[0] && e < 90, `${p}°: ${e}`);
+    last = e;
+  }
 });
 
 test('pitch input is clamped to the absolute view limits, and moves the lens with the view', () => {
@@ -31,11 +34,11 @@ test('pitch input is clamped to the absolute view limits, and moves the lens wit
   const r = new Rig3D();
   settle(r, { lookPitch: 1 }, 0.1);
   assert.ok(r.userPitch <= lookPitchRange()[1] + 1e-9);
-  assert.ok(Math.abs(r.viewPitch - CHASE_CONFIG.aimPitch.down * D2R) < 1e-9, `down limit ${r.viewPitch / D2R}`);
+  assert.ok(Math.abs(r.viewPitch - CAMERA.look.down * D2R) < 1e-9, `down limit ${r.viewPitch / D2R}`);
   r.userPitch = 0;
   settle(r, { lookPitch: -1 }, 0.1);
   assert.ok(r.userPitch >= lookPitchRange()[0] - 1e-9);
-  assert.ok(Math.abs(r.viewPitch + CHASE_CONFIG.aimPitch.up * D2R) < 1e-9, `up limit ${r.viewPitch / D2R}`);
+  assert.ok(Math.abs(r.viewPitch + CAMERA.look.up * D2R) < 1e-9, `up limit ${r.viewPitch / D2R}`);
   // looking down raises the lens and tips the view down; looking up tips the view up
   const a = new Rig3D(), b = new Rig3D();
   a.userPitch = 12; b.userPitch = -10;
@@ -43,27 +46,23 @@ test('pitch input is clamped to the absolute view limits, and moves the lens wit
   assert.ok(a.eye[1] > b.eye[1] && a.viewPitch > b.viewPitch);
 });
 
-test('aim: 4..26 m from the Pokémon, along the camera yaw with no shoulder', () => {
-  withNoShoulder(() => {
-    for (const yaw of [0, 1, Math.PI, -2.2]) {
-      const r = new Rig3D();
-      r.snapTo(10, 0, -4, yaw);
-      settle(r, { x: 10, z: -4, outline: NARROW }, 3);
-      const [ax, az] = chaseAim(r, 10, -4, 16 / 9, flat);
-      const d = Math.hypot(ax - 10, az + 4);
-      assert.ok(d >= 4 - 1e-6 && d <= 26 + 1e-6, `aim distance ${d}`);
-      const ux = (ax - 10) / d, uz = (az + 4) / d;
-      assert.ok(Math.abs(ux - Math.sin(r.yaw)) < 1e-6 && Math.abs(uz - Math.cos(r.yaw)) < 1e-6, 'along the camera yaw');
-    }
-  });
-  // (X1b-2: the tile rig's half, that its neutral crosshair met flat ground 5 to 26 m ahead, pinned that rig's
-  // composition; the 3D rig's lens is at the eye, CL-Q4, and its neutral ground point is tests/rig3d*.test.ts' subject)
+test('aim: 4..26 m from the Pokémon, along the camera yaw: the lens is on its axis', () => {
+  for (const yaw of [0, 1, Math.PI, -2.2]) {
+    const r = new Rig3D();
+    r.snapTo(10, 0, -4, yaw);
+    settle(r, { x: 10, z: -4 }, 3);
+    const [ax, az] = chaseAim(r, 10, -4, 16 / 9, flat);
+    const d = Math.hypot(ax - 10, az + 4);
+    assert.ok(d >= 4 - 1e-6 && d <= 26 + 1e-6, `aim distance ${d}`);
+    const ux = (ax - 10) / d, uz = (az + 4) / d;
+    assert.ok(Math.abs(ux - Math.sin(r.yaw)) < 1e-6 && Math.abs(uz - Math.cos(r.yaw)) < 1e-6, 'along the camera yaw');
+  }
 });
 
-test('aim: with the lens on a shoulder the shot converges on the crosshair', () => {
+test('aim: with a lens to the side of the Pokémon (the Side offset row) the shot converges on the crosshair', () => {
   // a shoulder view (X1b-2: the tile rig's settled view before; the 3D rig's low lens meets flat ground inside aim.min):
   // looking north (yaw pi) from 3.2 m behind the Pokémon at (3, 0, 2), 0.9 m to its right and 1.8 m up, 12° down
-  const shoulder = 0.9, yaw = Math.PI, r = { eye: [3 + shoulder, 1.8, 2 + 3.2] as const, yaw, viewPitch: 12 * D2R, fov: CHASE_CONFIG.fov * D2R, shoulderUsed: shoulder };
+  const shoulder = 0.9, yaw = Math.PI, r = { eye: [3 + shoulder, 1.8, 2 + 3.2] as const, yaw, viewPitch: 12 * D2R, fov: CAMERA.fov * D2R, shoulderUsed: shoulder };
   const [ax, az] = chaseAim(r, 3, 2, 16 / 9, flat);
   // the ground point under the crosshair: march the same ray
   const ty = Math.tan(r.fov / 2) * (0.5 - RETICLE_Y) * 2, ang = r.viewPitch - Math.atan(ty);
@@ -83,7 +82,7 @@ test('aim stops at a hill in front instead of going through it', () => {
   // a shoulder view whose crosshair meets flat ground past the hill (X1b-2: the tile rig's settled view before; the 3D
   // rig's lens at the eye meets flat ground inside aim.min, where both aims clamp): looking north from 3.2 m behind the
   // Pokémon at the origin, 0.9 m to its right and 1.8 m up, 8° down
-  const r = { eye: [0.9, 1.8, 3.2] as const, yaw: Math.PI, viewPitch: 8 * D2R, fov: CHASE_CONFIG.fov * D2R };
+  const r = { eye: [0.9, 1.8, 3.2] as const, yaw: Math.PI, viewPitch: 8 * D2R, fov: CAMERA.fov * D2R };
   const hill = (_x: number, z: number) => (z < -6 ? 8 : 0);
   const [, az] = chaseAim(r, 0, 0, 16 / 9, hill);
   const [, az0] = chaseAim(r, 0, 0, 16 / 9, flat);

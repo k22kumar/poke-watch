@@ -26,12 +26,12 @@ import { skyFor } from './sky';
 
 /** palette key for a world: the stage biome */
 const artKey = (ctx: SimContext) => ctx.world.biome.id;
-import { bearingOf, CHASE_CONFIG, chaseAim, lookPitchRange, offFrameCue, type OffFrameCue, type ViewSample } from './camera';
+import { bearingOf, CHASE_CONFIG, chaseAim, offFrameCue, type OffFrameCue, type ViewSample } from './camera';
 import type { ThreeCamera, ThreeFrame, ThreeSheet } from './threehost';
 import { chaseSubject } from './chaseinput';
 import { Rig3D } from './rig3d';
 import { effectGround } from './ground';
-import { FRAMING, lawFor } from '../rules/framing';
+import { FRAMING } from '../rules/framing';
 import { aboveAnchor, liftRoom, smoothLift, AirLifts, airLift, belowAnchor, drawnRise, edgeLift, enemyLift } from './airfeet';
 import { Visibility, type CameraGate, type InfoGate } from './gate';
 import { VISIBILITY, type BodyPolicy } from '../rules/visibility';
@@ -43,7 +43,7 @@ import { rigWorldFor, type RigWorld } from './rigworld';
 import { anatomyOf } from '../rules/anatomy';
 import { ShotDraw, lineHeading, mouthPoint } from './shotdraw';
 import type { WorldModel } from '../world/model';
-import { cardOf, classOutline, OwnFade, zoneTangents, LEAN_FROM, outlineOf, subjectBox, type CardBounds, type Outline, type SubjectBox } from './framing';
+import { cardOf, classOutline, fadeCard, OwnFade, zoneTangents, LEAN_FROM, outlineOf, subjectBox, type CardBounds, type Outline, type SubjectBox } from './framing';
 
 /** sprite tint per coat (rules/reactions.ts AG index) */
 const COAT_TINT: [number, number, number][] = [[1, 1, 1], [1.3, 0.85, 0.6], [0.72, 0.9, 1.35], [0.8, 1.15, 1.3], [1.3, 1.25, 0.6]];
@@ -214,7 +214,7 @@ export class Renderer {
   numsShown(): readonly Num[] {
     return !this.gate ? this.nums : this.nums.filter(markShown);
   }
-  readonly cam3: ThreeCamera = { eye: [0, 0, 0], yaw: Math.PI, pitch: 0, fov: 1, near: 0.3, far: 240, spriteStep: 0, leanFrom: 0, feet: [0, 0, 0], subject: [0, 0.7, 0] };
+  readonly cam3: ThreeCamera = { eye: [0, 0, 0], yaw: Math.PI, pitch: 0, fov: 1, near: 0.3, far: 240, spriteStep: 0, leanFrom: 0, feet: [0, 0, 0], subject: [0, 0.7, 0], conceal: 1, sil: 0 };
 
   /** `canvas`: the page's canvas, under the scene's (render/threeload.ts): it takes the input, and its size sets the
    *  projection and the pixel scale the HUD reads (resize). Nothing is drawn on it */
@@ -568,25 +568,25 @@ export class Renderer {
     this.shotDraw.frame(ctx);
     this.useSizeRules(ctx.rules.size);
     const P = ctx.player;
-    // the own Pokémon's feet as drawn (render/drawnfeet.ts): between the last two ticks, or with task TW3's "Draw at the
-    // frame's moment" (rules/camx.ts CAMX.predict) the latest tick carried forward. Its picture, shadow, ring, signals and
-    // the camera read this one point
-    const [px, py, pz] = drawnFeet(P, alpha, this.rig.x.on && this.rig.x.predict, (x, z, y) => ctx.world.support(x, z, y), this.feetNow);
+    // the own Pokémon's feet as drawn (render/drawnfeet.ts): the latest tick carried forward to the frame's moment
+    // (rules/camera.ts CAMERA.predict; off: between the last two ticks). Its picture, shadow, ring, signals and the camera
+    // read this one point
+    const [px, py, pz] = drawnFeet(P, alpha, this.rig.x.predict, (x, z, y) => ctx.world.support(x, z, y), this.feetNow);
     // over open air (a chasm: sim/hazards.ts) the camera stays at the height of the last safe ground and watches the fall,
     // instead of diving into the chasm after the Pokémon
     const overVoid = ctx.rules.hazards.enabled && ctx.world.support(px, pz, py) === -Infinity;
     const cy = overVoid ? Math.max(py, P.safeY) : py;
-    // third person: the rig orbits the Pokémon (mouse / right stick), on CL's law: the law from the anatomy table, the
-    // sprite's measured outline as drawn (render/framing.ts; the size class's fallback without art) and the framing source
-    // (a Pokémon's own row, when it has one), the world through the sim's seam (render/rig3d.ts). No screen shake: the
-    // lens is the crosshair ray's origin
+    // third person: the rig orbits the Pokémon (mouse / right stick), by one rule for every body (rules/camera.ts): the
+    // anatomy table's eye and height, the sprite's measured outline as drawn (render/framing.ts; the size class's fallback
+    // without art), the body's radius, and the world through the sim's seam (render/rigworld.ts). No screen shake: the lens
+    // is the crosshair ray's origin
     const rig = this.rig;
     const outline = this.sheets.get(P.species.id)?.outline;
     const an = anatomyOf(P.species, ctx.rules), model = this.modelOf?.(ctx);
-    // task TW3: the experiment camera (rules/camx.ts) probes the world by gameplay properties, and reads the body's radius
-    const camx = rig.x.on;
-    this.rigWorld = model ? rigWorldFor(ctx, model, this.rigWorld, camx) : null;
-    rig.update({ dt, x: px, y: cy, z: pz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: outline ?? classOutline(chaseSubject(ctx).visual), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe: this.rigWorld, ...(camx ? { radius: partnerFootprint(P.species, ctx.rules) || an.height / 3, ...(this.airFeet ? { support: ctx.world.supportAt(px, cy, pz) } : {}), ...(this.airFeet && rig.x.fall.on ? { fall: { vy: overVoid ? 0 : P.vy, gravity: ctx.rules.player.gravity, under: (x: number, y: number, z: number) => ctx.world.supportAt(x, y, z) } } : {}) } : {}) }, { pitchRange: lookPitchRange(), fovOffset: this.fovOffset });
+    this.rigWorld = model ? rigWorldFor(ctx, model, this.rigWorld) : null;
+    rig.update({ dt, x: px, y: cy, z: pz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: outline ?? classOutline(chaseSubject(ctx).visual), lookYaw: 0, lookPitch: 0, probe: this.rigWorld,
+      radius: partnerFootprint(P.species, ctx.rules) || an.height / 3, ...(this.airFeet ? { support: ctx.world.supportAt(px, cy, pz) } : {}),
+      ...(this.airFeet && rig.x.fall.on ? { fall: { vy: overVoid ? 0 : P.vy, gravity: ctx.rules.player.gravity, under: (x: number, y: number, z: number) => ctx.world.supportAt(x, y, z) } } : {}) }, { fovOffset: this.fovOffset });
     // the drawn sprite's height (idle frame x the species' visible-size scale), for the off-frame cue's points
     const pSet = this.sheets.get(P.species.id), f0 = pSet?.art.clips.idle?.frames[0]?.[0];
     this.yaw = rig.yaw; this.pitch = rig.viewPitch; this.dist = rig.boomUsed;
@@ -612,8 +612,7 @@ export class Renderer {
     c3.spriteStep = this.rig.spriteStep; c3.leanFrom = this.leanFrom();
     c3.feet[0] = px; c3.feet[1] = py; c3.feet[2] = pz;
     { const o = this.rig.origin; c3.subject[0] = o[0]; c3.subject[1] = o[1]; c3.subject[2] = o[2]; }
-    // task TW3: the experiment camera's fade rule and the silhouette's strength (absent with the flag off: today's)
-    if (this.rig.x.on) { c3.tac = 1; c3.conceal = this.rig.x.conceal; c3.sil = this.rig.silhouette; } else { delete c3.tac; delete c3.conceal; delete c3.sil; }
+    c3.conceal = this.rig.x.conceal; c3.sil = this.rig.silhouette;
     this.fill3(ctx, alpha, dt, simDt, px, py, pz, fx, fz);
     this.ageNums(dt);
   }
@@ -828,8 +827,8 @@ export class Renderer {
     this.silSheet = null;
     // third person: with the lens right at the Pokémon's back (a wall or a deck behind it) the sprite would fill the
     // screen; it fades instead (a smooth alpha since task TW2, like props near the lens): 75 % by 0.45 m, and nearly all of it as the
-    // lens reaches the near plane (a Pokémon backed into a wall, the lens slid in right behind it). The x-ray silhouette
-    // is not drawn then: with the sprite at the near plane it filled the screen with cyan stipple
+    // lens reaches the near plane (a Pokémon backed into a wall, the lens slid in right behind it). The outline behind walls
+    // goes with it: with the sprite at the near plane it filled the screen with cyan stipple
     const gap = this.rig.lensGap;
     const near = this.rig.ownFade(gap);
     // third person: the sprite shares the rig's stair smoothing (CHASE_CONFIG.step, up to step.sprite of its own height:
@@ -846,32 +845,35 @@ export class Renderer {
       // task TW1-R: standing on a top, it rises so its lowest drawn row ends at the top's front edge (edgeLift)
       const edge = edgeLift(this.view, [px, sy, pz], below, this.leanFrom() > 0, (qx, qz) => ctx.world.supportAt(qx, py, qz), FRAMING.airFeet.edge, sy - py);
       const ground = ctx.world.supportAt(px, py, pz), X = this.rig.x;
-      // task TW3 (CAMX.fall): the smooth lift, never into the space under the crosshair
-      this.airLift = this.rig.smoothFalls
+      // CAMERA.fall: the smooth lift, never into the space under the crosshair
+      this.airLift = X.fall.on
         ? smoothLift(this.airLift, this.airFeetY, py, ground, below * rise, dt, { span: this.rig.liftSpan, share: X.fall.share }, edge, liftRoom(this.view, [px, sy, pz], aboveAnchor(ps.art.silhouette, state, row, ps.size.scale), rise, X.fade.below))
         : airLift(this.airLift, this.airFeetY, py, ground, below * rise, dt, FRAMING.airFeet.rate, edge);
       this.airFeetY = py;
     } else { this.airLift = 0; this.airFeetY = NaN; }
-    // the keep-out around the crosshair (CHASE_CONFIG.reticle; the experiment camera's own rows): the framing keeps the sprite out of it; where it cannot
-    // (a wall on the shoulder, a slab over the pivot, a frame past the fixed combat allowance), the sprite dissolves by
-    // how far the frame about to be drawn reaches in: at once going in, eased out over a quarter of a second
+    // the keep-out around the crosshair (CHASE_CONFIG.reticle, CAMERA.fade.below): the framing keeps the sprite out of it; where it cannot
+    // (a wall behind, a slab over the head, a view turned far down), the sprite dissolves by
+    // how far its typical head reaches in (fadeCard), eased in and out (CAMERA.fade.ease)
     let box: SubjectBox | null = null;
     const sil = ps?.art.silhouette;
     if (sil && ps) {
       const clip = ps.art.clips[state], dir = dirIndex(P.facing - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
       const fb = sil.frames[state]?.[row]?.[Math.min(frameAt(clip, t), clip.frames[row].length - 1)];
-      if (fb) { const ov = overlayReach(clip); box = subjectBox({ eye: this.eye, yaw: this.yaw, viewPitch: this.pitch }, [px, sy, pz], cardOf(fb, ps.size.scale, ov.x, ov.y + this.airLift), this.rig.keepOut); }
+      if (fb) { const ov = overlayReach(clip); box = subjectBox({ eye: this.eye, yaw: this.yaw, viewPitch: this.pitch }, [px, sy, pz],
+        fadeCard(cardOf(fb, ps.size.scale, ov.x, ov.y + this.airLift), ps.outline?.body, this.rig.x.fade.zone ? 0 : this.rig.x.frame.crown, this.airLift), this.rig.keepOut); }
     }
-    // task TW3 (CAMX.fade.zone): or only a soft circle round the crosshair does (the card shader)
+    // CAMERA.fade.zone: or only a soft circle round the crosshair does (the card shader). The outline behind walls goes as the
+    // picture does, so it never switches either
     const soft = this.rig.zone() !== null, close = this.ownFade.step(box, near, this.rig.keepOut.strength, { ...this.rig.x.fade, zone: soft }, dt);
     const Z = this.rig.zone(this.ownFade.open);
-    if (Z) { const T = zoneTangents(Z); this.cam3.zone = [T[0], T[1], Z.clear]; this.cam3.sil = this.rig.silhouette * (1 - close); } else delete this.cam3.zone;
+    if (Z) { const T = zoneTangents(Z); this.cam3.zone = [T[0], T[1], Z.clear]; } else delete this.cam3.zone;
+    this.cam3.sil = this.rig.silhouette * (1 - close);
     this.drawn = null;
     if (!blink && !this.debugHide.actors && !this.debugHide.player) {
       const foot = partnerFootprint(P.species, ctx.rules), tall = partnerHeight(P.species, ctx.rules);
       if (soft && ps) ps.own = ps.batch.count;
       push(id, px, sy, pz, 1, P.facing, state, t, flash, close, [1, 1, 1], inGrass ? -0.12 : 0, this.airLift, foot, tall);
-      if (ps && ps.batch.count && (soft ? close < 0.99 : close <= 0)) { this.silSheet = ps; this.silData.set(ps.batch.data.subarray((ps.batch.count - 1) * 20, ps.batch.count * 20)); this.silPull = this.cardPull(foot, px, sy, pz); this.silBody = [foot, tall]; }
+      if (ps && ps.batch.count && close < 0.99) { this.silSheet = ps; this.silData.set(ps.batch.data.subarray((ps.batch.count - 1) * 20, ps.batch.count * 20)); this.silPull = this.cardPull(foot, px, sy, pz); this.silBody = [foot, tall]; }
       // the frame just drawn, for subjectBox(): its measured outline at the drawn scale, with its procedural offset
       const fb = ps?.art.silhouette?.frames[state]?.[lastRow]?.[lastFrame];
       if (fb) this.drawn = { anchor: [px, sy, pz], card: cardOf(fb, lastScale, lastDx, lastDy), state, row: lastRow, frame: lastFrame, fade: close };

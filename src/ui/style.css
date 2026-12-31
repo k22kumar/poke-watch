@@ -224,7 +224,7 @@ input[type=text]:focus-visible { box-shadow: 0 0 0 2px var(--frame), 0 0 0 5px v
 .credits td, .credits th { text-align: left; padding: 2px 6px 2px 0; vertical-align: top; border-bottom: 1px solid var(--paper-2); }
 .credits .warn { color: #a0581c; }
 
-/* ---------- live tuning. The preset buttons stay in reach while the dials scroll. */
+/* ---------- live tuning. The search and reset stay in reach while the dials scroll. */
 #tuning {
   position: absolute; top: 16px; right: 16px; z-index: 12; width: min(372px, calc(100% - 32px));
   max-height: calc(100% - 36px); display: flex; flex-direction: column; overflow: hidden;
@@ -248,18 +248,11 @@ input[type=text]:focus-visible { box-shadow: 0 0 0 2px var(--frame), 0 0 0 5px v
 #tuning .tune-camera-head { padding: 10px 13px; border-bottom: 1px solid #c6cfdb; }
 #tuning .tune-line strong { margin-right: auto; font-weight: 620; }
 #tuning .tune-camera-head strong { font: bold 17px/1.15 var(--font); }
-#tuning .tune-presets { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px 6px; margin: 8px 0; }
-#tuning :is(.tune-choice, .tune-filter button, .tune-line .tune-btn) {
+#tuning :is(.tune-filter button, .tune-line .tune-btn) {
   background: white; border: 1px solid #c3ccd6; border-radius: 6px; padding: 4px 7px; font-size: 12px; font-weight: 600; min-height: 30px;
 }
-#tuning .tune-choice { display: flex; align-items: center; gap: 7px; text-align: left; }
-#tuning .tune-choice b { font-size: 12px; min-width: 20px; line-height: 20px; background: var(--paper-2); border-radius: 4px; text-align: center; }
-#tuning .tune-choice.compare { color: #285688; background: #e7f0fb; border-color: #b1c8e0; }
-#tuning .tune-choice.compare b { background: #fff; }
-#tuning :is(.tune-choice,.tune-filter button,.tune-line button):hover:not(:disabled) { border-color: var(--frame); }
-#tuning :is(.tune-choice,.tune-filter button)[aria-pressed=true] { background: var(--paper-sel); border-color: #926e1a; }
-#tuning .tune-choice[aria-pressed=true] b { background: var(--frame); color: white; }
-#tuning .tune-choice.edited::after { content: ''; background: #bd472a; width: 7px; height: 7px; margin-left: auto; border-radius: 50%; }
+#tuning :is(.tune-filter button,.tune-line button):hover:not(:disabled) { border-color: var(--frame); }
+#tuning .tune-filter button[aria-pressed=true] { background: var(--paper-sel); border-color: #926e1a; }
 #tuning .tune-filter { margin-top: 9px; }
 #tuning .tune-share { display: grid; gap: 6px; margin: 4px 0 8px; padding: 8px; background: #eef3f8; border: 1px solid #c6cfdb; border-radius: 7px; }
 #tuning .tune-share textarea { font: inherit; resize: vertical; border: 1px solid #aab6c5; border-radius: 6px; padding: 5px 6px; background: white; user-select: text; -webkit-user-select: text; }
@@ -289,8 +282,6 @@ input[type=text]:focus-visible { box-shadow: 0 0 0 2px var(--frame), 0 0 0 5px v
 #tuning .row { display: grid; grid-template-columns: minmax(0, 1fr) 34% 46px; gap: 6px; align-items: center; margin: 3px 0; }
 #tuning .btns { display: flex; flex-wrap: wrap; gap: 14px; margin: 12px 6px 6px; }
 #tuning .row.play-as { grid-template-columns: minmax(0, 1fr) auto; gap: 13px; margin: 10px 5px; }
-.preset-toast { position: absolute; z-index: 8; left: 16px; bottom: 20px; max-width: calc(100vw - 32px); padding: 7px 12px;
-  border-radius: 7px; border-left: 4px solid var(--focus); color: white; background: rgba(25,36,54,.93); font: 700 16px/1.3 var(--font); pointer-events: none; }
 @media (max-height: 530px) {
   #tuning .tune-camera { display: block; overflow: auto; }
   #tuning .tune-camera .tune-scroll { overflow: visible; }
