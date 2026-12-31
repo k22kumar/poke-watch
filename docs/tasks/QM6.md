@@ -317,6 +317,9 @@ not built yet, 637 s. `shapechange` and `gpu-release` were disturbed once each a
 
 ### Not covered
 
+- `--again` judges every summary that holds the check, not only the profile that was asked for. After a run of two profiles, where the second one also holds
+  another inconclusive check, `--profile <first> --again` can read its check to a pass and still end with "GATES FAIL" for the other one. The plain
+  command then reuses the first profile's result. This never gives a false pass (review round 3).
 - A run that is stopped before its end (an interrupt, a shutdown) writes no line in the run log. So a slow first reading of such a run does not stand, and
   the next run starts again.
 - A gate that walks the whole repository without naming `docs/` would escape that test. The run without `docs/` above found none today.
