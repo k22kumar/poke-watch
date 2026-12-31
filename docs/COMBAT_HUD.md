@@ -208,8 +208,8 @@ The recommended variant is first. The page's **Compare** view shows every varian
 - **What follows from the values:** the division marks and the stripes from the price in force; Dash, Guard and the moves from the price,
   the action the Pokémon has, and a running lock; the ring's parts from the number of stacks; the move's edge and number from its
   own cooldown. Healths, moves and cooldowns are the game's.
-- **A fast move stays steady.** A move with a cooldown under 1.5 s shows only its edge going round. The main attack of most heroes comes
-  back in about 0.6 to 1 s, and a card that dims and counts at that rate would flicker in the corner all through a fight.
+- **A fast move stays steady.** A move with a cooldown under 1.5 s shows only its edge going round. The main attack comes back in
+  0.85 s for the middle hero (58 measured; 42 of them under 1.5 s), and a card that dims and counts at that rate would flicker in the corner all through a fight.
 - **A status effect's badge is one element** from its first stack to its end, so its movement is never cut by an update.
 
 ### What the frames show
@@ -219,7 +219,7 @@ Looked at in stills, in a blurred view (the corner of the eye), in grey, and in 
 | | Normal play | Critical health | Too little stamina | Three status effects | Moves cooling down |
 |---|---|---|---|---|---|
 | Open | the quietest; covers 1.0 % of the screen | the red block reads when blurred | stripes and dimmed symbols | building and running differ in grey too | as the card style |
-| Thin edge | a little sharper on snow | the warning edge stands out less, because an edge is always there | as open | as open | as open |
+| Thin edge | almost the same as open, on grass and on snow | almost the same as open | as open | as open | as open |
 | One plate | best for the number on snow; covers 2.1 % | the number reads best | as open | the row stands outside the plate | as open |
 | First mockup | the white stamina bar is brighter than health | the loudest | strong | its rings are the only difference between building and running | white edges on every card |
 
@@ -227,7 +227,7 @@ Looked at in stills, in a blurred view (the corner of the eye), in grey, and in 
   The critical red: 4.2 / 6.6 / 3.6. Sage on bare grass is 1.0, so the dark margin round the fill is what separates it from the ground.
 - **Status icons.** Centred, they stand on the ground ring and the feet of Hariyama. From the left edge they touch one foot. A centred row
   also moves every icon when one arrives.
-- **Icons only** loses the most on a busy background: nothing separates the icon from the scene.
+- **Icons only** is the weakest on bright ground: on snow a white icon has only its thin shadow to separate it.
 - **The Guard symbol is a shield.** The status row has a shield too (docs/STATUS.md R42). Look for a mix-up in play (section 7.11 there).
 
 ### Places kept for later pieces
