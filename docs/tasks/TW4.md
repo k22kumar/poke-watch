@@ -259,7 +259,7 @@ rests on. "Side": an origin 0.8 footprints to the side, which adds 0.28 to 0.32 
 - The stop of step 1 does not apply: most heroes miss a flier without the distance rule.
 - Low cover 5 m away: 58 heroes see over 0.45 m and 9 hit it; 46 and 43 at 0.90 m; 14 and 14 at 1.45 m.
 - Corners of the shape test ground, the share of free shots a wider shot would lose: 0.1 m 1.4 %, 0.2 m 2.8 %, 0.3 m 4.2 %,
-  0.4 m 5.9 %, 0.7 m 11.0 %, 0.9 m 15.8 %.
+  0.4 m 5.9 %, 0.7 m 11.0 %, 0.9 m 15.8 %. (The same run on the finished task: 6.2, 12.0 and 16.8 % for the last three.)
 - The picture against the body: a 0.4 m shot misses 0 % of the median hero's picture and 19.8 % of Avalugg's.
 
 ### The pass marks
@@ -267,16 +267,28 @@ rests on. "Side": an origin 0.8 footprints to the side, which adds 0.28 to 0.32 
 | Mark | Result |
 |---|---|
 | The check and the attack agree | `tests/attackaim.test.ts`: every aimed kind, five heroes, open ground, a low wall and two corners, 1,990 shots at still enemies (1,532 on target, 361 out of reach, 97 blocked): the crosshair says on target exactly when the attack hits. Blocked shots end where the crosshair said |
-| Hidden enemies change nothing before contact | The same run with and without the enemy: identical state, aim point and launch on every tick it is hidden behind a wall, in a hedge, or behind a deck that hides it from the picture only. The attack still hits it |
+| Hidden enemies change nothing before contact | The same run with and without the enemy: identical state, aim point and launch on every tick it is hidden behind a wall, in a hedge, or behind a deck that hides it from the picture only. The same with 50 of them packed beside the crosshair, and with 40 on the line to the target. The attack still hits them |
 | Aiming ahead of an enemy 2 m up | 0 of 58 heroes pass under or over it, at 5, 10 and 15 m, and the same on the ground, 1 m and 4 m up. With the rule off: 58, 40 and 36. Runners and fliers at 5 m/s are hit |
 | The aim point is on the line | Within 1e-9 m on every tick of the sweeps |
-| Sweeps: at most 3° per 1°, no step | 15 scenes, 58 heroes. Sideways: 3.00 at most, median 1.1 to 2.1. Up and down: 2.96 at most from 4 m on. **3 m away: 3.16** (Corviknight; median 2.77): the camera alone, see F355. Ordinary aiming past an enemy 14 m away: under 1.3 |
+| Sweeps: at most 3° per 1°, no step | 15 scenes, 58 heroes. Sideways: 3.00 at most, median 1.1 to 2.1. Up and down: 2.96 at most from 4 m on. **Not met 3 m away: 3.16** up and down (Corviknight; median 2.77): F355. Ordinary aiming past an enemy 14 m away: under 1.3 |
 | No state for less than its hold | A pole, a fence and a doorway at walking speed: every state stays 0.06 s or longer |
 | Told apart in greyscale | Three shapes; out of reach is the plain ring dimmed (`tests/hudmodel.test.ts`) |
-| `perf-sim-mesh-50` | Passes: p95 0.380 ms, p99 0.433 ms (at most 2 and 3 ms). The branch point on the same machine, minutes earlier: 0.213 and 0.286 ms. About two thirds of the rise is the distance rule (one run each: p95 0.443 ms with it, 0.332 ms without). The 500-Pokémon benchmark, never judged (D49): p95 2.173 ms, p99 2.392 ms; 1.778 and 2.089 ms on 2026-12-17 |
+| `perf-sim-mesh-50` | Passes: p95 about 0.39 ms, p99 about 0.44 ms (at most 2 and 3 ms; the report has the gate's numbers). The branch point on the same machine, minutes earlier: 0.213 and 0.286 ms. About two thirds of the rise is the distance rule (one run each: p95 0.443 ms with it, 0.332 ms without). The 500-Pokémon benchmark, never judged (D49): p95 about 2.2 ms, p99 about 2.5 ms; 1.778 and 2.089 ms on 2026-12-17 |
 
 An enemy under the crosshair decides beside a nearer one: 30 placements (one 3 or 5 m away, the other 6 to 12 m, 2 to 12° apart,
 level and 2 m up) × 58 heroes, no shot lost that a shot at the farther enemy alone would have hit.
+
+### Where it departs from the brief
+
+- **Up and down 3 m from an enemy** the launch turns 3.16° for 1°: the mark of 3° is not met there (F355).
+- **An enemy under the crosshair does not decide quite alone** (scope 4). In a narrow band beside a much nearer enemy the shot still
+  has some of the nearer one's distance, because the launch may not turn faster than the owner's ceiling. The reviewer's check: of
+  33,408 aims at such pairs, 63 did not hit the one under the crosshair, and all 63 hit the nearer one, which stood in the way.
+- **The distance is blended as the launch's angle,** not as 1 / distance (below).
+- **Four kinds more than scope 8 names** joined the aimed path: homing, boomerang, cone and dash. Scope 6 wants one check for all.
+- **A gamepad's and a touch screen's aim assist** no longer bends the kinds that joined (F354). The player notices this.
+- **The drawn shot keeps its size.** The owner asked that its look match the middle-line rule at corners "as closely as practical"
+  (answer 2): TW5's row has it.
 
 ### Decided without asking (D10)
 
@@ -302,13 +314,17 @@ level and 2 m up) × 58 heroes, no shot lost that a shot at the farther enemy al
 
 ### Data (docs/DATA.md, D72)
 
-- New values, all in `rules.aim` (`src/rules/defaults.ts`): the kinds on the aimed path, what each kind and move needs (`needs`,
-  `needsBy`), a volley's stray and gap, a homing shot's lock, a chain's width, the distance rule (`distance`), which enemies count
-  (`sight`), when an attack is blocked (`blocked`). The origins: `rules.anatomy.origins` (same file). The crosshair's
+- New values in `rules.aim` (`src/rules/defaults.ts`): the kinds on the aimed path, what each kind and move needs (`needs`,
+  `needsBy`), the distance rule (`distance`), which enemies count (`sight`), when an attack is blocked (`blocked`). The origins: `rules.anatomy.origins` (same file). The crosshair's
   look and hold: `src/ui/reticle.ts`. The testing panel's row: `src/rules/aimtrial.ts`.
 - No system names a move or a species.
-- Left in code, as DA4a's brief plans: the homing turn, the out-and-back shot's return and the fans of `src/sim/moves.ts` and
-  `src/sim/effects.ts`. The aimed path uses the planar path's numbers.
+- In the rows of `rules.archetypes`, because the aimed and the planar path (the bots) both use them: the fans, how far past its range a
+  kind picks a target, the lock, a volley's stray and gap, the homing turn, the out-and-back shot's way home, where a strike lands,
+  a chain's width. They were numbers in `src/sim/moves.ts` and `src/sim/effects.ts`. The planar path plays as before: 11 moves in three
+  combat modes, 15 s each with enemies and without, are identical tick by tick.
+- Left in code, for DA4a: what only one place reads (a chain's falloff, a dash's divisor, a boomerang's extra time).
+- The testing panel's switch writes into the running game's copy of the rules on each frame (`src/main.ts`). docs/DATA.md section 5
+  wants one function for that; DA2 builds it.
 
 ### Tests retired or changed
 
