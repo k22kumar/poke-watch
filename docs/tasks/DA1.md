@@ -86,3 +86,37 @@ runner's limits, has a worktree). The task that merges second merges `main` firs
 
 Take the next free F- and D-numbers across `main` and the branches in flight. Set the row to its end state on the
 branch.
+
+## Record (2026-12-31, `chore/da1-tuning-safe`)
+
+**Decision sheet.** No question was open before the code. The brief's "can wait" question goes to the owner in the report.
+
+**What landed**
+- `tests/balance.test.ts`: the three assertions of scope 1. The first test reads the shipped file and expects no problem; a
+  failure prints the problem with its line. The other two read a fixture with no rule on.
+- `src/ui/runrows.ts`: the nine sliders of the Run tab as rows, and `setRunValue`. The five dead rows are gone.
+  `hero.topSpeed` and `damage.critChance` call `reapplyMembers` (`src/sim/balance.ts`), the part of `setBalance` that works out
+  the members again. `setBalance` calls the same function.
+- `tests/runrows.test.ts`: every path is in the defaults and the default is inside the slider; every slider gives two results
+  in the same scene at its two ends; the two repaired sliders reach the Pokémon at once, under the balance rules.
+- `scripts/lib/balancenotice.ts` and `tests/balancenotice.test.ts`: the notice. `scripts/build.mjs`, `scripts/gates.ts` and
+  `scripts/prereview.ts` print it.
+- docs/PROCESS.md, `/next-task` steps 5 and 6, docs/BALANCE_RULES.md, docs/DATA.md section 8.
+
+**Checked by hand**
+- The trial (dash count 3, dash recharge 10) committed on a test branch in a scratch clone: `npm test` 1,106 tests, 0 fail.
+  The build, the gate summary and the pre-review check each print
+  `"Stamina trial": dash count = 3; dash recharge = 10`. The build and the `base` profile exit 0.
+- A line that cannot be read (`dash cont = 3`): the shipped-file test is red and names the line.
+- The panel in headless Chromium on the built page: nine sliders, each moved to its end. Each one wrote its value, the top speed
+  and the critical-hit chance reached the Pokémon in the same call, 0 page errors.
+
+**Decided without asking (D10)**
+- The notice also prints a rule's `when:` line. A name can mislead; the selection says which Pokémon a rule reaches.
+- The build runs the TypeScript notice through `tsx`, which is already a development dependency. The alternative was a second
+  reader of the file in JavaScript: a second source for the format.
+- `critChance` and `stab` moved from the group "Progression" to "Player", because the rest of that group is gone.
+- The slider change is not written to the run's log. No slider was recorded before; DA2 adds the one function that records a
+  change (docs/DATA.md section 5).
+- `sim.hitstopScale` is read by the page's loop, which no headless test runs. Its test finds the line in `src/main.ts` that reads
+  it.
