@@ -74,7 +74,7 @@ second source. *(DA2 turns this table into a list in code and adds a search comm
 | Look of the world | `src/rules/styles/`, `envart.ts`, `envwater.ts`, `shadows.ts`, `actorlight.ts` | no | docs/RENDER3D.md |
 | Picture rules, visibility, signals, colours | `src/rules/picture.ts`, `visibility.ts`, `signals.ts`, `teamcolours.ts` | no | docs/VISIBILITY.md, docs/RENDER3D.md |
 | Hit effects | code *(TW6)* | no | none yet |
-| HUD values | code *(HC)* | no | docs/COMBAT_HUD.md |
+| HUD values: the low-health limits, and the split HUD's sizes, times, colours, switches and status rows | `src/rules/hud.ts` (the corner console's own sizes are in code) | no | docs/COMBAT_HUD.md |
 | Sound and input feel | code, moved when touched | no | docs/AUDIO.md, docs/CONTROLS.md |
 | Key bindings, player settings | `src/input/bindings.ts`, `src/ui/settings.ts` | only through a run's rules | docs/CONTROLS.md |
 | Generated content | `src/content/` | never edit it by hand | docs/PIPELINE.md |

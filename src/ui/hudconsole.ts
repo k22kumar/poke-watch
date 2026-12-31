@@ -4,6 +4,7 @@
 //
 // One grammar: light means "press it now" (a ready tile, a charged pip), dark means "not yet", an edge that sweeps
 // round means "coming back". Each state differs by face, edge and mark, so none depends on colour.
+import { LOW_HEALTH_LIMITS } from '../rules/hud';
 import type { ConsoleModel, TileModel } from './hudmodel';
 import { glyphImg } from './pixicons';
 
@@ -56,7 +57,7 @@ export class HudConsole {
     if (this.hpNum.textContent !== hp) this.hpNum.textContent = hp;
     if (this.hpMax.textContent !== max) this.hpMax.textContent = max;
     this.hpFill.style.width = `${Math.max(0, Math.min(100, (M.hp / M.maxHp) * 100)).toFixed(1)}%`;
-    const band = M.low ? 'lo' : M.hp / M.maxHp <= 0.5 ? 'mid' : 'hi';
+    const band = M.low ? 'lo' : M.hp / M.maxHp <= LOW_HEALTH_LIMITS.consoleYellow ? 'mid' : 'hi';
     if (this.hpFill.className !== band) this.hpFill.className = band;
     if (M.low !== this.wasLow) {
       this.health.classList.toggle('low', M.low);

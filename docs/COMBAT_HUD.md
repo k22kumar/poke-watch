@@ -10,7 +10,7 @@ Sections 1 to 10 are the way there. Where they differ from section 0, section 0 
 
 Where the player reads health, stamina, status effects and moves in a fight, and how each one signals a change.
 
-**Status: hypothesis (`/design`, 2026-12-30). Nothing here is built.** Task HC builds it behind a flag. The rules that spend
+**Status: hypothesis. Built behind `?hud=split`, off by default (task HC, 2026-12-31): section 0.1.** It waits for the owner's verdict after play. The rules that spend
 stamina are docs/COMBAT_RESOURCES.md and task STM. The rules of the status effects are docs/STATUS.md.
 
 The mockup: [docs/tasks/combat-hud/index.html](tasks/combat-hud/index.html). It has buttons for a hit, a dash, a Guard, a
@@ -21,7 +21,7 @@ move and a status effect that builds up. Its colours, icons and sizes are placeh
 ## 0. The design in force (D71, D73)
 
 The mockup is the reference. Sizes are in px at 1920 × 1080; the build uses shares of the screen's height. "Left" and "right" are measured from
-the centre of the screen. Nothing is built yet (task HC).
+the centre of the screen. The values are in `SPLIT`, `src/rules/hud.ts`.
 
 | Part | Place | Size |
 |---|---|---|
@@ -54,6 +54,59 @@ text's 18 px do not shrink.
 
 **Approved, and waiting for something else:** "Exhausted" over an enemy whose stamina has run out (no enemy has stamina yet); the map (HM).
 **Off in the owner's picks:** a full charge row under stamina, and short messages under the aim (health critical, no dash left).
+
+### 0.1 Built (task HC, 2026-12-31)
+
+**To see it:** add `?hud=split` to the address. Without it the page draws the corner console exactly as before. `&hudlab` adds the HUD lab: C goes
+through the mockup's five scenes, I critical health, O stamina, U prices for the moves, Y status effects, G cooldowns, B the lock, X back to the
+real readings. The lab changes what the HUD shows, never the game. The testing panel (the ` key) has a HUD tab with every size, time, colour and switch.
+
+| Part | File |
+|---|---|
+| Sizes, times, colours, switches, the status effects' rows, the low-health limits | `src/rules/hud.ts` |
+| What the HUD shows of a run | `src/ui/splitmodel.ts` |
+| Places, the scale on narrow screens, long names, marks, price lines | `src/ui/splitfit.ts` |
+| The drawing and the signals | `src/ui/hudsplit.ts`, the `.sp` rules of `src/ui/style.css` |
+| The icons | `src/ui/actionart.ts`, `src/ui/statusart.ts` |
+| The lab | `src/ui/splitlab.ts` |
+
+**What it reads today**
+- Stamina is the two Reflex charges, 4 each: it reads 0 to 8 with one mark. (The mockup shows 12, which is three charges. STM brings the 12.)
+- A dash and the start of a Guard cost one charge each. No move has a price, so only Dash and Guard have a price line.
+- Status effects: paralysis, a coat, the pinch ability, the boost and the weather, in that order. Paralysis counts as minor: today it slows and
+  locks nothing. At most three show. A ring drains from the effect's last top-up, because the sim holds only the time left.
+- Knocked out, every action is locked, on the range too (F353). For 0.35 s after a Guard that met nothing, Dash and Guard are locked.
+- A cooldown at or over 1.5 s shows its seconds. The type dot is the type's colour, 40 % toward white, so that it reads on the dark tile.
+- Two status effects at once: the more urgent one says its name. The name goes when its effect ends.
+
+**Measured** (`tools/hudsplit.mjs`, 1920 × 1080 if nothing else is said)
+
+| Check | Result |
+|---|---|
+| Every element of the mockup against the game, five scenes, 218 elements (a badge one stack away by its place only, because it stands at 115 %) | the name over a badge 1.0 px at most, everything else under 0.05 px |
+| Lit part of a status ring against the band round it, on flat grass, dark and snow | 12.3, 15.3 and 10.7 to 1 at least |
+| Names of 58 kits on 16:9, 16:10, 4:3, 21:9 (`tests/hudsplit.test.ts`) | none touch; 31 of 464 rows are squeezed, none needs a first word cut |
+| Text, screen edges, map place, free ground on those shapes and at 720p | 18 px or more at 1080p; nothing leaves the screen; the 206 px stay free |
+| The states of an action in grey | the two most alike, ready and in use, differ in 4.9 % of the tile's pixels |
+| Flashes | at most 2 in a second (health turns critical) |
+| The HUD's own work a frame (`?perf=1`, Charmander running and firing for 6 s, two runs each) | 0.1 ms median, 0.3 ms at most; the corner console 0.1 and 0.3 |
+| Maximum health, white on snow | 3.7 to 1; with the panel's "Darker shadow behind maximum health" 7.6 to 1. Off, as in the mockup |
+
+**The free space** (`npx tsx scripts/hudspace.ts`: 58 heroes in the sim with the game's camera, a level view)
+
+| | Body behind health | Body behind actions | Ring behind health | Ring behind actions | Heroes it ever happens to |
+|---|---|---|---|---|---|
+| standing | 0.0 % | 0.0 % | 5.2 % | 12.1 % | 7 |
+| running | 0.0 % | 0.4 % | 5.2 % | 12.1 % | 8 |
+| backing off | 0.0 % | 0.0 % | 5.2 % | 12.1 % | 7 |
+| dashing | 0.0 % | 0.3 % | 5.2 % | 12.1 % | 10 |
+| jumping | 0.0 % | 0.0 % | 4.0 % | 7.2 % | 11 |
+| attacking | 0.0 % | 0.8 % | 5.2 % | 12.1 % | 8 |
+
+The body is almost never behind a group. The ring is, all the time, for the smallest heroes: it has one size for every Pokémon (F346), and their
+camera stands close. The ring is wider than the free ground for 11 heroes: Tynamo by 199 px, Magnemite 96, Azurill 85, Litwick 63, Togepi 47,
+Pichu 44, Caterpie 28, Marill 26, Diglett 6, Geodude 6, Pikachu 4. The script leaves out the picture's added sway, and the game draws the body up
+to about 45 px higher than the script does.
 
 ## 1. What the owner asked (2026-12-30)
 

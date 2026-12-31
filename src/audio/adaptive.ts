@@ -1,3 +1,6 @@
+import { LOW_HEALTH_LIMITS } from '../rules/hud';
+
+
 type ScoreState = 'anticipation' | 'combat' | 'surge' | 'climax';
 export type ScoreCue = 'victory' | 'defeat' | 'accent';
 interface ScoreStem {
@@ -25,7 +28,7 @@ export class ScoreDirector {
   update(dt: number, info: CombatMusicInput): ScoreState {
     if (!info.inRun) return this.state;
     this.accent = Math.max(0, this.accent - dt);
-    const danger = info.enemiesNear > 0 && (info.health ?? 1) < 0.3;
+    const danger = info.enemiesNear > 0 && (info.health ?? 1) < LOW_HEALTH_LIMITS.music;
     const desired: ScoreState = info.boss || this.accent > 0 ? 'climax'
       : info.enemiesNear >= 12 || danger || (info.objective && info.enemiesNear >= 6) ? 'surge'
       : info.enemiesNear >= 3 || info.objective ? 'combat' : 'anticipation';

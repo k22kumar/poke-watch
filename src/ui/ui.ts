@@ -10,6 +10,7 @@ import { BODY_KINDS, BODY_TEMPLATES } from '../rules/materials';
 import { weightClass } from '../rules/species';
 import { debugLine, debugTag } from '../sim/caplog';
 import { ELEMENT_DEFS, type Element } from '../rules/elements';
+import { HUD_ROWS, LOW_HEALTH_LIMITS } from '../rules/hud';
 import { SPECIES, SPECIES_BY_ID, type SpeciesDef } from '../rules/species';
 import { bodyOf, type SizeRules } from '../rules/sizing';
 import { traversalOf, unrecruitableReason } from '../rules/profiles';
@@ -29,6 +30,8 @@ import { h, btn } from './dom';
 import { TuningPanel } from './tuning';
 import { HudConsole } from './hudconsole';
 import { NO_FORCE, consoleModel, type ConsoleKeys, type HudForce } from './hudmodel';
+import { HudSplit } from './hudsplit';
+import { EffectClock, NO_SPLIT_FORCE, refusedPress, splitModel, type SplitForce, type SplitModel } from './splitmodel';
 import { tagLineOf } from '../rules/tags';
 import { drawText, textWidth } from './font';
 import { registry } from '../assets/registry';
@@ -68,6 +71,8 @@ interface UIHooks {
   tuning(): { rules: any; ctx: SimContext | null; god(on: boolean): void; killAll(): void };
   /** developer roster (docs/PLAYABILITY.md): `dev` (?dev=1) adds the All Pokémon view to the partner screen */
   dev: boolean;
+  /** draw the split HUD in the console's place (?hud=split, task HC) */
+  splitHud: boolean;
   /** every species graded for player control, in registry order (sim/playability.ts plus the host's art check) */
   roster(): ControlReadiness[];
   /** the size rules of the run on screen (ctx.rules.size), the defaults before one: the developer roster's class labels */
@@ -133,6 +138,9 @@ export class UI {
   /** display-only overrides of what the console shows (the HUD lab): never written to the sim */
   force: HudForce = NO_FORCE;
   private con = new HudConsole();
+  /** the split HUD in the console's place (task HC, ?hud=split), or null */
+  private split: { hud: HudSplit; clock: EffectClock; shown: SplitModel | null } | null = null;
+  splitForce: SplitForce = NO_SPLIT_FORCE;
   private conKeys: ConsoleKeys | null = null; private conKeysOf = -1;
   private introT = 0;
   private mode: Mode = TITLE_MODES[0];
@@ -326,6 +334,12 @@ export class UI {
       H.obj,
       this.con.root,
     );
+    if (this.hooks.splitHud) {
+      // the split HUD (docs/COMBAT_HUD.md) in the console's place: over the red of a hit, under every message
+      this.split = { hud: new HudSplit(), clock: new EffectClock(), shown: null };
+      this.con.root.remove();
+      H.vignette.after(this.split.hud.root);
+    }
     // the gameplay HUD is the right console (task HU, docs/tasks/hud-console.md; the owner, 2026-11-28: "We will keep
     // the new HUD UI/UX"): health, Reflex and the kit as one block inset from the bottom-right corner
     // (ui/hudconsole.ts), the status chips in its health block. The corner card shows for a few seconds at the start of
@@ -357,7 +371,7 @@ export class UI {
     this.tuner = new TuningPanel(tuning, () => this.toggleTuning(), () => {
       const sp = this.hooks.tuning().ctx?.player.species;
       return sp ? { id: sp.id, name: sp.name } : undefined;
-    }, this.hooks.camValues);
+    }, this.hooks.camValues, this.hooks.splitHud ? HUD_ROWS : []);
   }
 
   /** the match's art is loading (main.ts startRun): a short line over the frozen first frame */
@@ -644,7 +658,7 @@ export class UI {
     }
     const hpf = Math.max(0, P.hp / P.maxHp) * 100;
     H.hpFill.style.width = hpf + '%';
-    H.hpFill.className = 'fill ' + (hpf <= 20 ? 'lo' : hpf <= 50 ? 'mid' : 'hi');
+    H.hpFill.className = 'fill ' + (hpf <= LOW_HEALTH_LIMITS.cardRed * 100 ? 'lo' : hpf <= LOW_HEALTH_LIMITS.cardYellow * 100 ? 'mid' : 'hi');
     this.hpLagTimer += dt;
     if (this.hpLagTimer > 0.1) { this.hpLagTimer = 0; H.hpLag.style.width = hpf + '%'; }
     H.hpText.textContent = `${Math.ceil(P.hp)}/${Math.round(P.maxHp)}`;
@@ -671,8 +685,21 @@ export class UI {
         this.conKeys = { basic: K.basic, moveA: K.moveA, moveB: K.moveB, dash: K.dash, guard: K.guard, touch: K.touch };
         this.conKeysOf = this.bindKey;
       }
-      this.con.update(consoleModel(ctx, this.conKeys, this.force));
+      if (this.split) {
+        this.split.shown = splitModel(ctx, this.conKeys, this.split.clock, this.splitForce);
+        this.split.hud.update(this.split.shown, dt, `${P.species.id}|${P.m.fainted || P.respawnT > 0}`);
+      } else this.con.update(consoleModel(ctx, this.conKeys, this.force));
     }
+  }
+
+  /** what the split HUD shows now, for its lab and its checks; null with the console */
+  get splitShown(): SplitModel | null { return this.split?.shown ?? null; }
+  get splitMap() { return this.split?.hud.map ?? null; }
+
+  /** a dash or a Guard was pressed (main.ts): the split HUD answers one that stamina refuses */
+  actionPress(press: { dash: boolean; guard: boolean }) {
+    const S = this.split, id = S?.shown && refusedPress(S.shown, press);
+    if (S && id) S.hud.refuse(id);
   }
 
   // ------------------------------------------------------------ squad strip

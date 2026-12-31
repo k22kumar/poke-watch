@@ -36,7 +36,7 @@ import { bootRecast } from './nav/web';
 import { bootThree } from './render/threeload';
 import type { ThreeView } from './render/threehost';
 
-import type { InputFrame, SimContext, SimEvent } from './sim/types';
+import { BTN, type InputFrame, type SimContext, type SimEvent } from './sim/types';
 import { UI } from './ui/ui';
 import { PerfHud } from './ui/perfhud';
 import { FpsMeter, fpsText } from './ui/fpscounter';
@@ -46,6 +46,7 @@ import { ObjectPanel } from './ui/objectpanel';
 import { objectChange } from './sim/objects';
 import { envelope } from './rules/envelope';
 import { HudLab } from './ui/hudlab';
+import { SplitLab } from './ui/splitlab';
 import { RETICLE, ReticleHold, reticleSize, reticleSvg } from './ui/reticle';
 import { CHASE_CONFIG, RETICLE_Y } from './render/camera';
 import { graphicsBackend, loadSettings, SETTINGS_DEFAULT, signalsPulse } from './ui/settings';
@@ -169,6 +170,8 @@ function ui_applySettings() {
   three?.display?.({ scale: settings.renderScale, aa: settings.aa, dyn: settings.dynRes });
   try { localStorage.setItem('poke-watch.settings', JSON.stringify(settings)); } catch { /* storage unavailable */ }
 }
+/** the split HUD (task HC, docs/COMBAT_HUD.md): a trial, off by default; without it the console is drawn as ever */
+const splitHud = params.get('hud') === 'split';
 const ui = new UI({
   // Start / Restart run inside the button's click (a user gesture): take the mouse there, so the run starts with mouse look
   start: (mode, species, seed) => { startRun(mode, species, seed); captureForPlay(); },
@@ -212,6 +215,7 @@ const ui = new UI({
     killAll: () => { if (!ctx) return; const E = ctx.enemies; for (let i = 0; i < E.hi; i++) if (E.alive[i]) killEnemy(ctx, i); },
   }),
   dev: params.has('dev'),
+  splitHud,
   roster: () => playRoster(),
   sizeRules: () => runSizeRules(ctx),
   become: (id) => become(id),
@@ -219,12 +223,27 @@ const ui = new UI({
 
 // the gameplay HUD is the right console (task HU, docs/tasks/hud-console.md; owner, 2026-11-28: "We will keep the new
 // HUD UI/UX"). ?hudlab adds keys that force what the console shows (ui/hudlab.ts); without it nothing of the lab runs
-const hudlab = params.has('hudlab') ? new HudLab({
+const hudlab = params.has('hudlab') && !splitHud ? new HudLab({
   force: () => ui.force,
   setForce: (f) => { ui.force = f; },
   reflexMax: () => (ctx ? memberCombat(ctx, ctx.player.m).reflexCharges : 2),
 }) : null;
 if (hudlab) (window as any).pokewatchHudLab = hudlab;
+// the split HUD's own lab: its keys force each state, and the approved mockup's scenes (ui/splitlab.ts)
+if (splitHud && params.has('hudlab')) (window as any).pokewatchHudLab = new SplitLab({
+  now: () => { const M = ui.splitShown; return { maxHp: M?.maxHp ?? 100, dash: M?.stamina.unit || 1, max: M?.stamina.max ?? 1 }; },
+  set: (f) => { ui.splitForce = f; still.owe(); },
+  map: () => ui.splitMap,
+  press: (p) => ui.actionPress(p),
+});
+/** the split HUD answers a dash or a Guard that stamina refuses: told of each press once, before the tick spends it */
+let askedBefore = { dash: false, guard: false };
+function tellPress(inp: InputFrame) {
+  if (!splitHud) return;
+  const now = { dash: inp.dash, guard: ((inp.btn ?? 0) & BTN.guard) !== 0 };
+  ui.actionPress({ dash: now.dash && !askedBefore.dash, guard: now.guard && !askedBefore.guard });
+  askedBefore = now;
+}
 
 // balance rules (task BR, docs/BALANCE_RULES.md): the bundled rule file, reloaded on save under `npm run dev`. With
 // `reload: now` a saved change reaches the running match at once (recorded in the run with its tick); with `reload:
@@ -645,6 +664,7 @@ function frame(now: number) {
       let ev: SimEvent[];
       // dev trigger (docs/hero-shooter-pivot.md Q23): ?evolve=<seconds> starts a Breakthrough that far into the run
       if (evolveAt >= 0 && c.time >= evolveAt) { evolveAt = -1; startEvolution(c); }
+      tellPress(inp);
       ev = step(c, inp);
       onEvents(c, ev);
       if ((c.state as string) === 'over') { onEnd(c); return 'end'; }
@@ -720,6 +740,7 @@ function advance(seconds: number, opts: { bot?: boolean; input?: Partial<InputFr
       const view = renderer.viewSample();
       while (n-- > 0 && c.state !== 'over') {
         const inp: InputFrame = opts.bot ? botInput(c) : { ...sampleInput(c, view), ...(opts.input ?? {}) } as InputFrame;
+        tellPress(inp);
         onEvents(c, step(c, inp));
       }
     }

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { writeArt } from './lib/artfiles.mjs';
 import { writeEnvArt } from './lib/envfiles.mjs';
+import { hudFontCss, menuFontCss } from './lib/fonts.mjs';
 import { rapierWasm } from './lib/rapierwasm.mjs';
 import { navWasm } from './lib/navwasm.mjs';
 import { diskOutput } from './lib/output.mjs';
@@ -43,9 +44,8 @@ assertNoThree(out.metafile);
 const js = out.outputFiles.find((f) => f.path.endsWith('.js')).text;
 for (const f of out.outputFiles) if (!f.path.endsWith('.js')) write(f.path, f.contents);
 const tpl = fs.readFileSync('index.html', 'utf8');
-// the UI font ships inside the page (SIL OFL Pixelify Sans subset, content/fonts/)
-const font = fs.readFileSync('content/fonts/PixelifySans.woff').toString('base64');
-const css = `@font-face{font-family:'Pixelify Sans';src:url(data:font/woff;base64,${font}) format('woff');font-weight:400 700;font-display:block}\n` + fs.readFileSync('src/ui/style.css', 'utf8');
+// the letters ship inside the page (SIL OFL, content/fonts/)
+const css = menuFontCss() + hudFontCss() + fs.readFileSync('src/ui/style.css', 'utf8');
 const html = tpl.replace('/*__CSS__*/', () => css).replace('/*__JS__*/', () => js.replace(/<\/script/g, '<\\/script'));
 write(path.join(OUT, 'index.html'), html);
 // what an earlier build left in the build's own folders, now that the page names this one's files
