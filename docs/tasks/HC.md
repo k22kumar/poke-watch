@@ -5,7 +5,8 @@
 **Assumes:** D68, D65, D59, D60 (docs/STATUS.md R19, R20, R26, R39 to R44b, as changed by D68); TW3-P is merged and preset 9 is the
 game's camera; the `docs/DESIGN.md` rows "HUD" and "Camera".
 
-*2026-12-30: the look has a second round (docs/COMBAT_HUD.md section 10). Do not start before the owner's picks are recorded there. HC
+*2026-12-30: the look is picked (docs/COMBAT_HUD.md section 10). Do not start before the owner answers the study of the whole HUD
+(docs/research/hud-study.md): it may move the moves out of the corner, and this brief is then revised. HC
 also keeps the places for the map, the team, the objective and the knock-outs free, and draws nothing for them (ROADMAP row HM).*
 
 ## Goal
