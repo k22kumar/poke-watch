@@ -135,7 +135,8 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
 1. **A whole-suite run fills every core at any runner setting** (measured). `--jobs` and a gate's `slots` count slots,
    not cores: `npm test` starts 15 workers whatever they say. `--jobs 3` and `--jobs 12` give the same 44 to 45 s.
    `nice` gives way to other programs and removes no work. Task QM4; the suite stays fast (D64), and QM4 may limit its
-   workers only where the tests are not a run's longest path.
+   workers only where the tests are not a run's longest path. Done by QM4 (2026-12-31): four workers in `render` and
+   `full`; every other profile as before.
 2. **The energy mode on the adapter was High Power** (measured). Apple: "High Power Mode allows the fans to run at
    higher speeds" and "you may hear additional fan noise"; Automatic is the default. QM1 found the test suite no faster
    with it (one run in each mode). The owner stays on Automatic (D64).
@@ -162,7 +163,8 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
    `tools/sitecheck.mjs`, `tools/gpugate.mjs` and `tools/bootcheck.mjs` outlive a termination signal. The `est` values
    date from the runner's first commit (`test` 240 against 39 to 70 s) and order the queue badly. A worktree without
    `.venv` skips the Python gates: 13 runs, 11 whole reruns (none since 2026-12-21, by habit). The copy of the build
-   under `<run>/site-3d/site` is never pruned. Task QM4.
+   under `<run>/site-3d/site` is never pruned. Done by QM4 (2026-12-31, docs/tasks/QM4.md). Not changed: the three tools
+   still outlive a termination signal when they are run by hand; the runner ends them with all they started.
 10. **The runner records wall time only, and a result dies with its worktree** (read in code). No task can prove a
     saving in CPU time, and repeats cannot be counted without the session files. Done by QM2 (2026-12-30).
 11. **Part of the suite's work proves nothing new: an estimated 15 to 20 %** (mechanisms read in code; the seconds are

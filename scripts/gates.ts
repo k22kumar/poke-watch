@@ -7,8 +7,8 @@
 // <commit> is HEAD's short hash, with "-dirty" when the checkout has changes), each gate's log under
 // .gates/<commit>-<profile>/logs/. Several profiles (`--profile movement,render`, task CX) run the union of their gates
 // once each (the base gates once), with the logs under .gates/<commit>-movement+render/logs/, and write one summary per
-// profile: each holds its own gates and the run's wall time. At the end the run removes the `build/` folder of every
-// finished run but the newest four (KEEP_BUILDS); summaries and logs stay. Exits 1 when a gate failed. A gate whose script a later task writes is listed "not built
+// profile: each holds its own gates and the run's wall time. At the end the run removes the copies of the build of
+// every finished run but the newest four (KEEP_BUILDS, BUILD_COPIES); summaries and logs stay. Exits 1 when a gate failed. A gate whose script a later task writes is listed "not built
 // yet"; a browser gate with no browser to drive is "skipped": neither is a pass (the summary's `complete` is false).
 // The gates and profiles are data: scripts/lib/gateprofiles.ts.
 // Each gate's result also holds its CPU-seconds and its largest process's peak memory, and the summary holds what the run
@@ -21,7 +21,13 @@
 //                  run one at a time.
 //   --no-ref       skip the flag-off references
 //   --base <c>     the main commit the references are taken on (default: git merge-base HEAD main)
-//   --python <p>   the Python of tests/browser/*.py (default: $GATES_PYTHON, else .venv/bin/python)
+//   --python <p>   the Python of tests/browser/*.py (default: $GATES_PYTHON, else .venv/bin/python, else the shared
+//                  checkout's .venv/bin/python)
+// Slots (task QM4): a gate takes about its slots in cores, and the queue starts the longest path first. `npm test` starts
+// its own processes, cores minus one, unless another path of the run is longer than the tests: then it starts as many as
+// it has slots. A gate over its time limit is stopped and fails. An interrupt, a termination or a hang-up signal stops
+// every gate with all it started (scripts/lib/proctree.mjs); the run then writes no summary and exits with 128 plus the
+// signal's number.
 //   --list         print the profile's commands, one per line, and exit
 // Flag-off references (a gate's `reference`): the gate's flag-off command, run once per base commit in a clean snapshot of
 // that commit (.gates/ref/<commit>/tree, git archive plus a link to node_modules), cached under .gates/ref/<commit>/; the
@@ -29,10 +35,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { GATES, PROFILE_NAMES, type GateDef, type ProfileName } from './lib/gateprofiles';
+import { GATES, PROFILE_NAMES, limitOf, type GateDef, type ProfileName } from './lib/gateprofiles';
 import {
-  COMPARES, KEEP_BUILDS, browserMissing, buildsToPrune, defaultJobs, judge, checkSummary, fill, git, parseProfiles, planProfiles, profileSlice, refPaths,
-  schedule, shellLine, snapshot, summarize, type Ctx, type GateResult, type Job, type RefResult, type Summary,
+  BUILD_COPIES, COMPARES, KEEP_BUILDS, browserMissing, buildsToPrune, defaultJobs, judge, checkSummary, fill, git, limitWorkers, parseProfiles, planProfiles,
+  profileSlice, refPaths, schedule, shellLine, snapshot, summarize, venvPython, type Ctx, type GateResult, type Job, type RefResult, type Summary,
 } from './lib/gaterun';
 import { parseRunLog } from './lib/loadstats.mjs';
 import { cpuNote, installed, machineState, recordPath, recordText, runLogPath, treeHashes, type RunLine } from './lib/runcost';
@@ -51,11 +57,13 @@ const head = git(root, 'rev-parse', '--short=12', 'HEAD') ?? 'nocommit';
 const dirty = (git(root, 'status', '--porcelain') ?? '') !== '';
 const name = `${head}${dirty ? '-dirty' : ''}-${profile}`;
 const runDir = path.join(root, '.gates', name);
-const ctx: Ctx = { root, run: runDir, build: path.join(runDir, 'build'), python: opt('--python') ?? process.env.GATES_PYTHON ?? path.join(root, '.venv', 'bin', 'python') };
+const gitDir = git(root, 'rev-parse', '--path-format=absolute', '--git-common-dir'), sharedCheckout = gitDir ? path.dirname(gitDir) : null;
+const ctx: Ctx = { root, run: runDir, build: path.join(runDir, 'build'), python: opt('--python') ?? process.env.GATES_PYTHON ?? venvPython(root, sharedCheckout) };
 const plan = planProfiles(profiles);
 // the same command as a record holds it: every path relative to the repository
 const recorded: Ctx = { root: '.', run: path.relative(root, runDir), build: path.relative(root, ctx.build), python: recordPath(ctx.python, root) };
-const cmdOf = (g: GateDef) => shellLine(fill(g.run, recorded));
+const envOf = new Map<string, Record<string, string>>();
+const cmdOf = (g: GateDef) => [...Object.entries(envOf.get(g.id) ?? {}).map(([k, v]) => `${k}=${v}`), shellLine(fill(g.run, recorded))].join(' ');
 
 if (argv.includes('--list')) {
   for (const g of plan) console.log(`${g.id.padEnd(18)} ${g.notBuilt ? `(not built yet: ${g.notBuilt}) ` : ''}${g.alone ? '(alone) ' : ''}${shellLine(fill(g.run, ctx))}`);
@@ -65,6 +73,7 @@ if (argv.includes('--list')) {
 const t0 = performance.now(), startedAt = new Date().toISOString();
 fs.rmSync(runDir, { recursive: true, force: true });
 fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true });
+fs.writeFileSync(path.join(runDir, 'runner'), `${process.pid}\n`); // a run whose runner is gone is not going any more (the pruning below)
 const trees = treeHashes(root), machineStart = machineState();
 const rel = (p: string) => path.relative(root, p);
 const clock = () => new Date().toTimeString().slice(0, 8);
@@ -84,7 +93,7 @@ for (const g of plan) {
   tree ??= snapshot(root, base);
   if (!tree) { refs.push({ id: r.id, gate: g.id, commit: base, cached: false, status: 'failed', note: `could not snapshot ${base}`, result: null, log: null }); continue; }
   refs.push({ id: r.id, gate: g.id, commit: base, cached: false, status: 'skipped', note: 'not run', result: rel(P.result), log: rel(P.log) });
-  refJobs.push({ key: `ref:${r.id}`, argv: fill(r.run, { ...ctx, root: tree }, P.result), cwd: tree, log: P.log, slots: g.slots ?? 1, alone: !!r.alone, est: g.est ?? 60, after: [] });
+  refJobs.push({ key: `ref:${r.id}`, argv: fill(r.run, { ...ctx, root: tree }, P.result), cwd: tree, log: P.log, slots: g.slots ?? 1, alone: !!r.alone, est: g.est ?? 60, after: [], limitSec: limitOf(g) });
 }
 
 // ---- the gates
@@ -102,17 +111,21 @@ for (const g of plan) {
 }
 const gateJobs: Job[] = plan.filter((g) => !results.has(g.id)).map((g) => ({
   key: g.id, argv: fill(g.run, ctx), cwd: root, log: path.join(runDir, 'logs', `${g.id}.log`), slots: g.slots ?? 1, alone: !!g.alone, est: g.est ?? 60,
-  after: g.needs ?? [], group: g.browser ? 'browser' : undefined,
+  after: g.needs ?? [], group: g.browser ? 'browser' : undefined, limitSec: limitOf(g),
 }));
 // alone order: the references first (they warm nothing the gate reads: separate processes), then the gates in profile order
 const jobs = [...refJobs, ...gateJobs];
 const alone = jobs.filter((j) => j.alone).map((j) => j.key);
+const limits = plan.flatMap((g) => { const n = g.limited ? limitWorkers(jobs, g.id, g.limited, cap) : null; return n === null ? [] : [`${g.id} runs with ${n} workers: another path of this run is longer`]; });
+for (const j of gateJobs) if (j.env) envOf.set(j.key, j.env);
 
 console.log(`gates: profile ${profile} at ${head}${dirty ? ' (dirty)' : ''}, ${plan.length} gates, ${cap} CPU slots${refJobs.length ? `, ${refJobs.length} reference run(s) on ${base}` : ''}${alone.length ? `; alone at the end: ${alone.join(', ')}` : ''}`);
+for (const l of limits) console.log(l);
 for (const [id, r] of results) console.log(`${clock()}  ${r.status.padEnd(13)} ${id}: ${r.note}`);
 
 const gateOf = (key: string): GateDef | undefined => GATES[key];
 await schedule(jobs, cap, {
+  stop: (s, all) => console.log(`\n${clock()}  stopped by ${s}: ${all ? 'every gate and what it started has ended' : 'a process of a gate may be left, look for it'}; no summary written`),
   start: (j) => console.log(`${clock()}  start         ${j.key}`),
   skip: (j) => {
     const g = gateOf(j.key);
@@ -127,16 +140,17 @@ await schedule(jobs, cap, {
     if (j.key.startsWith('ref:')) {
       const r = refs.find((x) => `ref:${x.id}` === j.key)!;
       const def = plan.find((g) => g.reference?.id === r.id)!.reference!, P = refPaths(root, base!, def);
-      const ok = d.exit === 0 && fs.existsSync(P.result);
+      const ok = d.exit === 0 && !d.overLimit && fs.existsSync(P.result);
       r.status = ok ? 'ok' : 'failed'; r.note = ok ? `ran ${d.wallSec.toFixed(0)} s` : `exit ${d.exit}${d.signal ? ` (${d.signal})` : ''}`;
       if (ok) fs.writeFileSync(P.meta, JSON.stringify({ id: r.id, commit: base, cmd: shellLine(j.argv), exit: d.exit, wallSec: d.wallSec, at: new Date().toISOString() }, null, 1) + '\n');
       console.log(`${clock()}  ${ok ? 'reference' : 'ref failed'}     ${r.id} on ${base} (${d.wallSec.toFixed(0)} s)`);
       return;
     }
     const g = gateOf(j.key)!;
-    const v = judge(g, d.exit, out, root);
+    const read = judge(g, d.exit, out, root), v = { ok: read.ok && !d.overLimit, note: read.note };
     const said = recordText(v.note || `exit ${d.exit}`, root);
-    const note = d.signal ? `killed by ${d.signal}; ${said}` : said;
+    const left = d.mayBeLeft ? ' (a process of it may be left)' : '';
+    const note = d.overLimit ? `stopped at its time limit of ${j.limitSec} s${left}; ${said}` : d.signal ? `killed by ${d.signal}${left}; ${said}` : said;
     results.set(g.id, { id: g.id, what: g.what, cmd: cmdOf(g), script: g.script ?? null, exit: d.exit, wallSec: Math.round(d.wallSec * 10) / 10, cpuSec: d.cpuSec, peakMemMB: d.peakMemMB, log: rel(j.log), status: v.ok ? 'pass' : 'fail', note });
     // a benchmark (D49) is reported, never judged on its numbers: its status is pass when it ran to the end
     console.log(`${clock()}  ${(v.ok ? (g.benchmark ? 'reported' : 'pass') : 'FAIL').padEnd(13)} ${g.id} (${d.wallSec.toFixed(1)} s) ${note}`);
@@ -188,14 +202,19 @@ try {
 } catch (e) { costNote = `the run log was not written: ${recordText((e as Error).message, root)}`; }
 
 // ---- keep the builds of the newest runs only (CX); summaries and logs stay
+const gone = (dir: string) => {
+  let pid: number;
+  try { pid = Number(fs.readFileSync(path.join(dir, 'runner'), 'utf8')); } catch { return false; }
+  try { process.kill(pid, 0); return false; } catch (e) { return (e as NodeJS.ErrnoException).code === 'ESRCH'; }
+};
 const gatesDir = path.join(root, '.gates');
-const runs = fs.readdirSync(gatesDir, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== 'ref' && fs.existsSync(path.join(gatesDir, d.name, 'build')))
-  .map((d) => {
-    const dir = path.join(gatesDir, d.name);
-    return { dir, mtimeMs: fs.statSync(path.join(dir, 'build')).mtimeMs, finished: fs.existsSync(path.join(dir, 'finished')) || fs.existsSync(`${dir}.json`) };
+const runs = fs.readdirSync(gatesDir, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== 'ref')
+  .flatMap((d) => {
+    const dir = path.join(gatesDir, d.name), copy = BUILD_COPIES.map((b) => path.join(dir, b)).find((b) => fs.existsSync(b));
+    return !copy ? [] : { dir, mtimeMs: fs.statSync(copy).mtimeMs, finished: fs.existsSync(path.join(dir, 'finished')) || fs.existsSync(`${dir}.json`) || gone(dir) };
   });
 const pruned = buildsToPrune(runs, KEEP_BUILDS);
-for (const dir of pruned) fs.rmSync(path.join(dir, 'build'), { recursive: true, force: true });
+for (const dir of pruned) for (const b of BUILD_COPIES) fs.rmSync(path.join(dir, b), { recursive: true, force: true });
 
 // ---- the table
 const w = Math.max(...gates.map((g) => g.id.length));
