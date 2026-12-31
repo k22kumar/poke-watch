@@ -3,7 +3,7 @@
 **Type:** gameplay experiment.
 **Written:** 2026-12-30, main 2ce722d.
 *2026-12-31 (D77): the owner's verdict on HC is keep, so this task's condition is met. It runs after HC-P (both change
-`src/ui/splitmodel.ts`), on the split HUD without a flag for the HUD. The owner on the maximum: "stamina i hope is data driven so I can adjust if
+`src/ui/splitmodel.ts`) and HB, before DA2 (the owner: "Right after those two"), on the split HUD without a flag for the HUD. The owner on the maximum: "stamina i hope is data driven so I can adjust if
 needed the max amount of the bar". The first row of the table below is that number: any value, not only a multiple of a dash.*
 **Assumes:** D65, D68; docs/COMBAT_RESOURCES.md 3.4 and 3.8; HC is built and the owner has judged it.
 

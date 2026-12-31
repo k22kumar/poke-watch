@@ -21,7 +21,7 @@ little bit bigger so easy to read / see".
 2. **The corner console goes:** `src/ui/hudconsole.ts`, `src/ui/hudlab.ts`, `consoleModel` and its types in `src/ui/hudmodel.ts`, the `.hc`
    rules of `src/ui/style.css`, its status chips, and the limit `consoleYellow`. `ConsoleKeys` moves to `src/ui/splitmodel.ts`. The corner card
    at the start of a run, the squad cards and the reticle stay as they are.
-3. **Bigger status badges.** The badge and the distance between two take the size of "Open questions". The whole row scales with it: the ring,
+3. **Bigger status badges.** The badge goes from 34 to 42 px and the distance between two from 52 to 64 px (the owner, 2026-12-31). The whole row scales with it: the ring,
    the icon, the shields, the free places, the lock and the arrow already do.
 4. **The name over a badge follows the badge's size.** Today it stands at a fixed height (`.sp-pill`, `top: -61px`), so a bigger badge meets it,
    also when the owner moves the panel's slider. Its distance from the badge becomes a value in `SPLIT.status`. At 34 px it gives today's
@@ -67,12 +67,13 @@ same kind). ROADMAP D77, F139, F353.
 
 ## Open questions
 
-- **Decide now: the size of your own status badges.** Rendered in the game at 1080p on 2026-12-31, with the distance grown in step:
+- Decide now: none. **The size of your own status badges is answered (the owner, 2026-12-31): "B: 42 px"**, from a sheet of the four sizes in the
+  game at 1080p, with the distance grown in step:
 
 | Badge | Distance | Icon inside | |
 |---|---|---|---|
 | 34 px | 52 px | 17 px | today; under the 18 px that the accessibility guideline asks for an icon (docs/STATUS.md 7.12) |
-| **42 px** | 64 px | 21 px | recommended: "little bit bigger", and the smallest of the three that passes the guideline with room to spare |
+| **42 px** | 64 px | 21 px | **picked**: "little bit bigger", and the smallest of the three that passes the guideline with room to spare |
 | 48 px | 73 px | 24 px | |
 | 56 px | 86 px | 29 px | the row starts to weigh as much as the health bar |
 

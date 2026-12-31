@@ -1,5 +1,7 @@
 # DA2: the data foundation
 
+*2026-12-31 (D77): STM (stamina) runs before this task.*
+
 **Type:** engineering refactor. Every scenario prints "as recorded".
 **Written:** 2026-12-31, main 6ccf1a6.
 **Assumes:** D72, D22, D28, D10; docs/DATA.md; TW4 and HB are merged (D70).
