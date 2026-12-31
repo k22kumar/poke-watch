@@ -7,20 +7,21 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { writeChanged } from './writechanged.mjs';
 
 export function rapierWasm(outDir) {
   return {
     name: 'rapier-wasm',
     setup(build) {
-      build.onStart(() => { fs.rmSync(path.join(outDir, 'physics'), { recursive: true, force: true }); });
+      // once, not in onStart: the dev server's rebuilds keep the copy (task QM3)
+      fs.rmSync(path.join(outDir, 'physics'), { recursive: true, force: true });
       build.onResolve({ filter: /^\.\/rapier_wasm3d$/ }, (a) => (a.importer.includes(`${path.sep}@dimforge${path.sep}`) ? { path: path.join(a.resolveDir, 'rapier_wasm3d_bg.js') } : undefined));
       build.onResolve({ filter: /rapier_wasm3d_bg\.wasm$/ }, (a) => ({ path: a.path.startsWith('.') ? path.join(a.resolveDir, a.path) : path.resolve('node_modules', a.path), namespace: 'rapier-wasm-url' }));
       build.onLoad({ filter: /.*/, namespace: 'rapier-wasm-url' }, (a) => {
         const bytes = fs.readFileSync(a.path);
         const hash = crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 8);
         const name = `physics/${path.basename(path.dirname(a.path))}.${hash}.wasm`;
-        fs.mkdirSync(path.join(outDir, 'physics'), { recursive: true });
-        fs.writeFileSync(path.join(outDir, name), bytes);
+        writeChanged(path.join(outDir, name), bytes);
         return { contents: `export default ${JSON.stringify('./' + name)};`, loader: 'js' };
       });
     },
