@@ -56,7 +56,9 @@ Branch `feat/qm8-idle-load`.
 2. **The still gate** (`src/render/stillgate.ts`, `src/main.ts`): docs/RENDER3D.md "A screen that stands still". A pause
    is drawn once, then only when something changes it. An ended run plays its last effects out for 3 s, then stands.
 3. **The time away is no frame's time**: the tab shown again restarts the frame clock, and neither the statistics nor
-   dynamic resolution takes an interval in which frames were held back.
+   dynamic resolution takes an interval in which frames were held back. The first 4 frames of play after a standing
+   screen pass at most 33 ms each. Without that, a first draw slowed to 200 ms (forced) became a jump of 83 ms in play,
+   once for each slow frame; with it the longest step is 33 ms. Ordinary resumes step by 17 ms.
 4. **The title without the window's focus** draws 30 frames a second; its backdrop turns as fast.
 5. **The HUD's looping CSS animations** stand with the screen.
 6. `tools/stillcheck.mjs` plays all of it on the built page. It is the gate `still-3d` of the `render` profile. On the
@@ -68,7 +70,8 @@ Method: the built page in Chrome's headless mode, 1728 x 1117 at pixel ratio 2, 
 the page picks. One process tree a reading, 15 s, from the kernel's per-process counters: CPU time, graphics time,
 instructions, bytes handed to the disk. Frames, passes and particles are counted in the page: they are exact. The CPU
 share differs by up to 40 % between equal readings, because the system picks fast or slow cores (the title read 47 %
-and 28 % on code that did not change for it), and other work ran on the machine. Read it for its size only. "Before" is main 974c869.
+and 28 % on code that did not change for it), and other work ran on the machine. Read it for its size only. "Before" is
+main 974c869.
 
 | State | Frames, shadow maps a second | Render passes a second | CPU of one core | Graphics time | Particles over the reading |
 |---|---|---|---|---|---|
@@ -88,6 +91,8 @@ and 28 % on code that did not change for it), and other work ran on the machine.
   from 1.22 to 0.90 thousand million a second. Read in turn twice on one build: 1.25 to 0.72, and CPU 28.6 % to 18.2 %.
 - **Causes apart.** Of the ten-minute pause before: emptying its particle list took graphics time from 38 % to 25 % and
   instructions from 1.45 to 1.26. The rest was drawing an unchanged scene.
+- **Power of the whole machine**, the builds in turn: paused 12.9 to 13.3 W before, 7.1 to 8.1 W after, 7.0 to 7.1 W with
+  no game (docs/LOAD_AUDIT.md "The open game after QM8").
 - **Memory** did not grow in any state, before or after (20 to 25 MB of page memory). **Disk**: 0 to 0.12 MB a reading,
   the browser's own.
 - **What a pause still costs**: about half is the frame loop (3 of 6 % of a core), which polls the gamepad; the rest is the
@@ -98,7 +103,8 @@ and 28 % on code that did not change for it), and other work ran on the machine.
 |---|---|---|---|---|
 | Before, 78 s | 48, 437, 423, 417, 25 | 17 ms | 18 ms | 60 |
 | After, 40 s | 44, 41, 33, 64, 25 | 17 ms | 18 ms | 60 |
-@@RESUME600@@
+| Before, 600 s | 50, 2497, 2479, 2478, 24 | 17 ms | 17 ms | 60 |
+| After, 600 s | 50, 54, 33, 25, 25 | 17 ms | 18 ms | 60 |
 - **Play is the same picture**: `tools/framecheck.mjs` against 974c869, on WebGL 2 and WebGPU: the hero at the spawn, a
   shot and a crowd are pixel-identical. The title differs by 97 and 186 pixels, all air particles: capture mode gave the
   title no time for them, unlike the page, and now it does.
@@ -110,7 +116,7 @@ and 28 % on code that did not change for it), and other work ran on the machine.
 - Headless Chrome cannot hide a tab. The hidden tab's own cost was not measured again: QM1 read 0 frames there, since
   the browser stops the frames. The return to the tab is tested with the page's own event.
 - The owner's Chrome draws at 120 on the laptop's screen, twice these rates.
-- Power: only the whole machine's can be read, and other work ran on it (docs/LOAD_AUDIT.md "The open game after QM8").
+- Power is the whole machine's, read for a pause only. No tool here reads one program's graphics power. Heat was not read.
 
 ### Trade-offs
 

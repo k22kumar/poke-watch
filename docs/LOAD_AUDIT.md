@@ -200,7 +200,7 @@ QM1's verdicts are under "The verdicts" below: S1 and S2 confirmed, S3 open, S4 
 ## Not measured
 
 - Fan speed and the chip's temperature.
-- The cost of a fresh pause, and of a fully covered window.
+- The cost of a fully covered window.
 - A whole suite run on the efficiency cores.
 - The graphics chip's share. (The CPU-seconds of the `render` gates: docs/tasks/QM2.md "Measured". The gates of the
   other profiles are recorded by their next runs.)
@@ -368,6 +368,28 @@ at the end of every state (one reading each).
   so this row does not show what a fully covered window does.
 - The external screen draws more frames for less power. It has under half of the laptop screen's pixels.
 - An open, visible game costs 10 to 22 W above no game. The suite at 15 workers costs about 74 W above idle, for 42 s.
+
+### The open game after QM8
+
+Measured on 2026-12-30 for task QM8 (docs/tasks/QM8.md "Measured" holds the frames, passes, processor share and
+particles of every state). The machine's power with a paused game, old and new build in turn, in headless Chrome at 60
+frames a second, 1728 x 1117 at pixel ratio 2. Each reading is three minutes; the first minute holds the start of the
+browser and is not counted. The one-minute load average was 1.1 to 2.4 in the counted minutes.
+
+| State, in the order read | Power, minute 2 and 3 | Draws in the three minutes | Particles at the end |
+|---|---|---|---|
+| Paused, after QM8 | 8.1, 7.2 W | 1 | 45 |
+| Paused, before (974c869) | 12.9, 12.9 W | 11,237 | 983 |
+| No game | 7.1, 7.0 W | - | - |
+| Paused, after QM8 | 7.2, 7.1 W | 1 | 48 |
+| Paused, before | 13.3, 12.9 W | 11,237 | 981 |
+
+- **A pause cost about 6 W above no game. It now costs 0 to 1 W.** Measured for the first three minutes of a pause.
+- Not comparable with the table above: that is the owner's Chrome window at 120 frames a second. There the pause cost
+  about 20 W above no game with a full particle list. The new build was not read there, so the saving on the owner's
+  screen is an estimate: most of those 20 W, since nothing is drawn.
+- An earlier reading of both builds was thrown away. Other work drew about 14 W during one build's turn only.
+- The battery's use follows the power. Heat and fan speed were not read.
 
 ### The verdicts
 
