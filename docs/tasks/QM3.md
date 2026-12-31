@@ -71,7 +71,8 @@ Branch `chore/qm3-dev-server`. No design question was open. Scope item 3 was not
 ### Measured
 
 QM1's method (`scripts/spike/qm1-dev.mjs` on `spike/qm1`: headless Chromium at the title), extended with the page's
-load, edits and saves. One run before (59efae3) and one on the final code.
+load, edits and saves. One run before (59efae3) and one after, on the code before review round 1's listen change. A
+shorter run on the final code (the page open for 15 s) gave the same result.
 
 | Reading | Before | After |
 |---|---|---|
@@ -111,3 +112,7 @@ load, edits and saves. One run before (59efae3) and one on the final code.
   code change, so the branch had a second round. After it, the server listens on `0.0.0.0` only, and a shorter run
   gave the same result.
 - Noted by the reviewer: the three.js side file differs by checkout. Older than QM3: F338.
+
+### Review round 2 (2026-12-30): ACCEPT, 1 record item
+
+- Record: "Measured" did not say that its long run came before the listen change. Fixed above.
