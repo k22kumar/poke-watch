@@ -108,7 +108,7 @@ export function repeats(log) {
   const seen = new Set();
   let clean = 0;
   for (const r of log) {
-    if (r.dirty) continue;
+    if (r.dirty || r.reused) continue; // a reused run ran nothing (QM6)
     clean++;
     const key = (k) => (r[k] ? `${k} ${r.profile} ${r[k]}` : null);
     const kind = Object.keys(kinds).find((k) => seen.has(key(kinds[k][0])));
@@ -117,4 +117,19 @@ export function repeats(log) {
   }
   for (const o of Object.values(out)) { o.wallSec = Math.round(o.wallSec); o.cpuSec = Math.round(o.cpuSec); }
   return { runs: log.length, clean, ...out };
+}
+
+/** What the reuse of results did (QM6): how many runs were reused, and each gate that passed and failed on identical inputs. The
+ *  second shows a check that fails now and then, or an input that the rule does not see. */
+export function reuseReport(log) {
+  const seen = new Map();
+  for (const r of log) {
+    if (r.dirty || r.reused || !r.inputs) continue;
+    for (const [id, g] of Object.entries(r.gates ?? {})) {
+      if (g.status !== 'pass' && g.status !== 'fail') continue;
+      const key = `${id} ${g.form ?? ''} ${r.inputs}`, o = seen.get(key) ?? { gate: id, inputs: r.inputs, pass: 0, fail: 0 };
+      o[g.status]++; seen.set(key, o);
+    }
+  }
+  return { reused: log.filter((r) => r.reused).length, both: [...seen.values()].filter((o) => o.pass && o.fail) };
 }

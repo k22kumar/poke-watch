@@ -14,3 +14,4 @@ export interface HeavyWeek {
 export function heavyByWeek(runs: HeavyRun[]): HeavyWeek[];
 export interface Repeat { runs: number; wallSec: number; cpuSec: number }
 export function repeats(log: RunLine[]): { runs: number; clean: number; sameCommit: Repeat; sameTree: Repeat; sameButDocs: Repeat };
+export declare function reuseReport(log: unknown[]): { reused: number; both: { gate: string; inputs: string; pass: number; fail: number }[] };

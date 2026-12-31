@@ -78,7 +78,8 @@ nothing compiled it earlier): one long frame at the start of every match and a s
   `?go=1` path, with no title backdrop before it) would throw mid-pass (`tests/prepare3d.test.ts`).
 - **The report** (`pokewatchThree.report()`): `prepare` (the last preparation: `ms`, `compileMs`, `warmMs`, `pipelines`
   made) and `pipelines` (the pipelines three holds now; a count that moves in play is a first use). `tests/browser/range.py`
-  (gate `range-3d`) checks that the match was prepared and that firing at the dummy made no new pipeline.
+  checks that the match was prepared (gates `range-3d` and `site-3d`) and that firing at the dummy made no new pipeline (gate `site-3d`,
+  which plays the whole check; `range-3d` stops before the first shot, QM6).
 - **What it does not cover:** art that arrives during a match (a species spawned later, `pokewatch.spawn`) makes its
   sheet's card at its first draw. It does not happen on the range: its targets are the match's art.
 
@@ -2234,7 +2235,7 @@ Each is undoable without moving a recorded decision or a shipped baseline, cover
     fill every list before `prepare` draws. Fixes a throw on the `?go=1` path. Test: `tests/prepare3d.test.ts`.
 53. **(SM-D) The hidden frame draws every empty list at one instance.** Alternative: compile only (the cold run then
     kept a 133 ms frame at the first glow on both backends, with no pipeline made). Never shown: the shown frame follows
-    in the same task. Covered by `range-3d` (no pipeline made by firing) and smoothstart.
+    in the same task. Covered by `site-3d` (no pipeline made by firing; `range-3d` until QM6) and smoothstart.
 54. **(SM-D) The harness's first gameplay frame is the first frame that draws the match**, not the first that steps
     the sim: the stepped-frame definition put the start after the long frame in 3 of 12 runs, hiding it.
 55. **(SM-D) Compatibility is measured with `?backend=webgl`**, the same backend the saved setting picks (D50 keeps the

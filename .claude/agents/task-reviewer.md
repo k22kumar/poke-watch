@@ -40,7 +40,8 @@ In a later round, report a new finding in unchanged work only when it is blockin
 0. Run `npx tsx scripts/prereview.ts <ID>` in the task's worktree. It checks what a script can check: the branch holds
    `main`'s tip, the worktree is clean, the gate result for the head commit, the owner's paths and the guards, deleted
    and moved files, the row's end state, the new F-numbers. Each FAIL line is a blocking item, unless you show that the
-   script is wrong. Use its "facts for the report" to check the report's numbers.
+   script is wrong. Use its "facts for the report" to check the report's numbers. Its `evidence` line says that the recorded gate
+   result is complete, valid and for the head's exact inputs (check 5).
    - The conductor may give you `--deleted-named` and `--owner-approved` values, each with where the brief or the
      record names the file or holds the owner's approval. Read that place first. Run the check with a value only when
      the place says what the conductor says it does; the line is then a note that lists the files. Without it, run
@@ -71,10 +72,12 @@ Do every check. Note each result, with the command or file:line that shows it.
    state only the flag reaches). No new test pins a feel value. No shipped baseline was re-recorded. The row ends
    "ready to play".
 5. **Claims.** Check every claim in the draft report against the repository: counts, numbers, file names, "unchanged",
-   "identical". Gates: reuse the recorded result when the pre-review check prints "reusable" for it (the rule:
-   docs/PROCESS.md "Gates"). Then read it and rerun only `npx tsx scripts/gates.ts --profile base` yourself. Otherwise,
-   or when a gate in it is in doubt, rerun `npx tsx scripts/gates.ts --profile <the brief's profile>`. Read the JSON
-   summary under `.gates/`. A speed check that is `disturbed` has no verdict: it is not a pass, whatever its number says; one that passed after
+   "identical". Gates: read the recorded result; do not rerun it by default (D75; docs/PROCESS.md "Gates"). Confirm from the pre-review check's `gates`
+   and `evidence` lines that it is complete, valid and applicable, and read the JSON summary under `.gates/`. Run checks yourself
+   (`npx tsx scripts/gates.ts --profile <name> --fresh`, or one gate's command) when the evidence is insufficient, when a claim and a log
+   disagree, or when the change carries a risk that the recorded gates do not cover. When the pre-review check prints a `runner` note, always
+   run `npx tsx scripts/gates.ts --profile base --fresh`. Say what you ran and why. An `inconclusive` speed check is not a pass. A `pass after
+   a retry` is a pass when the report quotes its readings and does not name the machine as the cause. A speed check that is `disturbed` has no verdict: it is not a pass, whatever its number says; one that passed after
    disturbed tries (`earlier`) is a pass. Name every gate that did not pass (fail, skipped, not built yet), and say whether the brief
    allows it. "GATES PASS, INCOMPLETE" is not a pass unless the brief allows each missing gate.
 6. **Decided without asking.** Each item meets D10's three conditions: it can be undone without moving a recorded

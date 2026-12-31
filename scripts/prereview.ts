@@ -15,6 +15,9 @@
 //   --reviewed <commit>      after an ACCEPT with record items: fail when a path that is not a record (a file under
 //                            docs/, or a Markdown file) carries another patch than at that commit. The patches are the
 //                            branch's own (from its merge base with main), so a clean rebase passes (F315)
+// The recorded gate result (task QM6, D75): the check works out the head's inputs itself, asks the reuse rule about the run
+// that holds the results (the fresh one, when the head's summary reuses it), and judges every gate's log again. So a line
+// "evidence ok" means that the result is complete, valid and applicable, and nobody has to run `base` again for that.
 // An option without a value is an error (exit 2): it never skips its check.
 // The rules are in scripts/lib/prereview.ts (tests: tests/prereview.test.ts).
 import fs from 'node:fs';
@@ -22,11 +25,14 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { balanceNotice } from './lib/balancenotice';
-import { GATES, PROFILE_NAMES } from './lib/gateprofiles';
-import { checkSummary, type Summary } from './lib/gaterun';
+import { GATES, PROFILE_NAMES, type ProfileName } from './lib/gateprofiles';
+import { checkSummary, planProfile, venvPython, type Summary } from './lib/gaterun';
+import { parseRunLog } from './lib/loadstats.mjs';
+import { bothPlays, branchChanges, checkFiles, earlierResults, whyNot } from './lib/reuse';
+import { inputsKey, runInputs, runLogPath, treeHashes } from './lib/runcost';
 import {
   addedFNumbers, allowedNotBuilt, changedPatches, claimedPaths, definedFNumbers, deletedFindings, failed, gateFacts, nonRecordPaths,
-  ownerFindings, parseArgs, parseNameStatus, profilesNamed, reuseOf, rowState, testsWithRemovals, type Finding, type GuardLib,
+  ownerFindings, parseArgs, parseNameStatus, profilesNamed, bothPlaysAsked, reuseOf, rowState, runnerFindings, testsWithRemovals, type Finding, type GuardLib,
 } from './lib/prereview';
 
 const args = parseArgs(process.argv.slice(2));
@@ -86,6 +92,29 @@ else {
       summary = s;
       const r = reuseOf(s, head, allowedNotBuilt(brief, Object.keys(GATES)), profile);
       say(r.reusable ? 'ok' : 'fail', 'gates', `${path.relative(root, file)}: ${r.reusable ? 'reusable' : 'not reusable'}, ${r.why}`);
+      // complete, valid, applicable: read again here, not taken from the runner (QM6)
+      const ids = planProfile(profile as ProfileName).map((x) => x.id);
+      const src = s.reused ? path.join(root, s.reused.file) : file;
+      const source = src === file ? s : fs.existsSync(src) ? JSON.parse(fs.readFileSync(src, 'utf8')) as Summary : null;
+      const shared = g('rev-parse', '--path-format=absolute', '--git-common-dir').out;
+      const python = process.env.GATES_PYTHON ?? venvPython(root, shared ? path.dirname(shared) : null);
+      const plays = bothPlays(branchChanges(root), bothPlaysAsked(brief));
+      const inputs = runInputs(root, python, treeHashes(root).treeNoDocs);
+      const why = !source ? `the fresh run's summary ${s.reused!.file} is gone` : checkSummary(source)[0]
+        ?? ids.filter((x) => s.gates.find((y) => y.id === x)?.status !== source.gates.find((y) => y.id === x)?.status).map((x) => `${x}: the summary and the fresh run differ`)[0]
+        ?? whyNot(root, source, { ids, inputs, bothPlays: plays.need })?.why;
+      const run = s.reused ? `reused from ${s.reused.commit} (${s.reused.profile})` : 'a fresh run';
+      if (why) say('fail', 'evidence', `${run}: ${why}. Run npx tsx scripts/gates.ts --profile ${profile}`);
+      else say('ok', 'evidence', `${run}: all ${ids.length} gates of ${profile} are there, each log supports its status, the inputs are the head's; ${s.gates.filter((x) => x.form).map((x) => `${x.id} in its ${x.form} form (${plays.why})`).join(', ') || 'no gate with two forms'}`);
+      for (const x of s.gates.filter((y) => y.verdict)) say('note', 'speed', `${x.id}: ${x.note}`);
+      // what other runs said about the same files: a pass that came after a failure does not hide it (QM6)
+      const log = runLogPath(root), past = earlierResults(log && fs.existsSync(log) ? parseRunLog(fs.readFileSync(log, 'utf8')) : [], inputsKey(inputs), ids);
+      const where = (x: typeof past.open[number]) => `${x.id}: ${x.status} in the run of ${x.line.commit} (${x.line.profile}), on the same files`;
+      for (const x of past.open) say('fail', 'earlier', `${where(x)}; nothing merges on it (docs/PROCESS.md "Gates")`);
+      for (const x of past.seen) {
+        if (!x.passed) say('fail', 'earlier', `${where(x)}, and it has not passed since. Find the cause, then run npx tsx scripts/gates.ts --profile ${profile}`);
+        else if (!s.gates.find((y) => y.id === x.id)?.verdict) say('note', 'earlier', `${where(x)}; it passed ${x.status === 'fail' ? 'in a later run. The report says why it failed' : 'then: the report quotes the readings'}`);
+      }
     }
   }
 }
@@ -103,6 +132,10 @@ const procBase = g('show', `${base}:docs/PROCESS.md`).out, procHead = g('show', 
 if (section(procBase) !== section(procHead)) guards.push('docs/PROCESS.md "Owner\'s work"');
 out.push(...ownerFindings(owner, guards, all('--owner-approved')));
 if (claimed.patterns && !owner.length && !guards.length) say('ok', 'owner', `none of the ${changed.length} changed paths is the owner's (${claimed.patterns} patterns) or a guard`);
+
+// ---- a change to the runner or to a gate's own check: its recorded result is the change's own word (QM6)
+const own = new Map(await Promise.all(Object.values(GATES).filter((x) => !x.notBuilt && /\.(ts|mjs)$/.test(x.script ?? '') && fs.existsSync(path.join(root, x.script!))).map(async (x) => [x.id, await checkFiles(root, x)] as const)));
+out.push(...runnerFindings(changed, own));
 
 // ---- deleted files, test lines removed, baselines moved
 out.push(...deletedFindings(diff.deleted.filter((f) => f !== briefPath), brief, all('--deleted-named')));
