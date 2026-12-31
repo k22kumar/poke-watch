@@ -85,11 +85,11 @@ export const limitOf = (g: Pick<GateDef, 'est' | 'limit'>) => g.limit ?? Math.ma
 export const GATES: Record<string, GateDef> = {
   typecheck: {
     id: 'typecheck', what: 'TypeScript types (tsc --noEmit)', from: 'CLAUDE.md Commands; npm run check',
-    run: ['npm', 'run', 'typecheck'], script: 'tsconfig.json', est: 12, note: ['^.*error TS\\d+.*$'],
+    run: ['npm', 'run', 'typecheck'], script: 'tsconfig.json', est: 6, note: ['^.*error TS\\d+.*$'],
   },
   test: {
     id: 'test', what: 'every test suite, headless (npm test)', from: 'CLAUDE.md Commands; npm run check',
-    run: ['npm', 'test'], script: 'package.json', slots: 4, est: 45, limited: { env: 'TEST_WORKERS', est: 120 }, judge: 'nodeTest',
+    run: ['npm', 'test'], script: 'package.json', slots: 4, est: 45, limited: { env: 'TEST_WORKERS', est: 125 }, judge: 'nodeTest',
   },
   build: {
     id: 'build', what: 'the production build into the run\'s private directory (the 3 MB page budget)',
@@ -99,30 +99,30 @@ export const GATES: Record<string, GateDef> = {
   },
   checksum: {
     id: 'checksum', what: 'every replay scenario prints its recorded hashes', from: 'CLAUDE.md Commands (replay baseline)',
-    run: [...TSX, 'scripts/checksum.ts', 'all'], script: 'scripts/checksum.ts', est: 12, judge: 'checksum',
+    run: [...TSX, 'scripts/checksum.ts', 'all'], script: 'scripts/checksum.ts', est: 10, judge: 'checksum',
   },
   'stuckwatch-shapes': {
     id: 'stuckwatch-shapes', what: 'live deadlock watch on the shape test ground (mesh:shapeground): no TRAPPED',
     from: 'ROADMAP SH2 (docs/tasks/SH2.md scope 10: the watch on the test ground)',
     run: [...TSX, 'scripts/stuckwatch.ts', 'mesh:shapeground', '3', '--known', 'tests/fixtures/stuckwatch-known.json'],
-    script: 'scripts/stuckwatch.ts', est: 15, note: ['^player stuck episodes \\d+ .*?TRAPPED \\d+', '^known-site gate: .*$'],
+    script: 'scripts/stuckwatch.ts', est: 8, note: ['^player stuck episodes \\d+ .*?TRAPPED \\d+', '^known-site gate: .*$'],
   },
   'stuckwatch-mesh': {
     // the known list has no site on the range: for mesh:range it is empty, and adding one needs the owner
     id: 'stuckwatch-mesh', what: 'live deadlock watch on the shipped 3D range (mesh:range), seeds 1-3, both partners: no TRAPPED (no known site on the range)',
     from: 'ROADMAP X1a (docs/tasks/X1a.md item 11)',
     run: [...TSX, 'scripts/stuckwatch.ts', 'mesh:range', '3', '120', '--known', 'tests/fixtures/stuckwatch-known.json'],
-    script: 'scripts/stuckwatch.ts', est: 12, note: ['^player stuck episodes \\d+ .*?TRAPPED \\d+', '^known-site gate: .*$'],
+    script: 'scripts/stuckwatch.ts', est: 7, note: ['^player stuck episodes \\d+ .*?TRAPPED \\d+', '^known-site gate: .*$'],
   },
   jumptiming: {
     // X1b-1: on the 3D range (the defaults); it was jumptiming-rapier, the tile range on the physics flag
     id: 'jumptiming', what: 'jump input latency on the 3D range, the character controller', from: 'ROADMAP I1b (docs/OVERHAUL_3D.md "Movement (I1b)"); X1b-1',
-    run: [...TSX, 'scripts/jumptiming.ts'], script: 'scripts/jumptiming.ts', est: 50,
+    run: [...TSX, 'scripts/jumptiming.ts'], script: 'scripts/jumptiming.ts', est: 38,
     note: ['^(PASS|FAIL).*$'],
   },
   navhash: {
     id: 'navhash', what: 'the navigation hash of the authored 3D maps matches its fixture', from: 'ROADMAP I3 (docs/OVERHAUL_3D.md "Navigation (I3)"); X1b-1 (the authored maps)',
-    run: [...TSX, 'scripts/navhash.ts', '--check'], script: 'scripts/navhash.ts', est: 3, judge: 'navhash',
+    run: [...TSX, 'scripts/navhash.ts', '--check'], script: 'scripts/navhash.ts', est: 1, judge: 'navhash',
   },
   worldcheck: {
     id: 'worldcheck', what: 'the generator\'s gate classes A and C, the golden map hashes and real walkers on the generated maps', from: 'ROADMAP G1a (D13)',
@@ -132,7 +132,7 @@ export const GATES: Record<string, GateDef> = {
     id: 'three-signal', what: 'signal colours survive grade, fog and bloom (Chrome\'s new headless mode on the real GPU, both backends)',
     // X1b-1: on the shipped page (the 3D range); it ran on the tile game's range (?tiles=1) from X1a to X1b
     from: 'ROADMAP I2a; X1a; X1b-1', run: ['node', 'tools/three-signal.mjs', '{build}/index.html'], script: 'tools/three-signal.mjs',
-    needs: ['build'], browser: 'node', slots: 2, est: 32, judge: 'okLines',
+    needs: ['build'], browser: 'node', slots: 2, est: 31, judge: 'okLines',
   },
   'vis-3d': {
     id: 'vis-3d', what: 'natural hiding on the 3D range: a half-hidden Snorlax draws its visible part at full opacity, its marks show, and solid cover never fades for the camera (Chrome\'s new headless mode on the real GPU)',
@@ -143,13 +143,13 @@ export const GATES: Record<string, GateDef> = {
     id: 'range-3d', what: 'the merge check on the shipped page, no query (X1a): Rapier and recast loaded and used, the generated 3D range with colliders, the three.js scene drawing it',
     from: 'ROADMAP G1b, X1a; docs/tasks/X1a.md item 12; CLAUDE.md Browser checks',
     run: ['{python}', '-I', 'tests/browser/range.py', '{build}/index.html', '{run}/range-3d'],
-    script: 'tests/browser/range.py', needs: ['build'], browser: 'python', slots: 6, est: 70, note: ['^(PASS|FAILED: .*)$'],
+    script: 'tests/browser/range.py', needs: ['build'], browser: 'python', slots: 6, est: 73, note: ['^(PASS|FAILED: .*)$'],
   },
   'site-3d': {
     id: 'site-3d', what: 'the build staged as the deploy stages it, served over HTTP under a Pages-style subpath (/poke-watch/), and the shipped page\'s merge check there',
     from: 'ROADMAP X1a; D50 (owner, 2026-12-07); docs/tasks/X1a.md item 12',
     run: ['node', 'tools/sitecheck.mjs', '{build}', '{run}/site-3d', '--python', '{python}'],
-    script: 'tools/sitecheck.mjs', needs: ['build'], browser: 'python', slots: 6, est: 95, judge: 'okLines',
+    script: 'tools/sitecheck.mjs', needs: ['build'], browser: 'python', slots: 6, est: 98, judge: 'okLines',
   },
   'still-3d': {
     id: 'still-3d', what: 'a screen that stands still is not drawn again: a pause and an ended run draw nothing and make no particle, each thing that changes a pause redraws it, the resume has no jump and no burst, the title keeps to its rates and its speed of turn, play draws every frame, on a 144 Hz display too (Chrome\'s new headless mode on the real GPU)',
@@ -172,7 +172,7 @@ export const GATES: Record<string, GateDef> = {
   rigstats: {
     id: 'rigstats', what: 'the game\'s camera rides every replay track: the lens never rests within its clearance of a solid (0 frames)',
     from: 'ROADMAP I2b (F130); docs/tasks/TW3.md', run: [...TSX, 'scripts/rigstats.ts', '--gate'], script: 'scripts/rigstats.ts',
-    est: 15, note: ['^all .*$', '^(PASS|FAILED: .*)$'],
+    est: 13, note: ['^all .*$', '^(PASS|FAILED: .*)$'],
   },
   holdplay: {
     id: 'holdplay', what: 'the Hold played on the 3D Hold map', from: 'ROADMAP G2b (D13)',
@@ -193,7 +193,7 @@ export const GATES: Record<string, GateDef> = {
     id: 'perf-sim-mesh-50', what: `sim cost per tick at ${REALISTIC_CROWD} Pokémon on the shipped 3D range (mesh:range, the shipped rules: the player's shots along the crosshair's line, D51) with the crosshair ray (p95 <= 2 ms, p99 <= 3 ms, min of 3)`,
     from: 'ROADMAP X1a (docs/tasks/X1a.md item 11); D49',
     run: [...TSX, 'scripts/perf-sim.ts', String(REALISTIC_CROWD), 'mesh:range', '--aim', '--repeat', '3', '--gate'], script: 'scripts/perf-sim.ts',
-    alone: true, est: 55, note: ['^min of \\d+: .*$', '^gate .*$'],
+    alone: true, est: 53, note: ['^min of \\d+: .*$', '^gate .*$'],
   },
   'perf-sim-mesh': {
     // LE (D56): one raw run, no --repeat. The three repeats took 203.5 s of a 299.5 s movement run for numbers nobody
@@ -201,7 +201,7 @@ export const GATES: Record<string, GateDef> = {
     id: 'perf-sim-mesh', what: 'sim cost per tick at 500 Pokémon on the shipped 3D range (mesh:range) with the crosshair ray: the scalability benchmark (D49), one raw run, printed, never judged',
     from: 'ROADMAP X1a (docs/tasks/X1a.md item 11); D49; LE (D56)',
     run: [...TSX, 'scripts/perf-sim.ts', '500', 'mesh:range', '--aim', '--gate'], script: 'scripts/perf-sim.ts',
-    alone: true, est: 72, note: ['^p50 .*$', '^benchmark .*$'], benchmark: true,
+    alone: true, est: 71, note: ['^p50 .*$', '^benchmark .*$'], benchmark: true,
   },
 };
 
