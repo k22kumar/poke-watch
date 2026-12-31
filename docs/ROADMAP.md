@@ -178,7 +178,7 @@ G1b (render side) and "G2" reads G2a (headless) or G2b, by the scopes in the tab
 | QM5 | The same proof for less work in the suite | queued, foundation | After QM1 and QM2. No brief yet (docs/LOAD_AUDIT.md findings 11 and 12). Every test, case and assertion stays; only setup changes. Estimated 90 to 110 of the 579 CPU-seconds of a suite run, and a lower memory peak. QM1's profile: 64 % of the camouflage-lint file's 8 s is one helper function made again for every pixel (`labLin` in `scripts/lib/rangelint.ts`). QM1's build count names the tests that rebuild one mesh most (`tests/rig3d-aim.test.ts`: 900 times, 22 s). |
 | QM6 | A check runs again only when something changed | queued, foundation | After QM2. No brief yet. It starts with the owner's decisions 3 to 6 and 8 of docs/LOAD_AUDIT.md (the run after a merge, a records-only commit, one failed speed check, the reviewer's own run, the merge check drawn twice in software), then builds what the owner picks (findings 5 to 8). |
 | QM7 | Speed checks that work beside an open game | queued, foundation | After QM1 and QM2. No brief yet (finding 15). `gpu-release`, `perf-sim` and `shapechange` report "disturbed", never pass or fail, and the owner never closes the game for a check. The budgets stay (D49, D50). |
-| QM8 | An open game costs less when nobody plays | queued, foundation | After QM1. No brief yet (findings 13 and 14). First the waste no player sees: the paused run's growing particle list, a shadow map redrawn when nothing changed. How often a paused, title or unfocused game draws is the owner's choice (`/design`), ranked by QM1's watts: paused about 27 W, playing 21 W, the title 19 W, a hidden tab 7 W, no game 6 W. |
+| QM8 | An open game costs less when nobody plays | done (2026-12-30) | `feat/qm8-idle-load`. Brief and record: docs/tasks/QM8.md; D67. A pause and an ended run are drawn once and then only when something changes them: 60 frames and 300 render passes a second before, 0 after, also after ten minutes; a pause's processor share fell from about 30 to 57 % of a core to about 6 %, its graphics time to 0. All 12 particle sources run on the sim's clock, so none pile up (2,501 after ten minutes before, 31 to 31 after) and nothing bursts on resume. The title without the window's focus draws 30 frames a second. Play is pixel-identical. New gate `still-3d`. Not built: a kept shadow map (it changes on every frame of play). Open for the owner: the frame rate of the title in use. F344 found. |
 | QM9 | Navigation meshes built once per process | queued, bet | After QM1 and QM5, with the owner's go. No brief yet. The bet: one suite run builds the same navigation mesh about 2,000 times (QM1 counted 2,563 builds, 255 of 512 s; about 214 s repeat a build of the same process), and tiles kept for the life of a process give the same navigation. Product code (F76). Proof: `navhash` and every replay "as recorded". |
 
 ### Owner decisions (2026-11-22)
@@ -1180,6 +1180,15 @@ docs/reference/range-concept).
     over a 0.9 m wall halfway to an enemy 10 m away; 43 of those shots hit the wall). D53 item 5 stands: the wall takes
     the hit. The owner judges it in play.
   - Tasks: TW4, TW5, TW7. Found: F340 to F342.
+- **D67 An open game that nobody plays (2026-12-30).** The owner's request for QM3 and QM8, as given:
+  1. "Fix particle accumulation during pause across ALL particle sources", "Avoid continuously rendering unchanged
+     scenes", "Avoid recalculating unchanged shadows and other expensive rendering work where safe", and "Optimize paused,
+     hidden, unfocused and idle states appropriately".
+  2. The limits: "Do not reduce active gameplay FPS, resolution, graphics quality, simulation accuracy or visual effects to
+     achieve these optimizations", and "Preserve intentional menu animations, controller input, audio behaviour, resizing
+     and immediate responsiveness when resuming."
+  - This settles what the QM8 row left to the owner for a pause (it stands still) and for a window without the focus.
+    Still the owner's: how often the title draws while it is in use. It draws at the display's rate today.
 
 ## Item 3: A1 plan (2026-11-22)
 
@@ -1779,6 +1788,14 @@ The audit's findings are in docs/LOAD_AUDIT.md, each with its task (QM1 to QM9).
   import resolves to the link's path and `three/webgpu` to the real path, so esbuild takes `three.webgpu.js` for two
   files (its metafile lists both). Task branches run their render gates on such a build. The deployed site has no link.
   A real path in `threeWebgpu` (`scripts/lib/threebundle.mjs`) would close it.
+
+### Found in QM8 (2026-12-30)
+
+- **F344. A projectile's trail and a rolling body's dust depend on the frame rate** [open; TW5]: they are made by chance
+  once a drawn frame (0.25, 0.35 and 0.04 a frame, `src/render/renderer.ts` `queuePixelFx`), not per second as every
+  other source is. A 120 Hz display shows twice the trail of a 60 Hz one, and slow motion shows more of it. Read in code.
+  Not changed: per-second chances would change the picture of play on one of the two displays, and QM8 changes nothing in
+  play.
 
 ### Found in TW3 (2026-12-20)
 
