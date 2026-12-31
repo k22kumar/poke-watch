@@ -4,14 +4,16 @@
 // counts the build reports (S2 decision 5: every task that adds a runtime library reports page and side-file bytes).
 import * as esbuild from 'esbuild';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { writeChanged } from './writechanged.mjs';
 
 /** 'three' (what three's addons may import) is the WebGPU build: importing three.module.js beside three.webgpu.js
- *  would bundle WebGLRenderer too (docs/spikes/S2-renderer.md "Import paths for the smallest bundle") */
-const threeWebgpu = {
+ *  would bundle WebGLRenderer too (docs/spikes/S2-renderer.md "Import paths for the smallest bundle"). The real path: esbuild
+ *  resolves 'three/webgpu' to it, and a worktree's linked node_modules would give one file two names (F338) */
+export const threeWebgpu = {
   name: 'three-webgpu',
-  setup(b) { b.onResolve({ filter: /^three$/ }, () => ({ path: path.resolve('node_modules/three/build/three.webgpu.js') })); },
+  setup(b) { b.onResolve({ filter: /^three$/ }, () => ({ path: fs.realpathSync('node_modules/three/build/three.webgpu.js') })); },
 };
 
 export async function buildThree(outDir, { minify = true, sourcemap = false, define = {}, write = writeChanged } = {}) {

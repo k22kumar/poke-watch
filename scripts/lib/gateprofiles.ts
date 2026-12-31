@@ -71,6 +71,14 @@ export interface GateDef {
   /** a speed check: it judges a time, so it reads the machine while it measures and may end "disturbed", with no verdict (QM7,
    *  D76). The name of its row in machineload.mjs LIMITS */
   speed?: keyof typeof LIMITS;
+  /** a speed check over its budget is read again beside main's version (QM6, D75; scripts/lib/speedretry.ts). `numbers`: the
+   *  judged numbers (ms) in the check's output, one group each (the last match counts). `over`: the line that says it is over
+   *  its budget; a failure without it is an ordinary failure. `margin`: how much slower than main's reading a retry may be
+   *  (ms); it is the spread of quiet readings of one version (docs/tasks/QM6.md "Measured") */
+  retry?: { numbers: Record<string, string>; over: string; margin: Record<string, number> };
+  /** the gate has a short form: these arguments ask for it. `est` and `slots` are the short form's, `complete` holds the
+   *  complete one's. The complete form runs when `bothPlays` (scripts/lib/reuse.ts) says so (QM6, D75) */
+  short?: { args: string[]; complete: { est: number; slots: number } };
   /** a benchmark (D49): it runs and prints its numbers, which are never judged; only a run that does not finish fails it.
    *  The runner prints "reported" for it, not "pass" */
   benchmark?: boolean;
@@ -145,10 +153,11 @@ export const GATES: Record<string, GateDef> = {
     needs: ['build'], browser: 'node', slots: 2, est: 8, judge: 'okLines',
   },
   'range-3d': {
-    id: 'range-3d', what: 'the merge check on the shipped page, no query (X1a): Rapier and recast loaded and used, the generated 3D range with colliders, the three.js scene drawing it',
+    id: 'range-3d', what: 'the shipped page opened from the disk, no query (X1a): Rapier and recast loaded and used, the generated 3D range with colliders, the three.js scene drawing it; it stops before the first shot, and plays the whole merge check when the way the page loads changed (QM6)',
     from: 'ROADMAP G1b, X1a; docs/tasks/X1a.md item 12; CLAUDE.md Browser checks',
     run: ['{python}', '-I', 'tests/browser/range.py', '{build}/index.html', '{run}/range-3d'],
-    script: 'tests/browser/range.py', needs: ['build'], browser: 'python', slots: 6, est: 73, note: ['^(PASS|FAILED: .*)$'],
+    script: 'tests/browser/range.py', needs: ['build'], browser: 'python', slots: 3, est: 28, note: ['^(PASS|FAILED: .*)$'],
+    short: { args: ['--short'], complete: { est: 73, slots: 6 } },
   },
   'site-3d': {
     id: 'site-3d', what: 'the build staged as the deploy stages it, served over HTTP under a Pages-style subpath (/poke-watch/), and the shipped page\'s merge check there',
@@ -172,6 +181,7 @@ export const GATES: Record<string, GateDef> = {
     from: 'ROADMAP X1a; D50 (owner, 2026-12-07); docs/RENDER3D.md "Budgets"',
     run: ['node', 'tools/gpugate.mjs', '{build}/index.html'], script: 'tools/gpugate.mjs',
     needs: ['build'], browser: 'node', est: 26, judge: 'okLines', note: ['WebGL 2 GPU p95 \\S+ ms', '^machine: .*$'], speed: 'gpu-release',
+    retry: { numbers: { p95: '^(?:ok  |FAIL|disturbed:.*verdict on) WebGL 2 GPU p95 ([\\d.]+) ms' }, over: '^FAIL WebGL 2 GPU p95 [\\d.]+ ms', margin: { p95: 0.2 } },
   },
   // task TW3-P: the game's camera's own clearance gate (its GPU cost is gpu-release's, solid cover against its fade vis-3d's)
   rigstats: {
@@ -188,6 +198,7 @@ export const GATES: Record<string, GateDef> = {
     from: 'ROADMAP SH4 (docs/SHAPES.md 3.12, 5.4)',
     run: [...TSX, 'scripts/shapechange.ts', '50', '--repeat', '3', '--gate'], script: 'scripts/shapechange.ts',
     alone: true, est: 44, note: ['^tick, changing: .*$', '^machine: .*$', '^GATE .*$'], speed: 'shapechange',
+    retry: { numbers: { p95: '^tick, changing: .*?p95 ([\\d.]+)', p99: '^tick, changing: .*?p99 ([\\d.]+)' }, over: '^GATE FAIL: tick p9', margin: { p95: 0.13, p99: 0.1 } },
   },
   'shapes-3d': {
     id: 'shapes-3d', what: 'the change yard on the page (?mesh=shapeground&shapes=1): each change asked is drawn again, no console error (Chrome\'s new headless mode on the real GPU)',
@@ -199,6 +210,7 @@ export const GATES: Record<string, GateDef> = {
     from: 'ROADMAP X1a (docs/tasks/X1a.md item 11); D49',
     run: [...TSX, 'scripts/perf-sim.ts', String(REALISTIC_CROWD), 'mesh:range', '--aim', '--repeat', '3', '--gate'], script: 'scripts/perf-sim.ts',
     alone: true, est: 53, note: ['^min of \\d+: .*$', '^machine: .*$', '^gate .*$'], speed: 'perf-sim',
+    retry: { numbers: { p95: '^min of \\d+: .*?p95 ([\\d.]+)', p99: '^min of \\d+: .*?p99 ([\\d.]+)' }, over: '^gate \\(.*: FAIL', margin: { p95: 0.02, p99: 0.03 } },
   },
   'perf-sim-mesh': {
     // LE (D56): one raw run, no --repeat. The three repeats took 203.5 s of a 299.5 s movement run for numbers nobody
@@ -209,6 +221,26 @@ export const GATES: Record<string, GateDef> = {
     alone: true, est: 71, note: ['^p50 .*$', '^machine: .*$', '^benchmark .*$'], benchmark: true,
   },
 };
+
+/** The files that decide how the page is built, loaded or fetched, the play script, the site check and the deploy (QM6, D75):
+ *  a branch that changes one runs the complete play from the disk too. A value that ends in / is a folder.
+ *  tests/reuse.test.ts fails when a file of src/ that fetches or reads the page's protocol, or a script of the build, is
+ *  missing. `src/main.ts` is not here: it only starts the loaders below, and both forms go through the whole start. */
+export const PAGE_FILES = [
+  'index.html', 'package.json', 'package-lock.json', '.nvmrc', 'tsconfig.json', '.github/workflows/deploy.yml',
+  'scripts/build.mjs', 'scripts/lib/artfiles.mjs', 'scripts/lib/envfiles.mjs', 'scripts/lib/fonts.mjs', 'scripts/lib/navwasm.mjs',
+  'scripts/lib/output.mjs', 'scripts/lib/png.mjs', 'scripts/lib/rapierwasm.mjs', 'scripts/lib/threebundle.mjs', 'scripts/lib/writechanged.mjs',
+  'src/assets/cries.ts', 'src/assets/loader.ts', 'src/audio/adaptive.ts', 'src/nav/recast.ts', 'src/nav/web.ts', 'src/physics/rapier.ts',
+  'src/physics/web.ts', 'src/render/three/envassets.ts', 'src/render/threeload.ts', 'src/ui/balancelive.ts',
+  'tests/browser/', 'tools/sitecheck.mjs',
+];
+/** The files of the runner itself: a change to one, or to a gate's own script, needs a fresh `base` by the reviewer (QM6). */
+export const RUNNER_FILES = [
+  'scripts/gates.ts', 'scripts/prereview.ts', 'scripts/lib/gateprofiles.ts', 'scripts/lib/gaterun.ts', 'scripts/lib/machineload.mjs',
+  'scripts/lib/prereview.ts', 'scripts/lib/proctree.mjs', 'scripts/lib/reuse.ts', 'scripts/lib/runcost.ts', 'scripts/lib/speedretry.ts',
+];
+/** how often `--again` may repeat an inconclusive speed check; then the owner reads the readings (QM6, D75) */
+export const AGAIN_LIMIT = 2;
 
 export type ProfileName = 'base' | 'movement' | 'nav' | 'world' | 'render' | 'hazards' | 'full';
 

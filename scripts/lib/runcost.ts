@@ -3,6 +3,7 @@
 // pressure, and the run log that outlives a worktree. scripts/lib/gaterun.ts runs the gates; scripts/gates.ts writes the
 // summary. Nothing here decides a verdict: a reading the platform cannot give is null.
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -50,18 +51,47 @@ export interface RunContext {
   packages: Record<string, string | null>;
   playwright: { node: string | null; python: string | null };
   machine: { start: MachineState; end: MachineState };
+  /** QM6: what decides a gate's result (`runInputs`), and the checkout at the end of the run; absent in an older summary */
+  inputs?: RunInputs;
+  end?: { commit: string; dirty: boolean };
+}
+/** Everything that can change a gate's result (task QM6, D75). A recorded result stands for another run only when all of
+ *  these are the same (scripts/lib/reuse.ts). */
+export interface RunInputs {
+  treeNoDocs: string | null; node: string; platform: string;
+  /** the hash of npm's own list of what is installed (null: no list). Playwright is not in it: `--no-save` */
+  packages: string | null;
+  playwright: { node: string | null; python: string | null };
+  /** the names of the environment variables that are set and change a gate */
+  env: string[];
 }
 
-/** HEAD's tree hash, and the hash of that tree without docs/ but with docs/OWNER_PATHS. The second is a real git tree,
+/** The environment variables that change what a gate does or how its programs run. tests/reuse.test.ts finds every variable
+ *  that the code reads, and wants it here or in its own list of harmless ones. */
+export const GATE_ENV = /^(?:PERF_RULES|MESHWALK_\w+|STUCK_\w+|CARDCLIP_\w+|NODE_OPTIONS|NODE_ENV|TSX_\w+|ESBUILD_\w+|PLAYWRIGHT_\w+|PYTHON(?:PATH|HOME))$/;
+export const gateEnv = (env: NodeJS.ProcessEnv = process.env) => Object.keys(env).filter((k) => GATE_ENV.test(k)).sort();
+
+export function runInputs(root: string, python: string, treeNoDocs: string | null, env: NodeJS.ProcessEnv = process.env): RunInputs {
+  let packages: string | null = null;
+  try { packages = crypto.createHash('sha256').update(fs.readFileSync(path.join(root, 'node_modules', '.package-lock.json'))).digest('hex').slice(0, 16); } catch { /* no list */ }
+  return {
+    treeNoDocs, node: process.version, platform: `${process.platform} ${process.arch} ${os.release()}`, packages,
+    playwright: { node: versionOf(root, 'playwright'), python: pythonPlaywright(python) }, env: gateEnv(env),
+  };
+}
+/** One name for a set of inputs, for the run log. */
+export const inputsKey = (i: RunInputs) => crypto.createHash('sha256').update(JSON.stringify([i.treeNoDocs, i.node, i.platform, i.packages, i.playwright.node, i.playwright.python, i.env])).digest('hex').slice(0, 16);
+
+/** A commit's tree hash (HEAD's by default), and the hash of that tree without docs/ but with docs/OWNER_PATHS. The second is a real git tree,
  *  written with a temporary index, so the checkout's own index and files are untouched. */
-export function treeHashes(root: string): { tree: string | null; treeNoDocs: string | null } {
+export function treeHashes(root: string, commit = 'HEAD'): { tree: string | null; treeNoDocs: string | null } {
   const index = path.join(os.tmpdir(), `gates-tree-${process.pid}-${Date.now()}.index`);
   const git = (args: string[], input?: string) => {
     const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', input, maxBuffer: 64 << 20, env: { ...process.env, GIT_INDEX_FILE: index } });
     return r.status === 0 ? r.stdout : null;
   };
   try {
-    const tree = git(['rev-parse', '--verify', '-q', 'HEAD^{tree}'])?.trim() || null;
+    const tree = git(['rev-parse', '--verify', '-q', `${commit}^{tree}`])?.trim() || null;
     const list = tree && git(['ls-tree', '-r', '-z', '--full-tree', tree]);
     if (!list) return { tree, treeNoDocs: null };
     const kept = list.split('\0').filter((l) => { const p = l.slice(l.indexOf('\t') + 1); return l && (!p.startsWith('docs/') || p === 'docs/OWNER_PATHS'); });
@@ -114,7 +144,10 @@ export const recordText = (text: string, root: string) =>
 export interface RunLine {
   at: string; checkout: string; commit: string; dirty: boolean; tree: string | null; treeNoDocs: string | null;
   profile: string; jobs: number; ok: boolean; wallSec: number;
-  gates: Record<string, { status: string; wallSec: number | null; cpuSec: number | null }>;
+  /** QM6: the inputs' name (inputsKey), and the commit whose fresh run this one reused */
+  inputs?: string; reused?: string;
+  /** `form`: short or complete, for a gate that has both; `readings`: every reading of a speed check that was read again (QM6) */
+  gates: Record<string, { status: string; wallSec: number | null; cpuSec: number | null; form?: string; verdict?: string; readings?: { version: string; result: string; numbers: Record<string, number> }[] }>;
 }
 
 /** The log in the git folder that every worktree shares, so it outlives the worktree. Null outside a checkout. */
@@ -131,7 +164,7 @@ export const CPU_NOTE = { runs: 10, least: 3, rise: 0.2 };
  *  never changes a verdict. */
 export function cpuNote(cpuSec: number | null | undefined, log: RunLine[]): string | null {
   if (cpuSec == null) return null;
-  const past = log.map((r) => r.gates?.test).filter((g) => g?.status === 'pass' && typeof g.cpuSec === 'number').slice(-CPU_NOTE.runs).map((g) => g.cpuSec as number).sort((a, b) => a - b);
+  const past = log.filter((r) => !r.reused).map((r) => r.gates?.test).filter((g) => g?.status === 'pass' && typeof g.cpuSec === 'number').slice(-CPU_NOTE.runs).map((g) => g.cpuSec as number).sort((a, b) => a - b);
   if (past.length < CPU_NOTE.least) return null;
   const mid = past.length >> 1, median = past.length % 2 ? past[mid] : (past[mid - 1] + past[mid]) / 2;
   if (cpuSec <= median * (1 + CPU_NOTE.rise)) return null;

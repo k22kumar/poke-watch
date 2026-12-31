@@ -763,7 +763,7 @@ docs/reference/range-concept).
   3. On the review of the briefs (2026-12-07), the owner set:
      - the order X1a → SM-D → X1b (this amends D9's "X1b follows X1a directly" and D13's order);
      - the no-query browser gate checks Rapier, recast and the generated 3D range explicitly, and the same checks run
-       against the staged site served over HTTP under a Pages-style subpath; *(D75, 2026-12-31: when QM6 lands,
+       against the staged site served over HTTP under a Pages-style subpath; *(D75, 2026-12-31: since QM6
        the staged site keeps every check and the page opened from the disk a short form.)*
      - the release gate is 4.0 ms GPU p95 at 1080p on WebGL 2, and the report gives both backends at 50 Pokémon;
      - SM-D starts recording before Start is pressed, measures the first 2 s from the first gameplay frame, triggers the
@@ -1344,10 +1344,10 @@ docs/reference/range-concept).
   6. For all of it: "Retain the ability to force fresh validation. Consider targeted or periodic fresh execution to detect intermittent
      failures and incorrect result reuse where justified." "Preserve all existing quality standards. Prefer the simplest reliable
      implementation. Do not introduce unnecessary infrastructure, complexity or maintenance overhead."
-  - Amends, when QM6 lands: D50 item 3 (the same checks on the staged site: the site keeps them all, the page opened from the disk keeps the
-    short form) and the owner's rule of 2026-12-02 that the reviewer reruns `base` (docs/PROCESS.md "Gates"). Until then both stand.
+  - Amends, since QM6 landed (2026-12-31): D50 item 3 (the same checks on the staged site: the site keeps them all, the page opened from the disk keeps the
+    short form) and the owner's rule of 2026-12-02 that the reviewer reruns `base` (docs/PROCESS.md "Gates").
   - Keeps D63 item 2 (no check is dropped), D49 and D50's budgets.
-  - The brief: docs/tasks/QM6.md. The owner asked for the brief only; the build has not started.
+  - The brief: docs/tasks/QM6.md. The owner asked for the brief first; built on 2026-12-31 on the owner's `/next-task QM6`.
 - **D76 Finished work waits for an undisturbed speed check (2026-12-31)** (task QM7). Asked: what happens to finished work when its
   speed check says "disturbed". The owner chose the first of three options and gave its text back as the answer: "The check retries by itself
   and the work merges after one undisturbed result, so no slow build slips in. The cost is that a merge can wait while you play. Pausing the
@@ -2067,11 +2067,11 @@ The audit's findings are in docs/LOAD_AUDIT.md, each with its task (QM1 to QM9).
   and each names the three.js side file after its own bytes (`dist/three/scene.<hash>.js`). The production build deletes
   the dev server's file, so the next page load asks for a file that is gone, until the dev server restarts. Read in
   code, and older than QM3. A dev server with its own output folder would close it.
-- **F338. A build in a worktree with a linked `node_modules` holds one three.js file twice** [open; QM3]: the side file
+- **F338. A build in a worktree with a linked `node_modules` holds one three.js file twice** [closed 2026-12-31, QM6: the plugin gives the real path]: the side file
   is 24 KB larger than the shared checkout's (1,151,405 bytes against 1,127,056) and has another name. The `three`
   import resolves to the link's path and `three/webgpu` to the real path, so esbuild takes `three.webgpu.js` for two
   files (its metafile lists both). Task branches run their render gates on such a build. The deployed site has no link.
-  A real path in `threeWebgpu` (`scripts/lib/threebundle.mjs`) would close it. *2026-12-31: QM6 closes it (D75 item 5: the gates check the build that players get); measured again at f232a4c, 24,353 bytes.*
+  A real path in `threeWebgpu` (`scripts/lib/threebundle.mjs`) would close it. *2026-12-31: closed by QM6 (D75 item 5: the gates check the build that players get). Before: 24,353 bytes more at f232a4c. After: a worktree's build and the shared checkout's have the same files, byte for byte, and the shared checkout's build did not change.*
 
 ### Found in QM8 (2026-12-30)
 

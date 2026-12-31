@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { spawnSync } from 'node:child_process';
-import { RUN_LOG, heavyByWeek, heavyScan, parseRunLog, repeats } from '../scripts/lib/loadstats.mjs';
+import { RUN_LOG, heavyByWeek, heavyScan, parseRunLog, repeats, reuseReport } from '../scripts/lib/loadstats.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
@@ -145,7 +145,7 @@ const fullReruns = R.reviews.filter((r) => r.gates.includes('full'));
 // the gate runner's log: every run of every worktree since QM2, inside the same window
 const logFile = path.join(common, RUN_LOG);
 const log = fs.existsSync(logFile) ? parseRunLog(fs.readFileSync(logFile, 'utf8')).filter((r) => inWindow(r.at)) : [];
-const load = { weeks: heavyByWeek(heavy), repeats: repeats(log) };
+const load = { weeks: heavyByWeek(heavy), repeats: repeats(log), reuse: reuseReport(log) };
 const result = {
   load,
   window: R.window, sessionFolders: dirs.length,
@@ -188,4 +188,6 @@ if (!rep.runs) console.log('repeats: the gate runner has recorded no run yet');
 else {
   console.log(`repeats in the gate runner's log: ${rep.runs} runs, ${rep.clean} of them on a clean checkout; each repeat of a profile counts once`);
   for (const [k, what] of [['sameCommit', 'the same commit'], ['sameTree', 'the same tree, another commit'], ['sameButDocs', 'the same tree but for docs/']]) console.log(`  ${what.padEnd(32)} ${String(rep[k].runs).padStart(4)} runs, ${Math.round(rep[k].wallSec / 60)} min, ${rep[k].cpuSec} CPU-seconds`);
+  console.log(`reused runs (nothing ran): ${load.reuse.reused}`);
+  console.log(`gates with a pass and a fail on identical inputs: ${load.reuse.both.map((o) => `${o.gate} (${o.pass} pass, ${o.fail} fail; inputs ${o.inputs})`).join(', ') || 'none'}`);
 }

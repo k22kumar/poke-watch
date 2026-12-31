@@ -112,6 +112,18 @@ export interface GateResult {
   cpuSec?: number | null; peakMemMB?: number | null;
   /** the disturbed tries of a speed check before this result, oldest first (QM7); absent when there was none */
   earlier?: Attempt[];
+  /** which form ran, for a gate that has a short one (QM6) */
+  form?: 'short' | 'complete';
+  /** a speed check that was over its budget: every reading, oldest first, what they say together, and how often
+   *  `--again` repeated them (QM6, scripts/lib/speedretry.ts) */
+  readings?: Reading[]; verdict?: SpeedVerdict; repeated?: number;
+}
+export type SpeedVerdict = 'confirmed regression' | 'pass after a retry' | 'inconclusive';
+/** one reading of a speed check: the version it read, its numbers (ms), and what the check said. The first one is the
+ *  gate's own run */
+export interface Reading {
+  version: 'this' | 'main'; commit: string; result: 'within' | 'over' | 'disturbed' | 'none';
+  numbers: Record<string, number>; machine: string; thermalPressure: number | null; wallSec: number; cpuSec: number | null; log: string;
 }
 /** a try of a speed check that gave no verdict: other programs disturbed it (QM7) */
 export interface Attempt { note: string; wallSec: number; log: string }
@@ -122,6 +134,8 @@ export interface Summary {
   startedAt: string; wallSec: number; jobs: number;
   /** what the run ran on (QM2; absent in an older summary) */
   context?: RunContext;
+  /** the fresh run whose results these are (QM6); absent in the summary of a fresh run. `file` is its summary */
+  reused?: { commit: string; profile: string; startedAt: string; file: string };
   ok: boolean; complete: boolean;
   /** `disturbed` is there only when a gate ended so (QM7) */
   counts: Record<Exclude<Status, 'disturbed'>, number> & { disturbed?: number };
@@ -153,6 +167,10 @@ export function checkSummary(s: unknown): string[] {
   for (const k of ['wallSec', 'jobs']) want(o, '', k, 'number');
   for (const k of ['dirty', 'ok', 'complete']) want(o, '', k, 'boolean');
   if (o.context !== undefined) want(o, '', 'context', 'object');
+  if (o.reused !== undefined) {
+    want(o, '', 'reused', 'object');
+    if (o.reused && typeof o.reused === 'object') for (const k of ['commit', 'profile', 'startedAt', 'file']) want(o.reused as Record<string, unknown>, 'reused.', k, 'string');
+  }
   want(o, '', 'counts', 'object'); want(o, '', 'gates', 'array'); want(o, '', 'references', 'array'); want(o, '', 'diagnostics', 'array');
   if (bad.length) return bad;
   const gates = o.gates as Record<string, unknown>[], counts = o.counts as Record<string, unknown>;
@@ -170,6 +188,11 @@ export function checkSummary(s: unknown): string[] {
     if (g.earlier !== undefined) {
       want(g, w, 'earlier', 'array');
       if (Array.isArray(g.earlier)) g.earlier.forEach((a: Record<string, unknown>, k) => { for (const f of ['note', 'log']) want(a, `${w}earlier[${k}].`, f, 'string'); want(a, `${w}earlier[${k}].`, 'wallSec', 'number'); });
+    }
+    if (g.form !== undefined && g.form !== 'short' && g.form !== 'complete') bad.push(`${w}form: ${JSON.stringify(g.form)}`);
+    if (g.verdict !== undefined) {
+      if ((g.verdict === 'pass after a retry') !== (g.status === 'pass')) bad.push(`${w}verdict ${JSON.stringify(g.verdict)} with status ${g.status}`);
+      if (!Array.isArray(g.readings) || !g.readings.length) bad.push(`${w}verdict without its readings`);
     }
     if ((g.status === 'skipped' || g.status === 'not built yet') && g.exit !== null) bad.push(`${w}status ${g.status} but it ran (exit ${g.exit})`);
   });

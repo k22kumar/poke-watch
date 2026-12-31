@@ -88,7 +88,8 @@ Commit nothing, write nothing, create no branch or worktree.
 3. Implement the brief per `CLAUDE.md` and the rules for its type (`docs/PROCESS.md` "Work types"). For the values,
    content and conditions it adds or touches, follow `docs/DATA.md` section 10.
 4. Commit, then run the brief's gate profile once on that commit: `npx tsx scripts/gates.ts --profile <profile>`. It
-   includes `npm run check`'s steps: do not run `npm run check` again. While coding, use the quick loop of
+   includes `npm run check`'s steps: do not run `npm run check` again. Its result may be "inconclusive" for a speed check: then use
+   `--again` (`docs/PROCESS.md` "Gates"). While coding, use the quick loop of
    `docs/TESTING.md`.
 5. A design question that was not on the sheet: go on with the work that does not depend on it, and ask at the next
    checkpoint in one batch. For an experiment, prefer to build both variants behind the flag.
@@ -96,7 +97,8 @@ Commit nothing, write nothing, create no branch or worktree.
    options. Do not finish the brief for its own sake (D24).
 7. Write the task's records and the draft report (`docs/PROCESS.md` "Reports"). Set the task's ROADMAP row to its end
    state on the branch now (done, or ready to play for an experiment), so the commit that is reviewed is the commit
-   that merges. Commit, then run the gate profile on that commit if the head moved since the last run.
+   that merges. Commit, then run the gate profile on that commit if the head moved since the last run. When only records
+   changed, the runner reuses the last run and says so.
 
 ## Step 4: review
 
@@ -112,7 +114,7 @@ Commit nothing, write nothing, create no branch or worktree.
    (`git merge-base main <branch>`), the brief path and the draft report. Give it also each `--deleted-named` and
    `--owner-approved` value you passed, and where the brief or the record names the file or holds the approval.
 3. If the answer is ACCEPT with record items: fix each record item and commit. The commit moves the head: run the gate
-   profile on it, then `npx tsx scripts/prereview.ts <ID> --reviewed <the commit the reviewer read>`, with the same
+   profile on it (the runner reuses the result, because only records changed), then `npx tsx scripts/prereview.ts <ID> --reviewed <the commit the reviewer read>`, with the same
    `--deleted-named` and `--owner-approved` values as before the review. It fails when a path changed since the review
    is not a record. Then go on to "Step 5: merge". Do not spawn another review for
    record items. List the record fixes in the report.
@@ -133,7 +135,7 @@ Commit nothing, write nothing, create no branch or worktree.
 3. Repeat step 1's currency check. Read the row's state on `main`: if it is on hold, stop without merging.
 4. Leave the worktree with ExitWorktree (`action: "keep"`).
 5. In the shared checkout, run the merge steps of `docs/PROCESS.md` "Merge and push" (the lock, the snapshot,
-   `git merge --no-ff <branch>`, the `base` profile on `main`, the lock's release), with `<ID> merge` as the lock's
+   `git merge --no-ff <branch>`, then `git merge --ff-only main` and the `base` profile in the task's worktree, the lock's release), with `<ID> merge` as the lock's
    name. Keep the lines "balance rules on in ..." that the gate summary prints: the report names every active rule.
 6. Remove the worktree only if its `git status --porcelain` is empty: `git worktree remove ../poke-watch-<id>` (never
    `--force`). Delete the branch with `git branch -d <branch>`.

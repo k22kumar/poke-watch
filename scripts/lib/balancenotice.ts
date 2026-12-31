@@ -24,8 +24,9 @@ export function activeRuleLines(text: string): string[] {
 }
 
 /** The notice for `commit` of the checkout at `root`: the committed file's active rules, and a line when the file in the
- *  folder is not the committed one. */
-export function balanceNotice(root: string, commit = 'HEAD'): string[] {
+ *  folder is not the committed one. `shared`: the shared checkout. When the gates run in a task's worktree, its file is read
+ *  there too, so an uncommitted rule is still named (QM6). */
+export function balanceNotice(root: string, commit = 'HEAD', shared: string | null = null): string[] {
   try {
     const git = (...args: string[]) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
     const shown = git('show', `${commit}:${BALANCE_FILE}`);
@@ -36,6 +37,12 @@ export function balanceNotice(root: string, commit = 'HEAD'): string[] {
     const file = path.join(root, BALANCE_FILE), here = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
     if (here === null) out.push(`  ${BALANCE_FILE} is not in this folder`);
     else if (here !== shown.stdout) out.push(`  not committed: ${BALANCE_FILE} in this folder differs. On in it: ${say(activeRuleLines(here))}`);
+    if (shared && path.resolve(shared) !== path.resolve(root)) {
+      const committed = spawnSync('git', ['show', `HEAD:${BALANCE_FILE}`], { cwd: shared, encoding: 'utf8' }), at = path.join(shared, BALANCE_FILE);
+      const there = fs.existsSync(at) ? fs.readFileSync(at, 'utf8') : null;
+      if (there === null) out.push(`  ${BALANCE_FILE} is not in the shared checkout`);
+      else if (committed.status !== 0 || there !== committed.stdout) out.push(`  not committed: ${BALANCE_FILE} in the shared checkout differs. On in it: ${say(activeRuleLines(there))}`);
+    }
     return out;
   } catch (e) {
     return [`balance rules: the notice could not be made (${(e as Error).message})`];

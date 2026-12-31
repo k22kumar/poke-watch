@@ -148,16 +148,20 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
    source; what made the fans loud stays open without fan speed.
 5. **The run after a merge repeats a check of identical content** (measured in git). A `--no-ff` merge of a branch
    that holds `main`'s tip makes a commit whose tree equals the branch head's. Of 57 such runs on record one failed,
-   from packages that differed between the two checkouts (one investigator's reading). Task QM6, the owner's decision.
+   from packages that differed between the two checkouts (one investigator's reading). Done by QM6 (2026-12-31): identical inputs reuse
+   the branch head's result, and other content is checked in the task's worktree.
 6. **A commit that changes records only reruns the whole profile** (measured). A result is found by commit and
    profile only. CX measured the same in the main checkout (7 of 48 `base` runs); with the render profile it is 28 %
-   of the gate time since 2026-12-18. Task QM6, the owner's decision.
+   of the gate time since 2026-12-18. Done by QM6 (2026-12-31): the runner reuses a run whose inputs are identical outside `docs/`.
 7. **One failed speed check forces the whole profile again** (read in code, measured). The runner cannot rerun one
-   gate. A `gpu-release` failure of 26 s costs another run of about 295 s with the whole suite. Tasks QM6 and QM7.
+   gate. A `gpu-release` failure of 26 s costs another run of about 295 s with the whole suite. Done by QM7 (a disturbed check)
+   and QM6 (2026-12-31): only the check over its budget is read again, beside `main`'s version, and `--again` repeats only an
+   inconclusive one.
 8. **The render profile draws the same merge check twice in software** (measured; checked by a second reader).
    `range-3d` and `site-3d` both run `tests/browser/range.py` on SwiftShader: 510 frames each on the CPU. Both
    environments are a recorded requirement (D50). Measured by QM2 (2026-12-30): 439 and 431 CPU-seconds, 53 % of a
-   render run's 1633; `range-3d` alone keeps about 6 cores busy for 70 s. Task QM6, the owner's decision.
+   render run's 1633; `range-3d` alone keeps about 6 cores busy for 70 s. Done by QM6 (2026-12-31): the page from the disk plays a short
+   form (docs/tasks/QM6.md "Record" has the numbers).
 9. **The runner's limits are not real, and a killed run does not stop** (read in code). A software-drawn gate counts
    as one slot and uses several cores. The runner handles only the interrupt signal and has no time limit per gate;
    `tools/sitecheck.mjs`, `tools/gpugate.mjs` and `tools/bootcheck.mjs` outlive a termination signal. The `est` values
@@ -252,8 +256,8 @@ code, findings 1 to 3, 5, 10, 12 and 16, the first two items of 11, and the mech
 
 ## The owner's open decisions
 
-All are answered: 1, 2 and 7 on 2026-12-30 (D64), 3 to 6 and 8 on 2026-12-31 (D75, in the owner's words). QM6 builds the second group
-(docs/tasks/QM6.md, with the numbers they were asked with). Until QM6 lands, the rules of docs/PROCESS.md stand.
+All are answered: 1, 2 and 7 on 2026-12-30 (D64), 3 to 6 and 8 on 2026-12-31 (D75, in the owner's words). QM6 built the second group
+(docs/tasks/QM6.md, with the numbers they were asked with; the rules are in docs/PROCESS.md "Gates").
 
 1. The energy mode on the power adapter: **Automatic** (D64).
 2. A tool that reads fan speed for QM1: **neither; measured without fan speed**.

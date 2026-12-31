@@ -96,13 +96,29 @@ Rules:
 ## Gates
 
 - Run gates with `npx tsx scripts/gates.ts --profile <name>`. The brief names the profile. Run it once per head commit.
-- The reviewer reuses the implementer's result when all of these hold: `.gates/<head>-<profile>.json` exists, its
-  `commit` is the branch head (no `-dirty`), `ok` is true, no gate was skipped, every gate that is "not built yet" is
-  one the brief allows, and no gate in it is in doubt. Then the reviewer reads that file and reruns only
-  `--profile base` as its own check. Otherwise the reviewer reruns the whole profile. (Owner, 2026-12-02;
-  docs/TESTING.md.) `npx tsx scripts/prereview.ts <ID>` applies this rule and prints "reusable" or the reason. The
-  summary's `complete` is still false when a gate is not built yet; it no longer blocks the reuse by itself (LE, D56:
-  it made every review of a `full` run repeat the 21 minutes).
+- **A check runs again only when something changed (D75).** The runner looks for a recorded run in the same checkout first. It
+  reuses that run when every input is identical: the files outside `docs/` (and `docs/OWNER_PATHS`), Node, the platform, the
+  installed packages, both Playwright versions, and no variable that changes a gate. The recorded run must be fresh, on a clean
+  checkout from start to end, and hold every gate of the profile, passed, with its log. The table then says "reused" and names the
+  fresh run. Otherwise the runner says which condition failed, and runs. So give the command for each new head: it costs a second when
+  only records changed. `--fresh` runs everything.
+- **The reviewer reads the recorded result (D75)** and does not rerun `base` by default. `npx tsx scripts/prereview.ts <ID>` confirms that
+  the result is complete (every gate of the brief's profile, none skipped), valid (each log supports its status) and applicable (the
+  inputs are the branch head's). It works out the inputs and judges the logs itself. A gate that is "not built yet" must be one the
+  brief allows. The reviewer runs checks when the evidence is insufficient, when a claim and a log disagree, or when the
+  change carries a risk that the recorded gates do not cover, and says what it ran and why.
+- **A change to the runner, the reuse rule or a gate always gets a fresh `base` by the reviewer**
+  (`npx tsx scripts/gates.ts --profile base --fresh`). The pre-review check prints a `runner` note for it.
+- **A speed check over its budget is read three more times (D75):** this version, `main`'s, this version, alone, after the other gates.
+  The result is one of three:
+  - *confirmed regression*: a fail. Fix the code.
+  - *pass after a retry*: a pass. The report quotes its readings and says "cause not established". Never call the machine the cause.
+  - *inconclusive*: not a pass; nothing merges on it. Run the same command with `--again`: it reads only that check again. After two such
+    repeats, stop and give the owner the readings.
+- **The merge check plays once (D75).** `site-3d` plays all of it on the staged site. `range-3d` opens the page from the disk and stops before
+  the first shot. Both play all of it when the branch changes a file that decides how the page is built or loaded (`PAGE_FILES` in
+  `scripts/lib/gateprofiles.ts`), when the runner cannot tell, or with `--both-plays`. A brief asks for both when its "Gate profile" part names
+  `--both-plays`: ask for it when a change can behave differently from the disk and on the site.
 - "GATES DISTURBED" is not a pass and not a fail: other programs were busy, so a speed check gave no verdict (D76, docs/TESTING.md
   "Machine load"). The finished work waits. Run the profile again later, or with a longer `--wait`. Do not ask the owner to close
   the game. Tell the owner that the merge waits, and that a paused game is enough.
@@ -212,12 +228,14 @@ These rules keep the rounds few (LE, D56; the numbers behind them: docs/LOOP_AUD
   2. Take a snapshot: `node .claude/hooks/snapshot.mjs --reason "before merging <task id>"`.
   3. `git merge --no-ff <branch>`. Do not require a clean status. If git refuses because a changed or untracked file
      would be overwritten, stop, release the lock, name the files and ask the owner.
-  4. Run `npx tsx scripts/gates.ts --profile base` on `main` (its build is private). If it fails, stop and report; do
-     not push.
+  4. Check the merge commit in the task's own worktree, never in the shared checkout: another task's unfinished file there would
+     be part of the check (D75). If the task has no worktree, make one. Its `git status --porcelain` must be empty. Run
+     `git -C ../poke-watch-<task> merge --ff-only main`, then in that folder `npx tsx scripts/gates.ts --profile base`. The runner reuses
+     the branch head's result when the content is identical, or runs. If it fails, stop and report; do not push.
   5. Release the lock: `node .claude/hooks/lock.mjs release --who "<task id> merge"`.
-- **Name the active balance rules** (DA1). A committed rule of `content/balance.txt` ships. The gate runner's summary on
-  `main` names each active rule with its changes, or says "no balance rule is on". Copy that line into the merge report.
-  When the summary says that the file in the folder is not committed, report that line too. An active rule never stops a
+- **Name the active balance rules** (DA1). A committed rule of `content/balance.txt` ships. The gate runner's summary for the
+  merge commit names each active rule with its changes, or says "no balance rule is on". Copy that line into the merge report.
+  When the summary says that the file in the folder or in the shared checkout is not committed, report that line too. An active rule never stops a
   merge.
 - Docs commits on `main` (briefs, DESIGN entries, check-ins) take the same lock.
 - **Push.** Pushing `main` deploys the live site. It is the owner's step, always, also after a merge Claude Code made
@@ -229,7 +247,8 @@ These rules keep the rounds few (LE, D56; the numbers behind them: docs/LOOP_AUD
 
 ## Rebase
 
-- When `main` moves, rebase your branch onto it in your worktree and rerun the gates.
+- When `main` moves, rebase your branch onto it in your worktree and rerun the gates (the runner reuses the result when only records
+  moved).
 - A conflict outside ROADMAP rows and F- or D-number renumbering is a stop.
 - When you rebase over a shared design change, grep the tests on `main` for structural asserts on that design.
 

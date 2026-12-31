@@ -4,6 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import * as esbuild from 'esbuild';
 
 const yml = fs.readFileSync('.github/workflows/deploy.yml', 'utf8');
 const stage = (() => {
@@ -28,4 +31,15 @@ test('deploy: the build writes the three.js file where the page fetches it', () 
   const build = fs.readFileSync('scripts/build.mjs', 'utf8'), bundle = fs.readFileSync('scripts/lib/threebundle.mjs', 'utf8');
   assert.match(build, /buildThree\(OUT/, 'the build writes the three.js side file under its output folder');
   assert.match(bundle, /path\.join\(outDir, 'three'\)/, 'the side file goes in <out>/three/');
+});
+
+test('deploy: a checkout with a linked node_modules builds three.js once, as the deployed build does (F338)', async () => {
+  const { threeWebgpu } = await import(new URL('../scripts/lib/threebundle.mjs', import.meta.url).href) as { threeWebgpu: esbuild.Plugin };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'three-link-')), was = process.cwd();
+  try {
+    fs.symlinkSync(fs.realpathSync('node_modules'), path.join(dir, 'node_modules'));
+    process.chdir(dir);
+    const r = await esbuild.build({ stdin: { contents: "import * as a from 'three'; import * as b from 'three/webgpu'; console.log(a, b);", resolveDir: dir }, bundle: true, write: false, metafile: true, plugins: [threeWebgpu], logLevel: 'silent' });
+    assert.equal(Object.keys(r.metafile.inputs).filter((f) => f.endsWith('three.webgpu.js')).length, 1);
+  } finally { process.chdir(was); fs.rmSync(dir, { recursive: true, force: true }); }
 });

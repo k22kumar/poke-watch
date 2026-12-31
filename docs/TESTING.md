@@ -17,10 +17,10 @@ not guard it as well.
 | While coding | `npm run typecheck` and the suites of the code you touch (`npx tsx --test tests/<name>.test.ts`); `npm test` after a broad edit | Fast feedback |
 | A sim, movement or navigation change | Add `npx tsx scripts/checksum.ts <scenario>` for the scenarios the change reaches | Replays catch behaviour drift that unit tests miss |
 | Before a commit | `npm test` | The deploy workflow runs it; a red test blocks the deploy |
-| Before calling a task done | The brief's gate profile (`npx tsx scripts/gates.ts --profile <name>`), once per head commit | The profile includes typecheck, `npm test` and a build, so it is the done gate. Do not run `npm run check` again after it |
+| Before calling a task done | The brief's gate profile (`npx tsx scripts/gates.ts --profile <name>`), once per head commit; it reuses a recorded run with identical inputs (D75) | The profile includes typecheck, `npm test` and a build, so it is the done gate. Do not run `npm run check` again after it |
 | Before a task review | `npx tsx scripts/prereview.ts <ID>` in the task's worktree (docs/PROCESS.md "Review") | A script finds what a script can find (main moved, no gate result for the head, an owner's path, a row not set) before a review round is spent on it |
-| Task review | The reviewer reuses a clean recorded profile result for the same commit and reruns `base` (docs/PROCESS.md "Gates"). A gate that is "not built yet" and allowed by the brief does not stop the reuse (LE) | An independent check without a second 20-minute run |
-| After a merge on `main` | `npx tsx scripts/gates.ts --profile base` | The merge commit is new |
+| Task review | The reviewer verifies the recorded result with the pre-review check: complete, valid, for the head's exact inputs (docs/PROCESS.md "Gates", D75). It runs more when the evidence is insufficient or a risk asks for it, and always a fresh `base` for a change to the runner or a gate | The result is checked, not made twice |
+| After a merge on `main` | `npx tsx scripts/gates.ts --profile base` in the task's worktree, on the merge commit | The same content reuses the branch head's result; other content runs where no other task's file can reach it |
 | CI on a push | `deploy.yml`: typecheck, `npm test`, build. `worldhash.yml`: the map hash rule. `nav-determinism.yml`: by hand | Nothing reaches the live site without the tests |
 | Only on request or for visual work | Capture tools (`tools/cap.mjs`, `tools/range3d.mjs`, `tools/looksheet.ts`, `tools/film.mjs`), timing tools (`tools/stutter.mjs`, `tools/s2perf.mjs`, `tools/perf.mjs`, `tools/smooth.mjs`, `tools/smoothstart.mjs`) | They answer a question; they do not guard a contract |
 
@@ -36,7 +36,8 @@ not guard it as well.
   the recorded S2 and D14 ones). Their JSON output says `headed`.
 - `tests/headless.test.ts` enforces both rules in `npm test`.
 - Tools without GPU needs (`cap.mjs`, `range.py`) use SwiftShader software rendering in the headless shell. Keep them so:
-  their output is the same on every machine. `range.py` checks the shipped page (the 3D range, X1a; the page has no
+  their output is the same on every machine. `range.py --short` stops before the first shot (the page opened from the disk, gate `range-3d`);
+  the complete play is on the staged site (`site-3d`; D75). `range.py` checks the shipped page (the 3D range, X1a; the page has no
   tile game since X1b-1). The GPU release gate (`tools/gpugate.mjs`, X1a) needs the real GPU and launches Chrome's new
   headless mode.
 - A SwiftShader check paces capture mode: one `pokewatch.advance` call per frame, then the next animation frame
@@ -73,22 +74,32 @@ not guard it as well.
   again later. Do not lift a limit to get a verdict.
 - `gpu-release` says FAIL only when other programs held the graphics chip for no second over 3 %. Any other number over the budget is
   disturbed, and the runner reads it again (QM7).
+- A speed check over its budget is read three more times at the end of the run, alone: this version, `main`'s, this version (D75;
+  `scripts/lib/speedretry.ts` has the table; docs/PROCESS.md "Gates" says what to do with each result). `retry.margin` in
+  `scripts/lib/gateprofiles.ts` is how much slower than `main` a retry may be: the spread of quiet readings of one version. Every reading stays in
+  the summary and in the run log. Do not run a profile again to get a better reading: use `--again`.
 - By hand, a speed check with `--gate` (`gpugate.mjs` always) exits with 75 when it was disturbed.
 - Browser gates run one at a time (they share the GPU and broke each other's first load: F140).
 - Several sessions can run gates at once. Nothing shares CPU between them; the lower priority is what keeps the computer
   usable. Do not run a heavy profile (`movement`, `nav`, `world`, `full`) when the brief does not name it.
 - A session does not start a heavy run (a gate profile, `npm test`, `npm run check`) beside its own heavy run (D63).
+- Change no file in the worktree while a run goes. A run whose checkout was not clean at its end is never reused (D75).
 - To see a gate's output, read its log under `.gates/<commit>-<profile>/logs/`. Do not run the gate again to see it
   (D63).
 - Each summary holds every gate's CPU-seconds (`cpuSec`: user plus sys of every process the gate started) and the peak
   memory of its largest process (`peakMemMB`), and what the run ran on (`context`). Every run adds a line to
-  `gate-runs.jsonl` in the shared git folder; `node tools/loopstats.mjs` prints the repeats from it. Prove a saving with
+  `gate-runs.jsonl` in the shared git folder; `node tools/loopstats.mjs` prints the repeats from it, how many runs were reused, and each
+  gate with a pass and a fail on identical inputs (a check that fails now and then, or an input that the reuse rule misses). Prove a saving with
   `cpuSec`, not with wall time (QM2).
 - "note: the test gate took ... over the median" is a note, not a failure. Say it in the task report when the task
   caused it.
 
 ## Rules for tests
 
+- **A check that reads a file under `docs/`** breaks the reuse rule, because a changed document does not run the gates again (D75).
+  `tests/reuse.test.ts` fails on such a place. Read the data from another folder, or make the file an input (`treeHashes` in
+  `scripts/lib/runcost.ts`). An environment variable that changes a gate goes in `GATE_ENV` there; a file of `src/` that fetches goes in
+  `PAGE_FILES`.
 - **Create** a test for a behaviour a player or a contract depends on, or for a fixed bug (the test reproduces it). Prefer
   a headless sim test to a browser test. Use a browser test only for what only a browser shows: the page loads, the
   renderer draws, the menus work.

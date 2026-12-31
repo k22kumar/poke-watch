@@ -8,6 +8,7 @@
 // `complete: false`. A script finds these before a review round is spent on them.
 //
 // The checks fail closed: where the brief's words could be read two ways, the check fails and a person decides.
+import { RUNNER_FILES } from './gateprofiles';
 import type { Summary } from './gaterun';
 
 /** one line of the check's output: `fail` stops the review; `note` is for the reviewer to read */
@@ -72,6 +73,16 @@ export function profilesNamed(brief: string, profiles: string[]): string[] {
   return seen;
 }
 export const profileOf = (brief: string, profiles: string[]): string | null => profilesNamed(brief, profiles)[0] ?? null;
+
+/** A brief asks for both complete plays when its "Gate profile" part names `--both-plays` (QM6). */
+export const bothPlaysAsked = (brief: string) => briefParts(brief).some((p) => p.title.startsWith('gate profile') && p.text.includes('--both-plays'));
+
+/** A branch that changes the runner, the reuse rule or a gate's own check: a note, because its reviewer runs `base` fresh
+ *  (docs/PROCESS.md "Gates"; QM6). `own`: the files that make up each gate's check. */
+export function runnerFindings(changed: string[], own: Map<string, string[]>): Finding[] {
+  const hit = [...new Set([...changed.filter((f) => RUNNER_FILES.includes(f)), ...[...own.values()].flat().filter((f) => changed.includes(f)), ...changed.filter((f) => f.startsWith('tests/browser/'))])].sort();
+  return hit.length ? [{ level: 'note', check: 'runner', text: `the branch changes the runner, the reuse rule or a gate: the reviewer runs npx tsx scripts/gates.ts --profile base --fresh (${hit.join(', ')})` }] : [];
+}
 
 /** The task's row in the ROADMAP's task tables and whether its status is an end state (docs/PROCESS.md "Row states":
  *  done, or ready to play for an experiment). */

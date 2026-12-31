@@ -192,3 +192,41 @@ docs/ROADMAP.md D75, F338, F358 and the QM7 row. docs/LOAD_AUDIT.md findings 5 t
 - The speed table cannot tell a planted slowdown (over the budget) from a quiet run of the same version.
 
 Take the next free F- and D-numbers across `main` and the branches in flight. Set the row to its end state on the branch.
+
+## Record (2026-12-31, `chore/qm6-reuse`)
+
+**How it works.**
+- `scripts/lib/reuse.ts` holds the reuse rule once. `scripts/gates.ts` asks it before a run; `scripts/prereview.ts` asks it about the branch
+  head, with inputs that it works out itself, and judges each log again with the gate's own judge.
+- The inputs are in the summary (`context.inputs`), with the checkout at the end of the run (`context.end`). The run log holds one
+  short name for them (`inputs`).
+- A failure on the same inputs that is newer than the pass ends the search. So an old pass never hides a check that fails now and then.
+- `scripts/lib/speedretry.ts` reads a speed check three more times and holds the table. A reading that other programs disturb is
+  repeated first (QM7), within the same waiting time.
+- `main`'s version runs in the snapshot of the merge base, with its own production build for `gpu-release` (`.gates/ref/<commit>/build`).
+
+### The checks of `range.py`
+
+"Can differ": opening from the disk or from the site can change the result, by a known difference (how a wasm file compiles, how art and
+side files load, the subpath, the live balance file).
+
+| Check | What it proves | Can differ | From the disk (short) |
+|---|---|---|---|
+| title: the tagline; one mode | the page starts; the art manifest and the hero sheet loaded | yes: boot loads | yes |
+| hero pick: the featured lines first | the menu works on the loaded art | yes: the portraits | yes |
+| spawn: Charmander playing on the range | a match starts after its art, the engines and the scene loaded | yes: all loaders | yes |
+| spawn: the Snorlax dummy stands there | the targets spawn | no | yes (it costs nothing) |
+| physics: the run asks Rapier | the wasm compiled and the run uses it | yes: from the disk the streaming compile fails and the fallback runs | yes |
+| nav: the run built its navmeshes | the same for recast | yes: the same | yes |
+| shipped: the aim rule on, the three.js scene drawn | the side file loaded; the shipped rules | yes: the script's address | yes |
+| shipped: the scene was prepared | the pipelines were made before the first frame | yes: it needs the environment art, which is fetched | yes |
+| mesh: the run plays the generated range | the map is made in the page | no | yes (it costs nothing) |
+| mesh: the scene draws it through its builders | the scene got the map and its art | yes: fetched environment art | yes |
+| fire: the dummy's health dropped | aim, attack and damage | no: the sim fetches nothing | no |
+| shipped: firing made no new pipeline | nothing compiles at a first shot | no: the pipelines depend on the scene, which the lines above compare | no |
+| Caterpie playing | quit, a second match | the loaders again, by the same code as the first match | no |
+| hold F: the Breakthrough has started; Caterpie became Metapod | the held key, the evolution | no: its art came with the match | no |
+| no console or page error | nothing went wrong unseen | yes | yes, up to the spawn |
+
+What stays open: a file that is fetched only after the first shot, and that fails only from the disk. Its loader is a file of `src/` that fetches, so it is on
+`PAGE_FILES`, and a change to it plays both forms whole (the planted fault 8 below).
