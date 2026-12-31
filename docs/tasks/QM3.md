@@ -225,10 +225,21 @@ wrote for them; the drive's own writes were not read. One reading each.
 
 ### Trade-offs
 
-- `npm run dev` no longer leaves a build in `dist/`. No tool, test or document used it; `npm run build` makes one.
+- `npm run dev` no longer leaves a build in `dist/`; `npm run build` makes one. No tool or test used it. Two texts named it:
+  README.md (corrected) and CLAUDE.md "Parallel sessions", which still says that `npm run dev` writes `dist/`. CLAUDE.md
+  changes on the owner's word only.
+- The test that forbids file writes leans on Node's permission model. A later Node may forbid the network under it too,
+  and the test would then fail without a fault. `.nvmrc` pins 24, where it does not.
 - The page (12.7 MB with its debugging data) is sent whole on each load, as before.
 
 ### Decided without asking (D10)
 
 - **Memory, not a folder of the server's own.** A folder would also close F337, but each save would still write the
   12.7 MB page. Criterion: 0 bytes written by the server.
+
+### Review round 1 (2026-12-31): ACCEPT, 4 record items
+
+- All four corrected, but for the line in CLAUDE.md, which waits for the owner.
+- Noted, not changed: two code comments are out of date (`scripts/lib/writechanged.mjs` line 2, `src/ui/balancelive.ts`
+  line 2: `dist/balance.txt`). On a disk that ignores letter case, a file renamed only in its case is deleted by one build
+  and written by the next; every art name is lower case, and the deploy builds into an empty folder.

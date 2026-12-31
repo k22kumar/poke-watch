@@ -1267,7 +1267,7 @@ there). The range and every frame without the parameter are byte-identical to be
   roles, placement, states, file). A Blender script (`tools/blender/ea2b_marker.py`, Blender 5.3.0, stops on any other
   version unless `--allow-version`) writes one file per family with every variant: `blender -b --python
   tools/blender/ea2b_marker.py -- --out content/env/bench-marker.eam`. The same seeds and version give the same bytes. The
-  build (`scripts/lib/envfiles.mjs`, after the Pokémon art, which replaces `dist/art/`) copies each `content/env/*.eam` to
+  build (`scripts/lib/envfiles.mjs`) copies each `content/env/*.eam` to
   `dist/art/env/<family>.<hash>.eam` and builds the side file with the manifest (`__ENV_ART__`); the page fetches a file
   only when the map places a prop of that family (`src/render/three/envassets.ts`). Never inside `dist/index.html`.
 - **The format, EAM1** (`src/render/world3d/eam.ts`, pure): header JSON, then per vertex 16-bit positions over the file's
