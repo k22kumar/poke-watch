@@ -22,7 +22,10 @@ export function reuseOf(s: Pick<Summary, 'commit' | 'dirty' | 'ok' | 'counts' | 
   if (profile !== undefined && s.profile !== profile) return { reusable: false, why: `the result is for the profile ${s.profile}, the brief names ${profile}` };
   if (!s.gates.length) return { reusable: false, why: 'the result holds no gate' };
   if (s.dirty) return { reusable: false, why: 'the result was taken on a checkout with uncommitted changes' };
-  if (!s.ok) return { reusable: false, why: `${s.counts.fail} gate(s) failed` };
+  if (s.counts.fail) return { reusable: false, why: `${s.counts.fail} gate(s) failed` };
+  const disturbed = s.gates.filter((g) => g.status === 'disturbed').map((g) => g.id);
+  if (disturbed.length) return { reusable: false, why: `disturbed: ${disturbed.join(', ')} (other programs were busy, so there is no verdict: run the profile again later, or with a longer --wait)` };
+  if (!s.ok) return { reusable: false, why: 'the result is not ok' };
   const skipped = s.gates.filter((g) => g.status === 'skipped').map((g) => g.id);
   if (skipped.length) return { reusable: false, why: `skipped: ${skipped.join(', ')} (a skipped gate is never allowed: it has to run)` };
   const missing = s.gates.filter((g) => g.status === 'not built yet').map((g) => g.id);
@@ -243,7 +246,7 @@ export function changedPatches(reviewed: Record<string, string>, head: Record<st
 export function gateFacts(s: Pick<Summary, 'profile' | 'commit' | 'wallSec' | 'gates' | 'counts'>, benchmarks: string[] = []): string[] {
   const w = Math.max(...s.gates.map((g) => g.id.length));
   const rows = s.gates.map((g) => `${g.id.padEnd(w)}  ${(g.status === 'pass' && benchmarks.includes(g.id) ? 'reported' : g.status).padEnd(13)} ${(g.wallSec === null ? '-' : g.wallSec.toFixed(1)).padStart(7)}  ${g.note}`);
-  return [`profile ${s.profile} at ${s.commit}: ${s.counts.pass} pass, ${s.counts.fail} fail, ${s.counts.skipped} skipped, ${s.counts['not built yet']} not built yet; wall ${s.wallSec.toFixed(1)} s`, ...rows];
+  return [`profile ${s.profile} at ${s.commit}: ${s.counts.pass} pass, ${s.counts.fail} fail, ${s.counts.skipped} skipped, ${s.counts['not built yet']} not built yet${s.counts.disturbed ? `, ${s.counts.disturbed} disturbed` : ''}; wall ${s.wallSec.toFixed(1)} s`, ...rows];
 }
 
 /** The check's exit: 1 when any finding fails. */

@@ -5,9 +5,12 @@
 // second, the camera turning at 20°/s; warm 3 s, then 8 s of frames), on the shipped page with no 3D flag.
 //   node tools/gpugate.mjs <build dir>/index.html [--crowd 50] [--seconds 8] [--warm 3] [--query 'k=v&…']
 // Prints one `ok` or `FAIL` line for the WebGL 2 budget and one JSON line per backend; exits 1 on a FAIL (and when the
-// WebGL 2 backend gives no GPU times: a gate that cannot measure is not a pass).
+// WebGL 2 backend gives no GPU times: a gate that cannot measure is not a pass). While other programs use the graphics chip
+// it gives no verdict: it prints `disturbed:` with the reason and exits with 75 (task QM7, scripts/lib/machineload.mjs). Beside
+// their work a number within the budget proves nothing either (docs/tasks/QM7.md "Measured").
 import { chromium } from 'playwright';
 import path from 'node:path';
+import { DISTURBED_EXIT, machineState, reportMachine, startWatch } from '../scripts/lib/machineload.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? Number(argv[argv.indexOf(k) + 1]) : d);
@@ -35,22 +38,28 @@ async function measure(backend) {
     await p.evaluate(() => { const c = window.pokewatch.ctx; for (let k = 0; k < 30; k++) { c.player.iframes = 1; window.pokewatch.advance(1 / 60, { frames: 1 }); } });
     await p.evaluate(() => { let last = performance.now(); const tick = (t) => { const dt = (t - last) / 1000; last = t; window.pokewatch.renderer.look((20 * Math.PI) / 180 * dt, 0); requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
     await p.waitForTimeout(WARM * 1000);
-    const r = await p.evaluate((s) => window.pokewatchThree.collect(s), SECS);
+    const before = machineState(), watch = startWatch({ gpu: true }), timer = setInterval(() => watch.lap(), 1000);
+    const r = await p.evaluate((s) => window.pokewatchThree.collect(s), SECS).finally(() => clearInterval(timer));
+    watch.lap();
+    const machine = { laps: watch.laps, states: [before, machineState()] };
     const pokemon = await p.evaluate(() => window.pokewatch.ctx.enemies.count);
     const shipped = await p.evaluate(() => { const c = window.pokewatch.ctx; return { model: c.world.model.meta.source, map: c.rules.world.map }; }); // X1b-3: the flags went; every run plays a generated model
-    return { backend, actual: r.backend, res: r.res, pokemon, shipped, frames: r.frames, frameMs: r.frameMs, cpuRenderMs: r.cpuRenderMs, gpuMs: r.gpuMs, calls: r.calls, triangles: r.triangles, logs };
+    return { backend, actual: r.backend, res: r.res, pokemon, shipped, frames: r.frames, frameMs: r.frameMs, cpuRenderMs: r.cpuRenderMs, gpuMs: r.gpuMs, calls: r.calls, triangles: r.triangles, logs, machine };
   } catch (e) {
     return { backend, error: String(e), logs };
   } finally { await b.close(); }
 }
 
 let fail = false;
-const gl = await measure('webgl');
+const { machine, ...gl } = await measure('webgl');
 console.log(JSON.stringify(gl));
-const glOk = !gl.error && /WebGL/.test(gl.actual ?? '') && gl.gpuMs && gl.gpuMs.p95 <= BUDGET && gl.pokemon >= CROWD_N && gl.res === `${W}x${H}` && /^authored:/.test(gl.shipped?.model ?? '');
+// the page did what the gate measures; a page that did not is a FAIL, whatever else the machine did
+const sound = !gl.error && /WebGL/.test(gl.actual ?? '') && gl.gpuMs && gl.pokemon >= CROWD_N && gl.res === `${W}x${H}` && /^authored:/.test(gl.shipped?.model ?? '');
+if (sound && reportMachine('gpu-release', machine.laps, machine.states, `WebGL 2 GPU p95 ${gl.gpuMs.p95.toFixed(2)} ms`, gl.gpuMs.p95 > BUDGET)) process.exit(DISTURBED_EXIT);
+const glOk = sound && gl.gpuMs.p95 <= BUDGET;
 console.log(`${glOk ? 'ok  ' : 'FAIL'} WebGL 2 GPU p95 ${gl.gpuMs ? gl.gpuMs.p95.toFixed(2) : 'n/a'} ms <= ${BUDGET} ms at ${gl.res ?? '?'} with ${gl.pokemon ?? '?'} Pokémon on the shipped ${gl.shipped?.map ?? '?'} (${gl.actual ?? gl.error})`);
 if (!glOk) fail = true;
-const gpu = await measure('webgpu');
+const { machine: _, ...gpu } = await measure('webgpu');
 console.log(JSON.stringify(gpu));
 console.log(`reported (never judged, F123): ${gpu.actual ?? gpu.error} GPU p95 ${gpu.gpuMs ? gpu.gpuMs.p95.toFixed(2) : 'n/a'} ms at ${gpu.res ?? '?'} with ${gpu.pokemon ?? '?'} Pokémon`);
 process.exitCode = fail ? 1 : 0;

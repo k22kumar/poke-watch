@@ -20,6 +20,7 @@
 //   --jobs N       CPU slots for the parallel phase (default: os.availableParallelism() - 4, at least 1: four cores stay
 //                  free). The parallel phase runs under `nice -n 10`; the alone phase at normal priority. Browser gates
 //                  run one at a time.
+//   --wait N       minutes to wait for a quiet machine when a speed check was disturbed (default 30; 0: do not repeat it)
 //   --no-ref       skip the flag-off references
 //   --base <c>     the main commit the references are taken on (default: git merge-base HEAD main)
 //   --python <p>   the Python of tests/browser/*.py (default: $GATES_PYTHON, else .venv/bin/python, else the shared
@@ -29,6 +30,10 @@
 // it has slots. A gate over its time limit is stopped and fails. An interrupt, a termination or a hang-up signal stops
 // every gate with all it started (scripts/lib/proctree.mjs); the run then writes no summary and exits with 128 plus the
 // signal's number.
+// Disturbed (task QM7, D76): a speed check (`speed` in the gates' data) that sees other programs busy gives no verdict.
+// The runner lets the other gates finish, waits for a quiet machine and runs that check again, alone, until it gets a verdict or
+// `--wait` is over. A check that is still disturbed then is not a pass and not a fail; the run is not ok and exits with 1.
+// The summary keeps the disturbed tries (`earlier`), each with its own log.
 //   --list         print the profile's commands, one per line, and exit
 // Flag-off references (a gate's `reference`): the gate's flag-off command, run once per base commit in a clean snapshot of
 // that commit (.gates/ref/<commit>/tree, git archive plus a link to node_modules), cached under .gates/ref/<commit>/; the
@@ -40,18 +45,21 @@ import { balanceNotice } from './lib/balancenotice';
 import { GATES, PROFILE_NAMES, limitOf, type GateDef, type ProfileName } from './lib/gateprofiles';
 import {
   BUILD_COPIES, COMPARES, KEEP_BUILDS, browserMissing, buildsToPrune, defaultJobs, judge, checkSummary, fill, git, limitWorkers, parseProfiles, planProfiles,
-  profileSlice, refPaths, schedule, shellLine, snapshot, summarize, venvPython, type Ctx, type GateResult, type Job, type RefResult, type Summary,
+  profileSlice, refPaths, schedule, shellLine, snapshot, summarize, venvPython, isDisturbed, repeats, type Ctx, type GateResult, type Job, type RefResult, type Summary,
 } from './lib/gaterun';
 import { parseRunLog } from './lib/loadstats.mjs';
+import { LIMITS, REPEAT, disturbance, startWatch } from './lib/machineload.mjs';
 import { cpuNote, installed, machineState, recordPath, recordText, runLogPath, treeHashes, type RunLine } from './lib/runcost';
 
 const argv = process.argv.slice(2);
 const opt = (k: string) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
 const profiles = parseProfiles(opt('--profile'));
 if (!profiles) {
-  console.error(`usage: npx tsx scripts/gates.ts --profile <${PROFILE_NAMES.join('|')}>[,<another>...] [--jobs N] [--no-ref] [--base <commit>] [--python <path>] [--list]`);
+  console.error(`usage: npx tsx scripts/gates.ts --profile <${PROFILE_NAMES.join('|')}>[,<another>...] [--jobs N] [--wait <minutes>] [--no-ref] [--base <commit>] [--python <path>] [--list]`);
   process.exit(2);
 }
+const waitMin = Number(opt('--wait') ?? REPEAT.waitMin);
+if (!(waitMin >= 0)) { console.error('--wait needs a number of minutes'); process.exit(2); }
 const profile = profiles.join('+');
 const root = path.resolve(import.meta.dirname, '..');
 const cap = Math.max(1, Number(opt('--jobs') ?? defaultJobs(os.availableParallelism())));
@@ -126,9 +134,20 @@ for (const l of limits) console.log(l);
 for (const [id, r] of results) console.log(`${clock()}  ${r.status.padEnd(13)} ${id}: ${r.note}`);
 
 const gateOf = (key: string): GateDef | undefined => GATES[key];
+const repeat = repeats(results, {
+  waitSec: waitMin * 60,
+  busy: async (open) => {
+    const w = startWatch({ cores: true, gpu: true });
+    await new Promise((r) => setTimeout(r, REPEAT.sec * 1000));
+    const lap = w.lap(), state = machineState();
+    return new Map(open.map((j) => [j.key, disturbance([lap], LIMITS[gateOf(j.key)!.speed!], [state])]));
+  },
+  say: (j, why) => console.log(`${clock()}  waiting       ${j.key} for a quiet machine: ${why}`),
+});
 await schedule(jobs, cap, {
   stop: (s, all) => console.log(`\n${clock()}  stopped by ${s}: ${all ? 'every gate and what it started has ended' : 'a process of a gate may be left, look for it'}; no summary written`),
-  start: (j) => console.log(`${clock()}  start         ${j.key}`),
+  start: (j) => console.log(`${clock()}  ${(repeat.earlier(j.key) ? 'again' : 'start').padEnd(13)} ${j.key}`),
+  again: repeat.again,
   skip: (j) => {
     const g = gateOf(j.key);
     const bad = j.after.find((k) => results.get(k)?.status !== 'pass');
@@ -150,12 +169,13 @@ await schedule(jobs, cap, {
     }
     const g = gateOf(j.key)!;
     const read = judge(g, d.exit, out, root), v = { ok: read.ok && !d.overLimit, note: read.note };
-    const said = recordText(v.note || `exit ${d.exit}`, root);
+    const held = isDisturbed(g, d.exit);
+    const said = recordText((held ? /^disturbed: .*$/m.exec(out)?.[0] : v.note) || `exit ${d.exit}`, root);
     const left = d.mayBeLeft ? ' (a process of it may be left)' : '';
     const note = d.overLimit ? `stopped at its time limit of ${j.limitSec} s${left}; ${said}` : d.signal ? `killed by ${d.signal}${left}; ${said}` : said;
-    results.set(g.id, { id: g.id, what: g.what, cmd: cmdOf(g), script: g.script ?? null, exit: d.exit, wallSec: Math.round(d.wallSec * 10) / 10, cpuSec: d.cpuSec, peakMemMB: d.peakMemMB, log: rel(j.log), status: v.ok ? 'pass' : 'fail', note });
+    results.set(g.id, { id: g.id, what: g.what, cmd: cmdOf(g), script: g.script ?? null, exit: d.exit, wallSec: Math.round(d.wallSec * 10) / 10, cpuSec: d.cpuSec, peakMemMB: d.peakMemMB, log: rel(j.log), status: held ? 'disturbed' : v.ok ? 'pass' : 'fail', note, ...(repeat.earlier(g.id) ? { earlier: repeat.earlier(g.id) } : {}) });
     // a benchmark (D49) is reported, never judged on its numbers: its status is pass when it ran to the end
-    console.log(`${clock()}  ${(v.ok ? (g.benchmark ? 'reported' : 'pass') : 'FAIL').padEnd(13)} ${g.id} (${d.wallSec.toFixed(1)} s) ${note}`);
+    console.log(`${clock()}  ${(held ? 'disturbed' : v.ok ? (g.benchmark ? 'reported' : 'pass') : 'FAIL').padEnd(13)} ${g.id} (${d.wallSec.toFixed(1)} s) ${note}`);
   },
 });
 
@@ -222,12 +242,14 @@ for (const dir of pruned) for (const b of BUILD_COPIES) fs.rmSync(path.join(dir,
 const w = Math.max(...gates.map((g) => g.id.length));
 console.log(`\n${'gate'.padEnd(w)}  ${'status'.padEnd(13)} ${'wall s'.padStart(7)} ${'cpu s'.padStart(7)}  note`);
 for (const g of gates) console.log(`${g.id.padEnd(w)}  ${(g.status === 'pass' && GATES[g.id]?.benchmark ? 'reported' : g.status).padEnd(13)} ${(g.wallSec === null ? '-' : g.wallSec.toFixed(1)).padStart(7)} ${(g.cpuSec == null ? '-' : g.cpuSec.toFixed(1)).padStart(7)}  ${g.note}`);
+for (const g of gates) for (const [i, a] of (g.earlier ?? []).entries()) console.log(`try ${i + 1} of ${g.id}: ${a.note}`);
 for (const r of refs) console.log(`reference ${r.id}${r.commit ? ` @ ${r.commit}` : ''}: ${r.status} (${r.note})`);
 for (const d of diagnostics) console.log(`diagnostic ${d.gate}: ${d.text}`);
 const c = summary.counts;
-console.log(`\n${c.pass} pass, ${c.fail} fail, ${c.skipped} skipped, ${c['not built yet']} not built yet; wall ${summary.wallSec.toFixed(1)} s; summary ${files.join(', ')}`);
+console.log(`\n${c.pass} pass, ${c.fail} fail, ${c.skipped} skipped, ${c['not built yet']} not built yet${c.disturbed ? `, ${c.disturbed} disturbed` : ''}; wall ${summary.wallSec.toFixed(1)} s; summary ${files.join(', ')}`);
 if (costNote) console.log(`note: ${costNote}`);
 for (const l of balanceNotice(root, head)) console.log(l); // DA1: a committed rule goes live with the next push
 if (pruned.length) console.log(`removed the builds of ${pruned.length} older run(s) under .gates/ (the newest ${KEEP_BUILDS} keep theirs)`);
-console.log(summary.ok ? (summary.complete ? 'GATES PASS' : 'GATES PASS, INCOMPLETE (skipped or not built yet: not passes)') : 'GATES FAIL');
+console.log(summary.ok ? (summary.complete ? 'GATES PASS' : 'GATES PASS, INCOMPLETE (skipped or not built yet: not passes)')
+  : c.fail ? 'GATES FAIL' : 'GATES DISTURBED (no gate failed; a speed check has no verdict: run the profile again later, or with a longer --wait)');
 process.exitCode = summary.ok ? 0 : 1;

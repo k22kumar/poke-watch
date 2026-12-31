@@ -103,6 +103,9 @@ Rules:
   docs/TESTING.md.) `npx tsx scripts/prereview.ts <ID>` applies this rule and prints "reusable" or the reason. The
   summary's `complete` is still false when a gate is not built yet; it no longer blocks the reuse by itself (LE, D56:
   it made every review of a `full` run repeat the 21 minutes).
+- "GATES DISTURBED" is not a pass and not a fail: other programs were busy, so a speed check gave no verdict (D76, docs/TESTING.md
+  "Machine load"). The finished work waits. Run the profile again later, or with a longer `--wait`. Do not ask the owner to close
+  the game. Tell the owner that the merge waits, and that a paused game is enough.
 - "GATES PASS, INCOMPLETE" is not a pass. The brief must allow every gate that was skipped or not built yet. Otherwise
   it is a FIX or an owner question.
 - Known-failure gates compare by identity (map, seed, episode, position, tick), never by count.

@@ -13,6 +13,8 @@
 // gates and their flag-off references left the profiles (docs/tasks/X1b-1.md item 8; the last results of the deleted
 // gates are in its record); X1b-3 deleted the flags, so the commands carry none. The reference mechanism stays.
 
+import type { LIMITS } from './machineload.mjs';
+
 /** how a gate's result is read from its exit code and output (scripts/lib/gaterun.ts JUDGES) */
 export type JudgeName = 'exit' | 'nodeTest' | 'checksum' | 'navhash' | 'habplay' | 'okLines';
 /** how a gate's run is compared with its flag-off reference (diagnostic only: never a pass or a fail) */
@@ -66,6 +68,9 @@ export interface GateDef {
   /** regexes (multiline sources) whose last match per pattern is the gate's one-line note */
   note?: string[];
   reference?: ReferenceDef;
+  /** a speed check: it judges a time, so it reads the machine while it measures and may end "disturbed", with no verdict (QM7,
+   *  D76). The name of its row in machineload.mjs LIMITS */
+  speed?: keyof typeof LIMITS;
   /** a benchmark (D49): it runs and prints its numbers, which are never judged; only a run that does not finish fails it.
    *  The runner prints "reported" for it, not "pass" */
   benchmark?: boolean;
@@ -166,7 +171,7 @@ export const GATES: Record<string, GateDef> = {
     id: 'gpu-release', what: 'the GPU release gate: the shipped page at 1920 x 1080 with 50 Pokémon on the 3D range, WebGL 2 GPU p95 <= 4.0 ms (Chrome\'s new headless mode on the real GPU); WebGPU reported, never judged (F123)',
     from: 'ROADMAP X1a; D50 (owner, 2026-12-07); docs/RENDER3D.md "Budgets"',
     run: ['node', 'tools/gpugate.mjs', '{build}/index.html'], script: 'tools/gpugate.mjs',
-    needs: ['build'], browser: 'node', est: 26, judge: 'okLines', note: ['^reported .*$'],
+    needs: ['build'], browser: 'node', est: 26, judge: 'okLines', note: ['WebGL 2 GPU p95 \\S+ ms', '^machine: .*$'], speed: 'gpu-release',
   },
   // task TW3-P: the game's camera's own clearance gate (its GPU cost is gpu-release's, solid cover against its fade vis-3d's)
   rigstats: {
@@ -182,7 +187,7 @@ export const GATES: Record<string, GateDef> = {
     id: 'shapechange', what: 'shape objects changing at run time on the shape test ground (mesh:shapeground, the shape switch on) with a crowd of 50 and a change every 2 s: tick p95 <= 2 ms, p99 <= 3 ms, min of 3',
     from: 'ROADMAP SH4 (docs/SHAPES.md 3.12, 5.4)',
     run: [...TSX, 'scripts/shapechange.ts', '50', '--repeat', '3', '--gate'], script: 'scripts/shapechange.ts',
-    alone: true, est: 44, note: ['^tick, changing: .*$', '^GATE .*$'],
+    alone: true, est: 44, note: ['^tick, changing: .*$', '^machine: .*$', '^GATE .*$'], speed: 'shapechange',
   },
   'shapes-3d': {
     id: 'shapes-3d', what: 'the change yard on the page (?mesh=shapeground&shapes=1): each change asked is drawn again, no console error (Chrome\'s new headless mode on the real GPU)',
@@ -193,7 +198,7 @@ export const GATES: Record<string, GateDef> = {
     id: 'perf-sim-mesh-50', what: `sim cost per tick at ${REALISTIC_CROWD} Pokémon on the shipped 3D range (mesh:range, the shipped rules: the player's shots along the crosshair's line, D51) with the crosshair ray (p95 <= 2 ms, p99 <= 3 ms, min of 3)`,
     from: 'ROADMAP X1a (docs/tasks/X1a.md item 11); D49',
     run: [...TSX, 'scripts/perf-sim.ts', String(REALISTIC_CROWD), 'mesh:range', '--aim', '--repeat', '3', '--gate'], script: 'scripts/perf-sim.ts',
-    alone: true, est: 53, note: ['^min of \\d+: .*$', '^gate .*$'],
+    alone: true, est: 53, note: ['^min of \\d+: .*$', '^machine: .*$', '^gate .*$'], speed: 'perf-sim',
   },
   'perf-sim-mesh': {
     // LE (D56): one raw run, no --repeat. The three repeats took 203.5 s of a 299.5 s movement run for numbers nobody
@@ -201,7 +206,7 @@ export const GATES: Record<string, GateDef> = {
     id: 'perf-sim-mesh', what: 'sim cost per tick at 500 Pokémon on the shipped 3D range (mesh:range) with the crosshair ray: the scalability benchmark (D49), one raw run, printed, never judged',
     from: 'ROADMAP X1a (docs/tasks/X1a.md item 11); D49; LE (D56)',
     run: [...TSX, 'scripts/perf-sim.ts', '500', 'mesh:range', '--aim', '--gate'], script: 'scripts/perf-sim.ts',
-    alone: true, est: 71, note: ['^p50 .*$', '^benchmark .*$'], benchmark: true,
+    alone: true, est: 71, note: ['^p50 .*$', '^machine: .*$', '^benchmark .*$'], benchmark: true,
   },
 };
 

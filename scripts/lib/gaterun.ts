@@ -5,12 +5,13 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { DISTURBED_EXIT, REPEAT } from './machineload.mjs';
 import { MARK, startStop, watchRunner } from './proctree.mjs';
 import { canMeasure, NO_COST, takeCost, timed, type Cost, type RunContext } from './runcost';
 import { GATES, PROFILES, type CompareName, type GateDef, type JudgeName, type ProfileName, type ReferenceDef } from './gateprofiles';
 
-export type Status = 'pass' | 'fail' | 'skipped' | 'not built yet';
-export const STATUSES: Status[] = ['pass', 'fail', 'skipped', 'not built yet'];
+export type Status = 'pass' | 'fail' | 'disturbed' | 'skipped' | 'not built yet';
+export const STATUSES: Status[] = ['pass', 'fail', 'disturbed', 'skipped', 'not built yet'];
 
 export interface Verdict { ok: boolean; note: string }
 
@@ -54,9 +55,9 @@ export const JUDGES: Record<JudgeName, (code: number | null, out: string, g: Gat
     return { ok: code === 0 && total > 0 && ok === total, note: m ?? 'no summary line printed' };
   },
   /** a check that prints one "ok" or "FAIL" line per case and exits 1 on a failure (three-signal.mjs) */
-  okLines: (code, out) => {
+  okLines: (code, out, g) => {
     const ok = (out.match(/^ok\s/gm) ?? []).length, bad = (out.match(/^FAIL\s/gm) ?? []).length;
-    return { ok: code === 0 && ok + bad > 0 && bad === 0, note: `${ok} of ${ok + bad} ok` };
+    return { ok: code === 0 && ok + bad > 0 && bad === 0, note: [`${ok} of ${ok + bad} ok`, notes(out, g.note)].filter(Boolean).join('; ') };
   },
 };
 
@@ -109,7 +110,11 @@ export interface GateResult {
   /** user plus sys of every process the gate started, and its largest process's peak (QM2); null: not measured. A
    *  summary written before QM2 has neither field */
   cpuSec?: number | null; peakMemMB?: number | null;
+  /** the disturbed tries of a speed check before this result, oldest first (QM7); absent when there was none */
+  earlier?: Attempt[];
 }
+/** a try of a speed check that gave no verdict: other programs disturbed it (QM7) */
+export interface Attempt { note: string; wallSec: number; log: string }
 export interface RefResult { id: string; gate: string; commit: string; cached: boolean; status: 'ok' | 'failed' | 'skipped'; note: string; result: string | null; log: string | null }
 export interface Summary {
   schema: 'gates/1';
@@ -118,15 +123,17 @@ export interface Summary {
   /** what the run ran on (QM2; absent in an older summary) */
   context?: RunContext;
   ok: boolean; complete: boolean;
-  counts: Record<Status, number>;
+  /** `disturbed` is there only when a gate ended so (QM7) */
+  counts: Record<Exclude<Status, 'disturbed'>, number> & { disturbed?: number };
   gates: GateResult[];
   references: RefResult[];
   diagnostics: { gate: string; reference: string; text: string }[];
 }
 
 export function summarize(head: Omit<Summary, 'schema' | 'ok' | 'complete' | 'counts' | 'gates' | 'references' | 'diagnostics'>, gates: GateResult[], references: RefResult[] = [], diagnostics: Summary['diagnostics'] = []): Summary {
-  const counts = Object.fromEntries(STATUSES.map((s) => [s, gates.filter((g) => g.status === s).length])) as Record<Status, number>;
-  return { schema: 'gates/1', ...head, ok: counts.fail === 0, complete: counts.pass === gates.length, counts, gates, references, diagnostics };
+  const counts = Object.fromEntries(STATUSES.map((s) => [s, gates.filter((g) => g.status === s).length])) as Record<Status, number> & Summary['counts'];
+  if (!counts.disturbed) delete (counts as Summary['counts']).disturbed;
+  return { schema: 'gates/1', ...head, ok: counts.fail === 0 && !counts.disturbed, complete: counts.pass === gates.length, counts, gates, references, diagnostics };
 }
 
 /** The summary's schema, checked field by field. Returns the problems (none: valid). */
@@ -149,7 +156,7 @@ export function checkSummary(s: unknown): string[] {
   want(o, '', 'counts', 'object'); want(o, '', 'gates', 'array'); want(o, '', 'references', 'array'); want(o, '', 'diagnostics', 'array');
   if (bad.length) return bad;
   const gates = o.gates as Record<string, unknown>[], counts = o.counts as Record<string, unknown>;
-  for (const st of STATUSES) if (typeof counts[st] !== 'number') bad.push(`counts.${st}: want number`);
+  for (const st of STATUSES) if (typeof counts[st] !== 'number' && !(st === 'disturbed' && counts[st] === undefined)) bad.push(`counts.${st}: want number`);
   for (const k of Object.keys(counts)) if (!STATUSES.includes(k as Status)) bad.push(`counts.${k}: not a status`);
   gates.forEach((g, i) => {
     const w = `gates[${i}].`;
@@ -159,10 +166,15 @@ export function checkSummary(s: unknown): string[] {
     for (const k of ['cpuSec', 'peakMemMB']) if (g[k] !== undefined) want(g, w, k, 'number', true);
     if (!STATUSES.includes(g.status as Status)) bad.push(`${w}status: ${JSON.stringify(g.status)} is not one of ${STATUSES.join(', ')}`);
     if (g.status === 'pass' && g.exit !== 0) bad.push(`${w}status pass with exit ${g.exit}`);
+    if ((g.status === 'disturbed') !== (!!GATES[g.id as string] && isDisturbed(GATES[g.id as string], g.exit as number | null))) bad.push(`${w}status ${g.status} with exit ${g.exit}: a speed check that exits with ${DISTURBED_EXIT} is disturbed, and nothing else is`);
+    if (g.earlier !== undefined) {
+      want(g, w, 'earlier', 'array');
+      if (Array.isArray(g.earlier)) g.earlier.forEach((a: Record<string, unknown>, k) => { for (const f of ['note', 'log']) want(a, `${w}earlier[${k}].`, f, 'string'); want(a, `${w}earlier[${k}].`, 'wallSec', 'number'); });
+    }
     if ((g.status === 'skipped' || g.status === 'not built yet') && g.exit !== null) bad.push(`${w}status ${g.status} but it ran (exit ${g.exit})`);
   });
-  for (const st of STATUSES) if (gates.filter((g) => g.status === st).length !== counts[st]) bad.push(`counts.${st} does not match the gates`);
-  if (o.ok !== (counts.fail === 0)) bad.push('ok: must be true exactly when no gate failed');
+  for (const st of STATUSES) if (gates.filter((g) => g.status === st).length !== (counts[st] ?? 0)) bad.push(`counts.${st} does not match the gates`);
+  if (o.ok !== (counts.fail === 0 && !counts.disturbed)) bad.push('ok: must be true exactly when no gate failed or was disturbed');
   if (o.complete !== (counts.pass === gates.length)) bad.push('complete: must be true exactly when every gate passed');
   (o.references as Record<string, unknown>[]).forEach((r, i) => {
     const w = `references[${i}].`;
@@ -371,10 +383,11 @@ function runOne(j: Job): Promise<NonNullable<Job['done']>> {
 
 /** Run the jobs: the parallel ones within `cap` CPU slots, the longest path first (`pathLengths`), each when what it waits
  *  on has finished (a job whose wait failed is dropped and reported through `skip`) and no job of its group runs; then the
- *  alone ones one at a time, in order. A job that is next but does not fit yet keeps its slots free: a shorter one does not
+ *  alone ones one at a time, in order. Then the job that `again` gives runs once more, alone, until it gives none (QM7:
+ *  a disturbed speed check; `again` waits for a quiet machine first). A job that is next but does not fit yet keeps its slots free: a shorter one does not
  *  take them. A stop signal ends every gate and all it started, calls `stop`, and exits. When the
  *  runner itself is killed, its watcher stops them (proctree.mjs). */
-export async function schedule(jobs: Job[], cap: number, hooks: { start?(j: Job): void; end?(j: Job): void; skip(j: Job): boolean; stop?(s: StopSignal, allEnded: boolean): void }) {
+export async function schedule(jobs: Job[], cap: number, hooks: { start?(j: Job): void; end?(j: Job): void; skip(j: Job): boolean; again?(jobs: Job[]): Promise<Job | null>; stop?(s: StopSignal, allEnded: boolean): void }) {
   let stopping = false;
   const onSignal = (s: StopSignal) => {
     if (stopping) return;
@@ -415,8 +428,59 @@ export async function schedule(jobs: Job[], cap: number, hooks: { start?(j: Job)
     if (hooks.skip(j)) continue;
     hooks.start?.(j); await run(j); hooks.end?.(j);
   }
+  for (let j = await hooks.again?.(jobs); j; j = await hooks.again!(jobs)) { j.alone = true; hooks.start?.(j); await run(j); hooks.end?.(j); }
   for (const s of signals) process.off(s, onSignal);
   unwatch();
+}
+
+// ---------------------------------------------------------------- a disturbed speed check (QM7)
+
+/** A speed check that exits with DISTURBED_EXIT gave no verdict. The same code from any other gate is a failure. */
+export const isDisturbed = (g: Pick<GateDef, 'speed'>, exit: number | null) => !!g.speed && exit === DISTURBED_EXIT;
+
+/** Picks the disturbed job to run again, for `schedule`'s `again`: it reads the machine until it is quiet for one of them,
+ *  or until `waitSec` have passed since the first call. Then it gives null, and what is disturbed stays so. The jobs wait
+ *  together, because a load that disturbs one check can leave another alone. `busy` takes one reading and says, for each
+ *  job, what disturbs it (null: nothing). */
+export function whenQuiet(o: {
+  disturbed(j: Job): boolean; waitSec: number; busy(jobs: Job[]): Promise<Map<string, string | null>>;
+  say?(j: Job, why: string): void; now?(): number;
+}): (jobs: Job[]) => Promise<Job | null> {
+  const now = o.now ?? (() => performance.now());
+  let until: number | null = null;
+  return async (jobs) => {
+    const open = jobs.filter((j) => o.disturbed(j)), quiet = new Map<string, number>(), told = new Set<string>();
+    if (!open.length) return null;
+    until ??= now() + o.waitSec * 1000;
+    while (now() < until) {
+      const why = await o.busy(open);
+      for (const j of open) {
+        const w = why.get(j.key) ?? null;
+        quiet.set(j.key, w === null ? (quiet.get(j.key) ?? 0) + 1 : 0);
+        if (w !== null && !told.has(j.key)) { told.add(j.key); o.say?.(j, w); }
+        if (quiet.get(j.key)! >= REPEAT.readings) return j;
+      }
+    }
+    return null;
+  };
+}
+
+/** The repeats of a run's disturbed speed checks: `again` for `schedule`, and `earlier`, the disturbed tries of a gate before
+ *  the one that ends now. Each try keeps its log: `<gate>.log`, `<gate>.try2.log`, ... `results` is the run's own map. */
+export function repeats(results: Map<string, GateResult>, o: Omit<Parameters<typeof whenQuiet>[0], 'disturbed'>) {
+  const tries = new Map<string, Attempt[]>();
+  const pick = whenQuiet({ ...o, disturbed: (j) => results.get(j.key)?.status === 'disturbed' });
+  return {
+    earlier: (key: string) => tries.get(key),
+    again: async (jobs: Job[]) => {
+      const j = await pick(jobs);
+      if (!j) return null;
+      const r = results.get(j.key)!, all = [...(tries.get(j.key) ?? []), { note: r.note, wallSec: r.wallSec!, log: r.log! }];
+      tries.set(j.key, all);
+      j.log = path.join(path.dirname(j.log), `${j.key}.try${all.length + 1}.log`);
+      return j;
+    },
+  };
 }
 
 // ---------------------------------------------------------------- references

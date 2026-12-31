@@ -7,7 +7,8 @@
 // changes and without; with a profiling clock, a change's own cost (its tick's sim/objects.ts applyChange) and each
 // navigation step's (one width group's polygons on one tile and that group's graph read again), and how many ticks a
 // change took to be whole in the navmesh (the first pass of each seed; no min). `--gate` fails when the changing run's
-// tick p95 or p99 is over the crowd gate's 2 / 3 ms (the brief's numbers, SHAPES 9.1).
+// tick p95 or p99 is over the crowd gate's 2 / 3 ms (the brief's numbers, SHAPES 9.1). Beside other programs' work it gives
+// no verdict and exits with 75, "disturbed" (task QM7, scripts/lib/machineload.mjs).
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { botInput } from '../src/sim/bot';
 import { crowd, keepBotAlive } from './lib/crowd';
@@ -17,6 +18,7 @@ import { assertRunning } from './lib/ended';
 import { objectChange, objectClock, type ObjectChange } from '../src/sim/objects';
 import { SHAPEGROUND_TARGETS } from '../src/rules/targets';
 import type { SimContext } from '../src/sim/types';
+import { DISTURBED_EXIT, machineState, quietest, reportMachine, startWatch } from './lib/machineload.mjs';
 
 await initPhysicsNode();
 await initNavNode();
@@ -74,11 +76,13 @@ const out: Record<'on' | 'off', number[]> = { on: [], off: [] };
 const change: number[] = [], steps: number[] = [], whole: number[] = [];
 /** (a step: one group's polygons on one tile, or one group's graph read again) */
 let stats: Pass['stats'] = null;
+const before = machineState(), watch = startWatch({ cores: true }); // one lap per pass (QM7)
 for (const [species, seed] of [['totodile', 1], ['cyndaquil', 2], ['bulbasaur', 3]] as [string, number][]) {
   for (const mode of ['off', 'on'] as const) {
     let mins: Float64Array | null = null;
     for (let r = 0; r < repeat; r++) {
       const P = pass(species, seed, mode === 'on');
+      watch.lap();
       if (!mins) mins = P.ticks; else for (let i = 0; i < mins.length; i++) mins[i] = Math.min(mins[i], P.ticks[i]);
       if (mode === 'on' && r === 0) { change.push(...P.change); steps.push(...P.steps); whole.push(...P.whole); stats = P.stats; }
     }
@@ -93,8 +97,10 @@ console.log(`a change's own cost (its tick's apply): ${line(change)} (${change.l
 console.log(`a navigation step (one group's tile, or one group's graph read again): ${line(steps)} (${steps.length} steps)`);
 console.log(`ticks until a change is whole in the navmesh: ${line(whole).replace(/ ms/g, '')}`);
 console.log(`last run's counters: ${JSON.stringify(stats)}`);
-if (gate) {
-  const q = pct(out.on), bad: string[] = [];
+const q = pct(out.on), why = reportMachine('shapechange', quietest(watch.laps, repeat), [before, machineState()], `p95 ${q(0.95).toFixed(3)} ms, p99 ${q(0.99).toFixed(3)} ms`);
+if (gate && why) process.exitCode = DISTURBED_EXIT;
+else if (gate) {
+  const bad: string[] = [];
   if (q(0.95) > 2) bad.push(`tick p95 ${q(0.95).toFixed(3)} > 2 ms`);
   if (q(0.99) > 3) bad.push(`tick p99 ${q(0.99).toFixed(3)} > 3 ms`);
   console.log(bad.length ? `GATE FAIL: ${bad.join('; ')}` : 'GATE PASS');

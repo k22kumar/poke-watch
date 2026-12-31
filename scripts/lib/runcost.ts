@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { RUN_LOG } from './loadstats.mjs';
+import type { MachineState } from './machineload.mjs';
 
 // ---------------------------------------------------------------- the CPU reading
 
@@ -40,9 +41,7 @@ export function takeCost(file: string): Cost {
 
 // ---------------------------------------------------------------- what the run ran on
 
-export type EnergyMode = 'automatic' | 'low' | 'high';
-/** `thermalPressure`: 0 is nominal, any other value means that macOS reports thermal pressure. */
-export interface MachineState { energyMode: EnergyMode | null; thermalPressure: number | null }
+export { machineState, parseEnergyMode, parsePressure, type EnergyMode, type MachineState } from './machineload.mjs'; // QM7: the speed checks read them too
 export interface RunContext {
   /** the commit's tree, and the same tree without docs/ (docs/OWNER_PATHS stays: the guard and its tests read it) */
   tree: string | null; treeNoDocs: string | null;
@@ -51,21 +50,6 @@ export interface RunContext {
   packages: Record<string, string | null>;
   playwright: { node: string | null; python: string | null };
   machine: { start: MachineState; end: MachineState };
-}
-
-/** `pmset -g` prints the settings in use on the present power source. */
-export function parseEnergyMode(text: string): EnergyMode | null {
-  const m = /^\s*powermode\s+(\d)\s*$/m.exec(text);
-  return m ? (['automatic', 'low', 'high'] as const)[Number(m[1])] ?? null : null;
-}
-export function parsePressure(text: string): number | null {
-  const m = /thermalpressurelevel\s+(\d+)/.exec(text);
-  return m ? Number(m[1]) : null;
-}
-const read = (cmd: string, ...args: string[]) => { const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: 5000 }); return r.status === 0 ? r.stdout : ''; };
-export function machineState(): MachineState {
-  if (process.platform !== 'darwin') return { energyMode: null, thermalPressure: null };
-  return { energyMode: parseEnergyMode(read('pmset', '-g')), thermalPressure: parsePressure(read('notifyutil', '-g', 'com.apple.system.thermalpressurelevel')) };
 }
 
 /** HEAD's tree hash, and the hash of that tree without docs/ but with docs/OWNER_PATHS. The second is a real git tree,

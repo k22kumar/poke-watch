@@ -74,7 +74,8 @@ Do every check. Note each result, with the command or file:line that shows it.
    "identical". Gates: reuse the recorded result when the pre-review check prints "reusable" for it (the rule:
    docs/PROCESS.md "Gates"). Then read it and rerun only `npx tsx scripts/gates.ts --profile base` yourself. Otherwise,
    or when a gate in it is in doubt, rerun `npx tsx scripts/gates.ts --profile <the brief's profile>`. Read the JSON
-   summary under `.gates/`. Name every gate that did not pass (fail, skipped, not built yet), and say whether the brief
+   summary under `.gates/`. A speed check that is `disturbed` has no verdict: it is not a pass, whatever its number says; one that passed after
+   disturbed tries (`earlier`) is a pass. Name every gate that did not pass (fail, skipped, not built yet), and say whether the brief
    allows it. "GATES PASS, INCOMPLETE" is not a pass unless the brief allows each missing gate.
 6. **Decided without asking.** Each item meets D10's three conditions: it can be undone without moving a recorded
    decision, a contract or a shipped baseline; a test or gate covers it; it has a measurable acceptance criterion. Its
