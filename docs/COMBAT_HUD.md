@@ -183,6 +183,7 @@ Where the map goes: Bottom left."
   needs its own floor, apart from the scale.
 - With the picks, the owner asked for a study of the whole HUD that may replace this layout ("Do not assume the existing HUD layout,
   visual style, information architecture, or implementation is correct"). HC waits for it.
+- *2026-12-30:* the study is docs/research/hud-study.md, a proposal. Its layout "one strip" would change "1A" of section 9.
 
 ### What the owner asked
 
