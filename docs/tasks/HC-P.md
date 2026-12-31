@@ -97,3 +97,60 @@ Render lane (UI). It can run beside HB and QM7: neither changes `src/ui/`. Befor
 values.
 
 Take the next free F- and D-numbers across `main` and the branches in flight. Set the row to its end state on the branch.
+
+## Record (2026-12-31)
+
+Branch `feat/hc-p-split-default`. The HUD as shipped: docs/COMBAT_HUD.md sections 0 and 0.1.
+
+### The pass marks
+
+| Mark | Result |
+|---|---|
+| Every replay as recorded | the report's gate table (`checksum.ts all`) |
+| The page with no query equals `main`'s with `?hud=split`, apart from the status row | 0 pixels differ outside the row, at 1920 × 1080 and 1440 × 1080, with the real readings and in the lab's five scenes. In the first shot after the red glow of a hit, up to 8452 pixels differ by 1 of 255 while it fades; `main` against `main` shows the same, and 0.7 s later none differ |
+| With a badge of 34 and a distance of 52 the status row equals `main`'s | 16:9: 0 pixels differ in the five states of the lab. 4:3: the name over a badge stands 1 px higher (below); no other part moves (a few hundred edge pixels of the row differ by at most 10 of 255) |
+| No part of a full status row touches another part, the number, the map's place or the free ground; the name clears the badge at every size | the least room on the four shapes is 5.2 px; 5.5 px at every size from 20 to 60 (`tools/hudsplit.mjs`, section `status`) |
+| The lit part of a status ring at least 4.5 to 1 | grass 12.3, dark 15.4, snow 10.7 |
+| No name of the console is left; `index.html` is smaller | one mention of a deleted test file, in the header of `tests/reticle.test.ts`; 2,091,639 to 2,074,664 bytes |
+
+### Where it departs from the brief
+
+- **On a narrow screen (4:3) with a badge of 34 px, the name stands 1 px higher than before.** The text grows there, to stay 18 px on the screen. Before,
+  the name grew down, toward the badge; in a window that is nearly square it covered it. Now its lower edge keeps the distance and it grows up.
+- **`ConsoleKeys` is called `HudKeys` in `src/ui/splitmodel.ts`.** The brief moves it by its old name, and its pass mark wants no name of the console
+  left.
+
+### The tests of the console
+
+| Test | Now |
+|---|---|
+| **hudmodel.test.ts**, the kit | covered by "a fresh run" in `tests/hudsplit.test.ts`, which now checks the shape and the colour too. Retired: no place for a Signature |
+| a move on cooldown | retargeted: "a move keeps its place, name, drawing and key in every state"; the seconds were covered. Retired: a fast cooldown reads 1 (the split HUD shows no seconds under 1.5 s) |
+| "unavailable" is its own state | retargeted: "locked: Ability 1 and 2 while carrying ..." |
+| Reflex is one meter | retargeted: "stamina is one pool that Dash and Guard share". A Guard in use was covered |
+| health, and "low" from one line | covered: "health turns critical at the one low-health line" |
+| Evolve | retargeted, with the same name |
+| the lab's forced readings | covered: "the lab forces what is shown and never writes the game". Retired: the Reflex key's steps |
+| the lab's keys are free | covered: "the lab's keys cycle back ... and take no key". Retired: the console's lab has two keys |
+| the reticle | unchanged, in `tests/reticle.test.ts`. Its comment no longer names the console |
+| **balance.test.ts**, a member under rules | retargeted: it reads the key label from the split HUD |
+| **hudsplit.test.ts**, health turns critical | the comparison with the console is now one with the numbers shown and the limit |
+
+New: the name over a badge against every size of the slider, the parts of the status row at the shipped size, and the retired address switch
+(`tests/shipped.test.ts`).
+
+### Decided without asking (D10)
+
+| Choice | Alternatives | Why |
+|---|---|---|
+| The name's distance (5.5 px) counts from the most room a badge takes while it stands: one stack away, breathing | from the badge's edge | a fixed distance from the edge is too short at 60 px, where that badge grows by 15 px. At 34 px it gives the old place |
+| The map's kept place counts with the name's real height | the fixed 68 px of before | the name's distance is a slider now. At 34 px it is the old place (1 px higher at 4:3) |
+| The two values that differ from the mockup stand in the check, not in the mockup | a changed mockup | the mockup stays as the owner approved it |
+| The lab can move a slider of the panel (`tune`), for the check | clicks on the panel | the check walks 41 badge sizes in seconds |
+
+For a fifth of a second, while a stack arrives and makes it "one away", a badge is larger still. At the shipped 42 px its dark band then meets the
+name by about 0.3 px for one frame; a bigger badge on the panel meets it by a little more. At 34 px it stayed 0.8 px clear (measured by the reviewer).
+
+### Needs play
+
+Whether you notice a status effect while you aim.

@@ -1,6 +1,6 @@
-// What the split HUD shows, as plain data (task HC, docs/COMBAT_HUD.md section 0): read from the sim, never written to it.
+// What the HUD shows of a run, as plain data (task HC, docs/COMBAT_HUD.md section 0): read from the sim, never written to it.
 // No DOM here, so it runs in Node (tests/hudsplit.test.ts); src/ui/hudsplit.ts draws it. `SplitForce` is what the HUD lab
-// puts in place of the real readings (ui/splitlab.ts): display only, like the console's (ui/hudmodel.ts HudForce).
+// puts in place of the real readings (ui/splitlab.ts): display only.
 import { ABILITIES, abilityOf } from '../rules/abilities';
 import { ELEMENT_DEFS } from '../rules/elements';
 import { LOW_HEALTH_LIMITS, SPLIT, STATUS_RANKS, STATUS_ROWS, type Split } from '../rules/hud';
@@ -10,8 +10,10 @@ import { pinchActive } from '../sim/combat';
 import { canBreakthrough } from '../sim/evolution';
 import { slotSpec } from '../sim/moves';
 import type { SimContext } from '../sim/types';
-import type { ConsoleKeys } from './hudmodel';
 import { lighter, staminaMarks } from './splitfit';
+
+/** the labels of the inputs the HUD names, as bound (ui.ts keyLabels) */
+export interface HudKeys { basic: string; moveA: string; moveB: string; dash: string; guard: string; touch: string }
 
 /** an action's state. "Cannot pay" stands beside it (`short`), because both can hold at once */
 export type ActionState = 'ready' | 'cooling' | 'locked' | 'use';
@@ -108,7 +110,7 @@ const rankOf = (e: EffectModel) => STATUS_RANKS.indexOf(STATUS_ROWS[e.id].rank);
 /** the room: the first `places` by rank; within a rank, in the order they came in the list */
 export const roomOf = (effects: readonly EffectModel[], places: number) => effects.map((e, i) => ({ e, i })).sort((a, b) => rankOf(a.e) - rankOf(b.e) || a.i - b.i).slice(0, places).map((x) => x.e);
 
-export function splitModel(ctx: SimContext, K: ConsoleKeys, clock: EffectClock, F: SplitForce = NO_SPLIT_FORCE, X: Split = SPLIT): SplitModel {
+export function splitModel(ctx: SimContext, K: HudKeys, clock: EffectClock, F: SplitForce = NO_SPLIT_FORCE, X: Split = SPLIT): SplitModel {
   const P = ctx.player, C = memberCombat(ctx, P.m), auto = ctx.rules.combat.mode === 'auto';
   const maxHp = F.hp ? F.hp.max : Math.max(1, Math.round(P.maxHp)), hp = F.hp ? F.hp.value : Math.max(0, Math.min(maxHp, Math.ceil(P.hp)));
 
@@ -145,7 +147,7 @@ export function splitModel(ctx: SimContext, K: ConsoleKeys, clock: EffectClock, 
 
   const E = ctx.rules.evolution, may = F.evolve ?? (E.freeTrigger && canBreakthrough(ctx));
   return {
-    // by the numbers it shows, as the console does
+    // by the numbers it shows, so that the number agrees with the colour
     hp, maxHp, low: hp / maxHp <= LOW_HEALTH_LIMITS.cue,
     stamina: { value, max, unit, marks: X.stamina.marks ? staminaMarks(max, unit) : [], short: unit > 0 && short(unit) },
     actions,

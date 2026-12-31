@@ -10,8 +10,8 @@ Sections 1 to 10 are the way there. Where they differ from section 0, section 0 
 
 Where the player reads health, stamina, status effects and moves in a fight, and how each one signals a change.
 
-**Status: validated (the owner, 2026-12-31, after playing it: keep, D77). Built behind `?hud=split` (task HC): section 0.1.** Task HC-P makes it
-the game's HUD, with bigger badges for your own status effects. The rules that spend
+**Status: the game's HUD since 2026-12-31 (task HC-P). Validated by the owner the same day, after playing it: keep (D77).** Section 0 describes
+it; section 0.1 says where its parts are and what was measured. The rules that spend
 stamina are docs/COMBAT_RESOURCES.md and task STM. The rules of the status effects are docs/STATUS.md.
 
 The mockup: [docs/tasks/combat-hud/index.html](tasks/combat-hud/index.html). It has buttons for a hit, a dash, a Guard, a
@@ -21,14 +21,15 @@ move and a status effect that builds up. Its colours, icons and sizes are placeh
 
 ## 0. The design in force (D71, D73)
 
-The mockup is the reference. Sizes are in px at 1920 × 1080; the build uses shares of the screen's height. "Left" and "right" are measured from
+The mockup is the reference, but for the status badges: the owner made them bigger after playing (D77). Sizes are in px at 1920 × 1080; the build uses shares of the screen's height. "Left" and "right" are measured from
 the centre of the screen. The values are in `SPLIT`, `src/rules/hud.ts`.
 
 | Part | Place | Size |
 |---|---|---|
 | Health bar | right end 206 left of the centre, 34 over the bottom edge | 372 × 36 |
 | Health number, maximum | left of the bar, 15 away | 46 and 20 tall; "!" before it at critical health |
-| Status row | centred above the health bar, 12 away | badges 34, one every 52; shields before the first |
+| Status row | centred above the health bar, 12 away | badges 42, one every 64 (D77; the mockup: 34 and 52); shields before the first |
+| Name over a badge | 5.5 over the most room the badge takes, one stack away; it follows the badge's size | text 18 |
 | Dash, Guard | from 208 right of the centre | tiles 60, one every 83; then a thin divider |
 | Moves | right of the divider | tiles 78, one every 118 |
 | Key caps, names | on the tile's lower edge; under the tile | text 18 |
@@ -56,9 +57,9 @@ text's 18 px do not shrink.
 **Approved, and waiting for something else:** "Exhausted" over an enemy whose stamina has run out (no enemy has stamina yet); the map (HM).
 **Off in the owner's picks:** a full charge row under stamina, and short messages under the aim (health critical, no dash left).
 
-### 0.1 Built (task HC, 2026-12-31)
+### 0.1 Built (tasks HC and HC-P, 2026-12-31)
 
-**To see it:** add `?hud=split` to the address. Without it the page draws the corner console exactly as before. `&hudlab` adds the HUD lab: C goes
+**To see it:** open the game. (`?hud=split` opened it as a trial until HC-P; it prints a warning now and changes nothing.) `?hudlab` adds the HUD lab: C goes
 through the mockup's five scenes, I critical health, O stamina, U prices for the moves, Y status effects, G cooldowns, B the lock, X back to the
 real readings. The lab changes what the HUD shows, never the game. The testing panel (the ` key) has a HUD tab with every size, time, colour and switch.
 
@@ -80,20 +81,22 @@ real readings. The lab changes what the HUD shows, never the game. The testing p
 - A cooldown at or over 1.5 s shows its seconds. The type dot is the type's colour, 40 % toward white, so that it reads on the dark tile.
 - Two status effects at once: the more urgent one says its name. The name goes when its effect ends.
 
-**Measured** (`tools/hudsplit.mjs`, 1920 × 1080 if nothing else is said)
+**Measured** (`tools/hudsplit.mjs`, 1920 × 1080 if nothing else is said; the first four rows again at HC-P)
 
 | Check | Result |
 |---|---|
-| Every element of the mockup against the game, five scenes, 218 elements (a badge one stack away by its place only, because it stands at 115 %) | the name over a badge 1.0 px at most, everything else under 0.05 px |
-| Lit part of a status ring against the band round it, on flat grass, dark and snow | 12.3, 15.3 and 10.7 to 1 at least |
+| Every element of the mockup against the game, five scenes, 218 elements. The status row by its rule: the mockup's, with a badge of 42 and a distance of 64. (A badge one stack away by its place only, because it stands at 115 %) | 1.2 px at most (the name over a badge) |
+| The status row with a badge one stack away and a name, and with two shields and two status effects, on 16:9, 16:10, 4:3, 21:9: the least room between any two parts, the health number, the map's place and the free ground | 5.2 px (that badge and its name, at 4:3) |
+| The name over a badge one stack away, at every badge size of the panel (20 to 60) | 5.5 px of room |
+| Lit part of a status ring against the band round it, on flat grass, dark and snow | 12.3, 15.4 and 10.7 to 1 at least |
 | Names of 58 kits on 16:9, 16:10, 4:3, 21:9 (`tests/hudsplit.test.ts`) | none touch; 31 of 464 rows are squeezed, none needs a first word cut |
 | Text, screen edges, map place, free ground on those shapes and at 720p | 18 px or more at 1080p; nothing leaves the screen; the 206 px stay free |
 | The states of an action in grey | the two most alike, ready and in use, differ in 4.9 % of the tile's pixels |
 | Flashes | at most 2 in a second (health turns critical) |
-| The HUD's own work a frame (`?perf=1`, Charmander running and firing for 6 s, two runs each) | 0.1 ms median, 0.3 ms at most; the corner console 0.1 and 0.3 |
+| The HUD's own work a frame (`?perf=1`, Charmander running and firing for 6 s, two runs each) | 0.1 ms median, 0.3 ms at most (at HC) |
 | Maximum health, white on snow | 3.7 to 1; with the panel's "Darker shadow behind maximum health" 7.6 to 1. Off, as in the mockup |
 
-**The free space** (`npx tsx scripts/hudspace.ts`: 58 heroes in the sim with the game's camera, a level view)
+**The free space** (the same with the bigger badges; `npx tsx scripts/hudspace.ts`: 58 heroes in the sim with the game's camera, a level view)
 
 | | Body behind health | Body behind actions | Ring behind health | Ring behind actions | Heroes it ever happens to |
 |---|---|---|---|---|---|

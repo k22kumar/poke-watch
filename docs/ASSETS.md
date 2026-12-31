@@ -25,7 +25,7 @@ Apart from the Pokémon content above and the font, no image, model, sound or mu
 | Survival icons (charms, EXP shard, lure, move-shape glyphs, category icons, Fairy badge) | `src/ui/pixicons.ts`, `src/render/pixelart.ts` | Painted in code | Original work |
 | UI (boxes, info box, area sign, cards, menus) | `src/ui/*` | Original CSS drawing on handheld adventure conventions | Original work |
 | Font: Pixelify Sans | `content/fonts/PixelifySans.woff` (Latin subset), embedded in the build | Works offline | SIL Open Font License 1.1 (`content/fonts/OFL.txt`) |
-| Font: Source Sans 3 | `content/fonts/SourceSans3-latin.woff2` (variable, Latin subset, 29 KB), embedded in the build; the split HUD only (`?hud=split`) | Works offline; the same letters on every system | SIL Open Font License 1.1 (`content/fonts/SourceSans3-OFL.txt`) |
+| Font: Source Sans 3 | `content/fonts/SourceSans3-latin.woff2` (variable, Latin subset, 29 KB), embedded in the build; the fight's HUD only | Works offline; the same letters on every system | SIL Open Font License 1.1 (`content/fonts/SourceSans3-OFL.txt`) |
 
 ### Resources evaluated but not used for assets
 

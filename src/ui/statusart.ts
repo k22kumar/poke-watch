@@ -1,4 +1,4 @@
-// The status badges of the split HUD (task HC): the look the owner picked (docs/STATUS.md R44b, D73), as SVG text. Solid
+// The status badges of the HUD (task HC): the look the owner picked (docs/STATUS.md R44b, D73), as SVG text. Solid
 // icons with a dark keyline, colour on the icon only, one round frame with a dark band behind it. The drawings are the
 // approved mockup's, with six more for what the game has today; all of them are placeholders. Pure: no DOM.
 import { SPLIT, STATUS_ROWS } from '../rules/hud';
@@ -39,11 +39,16 @@ const at = (r: number, a: number) => `${f1(r * Math.cos(a))} ${f1(r * Math.sin(a
 /** the dash pattern of the ring of a running status effect with `left` (0 to 1) of its time to go */
 export const drain = (left: number) => (left <= 0.002 ? '0 200' : `${(Math.min(1, left) * 100).toFixed(1)} 100`);
 
+/** the width of the dark band behind a badge's ring */
+const band = (r: number) => r * 0.24 + Math.max(3, r * 0.26);
+/** how far a badge's ring reaches from its middle, its dark band with it; and the double ring's, of an effect with no time */
+export const badgeReach = (r: number) => ({ ring: r + band(r) / 2, double: r * 1.22 + 2.2 });
+
 /** A badge around (0, 0). Building: a ring of parts, one a stack. Running: a solid ring that drains (its circle has the
  *  class `drain`). With no time to show: a double ring. `next`: the one a new status effect pushes out */
 export function badgeSvg(e: EffectModel, r: number): string {
   const row = STATUS_ROWS[e.id], one = e.stacks !== null && e.of - e.stacks === 1, w = r * 0.24, near = SPLIT.colours.near;
-  let s = `<circle r="${f1(r * 0.8)}" fill="rgba(14,18,30,.74)"/>` + ring(r, BAND, w + Math.max(3, r * 0.26));
+  let s = `<circle r="${f1(r * 0.8)}" fill="rgba(14,18,30,.74)"/>` + ring(r, BAND, band(r));
   if (e.stacks !== null) {
     const step = (2 * Math.PI) / e.of, gap = Math.min(0.14, step / 5);
     for (let i = 0; i < e.of; i++) {

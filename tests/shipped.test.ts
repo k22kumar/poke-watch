@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
-import { RETIRED_CAMERA_PARAMS, RETIRED_PARAMS, TILE_ONLY_PARAMS, pageSetup, type MapCatalogue } from '../src/rules/shipped';
+import { RETIRED_CAMERA_PARAMS, RETIRED_HUD_PARAMS, RETIRED_PARAMS, TILE_ONLY_PARAMS, pageSetup, type MapCatalogue } from '../src/rules/shipped';
 import { defaultRules } from '../src/rules/defaults';
 import { ALL_MAP_IDS, mapById } from '../src/rules/maps';
 import { needsShapes } from '../src/world/gen';
@@ -71,6 +71,16 @@ test('the retired camera experiment (TW3-P, D69): a link that still names it ope
   assert.deepEqual(page('cam=height:0.5').ignored, []);
   assert.deepEqual(page('camx=1&campreset=9&cam=height:0.5').ignored, ['camx', 'campreset']);
   assert.deepEqual(page('camx=1&campreset=6&cam=height:0.5').ignored, ['camx', 'campreset', 'cam']);
+});
+
+test('the retired HUD switch (HC-P, D77): a link with ?hud= opens the game with its one HUD, with a warning', () => {
+  for (const q of ['hud=split', 'hud=console']) {
+    const p = page(q);
+    assert.deepEqual(p.overrides, page('').overrides);
+    assert.deepEqual(p.ignored, [...RETIRED_HUD_PARAMS]);
+    assert.equal(p.warnings.length, 1); assert.match(p.warnings[0], /retired/);
+  }
+  assert.deepEqual(page('hudlab').ignored, [], 'the lab stays');
 });
 
 test('?mesh= picks another authored map, a shape map only with ?shapes=1', () => {

@@ -1,6 +1,7 @@
 // Live testing only. The camera's edits last for the lifetime of the page (and travel in the address and in a shared
 // link); the shipped values, the saved settings and the simulation are left alone.
 import { CAMERA_ROWS, applyCameraValues, cameraDiff, cameraQuery, cameraShareFrom, resetCamera, type CameraValue } from '../rules/camera';
+import { HUD_ROWS } from '../rules/hud';
 import { TESTING_ROWS, type TestingRow } from '../rules/picture';
 import { AIM_ROWS } from '../rules/aimtrial';
 import { h, btn } from './dom';
@@ -168,14 +169,11 @@ export class TuningPanel {
   /** `species`: the Pokémon played now, for the report and its link. `values`: the live values on screen */
   constructor(private root: HTMLElement, close: () => void,
     private species: () => { id: string; name: string } | undefined = () => undefined,
-    private values?: { on(): boolean; toggle(): void },
-    /** the rows of the HUD tab; without any the panel has no such tab */
-    private hudRows: readonly TestingRow[] = []) {
+    private values?: { on(): boolean; toggle(): void }) {
     root.setAttribute('aria-label', 'Live tuning');
     root.setAttribute('role', 'region');
     const nav = h('div', { class: 'tune-tabs', role: 'group', 'aria-label': 'Settings category' });
     const buttons = tabs.map((name) => btn(name, () => this.show(name), 'tune-btn'));
-    buttons[tabs.indexOf('HUD')].hidden = !hudRows.length;
     const exit = btn('×', close, 'tune-close', { 'aria-label': 'Close tuning', title: 'Close tuning' });
     nav.append(...buttons, exit);
     root.append(nav, ...Object.values(this.panes));
@@ -194,7 +192,7 @@ export class TuningPanel {
   open(run: HTMLElement) {
     if (!this.panes.Camera.childElementCount) {
       this.buildCamera();
-      for (const [pane, rows] of [[this.panes.Picture, pictureRows], [this.panes.HUD, this.hudRows]] as const) {
+      for (const [pane, rows] of [[this.panes.Picture, pictureRows], [this.panes.HUD, HUD_ROWS]] as const) {
         pane.className = 'tune-scroll';
         let group = '';
         for (const r of rows) {

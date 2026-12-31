@@ -131,7 +131,7 @@ src/
   render/    the page's frame model (renderer.ts: the 3D rig, the HUD's projection, the scene's instance lists; no WebGL
              of its own since X1b-2), rig3d.ts (the game's camera), camera.ts, framing.ts, threeload.ts, three/ (the
              three.js scene), world3d/ (its world meshes), …
-  ui/        DOM overlay: title, hero pick, HUD (health, primary / Q / E, an empty Ultimate slot), settings, bindings, pause, tuning
+  ui/        DOM overlay: title, hero pick, HUD (health and status effects left, the actions and stamina right; docs/COMBAT_HUD.md), settings, bindings, pause, tuning
   audio/     mixer and the adaptive score (adaptive.ts); recorded cries; no synthesised sounds
   input/     keyboard / gamepad / touch action map and bindings
 scripts/     build, dev server, gates and benches, fetch-sources.sh, build-content.mjs, lib/ (crowd, aimbot, …)

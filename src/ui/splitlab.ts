@@ -1,7 +1,7 @@
-// The split HUD's lab (?hud=split&hudlab; task HC): keys that force what the HUD shows, so that each state can be judged
+// The HUD's lab (?hudlab; task HC): keys that force what the HUD shows, so that each state can be judged
 // without waiting for the fight to produce it, and the five scenes of the approved mockup, to compare the two side by side.
 // Display only: the sim is never written (ui/splitmodel.ts SplitForce). main.ts builds it only when the address asks.
-import { STATUS_ROWS } from '../rules/hud';
+import { HUD_ROWS, STATUS_ROWS } from '../rules/hud';
 import { NO_SPLIT_FORCE, type EffectModel, type ShieldModel, type SplitForce } from './splitmodel';
 
 /** the lab's keys: none is a default binding or a camera-lab key */
@@ -71,6 +71,8 @@ export class SplitLab {
   /** for the same tool: a force of its own, and a press as the game reports one */
   force(f: SplitForce) { this.h.set(f); }
   press(p: { dash: boolean; guard: boolean }) { this.h.press(p); }
+  /** and a slider of the testing panel's HUD tab, by its label */
+  tune(label: string, v: number) { const r = HUD_ROWS.find((x) => x.label === label); if (r?.kind !== 'number') throw new Error(`no slider "${label}"`); r.set(v); }
 
   constructor(private readonly h: SplitLabHooks) {
     this.el.id = 'hudlab';

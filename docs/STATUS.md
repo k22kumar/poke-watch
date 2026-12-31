@@ -542,6 +542,7 @@ Shield", "Size: Z2 34 px". The analysis and the evidence: [docs/research/status-
 - **The protected axis.** The shield indicator of R42: a shield with the axis's icon and a draining bar under it.
 - **Size.** The badge is 34 px across at 1080p, on your plate and on teammates' plates; the page draws the focused
   target's badge at 30 px and a reduced plate's at 20 px. Labels stay at least 18 px (R44a).
+  *Changed by D77 (2026-12-31), for your own badges only: 42 px, one every 64 px, built by HC-P (docs/COMBAT_HUD.md section 0).*
 - Every colour and size is data on the testing panel (D58 item 18).
 - **Differences from the recommendation.** The recommendation was F3 (ring style by rank) and S3 (an open lock). The
   owner picked F1 and S1. The first playtest checks the two risks the recommendation named (section 7.11): players
@@ -616,6 +617,7 @@ These replace §6's "Fairness of the race" and "Reading the race" (there is no r
 - The numbers (§5), now with the room's size, the safe window per axis and the late-input buffer.
 - The icon size inside a Z2 badge (R44b): the page draws it 17 px tall. XAG 101 asks for at least 18 px at 1080p on PC
   for content inside icons. Ask the owner in the ST brief whether the icon grows to 18 px inside the same 34 px badge.
+  *2026-12-31 (D77): answered for your own badges. They are 42 px, and the icon in them is 21 px. Open for the badges of teammates and enemies.*
 - Status colours against the team colours (R44b): the page's placeholder colours fall under ΔE 20 from a reserved
   colour for some statuses (look.html, "Reserved colours"). The build picks the final colours with the owner and lints
   them against every team-colour preset, as the signal lint does for the teams.

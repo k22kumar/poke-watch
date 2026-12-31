@@ -1,21 +1,25 @@
-// The split HUD's check (task HC, docs/tasks/HC.md "Pass marks"): the game's HUD against the approved mockup, in the five
+// The HUD's check (tasks HC and HC-P, their "Pass marks"): the game's HUD against the approved mockup, in the five
 // scenes that its HUD lab forces, in Chrome's new headless mode.
-//   mockup     every element's place and size against docs/tasks/combat-hud/v2.1.html at 1920 × 1080: within 2 px
+//   mockup     every element's place and size against docs/tasks/combat-hud/v2.1.html at 1920 × 1080: within 2 px.
+//              The status row by its rule: the owner made your badges bigger after the mockup (D77; CHANGED below)
 //   screens    16:9, 16:10, 4:3 and 21:9 (and 720p): nothing leaves the screen, the groups, the map's place and the free
 //              ground stay clear, no two names touch, no text under 18 px at 1080p, for the scenes and the longest names
+//   status     three status effects, one of them one stack away, with a name; two shields with two status effects: no part
+//              touches another, the health number, the map's place or the free ground, on the four shapes. And the name over
+//              a badge clears it at every value of the panel's badge slider
 //   contrast   the lit part of a status ring against the ground on grass, dark and snow: at least 4.5 to 1. The maximum
 //              health is printed too (the owner's check, no limit)
 //   states     the five states of an action in grey: each pair differs (printed), and the picture to judge by eye
 //   signals    each of docs/COMBAT_HUD.md section 5 fired in real time: no more than 3 changes to bright a second
 // Prints ok / FAIL lines and exits 1 on a FAIL or a page error. The pictures hold game sprites and the mockup's: write
 // them outside the repo.
-// usage: node tools/hudsplit.mjs <build dir>/index.html <out dir> [mockup|screens|contrast|states|signals]...
+// usage: node tools/hudsplit.mjs <build dir>/index.html <out dir> [mockup|screens|status|contrast|states|signals]...
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const [file0, out, ...only] = process.argv.slice(2);
-if (!file0 || !out) { console.log('usage: node tools/hudsplit.mjs <build dir>/index.html <out dir> [mockup|screens|contrast|states|signals]...'); process.exit(2); }
+if (!file0 || !out) { console.log('usage: node tools/hudsplit.mjs <build dir>/index.html <out dir> [mockup|screens|status|contrast|states|signals]...'); process.exit(2); }
 const file = path.resolve(file0), want = (k) => !only.length || only.includes(k);
 fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ headless: true, channel: 'chromium', args: ['--allow-file-access-from-files', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
@@ -29,7 +33,7 @@ const open = async (w, h, { species = 'charmander', scale = 1, calm = false } = 
   const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scale, reducedMotion: calm ? 'reduce' : 'no-preference' });
   p.on('console', (m) => { if (m.type() === 'error') say(false, `page error: ${m.text()}`); });
   p.on('pageerror', (e) => say(false, `page error: ${e}`));
-  await p.goto(`file://${file}?capture=1&go=1&mode=range&species=${species}&hud=split&hudlab`);
+  await p.goto(`file://${file}?capture=1&go=1&mode=range&species=${species}&hudlab`);
   await p.waitForFunction(() => window.pokewatch?.ready && !window.pokewatch.loading && window.pokewatch.ctx, null, { timeout: 120000 });
   await p.evaluate(() => document.fonts.ready);
   await step(p, 4); // the corner card's intro is over
@@ -70,6 +74,24 @@ const EXTRAS = ([name, shield, divider]) => {
   return res;
 };
 
+/** the two values of the status row that differ from the approved mockup (D77): the mockup's and the game's, in px */
+const CHANGED = { badge: [34, 42], pitch: [52, 64] };
+/** where the mockup's status row stands with the game's two values: its places spread with the distance, its parts grow
+ *  with the badge, and its middle rises by half of what the badge grew. Fixed whatever the badge: the band round a shield's
+ *  time bar (2 px past the bar, 8 px tall), the name's own size, and its 5.5 px over the badge at its largest. `mid`: the
+ *  middle of the health bar (across) and of the mockup's row (down) */
+const byRule = (A, mid) => {
+  const [b0, b1] = CHANGED.badge, [p0, p1] = CHANGED.pitch, k = b1 / b0, x = (v) => mid[0] + (v - mid[0]) * (p1 / p0), y = mid[1] - (b1 - b0) / 2, out = {};
+  for (const [name, v] of Object.entries(A)) {
+    if (/^status \d+ width$/.test(name)) out[name] = [v[0] * k];
+    else if (/^status/.test(name)) out[name] = [x(v[0]), y + (v[1] - mid[1]) * k];
+    else if (/^shield/.test(name)) { const edge = v[3] < 9 ? 2 : 0, w = (v[2] - 2 * edge) * k + 2 * edge; out[name] = [x(v[0] + v[2] / 2) - w / 2, y + (v[1] + edge - mid[1]) * k - edge, w, edge ? v[3] : v[3] * k]; }
+    else if (name === 'name over a badge') out[name] = [x(v[0] + v[2] / 2) - v[2] / 2, y - ((mid[1] - v[1] - v[3] - 5.5) * k + 5.5) - v[3], v[2], v[3]];
+    else out[name] = v;
+  }
+  return out;
+};
+
 const mockup = async () => {
   const m = await b.newPage({ viewport: { width: 1920, height: 1080 } });
   await m.goto('file://' + path.resolve('docs/tasks/combat-hud/v2.1.html'));
@@ -82,15 +104,17 @@ const mockup = async () => {
     await m.evaluate((i) => choose(i), i);
     await m.waitForTimeout(120);
     await scene(p, i);
-    const A = await m.evaluate(RECTS, PAIRS.map(([k, a, , e]) => [k, a, e])), B = await p.evaluate(RECTS, PAIRS.map(([k, , g, e]) => [k, g, e]));
+    let A = await m.evaluate(RECTS, PAIRS.map(([k, a, , e]) => [k, a, e])); const B = await p.evaluate(RECTS, PAIRS.map(([k, , g, e]) => [k, g, e]));
     // the status row: the middle and the width of each badge's ring. A badge one stack away stands at 115 % by rule
     // (docs/COMBAT_HUD.md section 5), which a still of the mockup does not show: its middle is compared
     const ring = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; });
     const ra = await m.evaluate(ring, '#view .badges g > circle:nth-of-type(2)'), rb = await p.evaluate(ring, '.sp-badge[data-status]:not([data-status^=shield]) circle:nth-of-type(2)');
-    ra.forEach((r, k) => { A[`status ${k + 1}`] = [r[0], r[1]]; if (rb[k]) B[`status ${k + 1}`] = [rb[k][0], rb[k][1]]; if (rb[k] && Math.abs(rb[k][2] / r[2] - 1.15) > 0.02) { A[`status ${k + 1} width`] = [r[2]]; B[`status ${k + 1} width`] = [rb[k][2]]; } });
+    ra.forEach((r, k) => { A[`status ${k + 1}`] = [r[0], r[1]]; if (rb[k]) B[`status ${k + 1}`] = [rb[k][0], rb[k][1]]; if (rb[k] && Math.abs(rb[k][2] / (r[2] * CHANGED.badge[1] / CHANGED.badge[0]) - 1.15) > 0.02) { A[`status ${k + 1} width`] = [r[2]]; B[`status ${k + 1} width`] = [rb[k][2]]; } });
     // the name over a badge, the shields (the shape and its time bar's band) and the divider, each found by its own mark
     Object.assign(A, await m.evaluate(EXTRAS, ['#view .briefName rect', '#view .badges path[fill="rgba(14,18,30,.9)"], #view .badges rect[height="8"]', '#view .smallMove:nth-child(2)']));
     Object.assign(B, await p.evaluate(EXTRAS, ['.sp-pill', '.sp-badge[data-status^=shield] path[fill="rgba(14,18,30,.9)"], .sp-badge[data-status^=shield] rect[height="8"]', '.sp-divide']));
+    const bar = A['health bar'];
+    A = byRule(A, [bar[0] + bar[2] / 2, bar[1] - 34]);
     if (rb.length !== ra.length) say(false, `${SCENES[i]}: ${rb.length} status effects, the mockup has ${ra.length}`);
     const off = [];
     for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) {
@@ -140,6 +164,61 @@ const screens = async () => {
   })), 3);
 };
 
+/** in the page: a drawn shape's box with its line's width, which the browser's own box leaves out */
+const INKED = `(e) => { const r = e.getBoundingClientRect(), b = e.getBBox(), s = getComputedStyle(e), w = s.stroke === 'none' ? 0 : (parseFloat(s.strokeWidth) / 2) * (b.width ? r.width / b.width : r.height / b.height); return [r.left - w, r.top - w, r.right + w, r.bottom + w]; }`;
+
+const status = async () => {
+  const SHAPES = [['16:9', 1920, 1080], ['16:10', 1728, 1080], ['4:3', 1440, 1080], ['21:9', 2520, 1080]];
+  /** every part of the row as drawn, and what it must not touch */
+  const READ = (inked) => {
+    const ink = (0, eval)(inked), box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, seen = (e) => e && e.getClientRects().length, H = innerHeight, zoom = document.querySelector('.sp-view').getBoundingClientRect().height / 1080;
+    const union = (l) => l.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
+    const parts = [...document.querySelectorAll('.sp-badge[data-status]')].map((e) => [e.dataset.status, union([...e.querySelectorAll('circle, path, rect')].map(ink))]);
+    const pill = document.querySelector('.sp-pill'), M = window.pokewatchHudLab.map;
+    return { parts, name: seen(pill) ? [pill.textContent, box(pill)] : null, others: [['the health bar', box(document.querySelector('.sp-hp'))], ['the health number', box(document.querySelector('.sp-read b'))], ['maximum health', box(document.querySelector('.sp-read span'))],
+      ["the map's place", [M.left * zoom, H - (M.bottom + M.size) * zoom, (M.left + M.size) * zoom, H - M.bottom * zoom]], ['the free ground', [innerWidth / 2 - 206 * zoom, 0, innerWidth / 2 + 206 * zoom, H]]] };
+  };
+  /** the room between two boxes; negative: they meet */
+  const room = (a, c) => Math.max(a[0] - c[2], c[0] - a[2], a[1] - c[3], c[1] - a[3]);
+  const row = async (p, from, to, off, at) => {
+    await p.evaluate((from) => window.pokewatchHudLab.go(from), from); await step(p, 3); await settle(p); // the name is gone
+    await p.evaluate((to) => window.pokewatchHudLab.go(to), to); await step(p, 1 / 60); await settle(p);
+    let least = [Infinity, ''], name = null;
+    // over one breath of a badge that is one stack away
+    for (let i = 0; i < 12; i++) {
+      const R = await p.evaluate(READ, INKED), all = [...R.parts, ...(R.name ? [[`the name "${R.name[0]}"`, R.name[1]]] : [])];
+      name ??= R.name?.[0] ?? null;
+      for (let a = 0; a < all.length; a++) for (const [n, q] of [...all.slice(a + 1), ...R.others]) { const d = room(all[a][1], q); if (d < least[0]) least = [d, `${all[a][0]} and ${n}`]; }
+      await step(p, 1 / 12);
+    }
+    if (least[0] <= 0) off.push(`${at}: ${least[1]} meet (${least[0].toFixed(1)} px)`);
+    if (!name) off.push(`${at}: no name showed`);
+    return `${at} ${least[0].toFixed(1)} px (${least[1]})`;
+  };
+  await pool(SHAPES.map(([shape, w, h]) => async () => {
+    const p = await open(w, h), off = [], res = [];
+    res.push(await row(p, { status: 1 }, { status: 2 }, off, 'one stack away'));
+    await p.screenshot({ path: `${out}/status-${shape.replace(':', 'x')}-near.png` });
+    res.push(await row(p, { status: 3 }, { status: 4 }, off, 'two shields'));
+    await p.screenshot({ path: `${out}/status-${shape.replace(':', 'x')}-shields.png` });
+    say(!off.length, `status row ${shape}: ${off.length ? off.join('; ') : `nothing touches; the least room: ${res.join(', ')}`}`);
+    await p.close();
+  }), 2);
+  // the slider: the name and the badge under it, at every size
+  const p = await open(1920, 1080);
+  let least = [Infinity, 0];
+  for (let size = 20; size <= 60; size++) {
+    await p.evaluate((v) => { window.pokewatchHudLab.tune('Badge size (px)', v); window.pokewatchHudLab.go({ status: 1 }); }, size); await step(p, 1 / 60);
+    await p.evaluate(() => window.pokewatchHudLab.go({ status: 2 })); await step(p, 1 / 60); await settle(p);
+    // a quarter of a breath on, the badge is at its largest
+    await step(p, 14 / 60);
+    const d = await p.evaluate((inked) => { const ink = (0, eval)(inked), up = Math.min(...[...document.querySelectorAll('.sp-badge[data-status=stun]')].flatMap((e) => [...e.querySelectorAll('circle, path, rect')]).map((e) => ink(e)[1])), n = document.querySelector('.sp-pill').getBoundingClientRect(); return n.height ? up - n.bottom : -Infinity; }, INKED);
+    if (d < least[0]) least = [d, size];
+  }
+  say(least[0] > 0, `the name over a badge at 20 to 60 px: at least ${least[0].toFixed(1)} px of room (at ${least[1]} px)`);
+  await p.close();
+};
+
 /** the pixels of a screenshot, read in the page itself */
 const pixels = async (p, clip) => {
   const png = (await p.screenshot({ clip })).toString('base64');
@@ -160,12 +239,12 @@ const contrast = async () => {
     // the picture stands over the colour, or the reading is of something else
     const bare = await pixels(p, { x: 960, y: 700, width: 1, height: 1 }), hex = '#' + bare.d.slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join('');
     if (hex !== colour) { say(false, `contrast on ${name}: the ground is ${hex}, not ${colour}`); continue; }
-    const rings = await p.evaluate(() => [...document.querySelectorAll('.sp-badge[data-status]')].map((e) => { const r = e.querySelector('circle').getBoundingClientRect(); return [e.dataset.status, r.left + r.width / 2, r.top + r.height / 2]; }));
+    const rings = await p.evaluate(() => [...document.querySelectorAll('.sp-badge[data-status]')].map((e) => { const r = e.querySelector('circle').getBoundingClientRect(); return [e.dataset.status, r.left + r.width / 2, r.top + r.height / 2, Number(e.querySelector('svg').getAttribute('width')) / 2]; }));
     const res = [];
-    for (const [id, x, y] of rings) {
-      const R = 24, I = await pixels(p, { x: x - R, y: y - R, width: 2 * R, height: 2 * R }), at = (r, a) => { const i = (Math.round((R + r * Math.sin(a)) * K) + Math.round((R - r * Math.cos(a)) * K) * I.w) * 4; return lum(I.d[i], I.d[i + 1], I.d[i + 2]); };
+    for (const [id, x, y, r0] of rings) {
+      const R = Math.ceil(r0 * 1.4), I = await pixels(p, { x: x - R, y: y - R, width: 2 * R, height: 2 * R }), at = (r, a) => { const i = (Math.round((R + r * Math.sin(a)) * K) + Math.round((R - r * Math.cos(a)) * K) * I.w) * 4; return lum(I.d[i], I.d[i + 1], I.d[i + 2]); };
       // the lit part starts at the top; the band is what the eye sees beside it, outside the ring
-      res.push([id, ratio(at(17, 0.35), at(20.2, 0.35))]);
+      res.push([id, ratio(at(r0, 0.35), at(r0 * 1.19, 0.35))]);
     }
     const least = Math.min(...res.map((r) => r[1]));
     say(least >= 4.5, `contrast on ${name}: ${res.map(([id, r]) => `${id} ${r.toFixed(1)}`).join(', ')} (at least 4.5)`);
@@ -244,7 +323,7 @@ const signals = async () => {
 };
 
 /** the sections side by side, a few pages at a time: no reading here is a time */
-const sections = { mockup, screens, contrast, states, signals };
+const sections = { mockup, screens, status, contrast, states, signals };
 await Promise.all(Object.keys(sections).filter(want).map((k) => sections[k]().catch((e) => say(false, `${k}: ${e}`))));
 await b.close();
 console.log(bad ? `${bad} FAIL` : 'all ok');
