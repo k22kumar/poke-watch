@@ -52,7 +52,10 @@ docs/tasks/TW3.md ("The camera that fits every Pokémon" to the end), docs/CAMER
 
 ## Open questions
 
-- Decide now: do the other saved cameras (0 to 8) stay in the testing panel? Recommended: remove them, and keep the panel's rows.
+- Decide now: do the other saved cameras (0 to 8) stay in the testing panel? **Answered (owner, 2026-12-30): "Your camera's
+  sliders only".** The offered text of that answer: the nine other saved cameras go; every slider that changes this camera
+  stays (distance, height, field of view, soft circle, smoothing, landings, walls); sliders that only work on an
+  over-the-shoulder camera go.
 - Needs play: the tunnel, the stairs and narrow places with big Pokémon. Is the camera calm there?
 
 ## Gate profile
