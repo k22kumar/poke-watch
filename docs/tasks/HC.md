@@ -6,7 +6,7 @@
 game's camera; the `docs/DESIGN.md` rows "HUD" and "Camera".
 
 *2026-12-30: the look is picked (docs/COMBAT_HUD.md section 10). Do not start before the owner answers the study of the whole HUD
-(docs/research/hud-study.md): it may move the moves out of the corner, and this brief is then revised. HC
+(docs/research/hud-study.md) and its new look and split (docs/research/hud-look.md, 2026-12-31): this brief is then revised. HC
 also keeps the places for the map, the team, the objective and the knock-outs free, and draws nothing for them (ROADMAP row HM).*
 
 ## Goal

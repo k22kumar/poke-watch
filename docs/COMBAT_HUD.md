@@ -184,6 +184,8 @@ Where the map goes: Bottom left."
 - With the picks, the owner asked for a study of the whole HUD that may replace this layout ("Do not assume the existing HUD layout,
   visual style, information architecture, or implementation is correct"). HC waits for it.
 - *2026-12-30:* the study is docs/research/hud-study.md, a proposal. Its layout "one strip" would change "1A" of section 9.
+- *2026-12-31:* the owner prefers another exploration's look and asks for a split: condition left, actions with stamina right, clear space
+  under the Pokémon. The proposal is docs/research/hud-look.md. It would change these picks: soft tiles, status icons from the number, 85 %.
 
 ### What the owner asked
 

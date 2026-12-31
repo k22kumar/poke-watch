@@ -1,7 +1,7 @@
 # HUD study: what players need to know, where, and in which look (2026-12-30)
 
 **Status: a proposal (`/design`). Nothing here is built and no decision is taken.** The owner asked for a design of the whole HUD that may
-replace the layout of D68. The decided parts so far are in docs/COMBAT_HUD.md. The prototype:
+replace the layout of D68. *2026-12-31: the owner finds this look bland; docs/research/hud-look.md replaces sections 5 and 6 (layout, look).* The decided parts so far are in docs/COMBAT_HUD.md. The prototype:
 [docs/tasks/combat-hud/index.html](../tasks/combat-hud/index.html).
 
 **The proposal in five lines**

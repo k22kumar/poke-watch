@@ -104,6 +104,9 @@ not follow the draft's own tables. Do not build from the draft before these are 
 - *2026-12-30 (D68), after the trial through the rule file.* The owner likes that the dash and the block share one resource. The start values:
   12 at full, 4 for a dash, ten seconds to refill one dash. A Pokémon may have only the dash or only the block. The marks follow the
   price of a dash. How the bar looks and signals: docs/COMBAT_HUD.md.
+- *2026-12-31, the owner:* "I intend for abilities and ranged attacks to potentially consume stamina as well." "Keep resource costs
+  configurable and avoid committing to final balance values." This differs from section 3.3 (stamina for "Selected physical moves", a
+  magazine for "A ranged basic attack"). Open: section 7. The effect in numbers: docs/research/hud-look.md section 4.
 
 ### 3.5 The full charge
 
@@ -201,6 +204,7 @@ docs/VISION.md 5.7 stands: a Pokémon earns Candy, and the player chooses when t
 
 ## 7. Open
 
+- Which attacks cost stamina: selected moves (section 3.3), or abilities and ranged attacks too (the owner, 2026-12-31).
 - One word for "Break" and "Breakthrough". Recommended: "Break" for the action, "evolve" for evolving.
 - The button for Break, and how a player picks the second Break.
 - The survival budget in the move values (the seed sheet uses 30 as a placeholder), and the owner's own values: the
