@@ -3,6 +3,7 @@
 // and without the focus, play, a pause and everything that must still redraw one, the resume, the tab shown again, and a
 // run that has ended.
 //   node tools/stillcheck.mjs <build dir>
+// The pad is a virtual one, a page's own `navigator.getGamepads`.
 // Prints `ok` or `FAIL` lines; exits 1 on a FAIL. A headless page cannot be hidden, so the tab's return is the page's own
 // event after a blocked main thread, and the missing focus is `document.hasFocus` answering false.
 import fs from 'node:fs';
@@ -17,20 +18,23 @@ const b = await chromium.launch({ headless: true, channel: 'chromium', args: ['-
 
 /** count the page's drawn frames, three's render calls (the shadow map's among them) and the loop's frames */
 const HOOK = () => {
-  const v = window.pokewatchThree, C = window.__c = { raf: 0, draws: 0, passes: 0, log: null };
+  const v = window.pokewatchThree, C = window.__c = { raf: 0, draws: 0, passes: 0, stall: 0, log: null };
   const loop = () => { C.raf++; requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   const draw = v.render;
   v.render = function (ctx, alpha, cam, dt, frame) {
     C.draws++;
     C.log?.push({ dt, t: performance.now(), sim: ctx.time, parts: window.pokewatch.renderer.px.parts.length, eye: [...cam.eye] });
-    return draw.call(this, ctx, alpha, cam, dt, frame);
+    const t0 = performance.now(), out = draw.call(this, ctx, alpha, cam, dt, frame);
+    if (C.stall > 0) { C.stall--; while (performance.now() - t0 < 200) { /* a slow draw */ } }
+    return out;
   };
   const R = v.renderer, r0 = R.render;
   R.render = function (...a) { C.passes++; return r0.apply(this, a); };
 };
-const open = async (query) => {
+const open = async (query, before) => {
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  if (before) await p.addInitScript(before);
   p.on('pageerror', (e) => check(false, `a page error: ${String(e).slice(0, 200)}`));
   await p.goto(`file://${path.join(dir, 'index.html')}${query}`);
   await p.waitForFunction(() => window.pokewatch?.ready && !window.pokewatch.loading && window.pokewatchThree, null, { timeout: 120000 });
@@ -46,6 +50,9 @@ const redraws = async (p, what, act) => {
   const z = await snap(p), after = await over(p, 1000), n = z.draws - a.draws;
   check(n > 0 && after.draws === 0, `${what}: drawn again (${n} frames), then not (${after.draws} in ${after.raf} frames of the loop)`);
 };
+/** wait for the HUD's own CSS transitions (its opening fade; a resize moves its parts): they are the page's, not the
+ *  scene's, and a loaded machine ends them late */
+const quiet = async (p) => { await p.waitForTimeout(200); await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'), null, { timeout: 10000 }); await p.waitForTimeout(200); };
 /** how much a screenshot's colours vary (a blank picture is near 0) */
 const spread = (p, png) => p.evaluate(async (src) => {
   const im = new Image(); im.src = src; await im.decode();
@@ -78,9 +85,8 @@ async function pause() {
   check(still.menu === 'screen-pause' && still.sim === 0, 'the game is paused');
   check(still.draws === 0 && still.passes === 0, `a pause: ${still.draws} frames and ${still.passes} render passes in 4 s (the loop ran ${still.raf})`);
   check(still.parts[0] === still.parts[1], `a pause makes no particle (${still.parts.join(' to ')})`);
-  // (the HUD's own start-of-match fade is over: it is the page's, not the scene's)
   await p.waitForFunction(() => !document.querySelector('#hud.intro'), null, { timeout: 10000 });
-  await p.waitForTimeout(1500);
+  await quiet(p);
   const one = await p.screenshot();
   await p.waitForTimeout(1500);
   const two = await p.screenshot();
@@ -91,8 +97,8 @@ async function pause() {
   await redraws(p, 'a resized window', () => p.setViewportSize({ width: 1000, height: 640 }));
   const small = await spread(p, await p.screenshot());
   check(small.w === 1000 && small.h === 640 && small.sd > 8, `the picture fills the new size (${small.w} x ${small.h}, spread ${small.sd.toFixed(1)})`);
-  await p.setViewportSize({ width: 1280, height: 720 });
-  await p.waitForTimeout(400);
+  await redraws(p, 'the old size again', () => p.setViewportSize({ width: 1280, height: 720 }));
+  await quiet(p);
   check(one.equals(await p.screenshot()), 'back at the old size it is the first picture again');
 
   await p.getByRole('button', { name: 'Settings' }).click();
@@ -136,6 +142,15 @@ async function resume() {
     check(first.sim - before.sim < 0.06, `the first frame plays ${((first.sim - before.sim) * 1000).toFixed(0)} ms, the longest of the next ${(most * 1000).toFixed(0)} ms (no jump)`);
     check(first.parts <= before.parts + 12, `no burst: ${before.parts} particles before, ${first.parts} on the first frame`);
   }
+  // a first draw that is slow after standing still (0.2 s, forced): not a jump in play
+  await p.keyboard.press('KeyP');
+  await p.waitForTimeout(500);
+  const slow0 = (await snap(p)).sim;
+  await p.evaluate(() => { window.__c.log = []; window.__c.stall = 2; });
+  await p.getByRole('button', { name: 'Resume' }).click();
+  await p.waitForFunction(() => window.__c.log.filter((q) => q.dt > 0).length > 8, null, { timeout: 10000 });
+  const slow = (await p.evaluate(() => window.__c.log)).filter((q) => q.dt > 0), step = Math.max(slow[0].sim - slow0, ...slow.slice(1, 8).map((q, i) => q.sim - slow[i].sim));
+  check(step <= 0.051, `two draws of 200 ms on the resume: the longest step of play is ${(step * 1000).toFixed(0)} ms`);
   // away and back while it plays: a main thread that stood still for 0.4 s, then the page's own event
   const jump = await p.evaluate(() => new Promise((done) => {
     const c = window.pokewatch.ctx, t0 = performance.now(), s0 = c.time;
@@ -147,6 +162,35 @@ async function resume() {
     requestAnimationFrame(frame);
   }));
   check(jump.play > 0 && jump.play <= jump.wall + 1 / 30, `the tab shown again in play: ${(jump.play * 1000).toFixed(0)} ms of play in the ${(jump.wall * 1000).toFixed(0)} ms since, none of the 400 ms away`);
+  await p.close();
+}
+
+/** a gamepad has no event for a press: it is polled on the loop, which runs on in a pause */
+async function pad() {
+  const p = await open('?go=1&autoplay=1&seed=3', () => {
+    window.__pad = Array(17).fill(false);
+    navigator.getGamepads = () => [{ id: 'virtual', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: window.__pad.map((x) => ({ pressed: x, touched: x, value: x ? 1 : 0 })) }];
+  });
+  await p.waitForTimeout(3000);
+  /** press a button, and the frames of the loop until `done` holds */
+  const press = (button, done) => p.evaluate(([i, src]) => new Promise((res) => {
+    const ok = new Function(`return (${src})()`); let n = 0; window.__pad[i] = true;
+    const look = () => { n++; if (ok() || n > 60) { window.__pad[i] = false; requestAnimationFrame(() => requestAnimationFrame(() => res(ok() ? n : -1))); } else requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  }), [button, String(done)]);
+  const START = 9, DOWN = 13;
+  const paused = await press(START, () => window.pokewatch.ui.activeMenu() === 'screen-pause');
+  await p.waitForTimeout(500);
+  const still = await over(p, 1500);
+  check(paused > 0 && paused <= 3 && still.draws === 0, `the pad's Start pauses after ${paused} frames of the loop, and the pause stands (${still.draws} frames drawn)`);
+  const was = await p.evaluate(() => document.activeElement?.textContent);
+  await press(DOWN, () => true);
+  await p.waitForTimeout(200);
+  const now = await p.evaluate(() => document.activeElement?.textContent);
+  check(was !== now, `the pad moves through the standing menu (${was} to ${now})`);
+  const back = await press(START, () => window.pokewatch.ui.activeMenu() === null);
+  const play = await over(p, 1000);
+  check(back > 0 && back <= 3 && play.draws >= play.raf - 2 && play.sim > 0.9, `Start plays on after ${back} frames of the loop (${play.draws} of ${play.raf} drawn)`);
   await p.close();
 }
 
@@ -165,5 +209,5 @@ async function ended() {
 }
 
 // each on a page of its own, side by side: what is counted is each page's own frames
-try { await Promise.all([title(), pause(), resume(), ended()]); } finally { await b.close(); }
+try { await Promise.all([title(), pause(), resume(), pad(), ended()]); } finally { await b.close(); }
 process.exit(fail ? 1 : 0);

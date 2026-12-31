@@ -1656,7 +1656,9 @@ screen: the gamepad is polled, the music fades and the banner counts down on it.
   `PixelLayer.held` refuses the sources that roll once per frame when there is none. A tick's own effects are always
   made. `tests/particleclock.test.ts` runs each source alone: add a new source to its list.
 - **The time away is no frame's time.** `ThreeView.gap()` tells the scene that frames were held back, so neither the
-  statistics nor dynamic resolution takes the interval. The tab shown again restarts the page's own frame clock.
+  statistics nor dynamic resolution takes the interval. The tab shown again restarts the page's own frame clock. The first
+  4 frames of play after a standing screen pass at most 33 ms each (`RESUME_FRAMES`, `RESUME_STEP`), so a slow first draw
+  is not a jump.
 - **The title** draws every frame while the window has the focus. Without it, 30 frames a second
   (`UNFOCUSED_TITLE_FPS`); the turn is as fast. In play a lost focus with the mouse is a pause (`Input.onLockLost`).
 - The HUD's looping CSS animations stand with the screen (`#ui.stands`, `src/ui/style.css`): one that runs makes the

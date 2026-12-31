@@ -15,13 +15,29 @@ export const END_SETTLE = 3;
  *  many before a match) */
 export const OWED = 3;
 
+/** frames of play after a screen stood still that play at most `RESUME_STEP` seconds each. A scene that was not drawn for
+ *  minutes can be slow to draw once (its textures were put away, the chip slowed down); that wait is not time the player
+ *  could use, so it must not come back as a jump in play */
+export const RESUME_FRAMES = 4, RESUME_STEP = 1 / 30;
+
 export class StillGate {
   private scene: Scene = 'play';
   private owed = 0;
+  private fresh = 0;
   private settle = 0;
 
   /** something the picture shows has changed: a screen that stands is drawn again */
   owe(frames = OWED) { this.owed = Math.max(this.owed, frames); }
+
+  /** the page was away (the tab was hidden): play goes on as after a pause */
+  back() { this.fresh = RESUME_FRAMES; this.owe(); }
+
+  /** the seconds a live frame passes, `dt` after the last one */
+  time(dt: number): number {
+    if (this.fresh <= 0) return dt;
+    this.fresh--;
+    return Math.min(dt, RESUME_STEP);
+  }
 
   /** this frame, `dt` seconds after the last one */
   next(scene: Scene, dt: number): FrameKind {
@@ -32,6 +48,7 @@ export class StillGate {
     }
     if (scene === 'play') { this.owed = 0; return 'live'; }
     if (this.settle > 0) { this.settle -= dt; return 'live'; }
+    this.fresh = RESUME_FRAMES;
     if (this.owed <= 0) return 'skip';
     this.owed--;
     return 'still';

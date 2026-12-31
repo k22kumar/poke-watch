@@ -7,7 +7,7 @@ import './setup/nav';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { END_SETTLE, OWED, StillGate, TitlePacer, UNFOCUSED_TITLE_FPS, type FrameKind, type Scene } from '../src/render/stillgate';
+import { END_SETTLE, OWED, RESUME_FRAMES, RESUME_STEP, StillGate, TitlePacer, UNFOCUSED_TITLE_FPS, type FrameKind, type Scene } from '../src/render/stillgate';
 import { Renderer } from '../src/render/renderer';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { NO_INPUT, type InputFrame, type SimContext, type SimEvent } from '../src/sim/types';
@@ -51,6 +51,23 @@ test('nothing owed in play is drawn in the next pause', () => {
   g.owe();
   g.next('play', DT);
   assert.equal(drawn(kinds(g, 'pause', 60)), 1);
+});
+
+test('a slow first draw after a pause, or after the tab was away, is not a jump in play', () => {
+  const g = new StillGate();
+  g.next('play', DT);
+  assert.equal(g.time(0.25), 0.25, 'in play a slow frame is caught up as before');
+  kinds(g, 'pause', 600);
+  // the frames after it: the first draw took 0.2 s, so the second frame comes 0.2 s late
+  let sum = 0;
+  for (const dt of [DT, 0.2, 0.2, DT]) { g.next('play', dt); sum += g.time(dt); }
+  assert.ok(sum <= 2 * DT + 2 * RESUME_STEP + 1e-9, `${sum} s of play`);
+  g.next('play', 0.2);
+  assert.equal(g.time(0.2), 0.2, `after ${RESUME_FRAMES} frames play is timed as ever`);
+  g.back();
+  g.next('play', 0.2);
+  assert.equal(g.time(0.2), RESUME_STEP, 'the tab shown again');
+  assert.equal(g.time(DT), DT, 'a frame at the display\'s rate is never shortened');
 });
 
 test('an ended run plays its last effects out, then stands', () => {
@@ -132,6 +149,6 @@ test('the page: what changes a still picture owes it a frame', () => {
   for (const head of ['function resize()', 'function applySignalStyle()', 'balanceFile.onChange = ']) assert.match(body(head), /still\.owe\(\)/, head);
   assert.match(body('function ui_applySettings()'), /resize\(\)/, 'every setting goes through resize');
   assert.match(main, /onArt = .*still\.owe\(\)/);
-  assert.match(main, /visibilitychange.*lastFrame = performance\.now\(\).*still\.owe\(\)/);
+  assert.match(main, /visibilitychange.*lastFrame = performance\.now\(\).*still\.back\(\)/);
   assert.match(main, /\['keydown', 'click', 'input', 'change'\]/);
 });

@@ -617,6 +617,7 @@ function frame(now: number) {
   // lab change it at any time, so with one of them open the page draws on
   const how = artWait ? 'live' : still.next(lab || ui.tuningOpen() ? 'play' : c.state === 'over' ? 'end' : paused ? 'pause' : 'play', real);
   setStands(how !== 'live');
+  if (how === 'live') real = still.time(real);
   if (how !== 'live') { ui.bannerTick(real); three?.gap?.(); }
   if (how === 'skip') { lookInput(real, false); return; }
   updateLockHint(c);
@@ -829,7 +830,7 @@ async function boot() {
   resize();
   window.addEventListener('resize', resize);
   // the tab shown again: its picture is drawn anew, and the time away is no frame's time (no jump in play)
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { lastFrame = performance.now(); three?.gap?.(); still.owe(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { lastFrame = performance.now(); three?.gap?.(); still.back(); } });
   // whatever a menu's control changes, by any device (a pad's press is a click): its handler runs before the next frame
   for (const t of ['keydown', 'click', 'input', 'change']) window.addEventListener(t, () => still.owe(1), true);
   (window as any).pokewatch = {
