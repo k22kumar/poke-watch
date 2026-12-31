@@ -83,7 +83,7 @@ real readings. The lab changes what the HUD shows, never the game. The testing p
 
 | Check | Result |
 |---|---|
-| Every element of the mockup against the game, five scenes, 218 elements (a badge one stack away by its place only, because it stands at 115 %) | the name over a badge 1.0 px at most, everything else 0.02 px |
+| Every element of the mockup against the game, five scenes, 218 elements (a badge one stack away by its place only, because it stands at 115 %) | the name over a badge 1.0 px at most, everything else under 0.05 px |
 | Lit part of a status ring against the band round it, on flat grass, dark and snow | 12.3, 15.3 and 10.7 to 1 at least |
 | Names of 58 kits on 16:9, 16:10, 4:3, 21:9 (`tests/hudsplit.test.ts`) | none touch; 31 of 464 rows are squeezed, none needs a first word cut |
 | Text, screen edges, map place, free ground on those shapes and at 720p | 18 px or more at 1080p; nothing leaves the screen; the 206 px stay free |
