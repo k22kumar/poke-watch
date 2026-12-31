@@ -1290,6 +1290,15 @@ From `docs/hero-shooter-pivot.md` §11 unless marked. The queue item each belong
   gone. Still there: `onBossSpawn` and the `boss` music state (`tools/musiccheck.mjs` drives the climax through it),
   and the `learn` and `stageStart` events (one emitter each).
 
+- **F343. Full folder paths in committed files named the owner's Mac account** — **done** (2026-12-30, the owner's
+  request; `chore/no-personal-paths`). Nine lines in six files, all replaced: a path in the repository or beside it is
+  relative, any other keeps its last parts after `(outside)/`; no measured number changed. `tools/actorsheet.ts`,
+  `tools/benchsheet2.ts` and `tools/watersheet.ts` wrote such paths into their `results.json`; they use `recordPath`
+  (`scripts/lib/runcost.ts`) now. Local commit hooks in the shared `.git/hooks` block a new one, in the files, the
+  file names, the message and the commit's author; they are not in the repository, so a new clone does not have them.
+  The old commits keep the lines: the history is not rewritten. Still true: the contact sheets' `.html` pages that
+  these tools write hold full paths, so commit the pictures and not the pages.
+
 ### Found in C1 (2026-11-23)
 
 - **F20. CLAUDE.md lines C1 made stale** — **done** (2026-11-23, owner review of C1): "Modes and mods" says `RANGE`

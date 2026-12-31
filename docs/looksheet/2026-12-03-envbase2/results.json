@@ -1,5 +1,5 @@
 {
- "build": "/private/tmp/claude-501/-Users-kajanthkumar-Projects-vibecode-poke-watch/4f6c4cb1-615d-4c57-a087-09e6a2663ce2/scratchpad/build/index.html",
+ "build": "(outside)/build/index.html",
  "holdout": true,
  "backend": "webgpu",
  "marks": {

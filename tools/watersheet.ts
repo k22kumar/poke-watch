@@ -18,6 +18,7 @@ import { WATER_POSES } from '../src/rules/maps/artbench';
 import { dE, lab, medianLab, type Img } from './lib/colour';
 // @ts-expect-error the PNG reader is plain JavaScript
 import { decodePng } from '../scripts/lib/png.mjs';
+import { recordPath } from '../scripts/lib/runcost';
 
 const argv = process.argv.slice(2);
 const opt = (k: string, d: string) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
@@ -95,7 +96,7 @@ const HOLD_PTS: Record<string, Record<string, number[]>> = {
 
 if (mode === 'frames') {
   const browser = await chromium.launch({ headless: true, channel: 'chromium', args: GPU_ARGS });
-  const results: Record<string, any> = { build: path.resolve(file), holdout, marks: {} };
+  const results: Record<string, any> = { build: recordPath(path.dirname(file), process.cwd()), holdout, marks: {} };
   const M = results.marks;
   const sheets: Record<string, { title: string; rows: { title: string; cells: [string, string][]; concept?: string }[] }> = {
     a: { title: 'Water, round 1: today\'s water against the look, at each pose\'s gameplay camera, with the concept picture', rows: [] },
@@ -143,7 +144,7 @@ if (mode === 'frames') {
     const spawn = { id: 'range-spawn', species: 'charmander' } as unknown as Pose;
     const a = await shot(browser, file, '', spawn, 'c-range-this', 'range'); await a.page.close();
     const b = await shot(browser, ref, '', spawn, 'c-range-main', 'range'); await b.page.close();
-    M['8 the range is unchanged (its spawn frame against main\'s, pixel for pixel)'] = { ref: path.resolve(ref), pass: same(a.img, b.img), moved: moved(a.img, b.img) };
+    M['8 the range is unchanged (its spawn frame against main\'s, pixel for pixel)'] = { ref: recordPath(path.dirname(ref), process.cwd()), pass: same(a.img, b.img), moved: moved(a.img, b.img) };
   }
   // the held-out poses' own points
   if (holdout) for (const [id, pts] of Object.entries(HOLD_PTS)) M[`hold-out ${id}`] = await read(id, pts);
