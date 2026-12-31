@@ -7,12 +7,14 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { writeChanged } from './writechanged.mjs';
 
 export function navWasm(outDir) {
   return {
     name: 'recast-wasm',
     setup(build) {
-      build.onStart(() => { fs.rmSync(path.join(outDir, 'nav'), { recursive: true, force: true }); });
+      // once, not in onStart: the dev server's rebuilds keep the copy (task QM3)
+      fs.rmSync(path.join(outDir, 'nav'), { recursive: true, force: true });
       build.onResolve({ filter: /^@recast-navigation\/wasm$/ }, () => ({ path: 'recast-compat-stub', namespace: 'recast-wasm-stub' }));
       build.onLoad({ filter: /.*/, namespace: 'recast-wasm-stub' }, () => ({ contents: 'export default () => { throw new Error("nav: recast-navigation is initialised by src/nav/web.ts, never through its inlined wasm-compat build"); };', loader: 'js' }));
       build.onResolve({ filter: /^@recast-navigation\/wasm\/recast-navigation\.wasm\.wasm$/ }, () => ({ path: path.resolve('node_modules/@recast-navigation/wasm/dist/recast-navigation.wasm.wasm'), namespace: 'recast-wasm-url' }));
@@ -20,8 +22,7 @@ export function navWasm(outDir) {
         const bytes = fs.readFileSync(a.path);
         const hash = crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 8);
         const name = `nav/recast-navigation.${hash}.wasm`;
-        fs.mkdirSync(path.join(outDir, 'nav'), { recursive: true });
-        fs.writeFileSync(path.join(outDir, name), bytes);
+        writeChanged(path.join(outDir, name), bytes);
         return { contents: `export default ${JSON.stringify('./' + name)};`, loader: 'js' };
       });
     },
