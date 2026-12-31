@@ -6,11 +6,11 @@ charge, and each move's own limit.
 **Status: hypothesis (`/design`, 2026-12-30). Nothing here is built or played.** The direction is the owner's. Every
 number is a starting guess to test.
 
-**Sources.** The owner's context record "Combat Resource Architecture Context", version 1.0 (2026-12-25), and the owner's
-notes "Combat resource architecture: decisions after v1.0" (2026-12-30), both given in the `/design` chat of 2026-12-30.
-Three sources are not in the repository, and this file was written without them: the context record's version 1.1, the
-specification with its 56 decisions, and `move-value-framework.md`. Where they differ from this file, ask the owner. The
-context record's external references (R1 to R19) are not verified.
+**Sources.** Given by the owner in the `/design` chat of 2026-12-30: the context record "Combat Resource Architecture
+Context", version 1.1 (2026-12-30), the notes "Combat resource architecture: decisions after v1.0", and the rows of the
+move seed sheet. This file was checked against version 1.1. Two sources were not seen: the specification with its 56
+decisions, and `move-value-framework.md` (draft 0.1). The context record's external references (R1 to R19) are not
+verified.
 
 **Numbering.** The specification numbers its decisions D1 to D56, which collide with the roadmap's D-numbers. In this
 repository they are RA1 to RA56. (CR, the prefix the notes suggest, is the camera review's name.) This file does not
@@ -71,8 +71,29 @@ unless the move says so. An action never earns the price that starts it.
 There are no inherited standard limits. Set each move's limit by hand first, then look for a pattern. The earlier rules
 "cooldowns from PP" and "Speed sets the refill" are candidates to check, not defaults.
 
-The method for a move's value: add up its effects, then derive its limit from that value. The draft is
+**One committed attack at a time.** Two attacks that each commit the body cannot run in the same instant. An attack and
+walking can, and so can an attack and an effect that is already placed. A move may name an exception. There is no shared
+cooldown on everything. Today's game has no such rule (section 4).
+
+**The method for a move's value.** Add up the move's effects: damage, healing, control, movement, protection and
+information. Subtract its costs: the time without the basic attack, and damage to itself. Derive the limit from the
+result, so that a stronger move comes back less often. A few shared rates tune every move together. The draft is
 `move-value-framework.md` (not in the repository).
+
+**The unit.** Values are points of a standard health bar of 100. Numbers are uses per duel, not seconds, for a duel of 4
+to 9 s (reference 6 s). Starting targets, all untested:
+
+| What | Target |
+|---|---|
+| An ability | 1 to 2 uses per duel |
+| The survival ability | 1 use per duel |
+| A magazine | Runs dry about once per duel |
+| A free slot's added value | 25 points per duel |
+
+**The draft's known faults** (version 1.1, section 6.4): a timer can be shorter than the effect it limits; a pure block is
+worth nothing; reveals and pushes come back almost at once; the hit chances contradict the perfect-aim anchor; reach has
+no price for basic attacks; channelled heals look cheap; area carries most of some moves' value; two worked examples do
+not follow the draft's own tables. Do not build from the draft before these are answered.
 
 ### 3.4 Stamina
 
@@ -141,6 +162,10 @@ move. Each goes on refilling by its own rule.
   | Tauros on Tauros | 15.2 s | 1.2 s |
 
   Nothing stops a player from using every attack in the same instant.
+- **The seed sheet's basic attacks are not slower than today's.** Its Ember knocks out a standard bar in 4.0 s and its Horn
+  Attack in 3.9 s, at typical aim (hits 60 % and 80 % of the time). Today Charmander's Ember needs 4.3 s and Tauros'
+  Tackle 15.2 s with perfect aim. So longer fights come from the abilities, not from weaker basic attacks, and Tauros'
+  basic attack gets stronger.
 - **Evolving is a 2 s state, rooted and unhurt, with status effects cleared** (`src/sim/evolution.ts`). Section 3.6's
   shared opening can reuse it.
 - **The seed sheet's moves.** Of its 33 different moves, 17 have no data in the game: String Shot, Stun Spore, Poison
@@ -174,8 +199,9 @@ docs/VISION.md 5.7 stands: a Pokémon earns Candy, and the player chooses when t
 
 - One word for "Break" and "Breakthrough". Recommended: "Break" for the action, "evolve" for evolving.
 - The button for Break, and how a player picks the second Break.
-- The survival budget in the move values (the seed sheet uses 30 as a placeholder), and the owner's own values in the
-  sheet.
+- The survival budget in the move values (the seed sheet uses 30 as a placeholder), and the owner's own values: the
+  sheet's 35 rows ask for them, and all are empty (2026-12-30).
+- What the block's price follows: starting it, holding it, or the damage it absorbs.
 - Which survival moves the game needs first (section 4).
 - Which Breaks exist, and which line gets which.
 - Whether the shared opening stays, and what it does on an objective.

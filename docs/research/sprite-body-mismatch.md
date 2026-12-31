@@ -35,8 +35,8 @@ viewer. That second step is a gameplay change, because it enlarges hit areas (me
   the body's front", "Feet on the surface"), VISIBILITY, anatomy-lint, tasks TW1 and TW1-R, the ROADMAP TW rows, the
   2026-12-17 test-ground playtest.
 - **Measured** with scratch scripts that import the game's own outline measurement (`scripts/lib/silhouette.ts`, the
-  numbers the camera rig uses) and sizing functions. They are kept outside the repo, in
-  `/private/tmp/claude-501/s/647732623058/scratchpad/`. Each number below names its command.
+  numbers the camera rig uses) and sizing functions. They were kept outside the repo, in a
+  temporary folder written `<scratch>/` below, and are gone. Each number below names its command.
 - **Modelled, not measured in the game:** the card-against-wall geometry. It is a top-down 2D model of the card shader's
   vertex rule. It assumes walls taller than the Pokémon and an opaque card from edge to edge, which is the worst case.
   It does not use the real map geometry or a real render. Step 5 gives the harness that would measure the same
@@ -101,7 +101,7 @@ viewer. That second step is a gameplay change, because it enlarges hit areas (me
 | Depth handling | Which depth the crossing pixels get: the axis (no pull), TW1's constant pull, or something else. | Slicing that changes with the pull at mid angles (30–75°). Slicing that grows with distance at a fixed angle, because the share is `r/D`. Leaks behind cover. |
 | Combination | All three together. | All of the above. |
 
-**Measured evidence.** Command: `npx tsx /private/tmp/claude-501/s/647732623058/scratchpad/widths.mts`, run from the
+**Measured evidence.** Command: `npx tsx <scratch>/widths.mts`, run from the
 worktree. It covers 240 species with art (non-authored), 58 of them heroes (`PROTOTYPE`). Footprint is
 `partnerFootprint` for heroes and `footprintOf(sp, 1)` otherwise.
 
@@ -124,7 +124,7 @@ More results from the same run:
 - The overhang in metres (outline minus footprint) has a median of 0.48 m and a p90 of 1.22 m.
 
 Opaque pixels sit beyond the footprint, in the idle frame 0 of each row, counting both sides. Command:
-`npx tsx /private/tmp/claude-501/s/647732623058/scratchpad/opaque.mts`.
+`npx tsx <scratch>/opaque.mts`.
 
 - All species: a median of 14 % of the opaque pixels (p90 34 %), and 23 % in the widest row.
 - Heroes: a median of 18 % (p90 29 %).
@@ -134,7 +134,7 @@ A wall on one side can hide only that side's share. This is the most a wall besi
 angle.
 
 **Modelled evidence: the card against a wall.** Command:
-`node /private/tmp/claude-501/s/647732623058/scratchpad/cardwall.mjs`.
+`node <scratch>/cardwall.mjs`.
 
 - The body touches a straight wall (Case A), the camera is at horizontal distance D and yaw α (0° looks at the wall past
   the body, 90° looks along it).
@@ -161,7 +161,7 @@ What separates the causes:
    (`docs/tasks/TW1.md:197-199`, `:227-228`). They tested the case where the pull works best.
 
 **Modelled evidence: a regression behind thin cover.** Commands: `cardwall.mjs` (Case B, cover 0.6 m thick) and
-`node /private/tmp/claude-501/s/647732623058/scratchpad/cardwall_thin.mjs` (0.15 and 0.3 m). A body hugs the far face of
+`node <scratch>/cardwall_thin.mjs` (0.15 and 0.3 m). A body hugs the far face of
 a cover wall, and the camera is on the other side. Every visible card pixel is a leak through cover.
 
 | Case B, share of card width visible through the cover | α 20° | α 30° | α 45° | α 60° |
@@ -285,7 +285,7 @@ in metres, which the shader has: `lx` in `cardNodes`) and a height `y`.
 - **Outside (|s| > r):** the pixel is hidden exactly when the world hides the body's edge point at `(sign(s)·r, y)` on
   the axis plane. The shader projects that point to the screen, reads the world-only depth there, and compares.
 
-Results in the model (`node /private/tmp/claude-501/s/647732623058/scratchpad/cardwall2.mjs`):
+Results in the model (`node <scratch>/cardwall2.mjs`):
 
 - Slice 0 % in Case A at 60–90° and 3–10 m.
 - Leak 0 % behind cover 0.15, 0.3 and 0.6 m at 20–60°.
@@ -331,7 +331,7 @@ turns. Rejected as the main fix. A small capped shift (for example ≤ 0.1 m) co
 row. Row k is seen from 45k° off the facing. Its half-span `(l + r)/2` is the creature's half-extent across that view.
 Fit `a` (along the facing) as the mean of rows 2 and 6 (side views) and `b` (across) as the mean of rows 0 and 4 (front
 and back). The shape's half-extent seen from angle θ is `√(a² sin²θ + b² cos²θ)`. Results
-(`npx tsx /private/tmp/claude-501/s/647732623058/scratchpad/hitfit.mts`; error = mean |shape − drawn| ÷ drawn over the
+(`npx tsx <scratch>/hitfit.mts`; error = mean |shape − drawn| ÷ drawn over the
 8 rows):
 
 | Hit shape | All 240: median / p90 error | Heroes: median / p90 |
@@ -582,17 +582,17 @@ The falsification conditions are listed at the end of Step 5.
 
 ## Measured numbers and their commands
 
-All commands run from `/Users/kajanthkumar/Projects/vibecode/poke-watch-sprite-research`. The scripts live outside the
+All commands run from a sibling worktree, `../poke-watch-sprite-research`. The scripts live outside the
 repo.
 
 | Quantity | Command |
 |---|---|
-| Half-width ÷ footprint and ÷ hurt radius, per class, top species, all heroes | `npx tsx /private/tmp/claude-501/s/647732623058/scratchpad/widths.mts` (output: `.../scratchpad/widths.out`) |
-| Opaque pixels beyond the footprint | `npx tsx /private/tmp/claude-501/s/647732623058/scratchpad/opaque.mts` |
-| Hit-shape fit errors | `npx tsx /private/tmp/claude-501/s/647732623058/scratchpad/hitfit.mts` |
-| Card-against-wall model, Cases A–C | `node /private/tmp/claude-501/s/647732623058/scratchpad/cardwall.mjs` |
-| Thin-cover leak | `node /private/tmp/claude-501/s/647732623058/scratchpad/cardwall_thin.mjs` |
-| Clamp rule with constant against cylinder inner depth | `node /private/tmp/claude-501/s/647732623058/scratchpad/cardwall2.mjs` |
+| Half-width ÷ footprint and ÷ hurt radius, per class, top species, all heroes | `npx tsx <scratch>/widths.mts` (output: `<scratch>/widths.out`) |
+| Opaque pixels beyond the footprint | `npx tsx <scratch>/opaque.mts` |
+| Hit-shape fit errors | `npx tsx <scratch>/hitfit.mts` |
+| Card-against-wall model, Cases A–C | `node <scratch>/cardwall.mjs` |
+| Thin-cover leak | `node <scratch>/cardwall_thin.mjs` |
+| Clamp rule with constant against cylinder inner depth | `node <scratch>/cardwall2.mjs` |
 
 ## Sources
 
