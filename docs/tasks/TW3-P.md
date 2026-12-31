@@ -57,6 +57,18 @@ docs/tasks/TW3.md ("The camera that fits every Pokémon" to the end), docs/CAMER
   stays (distance, height, field of view, soft circle, smoothing, landings, walls); sliders that only work on an
   over-the-shoulder camera go.
 - Needs play: the tunnel, the stairs and narrow places with big Pokémon. Is the camera calm there?
+- Found in the build (a stop condition): preset 9 itself jumps in one frame walking into the test ground's tunnel (3.97 m,
+  Croconaw), turning in it (4.43 m) and turning down the range's stairs (3.39 m). The limit of CE is 0.5 m. **Answered (owner,
+  2026-12-30):** "I approve changing how preset 9 handles obstructions in tight spaces. Keep its usual framing, field of view, and
+  immediate, precise aiming. When space gets tight, ease the camera in before it would jump and ease it back out once there's
+  room. Keep the Pokémon readable and the crosshair clear. Avoid automatic turns, aim lag, and revealing opponents through
+  cover.
+
+  Keep the 0.5 m per-frame limit for both tests. Verify the fix while tracking a moving target through the tunnel and turning
+  down the stairs. Check that I can follow the target without fighting the camera, and that the routes that already passed
+  still feel calm. Show me the before-and-after clips before making it the default."
+
+  So the merge waits for the owner's answer on the clips.
 
 ## Gate profile
 
