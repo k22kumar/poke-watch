@@ -14,6 +14,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { decodePng, type Rgba } from '../scripts/lib/png';
+import { recordPath } from '../scripts/lib/runcost';
 import { ACTOR_LIGHT, ACTOR_LIGHT_PRESETS, shadeTint, type ActorLightPreset } from '../src/rules/actorlight';
 import { rangeLintCtx } from '../scripts/lib/rangelint';
 
@@ -80,8 +81,8 @@ for (const pose of POSES) for (const sp of SPECIES) {
   console.log(JSON.stringify(row));
 }
 
-if (!holdout) writeFileSync(`${sheetDir}/results${sfx}.json`, JSON.stringify({ frames: framesDir, reference: refDir, default: ACTOR_LIGHT.default, rows, boxes }, null, 1));
-else writeFileSync(`${sheetDir}/results${sfx}-holdout.json`, JSON.stringify({ frames: framesDir, reference: refDir, rows, boxes }, null, 1));
+if (!holdout) writeFileSync(`${sheetDir}/results${sfx}.json`, JSON.stringify({ frames: recordPath(framesDir, process.cwd()), reference: recordPath(refDir, process.cwd()), default: ACTOR_LIGHT.default, rows, boxes }, null, 1));
+else writeFileSync(`${sheetDir}/results${sfx}-holdout.json`, JSON.stringify({ frames: recordPath(framesDir, process.cwd()), reference: recordPath(refDir, process.cwd()), rows, boxes }, null, 1));
 
 // ---- contact sheets ------------------------------------------------------------------------------------------------
 // columns: the control (the reference build's frame with no parameter), then this build's presets
