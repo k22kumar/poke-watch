@@ -58,10 +58,9 @@ function speciesOf(cls: string): string {
   return SPECIES.filter((s) => bodyOf(s, defaultRules.size).sizeClass === cls && !bodyOf(s, defaultRules.size).authored && !s.flying).map((s) => s.id).sort()[0];
 }
 /** a run on a test map of `boxes` (X1b-1: tests/fixtures/testmaps.ts, in place of a private flat tile plain), the
- *  partner at the origin facing +z with an Ember; the muzzle path (the eye rule and the crosshair's line off: the rules
- *  these scenes were written for; since X1b-1 the player's shots take the line by default, D51) */
+ *  partner at the origin facing +z with an Ember */
 function scene(species = 'cyndaquil', boxes: Box[] = []) {
-  const ctx = createRun({ seed: 1, species, ruleOverrides: { aim: { viewSight: false, crosshairLine: false }, world: { map: testMap(boxes, 40, [0, -20]) } } as never });
+  const ctx = createRun({ seed: 1, species, ruleOverrides: { world: { map: testMap(boxes, 40, [0, -20]) } } as never });
   const W = worldOf(ctx);
   ctx.enemies.clear(); ctx.bodies.clear(); ctx.projectiles.clear(); ctx.zones.clear();
   const p = ctx.player;

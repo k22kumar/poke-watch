@@ -5,8 +5,9 @@
 //
 //   height, length, width   metres, in-game scale from the size curve (bodyOf: class row × tilt, continuous giants)
 //   eye                     the gameplay sight origin, in the body frame: `up` above the feet, `fwd` ahead of the axis
-//   attacks                 named attack origins in the same frame (`mouth` now; tail, horns, hands later). Nothing in
-//                           the sim reads them (ROADMAP F88): flagged spatial shots launch from the eye (CL-Q10)
+//   attacks                 named attack origins in the same frame, with `side` to the Pokémon's right: `mouth`, `body`,
+//                           `hands` (rules.anatomy.origins). Every aimed attack leaves from one of them (task TW4, F88):
+//                           which one is data by kind of move and by move (rules.aim.needs)
 //   postures                only `stand` exists; the names are reserved for later (ROADMAP F89)
 //
 // Defaults: fractions of the species' own body by official shape (rules.anatomy), the size class entering only through
@@ -16,7 +17,8 @@ import { defaultRules, type Rules } from './defaults';
 import { bodyOf } from './sizing';
 import type { SpeciesDef } from './species';
 
-export interface BodyPoint { up: number; fwd: number }
+/** a point on the body (m): above the feet, ahead of the axis, and to the Pokémon's right (absent: on the middle line) */
+export interface BodyPoint { up: number; fwd: number; side?: number }
 export type PostureId = 'stand';
 export interface Anatomy {
   height: number; length: number; width: number;
@@ -47,12 +49,17 @@ export function anatomyOf(sp: SpeciesDef, rules: Pick<Rules, 'anatomy' | 'size'>
   const f = A.eye[sp.canon?.shape ?? ''] ?? A.eyeUnknown;
   const o = ANATOMY_OVERRIDES[sp.id]?.[posture];
   const height = o?.height ?? b.height;
+  const attacks: Record<string, BodyPoint> = {};
+  const shape = sp.canon?.shape ?? '';
+  for (const name of new Set([...Object.keys(A.origins), ...Object.keys(o?.attacks ?? {})])) {
+    const row = A.origins[name] ?? {}, d = row[shape] ?? row.any ?? A.origins.mouth.any, v = o?.attacks?.[name];
+    attacks[name] = { up: v?.up ?? height * d.up, fwd: v?.fwd ?? foot * d.fwd, side: v?.side ?? foot * (d.side ?? 0) };
+  }
   const out: Anatomy = {
     height, length: o?.length ?? 2 * foot, width: o?.width ?? 2 * foot,
     eye: { up: o?.eye?.up ?? height * f.up, fwd: o?.eye?.fwd ?? foot * f.fwd },
-    attacks: { mouth: { up: o?.attacks?.mouth?.up ?? height * A.mouth.up, fwd: o?.attacks?.mouth?.fwd ?? foot * A.mouth.fwd } },
+    attacks,
   };
-  for (const [k, v] of Object.entries(o?.attacks ?? {})) if (k !== 'mouth') out.attacks = { ...out.attacks, [k]: { up: v.up ?? 0, fwd: v.fwd ?? 0 } };
   m.set(key, out);
   return out;
 }

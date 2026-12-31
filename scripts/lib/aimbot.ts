@@ -46,26 +46,15 @@ function cameraRay(ctx: SimContext, tx: number, ty: number, tz: number): AimRay 
   // a target past the look's limits: the crosshair stays where the view stops
   if (want < -rig.x.look.up - neutral || want > rig.x.look.down - neutral) [dx, dy, dz] = rig.sample(16, 9).dir.map(onGrid);
   const L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
-  return { ox: f(ex), oy: f(ey), oz: f(ez), dx: f(dx / L), dy: f(dy / L), dz: f(dz / L), lensPass: 0 };
+  return { ox: f(ex), oy: f(ey), oz: f(ez), dx: f(dx / L), dy: f(dy / L), dz: f(dz / L) };
 }
 
 /** the bot's input plus a crosshair ray at the centre of the nearest live enemy within 30 m that the partner can see (the
  *  seam's segmentClear, so a run on physics aims with physics; with the attack cover policy of sim/aim.ts combatFlags: a
  *  player does not aim into a wall, and does aim through a hedge when foliage is not cover), else level along the
- *  partner's facing. Deterministic: it reads sim state only.
- *  With rules.aim.viewSight on (the shipped game) the lens is the game's camera (cameraRay). Off, it is the fixed lens the
- *  old aim rules were measured with: 4.5 m behind, 1.7 m above and 1.25 m to the right of the partner */
-const SHOULDER = 1.25;
+ *  partner's facing. Deterministic: it reads sim state only. The lens is the game's camera (cameraRay) */
 export function withAim(ctx: SimContext, inp: InputFrame): InputFrame {
-  const P = ctx.player;
-  const [tx, ty, tz] = crosshairTarget(ctx);
-  if (ctx.rules.aim.viewSight) return { ...inp, aim: cameraRay(ctx, tx, ty, tz), aimDev: 'mouse' };
-  let fx = tx - P.x, fz = tz - P.z;
-  const fl = Math.sqrt(fx * fx + fz * fz) || 1; fx /= fl; fz /= fl;
-  const back = 4.5, up = 1.7;
-  const ex = P.x - fx * back + fz * SHOULDER, ey = P.y + up, ez = P.z - fz * back - fx * SHOULDER;
-  const dx = tx - ex, dy = ty - ey, dz = tz - ez, L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, f = Math.fround;
-  return { ...inp, aim: { ox: f(ex), oy: f(ey), oz: f(ez), dx: f(dx / L), dy: f(dy / L), dz: f(dz / L) }, aimDev: 'mouse' };
+  return { ...inp, aim: cameraRay(ctx, ...crosshairTarget(ctx)), aimDev: 'mouse' };
 }
 
 /** the point withAim's crosshair looks at: the centre of the nearest live enemy within 30 m the partner can see, else
@@ -73,8 +62,7 @@ export function withAim(ctx: SimContext, inp: InputFrame): InputFrame {
 export function crosshairTarget(ctx: SimContext): [number, number, number] {
   const P = ctx.player, E = ctx.enemies;
   let best = -1, bd = 900;
-  const cf = combatFlags(ctx), W = worldOf(ctx), view = ctx.rules.aim.viewSight;
-  const sy = view ? eyePoint(ctx, 0, 0).ay : P.y + 0.7;
+  const cf = combatFlags(ctx), W = worldOf(ctx), sy = eyePoint(ctx, 0, 0).ay;
   for (let i = 0; i < E.hi; i++) {
     if (!E.alive[i]) continue;
     const d = (E.x[i] - P.x) ** 2 + (E.z[i] - P.z) ** 2;

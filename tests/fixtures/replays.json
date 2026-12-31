@@ -1,73 +1,72 @@
 {
-  "comment": "Hero-shooter replay baseline (tests/replays.test.ts). Rewritten by `npx tsx scripts/checksum.ts [scenario|all] --update`; a commit that changes it says why.",
-  "scenarios": {
-    "range-charmander": {
-      "checkpoints": [
-        "0dcc6df0",
-        "dce50cf9",
-        "c02de9b8",
-        "3d86289f",
-        "220d10ed"
-      ],
-      "end": "a02dd0e7"
-    },
-    "range-caterpie": {
-      "checkpoints": [
-        "c317513f",
-        "5ba8a8c0",
-        "9507901a",
-        "f89d20fc",
-        "93afdfa4"
-      ],
-      "end": "829cd0ec"
-    },
-    "range-tauros": {
-      "checkpoints": [
-        "6e4fba35",
-        "012d9197",
-        "6953fe1a",
-        "76844642",
-        "e26e864c"
-      ],
-      "end": "e9e1b8dc"
-    },
-    "range-mewtwo": {
-      "checkpoints": [
-        "3829dcf7",
-        "319d3bf4",
-        "b51e004e",
-        "4869dfc7",
-        "0dbf0b44"
-      ],
-      "end": "958a0af2"
-    },
-    "range-swap": {
-      "checkpoints": [
-        "4c963deb",
-        "23bf9a4a",
-        "54f1ff08",
-        "52c9e891",
-        "f865a63b"
-      ],
-      "end": "53fb1d5c"
-    },
-    "shapes-change": {
-      "checkpoints": [
-        "3e96aea9",
-        "a4405ffe",
-        "5693ab88"
-      ],
-      "end": "b5600cfb"
-    },
-    "range-mewtwo-eye": {
-      "checkpoints": [
-        "3829dcf7",
-        "319d3bf4",
-        "b51e004e",
-        "4869dfc7",
-        "0dbf0b44"
-      ],
-      "end": "ef36d27a"
-    }
+ "comment": "Hero-shooter replay baseline (tests/replays.test.ts). Rewritten by `npx tsx scripts/checksum.ts [scenario|all] --update`; a commit that changes it says why.",
+ "scenarios": {
+  "range-charmander": {
+   "checkpoints": [
+    "b1f39a2f",
+    "0904e1fc",
+    "a0b1708a",
+    "b9bc712b",
+    "50d9c5a4"
+   ],
+   "end": "b759711c"
+  },
+  "range-caterpie": {
+   "checkpoints": [
+    "9dec5c82",
+    "7f96a9ca",
+    "24367a85",
+    "efa64728",
+    "2037421a"
+   ],
+   "end": "64af712b"
+  },
+  "range-tauros": {
+   "checkpoints": [
+    "149eee0c",
+    "99463eac",
+    "69ad2ffa",
+    "2ac20b3c",
+    "7f425686"
+   ],
+   "end": "57dc7542"
+  },
+  "range-mewtwo": {
+   "checkpoints": [
+    "3829dcf7",
+    "319d3bf4",
+    "bfc67e7f",
+    "f9d74228",
+    "d62d39e9"
+   ],
+   "end": "576bd5a2"
+  },
+  "range-swap": {
+   "checkpoints": [
+    "5a0fbcdd",
+    "18342924",
+    "92680a88",
+    "c1f00797",
+    "5e557db2"
+   ],
+   "end": "8a490b3d"
+  },
+  "shapes-change": {
+   "checkpoints": [
+    "3e96aea9",
+    "a4405ffe",
+    "5693ab88"
+   ],
+   "end": "1d505f94"
+  },
+  "range-kinds": {
+   "checkpoints": [
+    "1b91cfc1",
+    "1af3dd66",
+    "9a4be276",
+    "7758e6c4"
+   ],
+   "end": "b4b69284"
   }
+ }
 }

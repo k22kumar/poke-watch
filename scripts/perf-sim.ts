@@ -14,10 +14,8 @@
 // navmesh build time (at entry, before sampling). (The flags --physics and --nav went at X1b-3: every run is on Rapier
 // and the navmesh.)
 //
-// `--viewsight` turns rules.aim.viewSight on (task CL: spatial shots launch from and are checked from the anatomical eye;
-// with --aim, the aimbot's lens follows the camera law).
 // `mesh:<map>` (task X1a) plays an authored 3D map (src/rules/maps: `mesh:range`, the 3D training range, the default) on
-// the shipped rules (the player's shots along the crosshair's line, D51). The gate `perf-sim-mesh-50` judges it at
+// the shipped rules. The gate `perf-sim-mesh-50` judges it at
 // REALISTIC_CROWD; `perf-sim-mesh` is its 500-Pokémon benchmark (D49).
 // `--repeat N` replays every run N times and keeps, for each tick, the fastest of the N timings. The runs are
 // deterministic, so tick i does the same work each time: the minimum strips scheduler and GC noise, which on a
@@ -67,8 +65,6 @@ const actorRaw: number[] = [], actorRuns: SimContext[] = [];
 const target = Number(process.argv.find((a, i) => i >= 2 && /^\d+$/.test(a) && process.argv[i - 1] !== '--repeat') ?? 500);
 const repeat = Math.max(1, Number(process.argv[process.argv.indexOf('--repeat') + 1]) || 1);
 const aimed = process.argv.includes('--aim');
-// `--viewsight` turns rules.aim.viewSight on (CL: spatial shots launch from and are checked from the anatomical eye)
-const viewSight = process.argv.includes('--viewsight');
 // PC-P: Pokémon collision is on for every run; PC's `--collide` went with its flag
 if (process.argv.includes('--collide')) throw new Error('--collide was removed (task PC-P): Pokémon collision is on for every run');
 // PERF_RULES='<json>' (I1c): rule overrides merged into every run, for measuring a variant (e.g. no drop links:
@@ -88,7 +84,7 @@ let coated = 0, coatSamples = 0;
 for (const [species, seed] of [['totodile', 1], ['cyndaquil', 2], ['bulbasaur', 3]] as [string, number][]) {
   let mins: Float64Array | null = null, mask: Uint8Array | null = null;
   for (let r = 0; r < (process.argv.includes('--repeat') ? repeat : 1); r++) {
-    const ctx = createRun({ seed, species, mods: [crowd(target)], ruleOverrides: deepMerge(deepMerge(MESH_RULES, { ...(viewSight ? { aim: { viewSight: true } } : {}) }), PERF_RULES) as never });
+    const ctx = createRun({ seed, species, mods: [crowd(target)], ruleOverrides: deepMerge(MESH_RULES, PERF_RULES) as never });
     if (r === 0) navBuilds.push(`${species} seed ${seed} ${ctx.nav.buildMs.map((v) => v.toFixed(0)).join('+')} ms`);
     if (r === 0) actorRuns.push(ctx);
     const times: number[] = [], inBand: number[] = [];
@@ -119,7 +115,7 @@ for (const [species, seed] of [['totodile', 1], ['cyndaquil', 2], ['bulbasaur', 
 }
 const pct = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return (p: number) => s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 const line = (a: number[]) => { const q = pct(a); return `p50 ${q(0.5).toFixed(3)} ms  p95 ${q(0.95).toFixed(3)} ms  p99 ${q(0.99).toFixed(3)} ms  max ${q(1).toFixed(3)} ms`; };
-console.log(`ticks sampled at ~${target} enemies: ${raw.length}${aimed ? ' (spatial aim: crosshair ray on every input)' : ''}, physics ${engine}, nav ${navEngine}${meshMap ? `, mesh:${meshMap} on the shipped rules (viewSight on)` : ''}`);
+console.log(`ticks sampled at ~${target} enemies: ${raw.length}${aimed ? ' (spatial aim: crosshair ray on every input)' : ''}, physics ${engine}, nav ${navEngine}${meshMap ? `, mesh:${meshMap} on the shipped rules` : ''}`);
 console.log(line(raw));
 const gateOn = repeat > 1 ? best : raw;
 if (repeat > 1) console.log(`min of ${repeat}: ${line(best)}`);

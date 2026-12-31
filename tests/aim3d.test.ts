@@ -1,22 +1,22 @@
 // Phase 2B: spatial aim and 3D direct shots (docs/THIRD_PERSON_IMPLEMENTATION.md §13). The camera's crosshair ray
-// reaches the sim as InputFrame.aim; the sim traces it (src/sim/aim.ts), launches bolt and orb shots from a size-aware
-// muzzle toward the point it meets, and flies them in 3D on src/sim/spatial.ts sweeps (src/sim/effects.ts).
+// reaches the sim as InputFrame.aim; the sim traces it (src/sim/aim.ts), launches bolt and orb shots from the move's origin
+// on the body (the "muzzle" below: the anatomy table's named origins, TW4) toward the aim point, and flies them in 3D on
+// src/sim/spatial.ts sweeps (src/sim/effects.ts).
 //
 // Each scene runs the real sim (step(): moves, projectiles, enemies) on a test map of the 3D stack (X1b-1:
 // tests/fixtures/testmaps.ts, an open field and the scene's boxes round the partner at the origin), with nothing
-// spawning and the targets standing still. The scenes pin the muzzle path (rules.aim.viewSight and crosshairLine off):
-// its subject here; since X1b-1 the defaults launch the player's shots along the crosshair's line (D51) and the eye rule
-// is the hero bots' (tests/viewsight.test.ts, tests/crosshairline.test.ts). The crosshair ray is built
-// the way the chase camera composes one: a lens behind the Pokémon, raised, and on a shoulder. Where a test says
-// "legacy", it runs the same inputs with rules.aim.spatial off: the planar path every older build used, kept for the bot,
-// the fixed views and the checksum sets.
+// spawning and the targets standing still, on the shipped rules (TW4: every attack launches this way; D51's launch along
+// the crosshair's line and the eye launch are gone). The crosshair ray is built the way a chase camera composes one: a lens
+// behind the Pokémon, raised, and on a shoulder, which is the harder case (the game's own camera is centred).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
 import { defaultRules, type Rules } from '../src/rules/defaults';
 import { SPECIES } from '../src/rules/species';
-import { bodyOf, partnerFootprint, partnerHeight, partnerRadius } from '../src/rules/sizing';
+import { bodyOf, partnerFootprint, partnerRadius } from '../src/rules/sizing';
+import { anatomyOf } from '../src/rules/anatomy';
+import { needsOf } from '../src/rules/moveneeds';
 import { createRun, step } from '../src/sim/run';
 import { spawnEnemy } from '../src/sim/enemies';
 import { spawnBody } from '../src/sim/bodies';
@@ -48,13 +48,17 @@ function speciesOf(cls: string): string {
 }
 
 interface Scene { ctx: SimContext; W: WorldQuery; P: V3 }
-/** the muzzle path: the eye rule and the crosshair's line off (the rules these scenes were written for) */
-const MUZZLE: DeepPartial<Rules> = { aim: { viewSight: false, crosshairLine: false } };
+/** where the partner's first move leaves its body: `up` m above the feet, `fwd` m ahead of the middle line */
+function muzzleOf(ctx: SimContext): { up: number; fwd: number } {
+  const sp = ctx.player.species, s = ctx.player.moves[0].spec, o = anatomyOf(sp, ctx.rules).attacks[needsOf(ctx.rules, s.key, s.archetype).origin];
+  assert.equal(o.side ?? 0, 0, 'these scenes fire from the middle line');
+  return { up: o.up, fwd: Math.min(o.fwd, partnerFootprint(sp, ctx.rules) || partnerRadius(sp, ctx.rules)) };
+}
 /** a run on a test map of `boxes` (the spawn kept off them), the partner at the origin facing +z, its only move an Ember
  *  (a bolt) */
 function scene(opts: { species?: string; rules?: DeepPartial<Rules>; move?: string; boxes?: Box[]; spawn?: [number, number] } = {}): Scene {
   const map = testMap(opts.boxes ?? [], 40, opts.spawn);
-  const ctx = createRun({ seed: 1, species: opts.species ?? 'cyndaquil', ruleOverrides: deepMerge<DeepPartial<Rules>>({ world: { map } }, MUZZLE, opts.rules ?? {}) as never });
+  const ctx = createRun({ seed: 1, species: opts.species ?? 'cyndaquil', ruleOverrides: deepMerge<DeepPartial<Rules>>({ world: { map } }, opts.rules ?? {}) as never });
   const W = worldOf(ctx);
   ctx.enemies.clear(); ctx.bodies.clear(); ctx.projectiles.clear(); ctx.zones.clear();
   const p = ctx.player;
@@ -222,7 +226,7 @@ test('range from the origin: a target past the reach is not hit, one just inside
   for (const [margin, want] of [[-0.3, true], [0.3, false]] as [number, boolean][]) {
     const { ctx, P } = scene();
     const sp = ctx.player.moves[0].spec, reach = sp.range * ctx.rules.aim.reachMult + sp.speed * ctx.rules.aim.reachPad;
-    const fwd = partnerFootprint(ctx.player.species, ctx.rules) * ctx.rules.aim.muzzle.fwd;
+    const fwd = muzzleOf(ctx).fwd;
     const probe = put(ctx, P[0], 0, P[2] + 40, 'medium'), r = ctx.enemies.radius[probe];
     ctx.enemies.kill(probe); // only its radius was wanted
     // the shot first touches an enemy whose centre is reach + its radius + the shot's radius from the muzzle
@@ -244,8 +248,7 @@ test('both shoulders, three body sizes, and in the air: the origin is the body\'
         const c = casts(log)[0];
         assert.ok(c && c.o, `${cls} ${side}: cast`);
         assert.ok(hitsOn(log, e) >= 1, `${cls}, shoulder ${side}${air ? ', jumping' : ''}: hit`);
-        const sp = ctx.player.species, R = ctx.rules, M = R.aim.muzzle;
-        const up = partnerHeight(sp, R) * M.up, fwd = (partnerFootprint(sp, R) || partnerRadius(sp, R)) * M.fwd;
+        const { up, fwd } = muzzleOf(ctx);
         // the origin is the muzzle of the body where it was at the release tick, on the aim's heading
         const o = c.o!.o, py = o[1] - up;
         assert.ok(Math.abs(Math.hypot(o[0] - c.x, o[2] - c.z) - fwd) < 1e-4, `${cls}: muzzle ${fwd.toFixed(3)} m ahead`);
@@ -265,8 +268,9 @@ test('obstruction at the muzzle: the lens sees past a wall the shot cannot pass;
   const log = fire(ctx, () => l, 40);
   assert.equal(hitsOn(log, e), 0, 'the shot never reaches the enemy');
   const c = casts(log)[0], end = ends(log)[0];
-  assert.equal(c.o!.kind, SK.enemy, 'the camera sees the enemy');
-  assert.ok(c.o!.blocked, 'and the cast knows the muzzle cannot');
+  // TW4 (D66 item 1): the wall hides the enemy from the Pokémon, so it does not count: the crosshair is on what is behind it
+  assert.equal(c.o!.kind, SK.terrain, 'the enemy is hidden from the Pokémon: the crosshair rests on the ground behind');
+  assert.ok(c.o!.blocked, 'and the cast knows the wall is in the way');
   // X1b-1: a standing block is terrain on the 3D stack (the tile wall's kind was SK.wall)
   assert.ok(end && end.why === 'world' && end.kind === SK.terrain, 'the shot ended on the wall');
   assert.ok(Math.abs(end.z - 0.5) < 1e-3, `on its near face (z ${end.z.toFixed(4)})`);
@@ -325,7 +329,8 @@ test('fast shots do not tunnel: a 120 m/s bolt (2 m per tick) meets a Tiny body 
   const E = ctx.enemies;
   E.x[e] = E.px[e] = P[0] + E.radius[e] + ctx.player.moves[0].spec.radius - 0.02;
   ctx.grid.rebuild(E.hi, E.x, E.z, E.alive);
-  const log = fire(ctx, () => lens(P, [P[0], 0.36, P[2] + 30], 0), 30);
+  // (TW4: the shot crosses the crosshair's line at the body's distance, so the crosshair is at the body's height there)
+  const log = fire(ctx, () => lens(P, [P[0], E.tall[e] / 2, P[2] + 13], 0), 30);
   assert.ok(hitsOn(log, e) >= 1, 'hit');
 });
 
@@ -392,14 +397,12 @@ function dirAt(p: number, y = 0): V3 {
 /** the expected horizontal muzzle offset at ray pitch p: the full fwd up to rules.aim.muzzleFadeDeg, then linear in the
  *  ray's horizontal fraction down to 0 at the pole */
 function fadeOffset(ctx: SimContext, p: number): number {
-  const R = ctx.rules, sp = ctx.player.species;
-  const fwd = (partnerFootprint(sp, R) || partnerRadius(sp, R)) * R.aim.muzzle.fwd;
-  return fwd * Math.min(1, Math.cos(p * D2R) / Math.cos(R.aim.muzzleFadeDeg * D2R));
+  return muzzleOf(ctx).fwd * Math.min(1, Math.cos(p * D2R) / Math.cos(ctx.rules.aim.muzzleFadeDeg * D2R));
 }
 /** resolve the spatial aim of the partner's first move for a ray along d through its chest from 4 m back (the sim's
  *  own resolveSpatial, nothing stepped) */
 function resolveAlong(ctx: SimContext, d: V3, out = freshAimState()) {
-  const P = ctx.player, cy = P.y + partnerHeight(P.species, ctx.rules) * ctx.rules.aim.muzzle.up;
+  const P = ctx.player, cy = P.y + muzzleOf(ctx).up;
   ctx.input = { ...NO_INPUT, aim: { ox: P.x - d[0] * 4, oy: cy - d[1] * 4, oz: P.z - d[2] * 4, dx: d[0], dy: d[1], dz: d[2] } };
   assert.ok(resolveSpatial(ctx, P.moves[0].spec, out));
   return out;
@@ -453,10 +456,10 @@ test('R2: up to the fade pitch the muzzle sits the full forward offset ahead; pa
 test('R2 (T1): Tiny, Medium and XL, both shoulders, pitch 89° up to 89° down: the bolt leaves the class muzzle and hits the crosshair target', () => {
   for (const cls of ['tiny', 'medium', 'xl']) for (const side of [1.25, -1.25]) for (const p of [-89, -60, 0, 50, 89]) {
     const { ctx } = scene({ species: speciesOf(cls) });
-    const P = ctx.player, R = ctx.rules;
+    const P = ctx.player;
     // looking down from the air (12 m up) so there is something below to aim at; looking level or up from the ground
     if (p > 0) { P.y = P.py = 12; P.vy = 0; }
-    const up = partnerHeight(P.species, R) * R.aim.muzzle.up, d = dirAt(p);
+    const { up } = muzzleOf(ctx), d = dirAt(p);
     const chest: V3 = [P.x, P.y + up, P.z];
     // the target 10 m along the ray from the chest plane, on the shoulder's side; the lens 4.5 m back along the ray (under
     // the ground for the steep up-looks: the sim traces from the chest plane, so only the ray matters)
@@ -491,7 +494,7 @@ test('R2 (T3): a 4-shot fan keeps its outer angle at 0, 45, 80 and 89° up and d
     const Pr = ctx.projectiles, v: V3[] = [];
     // hold fire until the release tick spawns the fan (the lens follows the falling partner when looking down)
     for (let k = 0; k < 60 && !v.length; k++) {
-      const cy = P.y + partnerHeight(P.species, ctx.rules) * ctx.rules.aim.muzzle.up, eye: V3 = [P.x - d[0] * 4.5, cy - d[1] * 4.5, P.z - d[2] * 4.5];
+      const cy = P.y + muzzleOf(ctx).up, eye: V3 = [P.x - d[0] * 4.5, cy - d[1] * 4.5, P.z - d[2] * 4.5];
       step(ctx, frame(ctx, { eye, dir: d, view: { eye, yaw: 0, viewPitch: p * D2R, fov: 1 } }, BTN.basic));
       for (let i = 0; i < Pr.hi; i++) if (Pr.alive[i] && Pr.kind[i] !== PK.hostile) v.push(norm([Pr.vx[i], Pr.vy[i], Pr.vz[i]]));
     }

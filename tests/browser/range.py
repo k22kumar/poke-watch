@@ -107,9 +107,9 @@ with sync_playwright() as p:
     nv = pg.evaluate("() => { const c = window.pokewatch.ctx, B = c && c.nav; return { engine: B ? 'navmesh' : null, boot: window.pokewatchNav || null, builds: B ? B.builds : 0, polys: B && B.nav ? B.nav.graphs.map((g) => g.n) : [], answers: B ? B.answers : null }; }")
     print('nav', json.dumps(nv))
     check(nv['engine'] == 'navmesh' and nv['boot'] is not None and nv['builds'] == 1 and len(nv['polys']) == 3 and min(nv['polys']) > 0, 'nav: the run built its navmeshes on recast-navigation (initialised at boot)')
-    sp = pg.evaluate("() => { const c = window.pokewatch.ctx; return { viewSight: c && c.rules.aim.viewSight, three: !!window.pokewatchThree, backend: window.pokewatchThree ? window.pokewatchThree.backend : null }; }")
+    sp = pg.evaluate("() => { const c = window.pokewatch.ctx; return { distance: c && c.rules.aim.distance.on, aim: c && c.aim.state, three: !!window.pokewatchThree, backend: window.pokewatchThree ? window.pokewatchThree.backend : null }; }")
     print('shipped', json.dumps(sp))
-    check(sp['viewSight'] is True and sp['three'], 'shipped: shots from the eye, the three.js scene drawn')
+    check(sp['distance'] is True and sp['three'], 'shipped: the aim distance rule on, the three.js scene drawn')
     # task SM-D (docs/RENDER3D.md "Preparing the pipelines"): the match started only after the scene had compiled its
     # pipelines, and the first shots, hits and effects compiled none of their own
     pr = pg.evaluate("() => { const r = window.pokewatchThree.report(); return { prepare: r.prepare, pipelines: r.pipelines }; }")

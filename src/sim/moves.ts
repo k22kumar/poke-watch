@@ -9,16 +9,18 @@ import { clamp } from '../core/util';
 import { ELEMENT_DEFS, ELEMENTS } from '../rules/elements';
 import { MOVE_BY_KEY, archetypeOverrides, archetypeRegexRules, type MoveData } from '../rules/moves';
 import type { Rules } from '../rules/defaults';
+import { needsOf } from '../rules/moveneeds';
 import { compileCaps } from '../rules/capabilities';
 import { ailmentIndex, damageEnemy, healPlayer, type DamageSpec } from './combat';
 import { PK, ZK } from './pools';
-import { eachBodyIn, holdPower, moveOnBody, pushPower, TEAM, tpl } from './bodies';
+import { eachBodyIn, holdPower, moveOnBody, pushPower, TEAM } from './bodies';
 import { currentCastSlot, forceOnShots, setCastSlot } from './capabilities';
 import { shotWeight } from '../rules/capabilities';
 import { agentOf, applyAgent } from './cells';
 import { BTN, freshAimState, type MoveSlot, type MoveSpec, type SimContext, type SimEvent } from './types';
-import { HEAD, assistSees, beamLength, combatFlags, launchHeading, resolveSpatial, shotReach, spatialFor } from './aim';
-import { Contacts, MASK, QF, RayHit, SK, SK_WORLD, spatialQuery, sweep } from './spatial';
+import { HEAD, aimedByRay, assistSees, enemyCounts, enemyLive, launchHeading, resolveSpatial, shotReach, spatialFor } from './aim';
+import { BLOW, FAN, WHY, boomerangLife, checkAttack, coneMeets, fanSpread, fanTurn, followBeam, followPath, reachOf, strikeAt, strikeMeets, vortexAt, wayOpen } from './attackcheck';
+import { SK } from './spatial';
 import { AG } from '../rules/reactions';
 import { GROUND, worldOf } from './worldquery';
 
@@ -134,12 +136,15 @@ function dspec(spec: MoveSpec, kx: number, kz: number, knock = spec.knock): Dama
     push: pushPower(spec), lasso: spec.lasso, ccT: spec.ccT, extra: castExtra };
 }
 
-function aoe(ctx: SimContext, x: number, z: number, r: number, spec: MoveSpec, dmg: number, outward = true) {
+/** which bodies an area attack meets, beyond standing inside its circle (an aimed strike: sim/attackcheck.ts); none: all */
+type Meets = (kind: number, id: number) => boolean;
+function aoe(ctx: SimContext, x: number, z: number, r: number, spec: MoveSpec, dmg: number, outward = true, meets?: Meets) {
   const n = enemiesInRadius(ctx, x, z, r);
   const E = ctx.enemies;
   const P = ctx.player;
   for (let k = 0; k < n; k++) {
     const e = scratch[k];
+    if (meets && !meets(SK.enemy, e)) continue;
     const kx = outward ? E.x[e] - x : E.x[e] - P.x;
     const kz = outward ? E.z[e] - z : E.z[e] - P.z;
     damageEnemy(ctx, e, dmg, dspec(spec, kx, kz));
@@ -149,6 +154,7 @@ function aoe(ctx: SimContext, x: number, z: number, r: number, spec: MoveSpec, d
   // rocks and boulders in the area: hit, and pushed away from the centre (or from you, for strikes)
   eachBodyIn(ctx, x, z, r, (b) => {
     const B = ctx.bodies;
+    if (meets && !meets(SK.body, b)) return;
     moveOnBody(ctx, b, spec, dmg, outward ? B.x[b] - x : B.x[b] - P.x, outward ? B.z[b] - z : B.z[b] - P.z);
   });
   // Phase 8a: enemy shots in the area are pushed away (deflected) or caught, by the same rule as bodies
@@ -158,15 +164,15 @@ function aoe(ctx: SimContext, x: number, z: number, r: number, spec: MoveSpec, d
 
 /** Phase 8b: a strike that catches one target (Lasso, Crunch Down): the enemy nearest the strike's centre, else the
  *  nearest body; enemy shots in the area still meet its force */
-function single(ctx: SimContext, x: number, z: number, r: number, spec: MoveSpec, dmg: number) {
+function single(ctx: SimContext, x: number, z: number, r: number, spec: MoveSpec, dmg: number, meets?: Meets) {
   const n = enemiesInRadius(ctx, x, z, r);
   const E = ctx.enemies, P = ctx.player;
   let best = -1, bd = Infinity;
-  for (let k = 0; k < n; k++) { const e = scratch[k], d = (E.x[e] - x) ** 2 + (E.z[e] - z) ** 2; if (d < bd) { bd = d; best = e; } }
+  for (let k = 0; k < n; k++) { const e = scratch[k], d = (E.x[e] - x) ** 2 + (E.z[e] - z) ** 2; if (d < bd && (!meets || meets(SK.enemy, e))) { bd = d; best = e; } }
   if (best >= 0) damageEnemy(ctx, best, dmg, dspec(spec, E.x[best] - P.x, E.z[best] - P.z));
   else {
     let bb = -1, bbd = Infinity;
-    eachBodyIn(ctx, x, z, r, (b) => { const d = (ctx.bodies.x[b] - x) ** 2 + (ctx.bodies.z[b] - z) ** 2; if (d < bbd) { bbd = d; bb = b; } });
+    eachBodyIn(ctx, x, z, r, (b) => { const d = (ctx.bodies.x[b] - x) ** 2 + (ctx.bodies.z[b] - z) ** 2; if (d < bbd && (!meets || meets(SK.body, b))) { bbd = d; bb = b; } });
     if (bb >= 0) moveOnBody(ctx, bb, spec, dmg, ctx.bodies.x[bb] - P.x, ctx.bodies.z[bb] - P.z);
   }
   applyAgent(ctx, agentOf(spec.element), x, z, r * 0.8);
@@ -208,17 +214,19 @@ function spawnProjectile(ctx: SimContext, kind: number, spec: MoveSpec, x: numbe
   return i;
 }
 
-/** Phase 2B: a linear 3D shot (Pr.traj 1) from the spatial aim's muzzle along the unit (ux, uy, uz): the legacy shot's
- *  fields, then its own launch point, 3D velocity and reach (sim/effects.ts flies it; nothing reads the shooter again) */
-function spawnShot3D(ctx: SimContext, spec: MoveSpec, ux: number, uy: number, uz: number, slotIndex: number) {
-  const i = spawnProjectile(ctx, PK.straight, spec, A3.ox, A3.oz, ux, uz, slotIndex);
+/** An aimed shot (sim/effects.ts flies it) from the resolved aim's origin along the unit (ux, uy, uz): the planar shot's
+ *  fields, then its own launch point, 3D velocity, reach and room. `traj`: 1 straight, 2 homing, 3 out and back */
+function spawnShot3D(ctx: SimContext, spec: MoveSpec, ux: number, uy: number, uz: number, slotIndex: number, kind: number = PK.straight, traj = 1) {
+  const i = spawnProjectile(ctx, kind, spec, A3.ox, A3.oz, ux, uz, slotIndex);
   if (i < 0) return -1;
   const Pr = ctx.projectiles, reach = shotReach(ctx, spec);
-  Pr.traj[i] = 1;
+  Pr.traj[i] = traj;
   Pr.y[i] = A3.oy; Pr.oy[i] = A3.oy;
   Pr.vx[i] = ux * spec.speed; Pr.vy[i] = uy * spec.speed; Pr.vz[i] = uz * spec.speed;
-  Pr.rem[i] = reach;
-  Pr.life[i] = Pr.maxLife[i] = spec.speed > 0 ? reach / spec.speed : 1;
+  Pr.room[i] = needsOf(ctx.rules, spec.key, spec.archetype).room;
+  // a straight shot ends at its reach; the others at the end of their life
+  Pr.rem[i] = traj === 1 ? reach : Infinity;
+  if (traj === 1) Pr.life[i] = Pr.maxLife[i] = spec.speed > 0 ? reach / spec.speed : 1;
   return i;
 }
 
@@ -245,7 +253,7 @@ function spawnZone(ctx: SimContext, kind: number, spec: MoveSpec, x: number, z: 
 // device policy (rules.aim.assist) bent this cast's aim to, else -1 (named in the cast event so the HUD can show it)
 interface Aim { manual: boolean; t: number; ux: number; uz: number; px: number; pz: number; lead: boolean; assist: number }
 const AIM: Aim = { manual: false, t: -1, ux: 0, uz: 1, px: 0, pz: 0, lead: true, assist: -1 };
-/** Phase 2B: the spatial aim of the cast being resolved (sim/aim.ts); A3.on only while that cast is on the spatial path */
+/** the aim of the cast being resolved (sim/aim.ts); A3.on only while that cast is on the aimed path */
 const A3 = freshAimState();
 const MELEE = new Set(['strike', 'cone', 'spin', 'dash', 'aura', 'nova']);
 /** button bit for each move slot: slot 0 is the basic attack (primary fire; automatic only in 'auto' mode) */
@@ -296,7 +304,7 @@ export function resolveAim(ctx: SimContext, s: MoveSpec, manual: boolean, basic:
   const P = ctx.player, E = ctx.enemies, C = ctx.rules.combat;
   const reach = Math.max(s.range, 3) + 1;
   AIM.manual = manual; AIM.lead = true; AIM.assist = -1;
-  // Phase 2B: a direct shot aimed through the chase camera: the sim's own trace of the crosshair ray, no magnetism
+  // an attack aimed through the camera: the sim's own trace of the crosshair ray, no magnetism (sim/aim.ts)
   A3.on = false;
   if (spatialFor(ctx, s, manual, basic) && resolveSpatial(ctx, s, A3)) {
     launchHeading(ctx, A3.ux, A3.uz);
@@ -335,7 +343,7 @@ export function resolveAim(ctx: SimContext, s: MoveSpec, manual: boolean, basic:
       const perp = Math.abs(dx * uz - dz * ux);
       if (along <= 0 || (along < cosMax && perp > E.radius[e] + 0.6)) continue;
       const score = along - d * 0.002;
-      if (score > bestScore && (!pol?.los || assistSees(ctx, s, e))) { bestScore = score; best = e; }
+      if (score > bestScore && (!pol?.los || assistSees(ctx, e))) { bestScore = score; best = e; }
     }
   }
   if (best >= 0) { setAimAt(ctx, best); if (pol) AIM.assist = best; return true; }
@@ -368,12 +376,57 @@ function needTarget(ctx: SimContext, s: MoveSpec, around = 5): number {
   return t;
 }
 
+/** an aimed cast's event: the planar fields, and `o`, its origin, aim point and the attack check's answer at the release
+ *  (sim/attackcheck.ts). `ty`: the height of (tx, tz), where the attack lands */
+const castEv3 = (ctx: SimContext, s: MoveSpec, tx = A3.tx, tz = A3.tz, ty = A3.ty) => {
+  const p = ctx.player;
+  ctx.events.push({ t: 'cast', archetype: s.archetype, element: s.element, x: p.x, z: p.z, tx, tz, ty, key: s.key,
+    o: { o: [A3.ox, A3.oy, A3.oz], t: [A3.tx, A3.ty, A3.tz], kind: A3.hitKind, id: A3.hitId, blocked: A3.blocked, state: A3.state } });
+};
+/** the enemy an aimed homing shot flies to: the one the crosshair is on, else the enemy that counts nearest the aim point
+ *  (within rules.aim.lockRadius), never past the move's lock range */
+function lockOn(ctx: SimContext, s: MoveSpec): number {
+  const p = P(ctx), E = ctx.enemies, R = ctx.rules.aim, most = s.range + (R.pickPad[s.archetype] ?? 0);
+  const inRange = (e: number) => dhypot(E.x[e] - p.x, E.z[e] - p.z) <= most;
+  if (A3.hitKind === SK.enemy) return inRange(A3.hitId) ? A3.hitId : -1;
+  let best = -1, bd = R.lockRadius * R.lockRadius;
+  const n = ctx.grid.query(A3.tx, A3.tz, R.lockRadius + ctx.rules.spatial.gridSlack);
+  for (let k = 0; k < n; k++) {
+    const e = ctx.grid.result[k];
+    if (!enemyLive(ctx, e) || !inRange(e)) continue;
+    const d = (E.x[e] - A3.tx) ** 2 + (E.y[e] + E.tall[e] / 2 - A3.ty) ** 2 + (E.z[e] - A3.tz) ** 2;
+    if ((d < bd || (d === bd && e < best)) && enemyCounts(ctx, e)) { bd = d; best = e; }
+  }
+  return best;
+}
+/** aimed homing shots: they leave along the launch, fanned by `turn` rad each, and curl onto their target */
+function homing3D(ctx: SimContext, s: MoveSpec, slot: number, turn: number): boolean {
+  const t = lockOn(ctx, s);
+  for (let k = 0; k < s.count; k++) {
+    fanTurn(ctx, A3.ux, A3.uy, A3.uz, (k - (s.count - 1) / 2) * (t >= 0 ? turn : 0.25));
+    const i = spawnShot3D(ctx, s, FAN.x, FAN.y, FAN.z, slot, PK.homing, 2);
+    if (i >= 0) ctx.projectiles.target[i] = t;
+  }
+  face(ctx);
+  castEv3(ctx, s);
+  return true;
+}
+
 const TRAIL_CAPS = [{ verb: 'hit' as const }, { verb: 'apply' as const, agent: 'heat' as const, depth: 2 as const }];
 
 export const ARCHETYPES: Record<string, Archetype> = {
   strike: {
     cast(ctx, s) {
       const p = P(ctx), E = ctx.enemies;
+      if (A3.on) {
+        // on the attack's own line, in 3D, and never through the world (sim/attackcheck.ts)
+        strikeAt(ctx, s, A3);
+        const bx = BLOW.x, by = BLOW.y, bz = BLOW.z, meets: Meets = (kind, id) => strikeMeets(ctx, s, A3, kind, id);
+        if (s.single) single(ctx, bx, bz, s.radius, s, s.dmg, meets); else aoe(ctx, bx, bz, s.radius, s, s.dmg, false, meets);
+        face(ctx);
+        castEv3(ctx, s, bx, bz, by);
+        return true;
+      }
       let tx: number, tz: number;
       const t = AIM.t;
       if (t >= 0 && dhypot(E.x[t] - p.x, E.z[t] - p.z) <= s.range + 1 + E.radius[t]) {
@@ -405,12 +458,13 @@ export const ARCHETYPES: Record<string, Archetype> = {
           applyAgent(ctx, 'heat', x, zz, 0.9);
         }
       }
-      castEv(ctx, s);
+      if (A3.on) castEv3(ctx, s); else castEv(ctx, s);
       return true;
     },
   },
   homing: {
     cast(ctx, s, slot) {
+      if (A3.on) return homing3D(ctx, s, slot, 0.7);
       const p = P(ctx);
       const t = needTarget(ctx, s);
       if (t < 0 && !AIM.manual) return false;
@@ -426,10 +480,11 @@ export const ARCHETYPES: Record<string, Archetype> = {
       return true;
     },
   },
-  orb: { cast: (ctx, s, slot) => straight(ctx, s, slot, 0.18) },
-  bolt: { cast: (ctx, s, slot) => straight(ctx, s, slot, 0.12) },
+  orb: { cast: (ctx, s, slot) => straight(ctx, s, slot) },
+  bolt: { cast: (ctx, s, slot) => straight(ctx, s, slot) },
   drain: {
     cast(ctx, s, slot) {
+      if (A3.on) return homing3D(ctx, s, slot, 0.2);
       const p = P(ctx), E = ctx.enemies;
       const t = needTarget(ctx, s);
       if (t < 0 && !AIM.manual) return false;
@@ -445,6 +500,16 @@ export const ARCHETYPES: Record<string, Archetype> = {
   barrage: {
     cast(ctx, s, slot) {
       const p = P(ctx);
+      if (A3.on) {
+        // the first shot now, straight at the aim point; the rest one by one, each from the body and along the aim of its
+        // own moment (volleyTick)
+        spawnShot3D(ctx, s, A3.ux, A3.uy, A3.uz, slot);
+        const gap = Math.max(1, Math.round(ctx.rules.aim.volley.gap / Math.max(1, s.speed) / ctx.dt));
+        p.volley = s.count > 1 ? { spec: s, slot, left: s.count - 1, gap, next: ctx.tick + gap, depth: castDepth } : null;
+        face(ctx);
+        castEv3(ctx, s);
+        return true;
+      }
       if (AIM.t < 0 && !AIM.manual) return false;
       const base = datan2(AIM.ux, AIM.uz);
       for (let k = 0; k < s.count; k++) {
@@ -488,12 +553,22 @@ export const ARCHETYPES: Record<string, Archetype> = {
   boomerang: {
     cast(ctx, s, slot) {
       const p = P(ctx);
+      if (A3.on) {
+        for (let k = 0; k < s.count; k++) {
+          fanTurn(ctx, A3.ux, A3.uy, A3.uz, (k - (s.count - 1) / 2) * 0.5);
+          const i = spawnShot3D(ctx, s, FAN.x, FAN.y, FAN.z, slot, PK.boomerang, 3);
+          if (i >= 0) ctx.projectiles.life[i] = ctx.projectiles.maxLife[i] = boomerangLife(s);
+        }
+        face(ctx);
+        castEv3(ctx, s);
+        return true;
+      }
       if (AIM.t < 0 && !AIM.manual) return false;
       const base = datan2(AIM.ux, AIM.uz);
       for (let k = 0; k < s.count; k++) {
         const a = base + (k - (s.count - 1) / 2) * 0.5;
         const i = spawnProjectile(ctx, PK.boomerang, s, p.x, p.z, dsin(a), dcos(a), slot);
-        if (i >= 0) ctx.projectiles.life[i] = ctx.projectiles.maxLife[i] = (2 * s.range) / s.speed + 1.5;
+        if (i >= 0) ctx.projectiles.life[i] = ctx.projectiles.maxLife[i] = boomerangLife(s);
       }
       p.facing = base;
       castEv(ctx, s);
@@ -534,46 +609,58 @@ export const ARCHETYPES: Record<string, Archetype> = {
   },
   chain: {
     cast(ctx, s) {
-      const p = P(ctx);
-      let t = needTarget(ctx, s);
-      if (t < 0) return false;
-      const E = ctx.enemies;
-      const pts = [p.x, p.z];
+      const p = P(ctx), E = ctx.enemies, N = needsOf(ctx.rules, s.key, s.archetype);
+      let t: number, x: number, y: number, z: number;
+      const pts: number[] = [];
+      if (A3.on) {
+        // an instant bolt from the body along the aim: the first enemy on it, or whatever stops it, or nothing at all
+        const end = followPath(ctx, A3, A3.ux, A3.uy, A3.uz, reachOf(ctx, s), ctx.rules.aim.chainRadius, N.room, 0, -1, false);
+        t = end.why === WHY.enemy ? end.id : -1;
+        x = A3.ox; y = A3.oy; z = A3.oz;
+        pts.push(x, y, z);
+        if (t < 0) pts.push(end.x, end.y, end.z);
+        if (end.why === WHY.body) moveOnBody(ctx, end.id, s, s.dmg, A3.ux, A3.uz);
+        face(ctx);
+      } else {
+        t = needTarget(ctx, s);
+        if (t < 0) return false;
+        x = p.x; y = p.y + 0.9; z = p.z;
+        pts.push(x, y, z);
+      }
       let dmg = s.dmg;
       const hit: number[] = [];
-      let lx = p.x, lz = p.z;
       for (let j = 0; j < s.count && t >= 0; j++) {
-        pts.push(E.x[t], E.z[t]);
+        const ex = E.x[t], ey = E.y[t] + E.tall[t] / 2, ez = E.z[t];
+        pts.push(ex, ey, ez);
         hit.push(t);
-        const ex = E.x[t], ez = E.z[t];
-        damageEnemy(ctx, t, dmg, dspec(s, ex - lx, ez - lz));
-        lx = ex; lz = ez;
+        damageEnemy(ctx, t, dmg, dspec(s, ex - x, ez - z));
+        x = ex; y = ey; z = ez;
         dmg *= 0.85;
-        // next: nearest not yet hit within radius
+        // next: nearest not yet hit within radius; an aimed chain jumps only where nothing stands between
         const n = ctx.grid.query(ex, ez, s.radius);
         let best = -1, bd = s.radius * s.radius;
         for (let k = 0; k < n; k++) {
           const e = ctx.grid.result[k];
           if (!E.alive[e] || hit.includes(e)) continue;
           const d = (E.x[e] - ex) ** 2 + (E.z[e] - ez) ** 2;
-          if (d < bd) { bd = d; best = e; }
+          if (d < bd && (!A3.on || N.passes || wayOpen(ctx, ex, ey, ez, E.x[e], E.y[e] + E.tall[e] / 2, E.z[e], N.room))) { bd = d; best = e; }
         }
         t = best;
       }
       ctx.events.push({ t: 'chain', pts, element: s.element });
-      castEv(ctx, s, pts[2], pts[3]);
+      if (A3.on) castEv3(ctx, s, pts[3], pts[5], pts[4]); else castEv(ctx, s, pts[3], pts[5]);
       return true;
     },
   },
   vortex: {
     cast(ctx, s, slot) {
       if (AIM.t < 0 && !AIM.manual) return false;
-      const E = ctx.enemies;
-      const x = AIM.t >= 0 ? E.x[AIM.t] : AIM.px, z = AIM.t >= 0 ? E.z[AIM.t] : AIM.pz;
+      const E = ctx.enemies, at = A3.on ? vortexAt(ctx, s, A3) : null;
+      const x = at ? at.x : AIM.t >= 0 ? E.x[AIM.t] : AIM.px, z = at ? at.z : AIM.t >= 0 ? E.z[AIM.t] : AIM.pz;
       const zi = spawnZone(ctx, ZK.damage, s, x, z, s.radius, s.duration, slot);
       if (zi >= 0) ctx.zones.pull[zi] = 6;
       face(ctx);
-      castEv(ctx, s, x, z);
+      if (at) castEv3(ctx, s, x, z, at.y); else castEv(ctx, s, x, z);
       return true;
     },
   },
@@ -613,19 +700,23 @@ export const ARCHETYPES: Record<string, Archetype> = {
     cast(ctx, s) {
       const p = P(ctx), E = ctx.enemies;
       if (AIM.t < 0 && !AIM.manual) return false;
-      const a0 = datan2(AIM.ux, AIM.uz);
+      const a0 = datan2(AIM.ux, AIM.uz), aimed = A3.on;
       const len = s.range * ctx.player.derived.area;
-      const n = enemiesInRadius(ctx, p.x, p.z, len);
+      const n = enemiesInRadius(ctx, p.x, p.z, len + (aimed ? 1 : 0));
       for (let k = 0; k < n; k++) {
         const e = scratch[k];
-        const a = datan2(E.x[e] - p.x, E.z[e] - p.z);
-        let d = Math.abs(a - a0);
-        if (d > Math.PI) d = Math.PI * 2 - d;
-        if (d > s.radius) continue;
+        if (aimed) { if (!coneMeets(ctx, s, A3, SK.enemy, e)) continue; }
+        else {
+          const a = datan2(E.x[e] - p.x, E.z[e] - p.z);
+          let d = Math.abs(a - a0);
+          if (d > Math.PI) d = Math.PI * 2 - d;
+          if (d > s.radius) continue;
+        }
         damageEnemy(ctx, e, s.dmg, dspec(s, E.x[e] - p.x, E.z[e] - p.z));
       }
       eachBodyIn(ctx, p.x, p.z, len, (b) => {
         const B = ctx.bodies;
+        if (aimed) { if (coneMeets(ctx, s, A3, SK.body, b)) moveOnBody(ctx, b, s, s.dmg, B.x[b] - p.x, B.z[b] - p.z); return; }
         let d = Math.abs(datan2(B.x[b] - p.x, B.z[b] - p.z) - a0);
         if (d > Math.PI) d = Math.PI * 2 - d;
         if (d <= s.radius + 0.2) moveOnBody(ctx, b, s, s.dmg, B.x[b] - p.x, B.z[b] - p.z);
@@ -638,7 +729,8 @@ export const ARCHETYPES: Record<string, Archetype> = {
       }, (x, z) => [x - p.x, z - p.z]);
       { const ag = agentOf(s.element); if (ag) for (let d = 1.5; d <= len; d += 1.5) applyAgent(ctx, ag, p.x + dsin(a0) * d, p.z + dcos(a0) * d, d * Math.tan(Math.min(0.9, s.radius)) * 0.8); }
       p.facing = a0;
-      castEv(ctx, s, p.x + dsin(a0) * len, p.z + dcos(a0) * len);
+      if (aimed) castEv3(ctx, s, A3.ox + A3.ux * len, A3.oz + A3.uz * len, A3.oy + A3.uy * len);
+      else castEv(ctx, s, p.x + dsin(a0) * len, p.z + dcos(a0) * len);
       return true;
     },
   },
@@ -749,72 +841,23 @@ export const ARCHETYPES: Record<string, Archetype> = {
   },
 };
 
-// ------------------------------------------------------------------ Phase 2C: the spatial beam
-// docs/THIRD_PERSON_IMPLEMENTATION.md §14. A beam on the spatial path is one core line from the muzzle M along the
-// resolved aim direction u (sim/aim.ts: M toward the crosshair point T), out to its length (range × area):
-//   1. the core against the world: the first solid it enters (wall column, terrain, deck slab, liquid surface, map
-//      bounds; foliage by combatFlags) ends it there, with rules.aim.beamWorldRadius as its radius (0: a line)
-//   2. the width against bodies: enemies and rocks whose cylinder the beam's volume (radius = the move's radius, as
-//      wide vertically) meets before that end, in contact order; one is touched only when the core can see it (the
-//      segment from the core's closest point to the body's nearest point is clear), so the width never reaches around a
-//      corner or through a slab beside the line
-//   3. penetration: the move's pierce (−1: every body on the line, as every beam is authored); a pierce ≥ 0 ends the
-//      beam on the body that uses it up
-// What is drawn is what hit: the beam event runs from M to the end in 3D, and every body damaged lies inside that
-// band. The ground agents, a Push or Hold on enemy shots and the knockback stay planar (under the clipped beam, along
-// its heading), as for the direct shots.
-/** the beam's contacts: room for every enemy and body in the pools (beamContacts), so the list never truncates and drops a
- *  far body the beam reaches (a 15 m beam through a 500-enemy Mt. Moon crowd met 323) */
-let BEAMC = new Contacts(64);
-function beamContacts(ctx: SimContext): Contacts {
-  const need = ctx.enemies.cap + ctx.bodies.cap;
-  if (BEAMC.cap < need) BEAMC = new Contacts(need);
-  return BEAMC;
-}
-/** enemies in their spawn guard included: the planar beam (like every area) hits them too, unlike a shot */
-const BEAMQ = spatialQuery({ mask: SK.enemy | SK.body, block: SK.enemy | SK.body, pierce: Infinity, selfKind: SK.player, selfId: 0, flags: QF.spawning });
-const BEAMW = new RayHit();
-
-/** can the beam's core (from M along u, up to `end`) see actor (kind, id)? The core's closest point to the actor's
- *  centre, then the actor cylinder's nearest point to that: the open segment between them must be clear */
-function coreSees(ctx: SimContext, mx: number, my: number, mz: number, ux: number, uy: number, uz: number, end: number, kind: number, id: number, cf: number): boolean {
-  const W = worldOf(ctx);
-  let ax: number, az: number, yb: number, yt: number, r: number;
-  if (kind === SK.enemy) { const E = ctx.enemies; ax = E.x[id]; az = E.z[id]; yb = E.y[id]; yt = yb + E.tall[id]; r = E.radius[id]; }
-  else { const B = ctx.bodies; r = tpl(ctx, id).radius; ax = B.x[id]; az = B.z[id]; yb = B.y[id]; yt = yb + 2 * r; }
-  const lim = end > 1e-4 ? end - 1e-4 : 0;
-  let t = (ax - mx) * ux + ((yb + yt) / 2 - my) * uy + (az - mz) * uz;
-  t = t < 0 ? 0 : t > lim ? lim : t;
-  const qx = mx + ux * t, qy = my + uy * t, qz = mz + uz * t;
-  const hx = qx - ax, hz = qz - az, hl = Math.sqrt(hx * hx + hz * hz);
-  const px = hl > r ? ax + (hx / hl) * r : qx, pz = hl > r ? az + (hz / hl) * r : qz, py = qy < yb ? yb : qy > yt ? yt : qy;
-  return W.segmentClear(qx, qy, qz, px, py, pz, MASK.los, cf);
-}
-
+// ------------------------------------------------------------------ the aimed beam
+// One core line from the origin along the launch (sim/attackcheck.ts followBeam: the world ends it, its width meets the
+// bodies the core can see). What is drawn is what hit: the beam event runs from the origin to the end in 3D, and every body
+// damaged lies inside that band. The ground agents, a Push or Hold on enemy shots and the knockback stay planar (under the
+// clipped beam, along its heading), as for the shots.
 function beam3D(ctx: SimContext, s: MoveSpec): boolean {
-  const p = P(ctx), cf = combatFlags(ctx), W = worldOf(ctx);
-  const mx = A3.ox, my = A3.oy, mz = A3.oz, ux = A3.ux, uy = A3.uy, uz = A3.uz;
-  launchHeading(ctx, ux, uz);
-  const hl = dhypot(ux, uz), hx = HEAD.x, hz = HEAD.z;
-  const len = beamLength(ctx, s);
-  // 1. the core against the world
-  let end = len, why: 'world' | 'actor' | 'range' = 'range', endKind = 0;
-  if (W.raycast(mx, my, mz, ux, uy, uz, len, SK_WORLD, BEAMW, ctx.rules.aim.beamWorldRadius, 0, cf)) { end = BEAMW.t; why = 'world'; endKind = BEAMW.kind; }
-  // 2-3. the width against bodies, in contact order, up to that end
-  BEAMQ.actorR = s.radius; BEAMQ.actorH = s.radius;
-  const BC = beamContacts(ctx), n = sweep(ctx, mx, my, mz, ux, uy, uz, end, BEAMQ, BC);
-  let pierce = s.pierce < 0 ? Infinity : s.pierce, hits = 0;
-  for (let k = 0; k < n; k++) {
-    const kind = BC.kind[k], id = BC.id[k];
-    if (kind === SK.body && ctx.bodies.holdT[id] > 0) continue; // your own effects pass a body you hold
-    if (!coreSees(ctx, mx, my, mz, ux, uy, uz, end, kind, id, cf)) continue;
+  const p = P(ctx), mx = A3.ox, my = A3.oy, mz = A3.oz;
+  launchHeading(ctx, A3.ux, A3.uz);
+  const hl = dhypot(A3.ux, A3.uz), hx = HEAD.x, hz = HEAD.z;
+  let hits = 0;
+  const end = followBeam(ctx, s, A3, (kind, id) => {
     if (kind === SK.enemy) damageEnemy(ctx, id, s.dmg, dspec(s, hx, hz));
     else moveOnBody(ctx, id, s, s.dmg, hx, hz);
     hits++;
-    if (!(pierce > 0)) { end = BC.t[k]; why = 'actor'; endKind = kind; break; }
-    pierce--;
-  }
-  const ex = mx + ux * end, ey = my + uy * end, ez = mz + uz * end, endH = end * hl;
+    return true;
+  });
+  const ex = end.x, ey = end.y, ez = end.z, endH = end.t * hl, why = end.why === WHY.range ? 'range' : end.why === WHY.world ? 'world' : 'actor', endKind = end.kind;
   // planar side effects, under the clipped beam: enemy shots it crosses, the ground it paints
   forceOnShots(ctx, pushPower(s), holdPower(s), s.element, TEAM.player, s.name, currentCastSlot(), (x, z, r) => {
     const bx = x - mx, bz = z - mz, along = bx * hx + bz * hz;
@@ -823,41 +866,37 @@ function beam3D(ctx: SimContext, s: MoveSpec): boolean {
   { const ag = agentOf(s.element); if (ag) for (let d = 1; d <= endH; d += 1.5) applyAgent(ctx, ag, mx + hx * d, mz + hz * d, Math.max(0.6, s.radius)); }
   p.facing = datan2(hx, hz);
   ctx.events.push({ t: 'beam', x1: mx, z1: mz, x2: ex, z2: ez, y1: my, y2: ey, width: s.radius, element: s.element, life: s.duration, why, kind: endKind, hits });
-  ctx.events.push({ t: 'cast', archetype: s.archetype, element: s.element, x: p.x, z: p.z, tx: ex, tz: ez, key: s.key,
-    o: castOrigin(false) });
+  castEv3(ctx, s, ex, ez, ey);
   return true;
 }
 
-/** the cast event's spatial record (`o`) for the aim being cast (A3): its launch point, aim point, what the crosshair is
- *  on, blocked, and which rule launched it (`eye`: CL-Q10, written for shots only, as before AC; `line`: D51, the
- *  crosshair's line, shots and beams). The renderer draws the attack from it (render/shotdraw.ts); the replay coverage
- *  counts the rule */
-function castOrigin(eye = true): NonNullable<Extract<SimEvent, { t: 'cast' }>['o']> {
-  const o: NonNullable<Extract<SimEvent, { t: 'cast' }>['o']> = { o: [A3.ox, A3.oy, A3.oz], t: [A3.tx, A3.ty, A3.tz], kind: A3.hitKind, blocked: A3.blocked };
-  if (eye && A3.eye) o.eye = true;
-  if (A3.line) o.line = true;
-  return o;
+/** the volley under way: its next shot when its time comes, from where the Pokémon is now, along the aim of that moment,
+ *  strayed by the combat stream. It ends with the ray (a menu, a swap) */
+function volleyTick(ctx: SimContext): void {
+  const p = ctx.player, v = p.volley;
+  if (!v || ctx.tick < v.next) return;
+  if (ctx.tick > v.next || !resolveSpatial(ctx, v.spec, A3)) { p.volley = null; return; }
+  castDepth = v.depth;
+  setCastSlot(v.slot);
+  const stray = ctx.rules.aim.volley.stray;
+  fanTurn(ctx, A3.ux, A3.uy, A3.uz, ctx.rng.combat.range(-stray, stray));
+  spawnShot3D(ctx, v.spec, FAN.x, FAN.y, FAN.z, v.slot);
+  if (--v.left <= 0) p.volley = null; else v.next = ctx.tick + v.gap;
 }
 
-function straight(ctx: SimContext, s: MoveSpec, slot: number, spread: number): boolean {
+function straight(ctx: SimContext, s: MoveSpec, slot: number): boolean {
   const p = P(ctx), E = ctx.enemies;
   const t = AIM.t;
   if (t < 0 && !AIM.manual) return false;
+  const sp = fanSpread(s);
   if (A3.on) {
-    // Phase 2B: from the muzzle toward the crosshair point, in 3D. R2 pole-safe aim: a fan turns in the plane
-    // perpendicular to the launch direction u, about u's local up: u cos + r sin, r = the horizontal right of u's heading
-    // (launchHeading), so each shot is `off` from u at any pitch. Level, this is the Phase 2B fan
-    const sp = s.spread ?? spread;
-    let rx = 0, rz = 0;
-    if (s.count > 1) { launchHeading(ctx, A3.ux, A3.uz); rx = HEAD.z; rz = -HEAD.x; }
+    // from the body straight to the aim point; a fan turns about the launch (sim/attackcheck.ts fanTurn)
     for (let k = 0; k < s.count; k++) {
-      const off = (k - (s.count - 1) / 2) * sp;
-      if (off === 0) spawnShot3D(ctx, s, A3.ux, A3.uy, A3.uz, slot);
-      else { const c = dcos(off), n = dsin(off); spawnShot3D(ctx, s, A3.ux * c + rx * n, A3.uy * c, A3.uz * c + rz * n, slot); }
+      fanTurn(ctx, A3.ux, A3.uy, A3.uz, (k - (s.count - 1) / 2) * sp);
+      spawnShot3D(ctx, s, FAN.x, FAN.y, FAN.z, slot);
     }
-    p.facing = datan2(AIM.ux, AIM.uz);
-    ctx.events.push({ t: 'cast', archetype: s.archetype, element: s.element, x: p.x, z: p.z, tx: A3.tx, tz: A3.tz, key: s.key,
-      o: castOrigin() });
+    face(ctx);
+    castEv3(ctx, s);
     return true;
   }
   let base: number;
@@ -867,7 +906,6 @@ function straight(ctx: SimContext, s: MoveSpec, slot: number, spread: number): b
     const lead = AIM.lead ? dist / Math.max(1, s.speed) : 0;
     base = datan2(E.x[t] + E.vx[t] * lead - p.x, E.z[t] + E.vz[t] * lead - p.z);
   } else base = datan2(AIM.ux, AIM.uz);
-  const sp = s.spread ?? spread;
   for (let k = 0; k < s.count; k++) {
     const a = base + (k - (s.count - 1) / 2) * sp;
     spawnProjectile(ctx, PK.straight, s, p.x, p.z, dsin(a), dcos(a), slot);
@@ -902,7 +940,7 @@ export const movesSystem = {
   update(ctx: SimContext, dt: number) {
     const p = ctx.player;
     ctx.aim.on = false;
-    if (p.m.fainted) return;
+    if (p.m.fainted) { p.volley = null; return; }
     // while Tag is held, primary and secondary fire (basic attack, Move A) pick a reserve instead of casting
     const raw = ctx.input.btn ?? 0;
     const tagMask = raw & BTN.sig ? ~(BTN.basic | BTN.a | BTN.b) : ~0;
@@ -974,7 +1012,8 @@ export const movesSystem = {
       p.aimT = w + 0.18;
       ctx.events.push({ t: 'windup', archetype: spec.archetype, element: spec.element, slot: i, dur: w, tx: AIM.px, tz: AIM.pz, key: spec.key, ...(fromQueue ? { queued: true } : {}) });
     }
-    presentAim(ctx);
+    volleyTick(ctx);
+    presentAim(ctx, btn);
     // trail emitter
     if (p.trailT > 0 && p.trailSpec) {
       p.trailT -= dt;
@@ -990,17 +1029,24 @@ export const movesSystem = {
   },
 };
 
-/** Phase 2B: the spatial aim of the primary direct shot (the basic attack if it is one, else the first such slot), for
- *  the HUD (ctx.aim): what the crosshair rests on, the muzzle, and whether cover stands between. Presentation only */
-function presentAim(ctx: SimContext) {
-  const p = ctx.player;
-  if (!ctx.input.aim || ctx.state !== 'play') return;
-  for (let i = 0; i < p.moves.length; i++) {
-    const s = slotSpec(ctx, i);
-    if (!ctx.rules.aim.archetypes.includes(s.archetype)) continue;
-    if (spatialFor(ctx, s, needsButton(ctx) && !(i === 0 && ctx.rules.combat.basicNeedsTarget), i === 0)) resolveSpatial(ctx, s, ctx.aim);
-    return;
-  }
+/** The slot of the move the player is about to use (F341): the one winding up, else a queued press, else the held button
+ *  that is ready soonest, else the primary */
+function slotInUse(ctx: SimContext, btn: number): number {
+  const M = ctx.player.moves;
+  for (let i = 0; i < M.length; i++) if (M[i].windup !== undefined && M[i].windup! > 0) return i;
+  for (let i = 0; i < M.length; i++) if (M[i].queued !== undefined) return i;
+  let best = -1;
+  for (let i = 0; i < M.length; i++) if (btn & (SLOT_BTN[i] ?? 0) && (best < 0 || M[i].cd < M[best].cd)) best = i;
+  return best < 0 ? 0 : best;
+}
+
+/** The aim and the crosshair's state for the move the player is about to use, into ctx.aim (sim/attackcheck.ts): the same
+ *  two calls the cast itself makes. Presentation only */
+function presentAim(ctx: SimContext, btn: number) {
+  if (!ctx.input.aim || ctx.state !== 'play' || !ctx.player.moves.length) return;
+  const i = slotInUse(ctx, btn), s = slotSpec(ctx, i);
+  if (!aimedByRay(ctx, needsButton(ctx) && !(i === 0 && ctx.rules.combat.basicNeedsTarget), i === 0)) return;
+  if (resolveSpatial(ctx, s, ctx.aim)) checkAttack(ctx, s, ctx.aim);
 }
 
 /** Phase 3 fire buffer: a press on slot i, which is `ttr` s of sim time from ready. Within `win` ticks of ready it is
@@ -1018,8 +1064,13 @@ function dropQueued(ctx: SimContext, slot: MoveSlot, i: number, why: 'cancel' | 
   ctx.events.push({ t: 'fireDropped', slot: i, why, wait: 0 });
 }
 
-/** cast slot i, then the move's self-root (MoveSpec.selfRoot) */
+/** cast slot i, then the move's self-root (MoveSpec.selfRoot). An aimed move that needs a target (rules.aim.needs) waits
+ *  until the crosshair is on one it can reach */
 function fire(ctx: SimContext, impl: Archetype, spec: MoveSpec, i: number): boolean {
+  if (A3.on) {
+    checkAttack(ctx, spec, A3);
+    if (needsOf(ctx.rules, spec.key, spec.archetype).target && A3.state !== 'target') return false;
+  }
   const ok = impl.cast(ctx, spec, i);
   if (!ok) return false;
   if (spec.selfRoot) ctx.player.rootT = Math.max(ctx.player.rootT, spec.selfRoot);

@@ -4,11 +4,14 @@
 //            the enemy's distance, for an origin on the body's middle line and for one at its side
 //   cover    low cover halfway to an enemy: who sees over it, and whose shot hits it
 //   corners  the shape test ground: shots whose centre line is free, and how many of them a wider shot would lose (F241)
+//   ahead    `miss` again with the sim's own aim (src/sim/aim.ts) and the attack origins, with the distance rule off and on
+//   sweep    the crosshair turned slowly past one, two and three enemies: the most the launch turns for each degree of it
+//   crowd    how far the aim is off when only the nearest rules.aim.distance.most enemies are weighed
 //   width    the drawn picture against the body that attacks hit (F317): how much of the picture a shot misses
 //
 // The camera is the game's (render/rig3d.ts) at rest behind each hero with its measured outline, on open ground for the
-// first two and in the map for the third.
-// usage: npx tsx scripts/aimmiss.ts [miss,cover,corners,width] [--shots n]
+// first two and in the map for the third; `ahead`, `sweep` and `crowd` play tests/fixtures/aimscene.ts.
+// usage: npx tsx scripts/aimmiss.ts [miss,cover,corners,ahead,sweep,crowd,width] [--shots n]
 import '../tests/setup/physics';
 import '../tests/setup/nav';
 import { Rng } from '../src/core/rng';
@@ -23,12 +26,15 @@ import { Rig3D, type RigProbe } from '../src/render/rig3d';
 import { rigWorldFor } from '../src/render/rigworld';
 import { TEXELS_PER_METRE } from '../src/assets/art';
 import { createRun, disposeRun } from '../src/sim/run';
-import { QF, RayHit, SK, SK_WORLD } from '../src/sim/spatial';
+import { resolveSpatial } from '../src/sim/aim';
+import { QF, RayHit, SK_WORLD } from '../src/sim/spatial';
+import { freshAimState } from '../src/sim/types';
 import { worldOf } from '../src/sim/worldquery';
+import { Eyepiece, aimInput, aimScene, angle, become, moveTo, place, turnRatio } from '../tests/fixtures/aimscene';
 import { frameAlpha, framedSpecies, spriteOutline } from './lib/silhouette';
 
 const argv = process.argv.slice(2), at = argv.indexOf('--shots'), SHOTS = at >= 0 ? Number(argv.splice(at, 2)[1]) : 400;
-const parts = (argv[0] ?? 'miss,cover,corners,width').split(',');
+const parts = (argv[0] ?? 'miss,cover,corners,ahead,sweep,crowd,width').split(',');
 const D2R = Math.PI / 180, R = defaultRules, SHOT = R.archetypes.bolt.radius;
 const quantile = (v: number[], q: number) => { const s = [...v].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
 const f2 = (v: number) => v.toFixed(2), pc = (v: number) => (100 * v).toFixed(1) + ' %';
@@ -158,6 +164,81 @@ if (parts.includes('corners')) {
   disposeRun(ctx);
 }
 
+if (parts.includes('ahead')) {
+  const ctx = aimScene(heroes[0], 'water_gun'), eye = new Eyepiece(ctx), m = ctx.player.moves[0].spec, out = freshAimState(), e = place(ctx, 0, 0, 10);
+  console.log(`\nthe sim's aim, the crosshair where a 1.0 m enemy running at 5.6 m/s will be, ${heroes.length} heroes, Water Gun`);
+  console.log('scene                          rule   height miss med (worst)   side miss med (worst)   passes under / over it');
+  for (const [name, y, z] of [['on flat ground, 10 m', 0, 10], ['jumping, 1 m up, 10 m', 1, 10], ['2 m up, 10 m', 2, 10], ['4 m up, 9 m', 4, 9], ['2 m up, 5 m', 2, 5], ['2 m up, 15 m', 2, 15]] as [string, number, number][]) {
+    moveTo(ctx, e, 0, y, z);
+    for (const on of [false, true]) {
+      ctx.rules.aim.distance.on = on;
+      const high: number[] = [], side: number[] = [];
+      let under = 0, over = 0;
+      for (const id of heroes) {
+        become(ctx, id);
+        const x = (5.6 * z) / m.speed, c = eye.on([x, y + 0.5, z]);
+        ctx.input = aimInput(eye.ray(c.yaw, c.pitch));
+        resolveSpatial(ctx, m, out);
+        const k = (z - out.oz) / out.uz, h = out.oy + out.uy * k;
+        high.push(Math.abs(h - y - 0.5)); side.push(Math.abs(out.ox + out.ux * k - x));
+        if (h + m.radius < y) under++;
+        if (h - m.radius > y + 1) over++;
+      }
+      console.log(`${name.padEnd(30)} ${on ? 'on ' : 'off'}    ${f2(quantile(high, 0.5))} (${f2(Math.max(...high))})               ${f2(quantile(side, 0.5))} (${f2(Math.max(...side))})             ${under} / ${over}`);
+    }
+  }
+  ctx.rules.aim.distance.on = true;
+  disposeRun(ctx);
+}
+
+if (parts.includes('sweep')) {
+  // no farther than the map's edge, where the picture itself has a step
+  const ctx = aimScene(heroes[0], 'water_gun', [], { aim: { sightRange: 38 } } as never), eye = new Eyepiece(ctx);
+  const at = (z: number, y = 0, x = 0, tall = 1, r = 0.35) => [x, y, z, tall, r];
+  const scenes: [string, number[][]][] = [
+    ['one, 3 m away', [at(3)]], ['one, 6 m', [at(6)]], ['one, 10 m', [at(10)]], ['one, 20 m', [at(20)]], ['2 m up, 10 m', [at(10, 2)]], ['4 m up, 6 m', [at(6, 4)]],
+    ['a 3 m wide one, 6 m', [at(6, 0, 0, 3, 1.5)]], ['a tiny one, 4 m', [at(4, 0, 0, 0.3, 0.12)]],
+    ['5 m and 15 m, side by side', [at(5), at(15, 0, 1.5)]], ['5 m and 15 m, apart', [at(5), at(15, 0, 5)]], ['4 m, and 6 m 2 m up', [at(4), at(6, 2, 1.2)]], ['3 m and 25 m', [at(3), at(25, 0, 3)]],
+    ['3, 8 and 20 m', [at(3), at(8, 0, 1.6), at(20, 1, 5)]], ['12 m behind 4 m', [at(4, 0, 0, 1.45), at(12, 0, 0, 1.3)]], ['12 m under a flier at 4 m', [at(4, 2), at(12, 0, 0, 1.3)]],
+  ];
+  console.log(`\nthe crosshair turned past the first enemy: degrees the launch turns for each degree of the crosshair, ${heroes.length} heroes, Water Gun`);
+  console.log(`scene                            sideways: median hero, most            up and down: median hero, most         the same, rule off`);
+  for (const [name, foes] of scenes) {
+    ctx.enemies.clear();
+    for (const f of foes) place(ctx, f[0], f[1], f[2], f[3], f[4]);
+    const line: string[] = [];
+    for (const [axis, on] of [['yaw', true], ['pitch', true], ['pitch', false]] as const) {
+      ctx.rules.aim.distance.on = on;
+      const v = heroes.map((id) => {
+        become(ctx, id);
+        const f = foes[0], c = eye.on([0, f[1] + 0.7 * f[3], f[2]]);
+        return { id, q: turnRatio(ctx, eye, c, axis, axis === 'yaw' ? -15 : -25, axis === 'yaw' ? 30 : 25, 0.2).most };
+      }).sort((a, b) => b.q - a.q);
+      line.push(`${f2(v[v.length >> 1].q)}, ${f2(v[0].q)} (${v[0].id})`.padEnd(34));
+    }
+    console.log(`${name.padEnd(30)}   ${line.join('   ')}`);
+  }
+  disposeRun(ctx);
+}
+
+if (parts.includes('crowd')) {
+  const ctx = aimScene('hariyama', 'water_gun'), eye = new Eyepiece(ctx), m = ctx.player.moves[0].spec, rng = new Rng(9), few = freshAimState(), all = freshAimState(), D = ctx.rules.aim.distance, most = D.most;
+  console.log(`\na crowd: the launch with the ${most} nearest weighed against the launch with all of them, 400 aims each`);
+  for (const n of [10, 25, 50]) {
+    const off: number[] = [];
+    for (let k = 0; k < 400; k++) {
+      if (k % 20 === 0) { ctx.enemies.clear(); for (let q = 0; q < n; q++) { const a = rng.range(-0.8, 0.8), d = rng.range(3, 25); place(ctx, d * Math.sin(a), rng.range(0, 1) < 0.3 ? 2 : 0, d * Math.cos(a), rng.range(0.4, 2), rng.range(0.15, 0.7)); } }
+      become(ctx, heroes[Math.floor(rng.range(0, heroes.length))]);
+      ctx.input = aimInput(eye.ray(rng.range(-0.7, 0.7), rng.range(-15, 25)));
+      D.most = most; resolveSpatial(ctx, m, few); D.most = 32; resolveSpatial(ctx, m, all);
+      off.push(angle([few.ux, few.uy, few.uz], [all.ux, all.uy, all.uz]));
+    }
+    D.most = most;
+    console.log(`  ${String(n).padStart(3)} enemies in front: the same for ${pc(off.filter((v) => v < 0.01).length / off.length)}, the worst twentieth ${f2(quantile(off, 0.95))}°, most ${f2(Math.max(...off))}°`);
+  }
+  disposeRun(ctx);
+}
+
 if (parts.includes('width')) {
   // the pictures of a standing and a walking enemy from its eight sides, against the upright cylinder attacks meet
   interface Hit { body: number; shot: number; empty: number; rows: { half: number; mid: number }[]; r: number; tall: number; dots: { x: number; y: number; row: number }[] }
@@ -199,4 +280,3 @@ if (parts.includes('width')) {
     console.log('  most missed: ' + worst.map((m) => `${m.id} ${pc(m.shot)}`).join(', '));
   }
 }
-void SK;

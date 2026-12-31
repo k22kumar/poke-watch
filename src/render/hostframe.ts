@@ -16,8 +16,7 @@ import type { AimRay } from '../sim/types';
  *  recording stores exactly what the sim saw. Built once per frame from the frame's one sample, never from the live rig. */
 export function aimRayOf(view: { readonly eye: readonly number[]; readonly dir: readonly number[] }): AimRay {
   const f = Math.fround;
-  // the lens passes no solid that a shot meets, so the aim passes none on the lens's side (`lensPass: 0`; D61)
-  return { ox: f(view.eye[0]), oy: f(view.eye[1]), oz: f(view.eye[2]), dx: f(view.dir[0]), dy: f(view.dir[1]), dz: f(view.dir[2]), lensPass: 0 };
+  return { ox: f(view.eye[0]), oy: f(view.eye[1]), oz: f(view.eye[2]), dx: f(view.dir[0]), dy: f(view.dir[1]), dz: f(view.dir[2]) };
 }
 
 /** look sensitivity: radians per pointer-locked mouse count (the same for yaw and pitch, as in most PC shooters: an unequal

@@ -16,8 +16,8 @@ const c = (m: number): Lat => Math.round(m * 20);
  *  A box with a negative top is a pit: a space whose floor is that far down, its sides the field's cliff */
 export interface Box {
   x0: number; z0: number; x1: number; z1: number; top: number; bottom?: number; walk?: boolean;
-  /** its faces' material role: 'rock' by default; 'cover' is solid cover, which a ray with no `lensPass` passes on
-   *  the lens's side (src/rules/lenspasses.ts). A box of any role stops shots, so it stops the camera's lens */
+  /** its faces' material role: 'rock' by default; 'cover' is one of the roles that may fade in front of
+   *  the lens (src/rules/lenspasses.ts). A box of any role stops shots, so it stops the camera's lens */
   role?: 'rock' | 'cover' | 'wall';
 }
 

@@ -3,8 +3,8 @@
 // can carry changes (`?cam=<path>:<value>,…`). One set of numbers for every Pokémon: none has its own.
 //
 // Drawing only: nothing here reaches the sim, collision, sensing, cover or concealment (D61 item 2: "Keep camera
-// occlusion, gameplay visibility, physical collision and attack line of sight independent"). The one place the sim
-// hears of the camera is the crosshair ray's `lensPass` (src/sim/types.ts AimRay; TW4 removes it, F330).
+// occlusion, gameplay visibility, physical collision and attack line of sight independent"). The sim gets the crosshair's
+// ray and nothing else of the camera (src/sim/types.ts AimRay).
 //
 // Its own module with no imports, so the three.js side file can read the class rule without bundling the rules.
 

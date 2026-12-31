@@ -147,9 +147,9 @@ test('the HUD lab\'s keys are free: no default binding and no camera-lab key use
 
 test('the reticle: a blocked shot is a change of shape, not only of colour', () => {
   // (X1b-2: the old HUD's ticks and its 28 px box went with it, F139; the console's ring is the crosshair)
-  const ring = reticleSvg('clear'), open = reticleSvg('blocked');
+  const ring = reticleSvg('plain'), open = reticleSvg('blocked');
   assert.ok(ring.includes('<circle r="15"') && !ring.includes('rotate('), 'a whole ring');
   assert.ok(!open.includes('<circle r="15"') && (open.match(/rotate\(/g) ?? []).length === 8 && open.includes('M -13 13 L 13 -13'), 'blocked: four corners (drawn twice, edge and line) and a bar across');
-  assert.equal(reticleSvg('far'), ring, 'past the reach it is the clear shape (main.ts dims it)');
+  assert.equal(reticleSvg('far'), ring, 'past the reach it is the plain shape, dimmed (RETICLE.far.opacity)');
   assert.match(reticleSize(), /vh/, 'it scales with the view');
 });

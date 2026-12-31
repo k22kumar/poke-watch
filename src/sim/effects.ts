@@ -57,7 +57,7 @@ import { guardWeight } from './player';
 import { brambleAt } from './cells';
 import { resolve } from './capabilities';
 import { Contacts, MASK, SK, SK_WORLD, spatialQuery, sweep } from './spatial';
-import { combatFlags } from './aim';
+import { chargeMeets, shotQuery } from './attackcheck';
 import { GROUND, worldOf } from './worldquery';
 import { RayHit } from '../world/sight';
 import { responseFor } from '../rules/collision';
@@ -150,29 +150,56 @@ const LIN = new Contacts(32);
 /** every actor in order (pierce is counted below, so repeat contacts with an actor already hit spend none) */
 const LINQ = spatialQuery({ mask: MASK.shot, block: SK.enemy | SK.body, pierce: Infinity, selfKind: SK.player, selfId: 0 });
 
+/** where an out-and-back shot turns for home: this share of its life */
+const BACK_AT = 0.4;
+
+/** an aimed shot that steers (Pr.traj 2 and 3), before it moves: a homing one toward the middle of its target, an
+ *  out-and-back one home to the partner's middle. False when it came home and ended */
+function steer3D(ctx: SimContext, i: number, dt: number): boolean {
+  const Pr = ctx.projectiles, E = ctx.enemies, P = ctx.player;
+  let tx: number, ty: number, tz: number, sp: number, turn: number;
+  if (Pr.traj[i] === 2) {
+    const t = Pr.target[i];
+    if (t < 0) return true;
+    if (!E.alive[t]) { if (Pr.t[i] > 0.1) Pr.target[i] = -1; return true; }
+    tx = E.x[t]; ty = E.y[t] + E.tall[t] / 2; tz = E.z[t]; sp = Pr.speed[i] * (1 + Pr.t[i] * 0.8); turn = 7;
+  } else {
+    if (Pr.t[i] < Pr.maxLife[i] * BACK_AT) return true;
+    tx = P.x; ty = P.y + partnerHeight(P.species, ctx.rules) / 2; tz = P.z; sp = Pr.speed[i] * 1.2; turn = 5;
+  }
+  const dx = tx - Pr.x[i], dy = ty - Pr.y[i], dz = tz - Pr.z[i], L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, k = Math.min(1, turn * dt);
+  Pr.vx[i] += ((dx / L) * sp - Pr.vx[i]) * k; Pr.vy[i] += ((dy / L) * sp - Pr.vy[i]) * k; Pr.vz[i] += ((dz / L) * sp - Pr.vz[i]) * k;
+  if (Pr.traj[i] === 3 && L < 1 && Pr.t[i] > 0.5) { Pr.kill(i); return false; }
+  return true;
+}
+
 /**
- * Phase 2B: one tick of a linear 3D player shot (Pr.traj 1: bolt and orb launched by the spatial aim, sim/aim.ts). It
- * moves along its own velocity, x / y / z alike, with no gravity and no tie to the shooter or the ground. The tick's
- * whole path is swept (src/sim/spatial.ts) with the shot's radius against bodies and rules.aim.worldRadius against the
- * world, and the contacts apply in the order the shot reaches them: each enemy or body once (as before), spending a
- * pierce; the first world solid, or the actor that uses up the last pierce, ends it there. Its flight is its reach
- * from the muzzle (Pr.rem), clipped exactly on the last tick, so it can never hit past it.
+ * One tick of an aimed shot (Pr.traj 1 to 3, launched by sim/aim.ts). It moves along its own velocity, x / y / z alike,
+ * with no gravity and no tie to the ground; a homing or an out-and-back one steers first (steer3D). The tick's whole path
+ * is swept (src/sim/spatial.ts) with the shot's radius against bodies and its room against the world, by the query the
+ * crosshair's check uses (attackcheck.ts shotQuery), and the contacts apply in the order the shot reaches them: each enemy
+ * or body once (an out-and-back one again after a while), spending a pierce; the first world solid, or the actor that uses
+ * up the last pierce, ends it there. A straight shot's flight is its reach from the origin (Pr.rem), clipped exactly on the
+ * last tick, so it can never hit past it.
  */
-function flyLinear(ctx: SimContext, i: number, dt: number) {
+function fly3D(ctx: SimContext, i: number, dt: number) {
   const Pr = ctx.projectiles;
+  if (Pr.traj[i] !== 1) {
+    if (Pr.life[i] <= 0) { shotEnd(ctx, i, 'range', 0, Pr.x[i], Pr.y[i], Pr.z[i]); return; }
+    if (!steer3D(ctx, i, dt)) return;
+  }
   const vx = Pr.vx[i], vy = Pr.vy[i], vz = Pr.vz[i], v = Math.sqrt(vx * vx + vy * vy + vz * vz), rem = Pr.rem[i];
   const x0 = Pr.x[i], y0 = Pr.y[i], z0 = Pr.z[i];
   if (!(v > 0) || !(rem > 0)) { shotEnd(ctx, i, 'range', 0, x0, y0, z0); return; }
-  const seg = Math.min(v * dt, rem), ux = vx / v, uy = vy / v, uz = vz / v;
-  LINQ.actorR = Pr.radius[i]; LINQ.actorH = Pr.radius[i]; LINQ.worldR = ctx.rules.aim.worldRadius; LINQ.flags = combatFlags(ctx);
-  const n = sweep(ctx, x0, y0, z0, ux, uy, uz, seg, LINQ, LIN);
+  const seg = Math.min(v * dt, rem), ux = vx / v, uy = vy / v, uz = vz / v, again = Pr.traj[i] === 3 ? 0.45 : 999;
+  const n = sweep(ctx, x0, y0, z0, ux, uy, uz, seg, shotQuery(ctx, LINQ, Pr.radius[i], Pr.room[i]), LIN);
   const E = ctx.enemies;
   for (let k = 0; k < n; k++) {
     const kind = LIN.kind[k], id = LIN.id[k];
     if (kind & SK_WORLD) { shotEnd(ctx, i, 'world', kind, LIN.x[k], LIN.y[k], LIN.z[k]); return; }
     if (kind === SK.enemy) {
       if (Pr.recentlyHit(i, id, ctx.time)) continue;
-      Pr.markHit(i, id, ctx.time + 999);
+      Pr.markHit(i, id, ctx.time + again);
       damageEnemy(ctx, id, Pr.dmg[i], fill(ctx, i, vx || E.x[id] - x0, vz || E.z[id] - z0));
     } else {
       if (ctx.bodies.holdT[id] > 0 || Pr.recentlyHit(i, -2 - id, ctx.time)) continue; // your own effects pass a body you hold
@@ -185,6 +212,8 @@ function flyLinear(ctx: SimContext, i: number, dt: number) {
   Pr.rem[i] = rem - seg;
   if (!(Pr.rem[i] > 1e-6)) shotEnd(ctx, i, 'range', 0, Pr.x[i], Pr.y[i], Pr.z[i]);
 }
+/** the kind an aimed shot has while it flies its own way (0: planar) */
+const FLIES = [-1, PK.straight, PK.homing, PK.boomerang];
 
 export const projectileSystem = {
   name: 'projectiles',
@@ -206,8 +235,8 @@ export const projectileSystem = {
       // shots leave their element on the ground they cross: Embers light grass, Water Gun wets it…
       if ((ctx.tick + i) % 3 === 0 && kind !== PK.lob && kind !== PK.orbit) applyAgent(ctx, agentOf(ELEMENTS[Pr.element[i]]), Pr.x[i], Pr.z[i], 0.5);
 
-      // Phase 2B: a linear 3D shot flies its own line (anything that made it another kind takes it off that line)
-      if (Pr.traj[i] === 1) { if (kind === PK.straight) { flyLinear(ctx, i, dt); continue; } Pr.traj[i] = 0; }
+      // an aimed shot flies its own way (anything that made it another kind takes it off that way)
+      if (Pr.traj[i]) { if (kind === FLIES[Pr.traj[i]]) { fly3D(ctx, i, dt); continue; } Pr.traj[i] = 0; }
 
       if (kind === PK.hostile) {
         const hx = Pr.x[i], hy = Pr.y[i], hz = Pr.z[i];
@@ -254,7 +283,7 @@ export const projectileSystem = {
           Pr.target[i] = -1;
         }
       } else if (kind === PK.boomerang) {
-        const out = Pr.t[i] < Pr.maxLife[i] * 0.4;
+        const out = Pr.t[i] < Pr.maxLife[i] * BACK_AT;
         if (!out) {
           const dx = P.x - Pr.x[i], dz = P.z - Pr.z[i], L = dhypot(dx, dz) || 1;
           const sp = Pr.speed[i] * 1.2;
@@ -404,7 +433,7 @@ export const zoneSystem = {
         if (!doTick) continue;
         if (kind === ZK.dashHit) {
           // Pokémon collision (task PC-R): one hit per Pokémon per charge, and the hit's own knockback per the response
-          if (E.dashHit[e] === P.dashSerial || !hurtable(ctx, e)) continue;
+          if (E.dashHit[e] === P.dashSerial || !hurtable(ctx, e) || !chargeMeets(ctx, P.x, P.z, Z.radius[i], SK.enemy, e)) continue;
           E.dashHit[e] = P.dashSerial;
           const spec = fill(ctx, i, E.x[e] - P.x, E.z[e] - P.z, true);
           if (!hitKnock) spec.knock = 0;
@@ -415,7 +444,7 @@ export const zoneSystem = {
       }
       if (doTick && kind !== ZK.hostileSlam) {
         const fromP = kind === ZK.dashHit;
-        eachBodyIn(ctx, Z.x[i], Z.z[i], Z.radius[i], (b) => effectOnBody(ctx, b, Z.move[i], Z.dmg[i], Z.element[i], ctx.bodies.x[b] - (fromP ? P.x : Z.x[i]), ctx.bodies.z[b] - (fromP ? P.z : Z.z[i]), Z.pushP[i], Z.holdP[i]));
+        eachBodyIn(ctx, Z.x[i], Z.z[i], Z.radius[i], (b) => (!fromP || chargeMeets(ctx, P.x, P.z, Z.radius[i], SK.body, b)) && effectOnBody(ctx, b, Z.move[i], Z.dmg[i], Z.element[i], ctx.bodies.x[b] - (fromP ? P.x : Z.x[i]), ctx.bodies.z[b] - (fromP ? P.z : Z.z[i]), Z.pushP[i], Z.holdP[i]));
         // Phase 8a: a pushing or holding zone (a dash, a whirlpool, a Fire Spin) meets enemy shots inside it
         if (Z.pushP[i] || Z.holdP[i]) {
           const zx = Z.x[i], zz = Z.z[i], zr = Z.radius[i];
