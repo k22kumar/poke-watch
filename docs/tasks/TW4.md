@@ -338,7 +338,7 @@ level and 2 m up) × 58 heroes, no shot lost that a shot at the farther enemy al
 
 ### Found
 
-F354 to F357 (ROADMAP "Found in TW4").
+F354 to F358 (ROADMAP "Found in TW4").
 
 ### Needs play
 
