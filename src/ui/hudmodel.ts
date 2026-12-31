@@ -5,6 +5,7 @@
 // has), a Reflex meter of any number of charges, health, and prompts that exist only while their action is possible.
 // A piece with nothing to show is absent from the model, so nothing is reserved on screen for it.
 import { ELEMENT_DEFS } from '../rules/elements';
+import { LOW_HEALTH_LIMITS } from '../rules/hud';
 import { canBreakthrough } from '../sim/evolution';
 import { slotSpec } from '../sim/moves';
 import { memberCombat } from '../sim/balance';
@@ -41,7 +42,7 @@ export interface ConsoleModel {
 
 /** health at or under this share of its maximum is "low": the bar is red and the corner cue is on (the HUD's red-bar
  *  line, as in the series) */
-export const LOW_HEALTH = 0.2;
+export const LOW_HEALTH = LOW_HEALTH_LIMITS.cue;
 
 /** Display-only overrides for the HUD lab (ui/hudlab.ts): what the HUD shows, never what the sim holds. `lowHealth`:
  *  health reads 15 % of its maximum. `reflex`: that many charges read as ready and the rest as empty (null: the real ones) */

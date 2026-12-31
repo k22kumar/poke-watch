@@ -10,6 +10,7 @@ import { BODY_KINDS, BODY_TEMPLATES } from '../rules/materials';
 import { weightClass } from '../rules/species';
 import { debugLine, debugTag } from '../sim/caplog';
 import { ELEMENT_DEFS, type Element } from '../rules/elements';
+import { LOW_HEALTH_LIMITS } from '../rules/hud';
 import { SPECIES, SPECIES_BY_ID, type SpeciesDef } from '../rules/species';
 import { bodyOf, type SizeRules } from '../rules/sizing';
 import { traversalOf, unrecruitableReason } from '../rules/profiles';
@@ -644,7 +645,7 @@ export class UI {
     }
     const hpf = Math.max(0, P.hp / P.maxHp) * 100;
     H.hpFill.style.width = hpf + '%';
-    H.hpFill.className = 'fill ' + (hpf <= 20 ? 'lo' : hpf <= 50 ? 'mid' : 'hi');
+    H.hpFill.className = 'fill ' + (hpf <= LOW_HEALTH_LIMITS.cardRed * 100 ? 'lo' : hpf <= LOW_HEALTH_LIMITS.cardYellow * 100 ? 'mid' : 'hi');
     this.hpLagTimer += dt;
     if (this.hpLagTimer > 0.1) { this.hpLagTimer = 0; H.hpLag.style.width = hpf + '%'; }
     H.hpText.textContent = `${Math.ceil(P.hp)}/${Math.round(P.maxHp)}`;
