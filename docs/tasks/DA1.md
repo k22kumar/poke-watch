@@ -126,3 +126,5 @@ branch.
 - With a rule such as `regeneration × 2` on, the regeneration slider did not reach the Pokémon: its own value was worked out only
   once. The fault is older than this task. The slider now works it out again, and the test covers it.
 - Record: this list of sliders, and a line wrap in docs/PROCESS.md. Done.
+
+**Review round 2 (2026-12-31): ACCEPT, 1 record item.** The slider count in the ROADMAP row. Done.
