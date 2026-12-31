@@ -89,6 +89,7 @@ real readings. The lab changes what the HUD shows, never the game. The testing p
 | Text, screen edges, map place, free ground on those shapes and at 720p | 18 px or more at 1080p; nothing leaves the screen; the 206 px stay free |
 | The states of an action in grey | the two most alike, ready and in use, differ in 4.9 % of the tile's pixels |
 | Flashes | at most 2 in a second (health turns critical) |
+| The HUD's own work a frame (`?perf=1`, Charmander running and firing for 6 s, two runs each) | 0.1 ms median, 0.3 ms at most; the corner console 0.1 and 0.3 |
 | Maximum health, white on snow | 3.7 to 1; with the panel's "Darker shadow behind maximum health" 7.6 to 1. Off, as in the mockup |
 
 **The free space** (`npx tsx scripts/hudspace.ts`: 58 heroes in the sim with the game's camera, a level view)
