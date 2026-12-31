@@ -39,11 +39,12 @@ const env = writeEnvArt('dist');
 const three = await buildThree('dist', { minify: false, sourcemap: true, define: { __ENV_ART__: JSON.stringify(env.manifest) } });
 console.log(`dist/${three.url.slice(2)} built`);
 // the balance rule file (task BR, docs/BALANCE_RULES.md): bundled as at start, and served as dist/balance.txt, copied on
-// every save; the page reads the served copy once a second and applies a change (its `reload` line says when)
+// every save; the page reads the served copy once a second while its tab is shown and applies a change (its `reload` line
+// says when). The watch also fires on a save of the same bytes, so the copy is written only when they changed
 const BALANCE = 'content/balance.txt';
-const copyBalance = () => { try { fs.mkdirSync('dist', { recursive: true }); fs.copyFileSync(BALANCE, 'dist/balance.txt'); } catch (e) { console.warn(`balance rules: ${e.message}`); } };
+const copyBalance = () => { try { return writeChanged('dist/balance.txt', fs.readFileSync(BALANCE)); } catch (e) { console.warn(`balance rules: ${e.message}`); return false; } };
 copyBalance();
-fs.watchFile(BALANCE, { interval: 250 }, () => { copyBalance(); console.log(`[${new Date().toLocaleTimeString()}] ${BALANCE} saved: the page applies it within a second`); });
+fs.watchFile(BALANCE, { interval: 250 }, () => { if (copyBalance()) console.log(`[${new Date().toLocaleTimeString()}] ${BALANCE} saved: the page applies it within a second`); });
 const ctx = await esbuild.context({ entryPoints: ['src/main.ts'], outdir: 'dist', bundle: true, loader: { '.mp3': 'file' }, assetNames: 'music/[name].[hash]', publicPath: '.', define: { __ART__: JSON.stringify({ manifest: art.manifest, heroes: art.heroes }), __THREE_URL__: JSON.stringify(three.url), __BALANCE__: JSON.stringify(fs.readFileSync(BALANCE, 'utf8')), __BALANCE_LIVE__: 'true' }, format: 'iife', target: 'es2022', write: false, sourcemap: 'inline', plugins: [rapierWasm('dist'), navWasm('dist'), writeHtml] });
 await ctx.watch();
 await new Promise((ok, fail) => { devServer('dist', () => ctx.rebuild()).once('error', fail).listen(PORT, '0.0.0.0', ok); });
