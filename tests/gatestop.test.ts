@@ -131,18 +131,24 @@ test('gatestop: a process list that cannot be read is not an empty one', { skip:
 test('gatestop: a gate over its time limit is stopped with what it started; the next one runs', { skip: process.platform === 'win32' }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gatestop-limit-'));
   const job = (key: string, prog: string, limitSec: number): Job => ({ key, argv: [process.execPath, '-e', prog], cwd: dir, log: path.join(dir, `${key}.log`), slots: 1, alone: false, est: 1, after: [], limitSec });
-  const jobs = [job('hangs', stubborn, 1), job('next', `console.log('fine')`, 60)];
+  let pids: number[] = [];
   try {
-    await schedule(jobs, 1, { skip: () => false });
-    assert.equal(jobs[0].done!.overLimit, true);
-    assert.notEqual(jobs[0].done!.exit, 0);
-    const pids = pidsIn(jobs[0].log);
-    assert.equal(pids.length, 2);
-    assert.deepEqual(pids.filter(alive), []);
-    assert.deepEqual([jobs[1].done!.exit, jobs[1].done!.overLimit, fs.readFileSync(jobs[1].log, 'utf8')], [0, undefined, 'fine\n']);
-    assert.deepEqual(fs.readdirSync(dir).sort(), ['hangs.log', 'next.log'], 'no reading left behind');
+    // the gate ignores the signal only once it runs, and prints its pids then. On a busy machine (GitHub's) that can take longer
+    // than the limit: such a try is checked too, and the next one has a longer limit
+    for (const limitSec of [1, 5, 20]) {
+      const jobs = [job('hangs', stubborn, limitSec), job('next', `console.log('fine')`, 60)];
+      await schedule(jobs, 1, { skip: () => false });
+      pids = pidsIn(jobs[0].log);
+      assert.equal(jobs[0].done!.overLimit, true);
+      assert.notEqual(jobs[0].done!.exit, 0);
+      assert.deepEqual(pids.filter(alive), []);
+      assert.deepEqual([jobs[1].done!.exit, jobs[1].done!.overLimit, fs.readFileSync(jobs[1].log, 'utf8')], [0, undefined, 'fine\n']);
+      assert.deepEqual(fs.readdirSync(dir).sort(), ['hangs.log', 'next.log'], 'no reading left behind');
+      if (pids.length === 2) break;
+    }
+    assert.equal(pids.length, 2, 'the gate and its child both ran');
   } finally {
-    for (const p of pidsIn(jobs[0].log)) if (alive(p)) process.kill(p, 'SIGKILL');
+    for (const p of pids) if (alive(p)) process.kill(p, 'SIGKILL');
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

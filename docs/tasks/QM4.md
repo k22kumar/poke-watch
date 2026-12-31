@@ -165,3 +165,35 @@ processes carried the run's mark before; none was left 3.5 s after.
 ### Review round 2 (2026-12-31): ACCEPT, 1 record item
 
 - Record: "Measured" had no reading of the reworked code. Added.
+
+### Follow-up (2026-12-31, `fix/qm4-limit-test`): the time-limit test on a busy machine
+
+**Fault.** The first deploy run with this task that finished its tests failed, at 733cdd4, on one test of 1,101: "gatestop: a
+gate over its time limit is stopped with what it started" read 0 pids where it expects 2 (`tests/gatestop.test.ts`). The live
+site stayed on the version before.
+
+**Cause.** The test's gate ignores the termination signal and prints its pid only once its program runs. The test gave it
+1 s. A gate that has not reached its first line ends at the signal and prints nothing. The runner is right in both cases: the
+gate is stopped, nothing is left, the next gate runs. The slow start on GitHub's machine is inferred, not measured there. Two
+readings support it: a gate that starts 3 s late gives the same 0 pids here, and the failed test took 2.7 s. A gate that
+ignores the signal cannot finish in under 3 s (the limit of 1 s and the 2 s of grace). The runner also starts a gate at a low
+priority (`nice -n 10`), beside about 20 other starting processes in this file.
+
+**Fix.** Only the test changed. It tries a limit of 1 s, then 5 s, then 20 s, until both pids are in the log. Every try checks
+the limit, the exit, the next gate and the files left behind. Only a try with pids in the log proves that no process is left;
+with no try that shows both pids, the test fails as before.
+
+| The gate starts | The test before | The test now |
+|---|---|---|
+| at once | pass, 3.3 s | pass, 3.2 s |
+| 3 s late | fail, 0 pids | pass, 8.5 s |
+| 8 s late | not run | pass, 28.7 s |
+
+**Alternatives.** One longer limit: every run would wait for it, and a slower machine would fail again. No check of the pid
+count: the test could then pass without a gate that ignores the signal.
+
+**Gate profile:** `base`. The runner, the gates and the game are unchanged.
+
+**Review (2026-12-31): ACCEPT, 2 record items.** The wording of "Fault" and of "Fix". Done. The reviewer ran the old and the new
+test against seven fault cases of the runner, made in memory. Both tests fail in six. In the seventh, the next gate never
+runs, and neither test finishes.
