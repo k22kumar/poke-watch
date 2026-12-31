@@ -194,8 +194,8 @@ G1b (render side) and "G2" reads G2a (headless) or G2b, by the scopes in the tab
 | QM3 | The dev server builds only when the source changes | done (2026-12-30) | `chore/qm3-dev-server`. Brief and record: docs/tasks/QM3.md. The dev server serves `dist/` as plain files; only a source change or a request for the page builds, and a build that changes nothing writes nothing. With a game page open for 60 s: 60 rebuilds and 46 % of a core before, 0 and 1.4 % after. The live balance file still reaches the page within a second, and the production build is the same bytes. F337 and F338 found. `chore/qm3-idle-tab` (2026-12-30): a hidden tab no longer asks for the balance file, measured with a tab open, hidden and closed: 0 builds and 0 bytes written in 60 s each. `chore/qm3-start-writes` (2026-12-31): the server serves from memory and writes no file (a restart wrote 40 MB, a save of a source file 13 MB), the third page load stores 2 MB in the browser, not 54 (the second 13.5), and `npm run build` writes only what changed. F337 closed. |
 | QM4 | The runner's limits are real, and a killed run stops | done (2026-12-31) | `chore/qm4-runner-limits`. Brief and record: docs/tasks/QM4.md. Where the browser gates are a run's longest path (`render`, `full`), the suite runs with four workers; every other profile runs it as before (D64). The software-drawn gates count six slots. The queue starts the longest path first. An interrupt, a termination or a hang-up signal, or a gate's time limit, stops every process that the gate started. A worktree without a `.venv` uses the shared checkout's. One `full` run before and one after: every verdict the same, the suite 660 and 558 CPU-seconds. Follow-up (`fix/qm4-limit-test`): the time-limit test failed the deploy on GitHub's machine, where the test's program probably started too late; the test now repeats with a longer limit. |
 | QM5 | The same proof for less work in the suite | queued, foundation | After QM1 and QM2. No brief yet (docs/LOAD_AUDIT.md findings 11 and 12). Every test, case and assertion stays; only setup changes. Estimated 90 to 110 of the 579 CPU-seconds of a suite run, and a lower memory peak. QM1's profile: 64 % of the camouflage-lint file's 8 s is one helper function made again for every pixel (`labLin` in `scripts/lib/rangelint.ts`). QM1's build count names the tests that rebuild one mesh most (`tests/rig3d-aim.test.ts`: 900 times, 22 s). |
-| QM6 | A check runs again only when something changed | queued, foundation | After QM2. No brief yet. It starts with the owner's decisions 3 to 6 and 8 of docs/LOAD_AUDIT.md (the run after a merge, a records-only commit, one failed speed check, the reviewer's own run, the merge check drawn twice in software), then builds what the owner picks (findings 5 to 8). |
-| QM7 | Speed checks that work beside an open game | queued, foundation | After QM1 and QM2. No brief yet (finding 15). `gpu-release`, `perf-sim` and `shapechange` report "disturbed", never pass or fail, and the owner never closes the game for a check. The budgets stay (D49, D50). |
+| QM6 | A check runs again only when something changed | queued, foundation | D75. Brief: docs/tasks/QM6.md (`/design`, 2026-12-31). A recorded result is reused only when every input is identical, and `--fresh` forces a run; a merge is checked in the task's clean worktree; a failed speed check is read again beside `main`'s version and ends as a confirmed regression, a pass after a retry or inconclusive; the complete play runs on the staged site, a short one from the disk; the reviewer verifies the recorded result. In the last two days such repeats took about 100 of 320 minutes of gate runs. Closes F338. |
+| QM7 | Speed checks that work beside an open game | queued, foundation | After QM1 and QM2. No brief yet (finding 15). `gpu-release`, `perf-sim` and `shapechange` report "disturbed", never pass or fail, and the owner never closes the game for a check. The budgets stay (D49, D50). *2026-12-31 (D75): QM6 compares with `main`'s version after a failure (the control that F358 asks for). QM7 keeps what comes before: seeing the disturbance before the check judges.* |
 | QM8 | An open game costs less when nobody plays | done (2026-12-30) | `feat/qm8-idle-load`. Brief and record: docs/tasks/QM8.md; D67. A pause and an ended run are drawn once and then only when something changes them: 60 frames and 300 render passes a second before, 0 after, also after ten minutes; a pause's processor share fell from about 30 to 57 % of a core to about 6 %, its graphics time to 0, and the machine's power from about 13 W to between 7 and 8 W (7 W with no game). None of the 13 particle sources makes any while the sim stands, so none pile up (2,501 after ten minutes before, 31 to 31 after) and nothing bursts on resume. The title without the window's focus draws 30 frames a second. In use it draws at most 60 (the owner's answer, `feat/qm8-title-60`, same day). Play keeps its code for particles and its clock, but for the first 4 frames after a pause (at most 33 ms each); three compared scenes of play are pixel-identical. New gate `still-3d`. Not built: a kept shadow map (it changes on every frame of play). F344 found. |
 | QM9 | Navigation meshes built once per process | queued, bet | After QM1 and QM5, with the owner's go. No brief yet. The bet: one suite run builds the same navigation mesh about 2,000 times (QM1 counted 2,563 builds, 255 of 512 s; about 214 s repeat a build of the same process), and tiles kept for the life of a process give the same navigation. Product code (F76). Proof: `navhash` and every replay "as recorded". |
 
@@ -759,7 +759,8 @@ docs/reference/range-concept).
   3. On the review of the briefs (2026-12-07), the owner set:
      - the order X1a → SM-D → X1b (this amends D9's "X1b follows X1a directly" and D13's order);
      - the no-query browser gate checks Rapier, recast and the generated 3D range explicitly, and the same checks run
-       against the staged site served over HTTP under a Pages-style subpath;
+       against the staged site served over HTTP under a Pages-style subpath; *(D75, 2026-12-31: when QM6 lands,
+       the staged site keeps every check and the page opened from the disk a short form.)*
      - the release gate is 4.0 ms GPU p95 at 1080p on WebGL 2, and the report gives both backends at 50 Pokémon;
      - SM-D starts recording before Start is pressed, measures the first 2 s from the first gameplay frame, triggers the
        first-use effect on both backends, and first confirms that its harness catches the existing hitch.
@@ -1318,6 +1319,31 @@ docs/reference/range-concept).
      changes how attacks hit. Was offered: only in play; all 240.
   - The owner was told that small Pokémon become harder to hit and big ones easier (Water Gun: about 30 % smaller for Eelektrik, about
     47 % bigger for Venusaur). It is judged in play.
+- **D75 When a check runs again (2026-12-31)** (`/design`, task QM6; docs/LOAD_AUDIT.md open decisions 3 to 6 and 8). Asked in plain terms,
+  with the run log's numbers. The answers:
+  1. After a merge with identical content: "Reuse the result". The owner's refinement: "Reuse successful results only when all relevant
+     validation inputs are identical. Validate in a clean, isolated workspace so unfinished work from other tasks cannot affect the results."
+  2. After a change to documents only: "Reuse the result". "Retain the proposed dependency safeguard. Invalidate results whenever a
+     changed file can affect a check or its inputs."
+  3. A failed speed check: "Repeat only that one". "Retry only the failed performance check. Control environmental interference where
+     practical. Record all measurements. Do not automatically treat a successful retry as proof that the original failure was environmental.
+     Distinguish confirmed regressions from inconclusive measurements. Preserve the existing performance budget."
+  4. The reviewer's own run: first "Keep it", then changed to "Read the recorded result." "Retain the independent reviewer and all review
+     responsibilities. The reviewer must verify that recorded results are complete, valid and applicable to the exact relevant inputs. Run
+     additional checks when evidence is insufficient or a specific risk requires investigation."
+  5. The play drawn twice: "Do not retain two complete playthroughs by default." "Run the complete gameplay regression test against the
+     production build that players receive. Replace the local development version's duplicate playthrough with a lightweight smoke test that
+     verifies environment-specific behavior." "Run both complete playthroughs when changes introduce a material risk of environment-specific
+     regressions, or when there is insufficient evidence that reduced coverage is safe." "Preserve all existing gameplay assertions and
+     acceptance criteria. Retain the ability to run both complete playthroughs when necessary." "Verify that the optimization maintains
+     defect detection while reducing execution time and resource consumption."
+  6. For all of it: "Retain the ability to force fresh validation. Consider targeted or periodic fresh execution to detect intermittent
+     failures and incorrect result reuse where justified." "Preserve all existing quality standards. Prefer the simplest reliable
+     implementation. Do not introduce unnecessary infrastructure, complexity or maintenance overhead."
+  - Amends, when QM6 lands: D50 item 3 (the same checks on the staged site: the site keeps them all, the page opened from the disk keeps the
+    short form) and the owner's rule of 2026-12-02 that the reviewer reruns `base` (docs/PROCESS.md "Gates"). Until then both stand.
+  - Keeps D63 item 2 (no check is dropped), D49 and D50's budgets.
+  - The brief: docs/tasks/QM6.md. The owner asked for the brief only; the build has not started.
 
 ## Item 3: A1 plan (2026-11-22)
 
@@ -1984,7 +2010,7 @@ The audit's findings are in docs/LOAD_AUDIT.md, each with its task (QM1 to QM9).
   is 24 KB larger than the shared checkout's (1,151,405 bytes against 1,127,056) and has another name. The `three`
   import resolves to the link's path and `three/webgpu` to the real path, so esbuild takes `three.webgpu.js` for two
   files (its metafile lists both). Task branches run their render gates on such a build. The deployed site has no link.
-  A real path in `threeWebgpu` (`scripts/lib/threebundle.mjs`) would close it.
+  A real path in `threeWebgpu` (`scripts/lib/threebundle.mjs`) would close it. *2026-12-31: QM6 closes it (D75 item 5: the gates check the build that players get); measured again at f232a4c, 24,353 bytes.*
 
 ### Found in QM8 (2026-12-30)
 

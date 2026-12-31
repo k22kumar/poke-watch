@@ -251,18 +251,21 @@ code, findings 1 to 3, 5, 10, 12 and 16, the first two items of 11, and the mech
 
 ## The owner's open decisions
 
-Decisions 1, 2 and 7 are answered (2026-12-30, D64). Each other one is asked when the task that needs it starts
-(docs/PROCESS.md "Asking the owner"). The first option is the audit's recommendation.
+All are answered: 1, 2 and 7 on 2026-12-30 (D64), 3 to 6 and 8 on 2026-12-31 (D75, in the owner's words). QM6 builds the second group
+(docs/tasks/QM6.md, with the numbers they were asked with). Until QM6 lands, the rules of docs/PROCESS.md stand.
 
 1. The energy mode on the power adapter: **Automatic** (D64).
 2. A tool that reads fan speed for QM1: **neither; measured without fan speed**.
-3. After a merge, when nothing differs from what was checked: reuse the result, or run the checks again (QM6).
-4. After a commit that changes records only: reuse the last result with a guard test, or run the whole profile (QM6).
-5. When one speed check fails: run that check again alone, with every retry shown, or the whole profile (QM6).
-6. The reviewer's own repeat of `base`: keep it, or let the reviewer read the recorded result (QM6).
+3. After a merge, when nothing differs from what was checked: **reuse the result**, only when every input is identical; otherwise check in
+   a clean, isolated workspace (D75).
+4. After a commit that changes records only: **reuse the last result, with a guard test** (D75).
+5. When one speed check fails: **run that check again alone, with every reading shown**. A good retry does not prove that the machine was the
+   cause; a confirmed regression and an inconclusive reading are told apart (D75).
+6. The reviewer's own repeat of `base`: **the reviewer reads the recorded result** and verifies that it is complete, valid and for the
+   exact inputs. It runs more when the evidence is insufficient (D75). The audit's first option was to keep the repeat.
 7. Quiet or fast test runs: **fast, no quiet mode**, with the owner's conditions (D64).
-8. The merge check drawn twice in software: narrow the second run to what only the served site can break, or keep
-   both (QM6).
+8. The merge check drawn twice in software: **the complete play runs on the served site, a short one from the disk**; both run complete when
+   a change makes it necessary (D75). The audit's first option was the other way round.
 
 ## QM1's table
 
