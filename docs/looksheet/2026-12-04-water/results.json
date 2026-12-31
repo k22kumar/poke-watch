@@ -1,5 +1,5 @@
 {
- "build": "/private/tmp/claude-501/-Users-kajanthkumar-Projects-vibecode-poke-watch/2bfba75d-550c-4dea-b288-ee8f3edff3bd/scratchpad/bfinal3/index.html",
+ "build": "(outside)/bfinal3/index.html",
  "holdout": true,
  "marks": {
   "1 the pool's colour (L* 52-72, a* <= -15, b* <= -10)": {
@@ -87,7 +87,7 @@
    "pass": true
   },
   "8 the range is unchanged (its spawn frame against main's, pixel for pixel)": {
-   "ref": "/private/tmp/claude-501/-Users-kajanthkumar-Projects-vibecode-poke-watch/2bfba75d-550c-4dea-b288-ee8f3edff3bd/scratchpad/bmain/index.html",
+   "ref": "(outside)/bmain/index.html",
    "pass": true,
    "moved": 0
   },

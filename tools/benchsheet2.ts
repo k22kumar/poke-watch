@@ -17,6 +17,7 @@ import { BENCH_POSES, BENCH_POSES_R2, BENCH_SPECIES } from '../src/rules/maps/ar
 import { dE, edgeWidth as _edge, lab, medianLab, type Img } from './lib/colour';
 // @ts-expect-error the PNG reader is plain JavaScript
 import { decodePng } from '../scripts/lib/png.mjs';
+import { recordPath } from '../scripts/lib/runcost';
 
 const argv = process.argv.slice(2);
 const flag = (k: string) => argv.includes(k);
@@ -126,7 +127,7 @@ function moved(a: Img, b: Img) {
   return +(n / t).toFixed(4);
 }
 
-const results: Record<string, any> = { build: path.resolve(file), holdout, backend, marks: {} };
+const results: Record<string, any> = { build: recordPath(path.dirname(file), process.cwd()), holdout, backend, marks: {} };
 const M = results.marks;
 const sheets: Record<string, { title: string; rows: { title: string; cells: [string, string][]; concept?: string }[] }> = {};
 
