@@ -226,8 +226,7 @@ wrote for them; the drive's own writes were not read. One reading each.
 ### Trade-offs
 
 - `npm run dev` no longer leaves a build in `dist/`; `npm run build` makes one. No tool or test used it. Two texts named it:
-  README.md (corrected) and CLAUDE.md "Parallel sessions", which still says that `npm run dev` writes `dist/`. CLAUDE.md
-  changes on the owner's word only.
+  README.md (corrected) and CLAUDE.md "Parallel sessions" (corrected on the owner's word, 2026-12-31).
 - The test that forbids file writes leans on Node's permission model. A later Node may forbid the network under it too,
   and the test would then fail without a fault. `.nvmrc` pins 24, where it does not.
 - The page (12.7 MB with its debugging data) is sent whole on each load, as before.

@@ -211,9 +211,10 @@ technical detail, exact constraints and important nuance.
 ## Parallel sessions
 - Several Claude sessions often work in this checkout at once. Check `git status` before editing, and leave alone
   uncommitted changes you didn't make.
-- `npm run build`, `npm run dev` and `npm run check` all write `dist/`. For screenshot captures, build into a private
-  directory instead: `node scripts/build.mjs --out <scratchpad dir>`, then pass its `index.html` to `tools/cap.mjs`
-  (the page needs the `art/` and `music/` written beside it). This keeps you from overwriting another session's build.
+- `npm run build` and `npm run check` write `dist/`; `npm run dev` serves from memory and writes no file. For screenshot
+  captures, build into a private directory instead: `node scripts/build.mjs --out <scratchpad dir>`, then pass its
+  `index.html` to `tools/cap.mjs` (the page needs the `art/` and `music/` written beside it). This keeps you from
+  overwriting another session's build.
 
 ## Agent skills
 - `/grilling` before committing to a change with undecided design questions whose wrong answer is expensive to undo:
