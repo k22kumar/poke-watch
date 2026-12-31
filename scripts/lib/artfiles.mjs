@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { decodePng, encodePng } from './png.mjs';
+import { writeChanged } from './writechanged.mjs';
 
 /** the game's own tables the files are cut by: the hero pick and the clip resolver (bundled from src/, so the build
  *  and the browser resolve clips with the same code) */
@@ -28,14 +29,14 @@ const hash = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slic
 const fromDataUrl = (u) => Buffer.from(u.slice(u.indexOf(',') + 1), 'base64');
 const extOf = (u) => (/^data:audio\/(mpeg|mp3)/.test(u) ? 'mp3' : /^data:audio\/ogg/.test(u) ? 'ogg' : /^data:image\/png/.test(u) ? 'png' : 'bin');
 
-/** Write dist/art/ (replacing what was there). Returns the two names the page is built with, relative to the page. */
-export async function writeArt(outDir, bundlePath = 'src/content/art.json') {
+/** Write dist/art/ through `write` (lib/output.mjs). Stale files are the caller's to delete. Returns the two names the page
+ *  is built with, relative to the page. */
+export async function writeArt(outDir, bundlePath = 'src/content/art.json', write = writeChanged) {
   const bundle = JSON.parse(fs.readFileSync(bundlePath, 'utf8'));
   const { PROTOTYPE, resolveClips, ANIM_STATES, NATIVE_CLIP } = await gameTables();
-  fs.rmSync(outDir, { recursive: true, force: true });
-  fs.mkdirSync(outDir, { recursive: true });
   let bytes = 0;
-  const put = (stem, ext, buf) => { const name = `${stem}.${hash(buf)}.${ext}`; fs.writeFileSync(path.join(outDir, name), buf); bytes += buf.length; return name; };
+  const names = new Set();
+  const put = (stem, ext, buf) => { const name = `${stem}.${hash(buf)}.${ext}`; write(path.join(outDir, name), buf); names.add(name); bytes += buf.length; return name; };
   const species = {};
   const portraits = {};
   for (const [id, e] of Object.entries(bundle.species)) {
@@ -79,5 +80,5 @@ export async function writeArt(outDir, bundlePath = 'src/content/art.json') {
   const manifest = { generated: bundle.generated, notice: bundle.notice, licenses: bundle.licenses ?? [], heroes: { file: sheet, cells }, species };
   const mf = put('manifest', 'json', Buffer.from(JSON.stringify(manifest)));
   const rel = path.basename(outDir);
-  return { manifest: `${rel}/${mf}`, heroes: `${rel}/${sheet}`, files: fs.readdirSync(outDir).length, bytes };
+  return { manifest: `${rel}/${mf}`, heroes: `${rel}/${sheet}`, files: names.size, bytes };
 }

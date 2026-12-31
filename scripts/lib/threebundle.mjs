@@ -4,8 +4,8 @@
 // counts the build reports (S2 decision 5: every task that adds a runtime library reports page and side-file bytes).
 import * as esbuild from 'esbuild';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
+import { writeChanged } from './writechanged.mjs';
 
 /** 'three' (what three's addons may import) is the WebGPU build: importing three.module.js beside three.webgpu.js
  *  would bundle WebGLRenderer too (docs/spikes/S2-renderer.md "Import paths for the smallest bundle") */
@@ -14,7 +14,7 @@ const threeWebgpu = {
   setup(b) { b.onResolve({ filter: /^three$/ }, () => ({ path: path.resolve('node_modules/three/build/three.webgpu.js') })); },
 };
 
-export async function buildThree(outDir, { minify = true, sourcemap = false, define = {} } = {}) {
+export async function buildThree(outDir, { minify = true, sourcemap = false, define = {}, write = writeChanged } = {}) {
   const dir = path.join(outDir, 'three');
   const out = await esbuild.build({
     entryPoints: ['src/render/three/entry.ts'], bundle: true, format: 'iife', target: 'es2022', minify, write: false, sourcemap: sourcemap ? 'inline' : false, legalComments: 'none',
@@ -22,10 +22,8 @@ export async function buildThree(outDir, { minify = true, sourcemap = false, def
   });
   const js = out.outputFiles[0].contents;
   const hash = crypto.createHash('sha256').update(js).digest('hex').slice(0, 8);
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(dir, { recursive: true });
   const name = `scene.${hash}.js`;
-  fs.writeFileSync(path.join(dir, name), js);
+  write(path.join(dir, name), js);
   let three = 0;
   for (const o of Object.values(out.metafile.outputs)) for (const [k, v] of Object.entries(o.inputs)) if (k.includes('node_modules/three/')) three += v.bytesInOutput;
   return { url: `./three/${name}`, bytes: js.length, three };
