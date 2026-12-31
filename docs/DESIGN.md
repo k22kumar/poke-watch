@@ -151,6 +151,7 @@ TW9, each ending with the owner's check).
 
 | Id | Flag | Hypothesis (owner's words) | What to look for | Decide-by | Feedback (dated) | Verdict |
 |---|---|---|---|---|---|---|
+| CC (queued, not built) | two camera switches in the testing panel and the `?cam=` link, off by default | "The aiming reticle should remain clearly visible and usable during normal gameplay" (2026-12-31); for every character, with no setting per character (D78) | whether aiming feels clearer; whether the camera feels too high on Salamence and Graveler; whether attack fading is distracting (Quilava, Typhlosion) | two play sessions or 14 days after it is ready to play | 2026-12-31, before the experiment: "some chracters, such as Salamence, can partially or completely obscure the aiming reticle when their bodies move vertically during movement or animations" | none yet |
 
 Left this table at their promotion: PC (Pokémon collision; PC-P, 2026-12-07; the Systems row "Pokémon
 collision") and TW3 (the camera as dials; TW3-P, 2026-12-30; the Systems row "Camera"). TW3's feedback: 2026-12-29, after tuning preset
