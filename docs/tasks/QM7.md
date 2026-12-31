@@ -117,13 +117,25 @@ headless browsers used the chip for part of the time; those readings are in the 
 
 | Beside | Others' cores | `shapechange` p95, p99 | `perf-sim-mesh-50` p95, p99 |
 |---|---|---|---|
+| Nothing (the repeats of the `full` run) | under 1 | 0.99, 2.48 | 0.38, 0.42 |
+| Another session's work (the first tries of the `full` run) | 4.9 and 7.5 | 1.11, 2.53 | 0.39, 0.45 |
 | Nothing | 1 to 2 | 1.06, 2.49 | 0.40, 0.45 |
 | A paused game | under 1 | 1.04, 2.52 | 0.38, 0.43 |
 | `npm test` with 4 workers | 6 to 9 | 1.19, 2.64 | not read |
 | `npm test`, 15 workers, for about half of the check | 15 | 1.23, 2.82 | 0.38, 0.43 |
 
-- The limit is 4 cores: over a game (1.8 cores, QM1), under the smallest suite run. `perf-sim-mesh-50` has the same limit. The suite did not
-  move its min of 3; its raw p99 went from 0.67 to 1.57 ms.
+- `shapechange`: the limit is 5 cores. 4.9 leave its number alone, 6 to 9 move it. A game keeps 1.8 cores busy (QM1).
+- `perf-sim-mesh-50`: the limit is 8 cores. 7.5 leave its number alone. The largest load, 15 cores, covered one of its three runs. It did not
+  move the min of 3, but the raw p99 went from 0.67 to 1.57 ms.
+- The first commit had 4 cores for both. The `full` run then repeated two checks whose numbers had not moved, which cost 2.5 minutes.
+
+A planted slowdown is a FAIL, not "disturbed": `gpu-release` with 900 Pokémon 4.02 ms (others 8 % of the chip); `shapechange` with 260
+Pokémon p95 2.31, p99 3.53 ms (others 2.1 cores); `perf-sim` at 50 with Node's optimiser off p95 4.94, p99 10.62 ms (others 6.8 cores).
+
+**In the runner.** The `full` run of 81318b0 (725 s) met another session's work. `perf-sim-mesh-50` and `shapechange` said "disturbed" (7.5 and
+4.9 cores), waited 15 s each for three quiet readings, and passed on the second try. No one closed or started anything for it.
+
+**Ordinary use of the computer** can hold `gpu-release` back too: an app and the window system together read 19 % for some minutes.
 - Not measured: a hidden tab. Headless Chrome cannot hide a page. QM1 read 0 draws a second there, like a pause since QM8.
 - Not measured: the owner's own window at 120 frames a second. It draws more than the stand-in, so it is over the limit sooner.
 

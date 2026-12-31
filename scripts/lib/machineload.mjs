@@ -13,8 +13,8 @@ export const DISTURBED_EXIT = 75;
  *  their work holds the graphics chip, 0 to 1. `cores`: the processor cores that they keep busy. The key is a gate's `speed`. */
 export const LIMITS = {
   'gpu-release': { gpu: 0.1 },
-  'perf-sim': { cores: 4 },
-  shapechange: { cores: 4 },
+  'perf-sim': { cores: 8 },
+  shapechange: { cores: 5 },
 };
 
 const read = (cmd, ...args) => { const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: 5000, maxBuffer: 64 << 20 }); return r.status === 0 ? r.stdout : ''; };
