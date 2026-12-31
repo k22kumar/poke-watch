@@ -10,6 +10,7 @@ import path from 'node:path';
 import { checkSummary, type Reading, type Summary } from '../scripts/lib/gaterun';
 import { GATES } from '../scripts/lib/gateprofiles';
 import { DISTURBED_EXIT } from '../scripts/lib/machineload.mjs';
+import type { RunLine } from '../scripts/lib/runcost';
 import { decide, readingOf } from '../scripts/lib/speedretry';
 
 const root = path.resolve(import.meta.dirname, '..'), skip = process.platform === 'win32';
@@ -147,6 +148,31 @@ test('runner: --again reads only the inconclusive check again, keeps every readi
   } finally { passes.end(); never.end(); }
 });
 
+test('runner: a confirmed regression or an inconclusive result stands: no plain or fresh run turns it into a pass', { skip }, async () => {
+  // the reading that would follow is a good one (1): it is never taken
+  const cases = ([[[3, 3, 3, 1, 1], 'confirmed regression', /Fix the code/], [[3, 3, 1, 1, 1], 'inconclusive', /--profile base --again/]] as const).map(async ([task, verdict, step]) => {
+    const r = repository({ task: [...task], main: [1] });
+    try {
+      const a = await r.gates(r.task);
+      assert.deepEqual([a.code, speed(a.s).verdict], [1, verdict], a.out);
+      const same = await r.gates(r.task), fresh = await r.gates(r.task, '--fresh');
+      r.write(r.task, 'docs/a.md', '4\n'); r.commit(r.task, 'a record');
+      const later = await r.gates(r.task), laterFresh = await r.gates(r.task, '--fresh');
+      for (const x of [same, fresh, later, laterFresh]) {
+        assert.equal(x.code, 1, x.out);
+        assert.match(x.out, new RegExp(`^${verdict}: perf-sim-mesh-50, on the same files, in the run of ${a.s.commit}`, 'm'));
+        assert.match(x.out, step);
+      }
+      assert.deepEqual([r.ran(), later.s, same.s.gates], [1, null, a.s.gates], 'nothing ran, and the readings are still there');
+      assert.ok(speed(a.s).readings!.every((x) => fs.existsSync(path.join(r.task, x.log))), 'and their logs');
+      r.write(r.task, 'version.txt', 'task \n'); r.commit(r.task, 'a fix');
+      const fixed = await r.gates(r.task);
+      assert.deepEqual([fixed.code, speed(fixed.s).status], [0, 'pass'], fixed.out);
+    } finally { r.end(); }
+  });
+  await Promise.all(cases);
+});
+
 test('pre-review: it reads the recorded result again itself: complete, valid, for the head\'s inputs', { skip }, async () => {
   const r = repository({ task: [1], main: [] }, (task) => {
     fs.copyFileSync(path.join(root, 'scripts/prereview.ts'), path.join(task, 'scripts/prereview.ts'));
@@ -163,6 +189,13 @@ test('pre-review: it reads the recorded result again itself: complete, valid, fo
     assert.match(line('gates'), /^FAIL .*no result for the head/);
     await r.gates(r.task);
     assert.match(line('evidence'), new RegExp(`^ok .*reused from ${first.s.commit}`));
+    // what another run said about the same files stays visible, whatever the recorded pass says
+    assert.match(line('earlier'), /^none in:/);
+    const runs = path.join(r.shared, '.git/gate-runs.jsonl'), whole = fs.readFileSync(runs, 'utf8'), was = JSON.parse(whole.split('\n')[0]) as RunLine;
+    const said = (g: object) => fs.writeFileSync(runs, whole + JSON.stringify({ ...was, ok: false, gates: { 'perf-sim-mesh-50': { status: 'fail', wallSec: 1, cpuSec: 1, ...g } } }) + '\n');
+    for (const verdict of ['confirmed regression', 'inconclusive']) { said({ verdict }); assert.match(line('earlier'), new RegExp(`^FAIL .*perf-sim-mesh-50: ${verdict} in the run of ${first.s.commit} \\(base\\), on the same files`)); }
+    said({}); assert.match(line('earlier'), /^note .*perf-sim-mesh-50: fail in the run of .*a later run passed/);
+    fs.writeFileSync(runs, whole);
     // a log that no longer supports the status
     const log = path.join(r.task, speed(first.s).log!), text = fs.readFileSync(log, 'utf8');
     fs.writeFileSync(log, text.replace('p95 1.00', 'p95 1.50'));

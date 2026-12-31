@@ -278,7 +278,7 @@ work. The picture: every frame is drawn three times. All three end as a confirme
   number counts only with the `machine:` line, which the gate prints for the right scene; a wrong scene is an ordinary failure. A test holds it.
 
 **A `render` run before and after.** Two throwaway copies with the same small change to a source file (a comment), one on `main` and one on this branch,
-one run after the other with nothing else running. Every check has the same verdict: 13 pass in both.
+one run after the other, with no other gate run beside them; other programs used about 9 % of the graphics chip in both. Every check has the same verdict: 13 pass in both.
 
 | | Before | After |
 |---|---|---|
@@ -301,6 +301,10 @@ not built yet, 637 s. `shapechange` and `gpu-release` were disturbed once each a
   uncommitted files.
 - The newest failure on the same inputs ends the search for a pass. Alternative: any pass counts; then an old pass hides a check that fails
   now and then.
+- A standing verdict (a confirmed regression, or inconclusive) is read from the run log, which every worktree shares and no run overwrites. While it
+  stands, no run on the same files starts, also not with `--fresh`. Found by the review: a plain run after such a result could end as a clean pass
+  with one good reading. Alternative: carry the old readings into the new result; then a second run still costs its minutes and can still
+  overwrite the first one's logs.
 - The margins are the spread of five quiet readings, rounded up. A check that is slower than `main` by more is inconclusive, not a pass.
 - `src/main.ts` is not on `PAGE_FILES`: it changes in most tasks, and the loaders that it calls are on the list.
 - A commit with no change against `main` (a merge commit) plays both forms whole when it runs fresh: the runner cannot see what changed.

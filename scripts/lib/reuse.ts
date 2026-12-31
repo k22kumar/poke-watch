@@ -7,7 +7,7 @@ import path from 'node:path';
 import * as esbuild from 'esbuild';
 import { GATES, PAGE_FILES, type GateDef, type ProfileName } from './gateprofiles';
 import { checkSummary, git, judge, planProfile, summarize, type GateResult, type Summary } from './gaterun';
-import { recordText, type RunInputs } from './runcost';
+import { recordText, type RunInputs, type RunLine } from './runcost';
 
 /** What a run asks for: its gates, its inputs, and whether both plays must be complete. */
 export interface Ask { ids: string[]; inputs: RunInputs; bothPlays: boolean }
@@ -83,6 +83,19 @@ export function findReuse(root: string, ask: Ask, prefer?: string): { file: stri
     if (no.at > best.at) best = { at: no.at, why: `the closest recorded run, ${r.s.commit} (${r.s.profile}): ${no.why}` };
   }
   return found ?? { why: best.why };
+}
+
+/** What the run log says about these gates on the very same inputs (`key`, inputsKey), in any checkout. `open`: the newest verdict of a
+ *  speed check that was read again, when it is a confirmed regression or inconclusive. Only other files or an `--again` that ends as
+ *  a pass clears it; a later plain pass does not. `seen`: the other failures and verdicts, which a later run may have passed over. */
+export function earlierResults(log: RunLine[], key: string, ids: string[]): Record<'open' | 'seen', { id: string; status: string; line: RunLine }[]> {
+  const lines = log.filter((l) => l.inputs === key && !l.dirty && !l.reused), open = [], seen = [];
+  for (const id of ids) {
+    const mine = lines.flatMap((line) => { const g = line.gates[id]; return g && (g.verdict || g.status === 'fail') ? [{ id, status: g.verdict ?? 'fail', line }] : []; });
+    const last = mine.filter((x) => x.line.gates[id].verdict).at(-1);
+    if (last && last.status !== 'pass after a retry') open.push(last); else if (mine.length) seen.push(mine.at(-1)!);
+  }
+  return { open, seen };
 }
 
 /** The summary of a run that reuses `from`: the profile's own gates, with the fresh run's results and logs. */

@@ -38,11 +38,13 @@
 // that holds every gate of the profile, with identical inputs (the tree without docs/, Node, the platform, the packages,
 // Playwright, no variable that changes a gate). When there is one, nothing runs: the runner writes the usual summary for this commit,
 // names the fresh run, and the table says "reused". Otherwise it says why, and runs.
-//   --fresh        run everything, whatever is recorded
+//   --fresh        run everything, whatever is recorded, but for a standing verdict (below)
 //   --both-plays   play the whole merge check from the disk too (range-3d), not its short form; the runner asks for it by itself
 //                  when the branch changes how the page is built or loaded, or when it cannot tell (`bothPlays`)
 // Over the budget (task QM6; scripts/lib/speedretry.ts): a speed check over its budget is read three more times at the end, alone: this
 // version, main's, this version. The result is a confirmed regression (fail), a pass after a retry, or inconclusive (fail).
+// A confirmed regression or an inconclusive result stands for these files (`earlierResults`, from the run log): no run of a profile
+// with that check starts, `--fresh` neither, so nobody gets a pass by running until one reading is good.
 //   --again        read only the inconclusive speed checks of the recorded run with identical inputs again; at most twice (AGAIN_LIMIT)
 //   --list         print the profile's commands, one per line, and exit
 // Flag-off references (a gate's `reference`): the gate's flag-off command, run once per base commit in a clean snapshot of
@@ -59,7 +61,7 @@ import {
 } from './lib/gaterun';
 import { parseRunLog } from './lib/loadstats.mjs';
 import { LIMITS, REPEAT, disturbance, startWatch } from './lib/machineload.mjs';
-import { bothPlays, branchChanges, findReuse, inputsDiffer, recorded, reusedSummary } from './lib/reuse';
+import { bothPlays, branchChanges, earlierResults, findReuse, inputsDiffer, recorded, reusedSummary } from './lib/reuse';
 import { cpuNote, inputsKey, installed, machineState, recordPath, recordText, runInputs, runLogPath, treeHashes, type RunLine } from './lib/runcost';
 import { buildInto, mainVersion, readAgain, readingLine, readingOf } from './lib/speedretry';
 
@@ -193,6 +195,17 @@ if (again) {
     console.log(FAIL_WORDS);
     process.exit(1);
   }
+}
+
+// ---- a speed check whose verdict still stands for these files: no other run gets it a pass (QM6, D75)
+if (!dirty) {
+  const file = runLogPath(root), past = file && fs.existsSync(file) ? parseRunLog(fs.readFileSync(file, 'utf8')) : [];
+  const { open } = earlierResults(past, inputsKey(inputs), plan.map((g) => g.id));
+  for (const { id, status, line } of open) {
+    console.log(`${status}: ${id}, on the same files, in the run of ${line.commit} (${line.profile}, checkout ${line.checkout}); readings there: ${line.gates[id].readings?.map((r) => `${r.version === 'main' ? 'main ' : ''}${Object.entries(r.numbers).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')} ms ${r.result}`).join('; ') ?? 'not kept'}`);
+    console.log(status === 'inconclusive' ? `  Nothing ran. Read it again there: --profile ${line.profile} --again, at most ${AGAIN_LIMIT} times; then stop, and give the owner the readings` : '  Nothing ran. Fix the code: the same files get no other verdict');
+  }
+  if (open.length) { console.log(FAIL_WORDS); process.exit(1); }
 }
 
 // ---- a recorded run with identical inputs stands for this one (QM6, D75)

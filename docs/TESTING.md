@@ -77,7 +77,8 @@ not guard it as well.
 - A speed check over its budget is read three more times at the end of the run, alone: this version, `main`'s, this version (D75;
   `scripts/lib/speedretry.ts` has the table; docs/PROCESS.md "Gates" says what to do with each result). `retry.margin` in
   `scripts/lib/gateprofiles.ts` is how much slower than `main` a retry may be: the spread of quiet readings of one version. Every reading stays in
-  the summary and in the run log. Do not run a profile again to get a better reading: use `--again`.
+  the summary and in the run log. Use `--again` to read it again: the runner refuses any other run on
+  the same files while the result stands.
 - By hand, a speed check with `--gate` (`gpugate.mjs` always) exits with 75 when it was disturbed.
 - Browser gates run one at a time (they share the GPU and broke each other's first load: F140).
 - Several sessions can run gates at once. Nothing shares CPU between them; the lower priority is what keeps the computer

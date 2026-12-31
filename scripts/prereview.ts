@@ -27,8 +27,9 @@ import { pathToFileURL } from 'node:url';
 import { balanceNotice } from './lib/balancenotice';
 import { GATES, PROFILE_NAMES, type ProfileName } from './lib/gateprofiles';
 import { checkSummary, planProfile, venvPython, type Summary } from './lib/gaterun';
-import { bothPlays, branchChanges, checkFiles, whyNot } from './lib/reuse';
-import { runInputs, treeHashes } from './lib/runcost';
+import { parseRunLog } from './lib/loadstats.mjs';
+import { bothPlays, branchChanges, checkFiles, earlierResults, whyNot } from './lib/reuse';
+import { inputsKey, runInputs, runLogPath, treeHashes } from './lib/runcost';
 import {
   addedFNumbers, allowedNotBuilt, changedPatches, claimedPaths, definedFNumbers, deletedFindings, failed, gateFacts, nonRecordPaths,
   ownerFindings, parseArgs, parseNameStatus, profilesNamed, bothPlaysAsked, reuseOf, rowState, runnerFindings, testsWithRemovals, type Finding, type GuardLib,
@@ -98,13 +99,19 @@ else {
       const shared = g('rev-parse', '--path-format=absolute', '--git-common-dir').out;
       const python = process.env.GATES_PYTHON ?? venvPython(root, shared ? path.dirname(shared) : null);
       const plays = bothPlays(branchChanges(root), bothPlaysAsked(brief));
+      const inputs = runInputs(root, python, treeHashes(root).treeNoDocs);
       const why = !source ? `the fresh run's summary ${s.reused!.file} is gone` : checkSummary(source)[0]
         ?? ids.filter((x) => s.gates.find((y) => y.id === x)?.status !== source.gates.find((y) => y.id === x)?.status).map((x) => `${x}: the summary and the fresh run differ`)[0]
-        ?? whyNot(root, source, { ids, inputs: runInputs(root, python, treeHashes(root).treeNoDocs), bothPlays: plays.need })?.why;
+        ?? whyNot(root, source, { ids, inputs, bothPlays: plays.need })?.why;
       const run = s.reused ? `reused from ${s.reused.commit} (${s.reused.profile})` : 'a fresh run';
       if (why) say('fail', 'evidence', `${run}: ${why}. Run npx tsx scripts/gates.ts --profile ${profile}`);
       else say('ok', 'evidence', `${run}: all ${ids.length} gates of ${profile} are there, each log supports its status, the inputs are the head's; ${s.gates.filter((x) => x.form).map((x) => `${x.id} in its ${x.form} form (${plays.why})`).join(', ') || 'no gate with two forms'}`);
       for (const x of s.gates.filter((y) => y.verdict)) say('note', 'speed', `${x.id}: ${x.note}`);
+      // what other runs said about the same files: a pass that came after a failure does not hide it (QM6)
+      const log = runLogPath(root), past = earlierResults(log && fs.existsSync(log) ? parseRunLog(fs.readFileSync(log, 'utf8')) : [], inputsKey(inputs), ids);
+      const where = (x: typeof past.open[number]) => `${x.id}: ${x.status} in the run of ${x.line.commit} (${x.line.profile}), on the same files`;
+      for (const x of past.open) say('fail', 'earlier', `${where(x)}; nothing merges on it (docs/PROCESS.md "Gates")`);
+      for (const x of past.seen.filter((y) => !s.gates.find((z) => z.id === y.id)?.verdict)) say('note', 'earlier', `${where(x)}; a later run passed. The report says why`);
     }
   }
 }
