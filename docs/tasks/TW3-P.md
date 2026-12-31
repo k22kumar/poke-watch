@@ -73,6 +73,14 @@ docs/tasks/TW3.md ("The camera that fits every Pokémon" to the end), docs/CAMER
   human playtest with Croconaw: follow the target into the tunnel, then try a dash and a fast turn there. If the player can pick
   the target back up comfortably and the checks and review pass, go ahead and merge into local main. If they keep losing the
   target, hold the merge and tell me where it happens."
+- **The playtest, first part (owner, 2026-12-30; Croconaw, the test ground's tunnel).** The merge is held.
+  - On the tunnel: "This tunnel doesnt looks like im supposed to be able to go through it, it feels like im too tall and should get
+    stuck", with the instruction to look for the architecture's cause first and not to fix this place alone. The cause is not the camera:
+    ROADMAP F91, note of 2026-12-30.
+  - On the see-through: "i dont like the see through effect it looks like just burning a hole through the pokemon, if pokemon need to
+    become see through should be whole thing". This replaces the soft circle the owner chose with preset 9. Their earlier words still
+    count: "The current flashing effect when camera obstruction occurs is distracting, particularly during fast-paced combat."
+  - Not reported yet: whether the target is easy to pick up again.
 
 ## Gate profile
 
