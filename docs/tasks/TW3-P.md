@@ -164,6 +164,8 @@ stops the lens now).
 - **Three measuring scripts of the experiment are deleted**: `scripts/camxframing.ts`, `scripts/camxprobe.ts`, `scripts/camxlatency.ts`. Their
   numbers are in docs/tasks/TW3.md.
 - **The combat-frame allowance is gone** (`src/assets/measure.ts`): only the shoulder read it.
+- **The signal check's stand-in wall** (`?sigwall=`) is a picture with no collider, so the new camera did not count the Pokémon behind it as hidden
+  and showed no outline. The outline is at full strength with that dev wall. Gate: `three-signal`.
 - **A track with a moving target** (`track`) joined `scripts/camtight.ts --enclosed`, 60 runs beside the 300.
 
 ### What a player notices beyond the framing

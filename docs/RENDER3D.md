@@ -1846,7 +1846,8 @@ saved graphics choice), `profile=lowpoly`, `tod=<hour>`,
 `grade=<lift>,<gamma>,<gain>,<saturation>`. Checks and benches: `signalcheck=1`, `bench3=backdrop:<n>,cards:<n>,strokes:<n>`.
 Signals (I2c): `sigkey=<keyline share>`, `sigunder=<underlay opacity>`, `sigpat=<a pattern>` (the hostile telegraph's
 area), `team=<preset>`, `sigkinds=1` (one mark of every scene kind, no pulse), `sigbg=rrggbb` (a flat ground behind
-the signals), `sigwall=wall|prop` (a slab between the lens and the Pokémon).
+the signals), `sigwall=wall|prop` (a slab between the lens and the Pokémon; it has
+no collider, so the outline is drawn at full strength with it).
 The clean picture (TW2): `aa=off|fxaa|smaa|msaa` and `rscale=<a render scale step>` win over the saved Display choice
 (for measuring); `window.pokewatch.picture` holds the testing values live (`src/rules/picture.ts PICTURE`), and the
 report's `display` field gives the pixel ratio, the scale as drawn, the anti-aliasing and the see-through twins shown.

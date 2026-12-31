@@ -962,7 +962,8 @@ export const createThreeView: CreateThreeView = async (host) => {
       if (frame) { fillFromFrame(frame, cam); fillEffects(frame, px, pz); styleSignals(frame, ctx.time, cam.yaw); } else fillCreatures(ctx, alpha, cam);
       // the own silhouette is the camera's fallback: its strength eases in and out (render/rig3d.ts), its fill and its dark
       // edge alike (F335), and with the soft circle both are clear round the crosshair
-      { const Z = cam.zone, k = Math.min(1, Math.max(0, cam.sil)); if (Z) CU.zone.set(Z[0], Z[1], Z[2], 0);
+      // (the dev slab has no collider, so the rig cannot count what it hides: with it the outline is at full strength)
+      { const Z = cam.zone, k = slab ? 1 : Math.min(1, Math.max(0, cam.sil)); if (Z) CU.zone.set(Z[0], Z[1], Z[2], 0);
         SIL.uOpacity.value = Math.min(1, Math.max(0, PIC.silhouette.opacity)) * k; SIL.uKey.value = k;
         if (Z) { SIL.zone.set(Z[0], Z[1], Z[2]); SIL.half.set(Math.tan(cam.fov / 2) * camera.aspect, Math.tan(cam.fov / 2)); } else SIL.zone.set(0, 1, 0); }
       const t0 = performance.now();
