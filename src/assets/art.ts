@@ -49,9 +49,6 @@ export interface Silhouette {
    *  overlays move it (OVERLAY, metres, not scaled): sideways and up */
   body: FrameBounds;
   bodyOver: { x: number; y: number };
-  /** COMBAT_CLIPS, all eight rows: the frames' outermost (right, top) corners. No combat frame reaches both further right
-   *  and higher than every one of these. `ox` / `oy`: the clip's procedural offset (OVERLAY, metres, not scaled) */
-  combat: { r: number; t: number; ox: number; oy: number }[];
   /** the height (texels over the anchor) of what stands in the middle of the body as seen from behind: the top opaque texel
    *  of every column within CROWN_HALF of the body's width of the anchor, over the idle and walk frames of the rear views,
    *  as eleven quantiles from the lowest to the highest. The typical head: a raised arm, an ear or a wing beside the
@@ -62,9 +59,8 @@ export interface Silhouette {
 export const REAR_ROWS = [3, 4, 5] as const;
 /** how far each side of the anchor the crown is measured, as a share of the body's width seen from behind */
 export const CROWN_HALF = 0.15;
-/** the clips that make the ordinary outline, and the ones the fixed combat allowance covers */
+/** the clips that make the ordinary outline */
 export const BODY_CLIPS: AnimState[] = ['idle', 'walk'];
-export const COMBAT_CLIPS: AnimState[] = ['attack', 'shoot', 'charge', 'hurt'];
 /** how far the procedural overlays move a frame (m): a lunge along the facing and its lift (a share of it), a bob (one
  *  texel). The renderer draws with these numbers and the silhouette measurement reserves room with them */
 export const OVERLAY = { lunge: 0.18, lungeLift: 0.2, bob: 1 / TEXELS_PER_METRE };

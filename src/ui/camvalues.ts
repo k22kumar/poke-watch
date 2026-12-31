@@ -35,9 +35,9 @@ export function camValues({ rig: r, drawn: d, speed }: CamValuesInput): [string,
     ['Camera height from eyes', sided(dy, 'above', 'below', ' m')],
     ['Camera height from feet', sided(r.eye[1] - r.py, 'above', 'below', ' m')],
     ['Distance from eyes', m(Math.hypot(dx, dy, dz))],
-    // the rig's `pulled` is also set when only the shoulder is cut, so the two distances as printed decide
+    // the two distances as printed decide
     ['Follow distance', m(r.boomUsed) + (r.boomUsed < r.backWant && m(r.boomUsed) !== m(r.backWant) ? ` (wants ${r.backWant.toFixed(2)})` : '')],
-    ['Distance set by', r.distanceBy ?? '–'],
+    ['Distance set by', r.distanceBy],
     ['Field of view', (r.fov * R2D).toFixed(0) + '°'],
     ['Pokémon on screen', d ? `${((d.screen.bottom - d.screen.top) * 100).toFixed(0)}% of height` : 'not drawn'],
     ['Its top from crosshair', d ? sided(d.top, 'above', 'below') : '–'],

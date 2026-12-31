@@ -185,7 +185,8 @@ test('SH4: a group\'s tile built alone gives that group the polygons the every-g
 test('SH4: the camera\'s prop index re-indexes an object whose revision moved (the objectChanged event\'s)', async () => {
   const { PropIndex } = await import('../src/render/rigworld');
   const M = generateAuthored(SHAPEGROUND, S_RULES as never).model;
-  const P = new PropIndex(M), cover = (x: number) => ({ shape: 'box' as const, centre: [x, 0.5, 30] as [number, number, number], half: [0.5, 0.5, 0.5] as [number, number, number], yaw: 0, material: 'wood', role: 'cover' as const, blocksShots: true, blocksSight: true, foliage: false, object: 'yard-box' });
+  // a prop the lens passes: it stops sight and no shot (rules/camera.ts obstructionOf; TW3-P)
+  const P = new PropIndex(M), cover = (x: number) => ({ shape: 'box' as const, centre: [x, 0.5, 30] as [number, number, number], half: [0.5, 0.5, 0.5] as [number, number, number], yaw: 0, material: 'wood', role: 'cover' as const, blocksShots: false, blocksSight: true, foliage: true, object: 'yard-box' });
   const rec = { id: 'yard-box', revision: 1, geo: { colliders: [cover(0)] } };
   const state = { list: [rec] } as never;
   assert.equal(P.has(0, 0.5, 30), false);

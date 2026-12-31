@@ -1,7 +1,7 @@
 // The visible extent of a sprite's neutral reference pose (the front-facing idle frame): what rules/sizing.ts scales
 // against. Pure (no DOM), so the browser loader (assets/pack.ts) and the Node camera diagnostics measure the same pixels
 // the same way.
-import { ANIM_STATES, BODY_CLIPS, COMBAT_CLIPS, CROWN_HALF, OVERLAY, REAR_ROWS, type AnimState, type Clip, type FrameBounds, type FrameRect, type Silhouette } from './art';
+import { ANIM_STATES, BODY_CLIPS, CROWN_HALF, OVERLAY, REAR_ROWS, type AnimState, type Clip, type FrameBounds, type FrameRect, type Silhouette } from './art';
 
 /** `rgba`: the frame's own pixels (f.w x f.h, RGBA8, rows top-down). Height runs from the first opaque row down to the
  *  frame's anchor (its feet), at least 8 texels; width counts the opaque columns. */
@@ -52,8 +52,8 @@ function crownOf(clips: Record<AnimState, Clip>, frames: Silhouette['frames'], a
   return Array.from({ length: 11 }, (_, i) => tops[Math.round((i / 10) * (tops.length - 1))]);
 }
 
-/** The outline of a sprite set: every frame's opaque bounds, the ordinary body (idle + walk, all rows) and the outermost
- *  corners of the combat frames (see Silhouette). Pure: the browser loader and the Node diagnostics measure the same
+/** The outline of a sprite set: every frame's opaque bounds, the ordinary body (idle + walk, all rows) and the
+ *  crown (see Silhouette). Pure: the browser loader and the Node diagnostics measure the same
  *  texels the same way */
 export function silhouetteOf(clips: Record<AnimState, Clip>, alpha: (x: number, y: number) => number): Silhouette {
   const seen = new Map<string, FrameBounds | null>();
@@ -71,17 +71,6 @@ export function silhouetteOf(clips: Record<AnimState, Clip>, alpha: (x: number, 
     bodyOver.x = Math.max(bodyOver.x, o.x); bodyOver.y = Math.max(bodyOver.y, o.y);
     for (const row of frames[st]) for (const b of row) if (b) { body.l = Math.max(body.l, b.l); body.r = Math.max(body.r, b.r); body.t = Math.max(body.t, b.t); body.b = Math.max(body.b, b.b); }
   }
-  // the combat corners no other corner of the same clip offset dominates (further right and at least as high)
-  const combat: Silhouette['combat'] = [];
-  for (const st of COMBAT_CLIPS) {
-    const o = overlayReach(clips[st]);
-    for (const row of frames[st]) for (const b of row) {
-      if (!b) continue;
-      if (combat.some((c) => c.ox === o.x && c.oy === o.y && c.r >= b.r && c.t >= b.t)) continue;
-      for (let i = combat.length - 1; i >= 0; i--) { const c = combat[i]; if (c.ox === o.x && c.oy === o.y && b.r >= c.r && b.t >= c.t) combat.splice(i, 1); }
-      combat.push({ r: b.r, t: b.t, ox: o.x, oy: o.y });
-    }
-  }
   const crown = crownOf(clips, frames, alpha);
-  return { frames, body, bodyOver, combat, ...(crown ? { crown } : {}) };
+  return { frames, body, bodyOver, ...(crown ? { crown } : {}) };
 }

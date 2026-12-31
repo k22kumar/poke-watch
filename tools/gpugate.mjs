@@ -13,7 +13,7 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => (argv.includes(k) ? Number(argv[argv.indexOf(k) + 1]) : d);
 const file = path.resolve(argv.find((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--')) ?? '');
 const CROWD_N = opt('--crowd', 50), SECS = opt('--seconds', 8), WARM = opt('--warm', 3);
-// --query 'k=v&…': page parameters added to the shipped page's (task TW3: camx=1, the experiment camera)
+// --query 'k=v&…': page parameters added to the shipped page's
 const QUERY = argv.includes('--query') ? argv[argv.indexOf('--query') + 1] : '';
 const BUDGET = 4.0;
 /** S2's crowd (tools/s2perf.mjs): chase walkers across the size classes */

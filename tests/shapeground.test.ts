@@ -166,13 +166,14 @@ test('navigation on the test ground: the terraces are walkable for every group; 
   } finally { N.dispose(); }
 });
 
-test('the lens passes a prop hull of a lens-pass role, and a turned prop box by its own frame', () => {
+test('the lens passes a hull and a turned box that shots pass, each by its own frame', () => {
   const M = generateAuthored(yard([
     obj('bush', [frustum(-2, -2, 0, 0, -0.05, 1.2)], { roles: { top: 'foliage', side: 'foliage' }, kind: 'foliage' }),
-    obj('crate', [box(3, -1, 5, 0, -0.05, 1, 0.5)], { roles: { top: 'cover', side: 'cover' } }),
+    obj('crate', [box(3, -1, 5, 0, -0.05, 1, 0.5)], { roles: { top: 'foliage', side: 'foliage' }, kind: 'foliage' }),
+    obj('rock', [frustum(6, 6, 8, 8, -0.05, 1.2)]),
   ]), rules).model;
-  const I = new PropIndex(M, ['foliage', 'cover']);
-  assert.equal(I.size, 2);
+  const I = new PropIndex(M);
+  assert.equal(I.size, 2, 'the rock stops shots, so it stops the lens');
   assert.ok(I.has(-1, 0.6, -1), 'inside the hull');
   assert.ok(!I.has(-1, 1.5, -1), 'over it');
   const T = M.colliders.find((q) => q.shape === 'box' && q.yaw !== 0) as Extract<Collider, { shape: 'box' }>;

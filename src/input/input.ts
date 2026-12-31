@@ -35,7 +35,7 @@ export class Input {
    *  player leaves it with Esc, and a request made from an Esc keydown has no user activation, so a single refusal is
    *  usually transient and the next click should capture, not attack */
   private lockFailed = false;
-  /** task TW3: whether the next pointer lock asks for raw movement (the experiment camera's row; main.ts sets it) */
+  /** task TW3: whether the next pointer lock asks for raw movement (CAMERA.rawMouse; main.ts sets it) */
   rawMouse: () => boolean = () => false;
   /** task TW3: a request made with the raw option. A browser that refuses the option answers it with an error event, a
    *  rejected promise or both, in either order; none of them is a refusal of the lock: the first asks again without the
@@ -295,7 +295,7 @@ export class Input {
     const id = ++this.reqSeq;
     this.pendingReq = id; this.pendingAt = now; this.answeredReq = this.cancelledReq = 0;
     let r: unknown;
-    // task TW3: the experiment camera's "Raw mouse" asks for the mouse's raw movement (no operating-system acceleration);
+    // task TW3: the camera's "Raw mouse" asks for the mouse's raw movement (no operating-system acceleration);
     // a browser that refuses the option is asked again without it (`raw`, retryPlain)
     this.raw = null;
     if (this.rawMouse()) {

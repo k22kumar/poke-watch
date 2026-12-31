@@ -8,12 +8,14 @@
 import type { DeepPartial } from '../core/util';
 import { defaultRules, type Rules } from './defaults';
 
-/** URL parameters that only the tile game read: the page prints a warning for each and changes nothing (X1a item 7;
- *  `cam` is the retired fixed views, D4) */
-export const TILE_ONLY_PARAMS = ['loc', 'map', 'world', 'stage', 'stageTime', 'tp', 'cam'] as const;
+/** URL parameters that only the tile game read: the page prints a warning for each and changes nothing (X1a item 7) */
+export const TILE_ONLY_PARAMS = ['loc', 'map', 'world', 'stage', 'stageTime', 'tp'] as const;
 /** the retired dev parameters (X1b-1, D52): the tile game (`?tiles=1`) and the flags that turned the 3D pieces on one by
  *  one before the cutover. The page prints a warning for each and changes nothing */
 export const RETIRED_PARAMS = ['tiles', 'physics', 'nav', 'render'] as const;
+/** the retired camera experiment (TW3-P, D69): its switch and its saved cameras. The game opens with its own camera, which
+ *  is the one the experiment chose; `?cam=<path>:<value>,…` carries changes to it (src/rules/camera.ts) */
+export const RETIRED_CAMERA_PARAMS = ['camx', 'campreset'] as const;
 
 /** what the page needs to know about the authored 3D maps (src/rules/maps, src/world/gen needsShapes) */
 export interface MapCatalogue {
@@ -50,6 +52,12 @@ export function pageSetup(params: URLSearchParams, maps: MapCatalogue): PageSetu
   const ignored: string[] = [];
   for (const k of TILE_ONLY_PARAMS) if (params.has(k)) { ignored.push(k); warnings.push(`?${k}= is a tile-game parameter: the game ignores it (the tile game was removed at X1b)`); }
   for (const k of RETIRED_PARAMS) if (params.has(k)) { ignored.push(k); warnings.push(`?${k}= is retired: the game ignores it (the 3D game is the only game since X1b)`); }
+  for (const k of RETIRED_CAMERA_PARAMS) if (params.has(k)) { ignored.push(k); warnings.push(`?${k}= is retired: the game opens with its own camera (TW3-P)`); }
+  const cam = params.get('cam');
+  // changes to one of the experiment's other cameras would mean something else on this one; and before `cam` carried
+  // values, it named a fixed view (D4)
+  if (cam !== null && params.has('campreset') && params.get('campreset') !== '9') { ignored.push('cam'); warnings.push('?cam= holds changes to a saved camera the game no longer has: the game ignores them (TW3-P)'); }
+  else if (cam && !cam.includes(':')) { ignored.push('cam'); warnings.push(`?cam=${cam}: no camera values in it (path:value,...); the fixed views are retired`); }
   const map = mesh ?? defaultRules.world.map;
   return { mesh: map, shapes, overrides: { world: { map, shapes } }, ignored, warnings };
 }

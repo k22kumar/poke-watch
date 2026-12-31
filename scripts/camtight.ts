@@ -4,7 +4,7 @@
 // and prints one line per case and body:
 //   minDist   the lens's least distance to the origin (the eye on the body's axis); a first-person moment is ~0
 //   <0.5      frames with the lens under 0.5 m from the origin
-//   fade>0.5  frames with the player's own Pokémon faded over half (render/rig3d.ts gapFade)
+//   fade>0.5  frames with the player's own Pokémon faded over half (render/rig3d.ts ownFade)
 //   behind    frames with the lens behind a solid seen from the origin
 //   under     frames with the lens under the ground
 //   wet       frames with the lens under a liquid's surface
@@ -14,15 +14,16 @@
 // --sweep adds rock-1's 24 approaches (8 headings × 3 jump times); --trace prints every frame of the cases run.
 // --enclosed (task CE, docs/tasks/CE.md) runs the enclosed places instead (scripts/lib/tightcases.ts enclosedCases: the
 // test ground's tunnel, arch, bridge, crest, overhang and stair, and the range's stairs and rock), each walked, turned,
-// flicked, dashed and jumped (CE_VARIANTS), for one body of each size class and a giant (CE_SPECIES), and prints per run
+// flicked, dashed and jumped, and with the crosshair kept on a moving target (CE_VARIANTS), for one body of each size class and a giant (CE_SPECIES), and prints per run
 // the largest move of the lens against the same rig with nothing in the way (`rel`: what the world made the camera do),
 // the frames over JERK m, and the rig's moves on the worst frame (RIG_MOVE); --json <file> writes every run's summary.
 // --set key=value[,key=value…] overrides the rig's own numbers (render/rig3d.ts RIG3D) for the run: a comparison of
-// tunables, as task CE's record compares them.
-// usage: npx tsx scripts/camtight.ts [case,...] [--species id[,id…]] [--sweep] [--trace] [--enclosed] [--json file] [--set k=v,…]
+// tunables, as task CE's record compares them. --cam path:value[,…] changes the camera's values (rules/camera.ts CAMERA),
+// as a shared link's `cam` does.
+// usage: npx tsx scripts/camtight.ts [case,...] [--species id[,id…]] [--sweep] [--trace] [--enclosed] [--json file] [--set k=v,…] [--cam k:v,…]
 import { writeFileSync } from 'node:fs';
 import { RIG3D } from '../src/render/rig3d';
-import { CAMX, applyCamxPreset } from '../src/rules/camx';
+import { applyCameraValues, cameraValuesFrom } from '../src/rules/camera';
 import { CE_SPECIES, CE_VARIANTS, JERK, ceVariant, enclosedCases, measure, movesOf, rockSweeps, summarise, tightCases } from './lib/tightcases';
 
 const argv = process.argv.slice(2);
@@ -30,21 +31,8 @@ const flag = (k: string) => (argv.includes(k) ? argv.splice(argv.indexOf(k), 2)[
 const bool = (k: string) => (argv.includes(k) ? (argv.splice(argv.indexOf(k), 1), true) : false);
 const spArg = flag('--species');
 const sets = flag('--set');
-// --camx: task TW3's experiment camera (rules/camx.ts) at its starting values; --camx-set k=v,… sets its values
-// (dotted paths: wall.swap=1, horizontal.on=0)
-if (bool('--camx')) CAMX.on = true;
-// --campreset <index>: a camera preset (rules/camx.ts CAMX_PRESETS), the experiment on
-const cpre = flag('--campreset');
-if (cpre !== null) { applyCamxPreset(Number(cpre)); CAMX.on = true; }
-const csets = flag('--camx-set');
-if (csets) for (const kv of csets.split(',')) {
-  const [k, v] = kv.split('='), path = k.split('.');
-  let o: Record<string, unknown> = CAMX as never;
-  for (const p of path.slice(0, -1)) o = o[p] as Record<string, unknown>;
-  const last = path[path.length - 1];
-  if (typeof o?.[last] !== 'number' && typeof o?.[last] !== 'boolean') throw new Error(`--camx-set: CAMX has no value ${k}`);
-  o[last] = typeof o[last] === 'boolean' ? v === '1' || v === 'true' : Number(v);
-}
+const cam = flag('--cam');
+if (cam) { const values = cameraValuesFrom(cam); if (values.length !== cam.split(',').length) throw new Error(`--cam: a pair in "${cam}" names no value of rules/camera.ts CAMERA`); applyCameraValues(values); }
 for (const kv of sets ? sets.split(',') : []) {
   const [k, v] = kv.split('=');
   if (!(k in RIG3D) || typeof (RIG3D as Record<string, unknown>)[k] !== 'number') throw new Error(`--set: RIG3D has no number ${k}`);

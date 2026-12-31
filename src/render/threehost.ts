@@ -30,11 +30,10 @@ export interface ThreeCamera {
    *  dissolve between the lens and the Pokémon reads them (render/three/worldmat.ts LensDissolve) */
   feet: [number, number, number];
   subject: [number, number, number];
-  /** task TW3: the experiment camera (rules/camx.ts): `tac` 1 when it draws (props fade by their gameplay properties:
-   *  render/three/view.ts), `conceal` its concealment row (1 fades as today, 0 never), `sil` the own silhouette's
-   *  strength 0..1 (1 with the flag off). Absent: today's camera */
-  tac?: number; conceal?: number; sil?: number;
-  /** task TW3 (CAMX.fade.zone): the soft circle round the crosshair the own card goes see-through in, as tangents of its two
+  /** the camera's values the scene reads (rules/camera.ts CAMERA): `conceal` how much concealment fades (1 fully, 0
+   *  never), `sil` the own silhouette's strength 0..1, its fill and its dark edge */
+  conceal: number; sil: number;
+  /** the soft circle (CAMERA.fade.zone): the soft circle round the crosshair the own card goes see-through in, as tangents of its two
    *  radii and how see-through its middle is (render/framing.ts zoneTangents). Absent: none */
   zone?: [number, number, number];
 }
@@ -105,9 +104,6 @@ export interface ThreeHost {
   /** task TW2: the page's testing values (rules/picture.ts PICTURE), by reference: the side file bundles its own copy of
    *  the module, so it reads the page's object, which the testing panel edits live */
   picture?: Picture;
-  /** task TW3: the page's experiment camera flag (rules/camx.ts CAMX), by reference: the pipelines' preparation builds the
-   *  experiment's materials when it is on, so they compile before the first frame */
-  camx?: { readonly on: boolean };
 }
 
 export interface ThreeReport { [k: string]: unknown }

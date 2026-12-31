@@ -1,5 +1,5 @@
 // Player-owned free look and the vertical aiming envelope (Phase 4A and R3, docs/THIRD_PERSON_IMPLEMENTATION.md §16, §19;
-// the camera as rebuilt in §24). CHASE_CONFIG.aimPitch: the view axis, and so the crosshair ray the sim receives, turns
+// the camera as rebuilt in §24). The view axis, and so the crosshair ray the sim receives, turns
 // only with look input. Slopes, a wall behind, a jump, a step and boom collision may move the lens (and the ray moves
 // with it, parallel), but never turn the axis.
 //
@@ -18,8 +18,8 @@ import { bodyOf } from '../src/rules/sizing';
 import { Rig3D, type Rig3DFrame } from '../src/render/rig3d';
 import { rigWorldFor, type RigWorld } from '../src/render/rigworld';
 import { classOutline } from '../src/render/framing';
+import { CAMERA } from '../src/rules/camera';
 import { anatomyOf } from '../src/rules/anatomy';
-import { lawFor } from '../src/rules/framing';
 import type { MeshWorld } from '../src/sim/meshworld';
 import { worldOf } from '../src/sim/worldquery';
 import { testMap, tileBox, type Box } from './fixtures/testmaps';
@@ -35,7 +35,7 @@ import { LEAN_FROM, cardPoint } from '../src/render/framing';
 
 type V3 = [number, number, number];
 const D2R = Math.PI / 180;
-const A = CHASE_CONFIG.aimPitch;
+const A = CAMERA.look;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const sub = (a: readonly number[], b: readonly number[]): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const norm = (a: V3): V3 => { const L = Math.hypot(a[0], a[1], a[2]); return [a[0] / L, a[1] / L, a[2] / L]; };
@@ -47,10 +47,10 @@ const SIZES = ['pichu', 'cyndaquil', 'charmander', 'feraligatr'];
 /** a species' size class: its body height and visible core */
 const bodyFrame = (id: string) => { const b = bodyOf(SPECIES.find((s) => s.id === id)!, defaultRules.size); return { height: b.height, visual: b.visualM }; };
 /** the 3D rig's frame for a species standing at the origin on open ground (no probe: nothing in the way), as
- *  Renderer.render feeds it: its anatomy, its size class's outline and its framing law */
+ *  Renderer.render feeds it: its anatomy, its size class's outline */
 const rigFrame = (id: string): Rig3DFrame => {
   const sp = SPECIES.find((s) => s.id === id)!, an = anatomyOf(sp, defaultRules);
-  return { dt: 1 / 60, x: 0, y: 0, z: 0, grounded: true, eye: an.eye.up, height: an.height, outline: classOutline(bodyFrame(id).visual), law: lawFor(id), lookYaw: 0, lookPitch: 0, probe: null };
+  return { dt: 1 / 60, x: 0, y: 0, z: 0, grounded: true, eye: an.eye.up, height: an.height, outline: classOutline(bodyFrame(id).visual), lookYaw: 0, lookPitch: 0, probe: null };
 };
 
 // ------------------------------------------------------------------------------------------------ sim scene (aim3d)
@@ -92,7 +92,7 @@ class Host {
   render(dt = 1 / 60) {
     const c = this.ctx, P = c.player, an = anatomyOf(P.species, c.rules);
     this.probe = rigWorldFor(c, (c.world as unknown as MeshWorld).model, this.probe);
-    this.rig.update({ dt, x: P.x, y: P.y, z: P.z, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: classOutline(chaseSubject(c).visual), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe: this.probe }, { pitchRange: lookPitchRange(), fovOffset: 0 });
+    this.rig.update({ dt, x: P.x, y: P.y, z: P.z, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: classOutline(chaseSubject(c).visual), lookYaw: 0, lookPitch: 0, probe: this.probe }, { fovOffset: 0 });
   }
   /** one frame: optional look, then the tick with that frame's sample */
   frame(look: [number, number] | null, btn = 0, extra: Partial<InputFrame> = {}): { view: ViewSample; events: SimEvent[] } {
@@ -233,8 +233,9 @@ test('R2: the view matrix from yaw and pitch is orthonormal up to and at ±90°,
 });
 
 // ================================================================================================ R3: the full envelope
-// docs/THIRD_PERSON_IMPLEMENTATION.md §19, audit F4 and F9, owner decisions B, C, E. The view looks up to 89° above and
-// 89° below the horizon. Past 40° down the lens leaves the elevation cap and rises over the Pokémon; looking up the lens
+// docs/THIRD_PERSON_IMPLEMENTATION.md §19, audit F4 and F9, owner decisions B and C. How far
+// the view looks above and below the horizon is the camera's own (rules/camera.ts CAMERA.look; D69 replaced decision E's
+// 89°). Past 40° down the lens leaves the elevation cap and rises over the Pokémon; looking up the lens
 // stays low and an edge cue shows the body.
 /** the 3D rig settled on open ground at view pitch `pitch` (deg, + down) (X1b-2: the tile ChaseRig before) */
 function settledAt(id: string, pitch: number) {
@@ -246,9 +247,9 @@ function settledAt(id: string, pitch: number) {
   return r;
 }
 
-test('R3: the envelope is ±89° about the horizon (decision E) at every size, and the ray stays a unit vector there', () => {
-  assert.equal(A.up, 89); assert.equal(A.down, 89);
-  for (const id of SIZES) for (const pitch of [-89, 89]) {
+test('R3: the look limits are the camera\'s own (CAMERA.look) at every size, and the ray stays a unit vector there', () => {
+  assert.ok(A.up > 70 && A.up < 90 && A.down > 70 && A.down < 90, 'steep both ways, never over the pole');
+  for (const id of SIZES) for (const pitch of [-A.up, A.down]) {
     const r = settledAt(id, pitch), v = r.sample(1280, 720);
     assert.ok(Math.abs(v.viewPitch / D2R - pitch) < 1e-9, `${pitch}°: ${v.viewPitch / D2R}`);
     assert.ok(Math.abs(Math.hypot(...v.dir) - 1) < 1e-12 && Math.abs(v.dir[1] + Math.sin(pitch * D2R)) < 1e-12);
@@ -275,7 +276,7 @@ test('R3: at the limits an enemy down a 3 m pit at the feet and one hovering 16 
       const h = new Host(ctx, 0);
       for (let i = 0; i < 60; i++) h.render();
       // the player looks toward it first (the steep solution, not a shallow one through the ground)
-      h.rig.look(0, ((steep(80) ? 80 : -80) - A.neutral - h.rig.userPitch) * D2R);
+      h.rig.look(0, ((steep(A.down) ? A.down : -A.up) - A.neutral - h.rig.userPitch) * D2R);
       for (let i = 0; i < 30; i++) h.render();
       // steep up the yaw is slow to settle (turning orbits the lens about the pivot), so the player corrects again
       let v = h.aimAt(centre(ctx, e));
@@ -290,7 +291,7 @@ test('R3: at the limits an enemy down a 3 m pit at the feet and one hovering 16 
   }
 });
 
-test('R3: off-frame cue: none while the body is on screen (20° up to 89° down, every size); looking further up it points down at the body and fades in', () => {
+test('R3: off-frame cue: none while the body is on screen (20° up to the look-down limit, every size); looking further up it points down at the body and fades in', () => {
   const cueAt = (id: string, pitch: number) => {
     const h = bodyFrame(id).visual!, r = settledAt(id, pitch);
     return offFrameCue(r.sample(1280, 720), [[0, 0, 0], [0, h / 2, 0], [0, h, 0]]);
@@ -299,18 +300,18 @@ test('R3: off-frame cue: none while the body is on screen (20° up to 89° down,
     const st = 'framed';
     // (the composition keeps the Pokémon under the crosshair line, so it leaves the bottom of the frame sooner than it
     // did: by about 25° up, where it left at about 33°)
-    for (let p = -20; p <= 89; p += 1) assert.equal(cueAt(id, p), null, `${id} ${st} ${p}°: the body is in frame, no cue`);
+    for (let p = -20; p <= A.down; p += 1) assert.equal(cueAt(id, p), null, `${id} ${st} ${p}°: the body is in frame, no cue`);
     let prev = 0;
-    for (let p = -20; p >= -89; p -= 0.5) {
+    for (let p = -20; p >= -A.up; p -= 0.5) {
       const c = cueAt(id, p), a = c ? c.alpha : 0;
       assert.ok(a >= prev - 1e-9 && a - prev < 0.35, `${id} ${st} ${p}°: the cue fades in continuously (${prev.toFixed(2)} -> ${a.toFixed(2)})`);
-      if (c) assert.ok(c.dy > 0.9 && c.dx <= 0, `${id} ${st} ${p}°: points down (and left: the lens is on the right shoulder) ${c.dx.toFixed(2)}, ${c.dy.toFixed(2)}`);
+      if (c) assert.ok(c.dy > 0.9 && Math.abs(c.dx) < 1e-6, `${id} ${st} ${p}°: points straight down (the lens is on the body's axis) ${c.dx.toFixed(2)}, ${c.dy.toFixed(2)}`);
       prev = a;
     }
     // (X1b-2: "full by 45° up" was the tile rig's measured figure; on the 3D rig the cue is full from 41° to 46° up by
     // size, Pichu last: the record of docs/tasks/X1b-2.md)
-    const c89 = cueAt(id, -89);
-    assert.ok(c89 && c89.alpha === 1, `${id} ${st}: full cue at the up limit (${c89?.alpha})`);
+    const full = cueAt(id, -A.up);
+    assert.ok(full && full.alpha === 1, `${id} ${st}: full cue at the up limit (${full?.alpha})`);
   }
 });
 

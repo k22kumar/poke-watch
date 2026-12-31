@@ -29,7 +29,8 @@ import { RANGE } from '../../src/mods';
 import { worldOf } from '../../src/sim/worldquery';
 import { rigWorldFor } from '../../src/render/rigworld';
 import { cardPoint } from '../../src/render/framing';
-import { FRAMING, followDistance } from '../../src/rules/framing';
+import { FRAMING } from '../../src/rules/framing';
+import { followBack } from './restcamera';
 import { partnerFootprint, partnerHeight } from '../../src/rules/sizing';
 import { SPECIES_BY_ID } from '../../src/rules/species';
 import { PROTOTYPE } from '../../src/rules/heroes';
@@ -146,7 +147,7 @@ for (const site of SITES) {
       const [x, z] = site.at(r), y = ground(x, z, site.ref);
       if (!Number.isFinite(y) || !ctx.physics!.bodyClear(ctx.world, x, y, z, r, H, 2e-3)) { log(`  ${site.name} ${id}: the body does not fit at (${x.toFixed(2)}, ${z.toFixed(2)})`); continue; }
       const a = [x, y, z], k = o.scale / TEXELS_PER_METRE;
-      const follow = followDistance(H, o.outline.left, o.outline.right);
+      const follow = followBack(H, o.outline);
       for (let row = 0; row < 8; row++) {
         const fr = frameAlpha(id, 'idle', row);
         if (!fr) continue;

@@ -2,7 +2,7 @@
 // never a gate: only the owner's walk judges the camera.
 //   clearance  G0b's probe (scripts/g0b/camyard.ts on spike/g0b-shapes): the game's lens probe (render/rigworld.ts) at
 //              sample points in each enclosed place, 8 headings, the lens at the eye and the arm straight back; per place
-//              and body, the share of poses where the follow distance (FRAMING.law.share of the far bound) fits, where the
+//              and body, the share of poses where the follow distance (lib/restcamera.ts followBack) fits, where the
 //              far bound fits, the shortest free arm and the lens's clearance under what is overhead. A body that does not
 //              fit at a point (its capsule overlaps) is skipped there; "does not fit" when it fits at none.
 //   pull-in    the game's rig (render/rig3d.ts) riding a walk into and out of each place (scripts/lib/tightcases.ts
@@ -14,10 +14,11 @@
 import '../tests/setup/physics';
 import '../tests/setup/nav';
 import { rigWorldFor } from '../src/render/rigworld';
-import { cameraDistance, FRAMING } from '../src/rules/framing';
+import { cameraDistance } from '../src/rules/framing';
 import { worldOf } from '../src/sim/worldquery';
 import { disposeRun } from '../src/sim/run';
 import { meshRun } from './lib/meshwalk';
+import { followBack } from './lib/restcamera';
 import { measure, shapeCases, summarise } from './lib/tightcases';
 import type { MeshWorld } from '../src/sim/meshworld';
 
@@ -43,7 +44,7 @@ try {
   console.log('== clearance: place / body: follow fits %, far bound fits %, shortest free arm (m), lens clearance overhead (min, m), samples');
   for (const [place, pts, ref] of PLACES) {
     for (const [name, h, foot, f] of BODIES) {
-      const eye = h * f, far = cameraDistance(h), follow = far * FRAMING.law.share;
+      const eye = h * f, far = cameraDistance(h), follow = followBack(h);
       let n = 0, fitF = 0, fitFar = 0, shortest = Infinity, over = Infinity;
       for (const [x, z] of pts) {
         const y0 = Ph.bodySupportBelow(x, ref, z);

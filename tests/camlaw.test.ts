@@ -1,48 +1,23 @@
-// CL: the single framing source (src/rules/framing.ts, WORLDGEN3D Q7c, CL-Q4, CL-Q5, CL-Q8) and the anatomy table
-// (src/rules/anatomy.ts, CL-Q2, CL-Q6). The old renderer reads today's framing inputs from the source unchanged; the 3D
-// law, the band clamp and the generator's numbers are pinned here.
+// The single framing source (src/rules/framing.ts, WORLDGEN3D Q7c, CL-Q8) and the anatomy table (src/rules/anatomy.ts,
+// CL-Q2, CL-Q6): the camera's far bound, which the maps are sized for, and the generator's numbers are pinned here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultRules } from '../src/rules/defaults';
 import { SPECIES, SPECIES_BY_ID } from '../src/rules/species';
 import { bodyOf, partnerFootprint, partnerHeight } from '../src/rules/sizing';
 import { ANATOMY_OVERRIDES, anatomyOf, maxEyeFraction } from '../src/rules/anatomy';
-import { FRAMING, cameraClearance, cameraDistance, clampToBand, lensHeight, tallestBody } from '../src/rules/framing';
-import { CHASE_CONFIG } from '../src/render/camera';
+import { FRAMING, cameraClearance, cameraDistance, tallestBody } from '../src/rules/framing';
+import { CAMERA, shippedCamera } from '../src/rules/camera';
 
 const near = (a: number, b: number, eps = 1e-9) => Math.abs(a - b) <= eps;
 
-test('the old renderer reads today\'s framing inputs from the single source, unchanged', () => {
-  assert.deepEqual(CHASE_CONFIG.frame, { ref: 1.9, boom: 4.3, exp: 1, min: 1.8, max: 14, settle: 0.45 });
-  assert.deepEqual(CHASE_CONFIG.reticle, { side: 7, below: 3, reach: 4, rise: 0 });
-  assert.equal(CHASE_CONFIG.shoulderMax, 0.6);
-  assert.deepEqual(CHASE_CONFIG.elevation, [2, 40]);
-  assert.equal(CHASE_CONFIG.aimPitch.neutral, 11);
-  assert.equal(CHASE_CONFIG.lens.clear, 0.3);
-  assert.equal(CHASE_CONFIG.deck.clearance, 0.45);
-  for (const k of ['frame', 'reticle'] as const) assert.deepEqual(CHASE_CONFIG[k], FRAMING[k], `${k} is the source's`);
-});
-
-test('CL-Q8: the far bound of the 3D distance is 3.5 × the anatomy table\'s height inside 1.8–9.0 m; the max binds only above 2.57 m, no hero', () => {
-  // amended by the owner on 2026-11-28: the camera follows at `share` of this bound (tests/rig3d.test.ts); the bound
-  // itself, which the generator sizes spaces from, is as first recorded
-  assert.deepEqual([FRAMING.law.k, FRAMING.law.min, FRAMING.law.max], [3.5, 1.8, 9.0]);
-  assert.equal(cameraDistance(0.4), 1.8);
-  assert.ok(near(cameraDistance(1.2), 4.2));
-  assert.equal(cameraDistance(3.57), 9.0);
-  assert.ok(near(9.0 / 3.5, 2.5714285714285716));
-  const hariyama = anatomyOf(SPECIES_BY_ID.hariyama);
-  assert.ok(near(cameraDistance(hariyama.height), 3.5 * hariyama.height) && cameraDistance(hariyama.height) < 9, `Hariyama, the tallest hero, frames proportionally (${cameraDistance(hariyama.height)} m)`);
-});
-
-test('CL-Q4, CL-Q5: the lens is at the eye\'s height (no cap, never lifted); the band survives only as a clamp with its own test', () => {
-  for (const eye of [0.33, 0.6, 1.0, 1.95, 3.12]) assert.equal(lensHeight(eye), eye);
-  assert.deepEqual(FRAMING.band, { floor: 0.6, cap: 1.35 });
-  assert.equal(clampToBand(0.33), 0.33, 'the floor is min(0.60, eye): a low eye is not lifted');
-  assert.equal(clampToBand(0.6), 0.6);
-  assert.equal(clampToBand(1.0), 1.0);
-  assert.equal(clampToBand(1.35), 1.35);
-  assert.equal(clampToBand(3.0), 1.35, 'the cap');
+test('CL-Q8: the camera\'s far bound grows with the body between its least and the 9 m the maps are sized for, whatever the camera\'s values', () => {
+  assert.equal(FRAMING.farMax, 9.0);
+  assert.equal(cameraDistance(0.01), CAMERA.frame.min);
+  assert.equal(cameraDistance(50), FRAMING.farMax);
+  const x = shippedCamera((c) => { c.frame.k = 3; c.frame.min = 1; });
+  assert.ok(near(cameraDistance(1.2, x), 3.6));
+  assert.equal(cameraDistance(1, shippedCamera((c) => { c.frame.k = 50; c.frame.min = 50; })), FRAMING.farMax);
 });
 
 test('CL-Q8: the generator\'s camera numbers from the rules alone: ceiling 3.66, short side 10.18, keep-out 9.30 m', () => {

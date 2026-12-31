@@ -199,7 +199,7 @@ export const lifesteal: Mod = {
 - `docs/HAZARDS.md`, `docs/HABITAT_STATES.md`: liquids, edges, vents, ice and tide.
 - `docs/HABITATS.md`, `docs/HABITAT_AUDIT.md`, `docs/HABITAT_PLAYTEST.md`: habitat recipes, their gates and audits, and the tactical playtest record.
 - `docs/LOCATIONS.md`: the Pokémon-location generator.
-- `docs/THIRD_PERSON.md`, `docs/CAMERA.md`, `docs/THIRD_PERSON_IMPLEMENTATION.md`: the third-person camera as built, the fixed presets, and the spatial roadmap ledger.
+- `docs/CAMERA.md` (the game's camera), `docs/CAMERA_GUIDE.md` (every setting in plain words), `docs/THIRD_PERSON.md`, `docs/THIRD_PERSON_IMPLEMENTATION.md`: the third-person camera, the tile game's, and the spatial roadmap ledger.
 - `docs/AUDIO.md`: cries, the adaptive score, mixing.
 - `docs/SPECIES.md`, `docs/POKEMON_FIRST.md`, `docs/PIPELINE.md`, `docs/ICONS.md`, `docs/ASSETS.md`: species identity, the content pipeline, icons, assets and licensing.
 - `docs/PLAYABILITY.md`: the developer roster and readiness grading. `docs/CUSTOMISING.md`: how-to for roster, size, map and target changes.

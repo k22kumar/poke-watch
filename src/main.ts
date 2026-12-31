@@ -53,7 +53,7 @@ import { deepMerge, type DeepPartial } from './core/util';
 import type { Rules } from './rules/defaults';
 import { signalLookFrom } from './rules/signals';
 import { bodyPolicyFrom } from './rules/visibility';
-import { CAMX, applyCamxPreset, applyCamxValues, camxFrom, camxPresetFrom, camxValuesFrom } from './rules/camx';
+import { CAMERA, applyCameraValues, cameraShareFrom } from './rules/camera';
 import { teamPalettes, toHex } from './rules/teamcolours';
 import { cries } from './assets/cries';
 import { artLoader } from './assets/loader';
@@ -91,8 +91,8 @@ const DEFAULT_SPECIES = 'charmander';
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const audio = new Audio();
 const input = new Input(canvas);
-// task TW3: the experiment camera's raw mouse, asked at the next pointer lock (rules/camx.ts CAMX.rawMouse)
-input.rawMouse = () => CAMX.on && CAMX.rawMouse;
+// the camera's raw mouse, asked at the next pointer lock (rules/camera.ts CAMERA.rawMouse)
+input.rawMouse = () => CAMERA.rawMouse;
 
 // defaults and the migration of a saved copy (third person for new players; a camera the player picked is kept): ui/settings.ts
 let savedSettings: unknown = {};
@@ -123,12 +123,8 @@ const perfHud = params.has('perf') ? new PerfHud() : null;
 // the camera lab (?camlab; docs/RENDER3D.md "Camera lab"): a readout of the game's camera and
 // keys that restart the exercise as another Pokémon or from another start point. Absent without the parameter
 const camlab = params.has('camlab');
-// task TW3: the experiment camera (?camx=1, or the testing panel's "Camera" switch; rules/camx.ts), off by default
-if (camxFrom(params)) CAMX.on = true;
-// a camera preset at load (?campreset=<index>: rules/camx.ts CAMX_PRESETS)
-{ const k = camxPresetFrom(params); if (k !== null) applyCamxPreset(k); }
 // a shared camera's changed values (?cam=path:value,...: a tester's report link; src/ui/tuning.ts shows them as edits)
-{ const cam = params.get('cam'); if (cam) applyCamxValues(camxValuesFrom(cam)); }
+{ const shared = cameraShareFrom(location.search); if (shared) applyCameraValues(shared.values); }
 let lab: CamLab | null = null;
 // live camera values on screen (?values=1, or the tuning panel's "Values"; src/ui/camvalues.ts), off by default
 const camValues = new CamValues(document.body, location.search);
@@ -852,9 +848,9 @@ async function boot() {
     // it); pokewatch.become('lapras') restarts the current run as that species
     roster: () => playRoster().map((r) => ({ id: r.id, tier: r.tier, opening: r.opening, reasons: r.reasons.join('; ') })),
     become,
-    // third-person camera tuning, live (docs/THIRD_PERSON.md): e.g. pokewatch.chase.frame.boom = 3.2 (the back distance
-    // for a 1.45 m outline), pokewatch.chase.reticle.side = 9 (degrees the Pokémon keeps left of the crosshair),
-    // pokewatch.chase.lean = false; pokewatch.renderer.subjectBox() is where its drawn frame lies on screen
+    // third-person camera tuning, live (docs/THIRD_PERSON.md): the camera's values are the testing panel's
+    // (rules/camera.ts CAMERA, on pokewatch.renderer.rig.x), its fixed numbers here, e.g. pokewatch.chase.lean = false;
+    // pokewatch.renderer.subjectBox() is where its drawn frame lies on screen
     chase: CHASE_CONFIG,
     // task TW2: the testing values (rules/picture.ts PICTURE), live: e.g. pokewatch.picture.silhouette.opacity = 1
     picture: PICTURE };

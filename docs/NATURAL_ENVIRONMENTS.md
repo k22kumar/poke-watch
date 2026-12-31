@@ -570,7 +570,7 @@ R13 to R17 were not on the brief's list. The spike and the use cases ran into th
 ### R14 The lens passes box props only
 
 - **Set by:** src/render/rigworld.ts `PropIndex` (I2b; the owner's 2026-11-18 rule that props never stop the lens);
-  F165.
+  F165. *Superseded (D69, 2026-12-30): solid cover, props included, stops the lens; only what stops no shot passes it.*
 - **Original problem.** The lens must pass props and dissolve them, and the index tested boxes only because props were
   boxes.
 - **Still relevant?** The rule is; the box test is not: a convex `cover`, `foliage` or `trunk` piece would stop the lens

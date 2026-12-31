@@ -99,7 +99,7 @@ export function aboveAnchor(sil: Silhouette | undefined, state: AnimState, row: 
 const SETTLE_RATE = 3;
 /** falling, the smooth lift's growth eases out over this share of the reach under the anchor */
 const EASE_IN = 0.5;
-/** The smooth lift (task TW3, rules/camx.ts CAMX.fall): the reach below the anchor times a smoothstep of the feet's height
+/** The smooth lift (rules/camera.ts CAMERA.fall): the reach below the anchor times a smoothstep of the feet's height
  *  over the support across `span` m, so near the ground the card moves exactly as the body does, taking off and landing.
  *  While the body falls the lift grows by at most `share` of the way fallen: the picture never goes up over an edge.
  *  `edge`: a standing card's lift at a top's edge (edgeLift). `most`: the lift the crosshair leaves room for */

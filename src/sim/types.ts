@@ -47,7 +47,7 @@ export interface InputFrame {
  *  normalises it) */
 export interface AimRay {
   ox: number; oy: number; oz: number; dx: number; dy: number; dz: number;
-  /** task TW3: 0 when the camera that sent the ray passes no solid a shot meets (the experiment camera, rules/camx.ts):
+  /** task TW3: 0 when the camera that sent the ray passes no solid a shot meets (the game's camera, rules/camera.ts):
    *  the aim then passes no prop between the lens and the eye's plane (sim/aim.ts lensSideSolid), so the crosshair rests
    *  on what the frame draws. Absent: the props the lens passes today (physics' lensPasses). The coupling of the aim to
    *  the camera's lens rule is TW4's to remove (D61) */
