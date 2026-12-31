@@ -10,12 +10,19 @@ import os from 'node:os';
 export const DISTURBED_EXIT = 75;
 
 /** What other programs may use while a speed check measures (docs/tasks/QM7.md "Measured"). `gpu`: the share of the time that
- *  their work holds the graphics chip, 0 to 1. `cores`: the processor cores that they keep busy. The key is a gate's `speed`. */
+ *  their work holds the graphics chip, 0 to 1. `gpuPeak`: the same in the busiest second. The check judges its slowest frames, so
+ *  a short load moves the number while the mean stays low. `cores`: the processor cores that they keep busy. The key is a
+ *  gate's `speed`. */
 export const LIMITS = {
-  'gpu-release': { gpu: 0.1 },
+  'gpu-release': { gpu: 0.1, gpuPeak: 0.2 },
   'perf-sim': { cores: 8 },
   shapechange: { cores: 5 },
 };
+/** The runner's repeats of a disturbed check: the longest wait of a run for a quiet machine (minutes; `--wait`), how many quiet
+ *  readings in a row a check waits for, and the length of one (s). */
+export const REPEAT = { waitMin: 30, readings: 3, sec: 5 };
+/** a lap shorter than this (s) is the rest of a measurement: it counts in the mean, not as a busiest second */
+const WHOLE_LAP = 0.5;
 
 const read = (cmd, ...args) => { const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: 5000, maxBuffer: 64 << 20 }); return r.status === 0 ? r.stdout : ''; };
 
@@ -78,16 +85,17 @@ export function quietest(laps, n) {
   return out;
 }
 
-/** What the laps say as two numbers: the busiest lap's cores, and the mean graphics share. Null: not read. */
+/** What the laps say: the busiest lap's cores, the mean graphics share and the busiest lap's. Null: not read. */
 export function readings(laps) {
   const c = laps.filter((l) => l.cores !== null), g = laps.filter((l) => l.gpu !== null), sec = g.reduce((n, l) => n + l.sec, 0);
-  return { cores: c.length ? Math.max(...c.map((l) => l.cores)) : null, gpu: sec ? g.reduce((n, l) => n + l.gpu * l.sec, 0) / sec : null };
+  return { cores: c.length ? Math.max(...c.map((l) => l.cores)) : null, gpu: sec ? g.reduce((n, l) => n + l.gpu * l.sec, 0) / sec : null, gpuPeak: g.length ? Math.max(0, ...g.filter((l) => l.sec >= WHOLE_LAP).map((l) => l.gpu)) : null };
 }
 
 /** Why a reading is disturbed, or null. Low power mode and thermal pressure slow the machine itself, so they count too. */
 export function disturbance(laps, limit, states = []) {
   const r = readings(laps), why = [];
   if (limit.gpu !== undefined && r.gpu !== null && r.gpu > limit.gpu) why.push(`other programs held the graphics chip ${(100 * r.gpu).toFixed(0)} % of the time (limit ${100 * limit.gpu} %)`);
+  else if (limit.gpuPeak !== undefined && r.gpuPeak !== null && r.gpuPeak > limit.gpuPeak) why.push(`other programs held the graphics chip ${(100 * r.gpuPeak).toFixed(0)} % of one second (limit ${100 * limit.gpuPeak} %)`);
   if (limit.cores !== undefined && r.cores !== null && r.cores > limit.cores) why.push(`other programs kept ${r.cores.toFixed(1)} processor cores busy (limit ${limit.cores})`);
   if (states.some((s) => s.energyMode === 'low')) why.push('the computer was in low power mode');
   const hot = Math.max(0, ...states.map((s) => s.thermalPressure ?? 0));
@@ -101,6 +109,7 @@ export function reportMachine(check, laps, states, measured) {
   const r = readings(laps), limit = LIMITS[check], hot = Math.max(...states.map((s) => s.thermalPressure ?? -1));
   const said = [
     limit.gpu !== undefined && `graphics chip ${r.gpu === null ? 'not read' : `${(100 * r.gpu).toFixed(0)} %`} (limit ${100 * limit.gpu} %)`,
+    limit.gpuPeak !== undefined && r.gpuPeak !== null && `at most ${(100 * r.gpuPeak).toFixed(0)} % in a second (limit ${100 * limit.gpuPeak} %)`,
     limit.cores !== undefined && `${r.cores === null ? 'cores not read' : `${r.cores.toFixed(1)} cores`} (limit ${limit.cores})`,
   ].filter(Boolean).join(', ');
   console.log(`machine: other programs' use: ${said}; thermal pressure ${hot < 0 ? 'not read' : hot}`);

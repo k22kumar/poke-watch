@@ -44,11 +44,11 @@ import path from 'node:path';
 import { balanceNotice } from './lib/balancenotice';
 import { GATES, PROFILE_NAMES, limitOf, type GateDef, type ProfileName } from './lib/gateprofiles';
 import {
-  BUILD_COPIES, COMPARES, QUIET, KEEP_BUILDS, browserMissing, buildsToPrune, defaultJobs, judge, checkSummary, fill, git, limitWorkers, parseProfiles, planProfiles,
+  BUILD_COPIES, COMPARES, KEEP_BUILDS, browserMissing, buildsToPrune, defaultJobs, judge, checkSummary, fill, git, limitWorkers, parseProfiles, planProfiles,
   profileSlice, refPaths, schedule, shellLine, snapshot, summarize, venvPython, isDisturbed, repeats, type Ctx, type GateResult, type Job, type RefResult, type Summary,
 } from './lib/gaterun';
 import { parseRunLog } from './lib/loadstats.mjs';
-import { LIMITS, disturbance, startWatch } from './lib/machineload.mjs';
+import { LIMITS, REPEAT, disturbance, startWatch } from './lib/machineload.mjs';
 import { cpuNote, installed, machineState, recordPath, recordText, runLogPath, treeHashes, type RunLine } from './lib/runcost';
 
 const argv = process.argv.slice(2);
@@ -58,7 +58,7 @@ if (!profiles) {
   console.error(`usage: npx tsx scripts/gates.ts --profile <${PROFILE_NAMES.join('|')}>[,<another>...] [--jobs N] [--wait <minutes>] [--no-ref] [--base <commit>] [--python <path>] [--list]`);
   process.exit(2);
 }
-const waitMin = Number(opt('--wait') ?? 30);
+const waitMin = Number(opt('--wait') ?? REPEAT.waitMin);
 if (!(waitMin >= 0)) { console.error('--wait needs a number of minutes'); process.exit(2); }
 const profile = profiles.join('+');
 const root = path.resolve(import.meta.dirname, '..');
@@ -138,7 +138,7 @@ const repeat = repeats(results, {
   waitSec: waitMin * 60,
   busy: async (open) => {
     const w = startWatch({ cores: true, gpu: true });
-    await new Promise((r) => setTimeout(r, QUIET.sec * 1000));
+    await new Promise((r) => setTimeout(r, REPEAT.sec * 1000));
     const lap = w.lap(), state = machineState();
     return new Map(open.map((j) => [j.key, disturbance([lap], LIMITS[gateOf(j.key)!.speed!], [state])]));
   },

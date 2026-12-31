@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { DISTURBED_EXIT } from './machineload.mjs';
+import { DISTURBED_EXIT, REPEAT } from './machineload.mjs';
 import { MARK, startStop, watchRunner } from './proctree.mjs';
 import { canMeasure, NO_COST, takeCost, timed, type Cost, type RunContext } from './runcost';
 import { GATES, PROFILES, type CompareName, type GateDef, type JudgeName, type ProfileName, type ReferenceDef } from './gateprofiles';
@@ -438,9 +438,6 @@ export async function schedule(jobs: Job[], cap: number, hooks: { start?(j: Job)
 /** A speed check that exits with DISTURBED_EXIT gave no verdict. The same code from any other gate is a failure. */
 export const isDisturbed = (g: Pick<GateDef, 'speed'>, exit: number | null) => !!g.speed && exit === DISTURBED_EXIT;
 
-/** How many quiet readings in a row a speed check waits for, and the length of one (s). */
-export const QUIET = { readings: 3, sec: 5 };
-
 /** Picks the disturbed job to run again, for `schedule`'s `again`: it reads the machine until it is quiet for one of them,
  *  or until `waitSec` have passed since the first call. Then it gives null, and what is disturbed stays so. The jobs wait
  *  together, because a load that disturbs one check can leave another alone. `busy` takes one reading and says, for each
@@ -461,7 +458,7 @@ export function whenQuiet(o: {
         const w = why.get(j.key) ?? null;
         quiet.set(j.key, w === null ? (quiet.get(j.key) ?? 0) + 1 : 0);
         if (w !== null && !told.has(j.key)) { told.add(j.key); o.say?.(j, w); }
-        if (quiet.get(j.key)! >= QUIET.readings) return j;
+        if (quiet.get(j.key)! >= REPEAT.readings) return j;
       }
     }
     return null;

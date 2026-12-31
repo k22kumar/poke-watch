@@ -7,8 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { GATES } from '../scripts/lib/gateprofiles';
-import { QUIET, checkSummary, isDisturbed, repeats, schedule, summarize, whenQuiet, type GateResult, type Job } from '../scripts/lib/gaterun';
-import { DISTURBED_EXIT, LIMITS, disturbance, gpuBetween, otherCores, parseGpuClients, quietest, readings, startWatch, treeOf, type Lap } from '../scripts/lib/machineload.mjs';
+import { checkSummary, isDisturbed, repeats, schedule, summarize, whenQuiet, type GateResult, type Job } from '../scripts/lib/gaterun';
+import { DISTURBED_EXIT, LIMITS, REPEAT, disturbance, gpuBetween, otherCores, parseGpuClients, quietest, readings, startWatch, treeOf, type Lap } from '../scripts/lib/machineload.mjs';
 import { reuseOf } from '../scripts/lib/prereview';
 
 const lap = (cores: number | null, gpu: number | null = null, sec = 1): Lap => ({ sec, cores, gpu });
@@ -41,7 +41,12 @@ test('speed checks: a reading over its limit is disturbed, one that could not be
   assert.match(disturbance([lap(null, 0.2)], { gpu: 0.1 })!, /graphics chip 20 % of the time \(limit 10 %\)/);
   assert.equal(disturbance([lap(null, null)], { cores: 4, gpu: 0.1 }), null);
   assert.equal(disturbance([lap(9, 0.9)], {}), null, 'only what the check has a limit for');
-  assert.deepEqual(readings([lap(null, 0, 1), lap(null, 0.5, 3)]), { cores: null, gpu: 0.375 }, 'weighted by time');
+  assert.deepEqual(readings([lap(null, 0, 1), lap(null, 0.5, 3)]), { cores: null, gpu: 0.375, gpuPeak: 0.5 }, 'weighted by time');
+  // a short load moves a p95 (its slowest 5 % of frames) while the mean stays low
+  const burst = [0, 0, 0.3, 0.3, 0, 0, 0, 0].map((g) => lap(null, g)), both = LIMITS['gpu-release'];
+  assert.ok(readings(burst).gpu! < both.gpu!);
+  assert.match(disturbance(burst, both)!, /graphics chip 30 % of one second \(limit 20 %\)/);
+  assert.equal(disturbance([...Array(8).fill(lap(null, 0.05)), lap(null, 0.5, 0.1)], both), null, 'the rest of a second is no busiest second');
   // the machine itself slowed down
   assert.match(disturbance([lap(0)], { cores: 4 }, [{ energyMode: 'automatic', thermalPressure: 0 }, { energyMode: 'automatic', thermalPressure: 2 }])!, /thermal pressure 2/);
   assert.match(disturbance([lap(0)], { cores: 4 }, [{ energyMode: 'low', thermalPressure: 0 }])!, /low power mode/);
@@ -100,11 +105,11 @@ test('speed checks: the wait ends after some quiet readings in a row, or when it
     let n = 0; const said: string[] = [];
     clock = 0;
     const pick = whenQuiet({ disturbed: () => true, waitSec, now: () => clock, say: (j, w) => { said.push(`${j.key} ${w}`); },
-      busy: async (jobs) => { clock += QUIET.sec * 1000; const w = loads[Math.min(n++, loads.length - 1)]; return new Map(jobs.map((j) => [j.key, j.key === 'gpu-release' ? 'a game' : w])); } });
+      busy: async (jobs) => { clock += REPEAT.sec * 1000; const w = loads[Math.min(n++, loads.length - 1)]; return new Map(jobs.map((j) => [j.key, j.key === 'gpu-release' ? 'a game' : w])); } });
     return pick(keys.map((k) => at(k))).then((j) => ({ key: j?.key ?? null, n, said }));
   };
-  assert.deepEqual(await run(['busy', null, 'busy', null], 600), { key: 'shapechange', n: 3 + QUIET.readings, said: ['shapechange busy'] }, 'a busy reading starts the count again, and is said once');
-  assert.deepEqual(await run(['busy'], 60), { key: null, n: 60 / QUIET.sec, said: ['shapechange busy'] });
+  assert.deepEqual(await run(['busy', null, 'busy', null], 600), { key: 'shapechange', n: 3 + REPEAT.readings, said: ['shapechange busy'] }, 'a busy reading starts the count again, and is said once');
+  assert.deepEqual(await run(['busy'], 60), { key: null, n: 60 / REPEAT.sec, said: ['shapechange busy'] });
   assert.equal((await run([null], 0)).n, 0, 'no waiting time: no repeat');
   assert.equal((await run([null], 600, ['gpu-release', 'shapechange'])).key, 'shapechange', 'a load on the graphics chip does not hold a check that needs the processor');
 });
@@ -118,7 +123,7 @@ async function standIn(codes: number[], waitSec: number) {
     const prog = `const fs=require('fs');const n=+fs.readFileSync(${JSON.stringify(count)});fs.writeFileSync(${JSON.stringify(count)},String(n+1));console.log('try',n+1);process.exit(${JSON.stringify(codes)}[n])`;
     const job = (key: string, argv: string[]): Job => ({ ...at(key, path.join(dir, `${key}.log`)), argv, cwd: dir });
     let clock = 0;
-    const repeat = repeats(results, { waitSec, now: () => clock, busy: async () => { clock += QUIET.sec * 1000; return new Map(); } });
+    const repeat = repeats(results, { waitSec, now: () => clock, busy: async () => { clock += REPEAT.sec * 1000; return new Map(); } });
     await schedule([job('shapechange', [process.execPath, '-e', prog]), job('other', [process.execPath, '-e', 'setTimeout(()=>{},400)'])], 4, {
       skip: () => false, start: (j) => { order.push(j.key); }, again: repeat.again,
       end: (j) => {
@@ -134,7 +139,7 @@ async function standIn(codes: number[], waitSec: number) {
 
 test('speed checks: the runner repeats a disturbed check until it gets a verdict, and keeps every try', { skip: process.platform === 'win32' }, async () => {
   const D = DISTURBED_EXIT;
-  const [pass, fail, over] = await Promise.all([standIn([D, D, 0], 600), standIn([D, 1], 600), standIn([D, D, D, D, D], 2 * QUIET.readings * QUIET.sec)]);
+  const [pass, fail, over] = await Promise.all([standIn([D, D, 0], 600), standIn([D, 1], 600), standIn([D, D, D, D, D], 2 * REPEAT.readings * REPEAT.sec)]);
   assert.deepEqual([pass.r.status, pass.ok, pass.r.note, pass.r.log], ['pass', true, 'try 3', 'shapechange.try3.log']);
   assert.deepEqual(pass.r.earlier!.map((a) => [a.note, a.log]), [['try 1', 'shapechange.log'], ['try 2', 'shapechange.try2.log']]);
   assert.deepEqual(pass.order.slice(2), ['shapechange', 'shapechange'], 'the repeats come after every other gate');

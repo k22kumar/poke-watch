@@ -6,8 +6,8 @@
 //   node tools/gpugate.mjs <build dir>/index.html [--crowd 50] [--seconds 8] [--warm 3] [--query 'k=v&…']
 // Prints one `ok` or `FAIL` line for the WebGL 2 budget and one JSON line per backend; exits 1 on a FAIL (and when the
 // WebGL 2 backend gives no GPU times: a gate that cannot measure is not a pass). While other programs use the graphics chip
-// it gives no verdict: it prints `disturbed:` with the reason and exits with 75 (task QM7, scripts/lib/machineload.mjs). Their
-// work moves the number both ways, so a number within the budget proves nothing then either (docs/tasks/QM7.md "Measured").
+// it gives no verdict: it prints `disturbed:` with the reason and exits with 75 (task QM7, scripts/lib/machineload.mjs). Beside
+// their work a number within the budget proves nothing either (docs/tasks/QM7.md "Measured").
 import { chromium } from 'playwright';
 import path from 'node:path';
 import { DISTURBED_EXIT, machineState, reportMachine, startWatch } from '../scripts/lib/machineload.mjs';

@@ -64,9 +64,9 @@ not guard it as well.
 - A gate over its time limit (15 minutes, or ten times its `est`) is stopped and fails, and its note says so. The limit is
   for a gate that hangs. Do not raise it to pass a slow gate (QM4).
 - Never ask the owner to close the game for a check (D76). The speed checks (`gpu-release`, `perf-sim-mesh-50`, `shapechange`) read what
-  other programs do while they measure (`scripts/lib/machineload.mjs`; the limits are its table `LIMITS`). Over a limit, in low power
+  other programs do while they measure (`scripts/lib/machineload.mjs`; the limits and the waiting time are its tables `LIMITS` and `REPEAT`). Over a limit, in low power
   mode or under thermal pressure, a check is **disturbed**: it prints its number and the reason, and gives no verdict, also when
-  the number is within the budget. A busy graphics chip moves the number both ways (QM7).
+  the number is within the budget: beside other work the number proves nothing (docs/tasks/QM7.md "Measured").
 - The runner repeats a disturbed check by itself: after the other gates, on a quiet machine, alone. It waits up to 30 minutes
   (`--wait <minutes>`; 0 turns the repeats off). Start a run in the background when a game is open. A paused game leaves the
   checks alone; the title and a match disturb `gpu-release`. The run that ends "GATES DISTURBED" is not a pass: run the profile

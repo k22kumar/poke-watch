@@ -101,17 +101,21 @@ headless browsers used the chip for part of the time; those readings are in the 
 
 | Beside | Others' share of the chip | p95 (ms) |
 |---|---|---|
-| Nothing | 7 %, 5 % | 2.46, 2.50 |
-| A paused game | 3 %, 3 % | 2.55, 2.58 |
+| Nothing | 7 %, 5 %, 1 %, and 0 % (six readings, three of them the reviewer's) | 2.46, 2.50, 1.99, and 2.46 to 2.63 |
+| A paused game | 3 %, 3 %, 0 %, 0 % | 2.55, 2.58, 2.44, 2.62 |
 | The title | 17 % | **4.45** |
 | A game that plays | 24 % | **5.16** |
 | A game that plays, and another session | 58 % | **9.04** |
 | Another session | 25 %, 34 %, 52 % | 2.35, 2.07, 3.41 |
 | The title or a paused game, and another session | 26 %, 55 %, 52 % | 2.01, 1.87, **4.25** |
+| A game that plays for a part of the 8 seconds | 3 %, 8 %, 9 %; in the busiest second 24 %, 30 %, 26 % | 2.75, 2.37, **4.56** |
+| Other graphics work for a part of the time (the reviewer) | 7 to 9 % | 2.86, 2.91, 3.09 |
 
-- Other work moves the number both ways. That it can also be faster is measured; the cause is not (a higher clock of the busy chip is likely).
-  So a disturbed number within the budget proves nothing, and it is no pass.
-- The limit is 10 %: over every quiet and paused reading, under the title's.
+- On a quiet machine the number is between 1.99 and 2.63 ms. Beside other work it is between 1.87 and 9.04 ms. That other work can make it
+  smaller is not established. A number that moves this much proves nothing, so a disturbed one within the budget is no pass.
+- The limits: 10 % of all the time, over every quiet and paused reading and under the title's; and 20 % of the busiest second. The check judges
+  its slowest 5 % of frames, about 0.4 of the 8 seconds. So a short load moves the number while the mean stays low: 9 % gave 4.56 ms, a
+  wrong FAIL (review round 1). Of the quiet and paused seconds the busiest read 20 % (at 2.50 ms), all others 12 % or less.
 
 `shapechange` (p95 at most 2, p99 at most 3 ms) and `perf-sim-mesh-50` (the same bar), min of 3:
 
@@ -132,8 +136,11 @@ headless browsers used the chip for part of the time; those readings are in the 
 A planted slowdown is a FAIL, not "disturbed": `gpu-release` with 900 Pokémon 4.02 ms (others 8 % of the chip); `shapechange` with 260
 Pokémon p95 2.31, p99 3.53 ms (others 2.1 cores); `perf-sim` at 50 with Node's optimiser off p95 4.94, p99 10.62 ms (others 6.8 cores).
 
-**In the runner.** The `full` run of 81318b0 (725 s) met another session's work. `perf-sim-mesh-50` and `shapechange` said "disturbed" (7.5 and
-4.9 cores), waited 15 s each for three quiet readings, and passed on the second try. No one closed or started anything for it.
+**In the runner.** Two runs met a load, and the check passed by itself in the same run.
+- The `full` run of the first version (81318b0, before the rebase onto HC-P; 725 s) met another session's work. `perf-sim-mesh-50` and
+  `shapechange` said "disturbed" (7.5 and 4.9 cores, over the first limit of 4; today's limits of 8 and 5 would let both judge), waited 15 s
+  each for three quiet readings, and passed on the second try.
+- The reviewer's `render` run of 157cfd2, beside a graphics load: `gpu-release` said "disturbed" (32 %, 2.02 ms), then passed (0 %, 2.51 ms).
 
 **Ordinary use of the computer** can hold `gpu-release` back too: an app and the window system together read 19 % for some minutes.
 - Not measured: a hidden tab. Headless Chrome cannot hide a page. QM1 read 0 draws a second there, like a pause since QM8.
@@ -145,6 +152,10 @@ Pokémon p95 2.31, p99 3.53 ms (others 2.1 cores); `perf-sim` at 50 with Node's 
   summaries and the tests of their form stay valid.
 - *Low power mode and thermal pressure count as disturbed.* Alternatives: only print them. Both slow the machine itself, so a verdict would be
   about the machine. Their effect on the numbers was not measured. Cost: work that finishes in low power mode waits until the mode changes.
+- *Two limits for the graphics chip, the mean and the busiest second.* Alternatives: the mean alone (it let a wrong FAIL through); the busiest second
+  alone (the title holds the chip 14 to 19 % of every second, and a quiet one can read 20 %).
+- *The limits and the waiting time are at the top of `scripts/lib/machineload.mjs`* (`LIMITS`, `REPEAT`), not in the gates' table: `gpugate.mjs`
+  runs in plain Node and cannot read the TypeScript table. A gate names its row (`speed`).
 - *30 minutes of waiting.* A run holds its session meanwhile. `--wait` changes it.
 - *The reading is in the checks, not around them in the runner.* Only the check knows the seconds in which it measures, and a check that is run by
   hand has the same guard.
@@ -156,3 +167,9 @@ Pokémon p95 2.31, p99 3.53 ms (others 2.1 cores); `perf-sim` at 50 with Node's 
 - Linux and Windows: no graphics reading, no thermal reading. The checks give a verdict there and say "not read".
 - A program that runs on the graphics chip and ends between two readings (1 s) takes that second's time with it.
 - Memory traffic of other programs is not read.
+
+### Review round 1 (2026-12-31): FIX, 1 blocking item, 5 record items
+
+- Blocking: `gpu-release` judged beside a load that covered only a part of the measured time, because the mean stayed under 10 %. Now the
+  busiest second has a limit too. A test holds a burst whose mean is under the limit.
+- Record: the quiet readings, "also faster", what the runs show, the place of the settings, the name of the first version. Done.
