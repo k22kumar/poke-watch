@@ -94,7 +94,7 @@ and what it supersedes: ROADMAP D69.
 ### Scope, item by item
 
 1. **The camera's data** is `CAMERA` in `src/rules/camera.ts` (it was `camx.ts`). Its values are preset 9's, as the owner chose them;
-   only the look ahead is new. The flag, presets 0 to 8, the shoulder and its swap, the old law (`FRAMING.law`, `lawOf`) and their rows are
+   only the tight-space values are new: the look ahead, and going down under a roof (`under`). The flag, presets 0 to 8, the shoulder and its swap, the old law (`FRAMING.law`, `lawOf`) and their rows are
    gone. A link with `camx` or `campreset` opens the game's camera and prints a warning.
 2. **The 37 tests**: the next section.
 3. **Pinned**: `tests/camera-rules.test.ts` (it was `camx.test.ts`) and `tests/camshape.test.ts` hold the rules of docs/tasks/TW3.md on every
@@ -141,14 +141,15 @@ Made again on main 2ce722d with preset 9 forced on: the same 37 fail.
 | the distance is 60 % of the far bound | retired: the distance comes from the body's size. The far bound is held by "one rule frames every species" |
 | the shoulder's keep-out | retired: no shoulder |
 | locked to the Pokémon | retargeted |
-| one rule frames every species | retargeted |
+| one rule frames every species | retargeted to the distance and the maps' clearances. Its check that the lens is no higher than CL-Q4 put it is retired: the lens stands over the head, above the 3.66 m ceiling figure for 25 of 240 measured bodies (docs/WORLDGEN3D.md CL-Q4) |
 | the camera is its data | retargeted: other values, another camera; no row per Pokémon |
 | F130: the lens never rests within a solid's clearance | retargeted |
 | **tuning.test.ts** (1): the comparison returns to each preset | retired: one camera |
 
 Also changed, though green with preset 9 on: the tests of the presets, the shortcuts and the flag that remained (`camx`, `camshape`,
 `tuning`, `rig3d-aim`), `camlaw` (its old-renderer inputs), `shapeground` and `shapechange` (their prop stops no shot, because solid cover
-stops the lens now).
+stops the lens now), `shipped` (the order of the ignored parameters, and a new test of the retired ones), `viewsample` (the lens is on the
+body's axis, no shoulder) and `camvalues` (the names of what sets the distance).
 
 ### Decided without asking (D10)
 

@@ -97,7 +97,7 @@ Heights: Onix 2.78 m, Hariyama and Feraligatr 2.29, Snorlax 2.22; the capture-on
 | Navigation class | footprint ≥ `rules.size.heavyRadius` (0.5 m) is wide (`navWide`); on the navmesh, wide and under `DIAG_R` is the large group, else extra large | `src/sim/world.ts` (wide field), `src/sim/navseam.ts` (width group, `rules.nav.groups`), `src/sim/placement.ts` (spawn room), `src/world/locgen/validate.ts` (`wide` gate) |
 | Habitat navigation profiles | frozen validated constants (`VALIDATED_PROFILES`, pivot step 3; they no longer read species) | `src/world/habitat/mode.ts` (`profilesFor`) |
 | Weight class (guard, push, knockback) | canonical mass, not size | `weightClass` in `src/rules/species.ts` |
-| Third-person camera framing (2026-11-18) | `visualM` sets the boom (one law, `CHASE_CONFIG.frame`) and so the shoulder offset; class height × 0.8 sets the pivot | `src/render/chaseinput.ts` (`chaseSubject`), `src/render/camera.ts` (`chaseBoom`, `chasePivot`); `docs/THIRD_PERSON.md` "Size" |
+| Third-person camera framing of the old renderer (2026-11-18); the game's camera since D69 is `CAMERA` in `src/rules/camera.ts`, docs/CAMERA.md | `visualM` sets the boom (one law, `CHASE_CONFIG.frame`) and so the shoulder offset; class height × 0.8 sets the pivot | `src/render/chaseinput.ts` (`chaseSubject`), `src/render/camera.ts` (`chaseBoom`, `chasePivot`); `docs/THIRD_PERSON.md` "Size" |
 
 Planar (legacy) shots still leave a partner from a fixed +0.8 m, so muzzle and eye heights for the habitat validator stay on the sprite-derived heights. Spatial shots (the chase camera's direct shots, `docs/THIRD_PERSON_IMPLEMENTATION.md` §13) leave from the class muzzle in the row above: Tiny 0.36 m, Medium 0.72 m, Extra Large 1.44 m up.
 

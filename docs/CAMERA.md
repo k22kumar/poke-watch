@@ -58,7 +58,8 @@ opponents through cover").
 - **Under a roof** the lens goes down and keeps its distance. It does not come in close.
 - **Out again.** The lens waits 0.25 s after there is room, then eases out over 0.45 s.
 - **The view is never touched**: not its direction, not its field of view, not the aim.
-- **Nothing new is shown.** The lens never stands behind something that stops a shot, as the Pokémon's eye sees it.
+- **Nothing new is shown.** The lens takes no place behind something that stops a shot, as the Pokémon's eye sees it. In the 300
+  measured runs it stood behind a solid in 1 frame (18 before the tight-space rules).
 - The rules in detail, what still jumps and the measurements: docs/RENDER3D.md "Tight spaces (task TW3-P)".
 
 **Your Pokémon stays in view** (D57 item 2). The rig tests nine points on the body. When solids hide over 15 % of them for
@@ -70,8 +71,8 @@ view. The coloured outline shows only what stays hidden after that, and its fill
 
 - The view's direction is the player's input alone, unless "Turn smoothing" is on.
 - The crosshair's ray is the drawn view.
-- Every offset is applied after the arm and cut, so the lens keeps its clearance from a solid and never stands behind
-  one.
+- Every offset is applied after the arm and cut, so a lens at rest keeps its clearance from a solid and does not stand
+  behind one.
 - No body's camera is farther than the far bound. The generator's rooms did not move (ROADMAP F138).
 
 **The aim.** The crosshair's ray carries `lensPass: 0` (`src/sim/types.ts` AimRay). The aim then passes no prop on the
