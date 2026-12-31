@@ -16,7 +16,6 @@ import { Rig3D } from '../src/render/rig3d';
 import { rigWorldFor, type RigWorld } from '../src/render/rigworld';
 import { classOutline } from '../src/render/framing';
 import { anatomyOf } from '../src/rules/anatomy';
-import { lawFor } from '../src/rules/framing';
 import type { MeshWorld } from '../src/sim/meshworld';
 import { chaseSubject } from '../src/render/chaseinput';
 import { bodyOf } from '../src/rules/sizing';
@@ -96,7 +95,7 @@ class Host {
   render(real: number) {
     const c = this.ctx, P = c.player, a = clamp(this.acc / c.dt, 0, 1), an = anatomyOf(P.species, c.rules);
     this.probe = rigWorldFor(c, (c.world as unknown as MeshWorld).model, this.probe);
-    this.rig.update({ dt: real, x: P.px + (P.x - P.px) * a, y: P.py + (P.y - P.py) * a, z: P.pz + (P.z - P.pz) * a, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: classOutline(chaseSubject(c).visual), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe: this.probe }, { pitchRange: lookPitchRange(), fovOffset: 0 });
+    this.rig.update({ dt: real, x: P.px + (P.x - P.px) * a, y: P.py + (P.y - P.py) * a, z: P.pz + (P.z - P.pz) * a, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: classOutline(chaseSubject(c).visual), lookYaw: 0, lookPitch: 0, probe: this.probe }, { fovOffset: 0 });
   }
   settle(secs: number, fps = 60) { for (let t = 0; t < secs; t += 1 / fps) this.frame(1 / fps); }
 }
@@ -121,7 +120,7 @@ test('host order: a turn or a pitch on this frame reaches this frame\'s aim, the
     assert.ok(Math.abs(v.dir[0] - Math.sin(v.yaw) * Math.cos(v.viewPitch)) < 1e-12 && Math.abs(v.dir[1] + Math.sin(v.viewPitch)) < 1e-12 && Math.abs(v.dir[2] - Math.cos(v.yaw) * Math.cos(v.viewPitch)) < 1e-12, `${label}: dir`);
     // the lens is behind the Pokémon for the new yaw (not where the old yaw left it)
     const P = h.ctx.player, lat = (v.eye[0] - P.x) * -Math.cos(v.yaw) + (v.eye[2] - P.z) * Math.sin(v.yaw);
-    assert.ok(Math.abs(lat) < CHASE_CONFIG.shoulderMax * CHASE_CONFIG.frame.max + 0.01, `${label}: lens ${lat.toFixed(2)} m to the side of the new view`);
+    assert.ok(Math.abs(lat) < 0.01, `${label}: lens ${lat.toFixed(2)} m to the side of the new view`);
     const err = dist(f.aims[0], f.drawn);
     assert.ok(err < 0.05, `${label}: the tick aimed ${err.toFixed(3)} m from the crosshair drawn that frame`);
   }

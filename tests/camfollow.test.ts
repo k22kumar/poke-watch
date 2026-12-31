@@ -18,7 +18,6 @@ import { Rig3D } from '../src/render/rig3d';
 import { rigWorldFor, type RigWorld } from '../src/render/rigworld';
 import { classOutline } from '../src/render/framing';
 import { anatomyOf } from '../src/rules/anatomy';
-import { lawFor } from '../src/rules/framing';
 import type { MeshWorld } from '../src/sim/meshworld';
 import { testMap } from './fixtures/testmaps';
 import { createRun, step } from '../src/sim/run';
@@ -61,7 +60,7 @@ function drive(ctx: SimContext, fps: number, secs: number, ctl: Ctl, hook?: (t: 
     const a = Math.max(0, Math.min(1, acc / ctx.dt));
     const px = P.px + (P.x - P.px) * a, py = P.py + (P.y - P.py) * a, pz = P.pz + (P.z - P.pz) * a;
     probe = rigWorldFor(ctx, model, probe);
-    rig.update({ dt: real, x: px, y: py, z: pz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: classOutline(chaseSubject(ctx).visual), law: lawFor(P.species.id), lookYaw: 0, lookPitch: 0, probe });
+    rig.update({ dt: real, x: px, y: py, z: pz, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: classOutline(chaseSubject(ctx).visual), lookYaw: 0, lookPitch: 0, probe });
     const v = rig.sample(1600, 900), fy = Math.sin(v.yaw), fz = Math.cos(v.yaw);
     const ex = v.eye[0] - px, ey = v.eye[1] - py, ez = v.eye[2] - pz;
     // the Pokémon's middle on screen (NDC), through the sample's own basis

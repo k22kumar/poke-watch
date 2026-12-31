@@ -5,7 +5,7 @@ import { CamValues, camValues, valuesSearch, type RigView } from '../src/ui/camv
 const D = Math.PI / 180;
 const rig = (o: Partial<RigView> = {}): RigView => ({
   eye: [0, 3, 4], origin: [0, 1, 0], py: 0.5, yaw: Math.PI, viewPitch: 14.24 * D, userPitch: 2.2, fov: 72 * D,
-  backWant: 4.5, boomUsed: 4.5, distanceBy: null, ...o,
+  backWant: 4.5, boomUsed: 4.5, distanceBy: 'Room behind', ...o,
 });
 const read = (o: Partial<RigView> = {}, drawn: Parameters<typeof camValues>[0]['drawn'] = null) =>
   Object.fromEntries(camValues({ rig: rig(o), drawn, speed: 6.04 }));
@@ -43,11 +43,11 @@ test('the distance says when a wall holds the camera in, and the sprite rows wai
   assert.equal(v['Its top from crosshair'], '4.0° below');
   assert.equal(v['See-through'], '25%');
   assert.equal(v['Its middle from crosshair'], '5.0° left');
-  assert.equal(read({ distanceBy: 'Room when centred' })['Distance set by'], 'Room when centred');
+  assert.equal(read({ distanceBy: 'Far limit' })['Distance set by'], 'Far limit');
 });
 
 test('the address keeps the choice and everything else in it', () => {
-  const cam = '?go=1&camx=1&campreset=6&cam=frame.tall:2.4,height:0.5';
+  const cam = '?go=1&cam=frame.tall:2.4,height:0.5';
   assert.equal(valuesSearch(cam, true), cam + '&values=1');
   assert.equal(valuesSearch(cam + '&values=1', true), cam + '&values=1');
   assert.equal(valuesSearch(cam + '&values=1', false), cam);

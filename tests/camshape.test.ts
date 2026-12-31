@@ -1,28 +1,30 @@
-// The fitted camera's rules on bodies nobody drew for it (docs/tasks/TW3.md "Lower, and a soft circle"): every measured
+// The game's camera on bodies nobody drew for it (docs/CAMERA.md "The game's camera"; docs/tasks/TW3.md "Lower, and a soft circle"): every measured
 // Pokémon and the made-up shapes of tests/fixtures/shapes.ts. Rules only, never the tuned numbers (D22): what must hold
 // for a body added tomorrow. And the own Pokémon's see-through: that nothing in it can flash.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Rig3D } from '../src/render/rig3d';
-import { OwnFade, cardOf, crownAt, seenSize, subjectBox, zoneFade, type CrosshairZone, type Outline, type SubjectBox } from '../src/render/framing';
-import { CAMX, CAMX_PRESETS, applyCamxPreset, type CamX } from '../src/rules/camx';
+import { OwnFade, cardOf, crownAt, subjectBox, zoneFade, type CrosshairZone, type Outline, type SubjectBox } from '../src/render/framing';
+import { shippedCamera, type CameraValues } from '../src/rules/camera';
+import { FRAMING } from '../src/rules/framing';
 import { anatomyOf } from '../src/rules/anatomy';
 import { SPECIES_BY_ID } from '../src/rules/species';
 import { framedSpecies, spriteOutline } from '../scripts/lib/silhouette';
 import { SHAPES, measureShape, type Shape } from './fixtures/shapes';
 
-const R2D = 180 / Math.PI, LOW = CAMX_PRESETS.findIndex((p) => p.name === 'Fit, low and clear'), FALLS = CAMX_PRESETS.findIndex((p) => p.name === 'Fit, smooth falls');
-const values = (preset: number, over: (c: CamX) => void = () => {}): CamX => { const c = structuredClone(CAMX) as CamX; applyCamxPreset(preset, c); over(c); c.on = true; return c; };
+const R2D = 180 / Math.PI;
+/** the lens stands over the highest pose instead of the typical head (`crown` 0, `level` 0): what the crown rule is for */
+const overHighest = (): CameraValues => shippedCamera((c) => { c.frame.crown = 0; c.frame.level = 0; });
 interface Body { name: string; outline: Outline; height: number; eye: number }
 const shape = (name: string, scale = 1, s: Shape = SHAPES[name]): Body => ({ name: `${name} × ${scale}`, outline: measureShape(s, scale), height: s.height * scale, eye: 0.75 * s.height * scale });
-/** the preset at rest behind a body on open ground, the view turned `pitch` degrees down */
-function rest(b: Body, x: CamX, pitch = 0): Rig3D {
+/** the camera at rest behind a body on open ground, the view turned `pitch` degrees down */
+function rest(b: Body, x: CameraValues, pitch = 0): Rig3D {
   const rig = new Rig3D();
   rig.x = x; rig.snapTo(0, 0, 0, 0); rig.look(0, pitch / R2D);
   rig.update({ dt: 1 / 60, x: 0, y: 0, z: 0, grounded: true, eye: b.eye, height: b.height, outline: b.outline, lookYaw: 0, lookPitch: 0, probe: null, support: 0 });
   return rig;
 }
-const crown = (b: Body, x: CamX) => crownAt(b.outline.body!, x.frame.crown);
+const crown = (b: Body, x: CameraValues) => crownAt(b.outline.body, x.frame.crown);
 /** how far under the crosshair (deg) the point `t` m up the middle of the picture stands */
 const under = (rig: Rig3D, t: number) => -subjectBox(rig, [0, 0, 0], { l: 0, r: 0, t, b: 0 }, rig.keepOut).top;
 const POKEMON: Body[] = framedSpecies().map((id) => { const an = anatomyOf(SPECIES_BY_ID[id], undefined); return { name: id, outline: spriteOutline(id)!.outline, height: an.height, eye: an.eye.up }; });
@@ -30,26 +32,26 @@ const ALL = [...POKEMON, ...Object.keys(SHAPES).map((n) => shape(n))];
 
 test('the crown is measured for every body, and stands no higher than its highest pose', () => {
   for (const b of ALL) {
-    const B = b.outline.body!;
+    const B = b.outline.body;
     assert.equal(B.crown?.length, 11, b.name);
     B.crown!.forEach((v, i) => assert.ok(v >= 0 && v <= B.peak + 1e-9 && (i === 0 || v >= B.crown![i - 1]), `${b.name}: ${B.crown}`));
   }
   assert.equal(crownAt({ height: 1, width: 1, peak: 1.3, drop: 0 }, 0.5), 1.3, 'not measured: the highest pose');
 });
 
-test('low: every body, real or made up, stands its typical head clear under the crosshair, and fits the camera\'s limits', () => {
-  const x = values(LOW);
+test('every body, real or made up, stands its typical head clear under the crosshair, and fits the camera\'s limits', () => {
+  const x = shippedCamera();
   for (const b of ALL) {
     const rig = rest(b, x), gap = under(rig, crown(b, x));
     assert.ok(rig.eye.every(Number.isFinite), b.name);
     // (a card seen steeply also leans back, which brings a very tall one a little nearer)
     assert.ok(gap > 0.8 * Math.min(x.frame.peak, x.frame.side) && gap < x.frame.side + 0.05, `${b.name}: ${gap}°`);
-    assert.ok(rig.backWant > 0 && rig.backWant <= 9 + 1e-9, `${b.name}: ${rig.backWant} m`);
+    assert.ok(rig.backWant > 0 && rig.backWant <= FRAMING.farMax + 1e-9, `${b.name}: ${rig.backWant} m`);
   }
 });
 
-test('low: what happens in one frame, or beside the head, does not lift the camera', () => {
-  const x = values(LOW), before = values(FALLS), plain = (name: string): Body => shape('plain', 1, { height: SHAPES[name].height, at: () => [[0, 0, 2, 2.5]] });
+test('what happens in one frame, or beside the head, does not lift the camera', () => {
+  const x = shippedCamera(), before = overHighest(), plain = (name: string): Body => shape('plain', 1, { height: SHAPES[name].height, at: () => [[0, 0, 2, 2.5]] });
   for (const name of ['one arm raised for one frame', 'an antenna at the side']) {
     // the camera over the highest pose stands higher for the same body, by much of what is raised
     const lifted = rest(shape(name), before).eye[1] - rest(plain(name), before).eye[1], now = rest(shape(name), x).eye[1] - rest(plain(name), x).eye[1];
@@ -58,8 +60,8 @@ test('low: what happens in one frame, or beside the head, does not lift the came
   }
 });
 
-test('low: the camera\'s height over the head grows with the body, but by less than its distance, and never by a jump', () => {
-  const x = values(LOW);
+test('the camera\'s height over the head grows with the body, but by less than its distance, and never by a jump', () => {
+  const x = shippedCamera();
   for (const name of Object.keys(SHAPES)) {
     let last: { over: number; back: number; eye: number } | null = null;
     for (let scale = 0.1; scale < 6; scale *= 1.02) {
@@ -71,15 +73,6 @@ test('low: the camera\'s height over the head grows with the body, but by less t
       }
       last = now;
     }
-  }
-});
-
-test('low: no measured Pokémon bigger than the reference is seen from higher than before, and one its size from as high', () => {
-  const x = values(LOW), before = values(FALLS), ref = seenSize(spriteOutline('charmander')!.outline.body!, x.frame.shape);
-  for (const b of POKEMON) for (const pitch of [0, 12]) {
-    const now = rest(b, x, pitch).eye[1], was = rest(b, before, pitch).eye[1], size = seenSize(b.outline.body!, x.frame.shape);
-    if (size > 1.5 * ref) assert.ok(now < was + 0.02, `${b.name}, ${pitch}° down: ${now} m, before ${was}`);
-    if (b.name === 'charmander') assert.ok(Math.abs(now - was) < 0.05 * was, `${b.name}: ${now} m, before ${was}`);
   }
 });
 
@@ -117,7 +110,7 @@ test('soft circle: a pose or a wall that comes and goes every few frames never f
 });
 
 test('soft circle: standing over the crosshair never makes the whole picture see-through, for any body', () => {
-  const x = values(LOW);
+  const x = shippedCamera();
   for (const b of ALL) {
     const rig = rest(b, { ...x, height: -0.4 }), f = new OwnFade(), B = b.outline;
     for (let k = 0; k < 10; k++) f.step(subjectBox(rig, [0, 0, 0], { l: B.left, r: B.right, t: B.top, b: B.drop ?? 0 }, rig.keepOut), 0, x.fade.strength, x.fade, 1 / 60);
@@ -126,16 +119,7 @@ test('soft circle: standing over the crosshair never makes the whole picture see
   }
 });
 
-test('the presets before it keep their picture: the whole-picture rule, the highest pose, no circle', () => {
-  CAMX_PRESETS.slice(0, LOW).forEach((p, i) => {
-    const x = values(i);
-    assert.ok(!x.fade.zone && x.frame.crown === 0, p.name);
-    const rig = new Rig3D(); rig.x = x;
-    assert.equal(rig.zone(), null, p.name);
-  });
-  const rig = new Rig3D(); rig.x = values(LOW, (c) => { c.on = false; }); rig.x.on = false;
-  assert.equal(rig.zone(), null, 'the experiment camera off');
-  // the rule of framing.ts fadeFor: at once in, a quarter of a second out
+test('soft circle off: the whole picture goes see-through at once over the crosshair, and comes back over a quarter of a second', () => {
   const o = spriteOutline('charmander')!, box = subjectBox({ eye: [0, 0.6, -2], yaw: 0, viewPitch: 0 }, [0, 0, 0], cardOf(o.silhouette.body, o.scale), { side: 7, below: 3 });
   const f = new OwnFade(), F = { zone: false, open: 5, ease: 0.15 };
   assert.ok(f.step(box, 0, 1, F, 1 / 60) >= 0.5);

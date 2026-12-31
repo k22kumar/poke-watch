@@ -115,7 +115,7 @@ export class CamLab {
     const who = sp ? `${cap(sp)}${b ? ` · ${b.cls} · ${b.height.toFixed(2)} m tall, eye ${b.eye.toFixed(2)} m` : ''}${rung >= 0 ? ` · size ${rung + 1} of ${LAB_LADDER.length}` : ''}` : 'no run';
     const p = r.viewPitch * R2D, look = Math.abs(p) < 0.5 ? 'level' : `${Math.abs(p).toFixed(0)}° ${p > 0 ? 'down' : 'up'}`;
     const stack = this.h.physics === 'rapier' && this.h.nav === 'navmesh' ? '3D stack' : this.h.physics === 'tiles' && this.h.nav === 'flow' ? 'as first played' : 'mixed';
-    // the share of the far bound this body is framed at (a wide body is held farther back, rules/framing.ts followDistance)
+    // the share of the far bound this body is framed at (a wide body is held farther back, render/rig3d.ts)
     const share = b && b.far > 0 ? ` (${((r.backWant / b.far) * 100).toFixed(0)} % of its far bound)` : '';
     const lines = [
       'THE GAME\'S CAMERA',

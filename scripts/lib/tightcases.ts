@@ -5,7 +5,7 @@
 // Each case walks the player from the spawn to its start (`place`, no camera), then runs `ticks` ticks of `input` with
 // the rig looking along `yaw` (rad: π looks north, −z; 0 south). `measure` rides the rig on the run tick by tick with
 // the page's frame (render/renderer.ts: the feet as drawn, the sim's support flag, the anatomy table's eye and height,
-// the size class's outline, the species' own law) and the page's probe (render/rigworld.ts rigWorldFor over the run's
+// the size class's outline) and the page's probe (render/rigworld.ts rigWorldFor over the run's
 // world seam and the map's model), and records per frame what the owner saw go wrong (2026-12-02): the lens's distance
 // to the origin (a first-person moment is the lens at the eye), its fade, whether the lens is behind a solid seen from
 // the origin or under the ground, how far the origin sits under the eye, and the lens's move from the last frame.
@@ -18,11 +18,9 @@ import { worldOf } from '../../src/sim/worldquery';
 import type { MeshWorld } from '../../src/sim/meshworld';
 import { anatomyOf } from '../../src/rules/anatomy';
 import { SPECIES_BY_ID } from '../../src/rules/species';
-import { lawFor } from '../../src/rules/framing';
 import { bodyOf, partnerFootprint } from '../../src/rules/sizing';
-import { CAMX } from '../../src/rules/camx';
 import { classOutline } from '../../src/render/framing';
-import { Rig3D, RIG_MOVE, gapFade } from '../../src/render/rig3d';
+import { Rig3D, RIG_MOVE } from '../../src/render/rig3d';
 import { rigWorldFor } from '../../src/render/rigworld';
 import { RayHit, SK } from '../../src/world/sight';
 
@@ -187,7 +185,7 @@ export function measure(c: TightCase, species: string): TightRow[] {
     const P = ctx.player, W = worldOf(ctx), M = ctx.world as unknown as MeshWorld;
     c.place(ctx);
     const def = SPECIES_BY_ID[species], an = anatomyOf(def, ctx.rules), out = classOutline(bodyOf(def, ctx.rules.size).visualM);
-    const rig = new Rig3D(), probe = rigWorldFor(ctx, M.model, null, CAMX.on);
+    const rig = new Rig3D(), probe = rigWorldFor(ctx, M.model);
     // the same rig with nothing in the way: the camera the law asks for (task CE: `rel` is the lens's move against it)
     const ideal = new Rig3D();
     rig.snapTo(P.x, P.y, P.z, c.yaw); ideal.snapTo(P.x, P.y, P.z, c.yaw);
@@ -202,7 +200,8 @@ export function measure(c: TightCase, species: string): TightRow[] {
       if (lk && t > 0) { rig.look(lk[0], lk[1]); ideal.look(lk[0], lk[1]); }
       const lookMoves = rig.moves;
       rig.moves = 0;
-      const fr = { dt: 1 / 60, x: P.x, y: cy, z: P.z, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: out, law: lawFor(species), lookYaw: 0, lookPitch: 0, ...(CAMX.on ? { radius: partnerFootprint(def, ctx.rules) || an.height / 3 } : {}) };
+      const fr = { dt: 1 / 60, x: P.x, y: cy, z: P.z, grounded: P.pgrounded && P.grounded, eye: an.eye.up, height: an.height, outline: out, lookYaw: 0, lookPitch: 0,
+        radius: partnerFootprint(def, ctx.rules) || an.height / 3, support: M.supportAt(P.x, cy, P.z), fall: { vy: P.vy, gravity: ctx.rules.player.gravity, under: (a: number, b: number, d: number) => M.supportAt(a, b, d) } };
       rig.update({ ...fr, probe });
       ideal.update({ ...fr, probe: null });
       const o = rig.origin, e = rig.eye, dx = e[0] - o[0], dy = e[1] - o[1], dz = e[2] - o[2], d = Math.hypot(dx, dy, dz);
@@ -219,7 +218,7 @@ export function measure(c: TightCase, species: string): TightRow[] {
       const rel = lastI ? Math.hypot(rx - lastI[0], ry - lastI[1], rz - lastI[2]) : 0;
       const body = lastB ? Math.hypot(P.x - lastB[0], cy - lastB[1], P.z - lastB[2]) : 0;
       last = [e[0], e[1], e[2]]; lastI = [rx, ry, rz]; lastB = [P.x, cy, P.z];
-      rows.push({ t, x: P.x, y: P.y, z: P.z, grounded: P.grounded, dist: d, arm: rig.boomUsed, side: rig.shoulderUsed, drop: an.eye.up - (o[1] - P.y), gap: rig.lensGap, fade: gapFade(rig.lensGap), behind, under, wet, jump, step: rig.stepOffset, shoulder: rig.shoulderWant, rel, body, moves: rig.moves, lookMoves, behindSolid });
+      rows.push({ t, x: P.x, y: P.y, z: P.z, grounded: P.grounded, dist: d, arm: rig.boomUsed, side: rig.shoulderUsed, drop: an.eye.up - (o[1] - P.y), gap: rig.lensGap, fade: rig.ownFade(rig.lensGap), behind, under, wet, jump, step: rig.stepOffset, shoulder: rig.shoulderWant, rel, body, moves: rig.moves, lookMoves, behindSolid });
     }
   } finally { disposeRun(ctx); }
   return rows;

@@ -8,17 +8,15 @@
 // CL-Q9's line is the adapter maps' 5.5 % (fading while moving on required routes); its report on the 3D range is X1a's
 // (F100): `npx tsx scripts/rigstats.ts`, the range's replay tracks on the shipped rules (every scenario since X1b-1). --species <id> swaps every track's partner (F96: `tynamo`, the lowest eye).
 // (--approach <habitat>:<seed>, the walk to the Hold's point on a tile habitat map, went at X1b-3 with the tile maps.)
-// usage: npx tsx scripts/rigstats.ts [filter] [--species id[,id…]] [--gate] [--camx]
+// usage: npx tsx scripts/rigstats.ts [filter] [--species id[,id…]] [--gate]
 import { SCENARIOS, runScenario } from '../tests/fixtures/scenarios';
 import '../tests/setup/physics';
 import { anatomyOf } from '../src/rules/anatomy';
 import { SPECIES_BY_ID } from '../src/rules/species';
-import { Rig3D, gapFade } from '../src/render/rig3d';
-import { lawFor } from '../src/rules/framing';
+import { Rig3D } from '../src/render/rig3d';
 import { PropIndex, RigWorld } from '../src/render/rigworld';
 import { classOutline } from '../src/render/framing';
 import { bodyOf, partnerFootprint } from '../src/rules/sizing';
-import { CAMX, applyCamxPreset } from '../src/rules/camx';
 import { worldOf } from '../src/sim/worldquery';
 import type { SimContext } from '../src/sim/types';
 
@@ -28,10 +26,6 @@ const sp = flag('--species');
 if (argv.includes('--approach')) throw new Error('--approach was removed with the tile habitat maps (X1b-3)');
 const gate = argv.includes('--gate');
 if (gate) argv.splice(argv.indexOf('--gate'), 1);
-// --camx: task TW3's experiment camera (rules/camx.ts) at its starting values, with its probe by gameplay properties
-if (argv.includes('--camx')) { argv.splice(argv.indexOf('--camx'), 1); CAMX.on = true; }
-// --campreset <index>: a camera preset (rules/camx.ts CAMX_PRESETS), the experiment on
-if (argv.includes('--campreset')) { const i = argv.indexOf('--campreset'); applyCamxPreset(Number(argv[i + 1])); argv.splice(i, 2); CAMX.on = true; }
 const filter = argv[0];
 
 const pct = (a: number, b: number) => (b ? ((100 * a) / b).toFixed(1) : '-').padStart(5);
@@ -49,14 +43,14 @@ function ride() {
   return {
     tick(ctx: SimContext, spc: Species, x: number, y: number, z: number, grounded: boolean, yaw: number, moving: boolean) {
       // the probe reads the world's model, as the page's rig does (render/rigworld.ts rigWorldFor; X1a, F100)
-      if (ctx.world !== model) { model = ctx.world; W = new RigWorld(worldOf(ctx), new PropIndex(ctx.world.model, CAMX.on ? 'tactical' : undefined)); ready = false; }
+      if (ctx.world !== model) { model = ctx.world; W = new RigWorld(worldOf(ctx), new PropIndex(ctx.world.model)); ready = false; }
       const an = anatomyOf(spc, ctx.rules);
       if (!ready) { rig.snapTo(x, y, z, yaw); ready = true; }
       rig.yaw = yaw;
       const t0 = performance.now(), r0 = W!.rays;
-      rig.update({ dt: 1 / 60, x, y, z, grounded, eye: an.eye.up, height: an.height, outline: classOutline(bodyOf(spc, ctx.rules.size).visualM), law: lawFor(spc.id), lookYaw: 0, lookPitch: 0, probe: W, ...(CAMX.on ? { radius: partnerFootprint(spc, ctx.rules) || an.height / 3, support: ctx.world.supportAt(x, y, z), fall: { vy: grounded ? 0 : ctx.player.vy, gravity: ctx.rules.player.gravity, under: (a: number, b: number, c: number) => ctx.world.supportAt(a, b, c) } } : {}) });
+      rig.update({ dt: 1 / 60, x, y, z, grounded, eye: an.eye.up, height: an.height, outline: classOutline(bodyOf(spc, ctx.rules.size).visualM), lookYaw: 0, lookPitch: 0, probe: W, radius: partnerFootprint(spc, ctx.rules) || an.height / 3, support: ctx.world.supportAt(x, y, z), fall: { vy: grounded ? 0 : ctx.player.vy, gravity: ctx.rules.player.gravity, under: (a: number, b: number, c: number) => ctx.world.supportAt(a, b, c) } });
       st.ms += performance.now() - t0; st.rays += W!.rays - r0;
-      const fade = gapFade(rig.lensGap) > 0;
+      const fade = rig.ownFade(rig.lensGap) > 0;
       st.n++; if (moving) st.mv++; else st.st++;
       if (rig.pulled) st.pulled++;
       const e = rig.eye;

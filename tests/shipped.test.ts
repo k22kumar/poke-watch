@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/physics';
 import './setup/nav';
-import { RETIRED_PARAMS, TILE_ONLY_PARAMS, pageSetup, type MapCatalogue } from '../src/rules/shipped';
+import { RETIRED_CAMERA_PARAMS, RETIRED_PARAMS, TILE_ONLY_PARAMS, pageSetup, type MapCatalogue } from '../src/rules/shipped';
 import { defaultRules } from '../src/rules/defaults';
 import { ALL_MAP_IDS, mapById } from '../src/rules/maps';
 import { needsShapes } from '../src/world/gen';
@@ -49,7 +49,7 @@ test('?tiles=1 and the old flags are retired (X1b-1, D52): each prints a warning
   // the tile game's own parameters with ?tiles=1 change nothing either
   const old = page('tiles=1&loc=river-gorge&cam=classic');
   assert.deepEqual(old.overrides, page('').overrides);
-  assert.deepEqual(old.ignored, ['loc', 'cam', 'tiles']);
+  assert.deepEqual(old.ignored, ['loc', 'tiles', 'cam']);
 });
 
 test('the 3D page ignores the tile-only parameters, with a warning each', () => {
@@ -58,6 +58,18 @@ test('the 3D page ignores the tile-only parameters, with a warning each', () => 
   assert.deepEqual(p.ignored, [...TILE_ONLY_PARAMS]);
   assert.equal(p.warnings.length, TILE_ONLY_PARAMS.length);
   assert.deepEqual(p.overrides, page('').overrides, 'they change nothing');
+});
+
+test('the retired camera experiment (TW3-P, D65): a link that still names it opens the game with its own camera, with a warning for each parameter', () => {
+  const p = page('camx=1&campreset=9');
+  assert.deepEqual(p.overrides, page('').overrides);
+  assert.deepEqual(p.ignored, [...RETIRED_CAMERA_PARAMS]);
+  assert.equal(p.warnings.length, 2);
+  for (const w of p.warnings) assert.match(w, /retired/);
+  // changes to the chosen camera apply; changes to a camera that is gone do not
+  assert.deepEqual(page('cam=height:0.5').ignored, []);
+  assert.deepEqual(page('camx=1&campreset=9&cam=height:0.5').ignored, ['camx', 'campreset']);
+  assert.deepEqual(page('camx=1&campreset=6&cam=height:0.5').ignored, ['camx', 'campreset', 'cam']);
 });
 
 test('?mesh= picks another authored map, a shape map only with ?shapes=1', () => {

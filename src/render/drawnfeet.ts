@@ -1,9 +1,9 @@
 // Where the page draws the own Pokémon's feet this frame (render/renderer.ts render: its picture, shadow, ring, signals
 // and the camera all read it; the three.js scene's own fallback and sun read the same point through ThreeCamera.feet).
-// Pure: Node-tested (tests/camx.test.ts) and used by scripts/camxlatency.ts.
+// Pure: Node-tested (tests/camera-rules.test.ts).
 //
 //   today         between the last two sim ticks: prev + (latest − prev) × alpha, so what is drawn is up to one tick old
-//   predict       task TW3's "Draw at the frame's moment" (rules/camx.ts CAMX.predict): the latest tick carried forward
+//   predict       "Draw at the frame's moment" (rules/camera.ts CAMERA.predict): the latest tick carried forward
 //                 by its velocity, latest + (latest − prev) × alpha. On the ground right after landing the height is
 //                 the latest tick's, and a fall carried forward never goes under the ground beneath it (the last tick of
 //                 a fall would put the feet in the floor for a frame)

@@ -6,8 +6,8 @@
 //                        the stretch cap), so a sprite's outline can be projected without a GPU
 //   the keep-out         the region around the crosshair the player's own Pokémon stays out of: it must lie left of
 //                        `side` degrees or below `below` degrees (the crosshair is the view axis)
-//   the framing law      the ideal arm (back distance, shoulder offset, pivot height) for a sprite's measured outline:
-//                        its top-right corner sits on the keep-out's lower-left corner
+//   the outline          what the camera's law measures a body by (render/rig3d.ts law): its size, its highest pose and
+//                        its typical head as seen from behind
 import { BODY_CLIPS, REAR_ROWS, TEXELS_PER_METRE, dirIndex, type FrameBounds, type Silhouette } from '../assets/art';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -59,7 +59,7 @@ export function cardPoint(v: ViewLike, a: readonly number[], lx: number, ly: num
   return [a[0] - cy * lx + ux * h, a[1] + uy * h + dy, a[2] + sy * lx + uz * h];
 }
 
-/** the keep-out around the crosshair (CHASE_CONFIG.reticle, degrees): the Pokémon must lie left of `side` or below `below` */
+/** the keep-out around the crosshair (Rig3D.keepOut, degrees): the Pokémon must lie left of `side` or below `below` */
 export interface KeepOut { side: number; below: number }
 
 /** A drawn frame on screen: its bounds in degrees from the view axis (right +, up +), the depth of its anchor along the
@@ -102,7 +102,7 @@ export function fadeFor(depth: number): number {
 }
 
 // ----------------------------------------------------------------------------------------------------------
-// The soft circle round the crosshair (task TW3, CAMX.fade.zone)
+// The soft circle round the crosshair (rules/camera.ts CAMERA.fade.zone)
 // ----------------------------------------------------------------------------------------------------------
 
 /** The circle the own Pokémon goes see-through in, round the crosshair, as it is drawn this frame: `inner` and `outer`
@@ -119,9 +119,9 @@ export function zoneTangents(Z: CrosshairZone): [number, number] {
   const a = Math.tan(clamp(Z.inner, 0, 80) * D2R);
   return [a, Math.max(a + 0.002, Math.tan(clamp(Z.outer, 0, 85) * D2R))];
 }
-/** the rows the own Pokémon's see-through is drawn by (rules/camx.ts CAMX.fade) */
+/** the rows the own Pokémon's see-through is drawn by (rules/camera.ts CAMERA.fade) */
 export interface OwnFadeRows { zone: boolean; open: number; ease: number }
-/** The own Pokémon's see-through from frame to frame. Without the soft circle: today's rule, the whole picture at once
+/** The own Pokémon's see-through from frame to frame. Without the soft circle: the whole picture at once
  *  where the frame reaches into the keep-out (fadeFor), out over a quarter of a second, and the close camera's rule. With
  *  it: the circle's widening and the close camera's rule only, each eased both ways, so a pose, a step or a wall's edge
  *  that comes and goes never switches the picture */
@@ -149,15 +149,14 @@ export class OwnFade {
 export const coverOf = (b: SubjectBox): number => Math.max(0, Math.min(b.top, b.right, -b.left));
 
 // ----------------------------------------------------------------------------------------------------------
-// The framing law
+// The outline
 // ----------------------------------------------------------------------------------------------------------
 
 /** A sprite's outline as the rig frames it, in metres before the stretch, procedural offsets included: the ordinary body
- *  (idle + walk, all rows: `top` above the anchor, `right` / `left` of it, `drop` below it) and the combat frames'
- *  outermost (right, top) corners. A PMD sprite's anchor is the middle of its ground footprint, so the picture reaches
- *  below it (`drop`, 0 when absent): the body's drawn height is `top + drop`. `stand`: the top of the idle frames seen from
- *  behind (absent: not measured); `body`: the body as the fitted camera measures it (absent: not measured) */
-export interface Outline { top: number; stand?: number; body?: SeenBody; right: number; left: number; drop?: number; combat: readonly (readonly [number, number])[] }
+ *  (idle + walk, all rows: `top` above the anchor, `right` / `left` of it, `drop` below it). A PMD sprite's anchor is the
+ *  middle of its ground footprint, so the picture reaches below it (`drop`, 0 when absent). `stand`: the top of the idle
+ *  frames seen from behind (absent: not measured); `body`: the body as seen from behind, which the camera frames */
+export interface Outline { top: number; stand?: number; body: SeenBody; right: number; left: number; drop?: number }
 
 /** The body as a camera behind it sees it, from the idle and walk frames of the three rear views (m, before the stretch).
  *  `height` and `width`: the medians over those frames, so one raised wing or tail does not set the size; the height runs
@@ -175,10 +174,11 @@ export function crownAt(b: SeenBody, share: number): number {
   return C[i] + (C[i + 1] - C[i]) * (q - i);
 }
 const median = (v: number[]) => { v.sort((a, b) => a - b); return (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2; };
-function seenBody(s: Silhouette, k: number): SeenBody | undefined {
+function seenBody(s: Silhouette, k: number): SeenBody {
   const F: FrameBounds[] = [];
   for (const st of BODY_CLIPS) for (const r of REAR_ROWS) for (const b of s.frames[st]?.[r] ?? s.frames[st]?.[0] ?? []) if (b) F.push(b);
-  if (!F.length) return undefined;
+  // a sprite with no rear frame to measure is framed by its whole outline
+  if (!F.length) return { height: (s.body.t + s.body.b) * k, width: (s.body.l + s.body.r) * k, peak: s.body.t * k + s.bodyOver.y, drop: Math.max(0, s.body.b) * k };
   return { height: median(F.map((b) => b.t + b.b)) * k, width: median(F.map((b) => b.l + b.r)) * k, peak: Math.max(...F.map((b) => b.t)) * k + s.bodyOver.y, drop: Math.max(0, ...F.map((b) => b.b)) * k,
     ...(s.crown ? { crown: s.crown.map((t) => t * k + s.bodyOver.y) } : {}) };
 }
@@ -188,67 +188,23 @@ export const REFERENCE_ASPECT = 0.925;
 /** How big a body looks (m): its seen height, times its proportions against the reference body's to the power `shape`.
  *  0: the height alone (wide bodies cover much more of the screen); 0.5: the square root of the area (wide bodies become
  *  short on screen); 0.25 stands halfway between the two in proportion */
-export const seenSize = (b: SeenBody, shape: number): number => b.height * Math.pow(b.width / b.height / REFERENCE_ASPECT, shape);
+export const seenSize = (b: SeenBody, shape: number): number => (b.height > 0 ? b.height * Math.pow(b.width / b.height / REFERENCE_ASPECT, shape) : 0);
 
 /** A measured silhouette (texels) at the species' drawn scale (SpeciesSizing.scale × any authored scale) as an Outline */
 export function outlineOf(s: Silhouette, scale: number): Outline {
   const k = scale / TEXELS_PER_METRE, idle = s.frames.idle, back = idle?.[dirIndex(Math.PI)] ?? idle?.[0];
   const stand = back?.length ? Math.max(...back.map((b) => b?.t ?? 0)) : 0;
-  const body = seenBody(s, k);
-  return { ...(stand > 0 ? { stand: stand * k + s.bodyOver.y } : {}), ...(body ? { body } : {}), top: s.body.t * k + s.bodyOver.y, right: s.body.r * k + s.bodyOver.x, left: s.body.l * k + s.bodyOver.x, drop: s.body.b * k, combat: s.combat.map((c) => [c.r * k + c.ox, c.t * k + c.oy] as const) };
+  return { ...(stand > 0 ? { stand: stand * k + s.bodyOver.y } : {}), body: seenBody(s, k), top: s.body.t * k + s.bodyOver.y, right: s.body.r * k + s.bodyOver.x, left: s.body.l * k + s.bodyOver.x, drop: s.body.b * k };
 }
 
 /** The outline assumed for a subject whose art is not measured (a Node run that decodes no atlas, a synthetic frame):
  *  the medians of the measured roster against the size class's visible core (top 1.2 ×, reach 0.7 ×, drop 0.25 ×) */
 export function classOutline(visual: number): Outline {
-  return { top: 1.2 * visual, right: 0.7 * visual, left: 0.7 * visual, drop: 0.25 * visual, combat: [], stand: 1.08 * visual, body: { height: 1.11 * visual, width: 1.04 * visual, peak: 1.13 * visual, drop: 0.2 * visual } };
+  return { top: 1.2 * visual, right: 0.7 * visual, left: 0.7 * visual, drop: 0.25 * visual, stand: 1.08 * visual, body: { height: 1.11 * visual, width: 1.04 * visual, peak: 1.13 * visual, drop: 0.2 * visual } };
 }
 
 /** one frame's bounds (texels) at a drawn scale, as a CardBounds */
 export function cardOf(b: FrameBounds, scale: number, dx = 0, dy = 0): CardBounds {
   const k = scale / TEXELS_PER_METRE;
   return { l: b.l * k, r: b.r * k, t: b.t * k, b: b.b * k, dx, dy };
-}
-
-/** CHASE_CONFIG.reticle: the keep-out, and the most the fixed combat allowance may move the corner: `reach` degrees
- *  sideways, `rise` degrees upward (0: the allowance only ever moves the Pokémon further left, never lower) */
-interface Reticle extends KeepOut { reach: number; rise: number }
-
-/** The corner the composition pins to the keep-out: the body's (right, top), moved by the fixed combat allowance. The
- *  allowance is the smallest shift (the larger of its sideways and upward angles at `back` m, the upward one through the
- *  stretch `st`) after which no combat corner lies both further right and higher, with the sideways part capped at
- *  `reach` degrees and the upward part at `rise`. `need`: that shift before the caps (deg); `capped`: some combat frame
- *  still reaches past the corner */
-export function reserveCorner(o: Outline, back: number, st: number, R: Reticle): { right: number; top: number; need: number; capped: boolean } {
-  const off = o.combat.filter((c) => c[0] > o.right + 1e-9 && c[1] > o.top + 1e-9);
-  if (!off.length) return { right: o.right, top: o.top, need: 0, capped: false };
-  const limX = back * Math.tan(R.reach * D2R), limY = (back * Math.tan(R.rise * D2R)) / st;
-  let best = Infinity, bR = o.right, bT = o.top;
-  for (const r of [o.right, ...off.map((c) => c[0])]) {
-    let t = o.top;
-    for (const c of off) if (c[0] > r + 1e-9 && c[1] > t) t = c[1];
-    if (t > o.top + limY + 1e-9 && R.rise <= 0) continue; // sideways only: the corner never rises
-    const cost = Math.max(Math.atan((r - o.right) / back), Math.atan(((t - o.top) * st) / back)) * R2D;
-    if (cost < best - 1e-12) { best = cost; bR = r; bT = t; }
-  }
-  const right = Math.min(bR, o.right + limX), top = Math.min(bT, o.top + limY);
-  return { right, top, need: best, capped: off.some((c) => c[0] > right + 1e-9 && c[1] > top + 1e-9) };
-}
-
-/** the stretch the corner's allowance is costed with (the arm at the neutral pitch stretches a card by about this): a
- *  constant, so the corner is one fixed figure per sprite and never follows the pitch */
-const CORNER_STRETCH = 1.13;
-
-/** An arm: its back distance, the shoulder offset, the corner pinned to the keep-out (reserveCorner) and whether a body
- *  is too long for the shoulder (`sideCapped`). (X1b-2: the tile rig's law, idealArm, backFor and pivotHeight, went with
- *  that rig) */
-export interface IdealArm { back: number; shoulder: number; right: number; top: number; need: number; capped: boolean; sideCapped: boolean }
-
-/** The shoulder rule for an arm of `back` m: the corner (reserveCorner) and the shoulder offset that puts it `side`
- *  degrees left of the crosshair, at most `shoulderMax` × `back`. The 3D rig (render/rig3d.ts) takes its back distance
- *  from CL's law and its shoulder from here, today's rule (CL-Q7) */
-export function shoulderFor(o: Outline, back: number, R: Reticle, shoulderMax: number): IdealArm {
-  const c = reserveCorner(o, back, CORNER_STRETCH, R);
-  const want = c.right + back * Math.cos(R.below * D2R) * Math.tan(R.side * D2R);
-  return { back, shoulder: Math.min(want, shoulderMax * back), right: c.right, top: c.top, need: c.need, capped: c.capped, sideCapped: want > shoulderMax * back + 1e-9 };
 }

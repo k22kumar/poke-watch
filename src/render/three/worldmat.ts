@@ -53,8 +53,8 @@ export class LensDissolve {
   readonly uLen: N = uniform(1);
   /** the testing values (rules/picture.ts PICTURE.seeThrough), written by `set` */
   readonly uMin: N = uniform(PICTURE.seeThrough.minOpacity); readonly uNearMin: N = uniform(PICTURE.seeThrough.nearOpacity); readonly uEdge: N = uniform(PICTURE.seeThrough.edge);
-  /** task TW3: the experiment camera's concealment row (rules/camx.ts CAMX.conceal: 1 fades as today, 0 never), read only
-   *  by the experiment's materials (TacFade) */
+  /** how much concealment fades (rules/camera.ts CAMERA.conceal: 1 fully, 0 never), read by the world's materials
+   *  (TacFade) */
   readonly uConceal: N = uniform(1);
   private primed = false;
   /** the lens, the Pokémon's feet and its sight point (the 3D rig's origin), the frame's seconds, and the testing values
@@ -98,15 +98,15 @@ export type LensPart = 'solid' | 'fade';
 /** an opacity this close to 1 counts as solid */
 const SOLID = 0.999;
 
-/** Task TW3: the experiment camera's fade (D61 item 2): a material built with it fades a fragment by the gameplay class of
- *  the collider it is drawn for (the vertex attribute `aTac`, render/world3d/tactical.ts: 0 clear, 1 conceal, 2 retract),
- *  never by its role. Clear fades; retract never does (the camera moves instead); conceal fades as the camera with the
- *  flag off would (`today`: the role fades today) times the concealment row. Built only once the flag is first on
- *  (render/three/view.ts), so the page with the flag off builds exactly today's materials */
-export interface TacFade { today: boolean }
+/** The world's fade (task TW3; D61 item 2): a material built with it fades a fragment by the gameplay class of the
+ *  collider it is drawn for (the vertex attribute `aTac`, render/world3d/tactical.ts: 0 clear, 1 conceal, 2 retract),
+ *  never by its role alone. Clear fades; retract never does (the camera moves instead); conceal fades by CAMERA.conceal
+ *  where the role is one that may fade (`role`: rules/lenspasses.ts, and dressing). A material built without it (the art
+ *  bench's placed art, which has no collider record) fades wholly */
+export interface TacFade { role: boolean }
 function tacWeight(D: LensDissolve, T: TacFade): N {
   const cls: N = attribute('aTac', 'float');
-  return select(cls.lessThan(0.5), float(1), select(cls.lessThan(1.5), D.uConceal.mul(T.today ? 1 : 0), float(0)));
+  return select(cls.lessThan(0.5), float(1), select(cls.lessThan(1.5), D.uConceal.mul(T.role ? 1 : 0), float(0)));
 }
 
 /** a world fragment a prop role draws: its part of the lens fade */
