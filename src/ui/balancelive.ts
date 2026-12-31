@@ -19,7 +19,9 @@ export class BalanceFile {
 
   constructor() {
     report(this.parsed);
-    if (live && location.protocol.startsWith('http')) whileShown(() => void this.poll(), 1000);
+    // the define is read here again, not through `live`: only so does the bundler see that a production page never calls
+    // whileShown, and leaves it out (the page is then the same bytes as before it: docs/tasks/QM3.md)
+    if (live && location.protocol.startsWith('http')) (typeof __BALANCE_LIVE__ === 'boolean' && __BALANCE_LIVE__ ? whileShown : setInterval)(() => void this.poll(), 1000);
   }
 
   /** read the served file once (every second under `npm run dev`, while the tab is shown); exported for the tests */

@@ -126,11 +126,11 @@ cause work, and the first record had not measured them. Scope item 3 is now buil
 
 With a tab open, the server built nothing and wrote nothing: the first record holds. Two things remained.
 
-1. **A hidden tab asked for `balance.txt` once a second for as long as it was open** (20 requests in 20 s, counted).
+1. **A hidden tab asked for `balance.txt` once a second** (20 requests in 20 s, counted; a longer time was not measured).
    `src/ui/balancelive.ts` now asks only while the tab is shown, and at once when it is shown again (`whileShown`).
    The interval for a shown tab is the same.
-2. **The server copied `content/balance.txt` on every event of its file watch.** Node's watch also reports a file that
-   was only read. The copy now goes through `writeChanged`, and the "saved" line prints only when the bytes changed.
+2. **The server copied `content/balance.txt` on every event of its file watch.** Node's watch also reports a save of the
+   same bytes, and a change of the file's times or permissions only. The copy now goes through `writeChanged`, and the "saved" line prints only when the bytes changed.
 
 ### Measured
 
@@ -152,8 +152,9 @@ read. A headless tab cannot be hidden: the page was told that it is (its `visibi
   after a save got the new page.
 - A save of `content/balance.txt` reached the open tab after 1.0 s. A rule saved while the tab was hidden was read 12 ms
   after the tab was shown.
-- The production build: 1005 of 1006 files are the same bytes. `index.html` is 236 bytes larger: the new function, which
-  only a development page calls.
+- The production build: all 1006 files of `node scripts/build.mjs --out <dir>` have the same SHA-256 with `main`'s
+  `src/ui/balancelive.ts` and with the branch's. The call names the define itself, so the bundler leaves the new function
+  out of a production page.
 - One start of the server writes 64 MB (55 MB handed to the disk): the art, the environment art and the three.js file,
   the same bytes each time. Not changed: it is once per start, and it clears stale files.
 
@@ -162,3 +163,13 @@ read. A headless tab cannot be hidden: the page was told that it is (its `visibi
 - **The poll stays, and stops while hidden**, instead of a connection that the server pushes on. A push would save 60
   small requests a minute of a shown tab, about 0.1 % of a core, and add a protocol to keep. Criterion: zero builds, zero
   writes and under 5 % of a core with a tab open.
+
+### Review round 1 (2026-12-30): FIX, 1 blocking item, 2 record items
+
+- Blocking: the production page had grown by 236 bytes, the new function that it never calls. That is this brief's stop
+  condition. Fixed as above. The table above is from before that fix. On the final code, 15 s a state: 0 builds, 0
+  files, 0 bytes, 0.9 to 1.1 % of a core; the hidden tab asked for nothing, a rule saved meanwhile was read 13 ms after
+  the tab was shown, and an open tab had a saved rule after 1.0 s.
+- Record: the file watch does not report a file that was only read, as this record and the script said. Both corrected.
+  The commit message of 2c5b7a8 keeps the wrong reason.
+- Record: "for as long as it was open" was not measured. Corrected.

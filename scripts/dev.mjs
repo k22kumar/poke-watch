@@ -40,7 +40,7 @@ const three = await buildThree('dist', { minify: false, sourcemap: true, define:
 console.log(`dist/${three.url.slice(2)} built`);
 // the balance rule file (task BR, docs/BALANCE_RULES.md): bundled as at start, and served as dist/balance.txt, copied on
 // every save; the page reads the served copy once a second while its tab is shown and applies a change (its `reload` line
-// says when). The watch also fires when the file is only read, so the copy is written only when its bytes changed
+// says when). The watch also fires on a save of the same bytes, so the copy is written only when they changed
 const BALANCE = 'content/balance.txt';
 const copyBalance = () => { try { return writeChanged('dist/balance.txt', fs.readFileSync(BALANCE)); } catch (e) { console.warn(`balance rules: ${e.message}`); return false; } };
 copyBalance();
