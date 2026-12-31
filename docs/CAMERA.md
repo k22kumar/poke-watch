@@ -1,175 +1,113 @@
-# Camera comparison
+# The camera
 
-## The game's camera (owner, 2026-11-28)
+## The game's camera (owner, 2026-12-30)
 
-The camera of the 3D game. The owner chose it by play in the camera review (docs/tasks/camera-review.md, where it is
-"camera T") and made it permanent on 2026-11-28: "I want this to be our game's camera system permanently", as long as
-it is adaptive, universal and able to be driven by data. It is CL's law (the next section) with CL-Q4 and CL-Q8
-amended. The code is `src/render/rig3d.ts`; the tests are `tests/rig3d.test.ts` and `tests/rig3d-aim.test.ts`.
+The owner chose this camera by play on 2026-12-30: "this is it lets do it". The feel to keep, in the owner's words: "a
+centered, immersive, near-first-person perspective that retains sufficient character visibility for movement,
+platforming, and competitive combat". It was preset 9 of the camera experiment (task TW3) and became the game's camera
+with task TW3-P (ROADMAP D69). The code is `src/render/rig3d.ts`, the numbers are `CAMERA` in `src/rules/camera.ts`, and
+docs/CAMERA_GUIDE.md explains every number in plain language.
 
-**One rule frames every Pokémon, from data.** No Pokémon is tuned in code.
+**One rule frames every Pokémon, from its own data.** No Pokémon has numbers of its own.
 
 | What the rule reads | Where it comes from |
 |---|---|
 | The body's height and the height of its eye | the anatomy table (`src/rules/anatomy.ts`) |
-| The sprite's outline as drawn (its idle and walk frames) | measured from its art when it loads; an outline by size class while there is none |
-| The rule's numbers | `FRAMING.law` in `src/rules/framing.ts` |
-| One Pokémon's own numbers, where the rule frames it badly | a row of `FRAMING.lawOf` (species id → `share`, `wide`, `shoulderMax`). No row today |
+| Its size, typical head and highest pose, seen from behind | measured from its idle and walk frames when its art loads (`src/assets/measure.ts`); an outline by size class until then |
+| The camera's numbers | `CAMERA` in `src/rules/camera.ts` |
 
-**The rule.**
+**The rule on open ground.**
 
-- **Lens height.** At the height of the Pokémon's eye for every view at or above the no-input pitch (11° down).
-  Aiming level or up does not lower the lens (this amends CL-Q4). Looking further down, the lens rises as before. No
-  cap, and never above the eye there.
-- **Distance.** 60 % (`share`) of the far bound. The far bound is 3.5 × the body's height inside 1.8–9.0 m (CL-Q8 as
-  first recorded). A wide sprite is held farther back: no closer than 0.9 × (`wide`) its full drawn width, and no
-  closer than lets its right edge clear the crosshair. Never past the far bound.
-- **Side offset.** The ordinary outline's right edge stands 7° left of the crosshair. The offset is at most 0.75 ×
-  (`shoulderMax`) the distance. Attack, shoot and hurt frames are not reserved: one that reaches into the 7° dissolves
-  while it lasts (ROADMAP F131).
-- **Lock.** The lens is locked to the Pokémon. No lag and no follow-through (owner, 2026-11-28: "I don't want
-  follow-through").
-- **As CL set it:** the field of view, the no-input pitch, the orbit when looking down, the pull-in around walls, the
-  fade, the stair smoothing, the information gate, the sight origin.
+- **Place.** The lens is directly behind the Pokémon, on its axis. There is no shoulder.
+- **Size.** `S = H × (W / H / 0.925) ^ 0.25`: `H` and `W` are the medians of the drawn height and width.
+- **Distance.** 3.15 × `S`. A body bigger than Charmander is seen from nearer: the distance is divided by
+  (`S` / 1.038) ^ 0.32. A body is never seen from nearer than 0.9 × its drawn width, and never from farther than 9 m, the
+  distance the maps are sized for (`FRAMING.farMax`).
+- **Height.** The typical head stands 5° under the crosshair at the starting angle, less for a bigger body and never
+  under 1.5°. The lens's height over a big head grows more slowly than the distance does.
+- **View.** 63° from top to bottom. A match starts looking 4° down. The view turns up to 72° above the horizon and 73°
+  below it.
+- **Response.** The view is exactly the mouse or the stick. The lens is locked to the body: no lag, no follow-through.
+  The own Pokémon and the camera are drawn at the frame's own moment, and the mouse is read raw.
+- **See-through.** Only a soft circle round the crosshair is see-through: 80 % within 1° of it, solid from 4° out, up to
+  5° wider where the body covers the crosshair. The whole Pokémon fades only where the lens is pressed against it.
+- **Edges, falls and landings.** Walking off an edge lifts neither the picture nor the lens. The lens slows before a
+  landing.
 
-**Maps.** The generator's clearances did not move. They are sized for the far bound, and this camera never asks for
-more: its distance, side offset, reach and lens height are inside the first law's for every species at eleven view
-pitches (`tests/rig3d.test.ts`), and a row of `FRAMING.lawOf` cannot pass the far bound either. Whether rooms may now
-be smaller is a map rule for G1a, approved separately (ROADMAP F138).
+How each rule was found and measured: docs/tasks/TW3.md "The camera that fits every Pokémon", "Edges, falls and landings"
+and "Lower, and a soft circle".
 
-**Known costs** (measured; docs/tasks/camera-review.md): a Tiny Pokémon dissolves a little more often in tight places
-(F121); a very wide sprite stands close to the frame's left edge (F136); nothing nearer than the side offset can be
-under the crosshair (F132).
+**What stops the lens** (D61 item 2). What a piece of geometry does in play decides, never its material or its name
+(`obstructionOf`):
 
-## The experiment camera (TW3)
+| The geometry stops | The camera |
+|---|---|
+| Shots: walls, terrain, solid cover, logs, trunks | The lens stops in front of it. It never fades |
+| Sight and no shots: leaves, tall grass | The lens passes it. It fades near the lens and in front of the Pokémon |
+| Neither: a railing, a grate, dressing | The lens passes it. It fades where it stands in the way |
 
-A plain-language guide to every setting, for tuning by hand: docs/CAMERA_GUIDE.md.
+The rule is the same for a thing that stands still, moves, breaks or is made by a Pokémon. The fade's drawing is in
+docs/RENDER3D.md "The fade between the lens and the Pokémon".
 
-An experiment behind one flag, off by default (task TW3; D53 item 4, D57 items 2 and 3, D61; brief docs/tasks/TW3.md).
-With the flag off the game draws "The game's camera" above exactly. Turn it on with `?camx=1` or open the tuning
-panel with backquote and pick a preset in **Camera**. The switch beside the name returns to the normal game camera.
-The rows are defined in `src/rules/camx.ts` (`CAMX`). Edits apply immediately. The address bar holds the preset in
-use and its changed values (`?cam=<path>:<value>,…`), so a reload keeps them and the address opens the same camera;
-**Share** copies a tester's report with that link and loads one (docs/CAMERA_GUIDE.md "Send your camera, or load a
-friend's"). The
-verdict on it decides whether the 2026-11-28 "no follow-through" and lock, and the 2026-11-18 "props never stop the
-lens", are superseded (D61).
+**Tight spaces** (the owner, 2026-12-30: "When space gets tight, ease the camera in before it would jump and ease it back
+out once there's room. Keep the Pokémon readable and the crosshair clear. Avoid automatic turns, aim lag, and revealing
+opponents through cover").
 
-**The six dials** (the owner's names, D53 item 4). Each has an on/off row and a strength row. Off is today's behaviour for
-that dial.
+- **Look ahead.** The rig looks 0.4 s along the body's way and the view's turn. It is in place before a wall, a corner
+  or a roof would cut the arm. In the air it looks along the fall and along turns of the view only.
+- **Under a roof** the lens goes down and keeps its distance. It does not come in close.
+- **Out again.** The lens waits 0.25 s after there is room, then eases out over 0.45 s.
+- **The view is never touched**: not its direction, not its field of view, not the aim.
+- **Nothing new is shown.** The lens never stands behind something that stops a shot, as the Pokémon's eye sees it.
+- The rules in detail, what still jumps and the measurements: docs/RENDER3D.md "Tight spaces (task TW3-P)".
 
-| Dial | What it does | Off (today) | Starting value |
-|---|---|---|---|
-| Horizontal movement smoothing | the lens's anchor follows the feet across the ground through a critically damped spring | 1:1 | 0.06 s |
-| Vertical movement smoothing | the anchor follows the feet up and down on the ground | today's step smoothing (`CHASE_CONFIG.step`) | 0.10 s |
-| Smoothing during jumps, falls and landings | the anchor's height in the air, and the catch after landing (for up to 4 × its time) | 1:1 in the air | air 0.08 s, landing 0.15 s |
-| Camera displacement and recovery near obstacles | how fast the lens comes in, how long it holds once there is room, how long it takes to go back out | `RIG3D.in`, `hold`, `out` | 15 m/s, 0.25 s, 0.45 s (today's) |
-| Positional follow-through during normal movement | a slower spring the lens trails behind the body by, held within its most | none | at most 0.25 m, settling over 0.3 s |
-| Camera rotation and aiming responsiveness | the view's turn follows the mouse or stick through a spring | instant | 0 s (instant) |
+**Your Pokémon stays in view** (D57 item 2). The rig tests nine points on the body. When solids hide over 15 % of them for
+0.1 s, the lens moves to the nearest place that sees the body: in, then up, then toward the middle. It never turns the
+view. The coloured outline shows only what stays hidden after that, and its fill and dark edge fade together.
 
-**The other rows.**
+**What no number may change** (`tests/camera-rules.test.ts`, `tests/rig3d.test.ts`, `tests/rig3d-aim.test.ts`,
+`tests/camshape.test.ts`, on every measured body and on made-up shapes):
 
-- **Distance:** the follow distance as a share of the far bound (today 0.6). Starting value 0.8: Pichu about 1.4 m,
-  Charmander about 2.7 m. `followDistance` never goes past the far bound, so no map changes.
-- **Height:** the lens's offset from the eye, from half the eye's height down to 0.3 m up. Starting value 0.
-- **Near a wall on the right** (D57 item 3, "Try both live"): "move in" (0, the starting value) brings the right shoulder
-  in smoothly at the obstacle dial's speed, as today; "swap" (1) crosses to the left shoulder (its outline mirrored, so
-  the Pokémon stands right of the crosshair) when the right shoulder has less than `swapRoom` (0.4) of its room and the
-  left more, and back once the right has `backRoom` (0.8); each swap waits for the room to hold `hold` (0.3 s) and
-  crosses over `transition` (0.35 s).
-- **Keep your Pokémon in view** (D57 item 2): the share of the body's nine sample points (`CAMX.samples`, on its front
-  toward the lens) that a solid hides from the wanted lens. Over `threshold` (0.35) for `hold` (0.1 s), the lens goes to
-  the nearest point that sees the body: in along the arm (never nearer the body than where it starts to fade), then up
-  (at most `up`, 1.2 m), then toward the middle. It moves at the obstacle dial's speed and never turns the view. It comes
-  back once no more than `threshold − release` (0.2) is hidden for `hold`.
-- **Leaves and grass fade (1) / never (0):** concealment (geometry that stops sight but not shots) fades as today (1,
-  the starting value) or never (0, and the silhouette shows the own Pokémon).
-- **Silhouette:** it shows once more than `threshold` (0.05) of the body's sample points stay hidden after the camera has
-  moved, goes once no more than `threshold − release` (0.01) is, and fades in and out at `speed` (6 a second). Its colour
-  and opacity are TW2's "Own silhouette" rows.
+- The view's direction is the player's input alone, unless "Turn smoothing" is on.
+- The crosshair's ray is the drawn view.
+- Every offset is applied after the arm and cut, so the lens keeps its clearance from a solid and never stands behind
+  one.
+- No body's camera is farther than the far bound. The generator's rooms did not move (ROADMAP F138).
 
-**The rigid rows** (the owner, 2026-12-21: "I want a rigid shoulder camera with a stable offset relative to the player";
-docs/tasks/TW3.md "The rigid camera"):
+**The aim.** The crosshair's ray carries `lensPass: 0` (`src/sim/types.ts` AimRay). The aim then passes no prop on the
+lens's side, so the crosshair rests on what the frame draws. Task TW4 removes this tie between the aim and the camera (F330).
 
-| Row | What it does | Off or 0 (today) |
-|---|---|---|
-| Field of view (°, 0 = game's) | the vertical field of view; the player's Settings offset adds to it | 0: the game's 64° |
-| Size exponent, Size reference (m) | the follow distance is `distance` × the far bound of a body `reference` m tall × (height / reference)^exponent, never past the body's own far bound | exponent 1: today's proportional law |
-| Height grows with size | the height row is for the reference body and grows by the same law, so the camera looks down on every body at the same angle | off: the same metres over every eye |
-| Height (m) | now reaches up to 2 m over the eye (`HEIGHT_MAX`; it stopped at 0.3 m) | 0 |
-| Pull in at once | the lens moves in at once when something is in the way, not at "Coming in (m/s)" | off |
-| Look ahead | the lens starts coming in where the view's turn or the body's move is about to cut the arm (a move by velocity) | on (today's) |
-| Draw at the frame's moment | the own Pokémon and the camera drawn at the latest sim tick carried forward by its velocity, not between the last two ticks; a fall carried forward never goes under the ground | off |
-| Raw mouse | the next pointer lock asks for the mouse's raw movement (no operating-system acceleration) | off |
+**Changing it.** The testing panel's "Camera" rows change `CAMERA` live. The address bar holds the changes
+(`?cam=<path>:<value>,…`), so a reload keeps them and a link shares them. `camx` and `campreset` are retired: a link with
+one opens the game's camera and prints a warning. Changes shared on top of preset 9 still apply. Changes shared on top of
+another preset are ignored, because they would mean something else here.
 
-With the vertical dial on at 0 s the Pokémon's picture rides its feet on steps too (no step smoothing of the picture).
+**Measuring** (diagnostics; only the first is a gate):
 
-**Presets** (the owner, 2026-12-21, from measurements of Plants vs. Zombies: Garden Warfare 2's camera; values as
-given): the panel's preset buttons or `?campreset=<index>` select 0 the starting values, 1 "GW2
-tight", 2 "GW2 soft", 3 "GW2 tight + swap", 4 "Sticky at eye height", 5 "Balanced at eye height", 6
-"Balanced centred", 7 "Fit every Pokémon", 8 "Fit, smooth falls" and 9 "Fit, low and clear" (`CAMX_PRESETS`).
-"GW2 tight" is the rigid camera the owner decided after
-the measurements (2026-12-21): no smoothing on any axis, no follow-through, no turn smoothing, no look ahead, pulled in at
-once, 70°, the size exponent 0.7 with the height growing by it, distance 0.57 and height 1.2 m (the calibration in
-docs/tasks/TW3.md "The rigid camera"), drawn at the frame's moment, raw mouse. "GW2 soft" keeps the first "GW2 tight" as
-its base; "GW2 tight + swap" follows the new one. Each applies over the starting values. The URL index alone
-leaves the flag as it is. A click in the panel enables the experiment. During play, 0–9 select and C swaps the
-last two presets. The panel restores edits for each preset without rebuilding the controls.
-What they give at our lens and framing law:
-docs/tasks/TW3.md "Presets and the GW2 measurements" (`npx tsx scripts/camxframing.ts static|scenes`).
+- `npx tsx scripts/rigstats.ts --gate` (gate `rigstats`): the camera rides every replay track; the lens never rests within
+  its clearance of a solid.
+- `npx tsx scripts/camtight.ts --enclosed`: tight spaces, walked, turned, flicked, dashed, jumped and with the crosshair kept
+  on a moving target.
+- `npx tsx scripts/camfall.ts`: edges, falls and landings on the 58 playable bodies.
 
-Presets 4 and 5 keep the lens at the Pokémon's eye at the starting angle and at level aim. Preset 5 uses a
-proportional distance and allows more room for wide sprites. It starts 3° down and allows a glide when retracting
-near cover. See [the tuning guide](CAMERA_GUIDE.md#try-preset-5) and [the comparison across sizes](tasks/TW3.md#balanced-at-eye-height).
+**Known costs.**
 
-Preset 6 keeps preset 5's response and field of view. With **Centre behind Pokémon** on, the shoulder is zero
-unless **Side offset when centred** is set, and the gap is measured below the crosshair. The camera looks over the
-top of the idle/walk outline (of the standing pose with **Line up the standing pose** on), accounting for the
-sprite's vertical stretch. Distance must accommodate both the width and the full drawn height (scaled by the size
-exponent), subject to the far limit. Height adds a trim to the automatic lift. The collision probe still starts at the anatomical
-eye. See [how to compare the two](CAMERA_GUIDE.md#compare-presets-5-and-6) and [the measurements](tasks/TW3.md#balanced-centred).
+- A strip of ground straight ahead is behind the body, and an enemy close in front of a big Pokémon can be hidden.
+- The feet of the biggest bodies go off the bottom of the screen.
+- Fast flicks and dashes of big bodies in tight spaces can still jump (ROADMAP F348).
 
-Preset 7 turns on **Fit every Pokémon** (`frame.fit`): every length comes from the body as seen from behind
-(`render/framing.ts` `SeenBody`). The rule and its measurements: docs/tasks/TW3.md "The camera that fits every Pokémon".
+### What it replaced
 
-Preset 8 is preset 7 with **Smooth falls and landings** (`CAMX.fall`): over an edge neither the picture nor the lens goes
-up, the lens slows before a landing instead of stopping dead, and a ledge or wall behind the body pushes the lens in along
-a curve while it stays over the head. At rest and on level ground the two presets are the same. The rules, what they were
-chosen over and the measurements (`npx tsx scripts/camfall.ts`): docs/tasks/TW3.md "Edges, falls and landings".
-
-Preset 9 is preset 8 with the lens over the typical head (`CAMX.frame.crown`, `frame.level`) instead of the highest pose, so big
-bodies are seen from lower, and with a soft circle round the crosshair (`CAMX.fade.zone`) instead of a whole see-through
-Pokémon: docs/tasks/TW3.md "Lower, and a soft circle".
-
-**Vertical gap** (shoulder view only) swings the arm up about the eye at the same distance, to at most 85°. Near the
-crosshair the own Pokémon goes see-through by `Rig3D.keepOut`: **See-through near the crosshair** (3°) and **Crosshair
-see-through strength** (1), in both views; the limit to the side stays 7°. With the flag off it is `FRAMING.reticle`.
-
-**What smoothing never does** (the brief's rules, each tested in `tests/camx.test.ts` and `tests/rig3d-aim.test.ts`):
-the view's yaw and pitch are exactly the player's input unless the rotation dial is above 0, and nothing else turns the
-view; the crosshair's ray is the drawn view (the sample's lens and direction); every offset (the springs, the
-follow-through, the keep-in-view rise) is applied after the arm and cut, every frame, so the lens never comes within its
-clearance of a solid nor stands behind one as the eye sees it; the springs act on the lens, never on the input.
-
-**What stops the lens** (D61 item 2): the probe passes a collider by its gameplay properties alone
-(`rules/camx.ts obstructionOf`; `render/rigworld.ts` `PropIndex(model, 'tactical')`): geometry that stops shots stops
-the lens (walls, terrain, solid cover, logs, trunks: on the range today the cover rungs and the trunks, which today's
-camera passes); concealment and geometry that stops neither are passed and fade. The fade by the same rule is in
-docs/RENDER3D.md "The experiment camera's fade (TW3)".
-
-**The aim.** The experiment's crosshair ray carries `lensPass: 0` (`src/sim/types.ts` AimRay), and the aim then passes
-no prop on the lens's side (`src/sim/aim.ts` `lensSideSolid`): its lens passes no solid a shot meets, so the crosshair
-rests on what the frame draws. This keeps the aim's coupling to the camera's lens rule (D61's "Coupling found"); TW4
-removes it with D51's launch.
-
-**Measuring** (diagnostics, never gates): `npx tsx scripts/rigstats.ts --camx`, `npx tsx scripts/camtight.ts --enclosed
---camx [--camx-set wall.swap=1]`, `npx tsx scripts/camxprobe.ts f316|f318`. The numbers of the first build:
-docs/tasks/TW3.md "Record".
+The camera of 2026-11-28 (the camera review's "camera T", docs/tasks/camera-review.md) stood over the right shoulder, at
+the height of the Pokémon's eye, at 60 % of the far bound. Props never stopped its lens (owner, 2026-11-18). The owner's
+choice of 2026-12-30 supersedes all three (D69), and the look limits of ±89° with them. Still in force from it: one rule
+for every body from data, the lens locked to the Pokémon, "I don't want follow-through", and the far bound.
 
 ## Direction for the 3D camera (owner, 2026-11-25)
 
-> Amended on 2026-11-28 in two places, marked below: the lens height when aiming level (CL-Q4) and the distance
-> (CL-Q8). "The game's camera" above is the rule as it stands.
+> A record. "The game's camera" above is the rule as it stands: since 2026-12-30 (D69) the lens stands over the head, not at
+> the eye (CL-Q4, CL-Q5), and the distance comes from the body's size inside the far bound (CL-Q8). The sight origin, the
+> camera peek and the shot answers below are still in force.
 
 Recorded in the CL grilling (task CL, "Camera law"); the full text is docs/WORLDGEN3D.md Q15c, which amends Q15b and
 Q15(g). For the camera:
