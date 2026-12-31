@@ -20,8 +20,9 @@ Three rules for this record, and for every later entry in it:
    noise. It made the test suite no faster (QM1, one run in each mode), and the owner changed it to Automatic (D64).
 4. The complaint does not follow the amount of checking (finding 4). It points at what else ran: the open game, the dev
    server, four render-profile runs in one evening, and the energy mode.
-5. Real waste exists: a rebuild every second by the dev server while a game tab is open (fixed by QM3), a page that draws at
-   the display's rate in every state, repeats that prove nothing new, and work inside the suite that proves nothing.
+5. Real waste exists: a rebuild every second by the dev server while a game tab is open (fixed by QM3), a page that
+   draws at the display's rate in every state (fixed for a pause, the end screen and a title without the focus by QM8),
+   repeats that prove nothing new, and work inside the suite that proves nothing.
 6. Fewer test workers do not make less heat. They halve the peak and double the time.
 
 ## How to measure again
@@ -175,11 +176,12 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
     reader; measured by QM1: 120 draws a second and 12 to 22 W above no game on the laptop screen). `src/main.ts` has
     no frame cap, no drawing on demand and no handling of focus or visibility: playing, paused, the end screen and the
     title all draw. A hidden tab stops only because the browser stops animation frames. The scene draws at the
-    display's full pixel ratio. Task QM8: waste that no player sees first; the rates are the owner's choices.
+    display's full pixel ratio. Done for a pause, the end screen and a title without the focus by QM8 (2026-12-30).
+    Play and the title in use draw at the display's rate: the owner's choice.
 14. **A paused run gets dearer with time** (read in code; checked by a second reader; QM1 read about 27 W paused with
     a full list against 21 W playing). Ambient particles spawn on the
     wall clock and age on the sim clock, which stands still: up to 2,500 after about 8 minutes
-    (`src/render/renderer.ts`, `src/render/pixelfx.ts`). Task QM8.
+    (`src/render/renderer.ts`, `src/render/pixelfx.ts`). Done by QM8 (2026-12-30).
 15. **The speed checks cannot tell a disturbed machine from a slow build** (read in code). `gpu-release`,
     `perf-sim` and `shapechange` judge a number and look at nothing else. Task QM7.
 16. **Committed records hold absolute paths of this machine** (measured, `git grep`). F336; the owner decides about
@@ -199,7 +201,7 @@ QM1's verdicts are under "The verdicts" below: S1 and S2 confirmed, S3 open, S4 
 ## Not measured
 
 - Fan speed and the chip's temperature.
-- The cost of a fresh pause, and of a fully covered window.
+- The cost of a fully covered window.
 - A whole suite run on the efficiency cores.
 - The graphics chip's share. (The CPU-seconds of the `render` gates: docs/tasks/QM2.md "Measured". The gates of the
   other profiles are recorded by their next runs.)
@@ -367,6 +369,28 @@ at the end of every state (one reading each).
   so this row does not show what a fully covered window does.
 - The external screen draws more frames for less power. It has under half of the laptop screen's pixels.
 - An open, visible game costs 10 to 22 W above no game. The suite at 15 workers costs about 74 W above idle, for 42 s.
+
+### The open game after QM8
+
+Measured on 2026-12-30 for task QM8 (docs/tasks/QM8.md "Measured" holds the frames, passes, processor share and
+particles of every state). The machine's power with a paused game, old and new build in turn, in headless Chrome at 60
+frames a second, 1728 x 1117 at pixel ratio 2. Each reading is 186 to 188 s; the first minute holds the start of the
+browser and is not counted. The one-minute load average was 1.1 to 2.4 in the counted minutes.
+
+| State, in the order read | Power, minute 2 and 3 | Draws in the reading | Particles at the end |
+|---|---|---|---|
+| Paused, after QM8 | 8.1, 7.2 W | 1 | 45 |
+| Paused, before (974c869) | 12.9, 12.9 W | 11,237 | 983 |
+| No game | 7.1, 7.0 W | - | - |
+| Paused, after QM8 | 7.2, 7.1 W | 1 | 48 |
+| Paused, before | 13.3, 12.9 W | 11,237 | 981 |
+
+- **A pause cost about 6 W above no game. It now costs 0 to 1 W.** Measured in the first three minutes of a pause.
+- Not comparable with the table above: that is the owner's Chrome window at 120 frames a second. There the pause cost
+  about 20 W above no game with a full particle list. The new build was not read there, so the saving on the owner's
+  screen is an estimate: most of those 20 W, since nothing is drawn.
+- An earlier reading of both builds was thrown away. Other work drew about 14 W during one build's turn only.
+- Battery drain, heat and fan speed were not read.
 
 ### The verdicts
 

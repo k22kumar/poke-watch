@@ -186,6 +186,8 @@ export class UI {
   /** the menu screen that currently owns the keyboard (null during play) */
   activeMenu(): string | null { return MENU_ORDER.find((n) => this.visible(n)) ?? null; }
   menuOpen() { return this.activeMenu() !== null; }
+  /** the testing panel is open (over a pause too): it changes the picture at any time */
+  tuningOpen() { return this.visible('tuning'); }
 
   private focusables(root: HTMLElement): HTMLElement[] {
     return [...root.querySelectorAll<HTMLElement>('button, input, select, [tabindex="0"]')].filter((el) => !(el as HTMLButtonElement).disabled && el.offsetParent !== null && !el.closest('.hidden'));
@@ -605,6 +607,13 @@ export class UI {
     this.bannerT = dur;
   }
 
+  /** the banner's time runs on every screen, a pause too (main.ts frame) */
+  bannerTick(dt: number) {
+    if (this.bannerT <= 0) return;
+    this.bannerT -= dt;
+    if (this.bannerT <= 0) document.getElementById('banner')!.classList.remove('show');
+  }
+
   hurt() {
     this.hud.vignette.classList.add('hurt');
     setTimeout(() => this.hud.vignette.classList.remove('hurt'), 180);
@@ -626,7 +635,7 @@ export class UI {
   update(ctx: SimContext, dt: number, _fps: number) {
     const H = this.hud;
     const P = ctx.player;
-    if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) document.getElementById('banner')!.classList.remove('show'); }
+    this.bannerTick(dt);
     if (this.lastSpecies !== P.species.id) {
       this.lastSpecies = P.species.id;
       H.portrait.innerHTML = '';

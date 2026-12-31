@@ -45,6 +45,8 @@ export class PixelLayer {
   /** task TW2: the smooth effect sprites (render/fxsmooth.ts): a kind drawn there is queued from this atlas */
   smooth = smoothAtlas();
   parts: FxP[] = [];
+  /** the frame being filled has no sim time, so nothing ages: `spawn` makes nothing (render/renderer.ts fill3; QM8) */
+  held = false;
 
   constructor() {
     this.fx = new InstanceBatch([4, 4, 4], 2048);
@@ -67,7 +69,7 @@ export class PixelLayer {
 
   // ------------------------------------------------------------ combat sprites
   spawn(kind: string, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, scale = 1, grav = 0, spin = 0) {
-    if (this.parts.length > 2500) return;
+    if (this.held || this.parts.length > 2500) return;
     this.parts.push({ x, y, z, vx, vy, vz, life, max: life, kind, scale, grav, rot: Math.random() * Math.PI * 2 * (spin ? 1 : 0), spin });
   }
 

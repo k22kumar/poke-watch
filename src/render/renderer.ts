@@ -630,6 +630,9 @@ export class Renderer {
   private fill3(ctx: SimContext, alpha: number, dt: number, simDt: number, px: number, py: number, pz: number, fx: number, fz: number) {
     const sk = skyFor(artKey(ctx));
     const view: StageView = { x: this.eye[0], z: this.eye[2], r: chaseViewR(sk.fogFar), fx, fz };
+    // the particles a frame makes (weather, air, fire, steam, trails) age on the sim's clock: a frame without sim time (a
+    // pause) makes none, or they would pile up (QM8). In play they are made on the frame's own time
+    this.px.held = simDt <= 0;
     if (ctx.weather.element === 'tide' && this.quality > 0) {
       for (let k = 0; k < Math.min(12, Math.ceil(dt * 260)); k++) {
         const x = this.camX + rnd(-15, 15), z = this.camZ + rnd(-11, 13);
@@ -662,6 +665,7 @@ export class Renderer {
     this.px.queueParticles(this.eye, 0.55);
     this.parts.update(simDt);
     this.ambient(ctx, dt);
+    this.px.held = false; // an event's particles (handleEvents) come from a tick: always made
     this.fillGlows(ctx, alpha);
     this.fillRibbons(dt);
     const L = (b: InstanceBatch) => ({ data: b.data, count: b.count });

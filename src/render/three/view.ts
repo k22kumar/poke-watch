@@ -950,6 +950,7 @@ export const createThreeView: CreateThreeView = async (host) => {
       if (pipeline && style && pipeline.aa !== aaNow()) { pipeline.pipe.dispose(); pipeline = makePipeline(style); }
       drawAt(disp.dyn > 0 ? Math.min(disp.scale, DR.scale) : disp.scale);
     },
+    gap() { last = -1; },
     render(ctx, alpha, cam, _dt, frame) {
       const now = performance.now();
       if (last >= 0) {
