@@ -8,7 +8,7 @@ import path from 'node:path';
 
 const out = path.resolve(process.argv[2]), want = process.argv.slice(3);
 fs.mkdirSync(out, { recursive: true });
-const suite = (n) => `npx tsx --test --test-concurrency=${n} tests/*.test.ts`;
+const suite = (n) => `npx tsx --test --test-concurrency=${n} $(ls tests/*.test.ts | grep -v runcost)`; // QM2 added runcost.test.ts after the first runs
 const STATES = {
   idle: { hold: 120 },
   w15: { cmd: suite(15) }, w11: { cmd: suite(11) }, w8: { cmd: suite(8) }, w4: { cmd: suite(4) },
