@@ -36,5 +36,6 @@ These files stay, as their tasks' records:
 - `camera-review.md` and its folder `camera-review/`;
 - `hud-redesign.md` and its folder `hud-redesign/`;
 - `hud-console.md` and its folder `hud-console/`;
+- the folder `combat-hud/` (the mockup of `docs/COMBAT_HUD.md`);
 - `pointerlock-red-tests.md`;
 - `AU.md` (the task loop and the guards).

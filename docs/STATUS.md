@@ -500,6 +500,7 @@ The distances are data. Reason: the game has both competitive team fights and cr
 
 **R41. The crosshair gauge.** The gauge under the crosshair shows the Majors in the room (2 at most, R25): icon and
 cells while building; the lock and its draining time while running. Minor and Damage status effects never show there.
+*2026-12-30 (F347): with the centred camera this place meets the head of about half the heroes. ST decides it with the owner.*
 
 **R42. Shield indicators.** Each protected axis shows a compact shield indicator with the axis's icon, apart from the
 places. Reason: protection can continue after a Major has left its place.
@@ -516,6 +517,9 @@ places. Reason: protection can continue after a Major has left its place.
 
 **R44a. The picks** (owner, 2026-12-21, on [docs/tasks/status-display/layouts.html](tasks/status-display/layouts.html)):
 "Layout: L2 Over your Pokémon (adaptive)", "Names: T2 Name on arrival", "Room: 3 places by rank (trial)", "Shape: Row".
+- *Changed by D68 (2026-12-30):* your own plate no longer stands over your Pokémon. With the centred camera it would meet the crosshair
+  for 56 of the 58 heroes. Your status effects stand in a row above the health bar at the bottom centre (docs/COMBAT_HUD.md). L2 and L1
+  end as switches. T2, the room, the row and the look (R44b) stand. Teammates' and enemies' plates stay over them.
 - With T2, a status effect shows its name for about 2 s when it arrives or triggers, then only its icon.
 - L1 (the console plate) stays a switch in the first playtest build.
 - The layouts page records these choices from the owner's HUD answer of 2026-12-20: the console keeps a persistent HP
