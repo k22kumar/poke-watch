@@ -12,6 +12,7 @@ import { RANGE } from '../src/mods';
 import { createRun, disposeRun, step } from '../src/sim/run';
 import { damageEnemy, damagePlayer, type DamageSpec } from '../src/sim/combat';
 import { spawnEnemy } from '../src/sim/enemies';
+import { memberPlayer } from '../src/sim/balance';
 import { NO_INPUT, type SimContext } from '../src/sim/types';
 
 const start = (rules = '') => createRun({ mode: RANGE, seed: 1, species: 'charmander', balance: parseRules(rules).set });
@@ -58,13 +59,15 @@ test('every slider changes what the game does with its value', () => {
   }
 });
 
-test('top speed and critical hits reach the Pokémon at once, under the balance rules, and leave its health and the log alone', () => {
+test('top speed, regeneration and critical hits reach the Pokémon at once, under the balance rules, and leave its health and the log alone', () => {
   const row = (p: string) => RUN_ROWS.find((r) => r.path === p)!;
-  const ctx = start('rule: r\n  run speed × 2');
+  const ctx = start('rule: r\n  run speed × 2\n  regeneration × 2');
   const P = ctx.player, speed = P.derived.speed;
   P.hp = P.maxHp / 2;
   setRunValue(ctx, row('hero.topSpeed'), ctx.rules.hero.topSpeed + 1);
   assert.ok(Math.abs(P.derived.speed - (speed + 2)) < 1e-9, 'the slider first, then the rule');
+  setRunValue(ctx, row('player.regenPerSec'), 3);
+  assert.equal(memberPlayer(ctx, P.m).regenPerSec, 6);
   setRunValue(ctx, row('damage.critChance'), 1);
   assert.equal(P.derived.crit, 1);
   assert.equal(P.hp, P.maxHp / 2);

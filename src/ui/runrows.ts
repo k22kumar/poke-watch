@@ -9,13 +9,14 @@ export interface RunRow {
   path: string;
   group: string;
   min: number; max: number; step: number;
-  /** the Pokémon keep a value worked out from this one: a change works it out again */
+  /** the Pokémon keep a value worked out from this one, always or while a balance rule changes it: a change works it out
+   *  again */
   derived?: true;
 }
 
 export const RUN_ROWS: readonly RunRow[] = [
   { path: 'hero.topSpeed', group: 'Player', min: 3, max: 15, step: 0.1, derived: true },
-  { path: 'player.regenPerSec', group: 'Player', min: 0, max: 5, step: 0.05 },
+  { path: 'player.regenPerSec', group: 'Player', min: 0, max: 5, step: 0.05, derived: true },
   { path: 'damage.playerMult', group: 'Player', min: 0.2, max: 6, step: 0.1 },
   { path: 'damage.critChance', group: 'Player', min: 0, max: 1, step: 0.01, derived: true },
   { path: 'damage.stab', group: 'Player', min: 1, max: 3, step: 0.05 },

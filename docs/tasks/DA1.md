@@ -95,15 +95,15 @@ branch.
 - `tests/balance.test.ts`: the three assertions of scope 1. The first test reads the shipped file and expects no problem; a
   failure prints the problem with its line. The other two read a fixture with no rule on.
 - `src/ui/runrows.ts`: the nine sliders of the Run tab as rows, and `setRunValue`. The five dead rows are gone.
-  `hero.topSpeed` and `damage.critChance` call `reapplyMembers` (`src/sim/balance.ts`), the part of `setBalance` that works out
+  `hero.topSpeed`, `damage.critChance` and `player.regenPerSec` call `reapplyMembers` (`src/sim/balance.ts`), the part of `setBalance` that works out
   the members again. `setBalance` calls the same function.
 - `tests/runrows.test.ts`: every path is in the defaults and the default is inside the slider; every slider gives two results
-  in the same scene at its two ends; the two repaired sliders reach the Pokémon at once, under the balance rules.
+  in the same scene at its two ends; these three sliders reach the Pokémon at once, under the balance rules.
 - `scripts/lib/balancenotice.ts` and `tests/balancenotice.test.ts`: the notice. `scripts/build.mjs`, `scripts/gates.ts` and
   `scripts/prereview.ts` print it.
 - docs/PROCESS.md, `/next-task` steps 5 and 6, docs/BALANCE_RULES.md, docs/DATA.md section 8.
 
-**Checked by hand**
+**Checked by hand** (at 4670cd1, before the rebase over HC)
 - The trial (dash count 3, dash recharge 10) committed on a test branch in a scratch clone: `npm test` 1,106 tests, 0 fail.
   The build, the gate summary and the pre-review check each print
   `"Stamina trial": dash count = 3; dash recharge = 10`. The build and the `base` profile exit 0.
@@ -120,3 +120,9 @@ branch.
   change (docs/DATA.md section 5).
 - `sim.hitstopScale` is read by the page's loop, which no headless test runs. Its test finds the line in `src/main.ts` that reads
   it.
+
+**Review round 1 (2026-12-31): FIX, 2 blocking items, 2 record items.**
+- `main` had moved (HC): rebased, no conflict.
+- With a rule such as `regeneration × 2` on, the regeneration slider did not reach the Pokémon: its own value was worked out only
+  once. The fault is older than this task. The slider now works it out again, and the test covers it.
+- Record: this list of sliders, and a line wrap in docs/PROCESS.md. Done.

@@ -221,8 +221,8 @@ These rules keep the rounds few (LE, D56; the numbers behind them: docs/LOOP_AUD
   (D17). Never push `main`, and do not ask "Push now?": the owner
   pushes when they choose (owner, 2026-12-06: "I would like any future task to not have to ask me about pushing just
   merge if its done all good and I will push myself main when I feel like it"). End the report with how many commits
-  `main` is ahead of `origin/main`, and which balance rules a push would make live. The permission prompt for `git push` stays as the guard. When the owner says they
-  pushed, watch the deploy (`gh run watch`). Never force-push.
+  `main` is ahead of `origin/main`, and which balance rules a push would make live. The permission prompt for `git push`
+  stays as the guard. When the owner says they pushed, watch the deploy (`gh run watch`). Never force-push.
 
 ## Rebase
 
