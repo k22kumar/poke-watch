@@ -462,3 +462,7 @@ canvas#game { cursor: crosshair; }
 @media (prefers-reduced-motion: reduce) { .hc-pulse { animation: none; } }
 /* the HUD lab's line (?hudlab) */
 #hudlab { position: fixed; left: 8px; top: 150px; margin: 0; padding: 5px 9px; z-index: 60; pointer-events: none; font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #fff; background: rgba(10, 12, 20, .72); border-radius: 6px; white-space: pre; }
+
+/* a screen that stands still (main.ts setStands, QM8): the looping animations of the HUD and the Breakthrough stand too,
+   or the browser composites the page for them at the display's rate */
+#ui.stands #hud *, #ui.stands #overlay-evolve, #ui.stands #overlay-evolve * { animation-play-state: paused; }

@@ -11,6 +11,7 @@ import { SPECIES_BY_ID } from './rules/species';
 import { PICTURE } from './rules/picture';
 import { Renderer } from './render/renderer';
 import { aimRayOf, lookDelta, runFrame } from './render/hostframe';
+import { StillGate, TitlePacer } from './render/stillgate';
 import type { ViewSample } from './render/camera';
 import { botInput } from './sim/bot';
 import { damagePlayer, killEnemy } from './sim/combat';
@@ -106,6 +107,11 @@ let paused = false;
 let acc = 0;
 let hitstop = 0;
 let lastFrame = performance.now();
+/** which frames are drawn: a pause and an ended run stand still (render/stillgate.ts, QM8) */
+const still = new StillGate(), titlePace = new TitlePacer();
+/** the screen stands: the HUD's looping CSS animations stand with it (ui/style.css) */
+let stands = false;
+function setStands(on: boolean) { if (on !== stands) { stands = on; document.getElementById('ui')?.classList.toggle('stands', on); } }
 let fps = 60, fpsAcc = 0, fpsN = 0;
 /** the players' frame-rate counter (task FPS, Settings → Display → Show FPS): drawn frames per second, ~0.5 s windows */
 const fpsMeter = new FpsMeter();
@@ -149,6 +155,7 @@ function applySignalStyle() {
   const dev = signalLookFrom(params);
   renderer.signalStyle = { palettes: teamPalettes(params.get('team') ?? settings.teamColours, settings.ownColour, settings.hostileColour), pulse: signalsPulse(settings.signalPulse, !!reducedMotion?.matches), look: dev.look };
   renderer.telegraphPattern = dev.telegraphPattern;
+  still.owe();
   // the signal check reads full-strength strokes: no pulse (tools/three-signal.mjs); ?sigkinds draws the same grid of
   // every kind without the check's cards (the signal sheet)
   if (params.has('signalcheck') || params.has('sigkinds')) { renderer.signalCheck = true; renderer.signalStyle.pulse = false; }
@@ -228,6 +235,7 @@ if (hudlab) (window as any).pokewatchHudLab = hudlab;
 const balanceFile = new BalanceFile();
 const balanceView = params.get('balance') === 'why' ? new BalanceView() : null;
 balanceFile.onChange = (p) => {
+  still.owe();
   if (p.set.reload === 'now' && ctx) { setBalance(ctx, p.set); ui.banner('Balance rules reloaded', balanceSummary(p), 3); }
   else ui.banner('Balance rules saved', `${balanceSummary(p)}. They apply when the next match starts.`, 3);
 };
@@ -305,6 +313,7 @@ function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   renderer.resize(window.innerWidth, window.innerHeight, dpr);
   three?.resize(window.innerWidth, window.innerHeight);
+  still.owe();
 }
 
 /** one drawn frame: the page's frame model (its camera and the instance lists) and the three.js scene */
@@ -575,10 +584,12 @@ function frame(now: number) {
   ui.padTick(1 / 60);
   { const st = input.padHeld('pause'); if (st && !startPrev && ctx && ctx.state !== 'over' && (input.context === 'play' || paused)) setPaused(!paused); startPrev = st; }
   if (capture) return;
-  const rawMs = now - lastFrame;
+  // a frame's own time can lie before the last one's end was read (the tab shown again): never a negative step, and never
+  // the time away counted by the frame after it
+  const rawMs = Math.max(0, now - lastFrame);
   lookMoved = 0;
   let real = Math.min(0.25, rawMs / 1000);
-  lastFrame = now;
+  lastFrame = Math.max(lastFrame, now);
   fpsAcc += real; fpsN++;
   if (fpsAcc > 0.5) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
   // the frame-rate counter (task FPS): during a run, never over a menu or the title (capture mode returned above)
@@ -589,14 +600,25 @@ function frame(now: number) {
     renderer.aim.on = false;
     updateLockHint(null);
     // attract mode: slowly orbit an empty meadow behind the title
+    setStands(false);
     if (attract) {
-      // the camera turns slowly round the Pokémon at the map's landmark marker (the spawn marker on a map without one; makeBackdrop)
-      renderer.look(BACKDROP_TURN * real, 0);
-      draw(attract, 1, real, real);
+      const t = titlePace.next(real, document.hasFocus());
+      if (t > 0) {
+        if (t > real) three?.gap?.();
+        // the camera turns slowly round the Pokémon at the map's landmark marker (the spawn marker on a map without one; makeBackdrop)
+        renderer.look(BACKDROP_TURN * t, 0);
+        draw(attract, 1, t, t);
+      }
     }
     return;
   }
   const c = ctx;
+  // a pause and an ended run stand still: only a frame that changes the picture is drawn. The testing panel and the camera
+  // lab change it at any time, so with one of them open the page draws on
+  const how = artWait ? 'live' : still.next(lab || ui.tuningOpen() ? 'play' : c.state === 'over' ? 'end' : paused ? 'pause' : 'play', real);
+  setStands(how !== 'live');
+  if (how !== 'live') { ui.bannerTick(real); three?.gap?.(); }
+  if (how === 'skip') { lookInput(real, false); return; }
   updateLockHint(c);
   // the match's art is still loading: no tick, no draw (the canvas keeps the last frame, the loading line is up)
   if (artWait) { acc = 0; return; }
@@ -634,16 +656,19 @@ function frame(now: number) {
   const tSim1 = performance.now();
   const alpha = Math.max(0, Math.min(1, acc / c.dt));
   audio.intensity = Math.min(1, c.enemies.count / 500);
-  draw(c, alpha, real, paused ? 0 : simDt);
+  // the time the picture moves by, and the effects' share of it: none for a still frame; none in a pause (a panel can keep
+  // one live); after the run's end the last effects play out on the frame's own
+  const shown = how === 'still' ? 0 : real;
+  draw(c, alpha, shown, how === 'still' || paused ? 0 : simulate ? simDt : real);
   const tR = performance.now();
   perf.sim = perf.sim * 0.9 + (tSim1 - tSim0) * 0.1; perf.render = perf.render * 0.9 + (tR - tSim1) * 0.1;
-  ui.update(c, real, fps);
+  ui.update(c, shown, fps);
   balanceView?.update(ctx, balanceFile.parsed, real);
   stationCueTick(c);
   ui.drawNumbers(renderer.numsShown(), (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale);
   if (ctx) drawAwareness(ctx);
   if (ctx && debugCaps) ui.capsDebug(ctx, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale);
-  if (perfHud) perfHud.frame({ t: now, frame: rawMs, sim: tSim1 - tSim0, render: tR - tSim1, ui: performance.now() - tR, ticks: fr.steps, mouse: lookMoved });
+  if (perfHud && how === 'live') perfHud.frame({ t: now, frame: rawMs, sim: tSim1 - tSim0, render: tR - tSim1, ui: performance.now() - tR, ticks: fr.steps, mouse: lookMoved });
   lab?.update();
   showCamValues(now);
 }
@@ -803,10 +828,16 @@ async function boot() {
   };
   resize();
   window.addEventListener('resize', resize);
+  // the tab shown again: its picture is drawn anew, and the time away is no frame's time (no jump in play)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { lastFrame = performance.now(); three?.gap?.(); still.owe(); } });
+  // whatever a menu's control changes, by any device (a pad's press is a click): its handler runs before the next frame
+  for (const t of ['keydown', 'click', 'input', 'change']) window.addEventListener(t, () => still.owe(1), true);
   (window as any).pokewatch = {
     // Phase 8a: pokewatch.debug('caps') toggles the capability overlay; pokewatch.caps(s) lists the last s seconds of
     // capability events; pokewatch.recap() is the death recap as it would read now
-    debug: (what = 'caps') => { debugCaps = what === 'caps' ? !debugCaps : false; return debugCaps; },
+    debug: (what = 'caps') => { debugCaps = what === 'caps' ? !debugCaps : false; still.owe(); return debugCaps; },
+    // a pause is not redrawn: after a change made from the console, pokewatch.redraw() shows it
+    redraw: () => still.owe(),
     caps: (seconds = 3) => (ctx ? ctx.caplog.since(ctx.time - seconds).map((r) => debugLine(r, ctx!.time)) : []),
     recap: () => (ctx ? buildRecap(ctx.caplog, ctx.time, ctx.rules.caps.recapSeconds) : []),
     // SH4: pokewatch.object('yard-box', { yaw: 1.2 }) asks a change of a shape object (src/sim/objects.ts), as the
@@ -827,7 +858,7 @@ async function boot() {
     // task TW2: the testing values (rules/picture.ts PICTURE), live: e.g. pokewatch.picture.silhouette.opacity = 1
     picture: PICTURE };
   // the art manifest and the hero sheet (docs/ROADMAP.md "Item 3: A1 plan"); species' art arrives as matches need it
-  artLoader.onArt = (id, art) => { renderer.addArt(id, art); three?.addArt(id, art); };
+  artLoader.onArt = (id, art) => { renderer.addArt(id, art); three?.addArt(id, art); still.owe(); };
   Object.defineProperty((window as any).pokewatch, 'loading', { get: () => !!artWait || artLoader.loading, enumerable: true });
   (window as any).pokewatch.art = artLoader;
   ui.loading(0.2);

@@ -126,6 +126,9 @@ export interface ThreeView {
   display?(choice: DisplayChoice): void;
   /** draw one frame of `ctx` from the page's lens, with the page's instance lists (null: the world and creatures only) */
   render(ctx: SimContext, alpha: number, cam: ThreeCamera, dt: number, frame?: ThreeFrame | null): void;
+  /** the page held frames back (a pause, the tab hidden, the title without the focus): the time since the last drawn
+   *  frame is not a frame's time, so neither the statistics nor dynamic resolution takes it (QM8) */
+  gap?(): void;
   /** measurements: the last frames' percentiles, draw calls, triangles, the world build's stats */
   report(): ThreeReport;
   /** clear the samples, wait `seconds`, report */
