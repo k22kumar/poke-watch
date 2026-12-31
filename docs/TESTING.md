@@ -58,8 +58,9 @@ not guard it as well.
   66 s (LE, D56); with three repeats it took 203.5 s of a 299.5 s `movement` run.
 - The queue starts the longest path first: a gate's own time (`est`) plus the time of what waits on it. Update `est` and
   `slots` in `scripts/lib/gateprofiles.ts` when a gate's recorded wall time or CPU-seconds move far from them (QM4).
-- To stop a run, interrupt or terminate the runner. It ends every gate and all that the gates started within about
-  2 seconds, and writes no summary. A kill signal (`kill -9`) gives it no chance: then look for leftover processes (QM4).
+- To stop a run, interrupt or terminate the runner. Every gate and all that the gates started end within about 3 seconds,
+  also when the runner itself is killed; the run writes no summary. A run stops also when its terminal closes, under
+  `nohup` too (QM4).
 - A gate over its time limit (15 minutes, or ten times its `est`) is stopped and fails, and its note says so. The limit is
   for a gate that hangs. Do not raise it to pass a slow gate (QM4).
 - Browser gates run one at a time (they share the GPU and broke each other's first load: F140).

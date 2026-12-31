@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { MARK, stopTree } from './proctree';
+import { MARK, startStop, watchRunner } from './proctree.mjs';
 import { canMeasure, NO_COST, takeCost, timed, type Cost, type RunContext } from './runcost';
 import { GATES, PROFILES, type CompareName, type GateDef, type JudgeName, type ProfileName, type ReferenceDef } from './gateprofiles';
 
@@ -270,8 +270,9 @@ export interface Job {
   env?: Record<string, string>;
   /** the gate is stopped and fails after this many seconds (QM4) */
   limitSec?: number;
-  /** `overLimit`: the runner stopped it at its time limit */
-  done?: { exit: number | null; wallSec: number; signal: string | null; overLimit?: boolean } & Cost;
+  /** `overLimit`: the runner stopped it at its time limit; `mayBeLeft`: it was stopped, by the runner
+   *  or by a signal, without proof that all it started has ended */
+  done?: { exit: number | null; wallSec: number; signal: string | null; overLimit?: boolean; mayBeLeft?: boolean } & Cost;
 }
 
 /** the niceness of the parallel phase's processes (POSIX `nice`; inherited by the processes they start) */
@@ -316,14 +317,15 @@ export function limitWorkers(jobs: Job[], key: string, limited: NonNullable<Gate
 }
 
 const children = new Set<ReturnType<typeof spawn>>();
-/** the mark that this run's gates carry in their environment; each adds its key (proctree.ts) */
+/** the mark that this run's gates carry in their environment; each adds its key (proctree.mjs) */
 const RUN_MARK = `${process.pid}-${Date.now()}:`;
-/** Stop gates and all they started; `mark` finds what has lost its parent. A measured gate's own process is its `time`: it gets no termination
+/** Stop gates and all they started, in a process that outlives this one; `mark` finds what has lost its parent. Resolves
+ *  to false when something may be left. A measured gate's own process is its `time`: it gets no termination
  *  signal, so it ends with the gate and writes its reading. */
 const stopGates = (procs: ReturnType<typeof spawn>[], mark: string) => {
-  const pids = procs.flatMap((c) => c.pid ?? []);
-  if (process.platform === 'win32') { for (const c of procs) c.kill('SIGTERM'); return Promise.resolve(); }
-  return stopTree(pids, { spare: canMeasure() ? pids : [], mark });
+  const pids = procs.flatMap((c) => (c.pid !== undefined && c.exitCode === null && c.signalCode === null ? c.pid : [])); // an ended one's number may be another's
+  if (process.platform === 'win32') { for (const c of procs) c.kill('SIGTERM'); return Promise.resolve(false); }
+  return startStop(pids, { spare: canMeasure() ? pids : [], mark });
 };
 
 /** The signals that stop a run, and the exit code of each (128 plus its number). */
@@ -346,17 +348,21 @@ function runOne(j: Job): Promise<NonNullable<Job['done']>> {
     const c = spawn(run[0], run.slice(1), { cwd: j.cwd, stdio: reading ? ['ignore', fd, 'ignore', fd] : ['ignore', fd, fd], env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', ...j.env, [MARK]: mark } });
     children.add(c);
     // the time limit: a step counts for two ticks at most, so the hours of a sleeping laptop are not the gate's
-    let used = 0, last = t0, stopped: Promise<void> | null = null;
+    let used = 0, last = t0, stopped: Promise<boolean> | null = null;
     const watch = j.limitSec === undefined ? undefined : setInterval(() => {
       const now = performance.now();
       used += Math.min(now - last, 2 * LIMIT_TICK); last = now;
-      if (used > j.limitSec! * 1000 && !stopped) stopped = stopGates([c], mark);
+      if (used <= j.limitSec! * 1000 || stopped) return;
+      stopped = stopGates([c], mark);
+      void stopped.then(() => c.kill('SIGKILL')); // no effect on a process that has ended; else the run would wait for ever
     }, LIMIT_TICK);
     const end = async (exit: number | null, signal: string | null) => {
       clearInterval(watch);
-      await stopped; // the gate's own process can end before the last of what it started
+      // the gate's own process can end before the last of what it started. A signal to the whole process group ends `time`,
+      // and a gate that ignores the signal goes on
+      const allEnded = await (stopped ?? (signal ? stopGates([], mark) : true));
       children.delete(c); fs.closeSync(fd);
-      resolve({ exit, signal, wallSec: (performance.now() - t0) / 1000, ...(stopped ? { overLimit: true } : {}), ...(reading ? takeCost(reading) : NO_COST) });
+      resolve({ exit, signal, wallSec: (performance.now() - t0) / 1000, ...(stopped ? { overLimit: true } : {}), ...(allEnded ? {} : { mayBeLeft: true }), ...(reading ? takeCost(reading) : NO_COST) });
     };
     c.on('error', (e) => { fs.appendFileSync(j.log, `\n[gates] could not start: ${e.message}\n`); void end(127, null); });
     c.on('exit', (code, signal) => void end(code, signal));
@@ -366,16 +372,18 @@ function runOne(j: Job): Promise<NonNullable<Job['done']>> {
 /** Run the jobs: the parallel ones within `cap` CPU slots, the longest path first (`pathLengths`), each when what it waits
  *  on has finished (a job whose wait failed is dropped and reported through `skip`) and no job of its group runs; then the
  *  alone ones one at a time, in order. A job that is next but does not fit yet keeps its slots free: a shorter one does not
- *  take them. A stop signal ends every gate and all it started, calls `stop`, and exits. */
-export async function schedule(jobs: Job[], cap: number, hooks: { start?(j: Job): void; end?(j: Job): void; skip(j: Job): boolean; stop?(s: StopSignal): void }) {
+ *  take them. A stop signal ends every gate and all it started, calls `stop`, and exits. When the
+ *  runner itself is killed, its watcher stops them (proctree.mjs). */
+export async function schedule(jobs: Job[], cap: number, hooks: { start?(j: Job): void; end?(j: Job): void; skip(j: Job): boolean; stop?(s: StopSignal, allEnded: boolean): void }) {
   let stopping = false;
   const onSignal = (s: StopSignal) => {
     if (stopping) return;
     stopping = true;
-    void stopGates([...children], RUN_MARK).then(() => { try { hooks.stop?.(s); } finally { process.exit(STOP_SIGNALS[s]); } });
+    void stopGates([...children], RUN_MARK).then((all) => { try { hooks.stop?.(s, all); } finally { process.exit(STOP_SIGNALS[s]); } });
   };
   const signals = Object.keys(STOP_SIGNALS) as StopSignal[];
   for (const s of signals) process.on(s, onSignal);
+  const unwatch = process.platform === 'win32' ? () => {} : watchRunner(RUN_MARK);
   /** a gate that ends because the run is being stopped is no result: the run waits for the exit */
   const run = async (j: Job) => { const d = await runOne(j); if (stopping) await new Promise(() => {}); j.done = d; };
   const byKey = new Map(jobs.map((j) => [j.key, j]));
@@ -408,6 +416,7 @@ export async function schedule(jobs: Job[], cap: number, hooks: { start?(j: Job)
     hooks.start?.(j); await run(j); hooks.end?.(j);
   }
   for (const s of signals) process.off(s, onSignal);
+  unwatch();
 }
 
 // ---------------------------------------------------------------- references

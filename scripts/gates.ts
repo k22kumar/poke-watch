@@ -26,7 +26,7 @@
 // Slots (task QM4): a gate takes about its slots in cores, and the queue starts the longest path first. `npm test` starts
 // its own processes, cores minus one, unless another path of the run is longer than the tests: then it starts as many as
 // it has slots. A gate over its time limit is stopped and fails. An interrupt, a termination or a hang-up signal stops
-// every gate with all it started (scripts/lib/proctree.ts); the run then writes no summary and exits with 128 plus the
+// every gate with all it started (scripts/lib/proctree.mjs); the run then writes no summary and exits with 128 plus the
 // signal's number.
 //   --list         print the profile's commands, one per line, and exit
 // Flag-off references (a gate's `reference`): the gate's flag-off command, run once per base commit in a clean snapshot of
@@ -73,6 +73,7 @@ if (argv.includes('--list')) {
 const t0 = performance.now(), startedAt = new Date().toISOString();
 fs.rmSync(runDir, { recursive: true, force: true });
 fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true });
+fs.writeFileSync(path.join(runDir, 'runner'), `${process.pid}\n`); // a run whose runner is gone is not going any more (the pruning below)
 const trees = treeHashes(root), machineStart = machineState();
 const rel = (p: string) => path.relative(root, p);
 const clock = () => new Date().toTimeString().slice(0, 8);
@@ -122,11 +123,9 @@ console.log(`gates: profile ${profile} at ${head}${dirty ? ' (dirty)' : ''}, ${p
 for (const l of limits) console.log(l);
 for (const [id, r] of results) console.log(`${clock()}  ${r.status.padEnd(13)} ${id}: ${r.note}`);
 
-const finish = (how: string) => fs.writeFileSync(path.join(runDir, 'finished'), `${new Date().toISOString()}${how}\n`);
 const gateOf = (key: string): GateDef | undefined => GATES[key];
 await schedule(jobs, cap, {
-  // the mark lets a later run remove this run's build
-  stop: (s) => { finish(` stopped by ${s}`); console.log(`\n${clock()}  stopped by ${s}: every gate and what it started has ended; no summary written`); },
+  stop: (s, all) => console.log(`\n${clock()}  stopped by ${s}: ${all ? 'every gate and what it started has ended' : 'a process of a gate may be left, look for it'}; no summary written`),
   start: (j) => console.log(`${clock()}  start         ${j.key}`),
   skip: (j) => {
     const g = gateOf(j.key);
@@ -150,7 +149,8 @@ await schedule(jobs, cap, {
     const g = gateOf(j.key)!;
     const read = judge(g, d.exit, out, root), v = { ok: read.ok && !d.overLimit, note: read.note };
     const said = recordText(v.note || `exit ${d.exit}`, root);
-    const note = d.overLimit ? `stopped at its time limit of ${j.limitSec} s; ${said}` : d.signal ? `killed by ${d.signal}; ${said}` : said;
+    const left = d.mayBeLeft ? ' (a process of it may be left)' : '';
+    const note = d.overLimit ? `stopped at its time limit of ${j.limitSec} s${left}; ${said}` : d.signal ? `killed by ${d.signal}${left}; ${said}` : said;
     results.set(g.id, { id: g.id, what: g.what, cmd: cmdOf(g), script: g.script ?? null, exit: d.exit, wallSec: Math.round(d.wallSec * 10) / 10, cpuSec: d.cpuSec, peakMemMB: d.peakMemMB, log: rel(j.log), status: v.ok ? 'pass' : 'fail', note });
     // a benchmark (D49) is reported, never judged on its numbers: its status is pass when it ran to the end
     console.log(`${clock()}  ${(v.ok ? (g.benchmark ? 'reported' : 'pass') : 'FAIL').padEnd(13)} ${g.id} (${d.wallSec.toFixed(1)} s) ${note}`);
@@ -185,7 +185,7 @@ for (const p of profiles) {
   fs.writeFileSync(f, JSON.stringify(part, null, 1) + '\n');
   files.push(rel(f));
 }
-finish('');
+fs.writeFileSync(path.join(runDir, 'finished'), new Date().toISOString() + '\n');
 
 // ---- the run log (QM2): a log that cannot be read or written is said, and never fails the run
 let costNote: string | null = null;
@@ -202,11 +202,16 @@ try {
 } catch (e) { costNote = `the run log was not written: ${recordText((e as Error).message, root)}`; }
 
 // ---- keep the builds of the newest runs only (CX); summaries and logs stay
+const gone = (dir: string) => {
+  let pid: number;
+  try { pid = Number(fs.readFileSync(path.join(dir, 'runner'), 'utf8')); } catch { return false; }
+  try { process.kill(pid, 0); return false; } catch (e) { return (e as NodeJS.ErrnoException).code === 'ESRCH'; }
+};
 const gatesDir = path.join(root, '.gates');
 const runs = fs.readdirSync(gatesDir, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== 'ref')
   .flatMap((d) => {
     const dir = path.join(gatesDir, d.name), copy = BUILD_COPIES.map((b) => path.join(dir, b)).find((b) => fs.existsSync(b));
-    return !copy ? [] : { dir, mtimeMs: fs.statSync(copy).mtimeMs, finished: fs.existsSync(path.join(dir, 'finished')) || fs.existsSync(`${dir}.json`) };
+    return !copy ? [] : { dir, mtimeMs: fs.statSync(copy).mtimeMs, finished: fs.existsSync(path.join(dir, 'finished')) || fs.existsSync(`${dir}.json`) || gone(dir) };
   });
 const pruned = buildsToPrune(runs, KEEP_BUILDS);
 for (const dir of pruned) for (const b of BUILD_COPIES) fs.rmSync(path.join(dir, b), { recursive: true, force: true });

@@ -69,11 +69,11 @@ Take the next free F- and D-numbers across `main` and the branches in flight. Se
 
 1. `scripts/lib/gaterun.ts`: `pathLengths` (the queue's order), `limitWorkers` (when the suite is held to its slots), a job
    that is next keeps its slots free, the time limit, the stop signals, `venvPython`, `BUILD_COPIES`.
-2. `scripts/lib/proctree.ts`: stops a gate with everything it started.
+2. `scripts/lib/proctree.mjs`: stops a gate with everything it started, in processes that outlive the runner.
 3. `scripts/lib/gateprofiles.ts`: measured `est` values, `slots` 6 for `range-3d` and `site-3d` and 2 for four other
    browser gates, `limited` on `test`, `limitOf`.
 4. `package.json`: the `test` script reads `TEST_WORKERS`. Without it the command is the same as before.
-5. `tests/gatestop.test.ts` (6 tests) and four tests in `tests/gates.test.ts`. No existing test changed.
+5. `tests/gatestop.test.ts` (11 tests) and four tests in `tests/gates.test.ts`. No existing test changed.
 6. docs/TESTING.md "Machine load", docs/LOAD_AUDIT.md findings 1 and 9, `tools/README.md`.
 
 ### Measured
@@ -92,17 +92,30 @@ exit code. The notes differ in timings, in the run's own folder, and in the test
 - One run each. Other sessions worked on the machine during the first minutes of the run before (a one-minute load
   average of 26 at its start), so part of the difference in wall time is theirs. The CPU-seconds depend less on that; QM1
   measured 570 and 482 for 15 and 4 workers on a quiet machine.
-- `shapechange` read p99 2.55 ms before and 2.98 ms after (budget 3 ms), and took 44 s and 74 s. It runs alone after the
-  parallel gates, and QM4 changes nothing in it. Something else ran beside it; what, was not looked for. This is QM7's subject.
+- The same at 5ae52fe, with nothing else running that was noticed: 459 s, the suite 562 CPU-seconds, `site-3d` 99 s. A `base` run
+  there took 52.9 s, and the reviewer's 46.4 s; the `base` runs on record from the day before took 42 to 66 s, one of them 102 s.
+- `shapechange` read p99 2.55 ms before, 2.98 ms after and 2.46 ms at 5ae52fe (budget 3 ms). It runs alone after the parallel
+  gates, and QM4 changes nothing in it. Something else ran beside it in the second reading; what, was not looked for. QM7's
+  subject.
 - Power was not read.
 
-Real `render` runs, stopped while `site-3d` drew in its browser (15 to 20 processes):
+Stopping a run. Each row is a runner started with `npx tsx`, with one gate that ignores signals and a child of it in a process
+group of its own; the signal goes to the runner's whole process group, as from a terminal. "Beside the suite" is with every
+core busy with `npm test`.
 
-| Stopped by | Left after it |
-|---|---|
-| a termination signal, an interrupt | nothing |
-| Claude Code's own stop of a background command, first build of QM4 | a headless browser, which ended seconds later; its owner was not established |
-| the same, after the mark (item 3 below) | nothing: all 19 recorded processes had ended |
+| Signal | Review round 1's code (5ae52fe), alone | Now, beside the suite |
+|---|---|---|
+| an interrupt | 6 of 6 left a process | 0 of 6 |
+| a termination signal | 6 of 6 left a process | 0 of 6 |
+| the same, again after 0.7 s | not run | 0 of 6 each |
+| a kill signal | not run | 0 of 6 |
+
+With the stop in a helper process, but without the watcher and the sweep of a gate that a signal ended, 8 of 8 termination
+signals and 1 of 8 doubled interrupts still left a process beside the suite.
+
+Real `render` runs (`npx tsx scripts/gates.ts --profile render`), once each, stopped while `site-3d` drew in its browser: an
+interrupt and a termination signal to the whole process group, and Claude Code's own stop of a background command. 14, 15 and 14
+processes carried the run's mark before; none was left 3.5 s after.
 
 ### Decided without asking (D10)
 
@@ -114,7 +127,10 @@ Real `render` runs, stopped while `site-3d` drew in its browser (15 to 20 proces
 3. **A stopped gate's processes are found by their parents and by a mark in their environment** (`GATES_JOB`). A signal to a
    process group misses a browser, which has a group of its own. Parents alone miss a process whose parent ended first.
    Alternative: read the process list all the time; it costs work during every run. The list is read only at a stop, and
-   nothing of it is kept.
+   nothing of it is kept. A list that cannot be read is not an empty one: the runner then says that a process may be left.
+   **The stop does not run in the runner.** tsx kills the runner when it does not confirm a signal within 60 ms (read in its
+   code), and a kill signal gives the runner no chance. One idle process per run waits at a pipe and stops what
+   carries the run's mark when the runner is gone. Criterion: the table above. Cost: one more Node process during a run.
 4. **Gates do not get process groups of their own.** Then a signal that a terminal or a tool sends to the runner's group still
    reaches them when the runner itself is killed.
 5. **Two seconds between the termination signal and the kill.** A browser tool closes its browser in that time.
@@ -128,6 +144,18 @@ Real `render` runs, stopped while `site-3d` drew in its browser (15 to 20 proces
 
 ### Not covered
 
-- A kill signal (`kill -9`) to the runner: no program can answer it.
+- A kill signal to the runner and to its watcher at the same time.
+- A run started under `nohup` stops when its terminal closes: the runner now handles the hang-up signal (read in code; no file
+  here starts a gate run with `nohup`).
 - `tools/sitecheck.mjs`, `tools/gpugate.mjs` and `tools/bootcheck.mjs` still outlive a termination signal when they are run by
   hand.
+
+### Review round 1 (2026-12-31): FIX, 2 blocking items, 3 record items
+
+- Blocking: an interrupt to the whole process group killed the runner before it had stopped the gates (item 3 above). A second
+  cause came out in the tests: a termination signal to the group ends a gate's `time` while the gate goes on, so the run took the
+  gate for ended and finished. Now the stop runs outside the runner, a watcher stops what a dead runner leaves, and a gate that a
+  signal ended is swept before it counts as ended.
+- Blocking: a `ps` that failed counted as "no process left". Now it is read again; without any reading the gate's own process is
+  still killed, and the runner says that a process may be left.
+- Record: the table of stops, docs/TESTING.md "To stop a run", and `nohup` under "Not covered". Done.
