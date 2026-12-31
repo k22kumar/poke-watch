@@ -76,8 +76,9 @@ view. The coloured outline shows only what stays hidden after that, and its fill
   behind one.
 - No body's camera is farther than the far bound. The generator's rooms did not move (ROADMAP F138).
 
-**The aim.** The crosshair's ray carries `lensPass: 0` (`src/sim/types.ts` AimRay). The aim then passes no prop on the
-lens's side, so the crosshair rests on what the frame draws. Task TW4 removes this tie between the aim and the camera (F330).
+**The aim.** The crosshair's ray is the lens and the view's axis, nothing more (TW4 removed the camera's lens rule from it, F330).
+What the crosshair rests on starts at the Pokémon: nothing between the lens and the Pokémon stops it. Where attacks go:
+docs/THIRD_PERSON.md "Aiming and attacks".
 
 **Changing it.** The testing panel's "Camera" rows change `CAMERA` live. The address bar holds the changes
 (`?cam=<path>:<value>,…`), so a reload keeps them and a link shares them. `camx` and `campreset` are retired: a link with
@@ -160,7 +161,8 @@ What CL settled (2026-11-25; answers CL-Q2 to CL-Q13 and their measurements are 
   the camera dissolves there does not), and so does a solid the line is inside at the eye's plane. The crosshair turns
   red only for what still stops the shot before what it rests on: another body that the shot's volume meets. They are
   drawn from the mouth, easing onto the line (docs/RENDER3D.md "The drawn shot"). The eye rule stays for the hero bots
-  (CL-Q12, ROADMAP F275).*
+  (CL-Q12, ROADMAP F275).* *Both rules are gone (TW4, 2026-12-31; D53, D66, D70): attacks leave the Pokémon from their own origin
+  and fly to the point under the crosshair (docs/THIRD_PERSON.md "Aiming and attacks").*
 
 The sections below describe the fixed views (the old renderer). They retired at the cutover (X1a, D4): Settings no longer
 offers them and a saved one moves to the third-person camera. Their code, the tile chase rig and `tools/camscenes.json`

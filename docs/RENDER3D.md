@@ -679,25 +679,12 @@ the Pokémon's sight point, on the lens's side, and near the lens out to where t
 lens takes the second rule (owner, D16; F97): G1b's dressing materials pass it. How it looks: a 50 % screen door and an
 ordered dissolve until task TW2; smooth partial transparency since ("The clean picture (TW2)").
 
-### The drawn shot (task AC)
+### The drawn shot (task AC; retired by TW4)
 
-Under D51 (`rules.aim.crosshairLine`, the shipped game) the player's aimed attacks fly along the crosshair's line, which
-passes the Pokémon at the camera's side offset (about 1.3 m for Charmander, 3.4 to 4.6 m for the giants: ROADMAP F132).
-They are drawn from the Pokémon's mouth (the anatomy table's `mouth`: the feet + its `up`, + its `fwd` along the line's
-heading) and ease onto the sim's path (`render/shotdraw.ts`, `tests/crosshairline.test.ts`):
-
-- **Shots.** A line cast's event (`o.line`) records its launch point and the mouth on that tick. The first frame that
-  sees a new player shot whose launch point is a recorded one draws it at the mouth, and the offset from the sim's point
-  shrinks by a smoothstep over the next `SHOT_LOOK.blend` m of its flight (`src/rules/shotlook.ts`, 1 m to start). Past
-  that the drawn shot is where the sim's is. Sprites and halos both read it; every other shot is drawn where the sim has
-  it.
-- **Beams.** A spatial beam on the line is drawn from the mouth as `SHOT_LOOK.beamPieces` short ribbons that ease onto
-  the sim's line over the same distance, then one ribbon along the line to where the sim's beam ended.
-- **The launch flash** of a line cast is at the mouth.
-- **Corners.** The eased part can cross a wall's edge beside the Pokémon (the owner accepted it, D51). A shot the sim
-  stopped on a solid before the eye's plane eases from the mouth toward that solid.
-
-Presentation only: nothing here feeds the sim, and no replay reads it.
+D51's shots flew along the crosshair's line and were drawn from the mouth, easing onto it (`render/shotdraw.ts`,
+`src/rules/shotlook.ts`). Since TW4 (2026-12-31) an attack leaves the Pokémon in the sim, so the renderer draws every shot, beam,
+cone and launch flash where the sim has it (docs/THIRD_PERSON.md "Aiming and attacks"). The files are gone. A shot whose middle
+line passes a corner may be drawn into the corner's edge: the owner chose that over losing the shot (D70 item 2).
 
 **Cost** (`tools/s2perf.mjs`, 1920 × 1080, S2's 240-actor crowd, GPU ms p50 / p95, the same machine and day for both):
 

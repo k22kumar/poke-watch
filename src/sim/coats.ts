@@ -123,11 +123,11 @@ export function coatEnemy(ctx: SimContext, e: number, agent: number, depth: numb
         clearCoat(ctx, j);
         const st = ccApply(ctx, j, C.stun);
         if (st > 0) E.stun[j] = Math.max(E.stun[j], st);
-        if (j !== e) pts.push(E.x[j], E.z[j]);
+        if (j !== e) pts.push(E.x[j], E.y[j] + E.tall[j] / 2, E.z[j]);
         reactHit(ctx, j, dmg, 'volt');
         hits++;
       }
-      if (pts.length > 2) ctx.events.push({ t: 'chain', pts, element: 'volt' });
+      if (pts.length > 3) ctx.events.push({ t: 'chain', pts, element: 'volt' });
       react(ctx, 'conduct', x, z, C.r, deep, hits);
       break;
     }

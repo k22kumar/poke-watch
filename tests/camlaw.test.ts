@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultRules } from '../src/rules/defaults';
 import { SPECIES, SPECIES_BY_ID } from '../src/rules/species';
-import { bodyOf, partnerFootprint, partnerHeight } from '../src/rules/sizing';
+import { bodyOf } from '../src/rules/sizing';
 import { ANATOMY_OVERRIDES, anatomyOf, maxEyeFraction } from '../src/rules/anatomy';
 import { FRAMING, cameraClearance, cameraDistance, tallestBody } from '../src/rules/framing';
 import { CAMERA, shippedCamera } from '../src/rules/camera';
@@ -33,7 +33,7 @@ test('CL-Q8: the generator\'s camera numbers from the rules alone: ceiling 3.66,
   for (const sp of SPECIES) if (!bodyOf(sp).authored) assert.ok(anatomyOf(sp).eye.up <= c.eye + 1e-9, `${sp.id}`);
 });
 
-test('CL-Q2, CL-Q6: the anatomy defaults by shape, no overrides, the mouth at today\'s muzzle figures', () => {
+test('CL-Q2, CL-Q6: the anatomy defaults by shape, no overrides; TW4: the attack origins by shape', () => {
   assert.deepEqual(ANATOMY_OVERRIDES, {}, 'CL adds no override (the lint finds every default eye inside its sprite)');
   const R = defaultRules, A = R.anatomy;
   for (const sp of SPECIES) {
@@ -42,9 +42,10 @@ test('CL-Q2, CL-Q6: the anatomy defaults by shape, no overrides, the mouth at to
     assert.ok(near(a.eye.up, b.height * f.up) && near(a.eye.fwd, b.body * f.fwd), `${sp.id}: the eye from its shape`);
     assert.ok(a.eye.fwd <= b.body + 1e-12, `${sp.id}: the eye inside the footprint`);
     assert.ok(near(a.length, 2 * b.body) && near(a.width, 2 * b.body), `${sp.id}: length and width = the footprint diameter`);
-    if (!b.authored) {
-      assert.ok(near(a.attacks.mouth.up, partnerHeight(sp) * R.aim.muzzle.up), `${sp.id}: the mouth at the muzzle's height`);
-      assert.ok(near(a.attacks.mouth.fwd, partnerFootprint(sp) * R.aim.muzzle.fwd), `${sp.id}: the mouth at the muzzle's reach`);
+    for (const [name, rows] of Object.entries(A.origins)) {
+      const row = rows[sp.canon?.shape ?? ''] ?? rows.any, o = a.attacks[name];
+      assert.ok(near(o.up, b.height * row.up) && near(o.fwd, b.body * row.fwd) && near(o.side ?? 0, b.body * (row.side ?? 0)), `${sp.id}: ${name} from its shape`);
+      assert.ok(o.up < b.height && Math.hypot(o.fwd, o.side ?? 0) <= b.body * 1.15, `${sp.id}: ${name} on the body`);
     }
   }
   // the class enters only through the body: a continuous giant's eye grows with it

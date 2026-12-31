@@ -59,6 +59,8 @@ second source. *(DA2 turns this table into a list in code and adds a search comm
 | Pokémon: body, sight and attack origins | `src/rules/anatomy.ts`, `extent.ts` | yes | docs/WORLDGEN3D.md Q15c |
 | Types and their chart | `src/rules/elements.ts` | yes | docs/SPECIES.md |
 | Moves by kind | `rules.archetypes`, `src/rules/moves.ts` | yes | docs/HEROES.md |
+| Aiming, and what a move needs (its origin, its room, a target, whether walls stop it) | `rules.aim`, read through `src/rules/moveneeds.ts` | yes | docs/THIRD_PERSON.md "Aiming and attacks" |
+| The crosshair's states: shape, colour, hold | `src/ui/reticle.ts` | no | docs/THIRD_PERSON.md "Aiming and attacks" |
 | Abilities | `src/rules/abilities.ts` (text only today; the numbers are in code) *(DA4b)* | yes | none yet |
 | Tag Actions, coats, reactions | `src/rules/tags.ts`, `reactions.ts` | yes | docs/SQUAD.md |
 | Capabilities, bodies, materials | `src/rules/capabilities.ts`, `materials.ts` | yes | docs/SYSTEMIC.md |

@@ -37,7 +37,7 @@ export interface InputFrame {
   press?: number;
   /** the third-person crosshair ray (the camera's lens and the unit direction through the crosshair, each through
    *  Math.fround: render/hostframe.ts aimRayOf), or absent (fixed views, the bot). The sim traces
-   *  it itself (sim/aim.ts) for the archetypes in rules.aim.archetypes (direct shots, beams); aimX/aimZ stay the planar
+   *  it itself (sim/aim.ts) for the kinds of move in rules.aim.archetypes (every aimed attack); aimX/aimZ stay the planar
    *  point every other move reads */
   aim?: AimRay;
   /** the device that aims (the assistance policy of roadmap Stage 5A reads it; Phase 2B gives every device none) */
@@ -47,39 +47,33 @@ export interface InputFrame {
  *  normalises it) */
 export interface AimRay {
   ox: number; oy: number; oz: number; dx: number; dy: number; dz: number;
-  /** task TW3: 0 when the camera that sent the ray passes no solid a shot meets (the game's camera, rules/camera.ts):
-   *  the aim then passes no prop between the lens and the eye's plane (sim/aim.ts lensSideSolid), so the crosshair rests
-   *  on what the frame draws. Absent: the props the lens passes today (physics' lensPasses). The coupling of the aim to
-   *  the camera's lens rule is TW4's to remove (D61) */
-  lensPass?: 0;
 }
 
-/** The spatial aim the sim resolved this tick (sim/aim.ts), for the HUD and the in-world marker to show. Presentation
- *  only reads it: it is derived from the input and the state, never hashed, and nothing in the sim reads it back.
- *  `on` is false whenever the spatial path is not in use (flag off, no ray, a move that is not migrated, auto mode). */
+/** what the crosshair says about the move the player is about to use (sim/attackcheck.ts; D66 item 1) */
+export type AttackState = 'plain' | 'target' | 'blocked' | 'far';
+/** The aim the sim resolved this tick (sim/aim.ts) and what the attack would meet (sim/attackcheck.ts), for the crosshair
+ *  and the in-world marker to show. Presentation only reads it: it is derived from the input and the state, never hashed,
+ *  and nothing in the sim reads it back. `on` is false with no crosshair ray and in auto mode. */
 export interface AimState {
   on: boolean;
-  /** the muzzle the shot leaves from (m); the eye under rules.aim.viewSight; under rules.aim.crosshairLine the point where
-   *  the crosshair's line passes the eye's plane (or, when a solid stands on the line before that plane, just short of it) */
+  /** where the attack leaves the Pokémon (m): the move's named origin on the body */
   ox: number; oy: number; oz: number;
-  /** CL-Q10: the launch point is the partner's eye (rules.aim.viewSight), not the muzzle */
-  eye: boolean;
-  /** D51: the attack flies along the crosshair's line (rules.aim.crosshairLine): ox, oy, oz are on the line and u is its
-   *  direction */
-  line: boolean;
-  /** the aim point: where the crosshair ray first meets the world or a target, or its end in empty space */
+  /** the aim point: on the crosshair's line, as far along it as sim/aim.ts "The aim distance" says */
   tx: number; ty: number; tz: number;
-  /** what the crosshair ray met (SK bit from sim/spatial.ts; 0 = nothing within rules.aim.sightRange) and its id */
+  /** what the crosshair is on (SK bit from sim/spatial.ts; 0 = nothing within rules.aim.sightRange) and its id. An enemy
+   *  only when it counts (sim/aim.ts enemyCounts) */
   hitKind: number; hitId: number;
   /** the launch direction (unit) */
   ux: number; uy: number; uz: number;
-  /** the muzzle cannot reach the aim point: something solid or another body is in the way, at (bx, by, bz) */
+  /** the crosshair's state, and the share of a volley's or a cone's width that is blocked (0 to 1) */
+  state: AttackState; share: number;
+  /** state 'blocked': the attack stops short of the aim point at (bx, by, bz), on a world solid or a body */
   blocked: boolean; blockKind: number; bx: number; by: number; bz: number;
-  /** the primary shot's flight distance and the distance from the muzzle to the aim point (m) */
+  /** how far the move reaches from its origin, and the distance from the origin to the aim point (m) */
   reach: number; dist: number;
 }
 export function freshAimState(): AimState {
-  return { on: false, ox: 0, oy: 0, oz: 0, eye: false, line: false, tx: 0, ty: 0, tz: 0, hitKind: 0, hitId: -1, ux: 0, uy: 0, uz: 1, blocked: false, blockKind: 0, bx: 0, by: 0, bz: 0, reach: 0, dist: 0 };
+  return { on: false, ox: 0, oy: 0, oz: 0, tx: 0, ty: 0, tz: 0, hitKind: 0, hitId: -1, ux: 0, uy: 0, uz: 1, state: 'plain', share: 0, blocked: false, blockKind: 0, bx: 0, by: 0, bz: 0, reach: 0, dist: 0 };
 }
 /** held-button bits in InputFrame.btn: Move A, Move B, Signature, Guard, and the basic attack (slot 0) */
 export const BTN = { a: 1, b: 2, sig: 4, guard: 8, basic: 16, touch: 32 } as const;
@@ -150,6 +144,8 @@ export interface Member {
   /** paralysis from Static / Effect Spore / charge: half move speed while > 0 */
   paraT: number;
   trailT: number; trailSpec: MoveSpec | null; trailLevel: number; trailAcc: number;
+  /** a volley under way (sim/moves.ts volleyTick): shots left, ticks between them, the tick of the next, its coat depth */
+  volley: { spec: MoveSpec; slot: number; left: number; gap: number; next: number; depth: number } | null;
   regenAcc: number;
   derived: Derived;
   learned: Set<string>;
@@ -261,6 +257,7 @@ export class Player {
   get trailSpec() { return this.m.trailSpec; } set trailSpec(v) { this.m.trailSpec = v; }
   get trailLevel() { return this.m.trailLevel; } set trailLevel(v) { this.m.trailLevel = v; }
   get trailAcc() { return this.m.trailAcc; } set trailAcc(v) { this.m.trailAcc = v; }
+  get volley() { return this.m.volley; } set volley(v) { this.m.volley = v; }
   get regenAcc() { return this.m.regenAcc; } set regenAcc(v) { this.m.regenAcc = v; }
   get derived() { return this.m.derived; } set derived(v) { this.m.derived = v; }
   get learned() { return this.m.learned; } set learned(v) { this.m.learned = v; }
@@ -292,11 +289,10 @@ export interface Hit {
 export type SimEvent =
   | { t: 'hit'; x: number; y: number; z: number; amount: number; crit: boolean; eff: number; element: Element; enemy: number }
   | { t: 'kill'; x: number; y: number; z: number; species: number; roles: number; element: Element }
-  /** `o`: a cast on the spatial path (Phase 2B): the muzzle `o`, the aim point `t`, what the crosshair met (`kind`, SK
-   *  bit, 0 = nothing) and whether the muzzle's line to the aim point is obstructed.
-   *  `eye` (CL-Q10): present and true when the cast launched from the eye (rules.aim.viewSight).
+  /** `o`: an aimed cast (task TW4): the origin on the body `o`, the aim point `t`, what the crosshair is on (`kind`, SK
+   *  bit, 0 = nothing; `id`) and the attack check's answer at the release (`state`; `blocked`: it is 'blocked'). `ty`: the height of (tx, tz), aimed casts only.
    *  `assist` (Phase 3): the enemy a device's aim assistance (rules.aim.assist) bent this planar cast to */
-  | { t: 'cast'; archetype: string; element: Element; x: number; z: number; tx: number; tz: number; key: string; o?: { o: [number, number, number]; t: [number, number, number]; kind: number; blocked: boolean; eye?: true; line?: true }; assist?: number }
+  | { t: 'cast'; archetype: string; element: Element; x: number; z: number; tx: number; tz: number; ty?: number; key: string; o?: { o: [number, number, number]; t: [number, number, number]; kind: number; id: number; blocked: boolean; state: AttackState }; assist?: number }
   /** a spatial (3D) player shot ended: on a world solid (`kind`: SK bit), on the actor that used up its pierce
    *  ('actor'), or at the end of its reach ('range'), at (x, y, z) */
   | { t: 'shotEnd'; why: 'world' | 'actor' | 'range'; kind: number; x: number; y: number; z: number; element: Element }
@@ -314,6 +310,7 @@ export type SimEvent =
    *  used up its pierce, 'range' at its length), and `hits` counts the bodies it damaged. Without y1 the beam is planar
    *  and the renderer draws it at the partner's chest */
   | { t: 'beam'; x1: number; z1: number; x2: number; z2: number; width: number; element: Element; life: number; y1?: number; y2?: number; why?: 'world' | 'actor' | 'range'; kind?: number; hits?: number }
+  /** a chain of lightning: `pts` its points, x, y, z each (from the origin, or the body it starts at) */
   | { t: 'chain'; pts: number[]; element: Element }
   | { t: 'ring'; x: number; z: number; r: number; element: Element; life: number }
   | { t: 'telegraph'; x: number; z: number; r: number; life: number; hostile: boolean }

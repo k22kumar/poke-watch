@@ -25,14 +25,15 @@ test('no query: the shipped game, the 3D range, no shape switch, no warning', ()
   assert.deepEqual(p.warnings, []);
 });
 
-test('the rule defaults are the shipped game (X1b-1, D52): the 3D stack, the generated range, the eye check, the crosshair\'s line', () => {
+test('the rule defaults are the shipped game (X1b-1, D52): the 3D stack, the generated range, the aim distance rule', () => {
   const R = defaultRules;
   // (X1b-3: the four lines on the flags, is3D, physics.engine, nav.engine and world.source, went with the flags: every
   // run is on the 3D stack)
   assert.equal(R.world.map, 'range');
   assert.equal(R.world.shapes, false, 'the shape switch stays off (D32)');
-  assert.equal(R.aim.viewSight, true, 'F51: shots launch from the eye (the hero bots keep the eye rule, D51)');
-  assert.equal(R.aim.crosshairLine, true, 'D51: the player\'s aimed attacks fly along the crosshair\'s line');
+  // (TW4: the lines on the eye launch and the crosshair's line, D51, went with them: every aimed attack leaves the
+  // Pokémon from its own origin)
+  assert.equal(R.aim.distance.on, true, 'D66 item 2: an enemy near the crosshair sets the aim distance');
 });
 
 test('?tiles=1 and the old flags are retired (X1b-1, D52): each prints a warning and changes nothing', () => {
@@ -91,7 +92,6 @@ test('a run on the default rules plays the generated range on the 3D stack', () 
     assert.ok(ctx.world instanceof MeshWorld, 'a mesh world');
     assert.equal((ctx.world as unknown as MeshWorld).model.meta.id, 'range');
     assert.ok(worldOf(ctx).spawn.length === 2);
-    assert.equal(ctx.rules.aim.viewSight, true);
-    assert.equal(ctx.rules.aim.crosshairLine, true);
+    assert.equal(ctx.rules.aim.distance.on, true);
   } finally { disposeRun(ctx); }
 });

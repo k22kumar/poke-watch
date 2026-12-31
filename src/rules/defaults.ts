@@ -16,9 +16,40 @@ interface ArchetypeTemplate {
   duration: number; // lifetime of zones / orbits (s)
   knock: number; // knockback impulse (m/s)
   tick: number; // damage tick interval for zones (s)
+  // The rest belongs to some kinds only: KindRows names them. A move aimed with the crosshair (sim/aim.ts) and one on the
+  // planar path (the bots) read the same numbers.
+  /** rad between two shots of one cast */
+  fan?: number;
+  /** m beyond `range` (to the middle of the body) at which the kind still takes a target */
+  pick?: number;
+  /** m round the aim point in which a move with nobody under the crosshair finds a target */
+  lock?: number;
+}
+type Row = ArchetypeTemplate;
+/** the numbers a kind of move has for itself */
+interface KindRows {
+  /** where the blow lands: `on` × the way to the body it is on, or `free` × the range ahead with nobody there */
+  strike: Row & { pick: number; on: number; free: number };
+  bolt: Row & { fan: number };
+  orb: Row & { fan: number };
+  /** `loose`: `fan` with no target. A shot turns toward its target by `turn` × the difference each second and gains `gain` ×
+   *  its speed each second; a drain's shot flies the same way */
+  homing: Row & { fan: number; loose: number; pick: number; lock: number; turn: number; gain: number };
+  drain: Row & { fan: number; pick: number; lock: number };
+  /** `width`: m, how near to its line the first bolt of an aimed chain meets a body (`radius` is how far it jumps on) */
+  chain: Row & { pick: number; lock: number; width: number };
+  /** `stray`: rad, how far its shots stray to each side; `gap`: m between them along the flight. The first shot of an aimed
+   *  volley flies straight at the aim point */
+  barrage: Row & { stray: number; gap: number };
+  /** out for `out` × its life, then home at `back` × its speed, turning by `turn` × the difference each second. It ends within
+   *  `home` m of the Pokémon once it is `after` s old, and hits the same body again after `again` s */
+  boomerang: Row & { fan: number; out: number; back: number; turn: number; home: number; after: number; again: number };
 }
 
-const T = (t: Partial<ArchetypeTemplate>): ArchetypeTemplate => ({
+/** what a move needs to be used (rules.aim.needs) */
+export interface MoveNeeds { origin: string; room: number; target: boolean; passes: boolean; instant: boolean }
+
+const T = <X extends Partial<ArchetypeTemplate>>(t: X): ArchetypeTemplate & X => ({
   dmg: 20, cd: 1.2, range: 14, speed: 14, count: 1, radius: 0.6, pierce: 0, duration: 0, knock: 4, tick: 0.3, ...t,
 });
 
@@ -198,47 +229,78 @@ export const defaultRules = {
     /** [C] s an enemy cannot be hit after it spawns (the 0.25 s spawn guard of effects.ts, as a rule) */
     spawnGuard: 0.25,
   },
-  // Spatial aim and 3D direct shots (src/sim/aim.ts, docs/THIRD_PERSON_IMPLEMENTATION.md §13). Applies only when the
-  // input carries the chase camera's crosshair ray (InputFrame.aim), the cast is player-aimed (combat.mode 'aimed', or
-  // 'assist' for slots 1-3) and its archetype is listed: the sim traces the ray, launches from the body's muzzle toward
-  // the point it meets, and the shot flies its own straight 3D line on swept, ordered contacts. No magnetism and no
-  // lead on that path. The bot and the fixed views send no ray.
+  // Aimed attacks (src/sim/aim.ts, task TW4; docs/THIRD_PERSON.md "Aiming and attacks"). Applies when the input carries
+  // the camera's crosshair ray (InputFrame.aim), the cast is player-aimed (combat.mode 'aimed', or 'assist' for slots 1-3)
+  // and its kind of move is listed: the attack leaves the Pokémon from its own origin and flies straight to the point
+  // under the crosshair; the first thing in between stops it. No magnetism and no lead. The bot sends no ray.
   aim: {
-    /** [C] the archetypes on the spatial path: the direct linear shots (others keep their own targeting until their stage) */
-    archetypes: ['bolt', 'orb', 'beam'] as string[],
-    /** [C] m the crosshair ray is traced past the partner's plane: how far the aim can see. It never extends a shot */
+    /** [C] the kinds of move on this path. The others (thrown, placed, around the body) keep their planar targeting */
+    archetypes: ['bolt', 'orb', 'beam', 'barrage', 'homing', 'drain', 'boomerang', 'chain', 'vortex', 'strike', 'cone', 'dash'] as string[],
+    /** [C] m the crosshair ray is traced past the origin's plane: how far the aim can see. It never extends a shot */
     sightRange: 80,
-    /** [C] m: an aim point closer to the muzzle than this, or behind it, fires along the crosshair ray instead (point blank) */
+    /** [C] m: the aim point is never nearer to the attack's origin than this; a nearer one moves out along the crosshair's
+     *  line (point blank) */
     convergeMin: 0.5,
-    /** [B] the muzzle: `up` × the partner's class height above its feet, `fwd` × its footprint ahead along the aim's heading. Size classes scale it (Tiny 0.36 m up, Extra Large 1.44 m) */
-    muzzle: { up: 0.6, fwd: 0.9 },
-    /** [B] per-archetype or per-move-key overrides of the muzzle (a move key wins over its archetype) */
-    muzzleBy: {} as Record<string, { up?: number; fwd?: number }>,
-    /** [C] R2, degrees from the horizon: up to this ray pitch the muzzle's forward offset is the full `fwd` (bit-identical
-     *  to pre-R2, and the whole of today's 60° up / 50° down envelope); past it the offset shrinks linearly with the ray's
-     *  horizontal fraction, to 0 at ±90°. In [0, 90) */
+    /** [C] R2, degrees from the horizon: up to this ray pitch an origin's forward and side offsets are full; past it they
+     *  shrink linearly with the ray's horizontal fraction, to 0 at ±90°. In [0, 90) */
     muzzleFadeDeg: 60,
-    /** [B] a spatial shot's reach from its muzzle = range × reachMult + speed × reachPad: the distance a legacy shot of
-     *  the same move flies (its life is range / speed × 1.25 + 0.2 s), so moving onto this path changes no range */
+    /** [B] a shot's reach from its origin = range × reachMult + speed × reachPad: the distance a planar shot of the same
+     *  move flies (its life is range / speed × 1.25 + 0.2 s) */
     reachMult: 1.25, reachPad: 0.2,
-    /** [C] the shot's radius against the world (m, < 1): 0 = a ray, so a shot skims floors and passes wall corners by
-     *  its centre line; its full radius applies against bodies */
-    worldRadius: 0,
-    /** [C] Phase 2C: a beam's core radius against the world (m, < 1): 0 = its centre line meets walls, floors and slabs,
-     *  so it passes beside a corner; its full width (the move's radius) applies against bodies, and only to bodies the
-     *  core can see (moves.ts beam3D) */
-    beamWorldRadius: 0,
+    /** What a move needs (task TW4; D53 items 5 and 6): `any`, then the row of its kind (archetype), then its own row in
+     *  `needsBy`; the last one wins.
+     *    origin   the named attack origin it leaves from (rules.anatomy.origins)
+     *    room     m of clearance its path needs from the world: 0 = its centre line decides, so a shot passes where the
+     *             crosshair sees past a corner (the owner, D70). A beam's core and an area's reach take it the same way
+     *    target   true = it does nothing without a target. False: the player may always attack
+     *    passes   true = the world does not stop it: it pierces, bypasses or goes round obstacles, or it is not thrown at all
+     *    instant  true = it lands on the tick it is cast, so nobody has to aim ahead with it */
+    needs: {
+      any: { origin: 'mouth', room: 0, target: false, passes: false, instant: false },
+      strike: { origin: 'body', instant: true }, dash: { origin: 'body' }, boomerang: { origin: 'body' },
+      beam: { instant: true }, chain: { instant: true }, cone: { instant: true }, vortex: { instant: true },
+      nova: { origin: 'body', passes: true, instant: true }, spin: { origin: 'body', passes: true, instant: true },
+      aura: { origin: 'body', passes: true, instant: true }, orbit: { origin: 'body', passes: true, instant: true },
+      trail: { origin: 'body', passes: true, instant: true }, lob: { passes: true }, meteor: { passes: true },
+      trap: { passes: true }, smite: { passes: true, target: true }, buff: { passes: true }, weather: { passes: true },
+    } as Record<string, Partial<MoveNeeds>>,
+    /** [B] rows by move key: a punch leaves the hands */
+    needsBy: { thunder_punch: { origin: 'hands' }, arm_thrust: { origin: 'hands' } } as Record<string, Partial<MoveNeeds>>,
+    /** The aim distance (D66 item 2, D70; src/sim/aim.ts "The aim distance"): how far along the crosshair's line the aim
+     *  point stands when an enemy that counts is near the crosshair */
+    distance: {
+      /** false: only what the crosshair rests on decides (the testing panel's switch) */
+      on: true,
+      /** [B] m/s: a player leads a runner by up to this × the shot's flight time; the enemy's distance holds all the way
+       *  there (a hero's top speed is 5.6 to 6.4 m/s; an instant attack has no such zone) */
+      leadSpeed: 6,
+      /** [B] past that zone the enemy's distance gives way to what the crosshair rests on. `turn`: how much the launch
+       *  may turn beside the crosshair's own turn (0.5: 1.5° for 1°); `fade`: the angle (degrees) the change takes at most,
+       *  which wins over `turn`; `turnFade`: the limit that wins over both */
+      turn: 0.5, fade: 8, turnFade: 1,
+      /** [B] when the crosshair goes from one enemy to another: the launch turns at most this many degrees for each degree
+       *  of the crosshair (the owner's ceiling, D70). A larger number makes the band beside a near enemy narrower, where a
+       *  farther one under the crosshair does not decide yet */
+      turnMost: 3,
+      /** [C] how many enemies and rocks near the crosshair are weighed (the nearest to it first) */
+      most: 16,
+    },
+    /** Which enemies count (D66 item 1; src/sim/aim.ts `enemyCounts`): points on the body, [across × radius, up × height].
+     *  The Pokémon's eye must see one of them, and the picture must show one */
+    sight: [[0, 0.5], [0, 0.9], [-0.8, 0.5], [0.8, 0.5]] as [number, number][],
+    /** [B] an attack is blocked when it stops short of the aim point by more than `short` m, or `share` of the distance if
+     *  that is larger */
+    blocked: { short: 0.3, share: 0.05 },
     /** [C] Phase 2C: true = foliage (props whose material has blocksShots false: bushes, hedges, berry bushes,
      *  mushrooms) is cover for every spatial trace, as in Phase 2B; false = it is open air above its ground (the
      *  authored material rule). Tree trunks, rock masses, buildings, rocks and grave markers block either way */
     foliageCover: false,
     /** [C] Phase 3 (docs/THIRD_PERSON_IMPLEMENTATION.md §15): aim assistance per aiming device, for casts on the planar
-     *  path (every family not in `archetypes`) whose input names its device (InputFrame.aimDev). `shotDeg` / `meleeDeg`:
-     *  the cone (degrees) inside which the aim bends to the enemy nearest the aim line (0 = never: no cone and no
-     *  width snap); `lead`: shots and lobs lead the enemy they bent to; `los`: only an enemy the partner's chest can see
-     *  (sim/spatial.ts segmentClear, the attack cover policy) can bend it. A bent cast names its enemy in the cast event
-     *  (`assist`). Input with no aimDev (the bot, scripted input, older replays) keeps combat.magnetDeg / meleeMagnetDeg
-     *  with lead and no sight test. The spatial path (bolt, orb, beam through the chase crosshair) has none for any device */
+     *  path (every kind not in `archetypes`, and input with no ray) whose input names its device (InputFrame.aimDev).
+     *  `shotDeg` / `meleeDeg`: the cone (degrees) inside which the aim bends to the enemy nearest the aim line (0 = never:
+     *  no cone and no width snap); `lead`: shots and lobs lead the enemy they bent to; `los`: only an enemy that counts
+     *  (`sight`) can bend it. A bent cast names its enemy in the cast event (`assist`). Input with no aimDev (the bot,
+     *  scripted input, older replays) keeps combat.magnetDeg / meleeMagnetDeg with lead and no sight test */
     /** [C] Phase 3: false = `assist` is ignored and every planar cast keeps the legacy cone whatever its device (the
      *  Phase 2C behaviour exactly; the older test layers set it) */
     deviceAssist: true,
@@ -247,21 +309,7 @@ export const defaultRules = {
       stick: { shotDeg: 12, meleeDeg: 28, lead: true, los: true },
       touch: { shotDeg: 12, meleeDeg: 28, lead: true, los: true },
     } as Record<'mouse' | 'stick' | 'touch', { shotDeg: number; meleeDeg: number; lead: boolean; los: boolean }>,
-     /** [C] CL (docs/WORLDGEN3D.md Q15c, CL-Q10 to CL-Q13): true = a spatial shot or beam launches from the partner's
-     *  anatomical eye (src/rules/anatomy.ts, after its pull-backs) and its own sweep from there is the line-of-sight
-     *  check; the crosshair trace starts at the eye's plane. On in the shipped game since X1a (F51), the default since X1b-1.
-     *  False = the muzzle, as before */
-    viewSight: true,
-    /** [C] D51 (owner, 2026-12-07; task AC): true = the player's aimed attacks (every cast that resolveSpatial resolves: the
-     *  bolt and orb shots, their spread fans, the spatial beams) fly along the crosshair's line, from where it passes the
-     *  eye's plane, so they meet what the crosshair meets (src/sim/aim.ts, "The crosshair's line"). It wins over
-     *  viewSight for the player's shots; the eye path stays for the hero bots (CL-Q12, Stage 7A). On in the shipped game
-     *  since AC, the default since X1b-1. False = viewSight's eye or the muzzle, as before */
-    crosshairLine: true,
-    /** [C] m: D51, under crosshairLine: when a solid stands on the crosshair's line between the lens and the eye's plane,
-     *  the shot starts this far short of it, on the line, so its first sweep meets it */
-    lineBack: 0.05,
-    /** [C] m: CL-Q3's vertical pull-back puts the eye this far under a solid over the body (a low overhang, a deck) */
+    /** [C] m: a solid over the body (a low overhang, a deck) puts the eye, and an attack's origin, this far under it */
     eyeGap: 0.05,
   },
   player: {
@@ -408,7 +456,7 @@ export const defaultRules = {
   },
   // The anatomy table's defaults (src/rules/anatomy.ts; docs/WORLDGEN3D.md Q15c, CL-Q2, CL-Q6): a species' gameplay eye
   // and attack origins as fractions of its body, by official shape (canon.shape). Provisional balance values (ROADMAP
-  // F98); species overrides are reviewed data in anatomy.ts. Read only by the camera law and by rules.aim.viewSight
+  // F98); species overrides are reviewed data in anatomy.ts
   anatomy: {
     /** [B] eye: `up` × the sim height above the feet, `fwd` × the footprint radius ahead (capped at the footprint) */
     eye: {
@@ -420,8 +468,17 @@ export const defaultRules = {
     } as Record<string, { up: number; fwd: number }>,
     /** [B] the eye of a species with no shape or an unlisted one */
     eyeUnknown: { up: 0.75, fwd: 0.5 },
-    /** [B] the default `mouth` attack origin (stored; nothing in the sim reads it, ROADMAP F88) */
-    mouth: { up: 0.6, fwd: 0.9 },
+    /** [B] named attack origins (task TW4; D53 item 6): `up` × the sim height above the feet, `fwd` × the footprint radius
+     *  ahead, `side` × it to the Pokémon's right. `any`, then the row of the species' shape; a species overrides a point in
+     *  anatomy.ts. Which move leaves from which: rules.aim.needs. Provisional: checked on the pictures of the 58 heroes */
+    origins: {
+      mouth: {
+        any: { up: 0.6, fwd: 0.9 }, humanoid: { up: 0.75, fwd: 0.6 }, upright: { up: 0.72, fwd: 0.7 }, squiggle: { up: 0.7, fwd: 0.8 },
+        quadruped: { up: 0.62, fwd: 0.95 }, wings: { up: 0.7, fwd: 0.8 }, armor: { up: 0.65, fwd: 0.9 }, 'bug-wings': { up: 0.62, fwd: 0.7 },
+      },
+      body: { any: { up: 0.5, fwd: 0.7 } },
+      hands: { any: { up: 0.5, fwd: 0.9 }, humanoid: { up: 0.55, fwd: 0.8, side: 0.6 }, upright: { up: 0.5, fwd: 0.8, side: 0.6 }, arms: { up: 0.5, fwd: 0.6, side: 0.8 } },
+    } as Record<string, Record<string, { up: number; fwd: number; side?: number }>>,
   },
   damage: {
     playerMult: 2.0, // [B] global player damage scale (original player damage formula is unknown)
@@ -450,16 +507,16 @@ export const defaultRules = {
     fallbackAttack: 'tackle',
   },
   archetypes: {
-    strike: T({ dmg: 26, cd: 0.85, range: 4.6, radius: 1.9, knock: 7 }),
+    strike: T({ dmg: 26, cd: 0.85, range: 4.6, radius: 1.9, knock: 7, pick: 1, on: 0.75, free: 0.6 }),
     dash: T({ dmg: 30, cd: 2.2, range: 9, speed: 26, radius: 1.5, knock: 9, duration: 0.24 }),
-    homing: T({ dmg: 18, cd: 1.1, range: 18, speed: 13, radius: 0.55, count: 1 }),
-    orb: T({ dmg: 26, cd: 1.0, range: 16, speed: 12, radius: 0.7, pierce: 1 }),
+    homing: T({ dmg: 18, cd: 1.1, range: 18, speed: 13, radius: 0.55, count: 1, fan: 0.7, loose: 0.25, pick: 3, lock: 5, turn: 7, gain: 0.8 }),
+    orb: T({ dmg: 26, cd: 1.0, range: 16, speed: 12, radius: 0.7, pierce: 1, fan: 0.18 }),
     lob: T({ dmg: 30, cd: 1.8, range: 14, speed: 11, radius: 3, knock: 6 }),
-    bolt: T({ dmg: 14, cd: 0.7, range: 18, speed: 26, radius: 0.4, pierce: 2, count: 1 }),
+    bolt: T({ dmg: 14, cd: 0.7, range: 18, speed: 26, radius: 0.4, pierce: 2, count: 1, fan: 0.12 }),
     beam: T({ dmg: 22, cd: 2.0, range: 15, radius: 0.9, pierce: -1, knock: 3, duration: 0.3 }),
-    chain: T({ dmg: 20, cd: 1.4, range: 10, radius: 6, count: 4, knock: 1.5 }),
-    barrage: T({ dmg: 8, cd: 1.2, range: 16, speed: 22, radius: 0.35, count: 5, knock: 1.5 }),
-    boomerang: T({ dmg: 16, cd: 1.6, range: 11, speed: 16, radius: 0.9, pierce: -1, knock: 3 }),
+    chain: T({ dmg: 20, cd: 1.4, range: 10, radius: 6, count: 4, knock: 1.5, pick: 3, lock: 5, width: 0.4 }),
+    barrage: T({ dmg: 8, cd: 1.2, range: 16, speed: 22, radius: 0.35, count: 5, knock: 1.5, stray: 0.22, gap: 0.9 }),
+    boomerang: T({ dmg: 16, cd: 1.6, range: 11, speed: 16, radius: 0.9, pierce: -1, knock: 3, fan: 0.5, out: 0.4, back: 1.2, turn: 5, home: 1, after: 0.5, again: 0.45 }),
     vortex: T({ dmg: 7, cd: 3.2, range: 14, radius: 3.6, duration: 2.6, tick: 0.3, knock: 0 }),
     nova: T({ dmg: 24, cd: 2.4, range: 0, radius: 4.8, knock: 11 }),
     spin: T({ dmg: 9, cd: 2.4, radius: 2.8, duration: 1.3, tick: 0.2, knock: 5 }),
@@ -468,12 +525,12 @@ export const defaultRules = {
     orbit: T({ dmg: 12, cd: 4.5, radius: 2.8, speed: 3.2, count: 3, duration: 3.2, pierce: -1, knock: 4 }),
     trail: T({ dmg: 6, cd: 3.5, radius: 1.5, duration: 2.2, tick: 0.3, count: 10, knock: 0 }),
     meteor: T({ dmg: 46, cd: 2.6, range: 16, radius: 3.4, duration: 0.65, knock: 10 }),
-    drain: T({ dmg: 16, cd: 1.3, range: 16, speed: 12, radius: 0.6 }),
+    drain: T({ dmg: 16, cd: 1.3, range: 16, speed: 12, radius: 0.6, fan: 0.2, pick: 3, lock: 5 }),
     smite: T({ dmg: 55, cd: 3.0, range: 20, radius: 1.8, knock: 2 }),
     trap: T({ dmg: 4, cd: 4, range: 12, radius: 3.0, duration: 3, tick: 0.5, knock: 0 }),
     buff: T({ dmg: 0, cd: 9, duration: 5 }),
     weather: T({ dmg: 0, cd: 14, duration: 8 }),
-  } as Record<string, ArchetypeTemplate>,
+  } as KindRows & Record<string, ArchetypeTemplate>,
   // Aimed combat (blueprint section 4). Every slot casts while its button is held (hold repeats on cooldown):
   // slot 0, the basic attack, is primary fire; slots 1-3 are Move A, Move B and the Signature. Dash and Guard share
   // Reflex charges.

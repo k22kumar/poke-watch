@@ -24,6 +24,7 @@ import { replayHash } from '../../src/sim/checksum';
 import { crosshairTarget, withAim } from '../../scripts/lib/aimbot';
 import { dcos, dsin } from '../../src/core/detmath';
 import { PK, ROLE } from '../../src/sim/pools';
+import { SK } from '../../src/sim/spatial';
 import { partnerFootprint } from '../../src/rules/sizing';
 import { BODY_KINDS } from '../../src/rules/materials';
 import { HOLD_MOVES } from '../../src/rules/capabilities';
@@ -45,8 +46,7 @@ export interface Scenario {
   needs: Partial<Record<Counter, number>>;
   /** counters that must stay 0 (what the scenario shows is refused) */
   never?: Counter[];
-  /** rule overrides merged over the defaults (the shipped game since X1b-1: range-mewtwo-eye turns the crosshair's line
-   *  off) */
+  /** rule overrides merged over the defaults (the shipped game since X1b-1) */
   rules?: DeepPartial<Rules>;
 }
 
@@ -55,7 +55,7 @@ export const COUNTERS = [
   'jumps', 'dashes', 'guards', 'parries', 'hits', 'kills', 'hurt', 'castPrimary', 'castQ', 'castE',
   'hitDummy', 'hitPatrol', 'hitStrafe', 'pitchUp', 'pitchDown', 'breakthroughs', 'respawns', 'tags', 'tagActions',
   'holds', 'throws', 'swimTicks', 'hazardEnter', 'hazardExit', 'floods', 'cells', 'coats', 'holdTicks', 'raiders',
-  'eyeCasts', 'contacts', 'lineCasts', 'objectChanges', 'carried', 'pushed',
+  'contacts', 'aimedCasts', 'aimedKinds', 'freeCasts', 'objectChanges', 'carried', 'pushed',
 ] as const;
 export type Counter = typeof COUNTERS[number];
 
@@ -127,30 +127,27 @@ function timedGuard(ctx: SimContext, t: number): Partial<InputFrame> {
 const fire = (tick: number) => mix({ btn: BTN.basic, press: tick % 30 === 0 ? BTN.basic : 0 }, tick % 150 === 40 ? { btn: BTN.a, press: BTN.a } : {}, tick % 210 === 100 ? { btn: BTN.b, press: BTN.b } : {});
 
 // The replay baseline (X1a, docs/tasks/X1a.md item 10; WORLDGEN3D Q22.7; X1b-1, D52): the shipped game (the rule
-// defaults since X1b-1: the generated 3D range on the 3D stack, Pokémon collision, the player's shots along the crosshair's
-// line) with the range's marker target set (MESH_TARGETS.range). Each track is a chain of the range's named places
+// defaults since X1b-1: the generated 3D range on the 3D stack, Pokémon collision, attacks aimed from the body to the
+// crosshair's point) with the range's marker target set (MESH_TARGETS.range). Each track is a chain of the range's named places
 // (stations and markers: src/rules/maps/range.ts), so it never reads the tile map (W.map, W.half, W.hab) and asks the
 // navmesh nothing; a station's name survives G1d's layout, when these are re-recorded (D31 item 7). Recorded by X1a with
 // ids ending `-mesh`, which X1b-1 dropped (the hash does not read the id). Each keeps its tile twin's needs, apart from the
 // grass's burning on range-charmander (`cells`, `tileBurn`: the 3D range's tall grass is inert until I4, D15), each meets
-// a Pokémon (`contacts`), and each whose kit fires spatial shots shoots along the crosshair's line (`lineCasts`: D51, task
-// AC; X1a required `eyeCasts` here, which counted the eye launch that D51 replaced for the player). The swap track swims
+// a Pokémon (`contacts`), and each casts aimed attacks (`aimedCasts`: sim/aim.ts, TW4; the counters of the two older
+// launches, `eyeCasts` and `lineCasts`, went with them). The swap track swims
 // in the pond (`swimTicks`; the pond's swimming ships, D15): none of the four heroes swims, so its loadout takes Totodile
 // where its twin has Tauros. range-charmander also meets a coat (`coats`: Ember coats the targets), which the tile
 // crater-charmander covered before X1b-1. The tile scenarios X1b-1 deleted or skipped are listed in
 // tests/x1bskips.test.ts.
 const MESH = { mode: RANGE, targets: MESH_TARGETS.range };
-/** every track meets a Pokémon; the tracks whose kit fires spatial shots (Charmander, Mewtwo, the swap squad's
- *  Charmander) also fire one along the crosshair's line (D51; AC replaced X1a's `eyeCasts` here). Caterpie's and
- *  Tauros' kits are melee and fire none */
-const MESH_NEEDS = { contacts: 1 };
-const LINE = { lineCasts: 1 };
+/** every track meets a Pokémon and casts aimed attacks */
+const MESH_NEEDS = { contacts: 1, aimedCasts: 1 };
 export const SCENARIOS: Scenario[] = [];
 SCENARIOS.push(
   {
     ...MESH, id: 'range-charmander', species: 'charmander', seconds: 60,
     covers: 'the 3D range: movement, buffered and coyote jumps (the terrace stairs and its edge), dash, a timed guard against the strafer (a parry), ±89° pitch, primary / Q / E, every target kind, walking into a dummy',
-    needs: { jumps: 3, dashes: 1, guards: 1, parries: 1, pitchUp: 60, pitchDown: 60, castPrimary: 1, castQ: 1, castE: 1, hitDummy: 1, hitPatrol: 1, hitStrafe: 1, coats: 1, ...MESH_NEEDS, ...LINE },
+    needs: { jumps: 3, dashes: 1, guards: 1, parries: 1, pitchUp: 60, pitchDown: 60, castPrimary: 1, castQ: 1, castE: 1, hitDummy: 1, hitPatrol: 1, hitStrafe: 1, coats: 1, ...MESH_NEEDS },
     input: (ctx, t) => {
       const T = ctx.targets!, E = ctx.enemies, g = T.slot[3];
       if (t < 4 * S) return mix(walk(ctx, 'north', ['firing-field']), fire(t)); // north through the Geodude dummy into the field, firing
@@ -189,7 +186,7 @@ SCENARIOS.push(
   {
     ...MESH, id: 'range-mewtwo', species: 'mewtwo', seconds: 60,
     covers: 'the 3D range: the special channel, Def / SpD, timed guards against the strafer, a 2 m body, a Psychic hold on the Light throwable and a throw at a dummy',
-    needs: { guards: 1, parries: 1, castPrimary: 1, castE: 1, holds: 1, throws: 1, hits: 1, ...MESH_NEEDS, ...LINE },
+    needs: { guards: 1, parries: 1, castPrimary: 1, castE: 1, holds: 1, throws: 1, hits: 1, ...MESH_NEEDS },
     input: (ctx, t) => {
       if (t < 20 * S) { // hold fire (Mewtwo fells the strafer at once): close to 8 m and Guard each shot as it arrives
         const g = ctx.targets!.slot[3], E = ctx.enemies, near = g >= 0 && (E.x[g] - ctx.player.x) ** 2 + (E.z[g] - ctx.player.z) ** 2 < 64;
@@ -203,7 +200,7 @@ SCENARIOS.push(
     ...MESH, id: 'range-swap', species: 'charmander', loadout: ['caterpie', 'totodile'], seconds: 60,
     covers: 'the 3D range: the opt-in swap system, a three-member loadout, Tag taps, a Tag Action, grey health; Totodile swimming in the pond (the tile model\'s liquid rule on the 3D range, D15)',
     mode: RANGE_SWAP,
-    needs: { tags: 2, tagActions: 1, swimTicks: 60, ...MESH_NEEDS, ...LINE },
+    needs: { tags: 2, tagActions: 1, swimTicks: 60, ...MESH_NEEDS },
     input: (ctx, t) => {
       if (t < 24 * S) return mix(go(Math.PI + 0.4 * dsin(t / 120)), hold(t % (8 * S), 4 * S, 3, BTN.sig), fire(t));
       // Totodile in (hold Tag, then the fire button of its reserve slot: no fire meanwhile, so the press is an edge),
@@ -244,15 +241,21 @@ SCENARIOS.push({
   },
 });
 
-// X1b-1 (D51, F275; brief item 7): the eye rule on the 3D range. The player's aimed attacks fly along the crosshair's line
-// in the shipped game; the eye launch and the eye check (rules.aim.viewSight, CL-Q10 to CL-Q13) stay for the hero bots,
-// which take them at Stage 7A. This track is range-mewtwo's with the crosshair's line off, so its shots launch from the
-// eye and are checked from there (`eyeCasts`). It replaces the tile range-mewtwo-viewsight. Recorded once by X1b-1.
-{
-  const s = SCENARIOS.find((x) => x.id === 'range-mewtwo')!;
-  const { lineCasts: _line, ...needs } = s.needs;
-  SCENARIOS.push({ ...s, id: 'range-mewtwo-eye', covers: `${s.covers}; the crosshair's line off: shots launched and checked from the eye (the hero bots' rule)`, rules: { aim: { crosshairLine: false } }, needs: { ...needs, eyeCasts: 1 } });
-}
+// TW4: the kinds of move that joined the aimed path (a chain, a volley, homing and out-and-back shots, a dash, a strike),
+// cast at the range's targets and at nothing (`freeCasts`: brief scope 8, no kind needs a target). It takes the place of
+// range-mewtwo-eye, whose subject, the eye launch, is gone (F275).
+SCENARIOS.push({
+  ...MESH, id: 'range-kinds', mode: RANGE_SWAP, species: 'chikorita', loadout: ['pichu', 'hariyama'], seconds: 45,
+  covers: 'the 3D range: every aimed kind the other tracks do not cast (a chain, a volley, homing and out-and-back shots), at targets and at the empty sky, from three bodies',
+  needs: { ...MESH_NEEDS, aimedKinds: 7, freeCasts: 5, hits: 3, tags: 2 },
+  input: (ctx, t) => {
+    const who = t < 15 * S ? 'chikorita' : t < 30 * S ? 'pichu' : 'hariyama', P = ctx.player;
+    if (P.m.species.id !== who) return tagIn(ctx, who);
+    // the first five seconds of each: at the sky ahead, then into the field at whatever stands there
+    const sky = t % (15 * S) < 5 * S ? { aim: rayAt(ctx, P.x + 4, P.y + 9, P.z - 20) } : {};
+    return mix(t < 12 * S ? walk(ctx, 'north', ['firing-field']) : go((t / S) * 0.5), fire(t), sky);
+  },
+});
 
 /** the stair flight up the range's terrace (the IR's `terrace-stairs` link, 2 m wide, rising north): its foot and its
  *  top, from the terrace station (the model names no point on a link), then the station */
@@ -324,6 +327,15 @@ export interface ScenarioResult { checkpoints: string[]; end: string; coverage?:
 
 const hex = (n: number) => (n >>> 0).toString(16).padStart(8, '0');
 
+/** an aimed cast: how many, of how many kinds, and how many with no enemy under the crosshair */
+const kindsCast = new WeakMap<SimContext, Set<string>>();
+function countAimed(ctx: SimContext, e: { archetype: string; o?: { kind: number } }, cov: Coverage) {
+  let kinds = kindsCast.get(ctx);
+  if (!kinds) kindsCast.set(ctx, (kinds = new Set()));
+  kinds.add(e.archetype);
+  cov.aimedCasts++; cov.aimedKinds = kinds.size;
+  if (e.o!.kind !== SK.enemy) cov.freeCasts++;
+}
 /** count one tick's coverage (after its step) */
 function count(ctx: SimContext, inp: InputFrame, cov: Coverage, held: Float64Array) {
   const P = ctx.player, T = ctx.targets, keys = P.moves.map((mv) => mv.key);
@@ -338,7 +350,7 @@ function count(ctx: SimContext, inp: InputFrame, cov: Coverage, held: Float64Arr
       case 'hit': { cov.hits++; const k = kindOf(e.enemy); if (k === 'dummy') cov.hitDummy++; else if (k === 'patrol') cov.hitPatrol++; else if (k === 'strafe') cov.hitStrafe++; break; }
       case 'kill': cov.kills++; break;
       case 'playerHurt': cov.hurt++; break;
-      case 'cast': { const s = keys.indexOf(e.key); if (s === 0) cov.castPrimary++; else if (s === 1) cov.castQ++; else if (s === 2) cov.castE++; if (e.o?.eye) cov.eyeCasts++; if (e.o?.line) cov.lineCasts++; break; }
+      case 'cast': { const s = keys.indexOf(e.key); if (s === 0) cov.castPrimary++; else if (s === 1) cov.castQ++; else if (s === 2) cov.castE++; if (e.o) countAimed(ctx, e, cov); break; }
       case 'evolveEnd': cov.breakthroughs++; break;
       case 'respawn': cov.respawns++; break;
       case 'tag': cov.tags++; break;

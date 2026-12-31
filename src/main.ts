@@ -9,6 +9,7 @@ import { BIOMES } from './rules/stages';
 import { withLook } from './rules/styles/looks';
 import { SPECIES_BY_ID } from './rules/species';
 import { PICTURE } from './rules/picture';
+import { AIM_TRIAL } from './rules/aimtrial';
 import { Renderer } from './render/renderer';
 import { aimRayOf, lookDelta, runFrame } from './render/hostframe';
 import { StillGate, TitlePacer } from './render/stillgate';
@@ -45,7 +46,7 @@ import { ObjectPanel } from './ui/objectpanel';
 import { objectChange } from './sim/objects';
 import { envelope } from './rules/envelope';
 import { HudLab } from './ui/hudlab';
-import { reticleSize, reticleSvg, type ReticleState } from './ui/reticle';
+import { RETICLE, ReticleHold, reticleSize, reticleSvg } from './ui/reticle';
 import { CHASE_CONFIG, RETICLE_Y } from './render/camera';
 import { graphicsBackend, loadSettings, SETTINGS_DEFAULT, signalsPulse } from './ui/settings';
 import { pageSetup } from './rules/shipped';
@@ -452,6 +453,9 @@ function sampleInput(c: SimContext, view: ViewSample): InputFrame {
     // the crosshair ray itself (InputFrame.aim): the sim traces it for the direct shots (sim/aim.ts). The aiming device
     // rides along (Phase 3, rules.aim.assist): the mouse aims directly, the stick with visible, sight-checked assistance
     inp.aim = aimRayOf(view); inp.aimDev = input.pad() || input.aimSource === 'stick' ? 'stick' : 'mouse';
+    // the testing panel's aiming switch, written into this run's own copy of the rules (docs/DATA.md section 5 wants one
+    // function for a change during a run: DA2 builds it, and this line moves there)
+    c.rules.aim.distance.on = AIM_TRIAL.distance;
   }
   renderer.aim.on = c.rules.combat.mode !== 'auto' && c.state === 'play';
   renderer.aim.x = aim[0]; renderer.aim.z = aim[1];
@@ -539,22 +543,21 @@ document.body.appendChild(lockHint);
 const xhair = document.createElement('div');
 xhair.setAttribute('aria-hidden', 'true');
 xhair.style.cssText = `position:fixed;left:50%;top:${RETICLE_Y * 100}%;width:28px;height:28px;margin:-14px 0 0 -14px;pointer-events:none;z-index:4;display:none`;
-xhair.innerHTML = reticleSvg('clear');
+xhair.innerHTML = reticleSvg('plain');
 document.body.appendChild(xhair);
-function updateLockHint(c: SimContext | null) {
+const xhairHold = new ReticleHold();
+function updateLockHint(c: SimContext | null, dt: number) {
   const show = !!c && !paused && c.state === 'play' && !input.locked && input.context === 'play' && !input.pad();
   const want = show ? 'block' : 'none';
   if (lockHint.style.display !== want) lockHint.style.display = want;
   const xh = !!c && renderer.aim.on && !paused && c.state === 'play' && !ui.menuOpen() ? 'block' : 'none';
   if (xhair.style.display !== xh) xhair.style.display = xh;
-  // the sim's spatial aim (ctx.aim): the crosshair turns red with a cross when cover stands between the Pokémon's muzzle
-  // and what the crosshair is on (the shot will stop there), and dims when that point is past the shot's reach
-  const st: ReticleState = !!c && c.aim.on ? (c.aim.blocked ? 'blocked' : c.aim.hitKind && c.aim.dist > c.aim.reach ? 'far' : 'clear') : 'clear';
-  // the shape (ui/reticle.ts): a ring that opens when blocked
+  // what the attack would do now (ctx.aim.state), held for a moment (ui/reticle.ts). The clock stops with the game
+  const st = xhairHold.next(!!c && c.aim.on ? c.aim.state : 'plain', dt);
   if (xhair.dataset.state !== st) {
     xhair.dataset.state = st;
     xhair.innerHTML = reticleSvg(st);
-    xhair.style.opacity = st === 'far' ? '0.55' : '1';
+    xhair.style.opacity = String(RETICLE[st].opacity);
     const size = reticleSize();
     xhair.style.width = xhair.style.height = size;
     xhair.style.margin = `calc(${size} / -2) 0 0 calc(${size} / -2)`;
@@ -594,7 +597,7 @@ function frame(now: number) {
   audioTick(real);
   if (!ctx) {
     renderer.aim.on = false;
-    updateLockHint(null);
+    updateLockHint(null, real);
     // attract mode: slowly orbit an empty meadow behind the title
     setStands(false);
     if (attract) {
@@ -617,7 +620,7 @@ function frame(now: number) {
   if (how !== 'live') { ui.bannerTick(real); three?.gap?.(); }
   balanceView?.update(c, balanceFile.parsed, real); // text only, and a pause is when the rule file is edited: on every frame
   if (how === 'skip') { lookInput(real, false); return; }
-  updateLockHint(c);
+  updateLockHint(c, paused ? 0 : real);
   // the match's art is still loading: no tick, no draw (the canvas keeps the last frame, the loading line is up)
   if (artWait) { acc = 0; return; }
   const tSim0 = performance.now();

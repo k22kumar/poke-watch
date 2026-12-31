@@ -2,11 +2,12 @@
 // link); the shipped values, the saved settings and the simulation are left alone.
 import { CAMERA_ROWS, applyCameraValues, cameraDiff, cameraQuery, cameraShareFrom, resetCamera, type CameraValue } from '../rules/camera';
 import { TESTING_ROWS, type TestingRow } from '../rules/picture';
+import { AIM_ROWS } from '../rules/aimtrial';
 import { h, btn } from './dom';
 
 type Numeric = Extract<TestingRow, { kind: 'number' }>;
 const cameraRows: readonly Numeric[] = CAMERA_ROWS;
-const pictureRows = TESTING_ROWS.filter((r) => r.kind === 'colour' || !cameraRows.includes(r));
+const pictureRows = [...AIM_ROWS, ...TESTING_ROWS.filter((r) => r.kind === 'colour' || !cameraRows.includes(r))];
 const searchText = (s: string) => s.toLowerCase().trim().replace(/center(ed)?/g, (_, ed) => ed ? 'centred' : 'centre')
   .replace(/\bfov\b/g, 'field of view');
 

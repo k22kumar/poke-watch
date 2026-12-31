@@ -1,8 +1,8 @@
 // The game's camera against truthful aim (docs/tasks/camera-review.md, the technical gate "the shot preview predicts
 // where the attack lands"; owner, 2026-11-28: "verify that attacks still line up with the reticle at close range").
 // The player's own view is turned until the crosshair is on a small target, near and far, ahead and to the side; the
-// sim then gets that view's crosshair ray, as the game does, and the primary shot must land on the target, in both
-// launch modes (the muzzle; the eye under rules.aim.viewSight).
+// sim then gets that view's crosshair ray, as the game does, and the primary shot must land on the target (TW4: from the
+// Pokémon's own origin; the two older launches these scenes ran are gone).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './setup/physics';
@@ -16,6 +16,7 @@ import { spawnEnemy } from '../src/sim/enemies';
 import { compileMove } from '../src/sim/moves';
 import { SK } from '../src/sim/spatial';
 import { resolveSpatial } from '../src/sim/aim';
+import { checkAttack } from '../src/sim/attackcheck';
 import { BTN, NO_INPUT, freshAimState, type InputFrame, type SimContext } from '../src/sim/types';
 import { aimRayOf } from '../src/render/hostframe';
 import { classOutline } from '../src/render/framing';
@@ -33,10 +34,9 @@ const GROUND: RigProbe = {
 };
 
 /** a run on a flat test map (X1b-1: tests/fixtures/testmaps.ts, in place of a private flat tile plain), the partner near
- *  its centre facing +z with an Ember (a bolt) as its primary; the muzzle or the eye (viewSight), the crosshair's line off
- *  (the rules these scenes were written for: since X1b-1 the player's shots take the line by default, D51) */
-function scene(species: string, viewSight: boolean): SimContext {
-  const ctx = createRun({ seed: 1, species, ruleOverrides: { aim: { viewSight, crosshairLine: false }, world: { map: testMap([], 16) } } } as never);
+ *  its centre facing +z with an Ember (a bolt) as its primary */
+function scene(species: string): SimContext {
+  const ctx = createRun({ seed: 1, species, ruleOverrides: { world: { map: testMap([], 16) } } } as never);
   ctx.enemies.clear(); ctx.bodies.clear(); ctx.projectiles.clear(); ctx.zones.clear();
   const p = ctx.player;
   p.x = p.px = 0.5; p.z = p.pz = 0.5; p.y = p.py = 0; p.facing = 0;
@@ -85,8 +85,8 @@ const input = (aim: InputFrame['aim'], btn = 0): InputFrame => ({ ...NO_INPUT, b
 
 /** fire the primary at a small target `d` m from the partner's centre, `side`° off its facing, with the crosshair on
  *  it: whether the crosshair can reach it, whether the preview is on it and clear, and whether the Ember landed */
-function shot(id: string, viewSight: boolean, d: number, side: number) {
-  const ctx = scene(id, viewSight);
+function shot(id: string, d: number, side: number) {
+  const ctx = scene(id);
   try {
     const P = ctx.player, a = side * D2R, e = target(ctx, P.x + Math.sin(a) * d, P.z + Math.cos(a) * d), E = ctx.enemies;
     const rig = new Rig3D();
@@ -95,16 +95,18 @@ function shot(id: string, viewSight: boolean, d: number, side: number) {
     const aim = aimRayOf(view), out = freshAimState();
     ctx.input = input(aim);
     const ok = resolveSpatial(ctx, P.moves[0].spec, out), on = ok && out.hitKind === SK.enemy && out.hitId === e;
+    if (ok) checkAttack(ctx, P.moves[0].spec, out);
+    const clear = on && out.state === 'target';
     // the cast may wind up first: the partner turns to the ray
     let landed = false;
     for (let k = 0; k < 150 && !landed; k++) { step(ctx, input(aim, k === 0 ? BTN.basic : 0)); landed = E.hp[e] < 1e6; }
-    return { reach: true, offset: rig.shoulderUsed, on, clear: on && !out.blocked, landed };
+    return { reach: true, offset: rig.shoulderUsed, on, clear, landed };
   } finally { disposeRun(ctx); }
 }
 
 /** the partner's footprint and the target's radius (m), and the camera's side offset for the body on open ground */
 function sizes(id: string) {
-  const ctx = scene(id, false);
+  const ctx = scene(id);
   try {
     const P = ctx.player, e = target(ctx, P.x, P.z + 50), rig = new Rig3D();
     aimAt(rig, ctx, [P.x, 0.3, P.z + 50]);
@@ -114,14 +116,14 @@ function sizes(id: string) {
 
 const BODIES = ['tynamo', 'charmander', 'hariyama', 'wailord'];
 
-test('with the crosshair on a small target the preview is on it, clear, and the shot lands, near and far, from the muzzle and from the eye', () => {
-  for (const viewSight of [false, true]) for (const id of BODIES) {
+test('with the crosshair on a small target the preview is on it, clear, and the shot lands, near and far', () => {
+  for (const id of BODIES) {
     const S = sizes(id);
     // from 0.45 m past where the crosshair's line can first reach (the side offset), out to 12 m past it (inside the
     // Ember's flight); ahead and to the lens's side
     for (const past of [0.45, 1, 2.5, 6, 12]) for (const side of [0, 35]) {
-      const d = Math.max(S.offset, S.foot + S.r) + past, r = shot(id, viewSight, d, side);
-      const tag = `${id}, ${viewSight ? 'eye' : 'muzzle'}, ${d.toFixed(2)} m, ${side}°`;
+      const d = Math.max(S.offset, S.foot + S.r) + past, r = shot(id, d, side);
+      const tag = `${id}, ${d.toFixed(2)} m, ${side}°`;
       assert.ok(r.reach, `${tag}: the crosshair reaches it`);
       assert.ok(r.on, `${tag}: the crosshair is on the target`);
       assert.ok(r.clear, `${tag}: the way from the launch point is clear`);
@@ -133,17 +135,17 @@ test('with the crosshair on a small target the preview is on it, clear, and the 
 test('close range: the first target the crosshair can be put on and hit is within 2 m of the side offset', () => {
   // the nearest target the crosshair can be put on and hit, scanning out from the partner in 0.1 m steps. The
   // crosshair's line passes the partner at the side offset, so nothing nearer than that is ever under it (F132)
-  for (const viewSight of [false, true]) for (const id of BODIES) {
+  for (const id of BODIES) {
     const S = sizes(id);
     let first = Infinity;
-    for (let d = S.foot + S.r + 0.05; d < S.offset + 2 && !Number.isFinite(first); d += 0.1) { const r = shot(id, viewSight, d, 0); if (r.reach && r.clear && r.landed) first = d; }
-    assert.ok(Number.isFinite(first), `${id}, ${viewSight ? 'eye' : 'muzzle'}: no hit within 2 m of the side offset (${S.offset.toFixed(2)} m)`);
+    for (let d = S.foot + S.r + 0.05; d < S.offset + 2 && !Number.isFinite(first); d += 0.1) { const r = shot(id, d, 0); if (r.reach && r.clear && r.landed) first = d; }
+    assert.ok(Number.isFinite(first), `${id}: no hit within 2 m of the side offset (${S.offset.toFixed(2)} m)`);
   }
 });
 
 test('while the body falls, what the crosshair is on is what the shot is aimed at, a moving target included, in every frame', () => {
   for (const id of BODIES) {
-    const ctx = scene(id, false);
+    const ctx = scene(id);
     try {
       const P = ctx.player, E = ctx.enemies, e = target(ctx, 0.5, 9), an = anatomyOf(P.species, ctx.rules), o = classOutline(bodyOf(P.species, ctx.rules.size).visualM), out = freshAimState(), rig = new Rig3D();
       rig.snapTo(0.5, 3.7, 0.5, 0);

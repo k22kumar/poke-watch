@@ -42,8 +42,9 @@ What was dropped:
 
 `src/rules/anatomy.ts` (CL, 2026-11-25; docs/WORLDGEN3D.md Q15c, CL-Q2, CL-Q6) builds on these bodies: per species a
 height (the sim height here), a length and a width (the footprint diameter), the gameplay eye and named attack origins,
-from defaults by official shape (`rules.anatomy`) with reviewed overrides. Only the 3D camera law and
-`rules.aim.viewSight` read it; the sim bodies still come from this table's classes (ROADMAP F91). Its lint against the
+from defaults by official shape (`rules.anatomy`) with reviewed overrides. The 3D camera and
+the attacks read it (their origins on the body, `rules.anatomy.origins`, and the eye that decides which enemies count: docs/THIRD_PERSON.md
+"Aiming and attacks"); the sim bodies still come from this table's classes (ROADMAP F91). Its lint against the
 sprites is docs/anatomy-lint.md.
 
 ## Which class a Pokémon gets
@@ -90,8 +91,8 @@ Heights: Onix 2.78 m, Hariyama and Feraligatr 2.29, Snorlax 2.22; the capture-on
 | Enemy vertical hit window, hit-number height | class height (`E.tall`) | `src/sim/effects.ts`, `combat.ts`, `hazards.ts`, `cells.ts`, `coats.ts` |
 | Partner collision and hurt radius | class radius clamped to `rules.size.playerRadius` (0.48–0.72 m) | `partnerRadius`, read by `effects.ts`, `enemies.ts`, `bodies.ts`, `objectives.ts`, `cells.ts`, `hazards.ts` |
 | Partner vertical hurt window | class height | `partnerHeight`, `effects.ts` |
-| Spatial shot and beam muzzle (Phase 2B, beams Phase 2C) | class height × `rules.aim.muzzle.up` (0.6) above the feet, footprint × `muzzle.fwd` (0.9) ahead | `src/sim/aim.ts` (`resolveSpatial`); beams `src/sim/moves.ts` (`beam3D`) |
-| Spatial beam contact (Phase 2C) | enemy cylinder `E.y .. E.y + E.tall` × `E.radius` (class) met by the beam's half-width, up and sideways | `src/sim/moves.ts` (`beam3D`) through `src/sim/spatial.ts` `sweep` |
+| Where an aimed attack starts (TW4) | the anatomy table's named origins: `mouth`, `hands`, `body`, by body shape or by species | `src/rules/anatomy.ts`, `src/sim/aim.ts` (`originPoint`) |
+| Spatial beam contact (Phase 2C) | enemy cylinder `E.y .. E.y + E.tall` × `E.radius` (class) met by the beam's half-width, up and sideways | `src/sim/attackcheck.ts` (`followBeam`) through `src/sim/spatial.ts` `sweep` |
 | Wall and terrain collision | footprint (`footprintOf`, `partnerFootprint`) | `World.moveBody`, read by `player.ts`, `enemies.ts`, `bodies.ts` (resting-body contact) |
 | Headroom under decks (R1) | sim height: partner `partnerHeight`, enemy `E.tall` (class height × tilt) | `World.collides` / `moveBody` / `fits` / `nearestFit`, `World.headroomAt` (jump clamp in `player.ts`), wide fields per height class (`World.wideDir`, `wideGoalDir`, `wideReached`), the spawn gate in `placement.ts` |
 | Navigation class | footprint ≥ `rules.size.heavyRadius` (0.5 m) is wide (`navWide`); on the navmesh, wide and under `DIAG_R` is the large group, else extra large | `src/sim/world.ts` (wide field), `src/sim/navseam.ts` (width group, `rules.nav.groups`), `src/sim/placement.ts` (spawn room), `src/world/locgen/validate.ts` (`wide` gate) |
@@ -99,7 +100,7 @@ Heights: Onix 2.78 m, Hariyama and Feraligatr 2.29, Snorlax 2.22; the capture-on
 | Weight class (guard, push, knockback) | canonical mass, not size | `weightClass` in `src/rules/species.ts` |
 | Third-person camera framing of the old renderer (2026-11-18); the game's camera since D69 is `CAMERA` in `src/rules/camera.ts`, docs/CAMERA.md | `visualM` sets the boom (one law, `CHASE_CONFIG.frame`) and so the shoulder offset; class height × 0.8 sets the pivot | `src/render/chaseinput.ts` (`chaseSubject`), `src/render/camera.ts` (`chaseBoom`, `chasePivot`); `docs/THIRD_PERSON.md` "Size" |
 
-Planar (legacy) shots still leave a partner from a fixed +0.8 m, so muzzle and eye heights for the habitat validator stay on the sprite-derived heights. Spatial shots (the chase camera's direct shots, `docs/THIRD_PERSON_IMPLEMENTATION.md` §13) leave from the class muzzle in the row above: Tiny 0.36 m, Medium 0.72 m, Extra Large 1.44 m up.
+Planar (legacy) shots still leave a partner from a fixed +0.8 m, so muzzle and eye heights for the habitat validator stay on the sprite-derived heights. Aimed attacks leave from the anatomy table's origins in the row above.
 
 - **The neutral asset reference.** The renderer divides by the idle frame 0 facing the camera: `CreatureArt.heightPx / 16`. This is never the frame being drawn, so proportions and feet anchors survive animation.
 - **Wide normalisation.** An idle frame at least `rules.size.wideRatio` (1.5) times wider than tall is normalised on `width / 1.5` instead of its height. This applies to long and low bodies such as Lapras, Cetoddle and Diglett's mound, so they are not drawn oversized.
@@ -241,7 +242,7 @@ Who reads the tops (everyone else keeps every wall infinite):
 
 | Reader | How it opts in |
 |---|---|
-| The player's attack traces: the camera trace, the muzzle, bolt and orb flight, beams, device assist, and the aimbot (`scripts/lib/aimbot.ts`) | `QF.tops` from `combatFlags` (`sim/aim.ts`) on `sim/spatial.ts`'s wall column |
+| The player's attack traces: the camera trace, every aimed attack's way and its check, device assist, and the aimbot (`scripts/lib/aimbot.ts`) | `QF.tops` from `combatFlags` (`sim/aim.ts`) on `sim/spatial.ts`'s wall column |
 | The chase lens | `render/chaseinput.ts`: it no longer reads `wallTop`. No prop stops the lens (trees, boulders, fences, buildings dissolve around it; owner decision 2026-11-18, which replaces Q10). Only a bare wall is solid for it, at every height, or up to the underside of a deck over it |
 | A body with the crossing permission | `over` on `World.blocks` / `collides` / `fits` / `moveBody` and `LocoTick.over`. **No driver passes it before R6d** (a traversal template grants it); walking, jumping, gliding and every enemy meet walls as before |
 

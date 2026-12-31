@@ -41,12 +41,20 @@ const atlases = new Map<string, { w: number; data: Uint8Array }>();
  *  texels the card shader samples for that frame (render/three/billboard.ts). Null when the species has no art or the
  *  clip has no such frame (task TW2-P, scripts/cardclip.ts) */
 export function frameAlpha(id: string, clip: AnimState, row: number, frame = 0): { w: number; h: number; ax: number; ay: number; alpha: Uint8Array } | null {
+  const f = framePixels(id, clip, row, frame);
+  if (!f) return null;
+  const alpha = new Uint8Array(f.w * f.h);
+  for (let k = 0; k < alpha.length; k++) alpha[k] = f.px[k * 4 + 3];
+  return { w: f.w, h: f.h, ax: f.ax, ay: f.ay, alpha };
+}
+/** the same frame in colour (RGBA) */
+export function framePixels(id: string, clip: AnimState, row: number, frame = 0): { w: number; h: number; ax: number; ay: number; px: Uint8Array } | null {
   const o = spriteOutline(id), A = atlases.get(id);
   const f = o && A ? o.clips[clip].frames[row]?.[frame] : undefined;
   if (!f || !A) return null;
-  const alpha = new Uint8Array(f.w * f.h);
-  for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) alpha[y * f.w + x] = A.data[((f.y + y) * A.w + f.x + x) * 4 + 3];
-  return { w: f.w, h: f.h, ax: f.ax, ay: f.ay, alpha };
+  const px = new Uint8Array(f.w * f.h * 4);
+  for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w * 4; x++) px[y * f.w * 4 + x] = A.data[((f.y + y) * A.w + f.x) * 4 + x];
+  return { w: f.w, h: f.h, ax: f.ax, ay: f.ay, px };
 }
 
 /** the species that have art and a size class (no authored encounter scale): the roster the framing is checked on */

@@ -123,11 +123,11 @@ test('the view stays the player\'s input: as shipped the yaw is exactly what the
   }
 });
 
-test('the crosshair\'s ray carries the camera\'s rule: its lens passes no solid that stops a shot', () => {
+test('the crosshair\'s ray carries the lens and the view\'s axis and nothing of the camera\'s rules (F330, TW4)', () => {
   const rig = new Rig3D();
   rig.snapTo(0, 0, 0, 0);
   rig.update(frameOf('charmander', 0, 0, 0));
-  assert.equal(aimRayOf(rig.sample(1280, 720)).lensPass, 0);
+  assert.deepEqual(Object.keys(aimRayOf(rig.sample(1280, 720))).sort(), ['dx', 'dy', 'dz', 'ox', 'oy', 'oz']);
 });
 
 /** a run of `species` on a test map of `boxes`, the partner at the origin; the rig on its world, framed looking +z (the lens behind it, at −z; the view's right is −x) */
@@ -178,25 +178,22 @@ test('keep in view: the camera does not go back and forth while the body stands 
   assert.equal(turns, 0, 'settled: no back-and-forth');
 });
 
-test('the aim follows the lens rule (D61): a cover prop on the lens\'s side stops the crosshair of the game\'s ray; a ray that names no lens rule passes it', () => {
-  // a cover box (rules/lenspasses.ts) between the ray's origin and the partner's eye plane
-  const ctx: SimContext = createRun({ seed: 1, species: 'charmander', ruleOverrides: { aim: { crosshairLine: true }, world: { map: testMap([{ x0: -1, x1: 1, z0: -1.4, z1: -1.1, top: 1.45, role: 'cover' }], 16) } } } as never);
-  try {
-    ctx.enemies.clear();
-    const P = ctx.player;
-    P.x = P.px = 0; P.z = P.pz = 0; P.y = P.py = 0; P.facing = 0;
-    P.moves.length = 0;
-    P.moves.push({ key: 'ember', level: 1, cd: 0, spec: compileMove(ctx.rules, 'ember') });
-    const aim = (lensPass?: 0) => {
-      ctx.input = { ...NO_INPUT, aim: { ox: 0, oy: 0.6, oz: -2.2, dx: 0, dy: 0, dz: 1, ...(lensPass === 0 ? { lensPass } : {}) }, aimDev: 'mouse' };
+test('what stands between the lens and the Pokémon never stops the crosshair, whatever its role (D61 item 2, F330)', () => {
+  // a box between the ray's origin and the partner's plane: a cover prop, and a rock that stops shots
+  for (const role of ['cover', 'rock'] as const) {
+    const ctx: SimContext = createRun({ seed: 1, species: 'charmander', ruleOverrides: { world: { map: testMap([{ x0: -1, x1: 1, z0: -1.4, z1: -1.1, top: 1.45, role }], 16) } } } as never);
+    try {
+      ctx.enemies.clear();
+      const P = ctx.player;
+      P.x = P.px = 0; P.z = P.pz = 0; P.y = P.py = 0; P.facing = 0;
+      P.moves.length = 0;
+      P.moves.push({ key: 'ember', level: 1, cd: 0, spec: compileMove(ctx.rules, 'ember') });
+      ctx.input = { ...NO_INPUT, aim: { ox: 0, oy: 0.6, oz: -2.2, dx: 0, dy: 0, dz: 1 }, aimDev: 'mouse' };
       const out = freshAimState();
       resolveSpatial(ctx, P.moves[0].spec, out);
-      return out;
-    };
-    const none = aim(), game = aim(0);
-    assert.ok(none.tz > -1.1, `no lens rule: the crosshair passes the prop (rests at z ${none.tz.toFixed(2)})`);
-    assert.ok(game.tz <= -1.1 + 1e-3 && game.tz >= -1.45, `the game's: the crosshair rests on the prop (z ${game.tz.toFixed(2)})`);
-  } finally { disposeRun(ctx); }
+      assert.ok(out.tz > 1, `${role}: the crosshair passes it (rests at z ${out.tz.toFixed(2)})`);
+    } finally { disposeRun(ctx); }
+  }
 });
 
 test('the field of view row, the size law and the pull-in at once', () => {

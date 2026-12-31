@@ -1,12 +1,12 @@
 // Phase 2C: spatial beams (docs/THIRD_PERSON_IMPLEMENTATION.md §14). A beam cast through the chase crosshair leaves the
-// partner's size-class muzzle along the resolved aim (sim/aim.ts), its core stops on the first world solid
+// move's origin on the body (the "muzzle" below: the anatomy table's named origins, TW4) along the resolved aim (sim/aim.ts), its core stops on the first world solid
 // (sim/spatial.ts raycastWorld), its width meets bodies in contact order only where the core can see them, and the beam
 // event the renderer draws runs from that muzzle to where the core stopped (sim/moves.ts beam3D).
 //
 // Scenes run the real sim (step(): moves, enemies) on a test map of the 3D stack (X1b-1: tests/fixtures/testmaps.ts, the
 // scene's boxes and the kit's pieces round the partner at the origin, as tests/aim3d.test.ts does), nothing spawning,
-// the targets standing still with hp to spare. They pin the muzzle path (rules.aim.viewSight and crosshairLine off), their
-// subject; since X1b-1 the defaults send the player's beams along the crosshair's line (D51). "Phase 2B" is the same input
+// the targets standing still with hp to spare, on the shipped rules (TW4: every attack launches this way; D51's launch along
+// the crosshair's line is gone). "Phase 2B" is the same input
 // with rules.aim.archetypes back to ['bolt', 'orb'] and foliage as cover: the planar beam every older build casts, kept for
 // the bot, the fixed views and every checksum set. Each defect case runs both and asserts the planar defect and the fix.
 import { test } from 'node:test';
@@ -48,13 +48,11 @@ function speciesOf(cls: string): string {
 }
 
 interface Scene { ctx: SimContext; W: WorldQuery; P: V3 }
-/** the muzzle path: the eye rule and the crosshair's line off (the rules these scenes were written for) */
-const MUZZLE: DeepPartial<Rules> = { aim: { viewSight: false, crosshairLine: false } };
 /** the partner at the origin facing +z on a test map of `boxes` and `pieces` (the spawn kept off them), its only move an
  *  Ice Beam (range 15, half-width 0.9, pierce all) */
 function scene(opts: { species?: string; rules?: DeepPartial<Rules>; move?: string; boxes?: Box[]; pieces?: Piece[]; spawn?: [number, number] } = {}): Scene {
   const map = testMap(opts.boxes ?? [], 40, opts.spawn ?? [0, -20], opts.pieces ?? []);
-  const ctx = createRun({ seed: 1, species: opts.species ?? 'cyndaquil', ruleOverrides: deepMerge<DeepPartial<Rules>>({ world: { map } }, MUZZLE, opts.rules ?? {}) as never });
+  const ctx = createRun({ seed: 1, species: opts.species ?? 'cyndaquil', ruleOverrides: deepMerge<DeepPartial<Rules>>({ world: { map } }, opts.rules ?? {}) as never });
   const W = worldOf(ctx);
   ctx.enemies.clear(); ctx.bodies.clear(); ctx.projectiles.clear(); ctx.zones.clear();
   const p = ctx.player;
@@ -187,7 +185,8 @@ test('camera clear, muzzle blocked: a lens high enough to see over the lip does 
   const l = lens(P, centre(ctx, e), 0, 3, 6);
   assert.ok(worldOf(ctx).segmentClear(...l.eye, ...centre(ctx, e)), 'the camera sees the enemy');
   const log = fire(ctx, l), c = castOf(log), b = beamOf(log);
-  assert.equal(c.o!.kind, SK.enemy, 'the crosshair is on the enemy');
+  // TW4 (D66 item 1): the Pokémon cannot see the enemy over the lip, so it does not count: the crosshair is on what is behind
+  assert.notEqual(c.o!.kind, SK.enemy, 'the crosshair is not on an enemy the Pokémon cannot see');
   assert.equal(c.o!.blocked, true, 'the aim reports the obstruction');
   assert.equal(worldOf(ctx).segmentClear(...c.o!.o, ...centre(ctx, e)), false, 'the muzzle cannot see it');
   assert.equal(hitsOn(log, e), 0, 'no damage');
@@ -281,12 +280,12 @@ test('cover: tree trunks, boulders and wall columns stop the beam; Phase 2B pass
 test('cover: a rock stops a Tiny partner\'s beam at Tiny height; a beam above its top passes', () => {
   const tiny = speciesOf('tiny');
   {
-    // X1b-1: a 0.45 m block (the kit's walked step; the tile rock was 0.75 m, a height the kit refuses)
-    const { ctx, P } = scene({ species: tiny, boxes: [tileBox(50, 50, 54, 54, 0.45)] });
+    // X1b-1: a kit rung (the tile rock was 0.75 m, a height the kit refuses): 1.45 m since TW4, the mouth is above 0.45 m
+    const { ctx, P } = scene({ species: tiny, boxes: [tileBox(50, 50, 54, 54, 1.45)] });
     const e = put(ctx, P[0], 0, P[2] + 9, 'tiny');
     const log = fire(ctx, lens(P, centre(ctx, e), 0, 3, 0.6));
     const b = beamOf(log);
-    assert.ok(b.y1! < 0.45, 'the Tiny muzzle is under the rock top');
+    assert.ok(b.y1! < 1.45, 'the Tiny muzzle is under the rock top');
     assert.equal(hitsOn(log, e), 0, 'the rock is cover');
     assert.ok(b.why === 'world' && b.kind === SK.terrain, 'ends on the rock');
     truthful(ctx, log, []);

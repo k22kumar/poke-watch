@@ -6,6 +6,10 @@ The page fetches its Pokémon art and music (docs/ROADMAP.md "Item 3: A1 plan"),
 
 `vischeck.mjs` (task VR, docs/VISIBILITY.md) checks natural hiding on the 3D range: `node tools/vischeck.mjs <index.html> <out dir> check [--eye]` slides the range's Snorlax out from behind a wall and prints `ok`/`FAIL` lines (the `vis-3d` gate); `same --ref <other index.html>` compares the `?vis=eye` frames with another build's; `wall` captures Snorlax's card against a wall. `conceal`, which `check` runs too, places Snorlax in and behind the tall grass and behind the cover rungs and counts the pixels that show only because something between the camera and your Pokémon is see-through: 0 passes behind the rungs; the grass's count is printed and not judged (ROADMAP F328). `tools/gpugate.mjs <index.html> --query '<k=v>'` runs the GPU release gate with page parameters added.
 
+`tools/originsheet.ts` needs no browser: `npx tsx tools/originsheet.ts --out <file.png>` draws every playable Pokémon from its side
+and its front with its attack origins as dots (src/rules/anatomy.ts), and prints the origins that lie off the picture. The sheet holds
+game sprites, so write it outside the repo.
+
 ### Python checks
 
 `tests/browser/*.py` need Python's `playwright` at the Node package's version, pinned in `tests/browser/requirements.txt`. Once, from the repo root:

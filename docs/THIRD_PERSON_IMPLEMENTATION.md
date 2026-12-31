@@ -12,6 +12,10 @@ on 2026-11-16), the decisions taken, the staged roadmap, the contracts the stage
 interception), `docs/SQUAD.md` and `docs/HAZARDS.md` stay canonical for what is already built. When a
 stage lands, it updates the subsystem doc it changes and the status table here. This file does not restate those docs.
 
+*Task TW4 (2026-12-31) replaced this record's aim (§13, §14, §18's muzzle): an attack leaves the Pokémon from a named origin of the
+anatomy table and flies to a point on the crosshair's line whose distance an enemy near the crosshair may give. Every aimed kind
+is on that path. The current rules: docs/THIRD_PERSON.md "Aiming and attacks".*
+
 Phase 0 changed no gameplay code. Everything under "Verified current architecture" was traced in code and, where marked
 **R**, reproduced at runtime against this checkout. §2 describes the code as Phase 0 found it; where Phase 1 (§11) changed
 it, the paragraph says so. Phase 1 (2026-11-16) landed the view-state contract: Stage 2A and the host-order seam of Stage 1.
