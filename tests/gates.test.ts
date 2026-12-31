@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { GATES, PROFILES, PROFILE_NAMES, REALISTIC_CROWD } from '../scripts/lib/gateprofiles';
+import { GATES, PROFILES, PROFILE_NAMES, REALISTIC_CROWD, limitOf, type ProfileName } from '../scripts/lib/gateprofiles';
 import {
-  FREE_CORES, JUDGES, KEEP_BUILDS, NICE, PLAYWRIGHT, buildsToPrune, checkSummary, defaultJobs, judge, parseProfiles, planProfile, planProfiles, profileSlice,
-  recordedScenarios, schedule, summarize, type GateResult, type Job,
+  FREE_CORES, JUDGES, KEEP_BUILDS, NICE, PLAYWRIGHT, buildsToPrune, checkSummary, defaultJobs, judge, limitWorkers, parseProfiles, pathLengths, planProfile,
+  planProfiles, profileSlice, recordedScenarios, schedule, summarize, venvPython, type GateResult, type Job,
 } from '../scripts/lib/gaterun';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -207,4 +207,62 @@ test('gates: the Node and the Python Playwright installs name one version (CX)',
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     for (const m of text.matchAll(/npm i --no-save playwright(\S*)/g)) assert.equal(m[1].replace(/[`'),.]+$/, ''), `@${PLAYWRIGHT}`, `${f}: ${m[0]}`);
   }
+});
+
+// ---- the runner's limits are real (task QM4, docs/tasks/QM4.md); stopping a run: tests/gatestop.test.ts
+
+const jobsOf = (profiles: ProfileName[]): Job[] => planProfiles(profiles).filter((g) => !g.notBuilt).map((g) => ({
+  key: g.id, argv: g.run, cwd: root, log: '', slots: g.slots ?? 1, alone: !!g.alone, est: g.est ?? 60, after: g.needs ?? [], group: g.browser ? 'browser' : undefined,
+}));
+
+test('gates: the suite is held to its slots only where another path of the run is longer than the tests (QM4, D64)', () => {
+  const cap = defaultJobs(16), limited = GATES.test.limited!;
+  for (const p of ['base', 'movement', 'nav', 'world', 'hazards'] as const) {
+    const jobs = jobsOf([p]), before = JSON.stringify(jobs);
+    assert.equal(limitWorkers(jobs, 'test', limited, cap), null, `${p}: the tests stay as fast as they are`);
+    assert.equal(JSON.stringify(jobs), before);
+  }
+  for (const p of [['render'], ['full'], ['movement', 'render']] as ProfileName[][]) {
+    const jobs = jobsOf(p), t = jobs.find((j) => j.key === 'test')!;
+    assert.equal(limitWorkers(jobs, 'test', limited, cap), GATES.test.slots, `${p}: the browser gates take longer`);
+    assert.deepEqual(t.env, { TEST_WORKERS: String(GATES.test.slots) });
+    assert.equal(t.est, limited.est);
+  }
+  const few = jobsOf(['render']);
+  assert.equal(limitWorkers(few, 'test', limited, 2), 2, 'never more workers than the run has slots');
+  // the variable reaches the test runner: the one definition of the suite is package.json's, for CI too
+  const script = (JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> }).scripts.test;
+  assert.equal(script.replaceAll('TEST_WORKERS', limited.env), script);
+  assert.ok(script.includes(`\${${limited.env}:+--test-concurrency=$${limited.env}} tests/*.test.ts`), 'before the file list: after it, Node takes the flag for a file');
+});
+
+test('gates: the queue starts the longest path first; the browser gates are one path, and the build leads it (QM4)', () => {
+  const jobs = jobsOf(['render']), len = pathLengths(jobs), browser = jobs.filter((j) => j.group);
+  assert.equal(len.get('build'), GATES.build.est! + browser.reduce((n, j) => n + j.est, 0));
+  assert.equal(Math.max(...len.values()), len.get('build'));
+  assert.equal(pathLengths([{ ...jobs[0], key: 'x', after: ['y'] }, { ...jobs[0], key: 'y', after: ['x'] }]).size, 2, 'a cycle ends');
+  for (const g of Object.values(GATES)) if (!g.notBuilt) {
+    assert.ok(g.est, `${g.id}: a measured time`);
+    assert.ok(limitOf(g) >= 10 * g.est && limitOf(g) >= 900, `${g.id}: its limit is far over its time`);
+  }
+});
+
+test('gates: a gate that is next keeps its slots free while it waits, so shorter ones do not hold it back (QM4)', { skip: process.platform === 'win32' }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gates-hold-'));
+  try {
+    const started: string[] = [];
+    const job = (key: string, slots: number, est: number, ms: number, extra: Partial<Job> = {}): Job =>
+      ({ key, argv: ['/bin/sleep', String(ms / 1000)], cwd: dir, log: path.join(dir, `${key}.log`), slots, alone: false, est, after: [], ...extra });
+    // `wide` needs 3 of the 4 slots after `need`: they stay free for it, so neither small one starts before it
+    await schedule([job('small1', 1, 3, 100), job('small2', 1, 2, 100), job('wide', 3, 50, 100, { after: ['need'] }), job('need', 1, 1, 300)], 4, { skip: () => false, start: (j) => { started.push(j.key); } });
+    assert.deepEqual(started, ['need', 'wide', 'small1', 'small2']);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('gates: a worktree without a .venv uses the shared checkout\'s (QM4)', () => {
+  const at = (dir: string) => path.join(dir, '.venv', 'bin', 'python');
+  assert.equal(venvPython('/w/task', '/w/main', () => true), at('/w/task'));
+  assert.equal(venvPython('/w/task', '/w/main', (p) => p === at('/w/main')), at('/w/main'));
+  assert.equal(venvPython('/w/task', '/w/main', () => false), at('/w/task'), 'neither: the message names the checkout\'s own');
+  assert.equal(venvPython('/w/task', null, () => false), at('/w/task'));
 });

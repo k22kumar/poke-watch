@@ -5,6 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { MARK, stopTree } from './proctree';
 import { canMeasure, NO_COST, takeCost, timed, type Cost, type RunContext } from './runcost';
 import { GATES, PROFILES, type CompareName, type GateDef, type JudgeName, type ProfileName, type ReferenceDef } from './gateprofiles';
 
@@ -216,8 +217,12 @@ export function profileSlice<T extends { gate: string }, U extends { gate: strin
 /** How many runs keep their build under .gates/ (CX: `.gates/` held 1.4 GB of builds, about 28 MB a run). */
 export const KEEP_BUILDS = 4;
 
-/** The run folders whose `build/` goes (CX): every finished run (its summary exists) past the newest `keep`, by the
- *  build's time. A run still going has no summary yet and keeps its build. Summaries and logs always stay. */
+/** The copies of the build that a run folder holds: its own, and the site gate's staged one (QM4: no run removed it). */
+export const BUILD_COPIES = ['build', path.join('site-3d', 'site')];
+
+/** The run folders whose copies of the build go (CX): every finished run past the newest `keep`, by the build's time. A run
+ *  that was stopped counts as finished (QM4). A run still going has no mark yet and keeps its build. Summaries and logs
+ *  always stay. */
 export function buildsToPrune(runs: { dir: string; mtimeMs: number; finished: boolean }[], keep = KEEP_BUILDS): string[] {
   return [...runs].sort((a, b) => b.mtimeMs - a.mtimeMs).slice(keep).filter((r) => r.finished).map((r) => r.dir);
 }
@@ -227,6 +232,13 @@ export const fill = (argv: string[], c: Ctx, out = '') => argv.map((a) => a.repl
 export const shellLine = (argv: string[]) => argv.map((a) => (/^[\w./:=@%+,-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`)).join(' ');
 
 // ---------------------------------------------------------------- browsers
+
+/** The Python of the browser checks when none is named: the checkout's `.venv`, else the shared checkout's (QM4: a task's
+ *  worktree has no `.venv`, and its Python gates were skipped). `shared` is the folder that holds the shared git folder. */
+export function venvPython(root: string, shared: string | null, exists: (p: string) => boolean = fs.existsSync): string {
+  const at = (dir: string) => path.join(dir, '.venv', 'bin', 'python');
+  return !exists(at(root)) && shared && exists(at(shared)) ? at(shared) : at(root);
+}
 
 /** The Playwright version both sides install (CX): the Node tools (`npm i --no-save playwright@<this>`) and the Python
  *  checks (tests/browser/requirements.txt), so both drive the same Chromium build. tests/gates.test.ts keeps them equal. */
@@ -254,7 +266,12 @@ export interface Job {
   after: string[];
   /** jobs with the same group never run at the same time (browser gates: ROADMAP F140) */
   group?: string;
-  done?: { exit: number | null; wallSec: number; signal: string | null } & Cost;
+  /** added to the environment of the gate */
+  env?: Record<string, string>;
+  /** the gate is stopped and fails after this many seconds (QM4) */
+  limitSec?: number;
+  /** `overLimit`: the runner stopped it at its time limit */
+  done?: { exit: number | null; wallSec: number; signal: string | null; overLimit?: boolean } & Cost;
 }
 
 /** the niceness of the parallel phase's processes (POSIX `nice`; inherited by the processes they start) */
@@ -264,49 +281,123 @@ export const FREE_CORES = 4;
 /** the default --jobs: every core but FREE_CORES, at least 1 */
 export const defaultJobs = (cores: number) => Math.max(1, cores - FREE_CORES);
 
+/** The length of the path that starts with each job of the parallel phase (s): its own estimate, plus the longest path that
+ *  waits on it (QM4). The jobs of a group run one at a time, longest first, so each one waits on the one before it. */
+export function pathLengths(jobs: Job[]): Map<string, number> {
+  const par = jobs.filter((j) => !j.alone), next = new Map<string, string[]>(), out = new Map<string, number>();
+  const waits = (on: string, key: string) => next.set(on, [...(next.get(on) ?? []), key]);
+  for (const j of par) for (const k of j.after) waits(k, j.key);
+  for (const g of new Set(par.flatMap((j) => j.group ?? []))) par.filter((j) => j.group === g).sort((a, b) => b.est - a.est).forEach((j, i, all) => { if (i) waits(all[i - 1].key, j.key); });
+  const byKey = new Map(par.map((j) => [j.key, j]));
+  const length = (key: string): number => {
+    const known = out.get(key);
+    if (known !== undefined) return known;
+    out.set(key, 0); // a cycle would be a mistake in the data: it ends here instead of never
+    const n = (byKey.get(key)?.est ?? 0) + Math.max(0, ...(next.get(key) ?? []).map(length));
+    out.set(key, n);
+    return n;
+  };
+  for (const j of par) length(j.key);
+  return out;
+}
+
+/** Hold a gate that starts its own workers (`npm test`) to its slots, when another path of the run is longer than the gate
+ *  takes at that number (QM4). Otherwise the gate is the run's longest path and stays as fast as it is (D64). Returns the
+ *  number of workers, or null. */
+export function limitWorkers(jobs: Job[], key: string, limited: NonNullable<GateDef['limited']>, cap: number): number | null {
+  const j = jobs.find((x) => x.key === key);
+  if (!j) return null;
+  const workers = Math.min(j.slots, cap), est = limited.est * (j.slots / workers);
+  const lengths = pathLengths(jobs.filter((x) => x !== j));
+  if (Math.max(0, ...lengths.values()) < est) return null;
+  j.est = est;
+  j.env = { ...j.env, [limited.env]: String(workers) };
+  return workers;
+}
+
 const children = new Set<ReturnType<typeof spawn>>();
-// a measured gate is the child of its `time`, so the signal goes to that child; `time` then ends with it
-process.on('SIGINT', () => {
-  for (const c of children) if (!canMeasure() || spawnSync('pkill', ['-TERM', '-P', String(c.pid)]).status !== 0) c.kill('SIGTERM');
-  process.exit(130);
-});
+/** the mark that this run's gates carry in their environment; each adds its key (proctree.ts) */
+const RUN_MARK = `${process.pid}-${Date.now()}:`;
+/** Stop gates and all they started; `mark` finds what has lost its parent. A measured gate's own process is its `time`: it gets no termination
+ *  signal, so it ends with the gate and writes its reading. */
+const stopGates = (procs: ReturnType<typeof spawn>[], mark: string) => {
+  const pids = procs.flatMap((c) => c.pid ?? []);
+  if (process.platform === 'win32') { for (const c of procs) c.kill('SIGTERM'); return Promise.resolve(); }
+  return stopTree(pids, { spare: canMeasure() ? pids : [], mark });
+};
+
+/** The signals that stop a run, and the exit code of each (128 plus its number). */
+export const STOP_SIGNALS = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 } as const;
+export type StopSignal = keyof typeof STOP_SIGNALS;
+
+/** how often a gate's time is counted against its limit (ms) */
+const LIMIT_TICK = 500;
 
 function runOne(j: Job): Promise<NonNullable<Job['done']>> {
   return new Promise((resolve) => {
     fs.mkdirSync(path.dirname(j.log), { recursive: true });
     const fd = fs.openSync(j.log, 'w');
-    const t0 = performance.now();
+    const t0 = performance.now(), mark = `${RUN_MARK}${j.key};`;
     // the parallel phase runs at a lower priority (nice 10), so the machine stays responsive while it runs; the alone
     // phase (perf-sim) keeps normal priority, so its timings stay comparable
     const cmd = j.alone || process.platform === 'win32' ? j.argv : ['nice', '-n', String(NICE), ...j.argv];
     // the CPU reading goes to a file of its own, never to the gate's log (runcost.ts `timed`)
     const reading = canMeasure() ? `${j.log}.time` : null, run = reading ? timed(cmd, reading) : cmd;
-    const c = spawn(run[0], run.slice(1), { cwd: j.cwd, stdio: reading ? ['ignore', fd, 'ignore', fd] : ['ignore', fd, fd], env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' } });
+    const c = spawn(run[0], run.slice(1), { cwd: j.cwd, stdio: reading ? ['ignore', fd, 'ignore', fd] : ['ignore', fd, fd], env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', ...j.env, [MARK]: mark } });
     children.add(c);
-    const end = (exit: number | null, signal: string | null) => { children.delete(c); fs.closeSync(fd); resolve({ exit, signal, wallSec: (performance.now() - t0) / 1000, ...(reading ? takeCost(reading) : NO_COST) }); };
-    c.on('error', (e) => { fs.appendFileSync(j.log, `\n[gates] could not start: ${e.message}\n`); end(127, null); });
-    c.on('exit', (code, signal) => end(code, signal));
+    // the time limit: a step counts for two ticks at most, so the hours of a sleeping laptop are not the gate's
+    let used = 0, last = t0, stopped: Promise<void> | null = null;
+    const watch = j.limitSec === undefined ? undefined : setInterval(() => {
+      const now = performance.now();
+      used += Math.min(now - last, 2 * LIMIT_TICK); last = now;
+      if (used > j.limitSec! * 1000 && !stopped) stopped = stopGates([c], mark);
+    }, LIMIT_TICK);
+    const end = async (exit: number | null, signal: string | null) => {
+      clearInterval(watch);
+      await stopped; // the gate's own process can end before the last of what it started
+      children.delete(c); fs.closeSync(fd);
+      resolve({ exit, signal, wallSec: (performance.now() - t0) / 1000, ...(stopped ? { overLimit: true } : {}), ...(reading ? takeCost(reading) : NO_COST) });
+    };
+    c.on('error', (e) => { fs.appendFileSync(j.log, `\n[gates] could not start: ${e.message}\n`); void end(127, null); });
+    c.on('exit', (code, signal) => void end(code, signal));
   });
 }
 
-/** Run the jobs: the parallel ones longest first within `cap` CPU slots, each when what it waits on has finished (a job
- *  whose wait failed is dropped and reported through `skip`) and no job of its group runs; then the alone ones one at a time, in order. */
-export async function schedule(jobs: Job[], cap: number, hooks: { start?(j: Job): void; end?(j: Job): void; skip(j: Job): boolean }) {
+/** Run the jobs: the parallel ones within `cap` CPU slots, the longest path first (`pathLengths`), each when what it waits
+ *  on has finished (a job whose wait failed is dropped and reported through `skip`) and no job of its group runs; then the
+ *  alone ones one at a time, in order. A job that is next but does not fit yet keeps its slots free: a shorter one does not
+ *  take them. A stop signal ends every gate and all it started, calls `stop`, and exits. */
+export async function schedule(jobs: Job[], cap: number, hooks: { start?(j: Job): void; end?(j: Job): void; skip(j: Job): boolean; stop?(s: StopSignal): void }) {
+  let stopping = false;
+  const onSignal = (s: StopSignal) => {
+    if (stopping) return;
+    stopping = true;
+    void stopGates([...children], RUN_MARK).then(() => { try { hooks.stop?.(s); } finally { process.exit(STOP_SIGNALS[s]); } });
+  };
+  const signals = Object.keys(STOP_SIGNALS) as StopSignal[];
+  for (const s of signals) process.on(s, onSignal);
+  /** a gate that ends because the run is being stopped is no result: the run waits for the exit */
+  const run = async (j: Job) => { const d = await runOne(j); if (stopping) await new Promise(() => {}); j.done = d; };
   const byKey = new Map(jobs.map((j) => [j.key, j]));
-  const waiting = jobs.filter((j) => !j.alone).sort((a, b) => b.est - a.est);
+  const length = pathLengths(jobs);
+  const waiting = jobs.filter((j) => !j.alone).sort((a, b) => length.get(b.key)! - length.get(a.key)!);
   const running = new Set<Job>();
   let used = 0;
   await new Promise<void>((resolve) => {
     const pump = () => {
+      if (stopping) return;
+      let held = 0;
+      const heldFor = new Set<string>();
+      const hold = (j: Job, slots: number) => { if (j.group) heldFor.add(j.group); held += slots; };
       for (let i = 0; i < waiting.length; i++) {
-        const j = waiting[i];
-        if (j.after.some((k) => byKey.has(k) && !byKey.get(k)!.done)) continue;
+        const j = waiting[i], slots = Math.min(j.slots, cap);
+        if (j.group && (heldFor.has(j.group) || [...running].some((r) => r.group === j.group))) continue;
+        const open = j.after.filter((k) => byKey.has(k) && !byKey.get(k)!.done);
+        if (open.length) { if (open.every((k) => running.has(byKey.get(k)!))) hold(j, slots); continue; }
         if (hooks.skip(j)) { waiting.splice(i--, 1); continue; }
-        const slots = Math.min(j.slots, cap);
-        if (used + slots > cap && running.size) continue;
-        if (j.group && [...running].some((r) => r.group === j.group)) continue;
+        if (used + held + slots > cap && running.size) { hold(j, slots); continue; }
         waiting.splice(i--, 1); running.add(j); used += slots; hooks.start?.(j);
-        runOne(j).then((d) => { j.done = d; running.delete(j); used -= slots; hooks.end?.(j); pump(); });
+        void run(j).then(() => { running.delete(j); used -= slots; hooks.end?.(j); pump(); });
       }
       if (!waiting.length && !running.size) resolve();
     };
@@ -314,8 +405,9 @@ export async function schedule(jobs: Job[], cap: number, hooks: { start?(j: Job)
   });
   for (const j of jobs.filter((x) => x.alone)) {
     if (hooks.skip(j)) continue;
-    hooks.start?.(j); j.done = await runOne(j); hooks.end?.(j);
+    hooks.start?.(j); await run(j); hooks.end?.(j);
   }
+  for (const s of signals) process.off(s, onSignal);
 }
 
 // ---------------------------------------------------------------- references

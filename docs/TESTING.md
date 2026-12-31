@@ -47,13 +47,21 @@ not guard it as well.
 
 ## Machine load
 
-- The gate runner leaves four slots free by default (`--jobs` overrides), not four cores. A slot is a count, not a
-  limit: `npm test` starts its own workers (cores minus one) at any `--jobs`, so a whole-suite run fills every core
-  (docs/LOAD_AUDIT.md finding 1). The parallel phase runs under `nice -n 10`, so the owner's apps come first. The perf
+- The gate runner leaves four slots free by default (`--jobs` overrides). A gate takes about its slots in cores (QM4),
+  with one exception: `npm test` starts its own processes (cores minus one) at any `--jobs`, so a whole-suite run fills
+  every core (docs/LOAD_AUDIT.md finding 1; the owner keeps the suite fast, D64). Where another path of the run is longer
+  than the tests (the browser gates of `render` and `full`), the runner gives the suite four workers, and says so.
+  `TEST_WORKERS=<n> npm test` does the same by hand. The parallel phase runs under `nice -n 10`, so the owner's apps come first. The perf
   gates run alone, one at a time, at normal priority, so their timings stay valid: `perf-sim-mesh-50` holds the budget
   at the realistic crowd on the shipped 3D range (50 Pokémon, D49), and `perf-sim-mesh` (500) is a benchmark the
   runner reports and never judges (X1a; X1b-1 retired the tile meadow's pair). The benchmark is one raw run of about
   66 s (LE, D56); with three repeats it took 203.5 s of a 299.5 s `movement` run.
+- The queue starts the longest path first: a gate's own time (`est`) plus the time of what waits on it. Update `est` and
+  `slots` in `scripts/lib/gateprofiles.ts` when a gate's recorded wall time or CPU-seconds move far from them (QM4).
+- To stop a run, interrupt or terminate the runner. It ends every gate and all that the gates started within about
+  2 seconds, and writes no summary. A kill signal (`kill -9`) gives it no chance: then look for leftover processes (QM4).
+- A gate over its time limit (15 minutes, or ten times its `est`) is stopped and fails, and its note says so. The limit is
+  for a gate that hangs. Do not raise it to pass a slow gate (QM4).
 - Browser gates run one at a time (they share the GPU and broke each other's first load: F140).
 - Several sessions can run gates at once. Nothing shares CPU between them; the lower priority is what keeps the computer
   usable. Do not run a heavy profile (`movement`, `nav`, `world`, `full`) when the brief does not name it.
