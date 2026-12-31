@@ -83,3 +83,28 @@ branch.
 - The display: "The laptop's own screen". It is measured first.
 - The order: "Your part first, mine later".
 - The panel's animation (item 9, S3): "No, skip it".
+- After the readings, the energy mode: "Stay on Automatic".
+- The test runs: "if there is confirmed no damage or harm in the fast mode and the fast mode does provide valuable
+  meaningful quality testing then im ok keeping fast no quiet mode just was bit scared fans went off wasnt sure if
+  laptop was overheating would prefer milder temperatures." (D64)
+- Did the fans get louder after the change to High Power around 2026-12-28 (S4): "Yes, but no clear change".
+
+### What was done
+
+The table and the verdicts: docs/LOAD_AUDIT.md "QM1's table". The scripts: the branch `spike/qm1`, never merged.
+
+Deviations from the brief:
+- No fan speed and no temperature: the owner's answer above.
+- Item 5: the hidden tab was not measured, and the visible page ran in headless Chromium.
+- Item 6: the page counted its own draws, so the owner ran no console command. The external screen has one row
+  (playing). Each state but the pause was read for one whole minute after settling, not for two.
+- Item 7: a counter around `NavWorld.build` in `tests/setup/nav.ts`, which also counts the builds that do not go
+  through the bridge.
+- Item 9: skipped by the owner.
+
+### Decided without asking (D10)
+
+1. The four rows that another session's checks disturbed were thrown away and measured again. The script now waits for
+   a quiet minute and marks a disturbed row.
+2. The efficiency-core run was stopped after 180 s, as the brief allows. Its whole time is an estimate.
+

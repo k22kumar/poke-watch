@@ -16,11 +16,12 @@ Three rules for this record, and for every later entry in it:
    was idle again 2 s after each run, and no process stayed behind.
 2. A whole-suite run is loud by design. It fills all 16 cores for about 33 s, and the system draws about 83 W against
    about 10 W idle.
-3. The energy mode on the power adapter was High Power. Apple says that mode lets the fans run faster and adds fan noise.
+3. The energy mode on the power adapter was High Power. Apple says that mode lets the fans run faster and adds fan
+   noise. It gave no speed here (QM1), and the owner changed it to Automatic (D64).
 4. The complaint does not follow the amount of checking (finding 4). It points at what else ran: the open game, the dev
    server, four render-profile runs in one evening, and the energy mode.
-5. Real waste exists: a suspected rebuild every second by the dev server, a page that draws at the display's rate in
-   every state, repeats that prove nothing new, and work inside the suite that proves nothing.
+5. Real waste exists: a rebuild every second by the dev server while a game tab is open, a page that draws at the
+   display's rate in every state, repeats that prove nothing new, and work inside the suite that proves nothing.
 6. Fewer test workers do not make less heat. They halve the peak and double the time.
 
 ## How to measure again
@@ -69,7 +70,8 @@ The share of the cores that is busy (100 minus the third number of the last line
 iostat -n 0 -w 1 -c 2
 ```
 
-Fan speed and temperatures need an added tool (QM1 uses `macmon`) or an administrator command. The graphics chip's
+Fan speed and temperatures need an added tool (for example `macmon`) or an administrator command; the owner chose
+neither for QM1. The graphics chip's
 "Device Utilization" is not a load measure on this machine: it read 75 % while the system drew 6 W.
 
 The session numbers come from the Claude Code session files of this repository on this machine, as in
@@ -131,12 +133,12 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
 
 1. **A whole-suite run fills every core at any runner setting** (measured). `--jobs` and a gate's `slots` count slots,
    not cores: `npm test` starts 15 workers whatever they say. `--jobs 3` and `--jobs 12` give the same 44 to 45 s.
-   `nice` gives way to other programs and removes no work. Task QM4; the worker count is the owner's choice after QM1.
+   `nice` gives way to other programs and removes no work. Task QM4; the worker count stays (D64).
 2. **The energy mode on the adapter was High Power** (measured). Apple: "High Power Mode allows the fans to run at
-   higher speeds" and "you may hear additional fan noise"; Automatic is the default. The owner's setting (D63); QM1
-   compares both modes.
-3. **Fewer workers trade the peak for time, at about equal heat** (measured, the table above). Whether that is
-   quieter needs the fan readings. Task QM1; then the owner chooses.
+   higher speeds" and "you may hear additional fan noise"; Automatic is the default. QM1 found no gain in speed from
+   it. The owner stays on Automatic (D64).
+3. **Fewer workers trade the peak for time, at about equal heat** (measured, the table above). QM1 measured it again
+   with the same result. The owner keeps the fast run (D64).
 4. **The complaint does not follow the amount of checking** (measured). Gate runs took 14 to 16 h a week in early
    December and 0.5 to 2.4 h a week since. The complaint came on 2026-12-29 and 2026-12-30. What ran then: the open
    game, the dev server, four render-profile runs in one evening, and the energy mode. Task QM1 separates them.
@@ -164,14 +166,16 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
     one investigator's estimates). `tests/envplants.test.ts` reads and parses three 1 MB files 3,267 times (19 s).
     `tests/fixtures/testmaps.ts` makes an 80 m map by default for scenes of 13 to 30 m (35 s). The seven replay
     scenarios run 28 times where 13 carry every assertion (14 s). The camouflage lint converts the same pixels again
-    for each background tone (30 s; to be profiled first). Task QM5.
+    for each background tone (30 s). QM1's profile: 64 % of the lint file's time is one helper function made again for
+    every pixel. Task QM5.
 12. **33 of the 64 test files that build a run never free it** (counted). The cost is memory, not time. Task QM5.
 13. **The page draws a full frame at the display's rate in every visible state** (read in code; checked by a second
-    reader; not measured in watts). `src/main.ts` has no frame cap, no drawing on demand and no handling of focus or
-    visibility: playing, paused, the end screen and the title all draw. A hidden tab stops only because the browser
-    stops animation frames. The scene draws at the display's full pixel ratio. Task QM8: waste that no player sees
-    first; the rates are the owner's choices.
-14. **A paused run gets dearer with time** (read in code; checked by a second reader). Ambient particles spawn on the
+    reader; measured by QM1: 120 draws a second on the laptop screen, 10 to 22 W above no game). `src/main.ts` has no
+    frame cap, no drawing on demand and no handling of focus or visibility: playing, paused, the end screen and the
+    title all draw. A hidden tab stops only because the browser stops animation frames. The scene draws at the
+    display's full pixel ratio. Task QM8: waste that no player sees first; the rates are the owner's choices.
+14. **A paused run gets dearer with time** (read in code; checked by a second reader; QM1 read about 27 W paused with
+    a full list against 21 W playing). Ambient particles spawn on the
     wall clock and age on the sim clock, which stands still: up to 2,500 after about 8 minutes
     (`src/render/renderer.ts`, `src/render/pixelfx.ts`). Task QM8.
 15. **The speed checks cannot tell a disturbed machine from a slow build** (read in code). `gpu-release`,
@@ -179,7 +183,9 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
 16. **Committed records hold absolute paths of this machine** (measured, `git grep`). F336; the owner decides about
     the published lines. D63 keeps such paths out of new commits.
 
-## Suspected, not confirmed
+## Suspected by the audit
+
+QM1's verdicts are under "The verdicts" below: S1 and S2 confirmed, S3 open, S4 not supported.
 
 | # | Suspicion | Why | The check (in QM1) |
 |---|---|---|---|
@@ -191,7 +197,8 @@ From the session files of 2026-11-28 to 2026-12-30 (older files are gone, so tot
 ## Not measured
 
 - Fan speed and the chip's temperature.
-- The open game's cost in watts, per state.
+- The cost of a fresh pause, and of a fully covered window. The dev server with a hidden tab.
+- A whole suite run on the efficiency cores.
 - The graphics chip's share. (The CPU-seconds of the `render` gates: docs/tasks/QM2.md "Measured". The gates of the
   other profiles are recorded by their next runs.)
 
@@ -220,7 +227,7 @@ code, findings 1 to 3, 5, 10, 12 and 16, the first two items of 11, and the mech
 
 ## Looked at and left
 
-- Fewer workers as the fix: the same heat in twice the time (finding 3). It stays the owner's choice after QM1.
+- Fewer workers as the fix: the same heat in twice the time (finding 3). The owner keeps the fast run (D64).
 - One process for all tests: no gain in the loop audit, and two tests need a fresh process.
 - Running only the suites a change touches, everywhere: the edit loop already does it by hand (614 targeted runs
   against 476 whole ones), and a missed dependency would skip a check silently.
@@ -228,8 +235,8 @@ code, findings 1 to 3, 5, 10, 12 and 16, the first two items of 11, and the mech
   when QM2's log shows them.
 - Low Power mode all the time: it lowers the heat and slows the speed checks, which would then fail wrongly. Possible
   after QM7.
-- A quiet mode on the efficiency cores: 4.7 times the CPU-seconds, and the software-drawn gates have time limits. QM1
-  measures one run; nothing is built before that.
+- A quiet mode on the efficiency cores: about 1 W above idle, for an estimated 11 minutes a run (QM1), and the
+  software-drawn gates have time limits. The owner wants no quiet mode (D64).
 - The guard table's tests in one process (about 10 s): the guard is the owner's safety tool, so each row keeps its
   real process unless the owner says otherwise.
 - The editor's file watcher and the system's file index on `.gates/` and `dist/`: measured, under 1 % of a core.
@@ -238,22 +245,23 @@ code, findings 1 to 3, 5, 10, 12 and 16, the first two items of 11, and the mech
 
 ## The owner's open decisions
 
-Each is asked when the task that needs it starts (docs/PROCESS.md "Asking the owner"). The first option is the
-audit's recommendation.
+Decisions 1, 2 and 7 are answered (2026-12-30, D64). Each other one is asked when the task that needs it starts
+(docs/PROCESS.md "Asking the owner"). The first option is the audit's recommendation.
 
-1. The energy mode on the power adapter: Automatic, or High Power as now.
-2. A tool that reads fan speed for QM1: install `macmon`, or run one administrator command each time.
+1. The energy mode on the power adapter: **Automatic** (D64).
+2. A tool that reads fan speed for QM1: **neither; measured without fan speed**.
 3. After a merge, when nothing differs from what was checked: reuse the result, or run the checks again (QM6).
 4. After a commit that changes records only: reuse the last result with a guard test, or run the whole profile (QM6).
 5. When one speed check fails: run that check again alone, with every retry shown, or the whole profile (QM6).
 6. The reviewer's own repeat of `base`: keep it, or let the reviewer read the recorded result (QM6).
-7. Quiet or fast test runs: decided after QM1's fan readings.
+7. Quiet or fast test runs: **fast, no quiet mode**, with the owner's conditions (D64).
 8. The merge check drawn twice in software: narrow the second run to what only the served site can break, or keep
    both (QM6).
 
 ## QM1's table
 
-Measured on 2026-12-30 on the machine above, on its power adapter in High Power mode, at 57af4d4. The owner chose to
+Measured on 2026-12-30 on the machine above, on its power adapter, at 57af4d4, in High Power mode except where a row
+says Automatic. The owner chose to
 measure without fan speed (docs/tasks/QM1.md "The owner's answers"), so no row holds a fan speed or a temperature. The
 scripts are on the branch `spike/qm1`, never merged: `git show spike/qm1:scripts/spike/<file>`.
 
@@ -273,14 +281,17 @@ follows each load. The load before it is over by then: the pauses read 7.6 to 8.
 | 11 workers | 44.6 s | 542 | 12.3 | 1 | 6.1 GB | 78 W | 3.2 kJ | 0 |
 | 8 workers | 52.8 s | 501 | 9.9 | 0 | 4.9 GB | 70 W | 3.3 kJ | 0 |
 | 4 workers | 99.1 s | 482 | 5.2 | 0 | 3.0 GB | 43 W | 3.6 kJ | 0 |
+| 15 workers, Automatic mode | 42.3 s | 574 | 13.9 | 31 | 7.5 GB | 77 W | 2.9 kJ | 0 |
 | 15 workers on the efficiency cores, stopped after 180 s | over 180 s | - | 4.1 | 0 | 6.7 GB | 9 W | 0.2 kJ in 180 s | 0 |
 
-- Command: `node scripts/spike/qm1-power.mjs <out dir> idle w15 w11 w8 w4 ecores`. One run each.
+- Command: `node scripts/spike/qm1-power.mjs <out dir> idle w15 w11 w8 w4 ecores`. One run each. The Automatic row
+  ran the same 1047 tests on the spike branch after QM2's merge, without QM2's new test file.
 - The first pass ran beside another session's checks. Its idle, 15, 11 and 8-worker rows were thrown away and measured
   again; the 4-worker and efficiency-core rows had no such load (busy core-seconds within 6 % of the run's own for the
   4-worker row). The script now waits for a quiet minute and marks a row that other programs disturbed.
 - 11 workers cost 2.6 s of wall time and almost remove the time with every core busy. The power drops by only 3 W.
 - The energy is the same within 15 % at every worker count: finding 3 holds.
+- The energy mode changes neither the time nor, beyond what one run can show, the power (77 W against 81 W).
 - **The efficiency cores draw about 1 W above idle.** In 180 s, 170 of the 1047 tests had reported. The whole run was
   not timed. An estimate from the audit's factor (4.7 times the CPU-seconds, on 4 cores): about 11 minutes and under
   1 kJ. Tests with a time limit were not reached, so whether the whole suite passes there is open.
@@ -320,8 +331,31 @@ One suite run with a counter around `NavWorld.build` (`QM1_NAVLOG=<file> npm tes
 
 ### The open game
 
-Waiting for the owner's part: the title, playing, visible without focus, covered, hidden, paused for ten minutes, the
-external screen, and playing and one suite run in Automatic mode.
+In the owner's Chrome (one incognito window), on a private build of the game, guided by
+`node scripts/spike/qm1-game.mjs <build dir> <out file>`. The page counted the scene's draws by itself, in place of
+`pokewatchThree.collect(30)`. Each number is one whole minute after a settling time of up to a minute; the paused row
+is nine minutes in a row. Thermal pressure was 0 in every state.
+
+| State | Power | Cores busy | Draws a second | Particles in the list |
+|---|---|---|---|---|
+| No game tab | 6.2 W | 0.4 | 0 | - |
+| Title | 19.3 W | 1.7 | 120 | 25 |
+| Playing (the test bot), laptop screen | 21.2 W | 1.8 | 120 | 40 |
+| Playing, laptop screen, Automatic mode | 23.5 W | 1.8 | 120 | 36 |
+| Playing, external screen | 15.8 W | 1.9 | 144 | 111 |
+| Visible without focus | 21.1 W | 1.8 | 120 | 46 |
+| Covered by another window | 17.9 W | 1.8 | 120 | 48 |
+| Tab hidden | 6.8 W | 0.4 | 0 | 25 |
+| Paused, nine minutes | 26.2 to 28.2 W | 1.4 to 1.8 | 120 | 2,501 |
+
+- **A paused game drew more power than a played one**: about 27 W against 21 W. Its particle list was full (2,501) in
+  the first minute read, so the cost of a fresh pause is not in the table. The full list is the likely cause (finding
+  14); nothing separated it from the pause menu itself.
+- **Every visible state draws at the display's full rate**, the title and an unfocused window too (finding 13).
+- Covered: Chrome still called the page visible and drew every frame. The covering window may have left an edge free,
+  so this row does not show what a fully covered window does.
+- The external screen draws more frames for less power. It has under half of the laptop screen's pixels.
+- An open, visible game costs 10 to 22 W above no game. The suite at 15 workers costs about 74 W above idle, for 42 s.
 
 ### The verdicts
 
@@ -330,4 +364,4 @@ external screen, and playing and one suite run in Automatic mode.
 | S1 | Confirmed | 60 builds in 60 s with a page open, 0 without; 45 % of a core; about 1 GB written a minute. QM3 goes ahead |
 | S2 | Confirmed | 2,563 builds, 255 s of 506 s; about 214 s are repeats inside one process |
 | S3 | Still open | The owner chose to skip it (2026-12-30) |
-| S4 | Still open | It needs the owner's memory and the Automatic row |
+| S4 | Not supported | The owner (2026-12-30) remembers changing the mode, "but no clear change" in the fans. The suite takes the same time and about the same power in both modes. The fans' own speed was not read |
