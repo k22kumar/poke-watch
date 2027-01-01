@@ -1,8 +1,9 @@
 # HB2: Moving hit bodies for five Pokémon, and a crosshair that tells the truth
 
-- **Type:** gameplay experiment. Stage 1 (the crosshair) is a correction that the owner ordered: it has no flag. Stage 2 (the moving
-  bodies) is behind a flag that is off by default.
+- **Type:** gameplay experiment. Stage 1 (the crosshair) is a correction that the owner ordered: it has no flag. Stage 2 (the fixed
+  and the moving bodies) is behind a setting that is today's body by default.
 - **Written:** 2027-01-01, `main` 40b8a75, by task HB-V, on the owner's words of that day (D80, D81).
+- **Amended:** 2027-01-01, on the owner's answer after HB's fixed shapes and the moving ones were compared ("Fixed against moving" below).
 - **Assumes:** D80, D81; D66 items 2 to 4 (item 1 as D81 amends it); D70 items 2 to 5; D74 items 1 and 3; D26; D61 item 2; D72; D22; D8.
 - **Replaces** docs/tasks/HB.md (stale, on hold). Read that file only for its steps 4 and 5: who reads a hit shape, and what breaks silently.
 
@@ -50,6 +51,32 @@ writes them as a test and a diagnostic.
 - **A trap.** `fire()` in `src/sim/moves.ts` lets a move that needs a target (`smite`) go only when the state is `target`. Changing the state alone
   would change that move.
 
+## Fixed against moving (measured 2027-01-01)
+
+The owner (2027-01-01), on the comparison below:
+
+> Keep the five-Pokémon trial. Add the safety checks and use fixed hitboxes where they work just as well. Record HB's stricter scores, but wait
+> until we've playtested both versions before making those scores mandatory. I want to see whether moving hitboxes reduce both shots that miss a
+> visible body part and shots that hit empty air.
+
+24 Pokémon, every standing and walking picture, eight sides. Throwaway scripts, draft fits. "Best fixed" is the control: one still shape fitted to
+all the pictures together, with the drawing's tilt.
+
+| | HB's fixed shapes (c9e18cf) | Best fixed | Moving |
+|---|---|---|---|
+| Body outside the shape, median | 13.8 % | 12.9 % | 8.8 % |
+| Empty space inside, median | 20.0 % | 17.3 % | 12.4 % |
+| Outside on the worst picture and side, median | 29.9 % | 32.0 % | 20.2 % |
+| Meet the three basic marks (12, 18 and 25 %) | 5 of 24 | 6 of 24 | 15 of 24 |
+| Meet HB's stricter scores too | 1 of 24 | not measured | 11 of 24 |
+
+- **The gain comes from the movement.** The moving shape has the larger overlap on all 24. The best fixed shape is hardly better than HB's.
+- **Four Pokémon do not need it.** A fixed shape meets the basic marks for Venusaur, Avalugg, Golem and Marill, and movement adds less than 0.03 of
+  overlap (overlap ÷ union). Dugtrio gains as little, but its fixed shape misses a mark. The trial's five gain 0.05 to 0.14.
+- **HB's own report (9 % outside, 11 % empty) used another yardstick:** one typical picture for each side, not every picture. Do not compare it with
+  this table. On that yardstick 18 of the 24 meet the basic marks.
+- These are fits to pictures. No shot was fired at either kind of shape, and nobody has played them.
+
 ## Scope
 
 ### Stage 1: one outcome, read by the attack and by the crosshair
@@ -69,19 +96,37 @@ writes them as a test and a diagnostic.
 5. **No magnetism:** the launch, the aim point and every replay stay as they are.
 6. A test walks the table of kinds (`rules.aim.archetypes`), so a new kind without a trace fails.
 
-### Stage 2: moving bodies for five Pokémon, behind the flag
+### Stage 2: fixed and moving bodies for five Pokémon, behind a setting
 
 Corviknight, Eelektrik, Azurill, Chandelure, Charmeleon; the design is docs/research/hit-shape-architecture.md.
 
 1. **One function gives a Pokémon's hit body** for a pose and an attack's direction. Every trace of stage 1, `enemyCounts` and the aim distance
-   read it. With the flag off, and for every other Pokémon, it gives today's cylinder.
+   read it. The setting picks what it gives for the five: today's cylinder (the default), the fixed shape, or the moving one. Every other Pokémon keeps
+   today's cylinder.
+   - The fixed shape is HB's row for the five, copied from `feat/hb-hurtboxes` as it is (`src/content/hurtboxes.ts`, `HURT_FIXES`). It is there for the
+     comparison only: do no more work on it (D80).
 2. **The pose belongs to the simulation:** the action and its clock. The renderer and the hit body read the same picture number. A pose never
    reads the renderer's clock or the camera.
 3. **The fit,** as a script: two to four pieces of constant size; each picture fitted together with its neighbours; a piece keeps its body part;
-   flames by their colours. It prints the marks below. Start from `scripts/lib/hurtfit.ts` on `feat/hb-hurtboxes`.
+   flames by their colours. It prints the marks and the scores below. Start from `scripts/lib/hurtfit.ts` on `feat/hb-hurtboxes`. Keep that branch until
+   HB2 has merged.
+   - **Fixed where it works just as well.** For each Pokémon the script fits a fixed and a moving body, and writes the fixed one when it meets the basic
+     marks and the moving one adds less than 0.03 of overlap. A fixed body is a moving one with the same place in every picture, so the game has no second
+     path. By the table above all five of the trial move. Print the choice and its numbers for each of them.
 4. Areas without a direction use the steady body. Walking, pushing, walls, touch and ground hazards keep the movement body.
 5. `facing` and the walk clock join the replay hash in a commit of their own.
-6. The testing panel: the flag, and a view that draws the pieces.
+6. The testing panel: the setting (today, fixed, moving), and a view that draws the pieces.
+7. **The safety checks,** from HB's `tests/hurtboxes.test.ts`:
+   - The generated table names the art it was made from. A test fails when the art changes, until the script runs again.
+   - A correction by hand lives in its own table, replaces a whole row, and says why. The generated table is never edited.
+   - A Pokémon that misses a basic mark has a written reason. The test also fails when a reason is left over for one that meets the marks.
+   - A piece cannot leave the reach of the picture, and the search cannot gain by moving it there.
+   - The script gives the same table on every run.
+8. **The measurement of the owner's question,** as a script: the same real shots against the five with each of the three settings. Use a fine grid of aims
+   over the picture and the air around it, all eight sides, walking and standing, a thin and a wide shot. Judge each shot against the picture at the tick it
+   arrives, flames and thin details taken out. Print for each Pokémon and setting:
+   - **Missed body:** the middle of the shot meets the visible body, and the shot does not hit.
+   - **Hit empty air:** the shot hits, and no part of its width touches the visible body. So the width of a shot is not counted as a fault of the shape (F375).
 
 ## Out of scope
 
@@ -95,16 +140,16 @@ Corviknight, Eelektrik, Azurill, Chandelure, Charmeleon; the design is docs/rese
 | The pieces per Pokémon and picture | generated, `src/content/`, never edited by hand |
 | The walk rate and the pictures' lengths | the same generated table; the renderer reads it too |
 | The drawing's tilt (0.42) and the art's eight sides | one row for the sprite art: a 3D model has its own row |
-| Which Pokémon have a moving body; the flag | `src/rules/` |
-| The fit's marks | the script: a generator's working |
+| Which Pokémon are in the trial; the setting; the corrections by hand with their reasons | `src/rules/` |
+| The fit's marks, the stricter scores, and the 0.03 that decides fixed or moving | the script: a generator's working |
 
 No system names a species, and no kind of attack gets a rule of its own unless its play needs it.
 
 ## Tests
 
 The prediction against the real attack, in one table test: every aimed kind; body centres, edges, appendages, gaps, grazes, cover, corners,
-nearer enemies, hidden enemies, a moving enemy (judged where it stands at the press, against a shot at a still copy), three widths of shot, both
-settings of the flag.
+nearer enemies, hidden enemies, a moving enemy (judged where it stands at the press, against a shot at a still copy), three widths of shot, all
+three settings of stage 2.
 
 These change, because D81 changes the rule. List any other in the report before you change it.
 - `tests/attackaim.test.ts` "nearer enemies: one in view that takes the hit first leaves the crosshair plain": the state becomes `target`, and the
@@ -114,16 +159,34 @@ These change, because D81 changes the rule. List any other in the report before 
 ## Marks
 
 - Every aim of the table test: the crosshair is `target` exactly when the attack hits an enemy that counts.
-- Stage 1: every replay "as recorded". Stage 2 with the flag off: the same, except for the commit of step 5.
-- The five with the flag on: at most 12 % of the body outside, 18 % empty, 25 % outside on the worst picture and side; no piece with less than 40 % of
+- Stage 1: every replay "as recorded". Stage 2 on today's setting: the same, except for the commit of step 5.
+- The five on the moving setting: at most 12 % of the body outside, 18 % empty, 25 % outside on the worst picture and side; no piece with less than 40 % of
   the body behind it in any picture; a piece moves no farther between pictures than its body part does. Or a listed reason, with the picture.
 - Two attackers in any order, and a second run, give the same hits.
+- The safety checks pass.
 - `perf-sim-mesh-50` passes. Report p95 and p99 against the branch point.
+
+### HB's stricter scores: recorded, not required
+
+Print them for the fixed and the moving shape of each of the five, and put them in the report. They fail no test and no gate. The owner decides after
+playing both versions whether they become marks.
+
+| Score | HB's limit |
+|---|---|
+| The largest lump of body left outside in any picture (radius, as a share of the drawn core): a head, a limb | 0.10 |
+| The body that a 0.4 m shot misses, in the worst picture | 1 % |
+| The least share of any one piece with the body behind it, in any picture | 60 % |
 
 ## Hypothesis, variants, flag
 
 - **Hypothesis** (the owner): "Substantial body parts should be hittable where they appear during the animation, rather than where they usually are."
-- **Variants:** today's body; the moving body. Flag: a rule with a row in the testing panel and a link parameter, off by default.
+- **The owner's question:** do moving shapes reduce **both** the shots that miss a visible body part and the shots that hit empty air? Answer it from
+  the measurement of stage 2 step 8 and from play. The comparison that counts is moving against fixed. If only one of the two falls, say so: it is a
+  trade, and the owner judges it.
+- **Variants:** today's body; the fixed shape; the moving shape. Flag: a rule with a row in the testing panel and a link parameter; the default is today's
+  body.
+- **The owner's comparison** (docs/tasks/HB-V.md part B, tests B1 and B2): the two private pages are the fixed and the moving shape, called 1 and 2, and
+  the owner is not told which is which until both tests are answered. This replaces part B's "old" and "new". Keep the numbers of step 8 back until then too.
 - **What to look for:** does a shot at a wing, a tail or a side do what it looks like? Does the crosshair flicker at a beating wing? Is anything too
   hard or too easy to hit?
 - **Decide by:** two play sessions or 14 days. The owner's check is part B of docs/tasks/HB-V.md.
@@ -136,7 +199,8 @@ reads what"; docs/COLLISION.md; docs/DATA.md; ROADMAP D66, D70, D74, D80, D81, F
 ## Open questions
 
 - **Decide now:** none.
-- **Needs play:** whether red beside a Pokémon, where only the edge of a wide shot touches it, feels right.
+- **Needs play:** which of the five, if any, play as well with a fixed shape; whether HB's stricter scores become marks; whether
+  red beside a Pokémon, where only the edge of a wide shot touches it, feels right.
 
 ## Gate profile
 
@@ -144,7 +208,7 @@ reads what"; docs/COLLISION.md; docs/DATA.md; ROADMAP D66, D70, D74, D80, D81, F
 
 ## Stop conditions
 
-- A replay moves in stage 1, or in stage 2 with the flag off, apart from step 5.
+- A replay moves in stage 1, or in stage 2 on today's setting, apart from step 5.
 - The attack and the prediction cannot share a trace for a kind: report it, do not copy the rule.
 - More than four pieces are needed, or a rule needs a species or a move named in code.
 - `perf-sim-mesh-50` fails.
