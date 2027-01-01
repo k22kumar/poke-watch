@@ -102,6 +102,8 @@ wrote it.*
 - The world adds stacks to everyone, whoever caused it: burning grass a teammate lit, a cloud, heat.
 - This matches VISION.md §5.3: "Forces affect everyone. Direct damage affects enemies. Environmental hazards affect
   everyone."
+- *D82 (2027-01-01):* one exception. A teammate's direct electric attack gives static to an Electric Pokémon, which cannot be
+  paralyzed (docs/elements/ELECTRIC.md E5, E7).
 
 ### S10. Removal
 
@@ -238,7 +240,7 @@ display ranks or counts anything.
 - The mixed status chips in `src/ui/ui.ts` (PAR, ability, Boost, weather, coat). Conditions move to the lanes.
   *D60: to the plates (R39).*
 - The player's paralysis (`paraT`) waits for the Electric design. The coat parts wait for the Water, Ice and Electric
-  designs (ELEMENTS.md).
+  designs (ELEMENTS.md). *D82 (2027-01-01): `paraT` is replaced by Paralysis, the same for the player and the enemies.*
 
 ## 5. Open questions
 
@@ -584,6 +586,16 @@ What fills each meter is unchanged (section 2, S2).
 
 Freeze (the Ice design) and Paralysis (the Electric design) come with their type designs, by R5 and R6. Rest is
 section 8.
+
+*D82 (2027-01-01):* Paralysis is designed (docs/elements/ELECTRIC.md E5 to E8).
+
+| Status effect | Group | Its atoms (dimension: selector, operator) | Axes it takes alone | Duration |
+|---|---|---|---|---|
+| Paralysis | Major | Capability: all combat actions, Block (as Stun) | Movement, Action | finite |
+
+- Its meter is static. Only electricity fills it, and a wet body fills faster.
+- Electric and Ground Pokémon cannot be paralyzed by electricity. Ground Pokémon gain no static.
+- Proposal: static on an Electric body takes no place in the room (R19).
 
 ### 7.11 Playtest counts and pass marks
 

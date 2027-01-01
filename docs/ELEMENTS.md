@@ -3,6 +3,7 @@
 Status: **hypothesis** (D58, 2026-12-20, `/design`; nothing in this file is built). The owner confirmed this model on
 2026-12-20 ("1 confirmed"). The Fire design that produced it: [docs/elements/FIRE.md](elements/FIRE.md).
 D79 (2027-01-01) changed M3 and M10 with the Water design: [docs/elements/WATER.md](elements/WATER.md).
+D82 (2027-01-01) added M12 and widened "Light" with the Electric design: [docs/elements/ELECTRIC.md](elements/ELECTRIC.md).
 
 This file holds the rules that every type uses. A type's design (`docs/elements/<TYPE>.md`) applies these rules and adds
 only what its type needs. A later type design reuses these rules. If it needs a different rule, it raises the conflict
@@ -312,8 +313,29 @@ effects. Rest (D62, STATUS.md section 8) is a cleanse that is always available.*
 - Every phenomenon records who contributed to it: ignition, fuel, sustaining, redirection, suppression. The scoring
   design decides credit. Attribution never changes a phenomenon's behaviour.
 - Resistance to damage does not prevent a physical or environmental effect.
+- *D82 (2027-01-01):* a Ground body is the exception for electricity. It takes no damage and no static, and absorbs what
+  reaches it (ELECTRIC.md E8).
+
+### M12. Electricity moves along connected conductors
+
+*Added by D82 (2027-01-01). The details: ELECTRIC.md E3 and E4.*
+
+- **Principle.** Electricity travels only through conductors that touch, weakens on the way and ends.
+- **Applies to.** Water by WATER.md W6, and every material tagged as a conductor.
+- **Rules:**
+  - Conducting electricity is a property of a material. It is separate from conducting heat (M2), and both use the same
+    connection data.
+  - A pulse moves along the path at a visible speed, up to a maximum reach. It acts once on everyone who touches the path.
+  - It leaves no charge behind. A lasting danger needs a lasting source.
+  - A Pokémon receives electricity. It never passes it on.
+  - Receivers store delivered energy and run on it (ELECTRIC.md E9).
+- **Purpose.** Prepared ground, shared danger and powered objects, without a type-pair rule.
+- **Levers.** Loss per metre by material, speed, reach.
 
 ## Light
+
+*D82 (2027-01-01):* light is a value that any move, fire, machine or body can have. Powerful electric attacks have one, as
+fire does. It is part of the picture first. The rest of this section holds for its effect on play.
 
 Combustion and some sources output light. The game has one fixed time of day (D12) and no darkness. Light does nothing
 until darkness exists (the TD task, or caves). It gets its own round then. It never reveals through solid barriers and
@@ -339,7 +361,8 @@ right".
 - Burn's fixed timer (`rules.damage.statusTime.burn`).
 
 The Water design (D79) replaces the Wet coat, the Push that the Water type gives, and the two timers of wet ground (WATER.md
-W2, W3). The Cold and Charge parts wait for the Ice and Electric designs.
+W2, W3). The Electric design (D82) replaces the Charge coat, Conduct and the charge that floods wet ground (ELECTRIC.md
+section 7). The Cold parts wait for the Ice design.
 
 ## Contracts for later type designs
 
@@ -347,12 +370,16 @@ W2, W3). The Cold and Charge parts wait for the Ice and Electric designs.
 |---|---|
 | Cold is negative heat on M1's axis. Burn is removed at the Cold band. | Ice design |
 | Water: amounts, flow, immersion, connected water, and what each later design fills in (WATER.md section 3). | Water design: done (D79) |
-| A connected path through water or another conductor (WATER.md W6): reach, limits, weakening, damage, duration, counterplay. | Electric design |
+| A connected path through water or another conductor (WATER.md W6): reach, limits, weakening, damage, duration, counterplay. | Electric design: done (D82; M12, ELECTRIC.md E3, E4) |
 | Ice made from water keeps its amount; solid ice forms only in free space (WATER.md W7). | Ice design |
 | Water speeds growth up to a limit; no team needs it (WATER.md W8). | Grass design |
 | Substances that water can wash off, dissolve, dilute and carry (WATER.md W9). | Poison design |
-| Freeze, Conduct, Overload are not pair reactions. Any of them returns only as a property rule. | Ice and Electric designs |
-| An Electric effect with heat output heats by M2 and can ignite by M4. | Electric design (whether Electric effects carry heat) |
+| Freeze, Conduct, Overload are not pair reactions. Any of them returns only as a property rule. | Ice design. Electric: done (D82); neither Conduct nor Overload returns |
+| An Electric effect with heat output heats by M2 and can ignite by M4. | Electric design: done (D82). Only powerful moves carry heat (ELECTRIC.md E10) |
+| Ice and frozen water do not conduct, so freezing cuts a path (ELECTRIC.md E3). | Ice design |
+| Soil and earth cut a path. A Ground body absorbs electricity (ELECTRIC.md E8). | Ground design |
+| Metal conducts. A Steel Pokémon does not by its type. Magnetism is not designed (ELECTRIC.md section 5). | Steel design |
+| What a body gets when its own element fills it (parked, ELECTRIC.md E7). | After the last type design |
 | Growth restores fuel (M4). | Grass design |
 | Airflow bends columns and clouds (M2, M6, M7). | Flying and wind designs |
 | Conditions follow M8. | Status design (row SC) |

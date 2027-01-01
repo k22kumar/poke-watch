@@ -161,6 +161,7 @@ otherwise.
   - A pulse that ends leaves no charge in the water. A lasting danger needs a lasting source.
   - Water that conducts looks clearly different from ground that is only wet.
   - Other conductors and insulators use the same query.
+- *D82 (2027-01-01): the Electric design fills this in: [ELECTRIC.md](ELECTRIC.md) E3 and E4.*
 - **Left to the Electric design.** Reach, the limit per pulse, weakening with distance, damage, duration, effects and
   counterplay. The owner (2027-01-01): "Do not automatically electrify an entire connected body of water without
   limits."
@@ -326,7 +327,7 @@ case with rain and every Pokémon spraying, and sets its number before the work 
 
 1. **WD**, the first playable part: depth, immersion, movement and pushes in the range's pond
    ([docs/tasks/WD.md](../tasks/WD.md)). It waits for the sparring partner.
-2. The Electric design, which fills in W6.
+2. The Electric design, which fills in W6. *Done on paper, 2027-01-01 (D82).*
 3. Surface water: cells, flow, puddles. Then water against fire, when burning exists (I4).
 4. Later: ponds that fill and drain, ice, growth, substances, each after its own design.
 
