@@ -58,6 +58,8 @@ docs/HAZARDS.md "Liquids". docs/LOCOMOTION.md "Capabilities" and the resolvers. 
 
 - **Decide now:** none. The owner answered who can swim on 2027-01-01 ("b": the body, and a move can lend it).
 - **Can wait:** what a push into water scores. The sim records the pusher, so both answers stay open.
+- **Note (2027-01-01, D82):** EP1 stands on this task and needs a wading body that can jump. Today no exposed body in a liquid can
+  (`rules.hazards.water.jump`). Record what this task makes of the jump.
 - **Needs play:** the four questions below.
 
 ## Hypothesis, variants, flag

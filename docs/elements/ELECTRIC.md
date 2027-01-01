@@ -1,7 +1,8 @@
 # Electric: energy that travels
 
 Status: **hypothesis** (D82, 2027-01-01, `/design`; nothing in this file is built, and no rule here is claimed balanced
-or fun). The owner confirmed the design on 2027-01-01 ("Yes, write it up"). The first playable part is open (section 6).
+or fun). The owner confirmed the design on 2027-01-01 ("Yes, write it up"). The first playable part is EP1
+(section 6).
 The shared rules M1–M12 are in [docs/ELEMENTS.md](../ELEMENTS.md). This file applies them to Electric and adds the rules
 only Electric needs. The models for this file are [FIRE.md](FIRE.md) and [WATER.md](WATER.md).
 
@@ -292,12 +293,16 @@ None is approved. DA4b takes them as input.
 
 **Order of work:**
 1. WD (depth in the range's pond). Electricity needs a pond that answers W6.
-2. The first playable part. **Open:** the owner asked on 2027-01-01 why a small test comes before building everything.
-   The candidates: a charged pond, a metal strip and one lift; the charged pond only; or no test yet.
-3. Paralysis, with the status system (ST).
-4. Heat and ignition, with fire (I4).
-5. Machines on maps, with the map designs. Light as a rule, when dark places exist.
-6. The parked part of E7, after the last type design.
+2. **EP1**, the first playable part: the charged pond ([docs/tasks/EP1.md](../tasks/EP1.md)). The pulse, the jump, static and a
+   stand-in for paralysis.
+3. **EP2**, directly after EP1 is kept: a metal strip and one lift. It brings the connection data for metal.
+4. Paralysis, with the status system (ST).
+5. Heat and ignition, with fire (I4).
+6. Machines on maps, with the map designs. Light as a rule, when dark places exist.
+7. The parked part of E7, after the last type design.
+
+**A gap to settle in play:** a Pokémon that floats in deep water cannot jump, so it has no answer to a pulse except to stay out. EP1 carries a variant
+for it.
 
 ## 7. Exceptions, changes, risks and tests
 
@@ -356,5 +361,5 @@ Asked in three rounds on 2027-01-01. Answers as given; a plain label means that 
 | 8 | Whether electric attacks ignite dry grass | "Only the powerful ones" | E10. |
 | 9 | Damage against Ground | "Zero damage" | E8. |
 | 10 | Whether a wet Pokémon gains static faster | "Yes, faster static, same damage" | E5. |
-| 11 | The first test on the range | "could you explain so i can make informed decision for this question? why need small test instead of just building everything whats the risk?" | Open (section 6). |
+| 11 | The first test on the range | "could you explain so i can make informed decision for this question? why need small test instead of just building everything whats the risk?" Then, after the explanation and the proposal to build the charged pond first: "yes I approve" | EP1, then EP2 (section 6). |
 | 12 | The confirmation of the 14-point summary | "Yes, write it up" | This design. |
