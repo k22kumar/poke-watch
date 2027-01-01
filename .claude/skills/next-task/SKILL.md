@@ -13,6 +13,11 @@ of work. The argument is a task id (`G1a`), a lane (`A` or `B`), `dry-run`, or n
 With `dry-run` (alone or after an id or lane): do step 0 and the brief check of step 1, report the pick, and stop.
 Commit nothing, write nothing, create no branch or worktree.
 
+**Before every stop, return to the main folder.** If you are in the task's worktree, leave it with ExitWorktree
+(`action: "keep"`) before you end the turn. This holds for a stop in the brief, a wait for the owner, a blocked task and the
+final report. Otherwise VS Code's history for the main folder does not show this chat (`docs/PROCESS.md` "Tasks and
+worktrees"). Enter the worktree again when the task goes on.
+
 ## Step 0: read and pick
 
 1. Read `docs/PROCESS.md` and `docs/DESIGN.md`. `CLAUDE.md` is already loaded: do not read it again. In
@@ -84,7 +89,7 @@ Commit nothing, write nothing, create no branch or worktree.
 2. Enter it with the EnterWorktree tool (`path` set to the worktree). While you are in it, Claude Code refuses an Edit or
    Write to a shared-checkout path and any git command aimed at the shared checkout (even `git -C <shared> status`), so
    nothing can land there by mistake. It also refuses a compound command with git in it that it cannot verify: run
-   plain, separate git commands from the worktree.
+   plain, separate git commands from the worktree. Leave it before every stop (the rule above step 0).
 3. Implement the brief per `CLAUDE.md` and the rules for its type (`docs/PROCESS.md` "Work types"). For the values,
    content and conditions it adds or touches, follow `docs/DATA.md` section 10.
 4. Commit, then run the brief's gate profile once on that commit: `npx tsx scripts/gates.ts --profile <profile>`. It

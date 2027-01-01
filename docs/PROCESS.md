@@ -16,6 +16,10 @@ cannot read.
   (`.git/info/exclude` ignores the link).
 - Never switch branches in the shared checkout. It stays on `main`. Merges and docs commits on `main` happen there, one
   at a time, under the merge lock ("Merge and push").
+- **Return to the main folder before you stop.** Before you end a turn in which the task stops, leave the worktree with ExitWorktree
+  (`action: "keep"`). This covers a planned stop, a wait for the owner, a blocked task and the final report. A chat is saved under the
+  folder it is in, and VS Code's history for the main folder does not show a chat that ended in a sibling worktree (owner,
+  2027-01-01). When the task goes on, enter the worktree again. ExitWorktree with `keep` changes no file and no branch.
 - After a merge, remove your own worktree only when its `git status` is empty, with `git worktree remove <dir>` (never
   `--force`). Delete the branch with `git branch -d`. Leave every other session's worktree alone.
 
