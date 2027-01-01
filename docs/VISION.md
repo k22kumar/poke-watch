@@ -157,7 +157,12 @@ The owner's illustration ("illustrative mechanics, not finalized ability specifi
   informed by Pokémon lore, intuitive physical logic and gameplay requirements.
 - Type effectiveness does not decide every consequence of an action. "Resistance to an attack's damage does not
   necessarily prevent its physical or environmental effects."
-- Do not give the same advantage or disadvantage twice through both layers.
+- Avoid redundant mechanical effects that do not provide meaningful gameplay value. Allow distinct effects to interact
+  and compound when their combined consequences support strategic depth, intuitive interactions, meaningful
+  counterplay, and competitive balance.
+- This holds for all types and environmental systems. Type effectiveness, weather damage modifiers and physical
+  interactions are independent and configurable. *(Both points: the owner, 2027-01-01, D79. They replace: "Do not give
+  the same advantage or disadvantage twice through both layers.")*
 
 ### 5.3 Teammates
 
@@ -471,6 +476,7 @@ No record below is changed by this file.
   2026-12-01.
 - Amended 2026-12-01 on the owner's word, task DL (`docs/tasks/DL.md` "Record"): 5.7's settled line and 13's "Kit"
   narrowed to match.
+- Amended 2027-01-01 on the owner's word, the Water design (D79): 5.2's last point, on effects that add up.
 - Built but not played by the owner in hero-shooter form, and so not evidence for this vision: push, hold and throw,
   coats and reactions, burning grass and breakable props (`docs/SYSTEMIC.md`, `docs/SQUAD.md`). The world reactions do
   not work on the 3D game until its hazards task (ROADMAP I4).

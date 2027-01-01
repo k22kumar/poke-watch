@@ -2,6 +2,7 @@
 
 Status: **hypothesis** (D58, 2026-12-20, `/design`; nothing in this file is built). The owner confirmed this model on
 2026-12-20 ("1 confirmed"). The Fire design that produced it: [docs/elements/FIRE.md](elements/FIRE.md).
+D79 (2027-01-01) changed M3 and M10 with the Water design: [docs/elements/WATER.md](elements/WATER.md).
 
 This file holds the rules that every type uses. A type's design (`docs/elements/<TYPE>.md`) applies these rules and adds
 only what its type needs. A later type design reuses these rules. If it needs a different rule, it raises the conflict
@@ -88,16 +89,27 @@ Grass type does not mean combustible. A Steel type does not mean conductive.
 - **Principle.** Water must boil away before a wet thing gets hotter.
 - **Applies to.** Every entity that can hold moisture: Pokémon, tagged materials, shots.
 - **State.** Moisture is a separate amount per entity. It is independent of thermal state.
-- **Rules:**
-  1. While an entity holds moisture, its thermal state cannot rise above Hot.
+- **Wet.** An entity is wet while its moisture is above its dry limit. The limit is data per material and may be 0.
+- **Rules** (D79, 2027-01-01; rules 1, 2 and 4 are D58's, and the rest is new):
+  1. While an entity is wet, its thermal state cannot rise above Hot.
   2. Heat that would raise it above Hot removes moisture instead (drying).
-  3. Wetting an entity that is above Hot drops it to Hot and uses up moisture.
+  3. Arriving water exchanges heat with the entity, by the water's amount and temperature. The entity moves toward the
+     water's temperature, never past it. On an entity above Hot, the water boils first: that takes more heat and uses
+     the water up. A little water cools a little.
   4. Drying faster than a set rate makes a mist cloud (M6). Its amount matches the moisture removed. Slower drying (for
      example sun) makes no cloud.
+  5. A wet material does not ignite, whatever its ignition band. Fire must first dry it, and then bring it to its band.
+     *(D58 left a gap: dry grass ignites at Hot, and a wet entity can reach Hot.)*
+  6. Water ends a fire by M4: the fire ends where its sustaining conditions fail. No water has to be left over. Less
+     water weakens it. Water acts where it lands, so it can put out part of a fire.
+  7. A Pokémon that becomes wet stops burning: its Burn meter empties. Water that boils away completely does not make it
+     wet. This is a switch in the data; play decides whether it stays.
 - **Consequences:**
-  - A wet entity does not ignite. A wet Pokémon gains no Burn stacks (FIRE.md F3).
-  - Water puts out a fire, because it pulls the fire below its sustaining band.
-  - Cooling and wetting are separate. Wetting cools only an entity that is above Hot.
+  - A wet Pokémon gains no Burn stacks (FIRE.md F3).
+  - Water at Mild cools a Hot Pokémon toward Mild. It cannot bring it to Cold.
+  - The source of the water does not matter: a move, rain, a puddle or a pond.
+- **Replaced by D79** (D58's text, kept): "3. Wetting an entity that is above Hot drops it to Hot and uses up moisture."
+  "Cooling and wetting are separate. Wetting cools only an entity that is above Hot."
 - **Purpose.** Wetting before an attack protects against it. Drying time is a visible window to respond. Steam appears
   where heat meets water. All of this happens without a type-pair rule.
 - **Evidence.** Real-world: a fuel's moisture absorbs heat as latent heat before the fuel heats further and ignites
@@ -106,8 +118,8 @@ Grass type does not mean combustible. A Steel type does not mean conductive.
   10 % of the moisture remains at ignition ([JFSP report](https://www.firescience.gov/ords/prd/jf_jfsp/file/getfile/FINAL_REPORT/531)).
   The sharp cap is a proposal. Visible mist only from fast drying is real-world from memory, not verified here.
 - **Levers.** Moisture capacity per material, drying rate, the mist rate threshold, mist per unit of moisture.
-- **Cross-type contract.** The Water design owns how moisture accumulates, is held and spreads. It does not change rules
-  1–4.
+- **Cross-type contract.** The Water design owns how moisture accumulates, is held and spreads (WATER.md W3, W4). Another
+  design changes these rules only through `/design`.
 
 ### M4. Combustion
 
@@ -118,7 +130,7 @@ Grass type does not mean combustible. A Steel type does not mean conductive.
   left, and moisture does not cap it below that band (M3). The ignition band and the sustaining band can differ.
 - **While burning:**
   - it uses up fuel;
-  - it is an emitter (M2);
+  - it is an emitter (M2). Its heat output follows its thermal state, so cooling weakens the fire (D79);
   - it produces smoke by its fuel's smoke property (M6), and light (inactive until darkness exists; see "Light").
 - **Ending.** It ends when a sustaining condition fails: cooling, wetting, fuel used up, fuel removed or buried.
   Leftover heat stays. Finished material changes stay. Reignition needs the ignition conditions again.
@@ -234,7 +246,7 @@ effects. Rest (D62, STATUS.md section 8) is a cleanse that is always available.*
 
   A damage condition grants no protection. Reason: a self-inflicted Burn must not shield against crowd control.
 - **Minor states.** A state that does little alone and changes other rules can sit alongside anything. Moisture (M3)
-  is one.
+  is one. *D79 (2027-01-01): moisture is not a status effect. It takes no place in the room (docs/STATUS.md R19).*
 - **Left to the status design:** the full list and group of each condition, the limit on refreshes, any immunity after
   a condition ends, and how several meters show on screen (the owner: "would need to think and figure out best ux").
 - **Evidence.** Canon: a Pokémon carries one non-volatile status at a time; volatile conditions stack
@@ -260,17 +272,34 @@ effects. Rest (D62, STATUS.md section 8) is a cleanse that is always available.*
 - **Levers.** Payloads per shot, overlap radius, the per-tick interception budget.
 - **Hypothesis.** Steam combos happen, and accidental interference stays rare.
 
-### M10. Weather acts through properties
+### M10. Weather changes properties and damage
 
-- **Principle.** Weather changes the world's properties, not damage, wherever a property already gives the advantage.
-- **Rules:**
+*Changed by D79 (2027-01-01). D58's rule is kept at the end.*
+
+- **Principle.** Weather acts through two independent layers: the world's properties, and the damage of moves. Each layer
+  is data and can be tuned or switched off alone. Weather is no special exception: VISION.md §5.2 holds for it as for
+  every system. Effects may add up when the result gives depth, clear cause and effect, counterplay and balance.
+- **Properties:**
   - Rain is a source of moisture.
   - Sun raises the ambient value that things settle toward (M1).
-  - Weather changes damage only where no property already gives that advantage (VISION.md §5.2: no double advantage).
-- **For Fire:** the matching-type weather boost goes (today ×1.3 in `src/sim/combat.ts`). Rain applies no damage
-  penalty to Fire. Rain still weakens Fire strongly: no ignition, no Burn, doused fires.
-- **Accepted cost.** It departs from canon's Rain Dance and Sunny Day damage changes. The cue must show the real cause.
-- **Hypothesis.** Players explain "Fire is weak in rain" through wetness.
+- **Damage.** A table gives a multiplier per weather and type. It supports increases and reductions. The start values are
+  the main games' ([Bulbapedia, Weather](https://bulbapedia.bulbagarden.net/wiki/Weather)):
+
+| Weather | Water moves | Fire moves |
+|---|---|---|
+| Rain | ×1.5 | ×0.5 |
+| Sun | ×0.5 | ×1.5 |
+
+  Every value is provisional. Comparative playtests pick the set: no damage change, increases only, or increases and
+  reductions.
+- **Independent of type effectiveness** (M11). Both multipliers apply.
+- **Other weather and types.** Each type design fills its own cells. An empty cell is ×1.
+- **For Fire:** rain halves its damage, and wetness still blocks ignition and Burn, ends Burn and weakens fires (M3).
+- **Hypothesis.** Fire players still name useful actions in rain, and players can tell the damage change from the
+  wetness.
+- **Replaced by D79** (D58 item 20, kept): "Weather changes damage only where no property already gives that advantage
+  (VISION.md §5.2: no double advantage)." "For Fire: the matching-type weather boost goes (today ×1.3 in
+  `src/sim/combat.ts`). Rain applies no damage penalty to Fire."
 
 ### M11. Damage is a separate layer
 
@@ -305,20 +334,26 @@ right".
 - The Heat column of the coat pair table, and Overload (`src/rules/reactions.ts`, `src/sim/coats.ts`).
 - `rules.reactions.soakedFire`.
 - The random burn chance (`defaultAilmentChance` and the burn roll in `src/sim/combat.ts`).
-- The matching-type weather boost for Fire (`rules.damage.weatherBoost` in `src/sim/combat.ts`).
+- The one weather boost for every matching type (`rules.damage.weatherBoost` in `src/sim/combat.ts`, and the unused
+  `weatherNerf`). The table of M10 replaces it (D79).
 - Burn's fixed timer (`rules.damage.statusTime.burn`).
 
-The Wet, Cold and Charge parts of the coat system wait for the Water, Ice and Electric designs.
+The Water design (D79) replaces the Wet coat, the Push that the Water type gives, and the two timers of wet ground (WATER.md
+W2, W3). The Cold and Charge parts wait for the Ice and Electric designs.
 
 ## Contracts for later type designs
 
 | Contract | Owner of the detail |
 |---|---|
 | Cold is negative heat on M1's axis. Burn is removed at the Cold band. | Ice design |
-| Moisture caps heat (M3 rules 1–4). | Water design (accumulation and spread) |
+| Water: amounts, flow, immersion, connected water, and what each later design fills in (WATER.md section 3). | Water design: done (D79); who can swim is pending (WATER.md section 4) |
+| A connected path through water or another conductor (WATER.md W6): reach, limits, weakening, damage, duration, counterplay. | Electric design |
+| Ice made from water keeps its amount; solid ice forms only in free space (WATER.md W7). | Ice design |
+| Water speeds growth up to a limit; no team needs it (WATER.md W8). | Grass design |
+| Substances that water can wash off, dissolve, dilute and carry (WATER.md W9). | Poison design |
 | Freeze, Conduct, Overload are not pair reactions. Any of them returns only as a property rule. | Ice and Electric designs |
 | An Electric effect with heat output heats by M2 and can ignite by M4. | Electric design (whether Electric effects carry heat) |
 | Growth restores fuel (M4). | Grass design |
 | Airflow bends columns and clouds (M2, M6, M7). | Flying and wind designs |
 | Conditions follow M8. | Status design (row SC) |
-| Weather follows M10. | Each type design |
+| Weather follows M10: its properties, and its cells of the damage table. | Each type design |

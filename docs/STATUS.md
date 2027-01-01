@@ -107,6 +107,9 @@ wrote it.*
 
 A cleanse or a counter empties a meter and ends its condition (M8). Burn also ends at the Cold band (FIRE.md F3).
 
+*D79 (2027-01-01): Burn also ends when the Pokémon becomes wet (ELEMENTS.md M3 rule 7; a switch in the data). Wetness is
+not a status effect and takes no place in the room. Its indicator: docs/elements/WATER.md W10.*
+
 *D60 (2026-12-21): evolving, fainting and Rest's cleanse also end a status effect (R27; Rest is section 8).*
 
 ## 2. The starter set

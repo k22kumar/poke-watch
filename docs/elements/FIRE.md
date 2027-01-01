@@ -4,6 +4,13 @@ Status: **hypothesis** (D58, 2026-12-20, `/design`; nothing in this file is buil
 or fun). The owner confirmed the summary on 2026-12-20 ("1 confirmed"). The shared rules M1–M11 are in
 [docs/ELEMENTS.md](../ELEMENTS.md). This file applies them to Fire and adds the rules only Fire needs.
 
+**Changed by D79 (2027-01-01, the Water design).** Where this file differs, these points win:
+- Weather changes Fire's damage: ×1.5 in sun and ×0.5 in rain, provisional (ELEMENTS.md M10). It replaces decision 20.
+- A Pokémon that becomes wet stops burning (ELEMENTS.md M3 rule 7). It adds an ending to F3.
+- Water cools by its amount and temperature, and can weaken a fire or put out part of it (ELEMENTS.md M3 rules 3 and 6).
+- VISION.md §5.2 no longer forbids a "double advantage". It asks that effects that add up earn their place. The reasons
+  below that name it are kept as D58 wrote them; Fire's two protections (section 1) stand.
+
 **Input.** The owner's consolidated Fire specification (pasted 2026-12-20) was the baseline (D58 item 1). This design
 keeps it except where a decision below names a change. "Decision record" at the end lists the changes.
 
@@ -101,7 +108,7 @@ Fire's own rules are F1–F3. Every other Fire behaviour is an application of a 
     accuracy, healing or special damage. *Canon:* Burn drains HP and halves physical damage
     ([Bulbapedia, Burn](https://bulbapedia.bulbagarden.net/wiki/Burn_(status_condition))).
   - Burn lasts while its meter drains to 0. Overflow heat refills it (the refresh).
-  - Reaching the Cold band, or a cleanse, empties the meter and ends Burn.
+  - Reaching the Cold band, or a cleanse, empties the meter and ends Burn. *D79: so does becoming wet.*
   - Dropping below Searing does not end Burn by itself.
   - Burn is a damage condition, not a major one (M8). It sits alongside a major condition and grants no protection.
   - A wet Pokémon is capped at Hot (M3), so it gains no Burn stacks until it dries.
@@ -160,7 +167,7 @@ Each scenario comes from the rules above. None is a scripted interaction.
 
 **Departures from canon:**
 - A Burned Pokémon can also be stunned or frozen: Burn is a damage condition, not the single status slot (D58 item 14).
-- No weather damage changes for Fire: rain and sun act through moisture and ambient heat (M10).
+- No weather damage changes for Fire: rain and sun act through moisture and ambient heat (M10). *Replaced by D79.*
 - Burn only from heat build-up. No random chance, no outright application (D58 item 5).
 
 **Accepted costs:**
@@ -188,7 +195,7 @@ Each scenario comes from the rules above. None is a scripted interaction.
 | Updraft | A rider at the column's top is exposed; nobody holds a column longer than its fuel lasts. |
 | Smoke | Players use it on purpose; fights inside it stay readable. |
 | Wetness | It counters Fire without making Fire unplayable. |
-| Weather | Players explain "Fire is weak in rain" through wetness. |
+| Weather | Players explain "Fire is weak in rain" through wetness. *D79: the weather row of WATER.md section 8 replaces this.* |
 | Teammate shots | Steam combos happen; accidental interference stays rare. |
 | Grace | Stun followed by Burn does not feel unfair; attackers cannot sequence conditions to exploit the grace window. *D60 (2026-12-21): no grace; the "Burn refused" count replaces it (docs/STATUS.md section 7.11).* |
 | Transfer of knowledge | A player predicts a Fire outcome in a situation they have not seen (VISION.md H13). |
