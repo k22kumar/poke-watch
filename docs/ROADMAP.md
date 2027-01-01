@@ -1417,7 +1417,9 @@ docs/reference/range-concept).
   4. A piece stays with its body part from picture to picture: no detached pieces, no jumps, no unexplained change of the hittable area. Both
      the fit of each picture and the steadiness between pictures are checked.
   5. The architecture is validated before the whole roster is made again. Water Gun's width is not changed to make up for a shape; it is
-     judged on its own.
+     judged on its own (F375).
+  - The architecture review: docs/research/hit-shape-architecture.md. It proposes one moving 3D body per Pokémon in place of C's shape per side.
+    Open: the owner's answer.
   - Replaces D70 item 1 where it says "Keep stable body hitboxes rather than making collision follow every sprite frame" and "without making
     every animation change what can be hit", and D74 item 2 ("Where wings mostly are"). The rest of both stays.
 
@@ -1985,6 +1987,9 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
 
 ### Found in the camera review (2026-12-31)
 
+- **F375. How wide Water Gun is, judged on its own** [needs play; D80 item 5]: it reaches 0.4 m to each side of its middle, so it hits through any
+  gap under 0.8 m, for example inside Eelektrik's curve. HB's review page calls it "a shot 0.4 m wide". Compare the drawn shot with its reach
+  after the hit shapes, never as a repair for them. D70 item 2 (a drawn shot matches its size: TW5) belongs to it.
 - **F374. The camera's maths assumes a flat picture** [open; before the first 3D character; CC's promotion does the first part]: `armFor`,
   `airNeed`, `overHead` and `law` in `src/render/rig3d.ts` correct for the stretch of a card seen from above (`LEAN_FROM`). For six mock 3D
   bodies the lens would stand 0.15 to 1.13 m too high. The stretch belongs to the sprite's measurement, not to the camera. A 3D model also needs

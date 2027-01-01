@@ -55,3 +55,11 @@ match the picture that is seen. The recommendation was C. The owner:
 > Hit-shape components should remain associated with their intended body parts across animation frames. Prevent unintended detached hit shapes, sudden position jumps and unexplained changes in hittable area.
 >
 > Evaluate temporal consistency between consecutive animation frames in addition to individual-frame accuracy.
+
+The red circle was a real piece of the draft, left at the floor by the fitting. The cause, and the review the owner asked for:
+docs/research/hit-shape-architecture.md.
+
+## Test 3: today's game
+
+Offered on 2027-01-01 (a private copy of `main` c65b659 with Avalugg, Charmander, Eelektrik, Venusaur, Corviknight and Gastly as targets, extra
+health for the first five). Waiting for the owner's answer.
