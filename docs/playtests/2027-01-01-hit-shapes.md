@@ -62,4 +62,31 @@ docs/research/hit-shape-architecture.md.
 ## Test 3: today's game
 
 Offered on 2027-01-01 (a private copy of `main` c65b659 with Avalugg, Charmander, Eelektrik, Venusaur, Corviknight and Gastly as targets, extra
-health for the first five). Waiting for the owner's answer.
+health for the first five). The owner:
+
+> It feels weird because reticule doesnt give the red like its something I can shoot at when I aim at apendages or like the sides. of pokkeonm, I cant tell if this is something because of maybe reticule logic not updated and this is expected or is it because the boxes are just way to small or hard to hit. [...] like for example wings of corvinknight, the sides of venusaur and avalog like wider pokemon generally seems I cant seem to hit or the reticule doesnt update. if it is a bug make sure to solve architectural level.During Test 3, I noticed that the reticle often remains white when aiming at appendages or near the sides of Pokémon, making it difficult to determine whether an attack would hit.
+>
+> An independent code inspection and simulation test identified a mismatch. Target acquisition requires the reticle's centre ray to intersect the enemy, while Water Gun uses a wider projectile collision volume. Consequently, shots can damage visible enemies while the reticle remains white.
+>
+> I want the reticle to indicate whether the selected attack could hit a visible enemy along its actual resolved trajectory, assuming the enemy remains in its current position. Include valid grazing hits and hits on appendages.
+>
+> Use the same damage hit shapes, attack geometry, attack origin, trajectory, range, penetration and obstruction rules for the attack and its prediction.
+>
+> Keep reticle feedback separate from target acquisition requirements for moves that need an explicit target. Do not introduce aim magnetism or reveal hidden enemies.
+>
+> Investigate and resolve this mismatch alongside the moving-body prototype. Test body centres, edges, appendages, gaps, grazing hits, cover, moving targets and different projectile widths.
+>
+> Do not enlarge the Pokémon's hitboxes merely to make the reticle turn red more often. Evaluate hit-shape accuracy, projectile forgiveness and reticle feedback as separate systems.
+>
+> Resolve the underlying architectural cause rather than patching individual symptoms. Establish reusable rules that apply consistently across current and future attack types, Pokémon, and visual representations. Avoid duplicated collision logic and move-specific exceptions unless their gameplay behaviour genuinely requires them. The goal is correctness by architecture, so future moves and Pokémon inherit the correct behaviour without requiring individual fixes.
+
+**Finding: both are true, and they are separate faults.** The crosshair stays white on real hits, for every kind of attack; and today's hit body misses
+a third of Corviknight's picture. Red was never wrong. Numbers, cause and plan: docs/tasks/HB2.md. Decision: D81.
+
+What others do (searched 2027-01-01; few sources, none from a studio about this exact case): a crosshair that changes on an enemy is read as a promise:
+"the player expects that the bullets will definitely hit the target", and it is not recommended without "high probability"
+(gamedeveloper.com, "UX design methodology of keeping cross-hair design on track"). The same article wants a blocked muzzle shown. Another
+developer's answer to the camera and the muzzle that disagree is a second trace from the weapon (forrestthewoods.com, "Adventures with Guns in a
+Third Person Shooter").
+
+Not answered yet: low cover, aiming ahead of movement, and where the shots leave the Pokémon.

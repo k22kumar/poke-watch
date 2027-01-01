@@ -1,7 +1,7 @@
 # Hit shapes that follow the animation: the architecture review (2027-01-01)
 
 Task HB-V, for D80. It answers the owner's request: keep hits close to what is seen, with one authoritative result for everybody, and no
-dependence on sprite frames or on a player's camera. Status: **proposal, waiting for the owner.** Nothing is built.
+dependence on sprite frames or on a player's camera. Status: a trial with five Pokémon is queued (docs/tasks/HB2.md). Nothing is built.
 
 ## The proposal
 
