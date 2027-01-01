@@ -4,10 +4,8 @@
 - **Written:** 2027-01-01, main c65b659.
 - **Assumes:** D79, D58, D72, D15, D20, D22; WORLDGEN3D Q9 (1, 2, 3, 4, 5) and Q21.6; the `docs/DESIGN.md` rows "Water" and "Hazards".
 
-**Do not start before both are true:**
-1. The sparring partner is done (the owner, 2027-01-01: "Follow the established development order and complete the sparring partner first").
-   It is in the strategy plan approved on 2026-12-31 and had no ROADMAP row when this brief was written.
-2. The owner has answered who can swim (docs/elements/WATER.md section 4). Put the answer in "Data" below first.
+**Do not start before the sparring partner is done** (the owner, 2027-01-01: "Follow the established development order and complete the sparring partner first").
+It is in the strategy plan approved on 2026-12-31 and had no ROADMAP row when this brief was written.
 
 ## Goal
 
@@ -24,7 +22,8 @@ Implement these behaviours through the intended long-term water and locomotion a
 3. **The movement penalty** of W5: none in shallow water, then a smooth, bounded factor from immersion and the body's capabilities.
 4. **Floating.** Out of its depth, a body floats at the surface. Going from wading to floating and back is smooth, with no jump in height or
    speed.
-5. **Deep-water health loss** by depth, for a body that does not survive there.
+5. **Deep-water health loss** by depth, for a body that does not survive there. Who is slowed and who loses health: the table of
+   docs/elements/WATER.md section 4.
 6. **Pushes.** A push carries a body into the water by the force rules of today. The sim records who pushed.
 7. **Getting out.** A body can leave by every bank the map allows. An enemy or the sparring partner heads for an exit.
 8. **Cues.** Placeholder cues for: wading, floating, losing health, safe.
@@ -47,7 +46,8 @@ Extend these tables. Names are proposals.
 | The penalty's curve and its bound | the same | tuned in the task; today's factor is 0.75 |
 | The health loss by depth; the time to a knock-out at full rate | the same | 8 s, provisional (owner, 2027-01-01) |
 | The factors of each movement capability | `src/rules/traversal.ts` | none for a full swimmer |
-| Who swims, and which moves lend it | `src/rules/profiles.ts`, `rules.hazards.water` | **pending the owner** |
+| Who swims by its body | `src/rules/profiles.ts` (species rows; the default from the Water type goes) | the 24 Water types of today |
+| Which moves lend it, and how much (no slow; no health loss) | `rules.hazards.water`, in place of `safeMoves` | Surf, Dive: both; Waterfall, Whirlpool: no health loss only |
 
 ## Records to read
 
@@ -56,7 +56,7 @@ docs/HAZARDS.md "Liquids". docs/LOCOMOTION.md "Capabilities" and the resolvers. 
 
 ## Open questions
 
-- **Decide now:** who can swim (the owner).
+- **Decide now:** none. The owner answered who can swim on 2027-01-01 ("b": the body, and a move can lend it).
 - **Can wait:** what a push into water scores. The sim records the pusher, so both answers stay open.
 - **Needs play:** the four questions below.
 
@@ -78,7 +78,8 @@ docs/HAZARDS.md "Liquids". docs/LOCOMOTION.md "Capabilities" and the resolvers. 
 - Switch off: every replay "as recorded".
 - One new replay scenario with the switch on: wade, float, leave, and a push into deep water. The same input gives the same hash twice.
 - Tests hold relations, not tuned values (D22): more immersion never makes a body faster; water below the legs changes nothing; a taller body
-  keeps its footing deeper; a hovering body is not affected; the speed has no step at the float threshold; a body that survives loses nothing.
+  keeps its footing deeper; a hovering body is not affected; the speed has no step at the float threshold; a body that survives loses nothing;
+  a body with only a partial move is slowed and loses nothing; a lent capability ends when the move leaves the move set.
 - The pond's three depths on the range (0.30 m, 0.95 m, 3.00 m), with a body of every size class.
 - No code of the rule names a map, a pond, a species or a move.
 

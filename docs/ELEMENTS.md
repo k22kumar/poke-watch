@@ -346,7 +346,7 @@ W2, W3). The Cold and Charge parts wait for the Ice and Electric designs.
 | Contract | Owner of the detail |
 |---|---|
 | Cold is negative heat on M1's axis. Burn is removed at the Cold band. | Ice design |
-| Water: amounts, flow, immersion, connected water, and what each later design fills in (WATER.md section 3). | Water design: done (D79); who can swim is pending (WATER.md section 4) |
+| Water: amounts, flow, immersion, connected water, and what each later design fills in (WATER.md section 3). | Water design: done (D79) |
 | A connected path through water or another conductor (WATER.md W6): reach, limits, weakening, damage, duration, counterplay. | Electric design |
 | Ice made from water keeps its amount; solid ice forms only in free space (WATER.md W7). | Ice design |
 | Water speeds growth up to a limit; no team needs it (WATER.md W8). | Grass design |

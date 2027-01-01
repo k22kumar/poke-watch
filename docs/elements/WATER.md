@@ -1,7 +1,7 @@
 # Water: one material, wherever it is
 
 Status: **hypothesis** (D79, 2027-01-01, `/design`; nothing in this file is built, and no rule here is claimed balanced
-or fun). The owner confirmed the design on 2027-01-01, **except who can swim: that rule is pending** (section 4). The
+or fun). The owner confirmed the design on 2027-01-01, and then who can swim (section 4). The
 shared rules M1–M11 are in [docs/ELEMENTS.md](../ELEMENTS.md). This file applies them to Water and adds the rules only
 Water needs. The model for this file is [FIRE.md](FIRE.md).
 
@@ -24,7 +24,8 @@ Water typing gives a Pokémon:
 1. **The canonical damage relations** (M11). Water attacks are strong against Fire, Ground and Rock, and weak against
    Water, Grass and Dragon. Water Pokémon resist Fire, Water, Ice and Steel, and are weak to Electric and Grass.
    Checked against the chart in code on 2027-01-01: every pair agrees in both directions.
-2. **Swimming: pending** (section 4).
+2. **Swimming, as starting data only.** Each Water species of today has the swimming capability on its own row. The type
+   itself does not grant it (section 4).
 
 Nothing else follows from Water typing. A Water Pokémon has no liquid body. It does not make moisture, absorb water, heal
 in water or stay wet. It dries like any other Pokémon. A species, move or ability gives such a trait explicitly (for
@@ -66,7 +67,7 @@ otherwise.
 ### W1. Water typing
 
 - **Principle.** A type grants only what is approved for it.
-- **Behaviour.** The damage relations of section 1. Swimming waits for section 4.
+- **Behaviour.** The damage relations of section 1. Swimming is a capability of the species (section 4).
 - **Evidence.** Canon ([type chart](https://ph.portal-pokemon.com/game/type-chart/), cited by the baseline; the chart in
   code comes from PokéAPI).
 
@@ -142,7 +143,7 @@ otherwise.
   - **Deep water costs health** for a body that does not survive there. Full rate knocks out in 8 s. The 8 s is a
     provisional balance value (owner, 2027-01-01). The loss scales with depth (WORLDGEN3D Q9.1). There is no breath
     meter.
-  - Who survives deep water, and who is slowed in it, is pending (section 4).
+  - Who survives deep water, and who is slowed in it: the table of section 4.
 - **Credit.** A push into deep water records who pushed (M11). The scoring design decides what it is worth.
 - **Levers.** The immersion where the penalty starts, its curve and bound, the float threshold, the health loss curve,
   each capability's factors.
@@ -216,10 +217,28 @@ otherwise.
 | Rain and sun, wetness and damage | M10 |
 | Damage from a phenomenon, and who caused it | M11 |
 
-## 4. Pending: who can swim
+## 4. Who can swim
 
-**Nobody may treat this as decided.** The owner (2027-01-01): "Check whether tying survival to Water moves reflects an
-earlier explicit decision, explain the reasoning, and leave that rule pending my confirmation."
+**Decided by the owner on 2027-01-01: candidate B below ("b").** The body decides, and a move can lend the capability.
+
+- **The capability.** Swimming is data on each species (`traversalOf`, `src/rules/profiles.ts`). The 24 Water types of
+  today hold it at the start. Any other species can be given it, and a Water type can lose it. The simulation reads the
+  capability, never the type.
+- **Lending by a move.** It lasts while the move is in the Pokémon's current move set. The move need not be used, and its
+  cooldown does not matter. Each row of the table is data:
+
+| The Pokémon | Slow by immersion | Health loss in deep water |
+|---|---|---|
+| Swims by its body, or has Surf or Dive | none | none |
+| Has only Waterfall or Whirlpool | yes | none |
+| None of these | yes | yes |
+| Is not in the water (flies or hovers above it) | none | none |
+
+- **Not included.** Having Dive does not let a Pokémon go under water. That is the `dive` capability, after X1c.
+
+The rest of this section is the check that came before the decision. The owner had asked (2027-01-01): "Check whether
+tying survival to Water moves reflects an earlier explicit decision, explain the reasoning, and leave that rule pending
+my confirmation."
 
 **What the records show:**
 
@@ -243,12 +262,12 @@ reason in the kit.
 Surf belongs to Lapras, Tentacool and Tentacruel, and Dive to Wailmer, Wailord and Wishiwashi, all Water types. No
 Pokémon in the game has Waterfall. Whirlpool's only user that is not a Water type is Dhelmise.
 
-**The candidates:**
+**The candidates** (the owner chose B):
 
 | | Rule | Effect today |
 |---|---|---|
 | A | The body decides: swimming is a capability of each species. The 24 Water types hold it at the start, and any other species can be given it. Moves do not matter. | None |
-| B (recommended) | As A, and a move can lend the capability while the Pokémon has it: Surf and Dive fully, Waterfall and Whirlpool in part (no health loss, still slowed). | None, except Dhelmise |
+| **B** | As A, and a move can lend the capability while the Pokémon has it: Surf and Dive fully, Waterfall and Whirlpool in part (no health loss, still slowed). | None, except Dhelmise |
 | C | The type or the move decides, as in the code today, with Dive added. | None |
 
 B fits VISION.md pillar 1, D58's order of properties and the owner's answers together. The code already has both halves:
@@ -306,7 +325,7 @@ case with rain and every Pokémon spraying, and sets its number before the work 
 ## 6. Order of work
 
 1. **WD**, the first playable part: depth, immersion, movement and pushes in the range's pond
-   ([docs/tasks/WD.md](../tasks/WD.md)). It waits for the sparring partner and for section 4.
+   ([docs/tasks/WD.md](../tasks/WD.md)). It waits for the sparring partner.
 2. The Electric design, which fills in W6.
 3. Surface water: cells, flow, puddles. Then water against fire, when burning exists (I4).
 4. Later: ponds that fill and drain, ice, growth, substances, each after its own design.
@@ -335,7 +354,7 @@ Each scenario comes from the rules above. None is a scripted interaction.
 
 | Specification | Here |
 |---|---|
-| D4, D20: no swimming by type, no universal penalty | Immersion hinders every body that is not adapted to it (W5). Who is adapted is pending (section 4). |
+| D4, D20: no swimming by type, no universal penalty | Immersion hinders every body that is not adapted to it (W5). The species' body decides who is adapted, and a move can lend it (section 4). |
 | R7: no drowning system | Deep water costs health (W5). There is still no breath meter and no oxygen. |
 | 3.1: water does not automatically cleanse Burn | Becoming wet ends Burn (M3 rule 7). Owner, 2027-01-01: "wet should also put out the burn condition not sure if that helps". It is a switch, and play decides. |
 | Weather damage left to the damage system | Rain and sun change the damage of Water and Fire moves (M10). |
@@ -384,11 +403,11 @@ Asked in three rounds on 2027-01-01, then confirmed with changes. Answers as giv
 
 | # | Question | Answer | Decided |
 |---|---|---|---|
-| 1 | What deep water does to a Pokémon that cannot swim | "in addition to your recommendation, if pokeon dont have surf or waterfall or if they dont have water type then they automatically get a noticable slow applied as they traverse through water" (the recommendation: "It hurts, slowly") | W5. Who is exempt: pending (section 4). |
+| 1 | What deep water does to a Pokémon that cannot swim | "in addition to your recommendation, if pokeon dont have surf or waterfall or if they dont have water type then they automatically get a noticable slow applied as they traverse through water" (the recommendation: "It hurts, slowly") | W5. Who is exempt: answer 14. |
 | 2 | Where water goes after a move | "Use Option 1 for the initial implementation, with an architecture that supports Option 2." In full below. | W3, W4, section 5. |
 | 3 | Which water carries electricity | "Use a unified, bounded, connectivity-based electrical conduction system." In full below. | W6. |
 | 4 | Whether water carries substances now | "Establish substance transport, washing, dissolution, dilution and deposition as supported long-term material interactions." In full below. | W9. |
-| 5 | Who moves freely in water | "my rule and also I forgot the move dive as well, not sure if there are other water traversal hm moves (is whilrpool one?? not sure). also I think deep water to not apply slow or hp drain and your not water type then you must have atleast surf or dive since those are clearly water travesal but waterfall is more like goin up so maybe if it has somehting like waterfall and not water type maybe no hp loss but slowed?" | Pending (section 4). |
+| 5 | Who moves freely in water | "my rule and also I forgot the move dive as well, not sure if there are other water traversal hm moves (is whilrpool one?? not sure). also I think deep water to not apply slow or hp drain and your not water type then you must have atleast surf or dive since those are clearly water travesal but waterfall is more like goin up so maybe if it has somehting like waterfall and not water type maybe no hp loss but slowed?" | Refined by answer 14 (section 4). |
 | 6 | How deep before it slows | "Use Option 1. Wetness and shallow surface water must not inherently impose movement penalties." In full below. | W5. |
 | 7 | Rain and Water damage | "keep the extra damage in additon to the other recomendation stuff you said like wetting everything and preparing electricity etc and it should be 50% more damage also all of this in genreal anything related to status / elements configurabale data drive so i can tweak the json files etc" | M10. |
 | 8 | How much water puts out a fire | "Use Option 1, with a modification. Determine extinguishing through the shared thermal transfer system." In full below. | M3. |
@@ -397,6 +416,7 @@ Asked in three rounds on 2027-01-01, then confirmed with changes. Answers as giv
 | 11 | How wetness shows | "Modified Option 1. Communicate wetness through both character visual effects and a compact gameplay indicator." In full below. | W10. |
 | 12 | What to play first | "Option 1. Follow the established development order and complete the sparring partner first." In full below. | WD. |
 | 13 | The confirmation | In full below. | The design, without section 4; VISION.md §5.2; M10; M3 rule 7. |
+| 14 | Who can swim: A the body, B the body and a move can lend it, C the type or a move only | "b" | Section 4. |
 
 **Answer 2 in full:** "In general Prioritize emergent gameplay, player agency, competitive fairness, readability,
 counterplay and environmental manipulation over physical realism. Establish the correct long-term architectural

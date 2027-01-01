@@ -448,8 +448,8 @@ bed). The sim side is input to I4 and I1b; the generator's part is depth, banks,
 
 *D79 (2027-01-01, docs/elements/WATER.md): the 8 s for water is a provisional balance value. Immersion also slows a body,
 smoothly and within a bound (W5). Water that moves leave on the ground flows (W4); it is a surface state by Q21.6 and
-changes no geometry. Levels stay fixed at first; the architecture must allow marked bodies to fill and drain. **Who can
-swim, which (5) leaves to rules, is pending the owner (WATER.md section 4).***
+changes no geometry. Levels stay fixed at first; the architecture must allow marked bodies to fill and drain. Who can
+swim, which (5) leaves to rules: the species' body, and a move can lend it (WATER.md section 4).*
 
 - **Who goes under.** Only a `dive` capability submerges. Every other body that is out of its depth floats at the
   surface.
