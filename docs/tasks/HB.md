@@ -1,5 +1,8 @@
 # HB: Combat hurtboxes: each Pokémon is hit on its own body
 
+***2027-01-01: ON HOLD, and this brief is stale.** The owner did not approve the fixed shapes: "Stop further work on HB's fixed shapes". What can be
+hit follows the animation (D80; docs/playtests/2027-01-01-hit-shapes.md). Do not build steps 2 to 7. The design review writes the new brief.*
+
 *2026-12-31: the owner checks this task in HB-V (docs/tasks/HB-V.md). Its part A gives the approval of step 2, and its part B is the
 playtest at the end. Read its "Two findings" before you go on. This task is done only with the owner's approval there: at the merge its
 row says ready to play.*
