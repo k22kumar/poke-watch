@@ -78,6 +78,7 @@ second source. *(DA2 turns this table into a list in code and adds a search comm
 | HUD values: the low-health limits, and the HUD's sizes, times, colours, switches and status rows | `src/rules/hud.ts` | no | docs/COMBAT_HUD.md |
 | Sound and input feel | code, moved when touched | no | docs/AUDIO.md, docs/CONTROLS.md |
 | Key bindings, player settings | `src/input/bindings.ts`, `src/ui/settings.ts` | only through a run's rules | docs/CONTROLS.md |
+| The move lab's opponents and ready tries: a tool of `npm run dev`, never in the page for players | `src/lab/data.ts` | no | docs/LAB.md |
 | Generated content | `src/content/` | never edit it by hand | docs/PIPELINE.md |
 
 Facts about one Pokémon sit in several tables, each keyed by its id. That is on purpose: each table has its own

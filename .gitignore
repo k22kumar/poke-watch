@@ -21,3 +21,6 @@ docs/merge-check/
 
 # the gate runner (scripts/gates.ts): summaries, logs, flag-off references
 .gates/
+
+# the move lab's try file (docs/LAB.md): a throwaway, never committed
+/lab/

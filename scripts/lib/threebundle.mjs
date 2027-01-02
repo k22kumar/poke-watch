@@ -36,3 +36,13 @@ export function assertNoThree(metafile) {
   const hit = Object.values(metafile.outputs).flatMap((o) => Object.keys(o.inputs)).filter((k) => k.includes('node_modules/three/') || k.includes('src/render/three/'));
   if (hit.length) throw new Error(`the page bundle imports three.js or src/render/three (it belongs in the side file): ${hit.slice(0, 5).join(', ')}`);
 }
+
+/** The move lab (task ML, docs/LAB.md) is for `npm run dev` and the scripts only. A page for players is built with this: the lab's page file is
+ *  empty there, so nothing that it imports (src/lab/: the try format, quick code, the ready tries) enters the build */
+export const withoutLab = { name: 'without-lab', setup(build) { build.onLoad({ filter: /[\\/]src[\\/]ui[\\/]movelab\.ts$/ }, () => ({ contents: 'export const MoveLab = null;' })); } };
+/** fails when a build read any file of the lab, or when its page asks for the try file */
+export function assertNoLab(metafile, js) {
+  const held = Object.keys(metafile.inputs).filter((k) => /(^|\/)src\/lab\/|(^|\/)lab\/try\.mjs$/.test(k));
+  if (js.includes('lab-try')) held.push('the address of the try file');
+  if (held.length) throw new Error(`the page for players holds the move lab, which only \`npm run dev\` may: ${held.join(', ')}`);
+}

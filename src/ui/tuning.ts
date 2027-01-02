@@ -157,34 +157,38 @@ function dial(r: TestingRow, camera?: CameraEdits, update?: (editing: boolean) =
   return { root, sync };
 }
 
-const tabs = ['Camera', 'Picture', 'HUD', 'Run'] as const;
-type Tab = typeof tabs[number];
+const TABS = ['Camera', 'Picture', 'HUD', 'Run'] as const;
+type Tab = typeof TABS[number] | 'Lab';
 
 export class TuningPanel {
   private camera = new CameraEdits();
   private tab: Tab = 'Camera';
-  private panes = { Camera: h('div', {}), Picture: h('div', {}), HUD: h('div', {}), Run: h('div', {}) };
+  private tabs: readonly Tab[];
+  private panes = { Camera: h('div', {}), Picture: h('div', {}), HUD: h('div', {}), Run: h('div', {}), Lab: h('div', {}) };
   private sync = () => {};
   private urlTimer?: number;
 
-  /** `species`: the Pokémon played now, for the report and its link. `values`: the live values on screen */
+  /** `species`: the Pokémon played now, for the report and its link. `values`: the live values on screen. `lab`: the move lab's tab, made anew
+   *  each time the panel opens (docs/LAB.md; under `npm run dev` only) */
   constructor(private root: HTMLElement, close: () => void,
     private species: () => { id: string; name: string } | undefined = () => undefined,
-    private values?: { on(): boolean; toggle(): void }) {
+    private values?: { on(): boolean; toggle(): void },
+    private lab?: () => HTMLElement) {
+    this.tabs = lab ? [...TABS, 'Lab'] : TABS;
     root.setAttribute('aria-label', 'Live tuning');
     root.setAttribute('role', 'region');
     const nav = h('div', { class: 'tune-tabs', role: 'group', 'aria-label': 'Settings category' });
-    const buttons = tabs.map((name) => btn(name, () => this.show(name), 'tune-btn'));
+    const buttons = this.tabs.map((name) => btn(name, () => this.show(name), 'tune-btn'));
     const exit = btn('×', close, 'tune-close', { 'aria-label': 'Close tuning', title: 'Close tuning' });
     nav.append(...buttons, exit);
-    root.append(nav, ...Object.values(this.panes));
+    root.append(nav, ...this.tabs.map((name) => this.panes[name]));
     // Let native controls use arrows and Space without moving or firing in the game.
     root.onkeydown = (e) => e.stopPropagation();
   }
 
   private show(tab: Tab) {
     this.tab = tab;
-    tabs.forEach((name, i) => {
+    this.tabs.forEach((name, i) => {
       this.panes[name].hidden = name !== tab;
       this.root.firstElementChild!.children[i].setAttribute('aria-pressed', String(name === tab));
     });
@@ -201,9 +205,10 @@ export class TuningPanel {
           pane.append(dial(r).root);
         }
       }
-      this.panes.Run.className = 'tune-scroll';
+      this.panes.Run.className = this.panes.Lab.className = 'tune-scroll';
     }
     this.panes.Run.replaceChildren(run);
+    if (this.lab) this.panes.Lab.replaceChildren(this.lab());
     this.show(this.tab);
     this.sync();
   }

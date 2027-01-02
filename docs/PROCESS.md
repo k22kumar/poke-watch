@@ -57,6 +57,14 @@ Every brief names its type. Each type needs this:
 
 An experiment that cannot keep the flag-off hashes identical is a stop.
 
+## Lab tries
+
+A message of the owner that starts with "Lab:" is a quick try in the move lab (docs/LAB.md). It is the one exception to D17 and D21 (D85 item 5).
+- It needs no branch, no brief, no review and no design talk.
+- Claude writes the try file and nothing else: no tracked file, no test, no doc, no commit.
+- Nothing of a try is kept. The next try may overwrite it.
+- An idea that the owner wants to keep goes to `/design`.
+
 ## Row states
 
 A ROADMAP row has one state:

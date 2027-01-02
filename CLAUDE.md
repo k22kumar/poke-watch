@@ -27,6 +27,7 @@ retired or replaced what: the task's ROADMAP row and its record in `docs/tasks/`
   guards. Read its "The stop list" before you change code, and its "Asking the owner" before you ask the owner
   anything.
 - An idea from the owner is not an instruction: take it to `/design` (D21), which writes docs, never game code.
+- A message that starts with "Lab:" is a quick try (docs/PROCESS.md "Lab tries"): write the lab's try file, and nothing else.
 - The owner's files are the owner's (D23): never delete, overwrite, revert, move or substantially change one without
   the owner's approval for that file. `docs/OWNER_PATHS` lists them, and the guard asks before every change to one.
 - `npm run check` (or the brief's gate profile, which includes it) must pass with zero reds before work is called done.
