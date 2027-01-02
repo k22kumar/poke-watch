@@ -201,8 +201,8 @@ Measuring a character takes 0.76 ms when its art loads, and took 0.40 ms: 0.37 m
 ### Where it departs from the brief and the review
 
 - **The lens clears the whole ring.** The review's numbers say how far the lens rises, not what the line is. Raised only until half of the ring was
-  free, the body still hid the other half: 0.05 to 0.08 m lower. So a body that covers the crosshair makes the lens rise until the whole ring is clear. The
-  rises are then within 0.03 m of the review's.
+  free, the body still hid the other half. So a body that covers the crosshair makes the lens rise until the whole ring is clear. For the ten playable
+  Pokémon that rise from behind, that is 0.05 to 0.14 m more than half a ring needs. The rises are then within 0.03 m of the review's.
 - **`scripts/camfall.ts`** also prints how long the crosshair is covered. It replaces the review's throwaway count.
 
 ### Decided without asking (D10)
@@ -219,6 +219,12 @@ Measuring a character takes 0.76 ms when its art loads, and took 0.40 ms: 0.37 m
 - **The ring's radius is a constant** (0.81°), tied to the drawn crosshair by a test. At another field of view the ring differs a little.
 - **The panel opens three groups, not two**, so "Basics" and "Framing" stay open as before.
 - **The made-up shapes are drawn once per shape.** `tests/camshape.test.ts` takes 3 s, where it took 16 s with the new shapes.
+
+### Found in the review, fixed
+
+- **At the lowest value of a slider, a rounding error counted as covered.** The times of the poses add up to a hair under 1. With "Covered share allowed"
+  at 0, Charmander rose 0.50 m and faded while it moved. The last share of a profile is now 1 itself. `tests/clearview.test.ts` holds both sliders at 0.
+  The output of `scripts/camcover.ts` at the start values did not change.
 
 ### Found, not fixed
 
