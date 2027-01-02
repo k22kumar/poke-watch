@@ -8,7 +8,8 @@
 //                        `side` degrees or below `below` degrees (the crosshair is the view axis)
 //   the outline          what the camera's law measures a body by (render/rig3d.ts law): its size, its highest pose and
 //                        its typical head as seen from behind
-import { BODY_CLIPS, REAR_ROWS, TEXELS_PER_METRE, dirIndex, type FrameBounds, type Silhouette } from '../assets/art';
+import { BODY_CLIPS, REAR_ROWS, TEXELS_PER_METRE, dirIndex, type AnimState, type FrameBounds, type Silhouette } from '../assets/art';
+import { RING, type BodyProfile, type FollowView, type Motion, type Reach } from './clearview';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -128,16 +129,18 @@ export interface OwnFadeRows { zone: boolean; open: number; ease: number }
 export class OwnFade {
   /** the whole picture's see-through (0 solid), and how far the soft circle has widened (deg) */
   whole = 0; open = 0;
-  private keep = 0; private near = 0;
+  private keep = 0; private near = 0; private held = 0;
   /** `box`: the frame about to be drawn against the keep-out (null: not measured); `near`: the close camera's
-   *  see-through (Rig3D.ownFade); `strength`: how much of the keep-out's applies */
-  step(box: SubjectBox | null, near: number, strength: number, F: OwnFadeRows, dt: number): number {
+   *  see-through (Rig3D.ownFade); `strength`: how much of the keep-out's applies; `hold`: the whole picture stays see-through now,
+   *  as far as the keep-out ever makes it, whatever the frame (CAMERA.clear; the soft circle clears the crosshair by itself) */
+  step(box: SubjectBox | null, near: number, strength: number, F: OwnFadeRows, dt: number, hold = false): number {
     const q = F.ease > 0 ? 1 - Math.exp(-dt / F.ease) : 1;
     const to = (v: number, want: number) => { const n = v + (want - v) * q; return want === 0 && n < 0.005 ? 0 : n; };
     this.open = to(this.open, F.zone && box ? Math.min(F.open, coverOf(box) / 2) : 0);
     this.keep = to(this.keep, !F.zone && box ? fadeFor(box.depth) * strength : 0);
     this.near = to(this.near, near);
-    return (this.whole = Math.max(this.near, this.keep));
+    this.held = to(this.held, hold && !F.zone ? fadeFor(Infinity) * strength : 0);
+    return (this.whole = Math.max(this.near, this.keep, this.held));
   }
 }
 /** The card the own Pokémon's see-through is judged by: the drawn frame up to the typical head, the one the camera stands
@@ -158,7 +161,9 @@ export const coverOf = (b: SubjectBox): number => Math.max(0, Math.min(b.top, b.
  *  (idle + walk, all rows: `top` above the anchor, `right` / `left` of it, `drop` below it). A PMD sprite's anchor is the
  *  middle of its ground footprint, so the picture reaches below it (`drop`, 0 when absent). `stand`: the top of the idle
  *  frames seen from behind (absent: not measured); `body`: the body as seen from behind, which the camera frames */
-export interface Outline { top: number; stand?: number; body: SeenBody; right: number; left: number; drop?: number }
+export interface Outline { top: number; stand?: number; body: SeenBody; right: number; left: number; drop?: number;
+  /** how the body moves, for the clear crosshair (render/clearview.ts; absent: not measured, and the camera does not rise for it) */
+  profile?: BodyProfile }
 
 /** The body as a camera behind it sees it, from the idle and walk frames of the three rear views (m, before the stretch).
  *  `height` and `width`: the medians over those frames, so one raised wing or tail does not set the size; the height runs
@@ -192,11 +197,57 @@ export const REFERENCE_ASPECT = 0.925;
  *  short on screen); 0.25 stands halfway between the two in proportion */
 export const seenSize = (b: SeenBody, shape: number): number => (b.height > 0 ? b.height * Math.pow(b.width / b.height / REFERENCE_ASPECT, shape) : 0);
 
+const CLIP_OF: Record<Motion, AnimState> = { stand: 'idle', move: 'walk', attack: 'attack', shoot: 'shoot', charge: 'charge', hurt: 'hurt' };
+/** the crosshair's ring is measured in this many strips across */
+const STRIPS = 16;
+/** The height (texels) of the lines of sight under which the body covers over half of a ring `ring` texels in radius: `tops`, how high each
+ *  column round the anchor reaches, the anchor in the middle of them. A body that fills only one side of the ring never does */
+function middleOf(tops: readonly number[], ring: number): number {
+  const n = tops.length / 2, S = Array.from({ length: STRIPS }, (_, j) => {
+    const x = ((2 * j + 1) / STRIPS - 1) * ring;
+    return { top: tops[clamp(Math.floor(x) + n, 0, tops.length - 1)], half: Math.sqrt(ring * ring - x * x) };
+  });
+  const all = S.reduce((a, q) => a + q.half, 0);
+  const over = (y: number) => S.reduce((a, q) => a + clamp(q.top - y + q.half, 0, 2 * q.half), 0) > all * (1 + 1e-9);
+  let lo = Math.min(...S.map((q) => q.top)) - ring, hi = Math.max(...S.map((q) => q.top)) + ring;
+  for (let i = 0; i < 14; i++) { const q = (lo + hi) / 2; if (over(q)) lo = q; else hi = q; }
+  return hi;
+}
+/** The sprite's measurer of a body profile (render/clearview.ts), `k` metres to a texel. The middle of the body is what stands behind the
+ *  crosshair's ring. Each frame counts by its time. The height is the card's as it is drawn (its stretch and lean for that lens,
+ *  cardPoint), read where the line of sight passes the body's axis */
+export function spriteProfile(poses: NonNullable<Silhouette['poses']>, k: number): BodyProfile {
+  // (the columns' middles depend on how far away the camera stands, not on its height, which is what a rise tries out)
+  let ring = NaN; const known = new Map<readonly number[], number>();
+  const middle = (t: readonly number[]) => { let y = known.get(t); if (y === undefined) known.set(t, (y = middleOf(t, ring))); return y; };
+  return {
+    motion(m: Motion, from: FollowView) {
+      const T = poses[CLIP_OF[m]], lens = { eye: [0, from.up, -from.back], yaw: 0, viewPitch: 0 }, r = (from.back * Math.tan(RING * D2R)) / k;
+      if (r !== ring) { known.clear(); ring = r; }
+      const seenAt = (texels: number) => { const p = cardPoint(lens, [0, 0, 0], 0, texels * k, T.up); return from.up + ((p[1] - from.up) * from.back) / (from.back + p[2]); };
+      const part = (t0: number, t1: number) => ({ seconds: t1 - t0, sides: Array.from({ length: 8 }, (_, side): Reach => {
+        const row = T.tops[side] ?? T.tops[0], F: [number, number][] = [];
+        for (let i = 0, t = 0; i < T.seconds.length; t += T.seconds[i++]) {
+          const w = Math.min(t1, t + T.seconds[i]) - Math.max(t0, t);
+          if (w > 1e-9) F.push([middle(row[Math.min(i, row.length - 1)]), w]);
+        }
+        F.sort((a, b) => a[0] - b[0]);
+        let w = 0;
+        // (the last share is 1 itself: a sum of times may fall a rounding short of it, and a line over every pose would count as covered)
+        return { heights: F.map(([h]) => seenAt(h)), under: F.map(([, d], i) => ((w += d), i === F.length - 1 ? 1 : w / (t1 - t0))) };
+      }) });
+      const end = T.seconds.reduce((a, b) => a + b, 0);
+      return { loops: T.loops, parts: T.loops || T.hit <= 0 || T.hit >= end ? [part(0, end)] : [part(0, T.hit), part(T.hit, end)] };
+    },
+  };
+}
+
 /** A measured silhouette (texels) at the species' drawn scale (SpeciesSizing.scale × any authored scale) as an Outline */
 export function outlineOf(s: Silhouette, scale: number): Outline {
   const k = scale / TEXELS_PER_METRE, idle = s.frames.idle, back = idle?.[dirIndex(Math.PI)] ?? idle?.[0];
   const stand = back?.length ? Math.max(...back.map((b) => b?.t ?? 0)) : 0;
-  return { ...(stand > 0 ? { stand: stand * k + s.bodyOver.y } : {}), body: seenBody(s, k), top: s.body.t * k + s.bodyOver.y, right: s.body.r * k + s.bodyOver.x, left: s.body.l * k + s.bodyOver.x, drop: s.body.b * k };
+  return { ...(stand > 0 ? { stand: stand * k + s.bodyOver.y } : {}), body: seenBody(s, k), top: s.body.t * k + s.bodyOver.y, right: s.body.r * k + s.bodyOver.x, left: s.body.l * k + s.bodyOver.x, drop: s.body.b * k,
+    ...(s.poses ? { profile: spriteProfile(s.poses, k) } : {}) };
 }
 
 /** The outline assumed for a subject whose art is not measured (a Node run that decodes no atlas, a synthetic frame):

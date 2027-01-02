@@ -87,6 +87,20 @@ Good Pokémon to compare: Tynamo (tiny), Charmander, Dugtrio (low and wide), Sal
 | A calmer change | Raise **See-through: change over** | 0.15 s |
 | The camera comes in earlier near walls | Raise **Look ahead time** | 0.4 s |
 
+## Clear crosshair (on trial)
+
+An experiment (task CC). All three switches are off in the game. With "Values" on, read the camera's height in "Camera height from feet".
+
+| Setting | What it changes |
+|---|---|
+| Keep the crosshair clear | On: the camera stands a little higher behind a Pokémon whose body covers the crosshair while it stands or moves. It rises only as far as it needs, and the height stays the same whatever the Pokémon does. Most Pokémon do not change. |
+| Count every side | Works only with the row above on. Off: the camera rises for what covers the crosshair seen from behind. On: for every side, so strafing and backing off stay clear too. Some Pokémon are then seen from higher. |
+| Fade during quick attacks | On: your whole Pokémon goes softly see-through while you repeat a quick attack whose pose covers the crosshair. Slow attacks never do it. |
+| Covered share allowed | How much of the time a standing or moving Pokémon may cover the crosshair before the camera rises. Lower: higher cameras. |
+| Most it rises | The most the camera rises for this. A Pokémon that needs more stays see-through while it stands or moves that way. |
+| Attack: covered share that fades | How much of an attack's pose must cover the crosshair before your Pokémon fades. Lower: more attacks fade. |
+| Attack: fade holds | How long the fade stays after each attack. An attack that repeats more slowly than this does not fade at all. |
+
 ## Camera
 
 | Setting | What it changes |

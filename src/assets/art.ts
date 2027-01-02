@@ -54,7 +54,13 @@ export interface Silhouette {
    *  as eleven quantiles from the lowest to the highest. The typical head: a raised arm, an ear or a wing beside the
    *  middle is not in it, and a pose seen in one frame hardly moves it (absent: not measured) */
   crown?: number[];
+  /** how the middle of the body moves, per clip (assets/measure.ts posesOf; render/framing.ts spriteProfile reads it; absent: not measured) */
+  poses?: Record<AnimState, PoseTrack>;
 }
+/** A clip's middle over time. `seconds`: how long each frame lasts; `hit`: when the attack connects (s); `up`: how far the clip's
+ *  procedural overlay lifts it (m); `tops[row][frame]`: how high (texels over the anchor) each of the columns round the anchor reaches,
+ *  from left to right, the anchor in the middle of them. A column with nothing in it reaches the frame's lower edge */
+export interface PoseTrack { seconds: number[]; hit: number; loops: boolean; up: number; tops: number[][][] }
 /** the rows of the three views from behind: behind, and an eighth of a turn to each side */
 export const REAR_ROWS = [3, 4, 5] as const;
 /** how far each side of the anchor the crown is measured, as a share of the body's width seen from behind */
@@ -111,6 +117,13 @@ export function hitTime(c: Clip): number {
   let t = 0;
   for (let i = 0; i < Math.min(c.hit, c.durations.length); i++) t += c.durations[i];
   return t;
+}
+
+/** How an attack's clip is played: `wind` seconds up to its hit, then the rest in at most 0.26 s (`rest`). `hitT`: the clip's own time of the
+ *  hit; `speed`: how much faster than the clip's own time the rest runs. No clip: a short pose */
+export function attackTimes(c: Clip | undefined): { hitT: number; rest: number; speed: number } {
+  const len = c ? clipLength(c) : 0.3, hitT = c ? Math.min(hitTime(c), len) : 0.12, left = Math.max(0.05, len - hitT), rest = Math.min(left, 0.26);
+  return { hitT, rest, speed: left / rest };
 }
 
 /** Gameplay archetype -> the clip a caster plays when it fires. */

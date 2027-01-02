@@ -47,6 +47,11 @@ export function frameAlpha(id: string, clip: AnimState, row: number, frame = 0):
   for (let k = 0; k < alpha.length; k++) alpha[k] = f.px[k * 4 + 3];
   return { w: f.w, h: f.h, ax: f.ax, ay: f.ay, alpha };
 }
+/** the opacity (0-255) of a species' atlas at an atlas texel; null when it has no art */
+export function spriteAlpha(id: string): ((x: number, y: number) => number) | null {
+  const A = spriteOutline(id) && atlases.get(id);
+  return A ? (x, y) => A.data[(y * A.w + x) * 4 + 3] : null;
+}
 /** the same frame in colour (RGBA) */
 export function framePixels(id: string, clip: AnimState, row: number, frame = 0): { w: number; h: number; ax: number; ay: number; px: Uint8Array } | null {
   const o = spriteOutline(id), A = atlases.get(id);

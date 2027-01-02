@@ -12,9 +12,10 @@ import { BODY_KINDS, BODY_TEMPLATES } from '../rules/materials';
 import { PK, ZK } from '../sim/pools';
 import type { SimContext, SimEvent } from '../sim/types';
 import { pinchActive } from '../sim/combat';
+import { slotSpec } from '../sim/moves';
 import { MOVE_BY_KEY } from '../rules/moves';
 const MOVE_NAMES: Record<string, string> = new Proxy({}, { get: (_t, k: string) => MOVE_BY_KEY[k]?.name });
-import { CAST_CLIP, OVERLAY, TEXELS_PER_METRE, clipLength, dirIndex, frameAt, hitTime, type AnimState, type CreatureArt } from '../assets/art';
+import { CAST_CLIP, OVERLAY, TEXELS_PER_METRE, attackTimes, clipLength, dirIndex, frameAt, type AnimState, type CreatureArt } from '../assets/art';
 import { artLoader, placeholderArt } from '../assets/loader';
 import { overlayReach } from '../assets/measure';
 import { InstanceBatch } from './batches';
@@ -30,6 +31,7 @@ import { bearingOf, CHASE_CONFIG, chaseAim, offFrameCue, type OffFrameCue, type 
 import type { ThreeCamera, ThreeFrame, ThreeSheet } from './threehost';
 import { chaseSubject } from './chaseinput';
 import { Rig3D } from './rig3d';
+import { AttackFade } from './clearview';
 import { effectGround } from './ground';
 import { FRAMING } from '../rules/framing';
 import { aboveAnchor, liftRoom, smoothLift, AirLifts, airLift, belowAnchor, drawnRise, edgeLift, enemyLift } from './airfeet';
@@ -376,7 +378,7 @@ export class Renderer {
           for (let k = 0; k < 3; k++) this.px.spawn(fx[1], e.x, e.y + 0.5, e.z, rnd(-3, 3), rnd(3, 6), rnd(-3, 3), rnd(0.35, 0.6), 1, 12, rnd(-6, 6));
           break;
         }
-        case 'windup': this.playerAttack(e.archetype, e.dur); break;
+        case 'windup': this.playerAttack(e.archetype, e.dur, slotSpec(ctx, e.slot).cd); break;
         case 'cast': {
           this.castFx(ctx, e); if (this.pAnim.until < this.time || this.pAnim.state === 'hurt') this.playerAttack(e.archetype, 0);
           // Phase 3: device aim assistance bent this cast (stick / touch): a brief ring under the enemy it bent to
@@ -670,16 +672,15 @@ export class Renderer {
     }
   }
 
-  /** start the player's attack clip: `wind` seconds to the HitFrame (0 = start at the hit) */
-  playerAttack(archetype: string, wind: number) {
+  /** start the player's attack clip: `wind` seconds to the HitFrame (0 = start at the hit). `every`: the seconds from one such attack
+   *  to the next while its button is held (CAMERA.clear.attacks; absent: it does not repeat) */
+  playerAttack(archetype: string, wind: number, every = Infinity) {
+    const st = CAST_CLIP[archetype] ?? 'attack', set = this.sheets.get(this.playerId);
+    const { hitT, rest, speed } = attackTimes(set?.art.clips[st]);
+    // (before the flinch is looked at: a hit taken between two shots must not let the fade of a held attack drop and come back)
+    if (st === 'attack' || st === 'shoot' || st === 'charge') this.attackFade.start(this.rig.attackCover(set?.outline?.profile, st, wind, rest), wind + rest, every, this.rig.x.clear);
     if (this.pAnim.state === 'hurt' && this.pAnim.until > this.time) return;
-    const st = CAST_CLIP[archetype] ?? 'attack';
-    const clip = this.sheets.get(this.playerId)?.art.clips[st];
-    const len = clip ? clipLength(clip) : 0.3;
-    const hitT = clip ? Math.min(hitTime(clip), len) : 0.12;
-    const postLen = Math.max(0.05, len - hitT);
-    const post = Math.min(postLen, 0.26);
-    this.pAnim = { state: st, start: this.time, until: this.time + wind + post, wind, hitT, postScale: postLen / post };
+    this.pAnim = { state: st, start: this.time, until: this.time + wind + rest, wind, hitT, postScale: speed };
   }
   /** clip time for the current attack at elapsed seconds e */
   private attackClipTime(e: number) {
@@ -846,7 +847,10 @@ export class Renderer {
     }
     // CAMERA.fade.zone: or only a soft circle round the crosshair does (the card shader). The outline behind walls goes as the
     // picture does, so it never switches either
-    const soft = this.rig.zone() !== null, close = this.ownFade.step(box, near, this.rig.keepOut.strength, { ...this.rig.x.fade, zone: soft }, dt);
+    // CAMERA.clear: or the whole picture stays see-through, while a motion the camera cannot rise over plays (also through an attack's
+    // pose, so it does not pulse) and through quick attacks
+    const quick = this.attackFade.step(dt, this.rig.x.clear), stays = this.rig.staysFaded(P.moving || !P.grounded);
+    const soft = this.rig.zone() !== null, close = this.ownFade.step(box, near, this.rig.keepOut.strength, { ...this.rig.x.fade, zone: soft }, dt, quick || stays);
     const Z = this.rig.zone(this.ownFade.open);
     if (Z) { const T = zoneTangents(Z); this.cam3.zone = [T[0], T[1], Z.clear]; } else delete this.cam3.zone;
     this.cam3.sil = this.rig.silhouette * (1 - close);
@@ -866,6 +870,8 @@ export class Renderer {
   private drawn: { anchor: [number, number, number]; card: CardBounds; state: AnimState; row: number; frame: number; fade: number } | null = null;
   /** how see-through the player's own sprite is drawn (render/framing.ts OwnFade) */
   private ownFade = new OwnFade();
+  /** its fade during quick attacks (render/clearview.ts) */
+  private attackFade = new AttackFade();
   /** task JL (render/airfeet.ts): the player's card lift in the air and the feet it was drawn at; the enemies' lifts;
    *  whether the cards rise in the air at all (the page turns it on with the 3D rig: FRAMING.airFeet.on, `?airfeet=`) */
   private airLift = 0;

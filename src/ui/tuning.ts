@@ -284,7 +284,7 @@ export class TuningPanel {
       let group = groups.get(r.group);
       if (!group) {
         const heading = r.group === 'Camera' ? 'Basics' : r.group.slice('Camera: '.length);
-        group = h('details', { open: groups.size < 2 }, h('summary', {}, heading[0].toUpperCase() + heading.slice(1))) as HTMLDetailsElement;
+        group = h('details', { open: groups.size < 3 }, h('summary', {}, heading[0].toUpperCase() + heading.slice(1))) as HTMLDetailsElement;
         groups.set(r.group, group);
         list.append(group);
       }
