@@ -150,6 +150,9 @@ build on?
 **First check that HB's report shows these as passed.** They are for machines, not for the owner: the crosshair and the attack agree;
 nothing moves differently; a hit counts once; the marks; the speed check. If one is missing, stop and tell the owner.
 
+*2027-01-01 (HB2): the two pages are the fixed and the moving body: the same build with `?hits=1` and `?hits=2`. `src/rules/hittrial.ts` says which is which.
+After B2, `npx tsx scripts/hitshots.ts` gives the measured answer; its numbers were held back until then. B3 plays `?hits=moving`.*
+
 **Prepare:** two private pages with the staged targets of A3, one with the old shapes and one with the new. Call them 1 and 2. Do not
 tell the owner which is which until B1 and B2 are answered. If the owner asks, say that you will tell them after B2.
 

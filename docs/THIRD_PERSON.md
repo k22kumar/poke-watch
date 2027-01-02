@@ -255,10 +255,13 @@ attack spends what they report. The prediction (`predict`, the table `TRACES`) o
 - A chain's jumps are `followChain`. A charge is the Pokémon's own body: the prediction moves a copy of it through the same walk,
   walls, rocks and Pokémon (`src/sim/player.ts` `chargeTick`), with the same strikes.
 - A volley strays by chance. It counts as a hit when one of its possible shots hits.
+- What an attack meets of a Pokémon is its hit body (docs/SIZING.md "The hit body"). The attack and the prediction ask the same module.
 - A new kind of aimed attack needs its row in `TRACES`, or `tests/attacktrace.test.ts` fails. That test fires every kind at every
   scene and compares; `scripts/aimtruth.ts` runs the whole table.
 - What it cannot know: an enemy or a rock that the attack itself moves or breaks on the way. It takes a rock that a charge pushes off
   as gone, and everything else as it stands.
+- Its cost is small for every kind but the charge, where it walks the copy to the end: about 1 ms a tick while a charge is the move in
+  hand (`scripts/perf-sim.ts`; F378).
 
 **What the crosshair says.** `checkAttack` reads that outcome on every tick, for the move the player is about to use. It writes one of
 four states to `ctx.aim.state`, and the enemies it would hit to `ctx.aim.hits`:
@@ -279,7 +282,7 @@ The player may always attack. Only a move whose design needs a target (`needs.ta
 bot and scripted input with no ray use the planar path. The aim assist of a gamepad or a touch screen works on the planar path
 only.
 
-**Tests:** `tests/attackaim.test.ts` (the crosshair against the attack for every kind, hidden enemies, walls, corners),
+**Tests:** `tests/attacktrace.test.ts` and `tests/hitbodyaims.test.ts` (every kind against the real attack), `tests/attackaim.test.ts` (the crosshair against the attack for every kind, hidden enemies, walls, corners),
 `tests/aimdistance.test.ts` (the aim distance), `tests/aim3d.test.ts`, `tests/beam3d.test.ts`, `tests/camlaw.test.ts` (the origins).
 
 ## Overhaul: what was wrong (2026-11-18)

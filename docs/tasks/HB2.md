@@ -215,3 +215,80 @@ reads what"; docs/COLLISION.md; docs/DATA.md; ROADMAP D66, D70, D74, D80, D81, F
 
 Lane: sim. Not beside another sim task. Take the next free F- and D-numbers across `main` and the branches in flight. Set the row to its end state
 (ready to play) on the branch.
+
+## Record (2027-01-01)
+
+Branch `feat/hb2-moving-hit-bodies`. Ready to play. The rules: docs/THIRD_PERSON.md "Aiming and attacks" (the crosshair), docs/SIZING.md "The hit
+body" (the bodies), docs/PIPELINE.md "The hit bodies" (the fit).
+
+### What was built
+
+- **Stage 1, no flag.** `src/sim/attacktrace.ts` holds what each kind of attack meets, once. The attack spends it, the crosshair reads it. `target` means
+  that the attack would hit an enemy you can see, grazes included. `needs.target` and the aim distance read `acquired`.
+- **Stage 2, off by default.** `src/sim/hitbody.ts` gives every attack a Pokémon's hit body. `rules.hitBody.shape`: today, fixed, moving.
+- **To play it:** the testing panel, Picture, "Hit bodies"; or `?hits=today|fixed|moving&hitview=1`. `?hits=1` and `?hits=2` are the two pages of HB-V
+  part B. `src/rules/hittrial.ts` holds which is which. The pages have no row that tells.
+
+### The fit: each picture on its own, in %
+
+`npx tsx scripts/hitfit.ts` (the bodies in the game) and `--fit` (the choice between still and moving). Marks: outside 12, empty 18, worst 25, least
+backing 40. HB's stricter scores, recorded and not required: lump 10, shot 1, least backing 60.
+
+| | Body | Pieces | Outside | Empty | Worst picture and side | Least backing | Largest lump | 0.4 m shot misses |
+|---|---|---|---|---|---|---|---|---|
+| Corviknight | moving | 3 | 9.8 | 13.2 | 18.7 | 84.5 | 9.7 | 1.5 |
+| | fixed (HB) | 2 | 23.0 | 20.5 | 41.7 | 73.5 | 18.8 | 16.6 |
+| Eelektrik | moving | 4 | **12.9** | **23.2** | 22.7 | 60.6 | 14.0 | 0.5 |
+| | fixed (HB) | 4 | 32.3 | 27.6 | 55.4 | 65.1 | 18.0 | 5.9 |
+| Azurill | moving | 3 | 10.0 | 16.4 | 24.4 | 70.8 | 11.6 | 0.0 |
+| | fixed (HB) | 2 | 9.4 | 40.3 | 27.4 | 25.7 | 11.6 | 0.0 |
+| Chandelure | moving | 4 | 11.1 | **24.8** | 19.4 | 73.5 | 6.4 | 0.0 |
+| | fixed (HB) | 4 | 16.9 | 39.0 | 24.5 | 40.8 | 6.4 | 0.1 |
+| Charmeleon | moving | 3 | 8.4 | 11.7 | 17.6 | 79.6 | 8.7 | 0.2 |
+| | fixed (HB) | 1 | 18.3 | 29.2 | 43.8 | 65.3 | 19.9 | 9.3 |
+
+- **Still or moving, the script's choice:** moving for all five. The best still body misses the marks for each, and moving adds 0.154 (Corviknight),
+  0.100 (Eelektrik), 0.145 (Azurill), 0.073 (Chandelure) and 0.145 (Charmeleon) of overlap ÷ union.
+- **The two that miss a mark (bold),** with the reason (`REASONS`, `scripts/lib/hitfit.ts`):
+  - Eelektrik: the sides of its stretched pictures disagree (walk 2 to 5, idle 2). From the front its raised tail is drawn higher than any other side
+    shows it. No one body is both.
+  - Chandelure: between its body and the cups of its arms there is open air once the flames are out, in every picture from the front or the back.
+- No piece moves farther than its body part in any picture.
+
+### The owner's question
+
+`npx tsx scripts/hitshots.ts` fires the same real shots at the five in each setting and prints **missed body** and **hit empty air**. **Its numbers are held
+back here on purpose:** the owner plays pages 1 and 2 first (HB-V part B, B1 and B2). Whoever runs part B runs the script afterwards (about a minute).
+
+### Checks
+
+- The crosshair against the attack: every aimed kind, 16 scenes, 14 aims on each enemy, three widths, three settings. 45,360 aims at the five: none wrong.
+  The suite runs a fifth of the table.
+- Every replay as recorded through stage 1 and stage 2. Then facing and the walk clock joined the hash in a commit of their own, and all seven were recorded
+  again for that reason alone.
+- Speed (`perf-sim-mesh-50`, min of 3, both on the same machine within minutes): branch point p50 0.28, p95 0.40, p99 0.46 ms; now p50 0.31, p95 1.03, p99
+  1.88 ms. Limits 2 and 3 ms. The growth is one thing, the charge's prediction (F378).
+
+### Tests that changed
+
+- The two that the brief names, in `tests/attackaim.test.ts`.
+- **Beyond the brief:** `tests/aimdistance.test.ts` "the enemy under the crosshair decides" reads `acquired` where it read `state === 'target'`. Its question
+  is the enemy under the crosshair, and `target` no longer means that one alone.
+- **Beyond the brief:** `tests/fixtures/aimscene.ts` `again()` also clears the knock and the volley that the last shot left.
+- `tests/fixtures/replays.json`, by step 5.
+
+### Decided without asking (D10)
+
+- **The charge is predicted by walking a copy of the Pokémon's body** with the same step function. A swept line was the alternative: it was wrong at walls, rocks
+  and ledges. Cost: F378.
+- **A volley's stray shots are searched over the plane they lie in,** 0.01 rad apart where an enemy stands. A few fixed tries were wrong in 2 of 45,360 aims.
+- **The fit counts a straying piece as over a mark** when it picks between its fits. Before, three pieces of two Pokémon jumped.
+- **HB's fixed rows play and are measured as solid bodies,** without the art's tilt, because they were fitted so.
+- **A homing shot and a chain fly to the largest piece at rest,** so they do not flap with a wing.
+- **Only the replay hash took facing and the walk clock,** not `stateHash`, which compares two runs inside one test.
+- **An enemy's picture is the walking one in `hitshots.ts`, standing or not,** as in the game. The standing pictures of your own Pokémon are in the fit's numbers.
+
+### Limits
+
+docs/SIZING.md "The hit body" and docs/THIRD_PERSON.md "One trace per kind" list them. The ones to remember: an attack, hurt or sleep pose keeps the walking
+body, and a hovering or jumping Pokémon's picture is lifted while its hit body is not (F379).
