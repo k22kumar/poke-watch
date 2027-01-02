@@ -21,7 +21,8 @@ export type FoeChoice = typeof FOE_CHOICES[number];
 export const foesOf = (choice: FoeChoice): readonly FoeRow[] => LAB_FOES.filter((r) => choice === 'both' || r.id === choice);
 
 /** The five old upgrades that do what they promise (the build layer's transforms, deleted at pivot step 9): A is the move as it is, B has the
- *  upgrade, with its old numbers. `says`: the gain, then the cost, next to the move as it is today */
+ *  upgrade, with its old numbers. `says`: the gain, then the cost, next to the move as it is today.
+ *  Nobody on the pick screen has Flame Wheel or Seed Bomb: those two name a button, so that the Pokémon keeps its main attack */
 export const READY_TRIES: readonly (Try & { id: string; says: string })[] = [
   {
     id: 'pressure_jet', title: 'Water Gun or Pressure Jet', species: 'squirtle',
@@ -48,13 +49,13 @@ export const READY_TRIES: readonly (Try & { id: string; says: string })[] = [
     B: { move: 'ember', name: 'Searing', set: { pierce: 1, fixedPierce: true, coatDepth: 2 }, times: { range: 0.7 } },
   },
   {
-    id: 'ram', title: 'Flame Wheel or Ram', species: 'cyndaquil',
+    id: 'ram', title: 'Flame Wheel or Ram', species: 'cyndaquil', slot: 'right',
     says: 'Pushes hard enough to roll a boulder alone. The dash is 25 % shorter.',
     A: { move: 'flame_wheel' },
     B: { move: 'flame_wheel', name: 'Ram', times: { duration: 0.75 }, caps: { add: [{ verb: 'push', power: 3 }] } },
   },
   {
-    id: 'burrow', title: 'Seed Bomb or Burrow', species: 'bulbasaur',
+    id: 'burrow', title: 'Seed Bomb or Burrow', species: 'bulbasaur', slot: 'right',
     says: 'Leaves a grass patch for 10 s that slows enemies and can burn. The blast is 30 % narrower and 20 % weaker.',
     A: { move: 'seed_bomb' },
     B: { move: 'seed_bomb', name: 'Burrow', set: { bramble: 2.2 }, times: { radius: 0.7, dmg: 0.8 }, caps: { add: [{ verb: 'create', template: 'bramble' }] } },

@@ -33,6 +33,7 @@ import { createRun, disposeRun, step } from '../src/sim/run';
 import { BTN, NO_INPUT, type SimContext } from '../src/sim/types';
 import { worldOf } from '../src/sim/worldquery';
 import { Eyepiece, aimInput, aimScene, moveTo, place } from './fixtures/aimscene';
+import { testMap } from './fixtures/testmaps';
 
 const root = path.resolve(import.meta.dirname, '..');
 const scene = (id: string) => SCENES.find((s) => s.id === id)!;
@@ -282,9 +283,18 @@ function use(t: Try, which: Which, at: Spots, look: (ctx: SimContext, tick: numb
 const spec = (id: string, which: Which) => compileVersion(defaultRules, which === 'A' ? ready(id).A : ready(id).B!);
 const push = (id: string, which: Which) => spec(id, which).caps!.reduce((n, c) => (c.verb === 'push' ? c.power : n), 0);
 
-test('ready tries: each reads without a mistake, and every one of its Pokémon has the move already', () => {
+test('ready tries: each reads without a mistake, and sits on the button that has its move, or on the right button when the Pokémon does not have it', () => {
   assert.deepEqual(READY_TRIES.map((t) => t.id), ['pressure_jet', 'scatter', 'searing', 'ram', 'burrow']);
   for (const t of READY_TRIES) { const { id, says, ...tri } = t; good(tri); assert.ok(id && says && t.B!.name); assert.equal(t.A.move, t.B!.move); }
+  for (const t of READY_TRIES) {
+    const ctx = createRun({ seed: 1, species: t.species!, mode: RANGE, ruleOverrides: { world: { map: testMap([]) } } as never });
+    try {
+      const own = ctx.player.moves.map((m) => m.key), at = own.indexOf(t.A.move);
+      assert.equal(at >= 0, ['pressure_jet', 'scatter', 'searing'].includes(t.id), `${t.id}: ${own}`);
+      for (const which of ['A', 'B'] as const) assert.equal(startFight(ctx, { picks: [], tri: t, which, foes: 'none' }), at >= 0 ? at : 1, t.id);
+      assert.deepEqual(ctx.player.moves.map((m) => m.key), own.map((k, i) => (i === (at >= 0 ? at : 1) ? t.A.move : k)), `${t.id}: the other buttons keep their moves`);
+    } finally { disposeRun(ctx); }
+  }
 });
 
 test('Pressure Jet: a beam that reaches everyone in a line to 10 m and pushes harder; the user is rooted while it fires', () => {

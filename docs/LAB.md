@@ -21,7 +21,7 @@ Task ML built it (D85 items 1, 4 and 5; 2027-01-02).
    ```
 
 3. Write your idea to Claude in one sentence that starts with "Lab:". For example: "Lab: make Ember slower but bigger, and let version B fire three".
-4. Go back to the game. The fight starts again with version A. If the game is paused, it starts when you resume.
+4. Go back to the game. The fight starts again with the version that was on, which is A at first. If the game is paused, it starts when you resume.
 5. Press **C** to start the same fight with the other version. The line at the top of the screen says which version is on.
 
 You do not edit a file. Claude writes the file `lab/try.mjs`, and the page reads it again within a second of each save.
@@ -46,12 +46,15 @@ These five upgrades of the old build layer did what their cards promised. Versio
 | Pressure Jet | Squirtle, Water Gun | A 10 m beam that pushes harder. The user cannot walk for 0.3 s each time it fires. |
 | Scatter | Squirtle, Water Gun | Three shots in a fan. No push, half the damage, and each shot stops at the first enemy. |
 | Searing | Charmander, Ember | Always a deep heat coat. It goes through one enemy (Ember: two) and has 30 % less range. |
-| Ram | Cyndaquil, Flame Wheel | A push that rolls a boulder alone. The dash is 25 % shorter. |
-| Burrow | Bulbasaur, Seed Bomb | A grass patch for 10 s. The blast is 30 % narrower and 20 % weaker. |
+| Ram | Cyndaquil, Flame Wheel (borrowed) | A push that rolls a boulder alone. The dash is 25 % shorter. |
+| Burrow | Bulbasaur, Seed Bomb (borrowed) | A grass patch for 10 s. The blast is 30 % narrower and 20 % weaker. |
+
+Nobody on the pick screen has Flame Wheel or Seed Bomb. The lab puts these two on the right mouse button, in place of the Pokémon's own move there. The other three sit on the button that has the move already.
 
 ### When something is wrong
 
-A mistake in the try file shows its message at the top of the screen, with the line. The last version that worked stays on. If quick code stops during a fight, the last try that worked comes back. If there is none, the
+A mistake in the try file shows its message at the top of the screen. The last version that worked stays on. A mistake in the language or in running code comes with its line. A wrong name or number comes with its version and
+its setting. If quick code stops during a fight, the last try that worked comes back. If there is none, the
 move goes on without its code.
 
 ### When you want to keep an idea
@@ -215,6 +218,6 @@ Read it with care:
 |---|---|---|
 | The whole lab, the picker too, only under `npm run dev` | the picker in the page for players | The brief asks for no quick code in the production build. One switch proves it for all of the lab. |
 | The try file is JavaScript | the text format of `content/balance.txt` | It must hold a small piece of code. The dev server finds a mistake in the language and gives its line. |
-| C for the other version | B, T, G, X, Y, Z, N, H | No action of the game has C, and the other lab panels use the rest. |
+| C for the other version | B, T, G, X, Y, Z, N, H | No action of the game has C, and the other lab panels use the rest. The lab of the HUD (`?hudlab`) has C too, for its scenes: with both on, one press does both. |
 | The page for players is built with an empty file in place of `src/ui/movelab.ts` | let the bundler drop unused code, and check the bytes | The check is exact: no file of `src/lab/` enters the build. |
 | Opponents: Porygon and Raticate | Fire, Water and Grass species | Both are Normal types that walk on the ground, so a type does not decide a comparison. |
