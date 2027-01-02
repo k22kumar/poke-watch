@@ -144,6 +144,8 @@ otherwise.
     provisional balance value (owner, 2027-01-01). The loss scales with depth (WORLDGEN3D Q9.1). There is no breath
     meter.
   - Who survives deep water, and who is slowed in it: the table of section 4.
+  - *D86 (2027-01-02): deep water does not hurt a Pokémon that is frozen, while its ice holds. The ice block floats. The loss
+    starts when the ice ends (ICE.md IC6).*
 - **Credit.** A push into deep water records who pushed (M11). The scoring design decides what it is worth.
 - **Levers.** The immersion where the penalty starts, its curve and bound, the float threshold, the health loss curve,
   each capability's factors.
@@ -177,6 +179,8 @@ otherwise.
   - Forming ice does not push, crush or hurt by itself. Freezing the water on a Pokémon does not freeze the Pokémon.
 - **Left to the Ice design.** Freeze, slipperiness, and how ice that carries a body is built and ends. WORLDGEN3D Q21.6
   and Q21.7 stay in force.
+- *D86 (2027-01-02): the Ice design fills this in: [ICE.md](ICE.md) IC4 to IC9. Ice has no expiry time: it melts or breaks. Q21.7
+  carries the change. Freezing the water on a Pokémon still does not freeze the Pokémon: only a full Frost meter does.*
 
 ### W8. Water and growth
 

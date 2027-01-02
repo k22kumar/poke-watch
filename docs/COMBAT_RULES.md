@@ -54,6 +54,8 @@ in both positions. A shot price of zero is not the test, because it makes shots 
 - Burn, Sleep and the other status effects keep their own meters. Body hits do not fill them.
 - **The display.** A meter shows only while it fills.
 - **One Major at a time.** While one Major status effect runs, a second one does not start.
+- **No Major builds during a lock** *(D86, 2027-01-02)*. While a Major runs, and in the 2 seconds of protection after a lock, no
+  Major's meter fills. This holds for the body meter too (docs/STATUS.md section 7.2).
 
 ## 5. Upgrades
 
@@ -88,7 +90,14 @@ its brief takes these settings from here.
 - The button for Grab (docs/CONTROL_SCHEME_TARGET.md).
 - How a Pokémon without arms grabs.
 - Which hits fill the body meter, and what decides between a stun, a hold and a throw.
-- Whether another Major's meter can fill while one Major runs.
+- ~~Whether another Major's meter can fill while one Major runs.~~ *No (D86, 2027-01-02; section 4).*
+- **What a Block stops besides damage** *(asked with the Ice design, 2027-01-02)*. An attack can also build up a status effect and
+  bring cold, heat, water or a push. The options were: a Block stops all of it, a part gets through, or decide after the first
+  fight. The owner: "2 c (im leaning towards damage part is blocked but not status build up)".
+  - The leaning has a consequence. A Pokémon that only blocks can still be frozen or paralyzed. Its answers are then to dodge, to
+    move away or to grab.
+  - SP0 has no status system. It shows how strong a Block against damage is. The answer itself needs a fight with a meter: EP1 is the
+    first one. Ask the owner in its brief, and build it as a setting with both positions.
 - Whether the body meter takes a place in the room (docs/STATUS.md R19 to R25). Most hits fill it. If it counted as the
   one Major while it fills, Sleep could rarely build.
 - How a running status effect shows, and whether a meter that is draining again still shows. Until the owner decides,

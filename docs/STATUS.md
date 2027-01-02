@@ -13,6 +13,10 @@ condition) is a bundle of atoms. D59's text keeps its own words.
 **D84 (2027-01-01)** changes two things: one Major at a time (notes at section 7.2, R25 and section 7.9), and the meter
 planned for Stun becomes the body meter (section 7.10). The combat rules: [docs/COMBAT_RULES.md](COMBAT_RULES.md).
 
+**D86 (2027-01-02)**, with the Ice design ([docs/elements/ICE.md](elements/ICE.md)), changes three things: no Major builds while
+a Major runs (section 7.2), no status effect takes its starting amount from the main games' chance (S2), and Freeze joins the
+starter set (section 7.10).
+
 This file refines the condition pattern of [docs/ELEMENTS.md](ELEMENTS.md) M8. Where they differ, this file wins, and
 M8 carries a dated note that points here. A type design (`docs/elements/<TYPE>.md`) adds its own conditions by the
 group test (S5). It does not change these rules silently; a conflict goes through `/design`.
@@ -44,6 +48,11 @@ anything".
   original chance to inflict the condition: a 10 % move adds few stacks, a 100 % move adds many.
 - A condition with a physical cause fills only from that cause. Burn fills only from heat overflow (FIRE.md F3).
   Freeze fills only from cold (the Ice design).
+
+*Changed by D86 (2027-01-02), for every status effect:*
+- *Each source has its own stack value, written for it. It is never derived from the move's original chance, its damage, its
+  strength or its type. The original chance can inform a move's identity. How often a source hits counts when the value is set.*
+- *Freeze has its own meter, Frost. It fills from every source whose data gives Frost (ICE.md IC4). Being cold does not fill it.*
 
 ### S3. Trigger, and the meter is the clock
 
@@ -213,7 +222,8 @@ section 7.9). The "blocked" mark replaces the wasted-hit flash (R43). The text b
 
 - **Hold Inspect** (a bindable action; Tab stays unbound) to show the full list for yourself and for the focused
   target: exact counts, groups, what each condition does, and the build-up names ("Chill → Freeze"). It needs no other
-  input.
+  input. *D86 (2027-01-02): the meter that leads to Freeze is Frost, so the name is "Frost → Freeze". Chill is the slow from
+  being cold, and it never becomes Freeze.*
 - **Search and filters** are in the range, on the pause screen and in the faint recap.
 - **The faint recap** lists the conditions that were on you when you fainted, and who added them (ELEMENTS.md M11).
 
@@ -330,9 +340,18 @@ actions, write it as Capability: all actions blocked, like Stun. The Ice design 
 *Changed by D84 (2027-01-01). The owner: "Allow only one major status at a time." While one Major runs, a second Major
 does not start, even on a free axis. What this does to the rules below, which keep their text:*
 - *R8: two Majors no longer hold different axes. In its example the Sleep does not start while the Root runs.*
-- *R10 and R11: open whether another Major's meter fills while one Major runs (section 7.12).*
+- *R10 and R11: open whether another Major's meter fills while one Major runs (section 7.12).* *Answered by D86, below.*
 - *R13 and R16: two running Majors were their only case in the starter set. They stay for status effects to come.*
 - *R9, R12, R14 and the safe window (R15) stand. Rest stays exempt and always available (section 8).*
+
+*Changed by D86 (2027-01-02). The question: can one major status build up while another is running? The owner: "1 a, for every
+major status". Option a: nothing major builds during a lock or the 2 seconds of protection after it.*
+- *While a Major runs, no other Major's meter fills, whatever axis it needs. This replaces R10's "while at least one of its axes
+  is free".*
+- *In the safe window after a full lock (R15), no Major's meter fills, on any axis.*
+- *R11 stands: a full lock still clears the meters that need its axis. A meter that it does not clear fades as usual (S4).*
+- *The rule holds for the body meter, static, Frost and every later Major. It does not hold for a Damage or a Minor status effect,
+  for being cold or wet, or for static on an Electric body, which cannot lead to a lock (docs/elements/ELECTRIC.md E7).*
 
 **R7. What competes.** Only full locks compete. Weakening atoms and partial blocks never compete. They land, combine,
 and keep running underneath full locks.
@@ -603,6 +622,19 @@ What fills each meter is unchanged (section 2, S2).
 Freeze (the Ice design) and Paralysis (the Electric design) come with their type designs, by R5 and R6. Rest is
 section 8.
 
+*D86 (2027-01-02):* Freeze is designed (docs/elements/ICE.md IC4 to IC6).
+
+| Status effect | Group | Its atoms (dimension: selector, operator) | Axes it takes alone | Duration |
+|---|---|---|---|---|
+| Freeze | Major | Capability: all combat actions, Block (as Stun); Quantity: damage taken, Scale (the ice takes a share of each hit) | Movement, Action | finite; ends early when its ice is used up or melted |
+
+- Its meter is Frost. A wet body fills faster, and heat removes some. Frost and Freeze use one place in the room.
+- It stops no clock, so it is Capability, not Tempo (R6).
+- It starts only when its ice fits into the space. If not, the Frost stays and fades as usual.
+- Ice Pokémon cannot be frozen.
+- Being cold (Chill) is not a status effect. It takes no place, like wetness.
+- Rest breaks the ice (section 8).
+
 *D84 (2027-01-01):* Stun's meter becomes the **body meter** (docs/COMBAT_RULES.md section 4).
 - Hits that shake the body fill it. A full meter leads to a stun, a hold or a throw.
 - It is not an extra meter. The other status effects keep their own meters, and body hits do not fill them.
@@ -640,10 +672,11 @@ These replace §6's "Fairness of the race" and "Reading the race" (there is no r
 ### 7.12 Open questions
 
 - One Major at a time (D84, docs/COMBAT_RULES.md section 7):
-  - whether another Major's meter can fill while one Major runs;
+  - ~~whether another Major's meter can fill while one Major runs;~~ *No, for every Major (D86, 2027-01-02; section 7.2);*
   - whether the body meter takes a place in the room. Most hits fill it. If it counted as the one Major while it fills,
     Sleep could rarely build;
   - how a running status effect shows.
+- Whether a Block also stops what an attack builds up (D86, 2027-01-02; docs/COMBAT_RULES.md section 7).
 - Rest: the input, resources other than health, the minimum duration and the base healing rate (section 8).
 - Whether forced Sleep restores resources other than health (the growth design; R30).
 - The dream view: the technique, the pulse, the radius and the sensory model (R37). The research lists 20 open
@@ -687,7 +720,7 @@ item 10 from round 12).
    such as `Capability.Action` (the owner: "Validation should cover broader selectors that could indirectly block
    Rest"). Full locks block the combat selectors. No exception to "Block wins over Grant" is needed.
 2. **Entry.** Rest removes harmful status effects once, on entry, whatever their removal tier. Helpful status effects
-   stay.
+   stay. *D86 (2027-01-02): this ends Freeze too. The ice breaks, and the sleeper lies there without its protection.*
 3. **The recovery phase.**
    - Rest sets the healing amount and the duration on entry: the missing resources, restored at the shared base
      healing rate, and never shorter than the minimum duration.

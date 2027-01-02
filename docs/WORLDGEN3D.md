@@ -1781,6 +1781,9 @@ with a floor but is a void.
    Owner confirmed: this ends freeze-any-water-and-walk; systemic freezing survives as an I4 temporary object.
 7. **Three invariants for I4's temporary objects** (an ice sheet, a created rock, a fallen tree).
    - One only adds support, or it expires on a timer.
+     *Changed for ice by D86 (2027-01-02). The owner: "Do not add unconditional disappearance or melting timers." Ice melts when
+     enough heat reaches it, or breaks by hits and load. In place of the timer, a check proves that every Pokémon that can be
+     picked has an attack that breaks ice, so that ice never closes a route for good (docs/elements/ICE.md IC8).*
    - None is placed inside the spawn barrier, a staging area or the objective disc.
    - Expiry resolves the occupants by today's rule: a thaw leaves the body in the liquid and the exposure rule
      decides.

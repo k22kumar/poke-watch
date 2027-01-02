@@ -61,6 +61,8 @@ record. docs/HAZARDS.md "Liquids". docs/THIRD_PERSON.md "Aiming and attacks".
 - **Can wait:** whether a floating Pokémon can avoid a pulse at all. It cannot jump, so its only answer is to stay out of deep water. The variant below
   keeps both answers open.
 - **Needs play:** the four questions below.
+- *D86 (2027-01-02):* **ask the owner before the build** what a Block stops besides damage. Static is the first meter in play. The owner leans to "damage part is
+  blocked but not status build up". Build it as a setting with both positions (docs/COMBAT_RULES.md section 7).
 
 ## Hypothesis, variants, flag
 

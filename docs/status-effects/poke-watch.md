@@ -96,6 +96,8 @@ Minor (owner, 2026-12-21; R19 to R25, commit 6d14d18). It replaces the 2 + 2 roo
 *Changed by D84 (2027-01-01): one Major runs at a time, not two. The block and the text below are as D60 wrote them. Row ST's
 brief rewrites them when the open points of STATUS.md section 7.12 are settled: whether a building Major counts, and
 whether the body meter takes a place.*
+*D86 (2027-01-02): while a Major runs, and in the safe window after a full lock, no Major's meter fills (STATUS.md section 7.2). Row
+ST's brief writes this into the rules below too.*
 
 ```yaml
 exclusivityGroup:

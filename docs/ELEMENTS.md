@@ -4,6 +4,8 @@ Status: **hypothesis** (D58, 2026-12-20, `/design`; nothing in this file is buil
 2026-12-20 ("1 confirmed"). The Fire design that produced it: [docs/elements/FIRE.md](elements/FIRE.md).
 D79 (2027-01-01) changed M3 and M10 with the Water design: [docs/elements/WATER.md](elements/WATER.md).
 D82 (2027-01-01) added M12 and widened "Light" with the Electric design: [docs/elements/ELECTRIC.md](elements/ELECTRIC.md).
+D86 (2027-01-02) filled in the cold side of M1, and added snow to M6 and M10, with the Ice design:
+[docs/elements/ICE.md](elements/ICE.md).
 
 This file holds the rules that every type uses. A type's design (`docs/elements/<TYPE>.md`) applies these rules and adds
 only what its type needs. A later type design reuses these rules. If it needs a different rule, it raises the conflict
@@ -55,6 +57,8 @@ Grass type does not mean combustible. A Steel type does not mean conductive.
 - **Levers.** Band edges, transfer resistance and settle rate per material, the ambient value per condition.
 - **Cross-type contract.** Cold is negative heat on this axis. The Ice design uses M1 and does not add a second
   temperature.
+- *D86 (2027-01-02):* a cold Pokémon walks more slowly, smoothly and up to a limit (Chill, ICE.md IC3). Cold alone never
+  freezes a Pokémon. Ice melts by this state and by M5, never by a timer (ICE.md IC8).
 
 ### M2. Heat transfer
 
@@ -178,6 +182,7 @@ Conditional reactions at a material's reaction band. Each is a property of a mat
 
 - **Principle.** A cloud hides what is behind it by its depth.
 - **Applies to.** Smoke (from combustion) and mist (from fast drying, M3). Other types may add substances.
+  *D86 (2027-01-02): thick snow in the air is one (ICE.md IC10). Light snowfall is picture only.*
 - **Rules:**
   - Sight passes through up to a set depth of a substance. Each substance has one number: the depth you can see through.
   - The rule is the same for players and bots.
@@ -283,6 +288,8 @@ effects. Rest (D62, STATUS.md section 8) is a cleanse that is always available.*
 - **Properties:**
   - Rain is a source of moisture.
   - Sun raises the ambient value that things settle toward (M1).
+  - Snow lowers it (D86, 2027-01-02): a small slow for Pokémon that are not Ice types, frozen puddles, and ice that lasts
+    longer. It adds no Frost and does no damage (ICE.md IC11).
 - **Damage.** A table gives a multiplier per weather and type. It supports increases and reductions. The start values are
   the main games' ([Bulbapedia, Weather](https://bulbapedia.bulbagarden.net/wiki/Weather)):
 
@@ -295,6 +302,8 @@ effects. Rest (D62, STATUS.md section 8) is a cleanse that is always available.*
   reductions.
 - **Independent of type effectiveness** (M11). Both multipliers apply.
 - **Other weather and types.** Each type design fills its own cells. An empty cell is ×1.
+- **Snow** (D86, 2027-01-02) changes no move's damage. It gives Ice Pokémon more physical defense, with the main games' × 1.5 as
+  the start value (ICE.md IC11). It has its own switch, like the table.
 - **For Fire:** rain halves its damage, and wetness still blocks ignition and Burn, ends Burn and weakens fires (M3).
 - **Hypothesis.** Fire players still name useful actions in rain, and players can tell the damage change from the
   wetness.
@@ -362,21 +371,22 @@ right".
 
 The Water design (D79) replaces the Wet coat, the Push that the Water type gives, and the two timers of wet ground (WATER.md
 W2, W3). The Electric design (D82) replaces the Charge coat, Conduct and the charge that floods wet ground (ELECTRIC.md
-section 7). The Cold parts wait for the Ice design.
+section 7). The Ice design (D86) replaces the Cold coat, Freeze and Shatter, the chill and the timers of ice (ICE.md section 7).
 
 ## Contracts for later type designs
 
 | Contract | Owner of the detail |
 |---|---|
-| Cold is negative heat on M1's axis. Burn is removed at the Cold band. | Ice design |
+| Cold is negative heat on M1's axis. Burn is removed at the Cold band. | Ice design: done (D86; ICE.md IC2, IC3) |
 | Water: amounts, flow, immersion, connected water, and what each later design fills in (WATER.md section 3). | Water design: done (D79) |
 | A connected path through water or another conductor (WATER.md W6): reach, limits, weakening, damage, duration, counterplay. | Electric design: done (D82; M12, ELECTRIC.md E3, E4) |
-| Ice made from water keeps its amount; solid ice forms only in free space (WATER.md W7). | Ice design |
+| Ice made from water keeps its amount; solid ice forms only in free space (WATER.md W7). | Ice design: done (D86; ICE.md IC6 to IC8) |
 | Water speeds growth up to a limit; no team needs it (WATER.md W8). | Grass design |
 | Substances that water can wash off, dissolve, dilute and carry (WATER.md W9). | Poison design |
-| Freeze, Conduct, Overload are not pair reactions. Any of them returns only as a property rule. | Ice design. Electric: done (D82); neither Conduct nor Overload returns |
+| Freeze, Conduct, Overload are not pair reactions. Any of them returns only as a property rule. | Ice: done (D86); Freeze is a status effect with its own meter, and Shatter does not return. Electric: done (D82); neither Conduct nor Overload returns |
 | An Electric effect with heat output heats by M2 and can ignite by M4. | Electric design: done (D82). Only powerful moves carry heat (ELECTRIC.md E10) |
-| Ice and frozen water do not conduct, so freezing cuts a path (ELECTRIC.md E3). | Ice design |
+| Ice and frozen water do not conduct, so freezing cuts a path (ELECTRIC.md E3). | Ice design: done (D86; ICE.md IC8) |
+| Plants in the cold, and frozen ground, react by their own data (ICE.md section 2). | Grass and Ground designs |
 | Soil and earth cut a path. A Ground body absorbs electricity (ELECTRIC.md E8). | Ground design |
 | Metal conducts. A Steel Pokémon does not by its type. Magnetism is not designed (ELECTRIC.md section 5). | Steel design |
 | What a body gets when its own element fills it (parked, ELECTRIC.md E7). | After the last type design |

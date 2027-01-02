@@ -126,6 +126,8 @@ Each rule keeps the format of ELEMENTS.md. The owner confirmed them on 2027-01-0
 - **Behaviour.**
   - Only electricity fills it (docs/STATUS.md S2). There is no random chance.
   - It fades after a pause (S4). Leaving the fight sheds it.
+  - *D86 (2027-01-02): static that can paralyze does not build while a Major status effect runs, or in the safe window after a lock
+    (docs/STATUS.md section 7.2).*
   - **A wet Pokémon gains static faster** from every electric source. The damage does not change. Wet is M3's state.
   - **Teammates.** A teammate's direct attack gives no static (S9), except to an Electric Pokémon. A pulse in water or
     metal is the world, and gives static to everyone.
