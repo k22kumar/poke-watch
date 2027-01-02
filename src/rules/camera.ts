@@ -69,6 +69,15 @@ export const CAMERA = {
    *  see-through instead: `strength` within `inner` degrees, solid from `outer` degrees out. Where the picture covers the
    *  crosshair the circle widens by half as many degrees as it reaches past it, at most `open` */
   fade: { from: 0.95, mid: 0.45, below: 1.5, strength: 0.8, zone: false, inner: 1, outer: 4, open: 5, ease: 0.15 },
+  /** A clear crosshair for every character (task CC, D78; an experiment, both switches off; render/clearview.ts).
+   *  `on` (switch A): the lens stands higher, only as far as the body needs so that neither standing nor moving covers the
+   *  crosshair for over `share` of its time, and at most `most` m; past that the whole Pokémon stays see-through while
+   *  that motion plays. One fixed height per body: a pose, an attack, a start or a stop never changes it. `every`: all
+   *  eight sides count, not only the three views from behind.
+   *  `attacks` (switch B): the whole Pokémon goes see-through during an attack whose pose covers the crosshair for over
+   *  `pose` of the time it is shown, if the attack comes again before the fade would end: it holds `hold` s after the pose.
+   *  How see-through, and how softly: `fade.strength` and `fade.ease` */
+  clear: { on: false, every: false, share: 0.1, most: 0.5, attacks: false, pose: 0.25, hold: 0.6 },
   /** the lens follows the feet across the ground through a critically damped spring of `time` s; off: 1:1 */
   horizontal: { on: false, time: 0.06 },
   /** the lens follows the feet up and down on the ground through a spring of `time` s (0: 1:1); off: the step smoothing
@@ -193,11 +202,18 @@ const sw = (group: string, label: string, help: string, get: () => boolean, set:
 const num = (group: string, label: string, help: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void): Row =>
   ({ group, label, help, kind: 'number', min, max, step, get, set });
 
-const C = 'Camera', F = 'Camera: framing', LK = 'Camera: looking about', S = 'Camera: smoothing', FL = 'Camera: edges and landings', NW = 'Camera: walls and close-ups', K = 'Camera: keep your Pokémon in view', SIL = 'Camera: outline behind walls';
+const C = 'Camera', CL = 'Camera: clear crosshair (on trial)', F = 'Camera: framing', LK = 'Camera: looking about', S = 'Camera: smoothing', FL = 'Camera: edges and landings', NW = 'Camera: walls and close-ups', K = 'Camera: keep your Pokémon in view', SIL = 'Camera: outline behind walls';
 /** the testing panel's camera rows (rules/picture.ts TESTING_ROWS takes them, after the picture's rows). Each `help` is
  *  shown under its row in plain words (the owner, 2026-12-21: "add some comments so when i tweak something I can read
  *  what it changes"); docs/CAMERA_GUIDE.md says the same at more length */
 export const CAMERA_ROWS: Row[] = [
+  sw(CL, 'Keep the crosshair clear', 'On: the camera stands a little higher behind a Pokémon whose body covers the crosshair while it stands or moves, only as far as it needs. The height stays the same whatever the Pokémon does. Most Pokémon do not change. Off: today\'s camera.', () => CAMERA.clear.on, (v) => { CAMERA.clear.on = v; }),
+  sw(CL, 'Count every side', 'Works only with the row above on. Off: the camera rises for what covers the crosshair seen from behind. On: for every side, so strafing and backing off stay clear too. Some Pokémon are then seen from higher.', () => CAMERA.clear.every, (v) => { CAMERA.clear.every = v; }),
+  sw(CL, 'Fade during quick attacks', 'On: your whole Pokémon goes softly see-through while you repeat a quick attack whose pose covers the crosshair. Slow attacks never do it. Off: it stays solid while it attacks.', () => CAMERA.clear.attacks, (v) => { CAMERA.clear.attacks = v; }),
+  num(CL, 'Covered share allowed', 'How much of the time a standing or moving Pokémon may cover the crosshair before the camera rises. Lower: higher cameras. 0.1: a tenth of the time.', 0, 0.5, 0.05, () => CAMERA.clear.share, (v) => { CAMERA.clear.share = v; }),
+  num(CL, 'Most it rises (m)', 'The most the camera rises for this. A Pokémon that needs more stays see-through while it stands or moves that way.', 0, 2, 0.05, () => CAMERA.clear.most, (v) => { CAMERA.clear.most = v; }),
+  num(CL, 'Attack: covered share that fades', 'How much of an attack\'s pose must cover the crosshair before your Pokémon fades. Lower: more attacks fade.', 0, 1, 0.05, () => CAMERA.clear.pose, (v) => { CAMERA.clear.pose = v; }),
+  num(CL, 'Attack: fade holds (s)', 'How long the fade stays after each attack, so it does not come and go between shots. An attack that repeats more slowly than this does not fade at all.', 0, 2, 0.05, () => CAMERA.clear.hold, (v) => { CAMERA.clear.hold = v; }),
   num(C, 'Distance (share of far)', 'Higher moves the camera farther back. Room behind and Room for wide Pokémon can keep the camera back even if you lower this.', 0.3, 1, 0.01, () => CAMERA.distance, (v) => { CAMERA.distance = v; }),
   num(C, 'Height (m)', `Raises or lowers the camera from its automatic height above the head. Higher shows more ground. Lower brings your Pokémon closer to the crosshair. (Up to ${HEIGHT_MAX} m.)`, -1, HEIGHT_MAX, 0.05, () => CAMERA.height, (v) => { CAMERA.height = v; }),
   num(C, 'Field of view (°)', 'How wide the camera sees, top to bottom. Higher: wider view, everything looks smaller and farther. Lower: zoomed in. Your Settings field-of-view slider adds to it.', 40, 85, 1, () => CAMERA.fov, (v) => { CAMERA.fov = v; }),

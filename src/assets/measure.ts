@@ -1,7 +1,7 @@
 // The visible extent of a sprite's neutral reference pose (the front-facing idle frame): what rules/sizing.ts scales
 // against. Pure (no DOM), so the browser loader (assets/pack.ts) and the Node camera diagnostics measure the same pixels
 // the same way.
-import { ANIM_STATES, BODY_CLIPS, CROWN_HALF, OVERLAY, REAR_ROWS, type AnimState, type Clip, type FrameBounds, type FrameRect, type Silhouette } from './art';
+import { ANIM_STATES, BODY_CLIPS, CROWN_HALF, OVERLAY, REAR_ROWS, clipLength, hitTime, type AnimState, type Clip, type FrameBounds, type FrameRect, type Silhouette } from './art';
 
 /** `rgba`: the frame's own pixels (f.w x f.h, RGBA8, rows top-down). Height runs from the first opaque row down to the
  *  frame's anchor (its feet), at least 8 texels; width counts the opaque columns. */
@@ -52,8 +52,33 @@ function crownOf(clips: Record<AnimState, Clip>, frames: Silhouette['frames'], a
   return Array.from({ length: 11 }, (_, i) => tops[Math.round((i / 10) * (tops.length - 1))]);
 }
 
-/** The outline of a sprite set: every frame's opaque bounds, the ordinary body (idle + walk, all rows) and the
- *  crown (see Silhouette). Pure: the browser loader and the Node diagnostics measure the same
+/** Silhouette.poses: in every frame, how high each column round the middle of the body reaches (the same columns the crown is measured in,
+ *  at least two to each side), with the frames' times */
+function posesOf(clips: Record<AnimState, Clip>, frames: Silhouette['frames'], alpha: (x: number, y: number) => number): NonNullable<Silhouette['poses']> {
+  const widths = BODY_CLIPS.flatMap((st) => REAR_ROWS.flatMap((r) => (frames[st][r] ?? frames[st][0] ?? []).flatMap((b) => (b ? [b.l + b.r] : [])))).sort((a, b) => a - b);
+  const n = Math.max(2, Math.ceil(CROWN_HALF * (widths[widths.length >> 1] ?? 0))), known = new Map<FrameBounds, number[]>();
+  const topsOf = (f: FrameRect, b: FrameBounds | null): number[] => {
+    let t = b ? known.get(b) : undefined;
+    if (!t) {
+      t = Array.from({ length: 2 * n }, (_, i) => {
+        const x = f.ax - n + i;
+        if (!b || x < 0 || x >= f.w) return f.ay - f.h;
+        let y = f.ay - b.t;
+        while (y < f.h && alpha(f.x + x, f.y + y) < OPAQUE) y++;
+        return f.ay - y;
+      });
+      if (b) known.set(b, t);
+    }
+    return t;
+  };
+  return Object.fromEntries(ANIM_STATES.map((st) => {
+    const c = clips[st];
+    return [st, { seconds: c.durations.slice(), hit: Math.min(hitTime(c), clipLength(c)), loops: c.loop, up: overlayReach(c).y, tops: c.frames.map((row, r) => row.map((f, i) => topsOf(f, frames[st][r][i]))) }];
+  })) as unknown as NonNullable<Silhouette['poses']>;
+}
+
+/** The outline of a sprite set: every frame's opaque bounds, the ordinary body (idle + walk, all rows), the
+ *  crown and how the middle of the body moves (see Silhouette). Pure: the browser loader and the Node diagnostics measure the same
  *  texels the same way */
 export function silhouetteOf(clips: Record<AnimState, Clip>, alpha: (x: number, y: number) => number): Silhouette {
   const seen = new Map<string, FrameBounds | null>();
@@ -72,5 +97,5 @@ export function silhouetteOf(clips: Record<AnimState, Clip>, alpha: (x: number, 
     for (const row of frames[st]) for (const b of row) if (b) { body.l = Math.max(body.l, b.l); body.r = Math.max(body.r, b.r); body.t = Math.max(body.t, b.t); body.b = Math.max(body.b, b.b); }
   }
   const crown = crownOf(clips, frames, alpha);
-  return { frames, body, bodyOver, ...(crown ? { crown } : {}) };
+  return { frames, body, bodyOver, ...(crown ? { crown } : {}), poses: posesOf(clips, frames, alpha) };
 }

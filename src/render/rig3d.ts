@@ -11,6 +11,7 @@
 //           maps are sized for (rules/framing.ts FRAMING.farMax). Its height puts the typical head `frame.side` degrees
 //           under the crosshair at the starting angle, less for a body seen from farther away, and orbits that head as the
 //           view turns up and down (armFor). `frame.across` moves the lens sideways; it is 0
+//           With CAMERA.clear on it stands higher, by one fixed height per body (clear, render/clearview.ts)
 //   lens    O + the free share of the arm + the offsets below; the view = the player's yaw and pitch, nothing else
 //
 // The world cuts the arm (RigProbe): a lens keeps its clearance from everything that stops a shot (rules/camera.ts
@@ -37,6 +38,7 @@
 import { smoothLift } from './airfeet';
 import { FRAMING, cameraDistance } from '../rules/framing';
 import { CHASE_CONFIG, RETICLE_Y, armElevation, lookPitchRange, smoothDamp, type ChaseSettings, type ViewSample } from './camera';
+import { clearRise, coverOfAttack, type BodyProfile, type FollowView, type Motion } from './clearview';
 import { crownAt, LEAN_FROM, seenSize, type KeepOut, type Outline, type CrosshairZone } from './framing';
 import { CAMERA, HEIGHT_MAX, type CameraValues } from '../rules/camera';
 
@@ -292,9 +294,13 @@ export class Rig3D {
   private fy = 0;
   private probe: RigProbe | null = null;
   private ready = false; private fresh = false; private sizeSet = false;
-  private sizeV = [0, 0, 0, 0, 0, 0, 0];
+  private sizeV = [0, 0, 0, 0, 0, 0, 0, 0];
   /** the gap between the head and the crosshair in use (degrees): the row, less for a body seen from farther away */
   private sideNow = 0; private sideWant = 0;
+  /** CAMERA.clear: how far the lens is raised so the body does not cover the crosshair (m; eased when the body changes), the height
+   *  wanted, the motions that cover it all the same, the place the lens follows from on open ground at the starting angle, and
+   *  what these were worked out for */
+  raised = 0; private raiseWant = 0; private past: readonly Motion[] = []; private followAt: FollowView | null = null; private clearKey: unknown[] = [];
   /** the highest pose, the head the lens stands over (the same, or the typical one with `frame.crown`) and the
    *  reach under the feet (m), and the lens's rise in the air with the feet it was at */
   private topPose = 0; private topWant = 0; private airPeak = 0; private airDrop = 0; private airRise = 0; private airY = NaN; private airLift = 0;
@@ -397,11 +403,13 @@ export class Rig3D {
     this.turned = 0; this.lastPitch = this.userPitch; this.lastX = f.x; this.lastY = f.y; this.lastZ = f.z;
     // the law for this body, eased over CHASE_CONFIG.settle when the body changes (a tag, an evolution)
     const sh = this.law(f), D = sh.back, V = this.sizeV, st = CFG.settle;
-    if (!this.sizeSet) { this.backWant = D; this.shoulderWant = sh.shoulder; this.eyeH = f.eye; this.bodyH = f.height; this.cornerTop = sh.top; this.sideNow = this.sideWant; this.topPose = this.topWant; this.sizeSet = true; }
+    if (!this.sizeSet) { this.backWant = D; this.shoulderWant = sh.shoulder; this.eyeH = f.eye; this.bodyH = f.height; this.cornerTop = sh.top; this.sideNow = this.sideWant; this.topPose = this.topWant; this.raised = this.raiseWant; this.sizeSet = true; }
     else {
       [this.backWant, V[0]] = smoothDamp(this.backWant, D, V[0], st, dt); [this.shoulderWant, V[1]] = smoothDamp(this.shoulderWant, sh.shoulder, V[1], st, dt);
       [this.eyeH, V[2]] = smoothDamp(this.eyeH, f.eye, V[2], st, dt); [this.bodyH, V[3]] = smoothDamp(this.bodyH, f.height, V[3], st, dt);
       [this.cornerTop, V[4]] = smoothDamp(this.cornerTop, sh.top, V[4], st, dt); [this.sideNow, V[5]] = smoothDamp(this.sideNow, this.sideWant, V[5], st, dt); [this.topPose, V[6]] = smoothDamp(this.topPose, this.topWant, V[6], st, dt);
+      [this.raised, V[7]] = smoothDamp(this.raised, this.raiseWant, V[7], st, dt);
+      if (this.raiseWant === 0 && this.raised < 1e-4) this.raised = V[7] = 0;
     }
     this.bodyR = f.radius ?? f.height / 3;
     // In the air the card rises by its reach under the feet (render/airfeet.ts), and the lens rises with it as
@@ -719,13 +727,38 @@ export class Rig3D {
   /** The arm (lens − hand) at the elevation `e` (rad): it orbits the head it stands over (`cornerTop`). The card stretches by
    *  1/cos(a) at the elevation `a` the lens sees the feet at; for the arm to point at that stretched head at elevation
    *  `e`, D sin(a − e) = top (the card's stretch cap at steep angles). Terrain still cuts this arm from the anatomical eye.
-   *  The height row is added on top; with "Height grows with size" it scales with the size law */
+   *  The height row is added on top (over), and what the clear crosshair needs (`raised`) */
   private armFor(e: number, yaw = this.yaw, low = 0): [number, number, number] {
-    const D = this.backWant, top = this.cornerTop, c = D * Math.cos(e), Z = this.x.size;
-    const a = Math.min(LEAN_FROM, e + Math.asin(clamp(top / D, 0, 1)));
-    const row = clamp(this.x.height, -this.eyeH / 2, HEIGHT_MAX) * (Z.height ? Math.pow(this.bodyH / Z.reference, Z.exponent) : 1);
-    const y = D * Math.sin(e) + top / Math.cos(a) - this.eyeH + row;
+    const D = this.backWant, c = D * Math.cos(e), y = this.over(D, this.cornerTop, e, this.eyeH, this.bodyH) + this.raised;
     return [-Math.sin(yaw) * c, y - low * Math.max(0, y), -Math.cos(yaw) * c];
+  }
+
+  /** the lens's height over the eye (m) at the end of an arm `D` long at the elevation `e`, over a head `top` m up, the height row
+   *  included; with "Height grows with size" that row scales with the size law */
+  private over(D: number, top: number, e: number, eyeH: number, bodyH: number): number {
+    const Z = this.x.size, a = Math.min(LEAN_FROM, e + Math.asin(clamp(top / D, 0, 1)));
+    const row = clamp(this.x.height, -eyeH / 2, HEIGHT_MAX) * (Z.height ? Math.pow(bodyH / Z.reference, Z.exponent) : 1);
+    return D * Math.sin(e) + top / Math.cos(a) - eyeH + row;
+  }
+
+  /** CAMERA.clear for the body framed: how far the lens rises and what still covers the crosshair (render/clearview.ts). Worked out
+   *  again only when the body or a camera value it reads has changed: one fixed height per body */
+  private clear(f: Rig3DFrame, back: number, top: number) {
+    const X = this.x, C = X.clear, P = f.outline.profile;
+    if (!P || (!C.on && !C.attacks)) { this.raiseWant = 0; this.past = []; this.followAt = null; this.clearKey = []; return; }
+    const key = [P, back, top, this.sideWant, f.eye, f.height, X.look.neutral, X.height, X.size.height, X.size.reference, X.size.exponent, C.on, C.every, C.share, C.most];
+    if (key.length === this.clearKey.length && key.every((v, i) => v === this.clearKey[i])) return;
+    this.clearKey = key;
+    const e = armElevation(X.look.neutral, this.sideWant) * D2R, at = { back: back * Math.cos(e), up: f.eye + this.over(back, top, e, f.eye, f.height) };
+    const r = C.on ? clearRise(P, at, X.look.neutral * D2R, C) : { rise: 0, past: [] };
+    this.raiseWant = r.rise; this.past = r.past; this.followAt = { back: at.back, up: at.up + r.rise };
+  }
+  /** CAMERA.clear: does the whole Pokémon stay see-through while it moves (or stands), because the camera may not rise far enough? */
+  staysFaded(moving: boolean): boolean { return this.past.includes(moving ? 'move' : 'stand'); }
+  /** CAMERA.clear: the share of the time its pose is shown (`wind` s to the hit, `rest` s after it) that an attack covers the crosshair, seen
+   *  from where the camera follows this body; 0 for a body that is not measured */
+  attackCover(body: BodyProfile | undefined, m: Motion, wind: number, rest: number): number {
+    return body && this.followAt ? coverOfAttack(body, m, this.followAt, this.x.look.neutral * D2R, wind, rest) : 0;
   }
 
   /** the most of a lowered arm (share) from which the crosshair still passes the body at `CROSS_AT` of its eye's height
@@ -852,10 +885,10 @@ export class Rig3D {
    *  reaches far under its feet, so taking the rise back never adds more than about half the body's own speed */
   get liftSpan(): number { return Math.max(this.x.fall.span, 3 * this.airDrop); }
   /** how far the lens must rise (m) for the highest pose, its card `reach` m up, to stand `frame.peak` degrees under
-   *  the crosshair at the starting angle. The card stretches by 1/cos of the elevation the raised lens sees it at, so
+   *  the crosshair at the starting angle. What the clear crosshair raised it by stays on top: the body moves in the air too. The card stretches by 1/cos of the elevation the raised lens sees it at, so
    *  the height is found by iterating */
   private airNeed(reach: number): number {
-    const A = this.armFor(this.elevation(0)), flat = Math.hypot(A[0], A[2]), rest = this.eyeH + A[1];
+    const A = this.armFor(this.elevation(0)), flat = Math.hypot(A[0], A[2]), rest = this.eyeH + A[1] - this.raised;
     const line = flat * Math.tan((this.x.look.neutral + Math.min(this.x.frame.peak, this.sideNow)) * D2R);
     let y = rest;
     for (let i = 0; i < 12; i++) y = line + (this.airPeak + reach) * Math.min(1 / Math.cos(LEAN_FROM), Math.hypot(1, y / flat));
@@ -952,6 +985,7 @@ export class Rig3D {
       const e = q + this.sideWant * D2R, room = back * Math.cos(e) * (Math.tan(e) - Math.tan(q + Math.min(FR.peak, this.sideWant) * D2R));
       top = Math.max(o.stand ?? o.top, B.peak - room * Math.cos(Math.min(LEAN_FROM, e + Math.asin(clamp(B.peak / back, 0, 1)))));
     }
+    this.clear(f, back, top);
     return { back, shoulder: back * Math.tan(FR.across * D2R), top };
   }
 
