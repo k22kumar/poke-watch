@@ -272,16 +272,29 @@ export function flatLine(ctx: SimContext, e: number, x: number, z: number, ux: n
 /** has this actor pieces in the setting in force? */
 export const inPieces = (ctx: SimContext, kind: number, id: number): boolean => { if (!posed(ctx)) return false; const sp = speciesOf(ctx, kind, id); return sp !== null && rowOf(ctx, sp) !== null; };
 
-/** Where each part of enemy e stands seen from (ox, oy, oz) by an attack along the unit (ux, uy, uz) with the heading (hx, hz):
- *  `part` gets the angle beside it (rad, as a fan turns) and the half angle of its width, grown by `r`, for the cylinder or for three
- *  points of each piece. Nothing behind */
+/** Where each part of enemy e stands for a volley from (ox, oy, oz) along the unit (ux, uy, uz) with the heading (hx, hz), whose shots
+ *  stray to the side: `part` gets the angle beside it (rad) and the half angle of its width, grown by the shot's radius `r`. The
+ *  strays lie in one plane, through the way and its level side. So of a piece only what reaches that plane counts: five points
+ *  along it. Nothing behind */
 export function eachWidth(ctx: SimContext, e: number, ox: number, oy: number, oz: number, ux: number, uy: number, uz: number, hx: number, hz: number, r: number, part: (off: number, half: number) => void): void {
   const one = (x: number, y: number, z: number, R: number) => {
     const ahead = (x - ox) * ux + (y - oy) * uy + (z - oz) * uz;
-    if (ahead > 0) part(datan2((x - ox) * hz - (z - oz) * hx, ahead), datan2(R + r, ahead));
+    if (ahead > 0) part(datan2((x - ox) * hz - (z - oz) * hx, ahead), datan2(R, ahead));
   };
   bodyFrom(ux, uy, uz);
   const n = loadBody(ctx, SK.enemy, e);
-  if (!n) one(CYL.x, (CYL.y0 + CYL.y1) / 2, CYL.z, CYL.r);
-  for (let k = 0; k < n; k++) for (const u of [0.5, 0, 1]) { const q = k * 7, at = (j: number) => PIECE[q + j] + (PIECE[q + 3 + j] - PIECE[q + j]) * u; one(at(0), at(1), at(2), PIECE[q + 6]); }
+  if (!n) one(CYL.x, (CYL.y0 + CYL.y1) / 2, CYL.z, CYL.r + r);
+  // the plane's normal: across the way and its side (hz, 0, −hx)
+  const nx = -uy * hx, ny = uz * hz + ux * hx, nz = -uy * hz;
+  for (let k = 0; k < n; k++) {
+    const q = k * 7, R = PIECE[q + 6] + r, a = (PIECE[q] - ox) * nx + (PIECE[q + 1] - oy) * ny + (PIECE[q + 2] - oz) * nz, b = (PIECE[q + 3] - ox) * nx + (PIECE[q + 4] - oy) * ny + (PIECE[q + 5] - oz) * nz, d = b - a;
+    // from where to where along its middle line it lies within R of the plane
+    let u0 = 0, u1 = 1;
+    if (Math.abs(d) > 1e-9) { const p = (-R - a) / d, w = (R - a) / d; u0 = Math.max(0, Math.min(p, w)); u1 = Math.min(1, Math.max(p, w)); } else if (Math.abs(a) > R) continue;
+    if (u0 > u1) continue;
+    for (const s of [0.5, 0.25, 0.75, 0, 1]) {
+      const u = u0 + (u1 - u0) * s, off = a + d * u, at = (j: number) => PIECE[q + j] + (PIECE[q + 3 + j] - PIECE[q + j]) * u;
+      one(at(0), at(1), at(2), Math.sqrt(Math.max(0, R * R - off * off)));
+    }
+  }
 }

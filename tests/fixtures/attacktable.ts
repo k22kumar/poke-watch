@@ -7,7 +7,8 @@ import { compileMove } from '../../src/sim/moves';
 import { disposeRun } from '../../src/sim/run';
 import { SK } from '../../src/sim/spatial';
 import { freshAimState, type AimRay, type AimState, type SimContext } from '../../src/sim/types';
-import { Eyepiece, again, aimInput, aimScene, moveTo, place, shoot } from './aimscene';
+import type { HitShape } from '../../src/rules/hitbodies';
+import { Eyepiece, again, aimInput, aimScene, moveTo, place, release, shoot, statue } from './aimscene';
 import type { Box } from './testmaps';
 
 /** one move of every aimed kind (rules.aim.archetypes) */
@@ -50,13 +51,20 @@ export function look(ctx: SimContext, ray: AimRay, out = freshAimState()): AimSt
 
 export interface Row { tag: string; kind: string; state: string; /** scene indices of the enemies that count: hit by the attack, and named by the check */ hit: number[]; said: number[]; hidden: number; beside: boolean; ok: boolean; same: boolean }
 
+/** Real Pokémon in the scenes' places, each at its own size, turned and walking differently for every aim, met as in the setting
+ *  `shape` */
+export interface Cast { shape: HitShape; species: readonly string[] }
+
+/** no damage from what an attack sets off afterwards (water on an electric Pokémon, a burning tile): only its own hits count */
+const DRY = { reactions: { conduct: { light: { mult: 0 }, deep: { mult: 0 } }, overload: { light: { mult: 0 }, deep: { mult: 0 } }, tileBurn: 0 } };
+
 /** one hero on every scene: a run and its aims are made once and serve every move */
 export class Table {
   private runs = new Map<Scene, { ctx: SimContext; rays: Map<string, AimRay> }>();
-  constructor(readonly hero: string) {}
+  constructor(readonly hero: string, readonly cast?: Cast) {}
   private open(scene: Scene) {
     let r = this.runs.get(scene);
-    if (!r) this.runs.set(scene, r = { ctx: aimScene(this.hero, KINDS[0], scene.boxes), rays: new Map() });
+    if (!r) this.runs.set(scene, r = { ctx: aimScene(this.hero, KINDS[0], scene.boxes, this.cast ? { hitBody: { shape: this.cast.shape }, ...DRY } : {}), rays: new Map() });
     return r;
   }
   close(): void { for (const r of this.runs.values()) disposeRun(r.ctx); this.runs.clear(); }
@@ -66,19 +74,25 @@ export class Table {
    *  `moving`: the enemies are on the run while the check looks, and stand still for the shot */
   rows(move: string, scene: Scene, aims: [number, number][], wide = 1, moving = false): Row[] {
     const { ctx, rays } = this.open(scene), rows: Row[] = [], E = ctx.enemies, spec = compileMove(ctx.rules, move);
-    let ids: number[] = [], seen: number[] = []; // pool ids in the scene's order (they change each time); scene indices of those that count
+    const cast = this.cast, first = SCENES.indexOf(scene);
+    let pose = 0, ids: number[] = [], seen: number[] = []; // which aim; pool ids in the scene's order (they change each time); scene indices of those that count
     const set = () => {
       again(ctx, move);
       ctx.player.moves[0].spec = { ...spec, radius: spec.radius * wide };
-      ids = scene.foes.map((f) => place(ctx, ...f));
+      release(ctx);
+      if (cast) ctx.player.hp = ctx.player.maxHp; // (the puddles that the shots leave behind hurt it)
+      // (the sides of the picture, the turns between them, and the pictures of the walk all come by)
+      ids = scene.foes.map((f, k) => (cast ? statue(ctx, cast.species[(first + k) % cast.species.length], f[0], f[1], f[2], (pose * 5 + k * 3) * (Math.PI / 8), pose * 0.7 + k * 0.4) : place(ctx, ...f)));
       for (const [x, z] of scene.rocks ?? []) ctx.bodies.dmg[spawnBody(ctx, 'boulder', x, z)] = 0; // a rock the attack sends into an enemy hurts by itself
     };
     // an enemy that does not count is left out of the prediction, so it is out of the way of the shot it is compared with
     const clear = () => { ids.forEach((e, k) => { if (!seen.includes(k)) E.kill(e); }); ctx.grid.rebuild(E.hi, E.x, E.z, E.alive); };
     for (let t = 0; t < scene.foes.length; t++) for (const [u, v] of aims) {
+      pose++;
       set();
+      const e = ids[t], [fx, fy, fz, tall, r] = scene.foes[t], foe: Foe = cast ? [fx, fy, fz, E.tall[e], E.radius[e]] : [fx, fy, fz, tall, r];
       let ray = rays.get(`${t} ${u} ${v}`);
-      if (!ray) rays.set(`${t} ${u} ${v}`, ray = { ...rayOn(new Eyepiece(ctx), scene.foes[t], u, v) });
+      if (!ray) rays.set(`${t} ${u} ${v}`, ray = { ...rayOn(new Eyepiece(ctx), foe, u, v) });
       if (moving) for (const e of ids) { E.vx[e] = 3; E.vz[e] = -2; }
       const A = look(ctx, ray), kind = spec.archetype, said = A.hits.map((e) => ids.indexOf(e)), state = A.state, beside = A.hitKind !== SK.enemy;
       seen = ids.flatMap((e, k) => (enemyCounts(ctx, e) ? [k] : []));
@@ -97,7 +111,7 @@ export class Table {
         R.range = real;
       }
       const hit = hurt.filter((k) => seen.includes(k));
-      rows.push({ tag: `${this.hero}, ${move} × ${wide}, ${scene.name}, aimed at ${t} ${u}/${v}`, kind, state, hit, said, hidden: ids.length - seen.length, beside,
+      rows.push({ tag: `${this.hero}, ${cast ? `${cast.shape}, ` : ''}${move} × ${wide}, ${scene.name}, aimed at ${t} ${u}/${v}`, kind, state, hit, said, hidden: ids.length - seen.length, beside,
         ok: (hit.length > 0) === (state === 'target'), same: hit.length === said.length && hit.every((k) => said.includes(k)) });
     }
     return rows;

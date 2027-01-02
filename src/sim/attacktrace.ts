@@ -541,24 +541,29 @@ function stray(ctx: SimContext, s: MoveSpec, A: AimState, off: number): void {
 }
 /** the paths a volley's prediction spreads over its stray, and a cone's over its width */
 const SAMPLES = 5;
-/** where across an enemy's width a volley's possible shots are tried, as shares of its half width: something may hide its middle */
-const ACROSS = [0, 0.5, -0.5, 0.95, -0.95];
+/** rad between the possible shots tried across an enemy's width: something may hide all of it but a gap */
+const ACROSS = 0.01;
+/** m: how much farther to the side and up a part may stand for a stray than for the straight shot (the way decides where the parts of a
+ *  sprite's body are: sim/hitbody.ts) */
+const TURNED = 0.1;
+const WIDTHS: number[] = [];
 /** A volley: its first shot flies straight, each other one strays by chance. Followed: the middle, the two edges and between,
- *  and, when none of those hits, the possible shots at each enemy across its width, until one hits */
+ *  and, when none of those hits, the possible shots at each enemy: at the middles of its parts, then all across it, until one hits */
 function volley(ctx: SimContext, s: MoveSpec, A: AimState): void {
   const most = s.count > 1 ? ctx.rules.archetypes.barrage.stray : 0, n = most > 0 ? SAMPLES : 1, E = ctx.enemies, reach = shotReach(ctx, s);
   GHOST.clear();
   for (let k = 0; k < n; k++) { OUT.paths++; stray(ctx, s, A, n < 2 ? 0 : (k / (n - 1) - 0.5) * 2 * most); }
   if (n < 2 || OUT.hits.length) return;
   launchHeading(ctx, A.ux, A.uz);
-  const offs: number[] = [];
   for (let e = 0; e < E.hi && !OUT.hits.length; e++) {
     if (!E.alive[e]) continue;
     if (dhypot(E.x[e] - A.ox, E.z[e] - A.oz) - hitReach(ctx, e) - s.radius > reach) continue;
-    offs.length = 0;
-    eachWidth(ctx, e, A.ox, A.oy, A.oz, A.ux, A.uy, A.uz, HEAD.x, HEAD.z, s.radius, (off, half) => { if (Math.abs(off) <= most + half) for (const k of ACROSS) offs.push(off + half * k); });
-    if (!offs.length || !counts(ctx, e)) continue;
-    for (let k = 0; k < offs.length && !OUT.hits.length; k++) stray(ctx, s, A, offs[k] < -most ? -most : offs[k] > most ? most : offs[k]);
+    WIDTHS.length = 0;
+    eachWidth(ctx, e, A.ox, A.oy, A.oz, A.ux, A.uy, A.uz, HEAD.x, HEAD.z, s.radius + TURNED, (off, half) => { if (Math.abs(off) <= most + half) WIDTHS.push(off - half, off + half); });
+    if (!WIDTHS.length || !counts(ctx, e)) continue;
+    const within = (a: number) => (a < -most ? -most : a > most ? most : a);
+    for (let k = 0; k < WIDTHS.length && !OUT.hits.length; k += 2) stray(ctx, s, A, within((WIDTHS[k] + WIDTHS[k + 1]) / 2));
+    for (let a = -most; a <= most && !OUT.hits.length; a += ACROSS) for (let k = 0; k < WIDTHS.length; k += 2) if (a >= WIDTHS[k] && a <= WIDTHS[k + 1]) { stray(ctx, s, A, a); break; }
   }
 }
 /** the way along the attack's middle line, when it meets nobody: does the world stop it short of the aim? */

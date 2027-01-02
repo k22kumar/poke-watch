@@ -79,6 +79,28 @@ export function moveTo(ctx: SimContext, e: number, x: number, y: number, z: numb
   ctx.grid.rebuild(E.hi, E.x, E.z, E.alive);
 }
 
+/** Enemies that hold a pose where they stand (task HB2): their place, facing and walk clock are put back after the enemies' turn in
+ *  each tick, so an attack meets the body that the check looked at */
+const HELD = new WeakMap<SimContext, Map<number, [x: number, y: number, z: number, facing: number, animT: number]>>();
+/** let go of every one of them */
+export const release = (ctx: SimContext) => HELD.get(ctx)?.clear();
+/** a real `species` with its feet at (x, y, z), its own size, turned to `facing` with `animT` on its walk clock: it holds that */
+export function statue(ctx: SimContext, species: string, x: number, y: number, z: number, facing: number, animT: number): number {
+  const E = ctx.enemies, e = spawnEnemy(ctx, species, x, z);
+  E.spawnT[e] = 1; E.hp[e] = E.maxHp[e] = 1e6; E.speed[e] = 0; E.dmg[e] = 0; E.roles[e] = 0; E.ability[e] = 0;
+  let held = HELD.get(ctx);
+  if (!held) {
+    HELD.set(ctx, held = new Map());
+    const all = held, k = ctx.systems.findIndex((s) => s.name === 'enemies');
+    if (k < 0) throw new Error('no enemies system');
+    ctx.systems.splice(k + 1, 0, { name: 'held', update: () => { for (const [i, p] of all) if (E.alive[i]) { E.x[i] = p[0]; E.y[i] = p[1]; E.z[i] = p[2]; E.facing[i] = p[3]; E.animT[i] = p[4]; } } });
+  }
+  moveTo(ctx, e, x, y, z);
+  E.facing[e] = facing; E.animT[e] = animT;
+  held.set(e, [E.x[e], E.y[e], E.z[e], E.facing[e], E.animT[e]]);
+  return e;
+}
+
 /** the game's camera at rest behind the hero */
 export class Eyepiece {
   readonly rig = new Rig3D();

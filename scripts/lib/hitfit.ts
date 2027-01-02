@@ -210,21 +210,21 @@ export function partWay(A: Picture, a: Raw, B: Picture, p: number): number {
 
 const SEED = 20270101;
 /** how far under the feet a piece may reach (share of the core) */
-const UNDER = 0.08;
+export const UNDER = 0.08;
 /** what the way to the neighbours costs for each share of the core (the mean over the ends), and what each share of backing under
  *  BACK costs */
 const NEAR = 0.2, BACK = 0.5, BACKING = 1;
 /** what a piece more must add to the overlap */
 const WORTH = 0.012;
 
-interface Reach { side: number; up: number }
-function reachOfPictures(Ps: Picture[]): Reach {
+export interface Reach { side: number; up: number }
+export function reachOfPictures(Ps: Picture[]): Reach {
   const B: Reach = { side: 0, up: 0 };
   for (const P of Ps) P.body.forEach((v, i) => { if (v) { const k = i % (P.w * P.h); B.side = Math.max(B.side, Math.abs((k % P.w) + 0.5 - P.mid) * P.t); B.up = Math.max(B.up, (Math.floor(k / P.w) + 1) * P.t); } });
   return B;
 }
 /** keep the body inside the reach of the pictures: beyond it an empty piece would cost nothing */
-function tidy(s: Raw, B: Reach): Raw {
+export function tidy(s: Raw, B: Reach): Raw {
   for (let o = 0; o < s.length; o += 7) {
     s[o + 6] = Math.min(B.up, Math.max(0.05, s[o + 6]));
     const least = Math.max(0, s[o + 6] - UNDER);
@@ -249,7 +249,7 @@ function apart(a: Raw, b: Raw): number {
   for (let o = 0; o < a.length; o += 7) for (const j of [0, 3]) d += Math.sqrt((a[o + j] - b[o + j]) ** 2 + (a[o + j + 1] - b[o + j + 1]) ** 2 + (a[o + j + 2] - b[o + j + 2]) ** 2);
   return d / (a.length / 7) / 2;
 }
-function costOf(P: Picture, s: Raw, near: Raw[]): number {
+export function costOf(P: Picture, s: Raw, near: Raw[]): number {
   const f = look(P, s);
   let c = 1 - f.iou + BACKING * Math.max(0, BACK - f.backed) + 0.25 * Math.max(0, f.worst - 0.2);
   for (const n of near) c += (NEAR * apart(s, n)) / near.length;
