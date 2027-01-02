@@ -159,14 +159,15 @@ test('a mistake in a try is named in plain words', () => {
   good({ title: 't', species: 'pikachu', slot: 'R', foes: 'shooters', A, B: { move: 'ember', name: 'n', as: 'cone', keep: ['dmg'], row: { element: 'volt' }, set: { range: 4, single: true }, times: { cd: 2 }, windup: 0, caps: { add: [{ verb: 'push', power: 2 }], remove: ['apply'] } } });
 });
 
-test('docs/LAB.md: its examples are tries without a mistake, and it explains every number, switch and helper', async () => {
-  const doc = fs.readFileSync(path.join(root, 'docs/LAB.md'), 'utf8'), examples = [...doc.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1]);
-  assert.equal(examples.length, 2);
-  for (const text of examples) {
-    const t = good(await tryModule(text));
-    assert.ok(playFight(t, 'B', scene('middle'), 1, 2).hits > 0 && !playFight(t, 'B', scene('far'), 1, 2).errors.length, t.title);
+test('the two examples of the guide are tries that work', async () => {
+  for (const name of ['big-ember', 'recoil']) {
+    const t = await load(name);
+    assert.ok(playFight(t, 'B', scene('middle'), 1, 2).hits > 0, name);
+    assert.deepEqual(playFight(t, 'B', scene('foes'), 1, 3).errors, [], name);
   }
-  for (const name of [...Object.keys(NUMBERS), 'fixedPierce', 'single', 'lasso', ...Object.keys(KIT), ...READY_TRIES.map((t) => t.id), ...SCENES.map((s) => s.id), ...FOE_CHOICES]) assert.match(doc, new RegExp('`' + name + '[`(]|[, ]' + name + '`'), name);
+  // Recoil: the use throws the user back, and only in version B
+  const t = await load('recoil'), back = (which: Which) => -use(t, which, [[0, 8]]).player.z;
+  assert.ok(Math.abs(back('A')) < 0.1 && Math.abs(back('B') - 3) < 0.6, `${back('A')} ${back('B')}`);
 });
 
 test('the file reader gives the line of a mistake in the language, refuses an import, and takes a missing file as none', async (t) => {

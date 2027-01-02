@@ -68,7 +68,7 @@ npx tsx scripts/lab.ts --seconds 5 --runs 1
 
 The command prints a mistake in the file, or a short report.
 
-The file is plain JavaScript. It exports one try. It cannot import anything. The example sentence above is this file:
+The file is plain JavaScript. It exports one try. It cannot import anything. The example sentence above is this file (`tests/fixtures/labtries/big-ember.mjs`):
 
 ```js
 export default {
@@ -118,27 +118,30 @@ The numbers for `set` and `times`:
 | `spread` | radians between two shots of one use |
 | `coatDepth` | the coat that it leaves: 1 light, 2 deep |
 | `selfRoot` | seconds that the user cannot walk after it fires |
-| `landHeat`, `bramble` | m of hot ground, or of a grass patch, where the shot lands |
+| `bramble` | m of a grass patch where a lob lands |
+| `landHeat` | m of heat on the ground where the shot ends |
 | `ccT` | seconds of its root |
-| `trailHeat` | m of hot ground behind a dash |
+| `trailHeat` | m of heat on the ground behind a dash |
+
+On the ground, heat lights a grass patch, dries wet ground and melts ice. Cold freezes wet ground. Charge runs through wet ground. On bare grass only `wet` and a grass patch leave something (`src/sim/cells.ts`).
 
 The switches for `set`: `fixedPierce` (its `pierce` does not grow), `single` (a strike hits only the nearest enemy), `lasso` (its pull lifts light Pokémon). A kind reads only the numbers that it uses. A name that does not
 exist is a mistake, and the message says which name is near.
 
 ### Quick code
 
-A new kind of move needs a function. It runs in place of the kind's own attack:
+A new kind of move needs a function. It runs in place of the kind's own attack (`tests/fixtures/labtries/recoil.mjs`):
 
 ```js
-export default ({ shotsOf, onShotEnd, applyAgent }) => ({
-  title: 'Ember that leaves fire', species: 'charmander',
+export default ({ hop }) => ({
+  title: 'Ember or Recoil', species: 'charmander',
   A: { move: 'ember' },
   B: {
-    move: 'ember', name: 'Fire Starter',
+    move: 'ember', name: 'Recoil', times: { dmg: 2 },
     cast(ctx, s, slot, base) {
-      for (const i of shotsOf(ctx, base)) onShotEnd(ctx, i, (_, struck) => {
-        if (!struck.length) applyAgent(ctx, 'heat', ctx.projectiles.x[i], ctx.projectiles.z[i], 1.5);
-      });
+      if (!base()) return false;
+      const look = ctx.player.facing;
+      hop(ctx, -Math.sin(look), -Math.cos(look), 3);
     },
   },
 });
@@ -161,7 +164,7 @@ export default ({ shotsOf, onShotEnd, applyAgent }) => ({
 | `readShot`, `spawnCopy` | copy a shot |
 | the game's own | `damageEnemy`, `healPlayer`, `fanTurn`, `applyAgent`, `spawnEnemy`, `compileMove`, `nearestEnemy`, `enemiesInRadius`, `hitScratch`, `worldOf`, `GROUND`, `PK`, `ZK` |
 
-`tests/fixtures/labtries/` holds six moves as examples: U-turn and Web Turn, Fury Cutter and Healing Cutter, Leech Seed and Split Shot. Quick code never becomes game code. Task MK gives the game its own signals for these
+`tests/fixtures/labtries/` holds six more moves as examples: U-turn and Web Turn, Fury Cutter and Healing Cutter, Leech Seed and Split Shot. Quick code never becomes game code. Task MK gives the game its own signals for these
 moments.
 
 ## The report
