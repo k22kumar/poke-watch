@@ -143,6 +143,7 @@ test('a mistake in a try is named in plain words', () => {
   assert.match(wrong({ A: { move: 'ember', times: { dmg: 'two' } } }), /times\.dmg must be a number/);
   assert.match(wrong({ A: { move: 'ember', as: 'beem' } }), /attack kind "beem"\. Did you mean "beam"\?/);
   assert.match(wrong({ A: { move: 'ember', row: { element: 'fire' } } }), /no element "fire".*blaze/);
+  assert.match(wrong({ A: { move: 'ember', row: { ailment: 'burnn' } } }), /no ailment "burnn"\. Did you mean "burn"\?/);
   assert.match(wrong({ A, species: 'charmandr' }), /Did you mean "charmander"\?/);
   assert.match(wrong({ A, slot: 'middle' }), /left, right, R/);
   assert.match(wrong({ A, foes: 'many' }), /none, shooters, chargers, both/);
@@ -150,6 +151,9 @@ test('a mistake in a try is named in plain words', () => {
   assert.match(wrong({ A: { move: 'growth', as: 'bolt' } }), /status move has no attack kind/);
   assert.match(wrong({ A: { move: 'ember', cast: 3 } }), /cast must be a function/);
   assert.match(wrong({ A: { move: 'ember', caps: { add: [{ verb: 'lift' }] } } }), /lift/);
+  for (const add of [[null], ['push'], [{ verb: 'push' }]]) assert.match(wrong({ A: { move: 'ember', caps: { add } } }), /caps\.add does not know/);
+  assert.match(wrong({ A: { move: 'ember', as: 'beam', keep: 'dmg' } }), /keep must be a list/);
+  assert.match(wrong({ A: { move: 'ember', caps: { remove: 'push' } } }), /caps\.remove must be a list/);
   assert.match(wrong(() => { throw new Error('no'); }), /function that makes the versions stopped: Error: no/);
   // everything that a try can hold at once
   good({ title: 't', species: 'pikachu', slot: 'R', foes: 'shooters', A, B: { move: 'ember', name: 'n', as: 'cone', keep: ['dmg'], row: { element: 'volt' }, set: { range: 4, single: true }, times: { cd: 2 }, windup: 0, caps: { add: [{ verb: 'push', power: 2 }], remove: ['apply'] } } });

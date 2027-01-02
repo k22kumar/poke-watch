@@ -8,6 +8,7 @@ import { defaultRules, type Rules } from '../rules/defaults';
 import { ELEMENTS } from '../rules/elements';
 import { MOVE_BY_KEY, archetypeOverrides, type MoveData } from '../rules/moves';
 import { SPECIES_BY_ID } from '../rules/species';
+import { AILMENTS } from '../sim/combat';
 import { ARCHETYPES, compileMove } from '../sim/moves';
 import type { MoveSpec, SimContext } from '../sim/types';
 import { FOE_CHOICES, type FoeChoice } from './data';
@@ -117,16 +118,21 @@ function checkVersion(v: unknown, who: string, say: (m: string) => void) {
   if (v.as !== undefined && (row.cls ?? MOVE_BY_KEY[v.move as string].cls) === 'status') say(`${who}: a status move has no attack kind. Add row: { cls: 'special', power: 40 }, or start from another move`);
   if (row.element !== undefined && !ELEMENTS.includes(row.element as never)) say(`${who}: ${unknown('element', row.element, ELEMENTS)}. The elements: ${ELEMENTS.join(', ')}`);
   if (row.cls !== undefined && !['physical', 'special', 'status'].includes(row.cls as string)) say(`${who}: cls is physical, special or status, not "${String(row.cls)}"`);
+  if (row.ailment !== undefined && !AILMENTS.includes(row.ailment as never)) say(`${who}: ${unknown('ailment', row.ailment, AILMENTS)}. The ailments: ${AILMENTS.join(', ')}`);
+  if (row.statusKind !== undefined && !['buff', 'weather', 'trap'].includes(row.statusKind as string)) say(`${who}: statusKind is buff, weather or trap, not "${String(row.statusKind)}"`);
   for (const k of ['power', 'priority', 'ailmentChance', 'drain', 'hits']) if (row[k] !== undefined && !Number.isFinite(row[k])) say(`${who}: row.${k} must be a number`);
-  for (const k of (Array.isArray(v.keep) ? v.keep : v.keep === undefined ? [] : [v.keep]) as string[]) if (!numbers.includes(k)) say(`${who}, keep: ${unknown('number', k, numbers)}`);
+  for (const [name, list] of [['keep', v.keep], ['caps.add', caps.add], ['caps.remove', caps.remove]] as const) if (list !== undefined && !Array.isArray(list)) say(`${who}: ${name} must be a list [ … ]`);
+  for (const k of Array.isArray(v.keep) ? v.keep : []) if (!numbers.includes(k)) say(`${who}, keep: ${unknown('number', k, numbers)}`);
   for (const [name, o] of [['set', set], ['times', times]] as const) for (const [k, n] of Object.entries(o)) {
     if (!numbers.includes(k)) continue;
     if (!Number.isFinite(n)) say(`${who}: ${name}.${k} must be a number`);
     else if (name === 'times' && (n as number) < 0) say(`${who}: times.${k} must not be below 0`);
   }
   if (v.windup !== undefined && !(Number.isFinite(v.windup) && (v.windup as number) >= 0)) say(`${who}: windup is a number of seconds from 0`);
-  for (const c of (Array.isArray(caps.add) ? caps.add : []) as Cap[]) {
-    if (c.verb === 'push' || c.verb === 'hold' ? ![1, 2, 3, 4].includes(c.power) : c.verb === 'apply' ? !['heat', 'wet', 'cold', 'charge'].includes(c.agent) : !['hit', 'create'].includes(c.verb)) say(`${who}: caps.add does not know ${JSON.stringify(c)}`);
+  for (const one of Array.isArray(caps.add) ? caps.add : []) {
+    const c = (isRecord(one) ? one : {}) as { verb?: string; power?: number; agent?: string };
+    const known = c.verb === 'push' || c.verb === 'hold' ? [1, 2, 3, 4].includes(c.power!) : c.verb === 'apply' ? ['heat', 'wet', 'cold', 'charge'].includes(c.agent!) : ['hit', 'create'].includes(c.verb!);
+    if (!known) say(`${who}: caps.add does not know "${c.verb ?? String(one)}" as it is written. Examples: { verb: 'push', power: 2 }, { verb: 'apply', agent: 'wet', depth: 1 }`);
   }
   if (v.cast !== undefined && typeof v.cast !== 'function') say(`${who}: cast must be a function`);
 }

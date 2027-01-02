@@ -36,15 +36,12 @@ export class MoveLab {
       if (e.code !== FLIP_KEY || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !hooks.free()) return;
       if (this.bench.flip()) e.preventDefault();
     });
-    this.ready = new Promise((done) => {
-      onLabTry(async ({ text, error }) => {
-        let source: unknown, wrong = error;
-        // null: the file exports nothing. undefined: there is no file
-        if (text && !wrong) try { source = await load(text) ?? null; } catch (e) { wrong = errorText(e); }
-        this.bench.file(source, wrong);
-        this.draw();
-        done();
-      });
+    this.ready = onLabTry(async ({ text, error }) => {
+      let source: unknown, wrong = error;
+      // null: the file exports nothing. undefined: there is no file
+      if (text && !wrong) try { source = await load(text) ?? null; } catch (e) { wrong = errorText(e); }
+      this.bench.file(source, wrong);
+      this.draw();
     });
   }
 
