@@ -75,7 +75,7 @@ export interface ThreeFrame {
 }
 
 /** a creature sheet's draw facts as the page's renderer sized them (render/renderer.ts `sheetInfo`) */
-export interface ThreeSheet { scale: number; walkRate: number; outline?: Outline }
+export interface ThreeSheet { scale: number; outline?: Outline }
 
 /** one map, as the scene builds it */
 export interface ThreeWorld {

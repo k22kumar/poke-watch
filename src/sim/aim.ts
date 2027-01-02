@@ -53,6 +53,7 @@ import { partnerFootprint, partnerRadius } from '../rules/sizing';
 import { datan2, dcos, dhypot, dsin } from '../core/detmath';
 import type { AimState, MoveSpec, SimContext } from './types';
 import { tpl } from './bodies';
+import { AT, CYL, PIECE, WAY_T, bodyFrom, enterPiece, loadBody, wayTo } from './hitbody';
 import { worldOf } from './worldquery';
 
 const CAM = new Contacts(32);
@@ -210,26 +211,34 @@ export function enemyCounts(ctx: SimContext, e: number): boolean {
   return countsFrom(ctx, e, frameEye(ctx, COUNT_EYE));
 }
 function countsFrom(ctx: SimContext, e: number, eye: BodyAt): boolean {
-  const E = ctx.enemies;
-  return seen(ctx, eye, E.x[e], E.z[e], E.radius[e], E.y[e], E.tall[e]);
+  const E = ctx.enemies, x = E.x[e], z = E.z[e];
+  bodyFrom(x - eye.x, E.y[e] + E.tall[e] / 2 - eye.y, z - eye.z);
+  return seen(ctx, eye, x, z, loadBody(ctx, SK.enemy, e));
 }
-/** does the eye see a point of the upright cylinder, and the picture show one? */
-function seen(ctx: SimContext, eye: BodyAt, cx: number, cz: number, r: number, y: number, h: number): boolean {
+/** the points of a body that are asked for (rules.aim.sight): `n` of them, x, y and z after another */
+let POINTS = new Float64Array(3 * 16);
+/** does the eye see a point of the loaded body (`n` pieces, 0: the cylinder in CYL), whose middle stands at (cx, cz), and the
+ *  picture show one? */
+function seen(ctx: SimContext, eye: BodyAt, cx: number, cz: number, n: number): boolean {
   const W = worldOf(ctx), R = ctx.rules.aim.sight, ray = ctx.input.aim;
   const vx = cx - eye.x, vz = cz - eye.z, vl = dhypot(vx, vz), sx = vl > 1e-6 ? -vz / vl : 1, sz = vl > 1e-6 ? vx / vl : 0;
-  let eyed = false;
-  for (let k = 0; k < R.length && !eyed; k++) {
-    const a = R[k][0] * r;
-    eyed = W.segmentClear(eye.x, eye.y, eye.z, cx + sx * a, y + h * R[k][1], cz + sz * a, MASK.los, QF.tops);
+  const most = R.length * Math.max(1, n);
+  if (POINTS.length < most * 3) POINTS = new Float64Array(most * 3);
+  for (let k = 0, o = 0; k < R.length; k++) for (let p = 0; p < Math.max(1, n); p++, o += 3) {
+    // on a piece: as high between its lower and its higher end, and as far beside its middle line
+    const q = p * 7, lo = n && PIECE[q + 1] > PIECE[q + 4] ? 3 : 0, a = R[k][0] * (n ? PIECE[q + 6] : CYL.r), u = R[k][1], at = (j: number) => PIECE[q + lo + j] + (PIECE[q + 3 - lo + j] - PIECE[q + lo + j]) * u;
+    POINTS[o] = (n ? at(0) : cx) + sx * a; POINTS[o + 1] = n ? at(1) : CYL.y0 + (CYL.y1 - CYL.y0) * u; POINTS[o + 2] = (n ? at(2) : cz) + sz * a;
   }
+  let eyed = false;
+  for (let o = 0; o < most * 3 && !eyed; o += 3) eyed = W.segmentClear(eye.x, eye.y, eye.z, POINTS[o], POINTS[o + 1], POINTS[o + 2], MASK.los, QF.tops);
   if (!eyed || !ray) return eyed;
   // the picture: from the lens, starting where the way passes the Pokémon's plane
   const L = Math.sqrt(ray.dx * ray.dx + ray.dy * ray.dy + ray.dz * ray.dz);
   if (!(L > 1e-6)) return eyed;
   const dx = ray.dx / L, dy = ray.dy / L, dz = ray.dz / L;
   const near = (eye.ax - ray.ox) * dx + (eye.ay - ray.oy) * dy + (eye.az - ray.oz) * dz;
-  for (let k = 0; k < R.length; k++) {
-    const a = R[k][0] * r, tx = cx + sx * a, ty = y + h * R[k][1], tz = cz + sz * a;
+  for (let o = 0; o < most * 3; o += 3) {
+    const tx = POINTS[o], ty = POINTS[o + 1], tz = POINTS[o + 2];
     const lx = tx - ray.ox, ly = ty - ray.oy, lz = tz - ray.oz, d = lx * dx + ly * dy + lz * dz;
     const f = near > 0 && d > near ? near / d : 0;
     if (W.segmentClear(ray.ox + lx * f, ray.oy + ly * f, ray.oz + lz * f, tx, ty, tz, MASK.los, QF.tops)) return true;
@@ -302,6 +311,24 @@ function passBy(x: number, z: number, r: number, y0: number, y1: number): void {
   GAP_T = t;
 }
 
+/** The same for the loaded body of `n` pieces: the gap to the nearest of them. GAP_T is where the line passes the body's middle
+ *  (x, y, z), whichever piece is nearest, so it has no step between two of them */
+function passPieces(n: number, x: number, y: number, z: number): void {
+  GAP = Infinity; GAP_IN = -1; GAP_S = GAP_U = 0;
+  GAP_T = (x - sx) * dx + (y - sy) * dy + (z - sz) * dz;
+  for (let k = 0; k < n; k++) {
+    const enter = enterPiece(k, sx, sy, sz, dx, dy, dz, FOLLOW, 0);
+    if (enter >= 0) { GAP = GAP_S = GAP_U = 0; if (GAP_IN < 0 || enter < GAP_IN) GAP_IN = enter; continue; }
+    if (GAP === 0) continue;
+    const d = wayTo(k, sx, sy, sz, dx, dy, dz, FOLLOW), gap = d - PIECE[k * 7 + 6];
+    if (!(gap < GAP)) continue;
+    const f = d > 1e-9 ? gap / d : 0, gx = (sx + dx * WAY_T - AT.x) * f, gy = (sy + dy * WAY_T - AT.y) * f, gz = (sz + dz * WAY_T - AT.z) * f;
+    GAP = gap; GAP_S = gx * rightX + gz * rightZ; GAP_U = gx * upX + gy * upY + gz * upZ;
+  }
+}
+/** m: how far the crosshair's line is followed (rules.aim.sightRange) */
+let FOLLOW = 0;
+
 /** what stands near the crosshair, in the order it was found: its id (a body of the pool b: -2 - b), how far along the line it
  *  stands (never past what the crosshair rests on), its gap (rad), its lean, its claim before the others', how much the lean
  *  may have fallen and risen since the crosshair left it, where the line enters it when the crosshair is on it (else -1), and
@@ -336,8 +363,8 @@ function settle(ctx: SimContext, most: number): void {
   for (let k = 0; k < nN && nearN < most; k++) {
     const at = order[k], b = -2 - nId[at];
     if (!nSees[at]) {
-      const r = b >= 0 ? tpl(ctx, b).radius : 0;
-      nSees[at] = (b >= 0 ? seen(ctx, COUNT_EYE, B.x[b], B.z[b], r, B.y[b], 2 * r) : countsFrom(ctx, nId[at], COUNT_EYE)) ? 1 : 2;
+      if (b >= 0) loadBody(ctx, SK.body, b);
+      nSees[at] = (b >= 0 ? seen(ctx, COUNT_EYE, B.x[b], B.z[b], 0) : countsFrom(ctx, nId[at], COUNT_EYE)) ? 1 : 2;
     }
     if (nSees[at] === 1) near[nearN++] = at;
   }
@@ -360,10 +387,12 @@ function leanRoom(most: number, side: number, up: number, far: number): void {
   FALL = bent(up * aUp > 0 ? up * back : up, 1);
   RISE = bent(up * aUp < 0 ? up * back : up, -1);
 }
-/** weigh the upright cylinder (x, z, radius r, y0 to y0 + h). Pass 0 takes those with a claim of their own (`may`: only an
+/** weigh the body of actor (kind, id of the list), which stands at (x, z) from y0 to y0 + h with radius r, or has pieces. Pass 0 takes those with a claim of their own (`may`: only an
  *  enemy has one), pass 1 those that may take part of one away */
 function consider(ctx: SimContext, pass: number, id: number, x: number, z: number, r: number, y0: number, h: number, may: boolean, on: boolean): void {
-  const R = ctx.rules.aim.distance, bound = Math.sqrt(r * r + h * h / 4), fade = R.fade * DEG;
+  const R = ctx.rules.aim.distance, fade = R.fade * DEG, n = id >= 0 ? loadBody(ctx, SK.enemy, id) : 0;
+  let bound = Math.sqrt(r * r + h * h / 4);
+  if (n) { bound = 0; for (let q = 0; q < n * 7; q += 7) for (let e = 0; e < 6; e += 3) bound = Math.max(bound, Math.sqrt((PIECE[q + e] - x) ** 2 + (PIECE[q + e + 1] - y0 - h / 2) ** 2 + (PIECE[q + e + 2] - z) ** 2) + PIECE[q + 6]); }
   const vx = x - sx, vy = y0 + h / 2 - sy, vz = z - sz, tc = vx * dx + vy * dy + vz * dz;
   if (tc + bound <= 0) return;
   const off = Math.sqrt(Math.max(0, vx * vx + vy * vy + vz * vz - tc * tc)) - bound;
@@ -373,7 +402,7 @@ function consider(ctx: SimContext, pass: number, id: number, x: number, z: numbe
     const least = datan2(off, tc + bound + aArm);
     if (pass === 0 ? least > datan2(aLead, 1) + Math.max(fade, datan2(aP, Math.max(1e-3, tc - bound)) / R.turnFade) : least * 0.5 > aReach) return;
   }
-  passBy(x, z, r, y0, y0 + h);
+  if (n) passPieces(n, x, y0 + h / 2, z); else passBy(x, z, r, y0, y0 + h);
   const direct = GAP === 0 && GAP_IN < aRest;
   if (!direct && (!on || GAP_T <= 0)) return;
   // one that stands past what the crosshair rests on has the distance of that, so nothing jumps when it comes nearer
@@ -404,12 +433,15 @@ function aimDistance(ctx: SimContext, rest: number, wx: number, wy: number, wz: 
   aRest = rest; aBack = on ? datan2(p, rest) : 0; aP = p; aArm = arm; aMid = mid; aLead = lead; aReach = 0;
   if (on) { aSide = (wx * rightX + wz * rightZ) / p; aUp = (wx * upX + wy * upY + wz * upZ) / p; }
   roomFor(E.cap + B.cap);
+  FOLLOW = ctx.rules.aim.sightRange;
+  bodyFrom(dx, dy, dz);
   for (let e = 0; e < E.hi; e++) if (enemyLive(ctx, e)) consider(ctx, 0, e, E.x[e], E.z[e], E.radius[e], E.y[e], E.tall[e], true, on);
   if (!nN) return;
   frameEye(ctx, COUNT_EYE);
   settle(ctx, R.most);
   if (!nearN) return;
   if (on) {
+    bodyFrom(dx, dy, dz);
     for (let k = 0; k < nearN; k++) { const at = near[k]; aReach = Math.max(aReach, nFall[at] + nLean[at] - aBack); }
     for (let e = 0; e < E.hi; e++) if (enemyLive(ctx, e)) consider(ctx, 1, e, E.x[e], E.z[e], E.radius[e], E.y[e], E.tall[e], true, on);
     for (let b = 0; b < B.hi; b++) if (B.alive[b] && !held(ctx, SK.body, b)) { const r = tpl(ctx, b).radius; consider(ctx, 1, -2 - b, B.x[b], B.z[b], r, B.y[b], 2 * r, false, on); }

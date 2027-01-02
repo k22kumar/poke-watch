@@ -57,6 +57,7 @@ second source. *(DA2 turns this table into a list in code and adds a search comm
 | Pokémon: preferences, restrictions, size pins | `src/rules/profiles.ts` | yes | docs/SIZING.md, docs/LOCOMOTION.md |
 | Pokémon: kits, the hero pick | `src/rules/heroes.ts` | yes | docs/HEROES.md |
 | Pokémon: body, sight and attack origins | `src/rules/anatomy.ts`, `extent.ts` | yes | docs/WORLDGEN3D.md Q15c |
+| Pokémon: what an attack meets (the trial, its setting, the corrections by hand, how the art is drawn) | `rules.hitBody`, `src/rules/hitbodies.ts`; the pieces and the pictures' times: generated, `src/content/hitbodies.ts` | yes | docs/SIZING.md "The hit body", docs/PIPELINE.md |
 | Types and their chart | `src/rules/elements.ts` | yes | docs/SPECIES.md |
 | Moves by kind | `rules.archetypes`, `src/rules/moves.ts` | yes | docs/HEROES.md |
 | Aiming, and what a move needs (its origin, its room, a target, whether walls stop it) | `rules.aim`, read through `src/rules/moveneeds.ts` | yes | docs/THIRD_PERSON.md "Aiming and attacks" |

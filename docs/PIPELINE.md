@@ -100,6 +100,30 @@ node scripts/build-content.mjs --catalogue-only --catalogue-out DIR   # isolated
 8. **Cry**: `cries/pokemon/<era>/<id>.ogg` for the chosen era (`--cry-era`, default `latest`), falling back to the other era when the file is missing or not a real OGG/WAV (upstream's `latest/25.ogg` is an MP3); `fetch-sources` checks out both eras. The content build adds an MP3 transcode (ffmpeg) and records loudness and length. The era actually used is stored per cry.
 9. **Validate and report**: column/duration mismatch, missing direction rows, missing shadow sheets, missing cries or portraits are reported per species. The output has a preview contact sheet and `report.json` with every source URL and its SHA-256.
 
+## The hit bodies
+
+`npx tsx scripts/hitfit.ts --write` makes `src/content/hitbodies.ts` from the pictures (task HB2; the method: `scripts/lib/hitfit.ts`; what
+the game does with it: docs/SIZING.md "The hit body"). It takes about a minute. The file holds three things:
+- the fingerprint of the art it was made from;
+- how long each standing and walking picture shows, for every Pokémon with art (the renderer reads this too);
+- the hit bodies of the trial's Pokémon (`rules.hitBody.trial`).
+
+**After an art change** `tests/hitbodies.test.ts` fails. Then:
+1. Run `npx tsx scripts/hitfit.ts --write`.
+2. Look at the bodies: `npx tsx tools/hitsheet.ts --out <a folder outside the repo>`. Red is body left outside, yellow is empty space inside.
+3. Run the test again. A Pokémon that misses a mark needs its reason in `REASONS` (`scripts/lib/hitfit.ts`).
+
+**The marks:** at most 12 % of the body outside and 18 % empty space inside (means over the pictures), at most 25 % outside on the worst
+picture and side, at least 40 % of every piece with body behind it, and no piece that moves farther than its body part. The report also
+prints HB's three stricter scores (the largest lump outside, what a 0.4 m shot misses, the least backing). They judge nothing yet.
+
+**A flame is not body.** `FLAMES` names its colours for each Pokémon that has one.
+
+**A still body where it works as well.** The script also fits one place for all the pictures. It writes that one when it meets the marks and
+the moving one adds less than 0.03 of overlap ÷ union.
+
+**To correct one by hand,** put its whole row in `HIT_FIXES` (`src/rules/hitbodies.ts`) and say why. Never edit the generated file.
+
 ## Runtime loading
 
 `loadBuiltinArt` (src/assets/builtin.ts) decodes each atlas, builds clips with `resolveClips` (the fallback table fills any missing state and records which fallback was used), measures visible height, registers art, cry and provenance, and uploads a texture. A Pokémon with only a walk cycle still plays every state (bob, lunge, flash, sink overlays). The registry marks each state as native or substitute (`NATIVE_CLIP`). A cry that fails to decode as OGG tries the MP3, then falls back to a synthesised call; requests made while it decodes are queued.

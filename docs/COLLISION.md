@@ -19,7 +19,7 @@ Detection and response are separate.
    height come from `rules.size` (`partnerRadius` and `partnerHeight` for the player, `enemyRadius` and `enemyHeight`
    for an enemy). Its feet are where it stands, its hover included. A moving body reports the first body its move this
    tick meets. Only an approach is a contact: bodies that move apart or along each other never meet, so bodies that
-   overlap can always part. Detection decides nothing.
+   overlap can always part. Detection decides nothing. (What an attack meets is another body: docs/SIZING.md "The hit body".)
 2. **The broad phase** (`src/sim/broadphase.ts`): which bodies a move can touch. It is the one place the detection asks
    it ("Cost" below).
 3. **Response** (`src/rules/collision.ts`). The table picks, in this order:

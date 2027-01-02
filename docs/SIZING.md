@@ -87,12 +87,12 @@ Heights: Onix 2.78 m, Hariyama and Feraligatr 2.29, Snorlax 2.22; the capture-on
 |---|---|---|
 | Drawn size | `visualM ÷` the asset's neutral core, under the drawn run's `rules.size` (re-sized when a run's size rules differ) | `src/render/renderer.ts` (`speciesSizing`, `useSizeRules`) |
 | Class label in the developer roster | the run on screen's `rules.size` (the defaults before a run) | `src/ui/ui.ts` (`UIHooks.sizeRules`) |
-| Enemy collision and hurt radius | class radius × body size (`E.size`, 1 since the elite and alpha roles went) | `src/sim/enemies.ts` (`enemyRadius`) |
+| Enemy collision and hurt radius | class radius × body size (`E.size`, 1 since the elite and alpha roles went); being hit: "The hit body" below | `src/sim/enemies.ts` (`enemyRadius`) |
 | Enemy vertical hit window, hit-number height | class height (`E.tall`) | `src/sim/effects.ts`, `combat.ts`, `hazards.ts`, `cells.ts`, `coats.ts` |
 | Partner collision and hurt radius | class radius clamped to `rules.size.playerRadius` (0.48–0.72 m) | `partnerRadius`, read by `effects.ts`, `enemies.ts`, `bodies.ts`, `objectives.ts`, `cells.ts`, `hazards.ts` |
 | Partner vertical hurt window | class height | `partnerHeight`, `effects.ts` |
 | Where an aimed attack starts (TW4) | the anatomy table's named origins: `mouth`, `hands`, `body`, by body shape or by species | `src/rules/anatomy.ts`, `src/sim/aim.ts` (`originPoint`) |
-| Spatial beam contact (Phase 2C) | enemy cylinder `E.y .. E.y + E.tall` × `E.radius` (class) met by the beam's half-width, up and sideways | `src/sim/attackcheck.ts` (`followBeam`) through `src/sim/spatial.ts` `sweep` |
+| Spatial beam contact (Phase 2C) | the hit body (below); by default the enemy cylinder `E.y .. E.y + E.tall` × `E.radius` (class), met by the beam's half-width, up and sideways | `src/sim/attacktrace.ts` (`followBeam`) through `src/sim/spatial.ts` `sweep` |
 | Wall and terrain collision | footprint (`footprintOf`, `partnerFootprint`) | `World.moveBody`, read by `player.ts`, `enemies.ts`, `bodies.ts` (resting-body contact) |
 | Headroom under decks (R1) | sim height: partner `partnerHeight`, enemy `E.tall` (class height × tilt) | `World.collides` / `moveBody` / `fits` / `nearestFit`, `World.headroomAt` (jump clamp in `player.ts`), wide fields per height class (`World.wideDir`, `wideGoalDir`, `wideReached`), the spawn gate in `placement.ts` |
 | Navigation class | footprint ≥ `rules.size.heavyRadius` (0.5 m) is wide (`navWide`); on the navmesh, wide and under `DIAG_R` is the large group, else extra large | `src/sim/world.ts` (wide field), `src/sim/navseam.ts` (width group, `rules.nav.groups`), `src/sim/placement.ts` (spawn room), `src/world/locgen/validate.ts` (`wide` gate) |
@@ -104,6 +104,49 @@ Planar (legacy) shots still leave a partner from a fixed +0.8 m, so muzzle and e
 
 - **The neutral asset reference.** The renderer divides by the idle frame 0 facing the camera: `CreatureArt.heightPx / 16`. This is never the frame being drawn, so proportions and feet anchors survive animation.
 - **Wide normalisation.** An idle frame at least `rules.size.wideRatio` (1.5) times wider than tall is normalised on `width / 1.5` instead of its height. This applies to long and low bodies such as Lapras, Cetoddle and Diglett's mound, so they are not drawn oversized.
+
+### The hit body
+
+Task HB2 (2027-01-01; D80, D81). What an attack meets of a Pokémon is a thing of its own, apart from the body it walks with. One module
+answers it, `src/sim/hitbody.ts`. Every attack, the crosshair, which enemies count and the aim distance read it.
+
+**The setting** `rules.hitBody.shape`, for the Pokémon in `rules.hitBody.trial` (Corviknight, Eelektrik, Azurill, Chandelure, Charmeleon).
+Every other Pokémon, and loose rocks, keep the cylinder in all three.
+
+| `shape` | An attack meets |
+|---|---|
+| `today` (the game) | the upright cylinder of the table above |
+| `fixed` | HB's still shape (`FIXED`, `src/rules/hitbodies.ts`), for the comparison only (D80) |
+| `moving` | one to four pieces that follow the animation (`src/content/hitbodies.ts`) |
+
+Try it: the testing panel, Picture, "Hit bodies" (the setting, and "Draw them on"), or `?hits=today|fixed|moving` with `&hitview=1`.
+`?hits=1` and `?hits=2` are the two pages of the owner's comparison (docs/tasks/HB-V.md part B): they do not say what they are.
+
+**A piece** is a ball swept between two points, in the Pokémon's own frame: it stands on the feet and turns with the facing. Its radius
+never changes. Its two points have a place for each standing and walking picture. Lengths are shares of the drawn core (`visualM`).
+
+**The pose belongs to the simulation.** `pictureAt` gives the picture's number from the action and its clock: an enemy always walks, by
+the metres it has gone (`E.animT`); the player's own Pokémon walks when it moves or is in the air (`P.animT`), and else stands, by the
+run's clock. The renderer draws the number the simulation names. Facing and the walk clock are in the replay hash.
+
+**The direction counts.** The sprites are drawn from above: what is farther from the viewer stands higher on the picture
+(`SPRITE_ART.tilt`, 0.42 m for each metre). A card also keeps its full height up to 51° and leans back beyond. So the pieces are placed
+for the way the attack goes: `bodyFrom(direction)`, then `loadBody(actor)`. A solid body, as a 3D model will be, has no tilt and no
+stretch (`SOLID_ART`).
+
+**An area has no direction and no pose.** It meets the steady body: the pieces at their mean places. So nobody ducks an explosion by a
+beat of its wings. A homing shot and a chain fly to the middle of the largest piece of the steady body.
+
+**What keeps the cylinder:** walking, walls, pushing, touch, ground hazards and carrying.
+
+**Limits:**
+- The hit body knows the standing and the walking pictures. While a Pokémon is hurt, asleep or in an attack pose, the picture differs and
+  the body stays at the walking or standing one.
+- The pieces turn smoothly and the picture in eight steps, so between two sides they differ a little more.
+- The renderer lifts the card of a hovering or jumping Pokémon so that its lowest paint is at its feet (`airLift`). The hit body is not lifted.
+- The older flat checks (a bot's or an enemy's shot with no aim of its own) keep their allowance of 1 m above and below a piece.
+
+Making and checking the table: docs/PIPELINE.md "The hit bodies". Tests: `tests/hitbodies.test.ts`, `tests/hitbodyaims.test.ts`.
 
 ### Partners
 

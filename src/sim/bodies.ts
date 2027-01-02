@@ -11,13 +11,15 @@
 // Every change of owner costs a quarter of its integrity, so nothing can be passed back and forth forever.
 
 import { partnerFootprint, partnerHeight, partnerRadius } from '../rules/sizing';
-import { flushShoves, newShoves, pushFootprint } from './locomotion';
+import { flushShoves, newShoves, pushFootprint, type LocoBody } from './locomotion';
 import { datan2, dcos, dhypot, dsin } from '../core/detmath';
 import { BODY_KINDS, BODY_TEMPLATES } from '../rules/materials';
 import { capOf, deriveHold, derivePush } from '../rules/capabilities';
 import { effectiveness, type Element } from '../rules/elements';
 import { weightClass } from '../rules/species';
 import { damageEnemy, damagePlayer } from './combat';
+import { flatTouch, inPieces, searchRoom } from './hitbody';
+import { SK } from '../world/sight';
 import { deflecting, guardWeight } from './player';
 import { CS, rubbleAt } from './cells';
 import type { MoveSpec, SimContext } from './types';
@@ -341,6 +343,27 @@ export function deflectBody(ctx: SimContext, b: number, ux: number, uz: number) 
 // ------------------------------------------------------------------ system
 const IMPACT_SPEED = 5;
 
+/** resting bodies are solid: body b pushes the player's body `p` out (the shoves are summed: flushShoves) */
+function pushOut(ctx: SimContext, b: number, p: LocoBody): void {
+  const B = ctx.bodies, W = worldOf(ctx), R = tpl(ctx, b).radius, dx = p.x - B.x[b], dz = p.z - B.z[b], d2 = dx * dx + dz * dz;
+  // resting contact is physical: it is the partner's movement footprint that touches the body
+  // (docs/SIZING.md "Footprint"), not its hurtbox, which only decides what hits it
+  const pf = partnerFootprint(ctx.player.species, ctx.rules), rs = pf > 0 ? R + pf : R + partnerRadius(ctx.player.species, ctx.rules);
+  if (B.carrier[b] !== -1 || !(d2 < rs * rs && d2 > 1e-6 && p.y - B.y[b] < R * 1.2)) return;
+  const d = Math.sqrt(d2), push = rs - d;
+  const qx = p.x + (dx / d) * push, qz = p.z + (dz / d) * push;
+  const ph = partnerHeight(ctx.player.species, ctx.rules); // headroom: the partner's height meets deck slabs
+  if (pf > 0) pushFootprint(W, p, qx - p.x, qz - p.z, ctx.rules.player.stepHeight, pf, ph, SHOVES); // summed on physics (I1b)
+  else if (!W.solidFor(qx, p.y, qz, ctx.rules.player.stepHeight, ph)) { p.x = qx; p.z = qz; }
+}
+/** every resting body pushes `p`, a copy of the player's body, out (a charge ahead of time: sim/attacktrace.ts); `gone`: the
+ *  bodies that are no longer there. Changes nothing but `p` */
+export function restingBodies(ctx: SimContext, p: LocoBody, gone: readonly number[]): void {
+  const B = ctx.bodies;
+  for (let b = 0; b < B.hi; b++) if (B.alive[b] && !(B.holdT[b] > 0) && bodySpeed(ctx, b) < IMPACT_SPEED && !gone.includes(b)) pushOut(ctx, b, p);
+  flushShoves(worldOf(ctx), p, SHOVES);
+}
+
 export const bodySystem = {
   name: 'bodies',
   update(ctx: SimContext, dt: number) {
@@ -379,12 +402,13 @@ export const bodySystem = {
 
       // impacts on enemies (player-owned or loose bodies only; enemy throws pass through their side)
       if (sp >= IMPACT_SPEED && B.team[b] !== TEAM.enemy) {
-        const n = ctx.grid.query(x, z, R + 3.5);
+        const n = ctx.grid.query(x, z, R + searchRoom(ctx, 3.5));
         for (let k = 0; k < n && B.alive[b]; k++) {
           const e = ctx.grid.result[k];
           if (!E.alive[e] || E.spawnT[e] < 0.25 || E.hover[e] > 0.5) continue;
           const dx = E.x[e] - x, dz = E.z[e] - z, rr = R + E.radius[e];
-          if (dx * dx + dz * dz > rr * rr || B.recentlyHit(b, e, ctx.time)) continue;
+          // (a hit body of pieces: a ball of its size at its height, rolling its way)
+          if ((inPieces(ctx, SK.enemy, e) ? !flatTouch(ctx, SK.enemy, e, x, z, R, B.y[b] + R, R, B.vx[b], B.vz[b]) : dx * dx + dz * dz > rr * rr) || B.recentlyHit(b, e, ctx.time)) continue;
           B.markHit(b, e, ctx.time + 0.5);
           const ew = weightClass(ctx.speciesIndex[E.species[e]]);
           const dealt = (B.dmg[b] * sp) / 10;
@@ -404,8 +428,9 @@ export const bodySystem = {
       // the player: thrown bodies hit, guard or deflect; resting bodies are solid
       const dxp = P.x - x, dzp = P.z - z, rp = R + partnerRadius(ctx.player.species, ctx.rules);
       const dp2 = dxp * dxp + dzp * dzp;
-      if (dp2 < (rp + 0.9) * (rp + 0.9) && sp >= IMPACT_SPEED && B.team[b] !== TEAM.player) {
-        const near = dp2 < rp * rp;
+      const me = ctx.players.indexOf(P), pieces = inPieces(ctx, SK.player, me), touch = (more: number) => flatTouch(ctx, SK.player, me, x, z, R + more, B.y[b] + R, R + more, B.vx[b], B.vz[b]);
+      if (sp >= IMPACT_SPEED && B.team[b] !== TEAM.player && (pieces ? touch(0.9) : dp2 < (rp + 0.9) * (rp + 0.9))) {
+        const near = pieces ? touch(0) : dp2 < rp * rp;
         if (deflecting(ctx) && wgt <= guardWeight(ctx)) {
           const inp = ctx.input;
           let ux = -B.vx[b], uz = -B.vz[b];
@@ -420,18 +445,7 @@ export const bodySystem = {
           if (res !== 'none') { B.vx[b] *= 0.8; B.vz[b] *= 0.8; }
         }
       }
-      const held = B.carrier[b] !== -1;
-      // resting contact is physical: it is the partner's movement footprint that touches the body
-      // (docs/SIZING.md "Footprint"), not its hurtbox, which only decides what hits it
-      const pf = partnerFootprint(ctx.player.species, ctx.rules), rs = pf > 0 ? R + pf : rp;
-      if (!held && sp < IMPACT_SPEED && dp2 < rs * rs && dp2 > 1e-6 && P.y - B.y[b] < R * 1.2) {
-        // resting bodies are solid: push the player out
-        const d = Math.sqrt(dp2), push = rs - d;
-        const qx = P.x + (dxp / d) * push, qz = P.z + (dzp / d) * push;
-        const ph = partnerHeight(ctx.player.species, ctx.rules); // headroom: the partner's height meets deck slabs
-        if (pf > 0) pushFootprint(W, P, qx - P.x, qz - P.z, ctx.rules.player.stepHeight, pf, ph, SHOVES); // summed on physics (I1b)
-        else if (!W.solidFor(qx, P.y, qz, ctx.rules.player.stepHeight, ph)) { P.x = qx; P.z = qz; }
-      }
+      if (sp < IMPACT_SPEED) pushOut(ctx, b, P);
     }
     flushShoves(W, P, SHOVES); // the resting bodies' shoves of the partner, in one controller move on physics (I1b)
   },

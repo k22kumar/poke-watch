@@ -127,7 +127,7 @@ test('the enemy under the crosshair decides: beside, above or under a nearer one
       // it has the same line; the shot still meets the nearer one when that stands in its way
       const hurt = shoot(ctx, ray).hurt;
       assert.ok(hurt.length > 0, `${tag}: the shot flies past both`);
-      if (both.state === 'target') { n++; assert.ok(hurt.includes(B), tag); }
+      if (both.acquired) { n++; assert.ok(hurt.includes(B), tag); }
       else assert.ok(hurt.includes(A), `${tag}: ${both.state}`);
     }
   }

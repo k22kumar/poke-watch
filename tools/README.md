@@ -10,6 +10,9 @@ The page fetches its Pokémon art and music (docs/ROADMAP.md "Item 3: A1 plan"),
 and its front with its attack origins as dots (src/rules/anatomy.ts), and prints the origins that lie off the picture. The sheet holds
 game sprites, so write it outside the repo.
 
+`tools/hitsheet.ts` needs no browser: `npx tsx tools/hitsheet.ts --out <folder> [--shape fixed|moving] [species,species]` draws the hit
+bodies (docs/SIZING.md "The hit body") on every standing and walking picture from its eight sides. Write it outside the repo too.
+
 ### Python checks
 
 `tests/browser/*.py` need Python's `playwright` at the Node package's version, pinned in `tests/browser/requirements.txt`. Once, from the repo root:

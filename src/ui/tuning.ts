@@ -4,6 +4,7 @@ import { CAMERA_ROWS, applyCameraValues, cameraDiff, cameraQuery, cameraShareFro
 import { HUD_ROWS } from '../rules/hud';
 import { TESTING_ROWS, type TestingRow } from '../rules/picture';
 import { AIM_ROWS } from '../rules/aimtrial';
+import { hitRows } from '../rules/hittrial';
 import { h, btn } from './dom';
 
 type Numeric = Extract<TestingRow, { kind: 'number' }>;
@@ -192,7 +193,7 @@ export class TuningPanel {
   open(run: HTMLElement) {
     if (!this.panes.Camera.childElementCount) {
       this.buildCamera();
-      for (const [pane, rows] of [[this.panes.Picture, pictureRows], [this.panes.HUD, HUD_ROWS]] as const) {
+      for (const [pane, rows] of [[this.panes.Picture, [...hitRows(), ...pictureRows]], [this.panes.HUD, HUD_ROWS]] as const) {
         pane.className = 'tune-scroll';
         let group = '';
         for (const r of rows) {

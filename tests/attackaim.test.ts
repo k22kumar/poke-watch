@@ -47,19 +47,24 @@ function look(ctx: SimContext, ray: AimRay, out = freshAimState()): AimState {
   return out;
 }
 
-/** Fire `moves` at every foe of MAPS from `hero`: with the crosshair on an enemy, 'target' and a hit are the same thing.
+/** Fire `moves` at every foe of MAPS from `hero`, on it and just beside it: 'target' and a hit are the same thing.
  *  Returns how often each state came up per move */
 function agree(hero: string, moves: string[]): Record<string, Record<string, number>> {
   const seen: Record<string, Record<string, number>> = {};
   for (const [name, boxes, foes] of MAPS) {
     const ctx = aimScene(hero, moves[0], boxes), eye = new Eyepiece(ctx);
-    for (const move of moves) for (const f of foes) for (const [u, v] of [[0, 0.5], [0.8, 0.9], [-0.8, 0.3]]) {
+    for (const move of moves) for (const f of foes) for (const [u, v] of [[0, 0.5], [0.8, 0.9], [-0.8, 0.3], [1.3, 0.6], [-1.3, 0.4]]) {
       again(ctx, move);
       const e = place(ctx, ...f), ray = on(eye, f, u, v), A = look(ctx, ray);
-      if (A.hitKind !== SK.enemy) continue; // the wall hides it
+      const counts = enemyCounts(ctx, e);
+      if (A.hitKind !== SK.enemy && !counts) continue; // the wall hides it
       const { events, hurt } = shoot(ctx, ray), cast = events.find((x) => x.t === 'cast');
       assert.ok(cast, `${hero} ${move}: fires`);
       const tag = `${hero}, ${move}, ${name}, enemy at ${f.slice(0, 3).join(' ')}, ${u}/${v}: the crosshair says ${A.state}`;
+      if (A.hitKind !== SK.enemy) { // beside the enemy: a graze is a target (D81). A volley may stray past what one of its shots could hit
+        assert.ok(hurt.includes(e) ? A.state === 'target' : A.state !== 'target' || ctx.player.moves[0].spec.archetype === 'barrage', tag);
+        continue;
+      }
       assert.equal(hurt.includes(e), A.state === 'target', tag);
       if (A.state === 'blocked') assert.ok(A.blockKind !== 0 && Math.hypot(A.bx - A.ox, A.by - A.oy, A.bz - A.oz) < A.dist, `${tag}: and says where`);
       if (A.state === 'far') assert.ok(A.dist + f[4] > A.reach, `${tag}: only past the reach`);
@@ -208,12 +213,12 @@ test('corners: the shot\'s middle decides, so what the crosshair sees past a cor
   }
 });
 
-test('nearer enemies: one in view that takes the hit first leaves the crosshair plain, and a rock in the way blocks', () => {
+test('nearer enemies: one in view that takes the hit first is a target too (D81), and a rock in the way blocks', () => {
   const ctx = aimScene('hariyama', 'fury_attack'), eye = new Eyepiece(ctx), back: Foe = [0, 0, 12, 1.3, 0.35];
   const e = place(ctx, ...back), ray = on(eye, back, 0, 0.9);
   assert.equal(look(ctx, ray).state, 'target');
   const front = place(ctx, 0, 0, 4, 1.45), a = look(ctx, ray);
-  assert.deepEqual([a.hitId, a.state], [e, 'plain']);
+  assert.deepEqual([a.hitId, a.state, a.hits], [e, 'target', [front]]);
   assert.deepEqual(shoot(ctx, ray).hurt, [front]);
   again(ctx, 'fury_attack');
   const f = place(ctx, ...back), rock = spawnBody(ctx, 'boulder', 0, 4), b = look(ctx, ray);
@@ -304,6 +309,35 @@ test('the check only reads: asking changes no state and takes no random number',
 });
 
 // ------------------------------------------------------------------------------------------------ the crosshair on screen
+
+test('the share that is blocked: a path that meets an enemy is never a stop, also when an earlier path met the same enemy; a wall that cuts some of a volley is', () => {
+  const clear = aimScene('charmander', 'fury_attack'), eye = new Eyepiece(clear);
+  for (const [move, count] of [['fury_attack', 0], ['pin_missile', 0], ['water_gun', 3], ['swift', 3]] as const) for (const z of [3, 6]) {
+    again(clear, move);
+    const m = clear.player.moves[0], f: Foe = [0, 0, z, 1, 0.35], e = place(clear, ...f);
+    if (count) m.spec = { ...m.spec, count, pierce: 0 };
+    const a = look(clear, on(eye, f));
+    assert.deepEqual([a.state, a.hits, a.share, a.blockKind], ['target', [e], 0, 0], `${move} at ${z} m`);
+  }
+  disposeRun(clear);
+  // a wall's corner at every place across the volley, a high one and one that the camera sees over: the share is a share, and
+  // what stops it is never an enemy
+  let cut = 0, shut = 0;
+  for (const top of [3.7, 1.45]) for (let x0 = -3; x0 <= 3; x0 += 0.5) {
+    const ctx = aimScene('hariyama', 'fury_attack', [{ x0, z0: 4, x1: 8, z1: 5, top }]), view = new Eyepiece(ctx), f: Foe = [0, 0, 12, 2, 0.5];
+    place(ctx, ...f);
+    for (let u = -3; u <= 3; u += 0.5) {
+      const a = look(ctx, on(view, f, u)), tag = `the wall ${top} m high from ${x0}, ${u} beside: ${a.state}, share ${a.share}`;
+      assert.ok(a.share >= 0 && a.share <= 1, tag);
+      assert.equal(a.blockKind !== 0, a.share > 0, tag);
+      assert.notEqual(a.blockKind, SK.enemy, tag);
+      if (a.state === 'target' && a.share > 0) cut++;
+      if (a.state === 'blocked') { shut++; assert.ok(a.share >= 0.5, tag); }
+    }
+    disposeRun(ctx);
+  }
+  assert.ok(cut > 5 && shut > 5, `cut in part ${cut}, blocked ${shut}`);
+});
 
 test('walking past a pole, a fence and a doorway: no state is on screen for less than its hold time', () => {
   const pole: Box[] = [{ x0: -0.15, z0: 4, x1: 0.15, z1: 4.3, top: 3.7 }];

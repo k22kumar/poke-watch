@@ -21,7 +21,7 @@ import { applyParam } from '../rules/balance';
 import { baseMass, exceptionFor, reboundSpeed, responseFor, shoveSpeed, type CollisionResponse, type ContactContext, type ContactFacts } from '../rules/collision';
 import type { SimContext } from './types';
 import { THROWING } from './actions';
-import { moveBodyBy } from './locomotion';
+import { moveBodyBy, type LocoBody } from './locomotion';
 import { worldOf } from './worldquery';
 import { dashContactHit } from './effects';
 import { NEAR_REFERENCE, NearCursor } from './broadphase';
@@ -228,8 +228,10 @@ function excepted(c: Contact): boolean {
   if (x.then === 'pass') S.passes++; else S.softs++;
   return true;
 }
+/** the prediction's copy of the player's body leaves out the bodies this refuses (`ghostContacts`); null: a real move */
+let D_ACCEPT: ContactFilter | null = null;
 /** the detection filter: the contacts no exception lets through */
-const BLOCKS: ContactFilter = (c) => !excepted(c);
+const BLOCKS: ContactFilter = (c) => (D_ACCEPT === null || D_ACCEPT(c)) && !excepted(c);
 
 /** Do the exceptions let every contact with the mover's own side through, whatever the contact? (A teammate contact's
  *  own facts, overlapping and flying against walking, only ever add matches: an exception that matches without them
@@ -303,29 +305,53 @@ export function collidePlayer(ctx: SimContext, px: number, py: number, pz: numbe
   ContactClock.ms += ContactClock.now() - t0;
 }
 function playerContacts(ctx: SimContext, px: number, py: number, pz: number, scripted: boolean, foot: number, height: number, stepUp: number) {
+  bodyContacts(ctx, ctx.player, px, py, pz, scripted, foot, height, stepUp, spendContact);
+}
+/** the dash a body is in: s left, the move (its own response), the hit's knockback, and whether it is the Reflex dash */
+export interface DashState { dashT: number; dashMove: string; dashKnock: number; reflexDash: boolean }
+/** what the first contact (FIRST) does to the other body, called before the mover is moved back to it */
+type OnContact = (ctx: SimContext, context: ContactContext, resp: CollisionResponse, v: number, back: number) => void;
+/** the player's real body: the shove, the event, and the charge's touch. It strikes the Pokémon unless this charge struck
+ *  it already (PC-R, the owner's "One hit per Pokémon"), with or without the hit's own knockback */
+const spendContact: OnContact = (ctx, context, resp, v, back) => {
+  report(ctx, PLAYER, FIRST, context, resp, v, back);
+  if (context === 'dash' && FIRST.other !== PLAYER) dashContactHit(ctx, FIRST.other, resp.hitKnock);
+};
+/** the contacts of the field Pokémon's body `b` (the player's, or a copy) after its step from (px, py, pz) */
+function bodyContacts(ctx: SimContext, b: LocoBody & DashState, px: number, py: number, pz: number, scripted: boolean, foot: number, height: number, stepUp: number, met: OnContact) {
   if (!playerTakesPart(ctx)) return;
   const P = ctx.player, C = ctx.rules.collision;
-  if (P.x === px && P.z === pz) return;
+  if (b.x === px && b.z === pz) return;
   // the context: a move's dash is an attack; the Reflex dash (an evade) is another action, as are Guard and carrying
-  const context: ContactContext = scripted ? (P.reflexDash ? 'other' : 'dash')
-    : dhypot(P.kx, P.kz) > C.knockMin ? 'knock' : P.guardT >= 0 || P.carrying ? 'other' : 'move';
-  const resp = settle(ctx, PLAYER, px, pz, P.x, P.z, Math.min(py, P.y), height + Math.abs(P.y - py), partnerRadius(P.species, ctx.rules), context, 0, scripted && !P.reflexDash ? P.dashMove : undefined);
+  const context: ContactContext = scripted ? (b.reflexDash ? 'other' : 'dash')
+    : dhypot(b.kx, b.kz) > C.knockMin ? 'knock' : P.guardT >= 0 || P.carrying ? 'other' : 'move';
+  const resp = settle(ctx, PLAYER, px, pz, b.x, b.z, Math.min(py, b.y), height + Math.abs(b.y - py), partnerRadius(P.species, ctx.rules), context, 0, scripted && !b.reflexDash ? b.dashMove : undefined);
   if (!resp) return;
-  const back = report(ctx, PLAYER, FIRST, context, resp, (P.vx + P.kx) * -FIRST.nx + (P.vz + P.kz) * -FIRST.nz, scripted ? P.dashKnock : 0);
-  if (resp.stop && scripted) P.dashT = 0;
-  // the charge's touch strikes the Pokémon unless this charge struck it already (PC-R, the owner's "One hit per
-  // Pokémon"), with or without the hit's own knockback
-  if (context === 'dash' && FIRST.other !== PLAYER) dashContactHit(ctx, FIRST.other, resp.hitKnock);
+  const [v, back] = forces(ctx, PLAYER, FIRST, resp, (b.vx + b.kx) * -FIRST.nx + (b.vz + b.kz) * -FIRST.nz, scripted ? b.dashKnock : 0);
+  if (resp.stop && scripted) b.dashT = 0;
+  met(ctx, context, resp, v, back);
   // the body back to its start, then the clipped move (and the tick's vertical travel) through the world's mover
-  const dy = P.y - py, ex = END[0], ez = END[1];
-  P.x = px; P.y = py; P.z = pz;
-  moveBodyBy(worldOf(ctx), P, ex - px, dy, ez - pz, stepUp, foot, height);
+  const dy = b.y - py, ex = END[0], ez = END[1];
+  b.x = px; b.y = py; b.z = pz;
+  moveBodyBy(worldOf(ctx), b, ex - px, dy, ez - pz, stepUp, foot, height);
   // the velocity into the others ends (its part along the side is kept)
-  killInto(P, FIRST.nx, FIRST.nz);
-  if (SECOND.other !== -2) killInto(P, SECOND.nx, SECOND.nz);
+  killInto(b, FIRST.nx, FIRST.nz);
+  if (SECOND.other !== -2) killInto(b, SECOND.nx, SECOND.nz);
   // the bounce (PC-R): knockback away from the other body
-  if (back > 0) { P.kx += FIRST.nx * back; P.kz += FIRST.nz * back; }
+  if (back > 0) { b.kx += FIRST.nx * back; b.kz += FIRST.nz * back; }
 }
+/** The contacts of a copy of the player's body (sim/attacktrace.ts, a charge ahead of time): the same rules, and nothing but
+ *  `b` changes. `accept` leaves bodies out. Returns the enemy a charge ran into, which its touch would strike (−2: none) */
+export function ghostContacts(ctx: SimContext, b: LocoBody & DashState, px: number, py: number, pz: number, scripted: boolean, foot: number, height: number, stepUp: number, accept: ContactFilter): number {
+  const real = ctx.contactStats, t = RMAX_TICK, c = RMAX_CTX, m = RMAX;
+  GHOST_STATS ??= newContactStats();
+  ctx.contactStats = GHOST_STATS; D_ACCEPT = accept; TOUCHED = -2;
+  bodyContacts(ctx, b, px, py, pz, scripted, foot, height, stepUp, noteContact);
+  ctx.contactStats = real; D_ACCEPT = null; RMAX_TICK = t; RMAX_CTX = c; RMAX = m;
+  return TOUCHED;
+}
+let GHOST_STATS: ContactStats | null = null, TOUCHED = -2;
+const noteContact: OnContact = (_ctx, context) => { if (context === 'dash') TOUCHED = FIRST.other; };
 
 /** remove a body's velocity and knockback into a contact (normal from the other toward the body) */
 function killInto(b: { vx: number; vz: number; kx: number; kz: number }, nx: number, nz: number) {
@@ -333,18 +359,22 @@ function killInto(b: { vx: number; vz: number; kx: number; kz: number }, nx: num
   const k = b.kx * nx + b.kz * nz; if (k < 0) { b.kx -= k * nx; b.kz -= k * nz; }
 }
 
-/** the shove a response gives and the event; counts. Returns the mover's bounce-back speed (m/s, 0: none; PC-R) */
-function report(ctx: SimContext, mover: number, c: Contact, context: ContactContext, resp: CollisionResponse, speedIn: number, force: number): number {
-  const S = ctx.contactStats;
+const FORCES: [number, number] = [0, 0];
+/** what a response gives: the shove's speed on the other body and the mover's bounce-back speed (m/s, 0: none; PC-R) */
+function forces(ctx: SimContext, mover: number, c: Contact, resp: CollisionResponse, speedIn: number, force: number): [number, number] {
   const mm = massOf(ctx, mover), om = massOf(ctx, c.other), vin = Math.max(0, speedIn);
-  const v = c.overlapping ? 0 : shoveSpeed(resp, mm, om, resistanceOf(ctx, c.other), vin, force);
+  FORCES[0] = c.overlapping ? 0 : shoveSpeed(resp, mm, om, resistanceOf(ctx, c.other), vin, force);
+  FORCES[1] = c.overlapping ? 0 : reboundSpeed(resp, mm, om, vin);
+  return FORCES;
+}
+/** spend the shove `v` on the other body, and say so (the event, the counts); `back`: the mover's bounce */
+function report(ctx: SimContext, mover: number, c: Contact, context: ContactContext, resp: CollisionResponse, v: number, back: number): void {
+  const S = ctx.contactStats;
   if (v > 0) { shove(ctx, c.other, c.nx, c.nz, v); S.shoves++; } else S.blocks++;
   if (resp.stop) S.stops++;
-  const back = c.overlapping ? 0 : reboundSpeed(resp, mm, om, vin);
   if (back > 0) S.bounces++;
   const x = mover === PLAYER ? ctx.player.x : ctx.enemies.x[mover], z = mover === PLAYER ? ctx.player.z : ctx.enemies.z[mover];
   ctx.events.push({ t: 'contact', x, z, mover, other: c.other, context, shove: v });
-  return back;
 }
 
 const E_VEL = { vx: 0, vz: 0, kx: 0, kz: 0 };
@@ -368,7 +398,8 @@ function enemyContacts(ctx: SimContext, i: number, ox: number, oz: number, nx: n
   // the queue exception's clock: it runs while the move meets its own side (blocked by them, or let through by an
   // exception), so a queue that went soft stays soft while it is still pressed against them; it resets when free
   if (!resp) { E.blockT[i] = D_TEAM ? E.blockT[i] + dt : 0; return; }
-  const back = report(ctx, i, FIRST, context, resp, (E.vx[i] + E.kx[i]) * -FIRST.nx + (E.vz[i] + E.kz[i]) * -FIRST.nz, 0);
+  const [v, back] = forces(ctx, i, FIRST, resp, (E.vx[i] + E.kx[i]) * -FIRST.nx + (E.vz[i] + E.kz[i]) * -FIRST.nz, 0);
+  report(ctx, i, FIRST, context, resp, v, back);
   if (resp.stop && charging) { E.state[i] = 0; E.attackCd[i] = ctx.rules.enemy.chargeCooldown; }
   // held up by its own side (the queue exception's clock)
   E.blockT[i] = FIRST.other !== PLAYER || D_TEAM ? E.blockT[i] + dt : 0;
