@@ -509,13 +509,17 @@ export class Outcome {
   }
 }
 let OUT = new Outcome();
-const MET: Touch = (_ctx, kind, id) => { if (kind === SK.enemy) OUT.hit(id); };
+/** has the path that is followed now met an enemy that counts? (one that an earlier path met too is not new in OUT.hits) */
+let MEETS = false;
+const MET: Touch = (_ctx, kind, id) => { if (kind === SK.enemy) { MEETS = true; OUT.hit(id); } };
 
 /** the prediction's own shots, and the zone of its own charge */
 const GHOST = new ProjectilePool(32), GHOST_ZONE = new ZonePool(1), place = () => GHOST.spawn();
-/** fly shot i of GHOST to its end: a stretch in which it does not turn in one step, the rest tick by tick */
-function flyOut(ctx: SimContext, i: number): void {
-  const dt = ctx.dt, had = OUT.hits.length;
+/** Fly shot i of GHOST to its end: a stretch in which it does not turn in one step, the rest tick by tick. `path`: it is one of
+ *  the attack's paths (OUT.paths), so what stops it counts; a volley's search for a stray that hits is not */
+function flyOut(ctx: SimContext, i: number, path: boolean): void {
+  const dt = ctx.dt;
+  MEETS = false;
   let now = ctx.time, gone = 0, how: number = FLY.on;
   while (how === FLY.on) {
     const x = GHOST.x[i], y = GHOST.y[i], z = GHOST.z[i];
@@ -525,19 +529,19 @@ function flyOut(ctx: SimContext, i: number): void {
     gone += how === FLY.on ? dhypot(GHOST.x[i] - x, GHOST.y[i] - y, GHOST.z[i] - z) : STOP.t;
   }
   GHOST.kill(i);
-  if (OUT.hits.length === had && (how === FLY.solid || how === FLY.actor)) OUT.end(STOP.kind, STOP.id, gone, STOP.x, STOP.y, STOP.z);
+  if (path && !MEETS && (how === FLY.solid || how === FLY.actor)) OUT.end(STOP.kind, STOP.id, gone, STOP.x, STOP.y, STOP.z);
 }
 function shots(ctx: SimContext, s: MoveSpec, A: AimState): void {
   GHOST.clear();
   sendAll(ctx, s, A, GHOST, place);
-  for (let i = 0; i < GHOST.hi; i++) if (GHOST.alive[i]) { OUT.paths++; flyOut(ctx, i); }
+  for (let i = 0; i < GHOST.hi; i++) if (GHOST.alive[i]) { OUT.paths++; flyOut(ctx, i, true); }
 }
-/** one possible shot of a volley, `off` rad to the side */
-function stray(ctx: SimContext, s: MoveSpec, A: AimState, off: number): void {
+/** one possible shot of a volley, `off` rad to the side (`path`: as for flyOut) */
+function stray(ctx: SimContext, s: MoveSpec, A: AimState, off: number, path: boolean): void {
   const i = place();
   if (i < 0) return;
   sendShot(ctx, GHOST, i, s, A, off);
-  flyOut(ctx, i);
+  flyOut(ctx, i, path);
 }
 /** the paths a volley's prediction spreads over its stray, and a cone's over its width */
 const SAMPLES = 5;
@@ -552,7 +556,7 @@ const WIDTHS: number[] = [];
 function volley(ctx: SimContext, s: MoveSpec, A: AimState): void {
   const most = s.count > 1 ? ctx.rules.archetypes.barrage.stray : 0, n = most > 0 ? SAMPLES : 1, E = ctx.enemies, reach = shotReach(ctx, s);
   GHOST.clear();
-  for (let k = 0; k < n; k++) { OUT.paths++; stray(ctx, s, A, n < 2 ? 0 : (k / (n - 1) - 0.5) * 2 * most); }
+  for (let k = 0; k < n; k++) { OUT.paths++; stray(ctx, s, A, n < 2 ? 0 : (k / (n - 1) - 0.5) * 2 * most, true); }
   if (n < 2 || OUT.hits.length) return;
   launchHeading(ctx, A.ux, A.uz);
   for (let e = 0; e < E.hi && !OUT.hits.length; e++) {
@@ -562,8 +566,8 @@ function volley(ctx: SimContext, s: MoveSpec, A: AimState): void {
     eachWidth(ctx, e, A.ox, A.oy, A.oz, A.ux, A.uy, A.uz, HEAD.x, HEAD.z, s.radius + TURNED, (off, half) => { if (Math.abs(off) <= most + half) WIDTHS.push(off - half, off + half); });
     if (!WIDTHS.length || !counts(ctx, e)) continue;
     const within = (a: number) => (a < -most ? -most : a > most ? most : a);
-    for (let k = 0; k < WIDTHS.length && !OUT.hits.length; k += 2) stray(ctx, s, A, within((WIDTHS[k] + WIDTHS[k + 1]) / 2));
-    for (let a = -most; a <= most && !OUT.hits.length; a += ACROSS) for (let k = 0; k < WIDTHS.length; k += 2) if (a >= WIDTHS[k] && a <= WIDTHS[k + 1]) { stray(ctx, s, A, a); break; }
+    for (let k = 0; k < WIDTHS.length && !OUT.hits.length; k += 2) stray(ctx, s, A, within((WIDTHS[k] + WIDTHS[k + 1]) / 2), false);
+    for (let a = -most; a <= most && !OUT.hits.length; a += ACROSS) for (let k = 0; k < WIDTHS.length; k += 2) if (a >= WIDTHS[k] && a <= WIDTHS[k + 1]) { stray(ctx, s, A, a, false); break; }
   }
 }
 /** the way along the attack's middle line, when it meets nobody: does the world stop it short of the aim? */

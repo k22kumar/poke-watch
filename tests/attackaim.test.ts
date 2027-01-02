@@ -310,6 +310,35 @@ test('the check only reads: asking changes no state and takes no random number',
 
 // ------------------------------------------------------------------------------------------------ the crosshair on screen
 
+test('the share that is blocked: a path that meets an enemy is never a stop, also when an earlier path met the same enemy; a wall that cuts some of a volley is', () => {
+  const clear = aimScene('charmander', 'fury_attack'), eye = new Eyepiece(clear);
+  for (const [move, count] of [['fury_attack', 0], ['pin_missile', 0], ['water_gun', 3], ['swift', 3]] as const) for (const z of [3, 6]) {
+    again(clear, move);
+    const m = clear.player.moves[0], f: Foe = [0, 0, z, 1, 0.35], e = place(clear, ...f);
+    if (count) m.spec = { ...m.spec, count, pierce: 0 };
+    const a = look(clear, on(eye, f));
+    assert.deepEqual([a.state, a.hits, a.share, a.blockKind], ['target', [e], 0, 0], `${move} at ${z} m`);
+  }
+  disposeRun(clear);
+  // a wall's corner at every place across the volley, a high one and one that the camera sees over: the share is a share, and
+  // what stops it is never an enemy
+  let cut = 0, shut = 0;
+  for (const top of [3.7, 1.45]) for (let x0 = -3; x0 <= 3; x0 += 0.5) {
+    const ctx = aimScene('hariyama', 'fury_attack', [{ x0, z0: 4, x1: 8, z1: 5, top }]), view = new Eyepiece(ctx), f: Foe = [0, 0, 12, 2, 0.5];
+    place(ctx, ...f);
+    for (let u = -3; u <= 3; u += 0.5) {
+      const a = look(ctx, on(view, f, u)), tag = `the wall ${top} m high from ${x0}, ${u} beside: ${a.state}, share ${a.share}`;
+      assert.ok(a.share >= 0 && a.share <= 1, tag);
+      assert.equal(a.blockKind !== 0, a.share > 0, tag);
+      assert.notEqual(a.blockKind, SK.enemy, tag);
+      if (a.state === 'target' && a.share > 0) cut++;
+      if (a.state === 'blocked') { shut++; assert.ok(a.share >= 0.5, tag); }
+    }
+    disposeRun(ctx);
+  }
+  assert.ok(cut > 5 && shut > 5, `cut in part ${cut}, blocked ${shut}`);
+});
+
 test('walking past a pole, a fence and a doorway: no state is on screen for less than its hold time', () => {
   const pole: Box[] = [{ x0: -0.15, z0: 4, x1: 0.15, z1: 4.3, top: 3.7 }];
   const fence: Box[] = Array.from({ length: 9 }, (_, i) => ({ x0: -2.4 + i * 0.6, z0: 4, x1: -2.25 + i * 0.6, z1: 4.2, top: 3.7 }));
