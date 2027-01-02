@@ -23,6 +23,7 @@ import { NUMBERS, compileVersion, readTry, type QuickCast, type Try, type Versio
 import { RANGE } from '../src/mods';
 import { defaultRules } from '../src/rules/defaults';
 import { MOVE_BY_KEY, archetypeOverrides } from '../src/rules/moves';
+import { traversalOf } from '../src/rules/profiles';
 import { SPECIES_BY_ID } from '../src/rules/species';
 import { MESH_TARGETS } from '../src/rules/targets';
 import { CS } from '../src/sim/cells';
@@ -154,6 +155,16 @@ test('a mistake in a try is named in plain words', () => {
   good({ title: 't', species: 'pikachu', slot: 'R', foes: 'shooters', A, B: { move: 'ember', name: 'n', as: 'cone', keep: ['dmg'], row: { element: 'volt' }, set: { range: 4, single: true }, times: { cd: 2 }, windup: 0, caps: { add: [{ verb: 'push', power: 2 }], remove: ['apply'] } } });
 });
 
+test('docs/LAB.md: its examples are tries without a mistake, and it explains every number, switch and helper', async () => {
+  const doc = fs.readFileSync(path.join(root, 'docs/LAB.md'), 'utf8'), examples = [...doc.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1]);
+  assert.equal(examples.length, 2);
+  for (const text of examples) {
+    const t = good(await tryModule(text));
+    assert.ok(playFight(t, 'B', scene('middle'), 1, 2).hits > 0 && !playFight(t, 'B', scene('far'), 1, 2).errors.length, t.title);
+  }
+  for (const name of [...Object.keys(NUMBERS), 'fixedPierce', 'single', 'lasso', ...Object.keys(KIT), ...READY_TRIES.map((t) => t.id), ...SCENES.map((s) => s.id), ...FOE_CHOICES]) assert.match(doc, new RegExp('`' + name + '[`(]|[, ]' + name + '`'), name);
+});
+
 test('the file reader gives the line of a mistake in the language, refuses an import, and takes a missing file as none', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pw-lab-')), file = path.join(dir, 'try.mjs');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -234,7 +245,11 @@ test('the picker, the opponents and the key for the other version', () => {
 });
 
 test('the opponents are what their row says, and they hit back', () => {
-  for (const r of LAB_FOES) assert.equal(SPECIES_BY_ID[r.species].behaviour, { shooter: 'ranged', charger: 'charger' }[r.kind], r.species);
+  for (const r of LAB_FOES) {
+    const sp = SPECIES_BY_ID[r.species];
+    assert.equal(sp.behaviour, { shooter: 'ranged', charger: 'charger' }[r.kind], r.species);
+    assert.ok(sp.elements.every((e) => e === 'plain') && !traversalOf(sp, defaultRules).hover, `${r.species} is a Normal type that walks on the ground`);
+  }
   for (const foes of ['shooters', 'chargers'] as const) {
     const ctx = aimScene('charmander', 'ember');
     try {

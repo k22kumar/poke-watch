@@ -23,6 +23,7 @@ changes a test, and never starts a task.
   queued briefs in `docs/tasks/`.
 - For a mechanic, a number or content, read `docs/DATA.md` too. Each brief you write names the data it adds or touches
   and the table for each (its "Data" part).
+- A message that starts with "Lab:" is not a design talk. Follow `docs/PROCESS.md` "Lab tries".
 
 ## A new idea, or a feel complaint
 
