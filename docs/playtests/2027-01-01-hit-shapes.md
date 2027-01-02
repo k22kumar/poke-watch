@@ -90,3 +90,30 @@ developer's answer to the camera and the muzzle that disagree is a second trace 
 Third Person Shooter").
 
 Not answered yet: low cover, aiming ahead of movement, and where the shots leave the Pokémon.
+
+## Part B, test B1: the edges (2027-01-01)
+
+Two pages, 1 and 2, in an order the owner was not told: HB2's fixed and moving bodies. Which is which is in `src/rules/hittrial.ts`, and it stays
+unsaid until B1 and B2 are answered. The pages were a private copy of `main` df6a4b1, staged the same on both: Squirtle with Water Gun on left click; a near row that
+stands and turns to the player (Azurill, Corviknight, Eelektrik, Chandelure, Charmeleon) and a far row that walks from side to side (Corviknight, Eelektrik, Chandelure);
+health × 40, no push from shots, and the range's three loose rocks removed, because they hid Eelektrik. For B2, `&stage=2` opens one Squirtle that
+shoots every 1.3 s (the game: 2.6 s) at a `strafeDamage` of 1.2 (the game: 0.3). The owner:
+
+> Hey i noticed something werid not sure if this is known bug and will be fixed later or cause of this change. at a certain point when im alongside wall edge i noticed that it looks like as if some invisiable wall or something that blocks the corvinight or like it just looks like the rendering of corviknight just disapears into a blank invisble wall not sure how to describe. Also its really difficult to tell between the two, I think it doesnt help that the projectile and the visual effects / visual hit feedback / not really clear seem glitchy so i dont want to give wrong opinion. I would like to start a new task to overhaul the visual effect design whatever so we can have readable accurate feedback satisfying effects etc i can try to research some ideas. maybe after that then we come back to test this if taht ok? I also feel like sometimes during movement not sure which one but the reticule would turn into the hitttable one even though it looks like im not targeting anything. I am not sure but wondering if possible I feel like the reticule maybe is calculating to become red based on the projectile like the shot its about to fire instead of me just aiming, is that intentional (dont need to change just need to know so I am aware not sure if its bad or good just yet if it is the case maybe we need to do some research to see what is best practice what people say is best satisfying feedback etc). also I think for play testing generally espeically when it comes to major feel sort of things and accuracy it might help to have these types of tests something pushed out so I can ask others to pitch in and help submit to me their feeling bugs and stuff on whatever i need testing on. not sure if this needs to be seperate brief etc
+
+**Result: no verdict.** The owner could not tell the two pages apart, and a hit is too hard to see to judge them. Part B stops here until hits are easier to read.
+B1 starts again then, and B2 and B3 follow. The order of the pages stays unsaid.
+
+**Finding 1: the "invisible wall" is the picture rule (D57 item 4), not HB2.** Where a wall hides a Pokémon's body, the rule also hides the wing that reaches past the
+wall, so the wing stops in the open air. Measured with Corviknight just behind the corner of the 3.7 m cover, 10 m away, at 1280 × 720: over 19 directions 1,229 to 2,716
+pixels of it show with the rule off, and 0 to 16 with it on, the same in all three settings of the hit body. Follow-up: F390.
+
+**Finding 2: red follows the shot, as D81 asks.** The crosshair asks what the next shot would hit, from the Pokémon and with the shot's whole width, if the enemy stays
+where it is. In the open it can therefore be red beside the picture: for Corviknight and Charmeleon at 3, 5, 8 and 12 m, by up to 5.7 % of the screen's height on the two
+pages. That was measured standing still, not while moving.
+
+**Finding 3: red can also be wrong.** With both hit bodies on trial, the crosshair can be red while the picture rule draws nothing of the Pokémon. At the same corner: 4 of
+the 170 red aims that were looked at. In today's setting none of the 768 aims there was red. It contradicts D81 ("an enemy you can see"). Follow-up: F389.
+
+**Ideas for `/design`, not decided:** an overhaul of the attack effects and of the hit feedback; what other games do with a crosshair that turns red; test pages that other
+people can open, with a way to send their impressions and bugs to the owner.
