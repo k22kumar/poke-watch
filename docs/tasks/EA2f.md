@@ -1,5 +1,7 @@
 # EA2f: The pool basin: the playable test scene (the visual benchmark)
 
+*2027-01-01 (D85): **stale, and the row is on hold.** Environment art waits until the fight is proven.*
+
 **Type:** production implementation of a separate dev map; the owner's approval after play makes it the benchmark
 (docs/POOL_BASIN.md M7). It ends "ready to play".
 

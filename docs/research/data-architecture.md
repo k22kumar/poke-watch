@@ -271,6 +271,9 @@ systems that queued tasks will rewrite. Moving them first would do the work twic
 
 ### 4.1 Order
 
+*2027-01-01 (D85): the order below is replaced by "The order now" in docs/ROADMAP.md. An opponent and the move lab come first. DA2 and DA3a follow in stage 3, smaller. DA4a joins RW, DA4b joins
+UP, and DA5 is parked.*
+
 | Step | When |
 |---|---|
 | DA0 | 2026-12-31 |

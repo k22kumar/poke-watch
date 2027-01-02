@@ -1,5 +1,7 @@
 # RL: the records' layout
 
+*2027-01-01 (D85): **stale, and the row is on hold.** Only the one-line index of the decisions is made now, in FU.*
+
 1. **Type**: docs only (and the two skills and the reviewer that read the records).
 2. **Written**: 2026-12-17, main c37e8d5.
 3. **Assumes**: D17, D19, D21, D24, D56.

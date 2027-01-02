@@ -62,8 +62,8 @@ that describes moves must allow both.
 
 ## 6. Settings for the first fight
 
-The first fight is a throwaway fight against one opponent that fights back. It has no roadmap row yet. Its brief takes
-these settings from here.
+The first fight is a throwaway fight against one opponent that fights back. It is task SP0 (docs/tasks/SP0.md, D85), and
+its brief takes these settings from here.
 
 | Setting | Starting value |
 |---|---|
@@ -76,7 +76,7 @@ these settings from here.
 | One committed attack at a time | on |
 
 - A "won exchange" is a unit of the paper model. The brief must say what it is in the game, for example damage or body
-  meter.
+  meter. *(SP0 uses damage.)*
 - **Look for:** do you see attacks coming? Does Grab make you stop blocking? Does getting close feel earned?
 - **Compare with:** the snapshot's target, each action in 10 to 30 % of exchanges.
 - **The paper model** (close range, rewards varied by 25 %): with both values above, Grab is 9 % of choices and Dodge

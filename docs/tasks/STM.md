@@ -1,5 +1,8 @@
 # STM: stamina, one pool of 12 for the dash and the Guard
 
+*2027-01-01 (D85 item 3): **stale.** STM moves to stage 4. It waits for the sparring partner (SP) and for longer fights (FLN). The order in the note of 2026-12-31 below no longer holds. Refresh this brief with D84 and the
+record of SP0 before the task starts.*
+
 **Type:** gameplay experiment.
 **Written:** 2026-12-30, main 2ce722d.
 *2026-12-31 (D77): the owner's verdict on HC is keep, so this task's condition is met. It runs after HC-P (both change

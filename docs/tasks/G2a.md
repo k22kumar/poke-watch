@@ -1,5 +1,7 @@
 # G2a: River Gorge, the first generated match map: the layout (walk)
 
+*2027-01-01 (D85): **stale, and the row is on hold** until stage 6, after a fight of one against one is fun.*
+
 **Type:** production implementation (foundation). It ends "ready to play" for the owner's walk of River Gorge.
 
 **Written:** 2026-12-06, main 1af5acd (`/design G2a brief`, the owner's answers recorded as D48).

@@ -1,5 +1,7 @@
 # FM: The fit check by gameplay consequence
 
+*2027-01-01 (D85): **stale, and the row is on hold.** It serves the environment art, which waits until the fight is proven.*
+
 **Type:** production implementation (foundation, the shape lane). The check is a tool: it changes no rule a player
 meets. The task ends "ready to look": the owner looks at the calibration scene and confirms the proposed defaults (D20).
 

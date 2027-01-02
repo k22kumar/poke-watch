@@ -1,5 +1,8 @@
 # DA2: the data foundation
 
+*2027-01-01 (D85): **stale.** DA2 moves to stage 3, directly before RW, and becomes smaller: only the checks of names and values, one function that changes a value during a run, and the
+fingerprint of the data. STM no longer comes before it, and HB2 took HB's place (D80). Refresh this brief before the task starts.*
+
 *2026-12-31 (D77): STM (stamina) runs before this task.*
 
 **Type:** engineering refactor. Every scenario prints "as recorded".

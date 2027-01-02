@@ -192,6 +192,8 @@ move. Each goes on refilling by its own rule.
 4. **BKT: one Break against one Ultimate.** The owner wants it early. It needs opponents that fight back: on the range
    only one target shoots, at 0.3 of its damage, so being unhurt is worth almost nothing there.
 
+*2027-01-01 (D85): the order turns round. The sparring partner (SP) comes first, then FLN, then STM, then BKT. The partner is enough of an opponent for BKT.*
+
 One variable changes at a time. The rows are in docs/ROADMAP.md.
 
 ## 6. What this replaces, and what it touches

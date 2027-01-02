@@ -1,5 +1,7 @@
 # DA5: checked content input
 
+*2027-01-01 (D85): **stale, and the row is parked** until the owner misses this check.*
+
 **Type:** engineering refactor (the content scripts). No change in the game.
 **Written:** 2026-12-31, main 6ccf1a6.
 **Assumes:** D72, D10; docs/DATA.md section 7; DA2 is merged.

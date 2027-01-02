@@ -1,5 +1,8 @@
 # DA4a: move numbers as rows
 
+*2027-01-01 (D85): **stale, and the row is on hold.** RW takes the parts that it needs: the ten unused fields and the numbers of each move. Other numbers move when a row uses them. Read this file as input for RW's
+brief.*
+
 **Type:** engineering refactor. Every scenario prints "as recorded".
 **Written:** 2026-12-31, main 6ccf1a6.
 **Assumes:** D72, D22, D66, D70; docs/DATA.md; DA2 is merged.

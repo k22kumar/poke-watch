@@ -1,5 +1,7 @@
 # EA2d: Environment art: rocks, cliffs and roots on the shape system
 
+*2027-01-01 (D85): **stale, and the row is on hold.** Environment art waits until the fight is proven.*
+
 **Type:** production implementation (the drawn form of the shape system's natural pieces). Prototypes may start before
 SH3 (D32 refinement); placement in the pool basin waits for the owner's sign-off of the shape system (docs/POOL_BASIN.md
 M5, M6).

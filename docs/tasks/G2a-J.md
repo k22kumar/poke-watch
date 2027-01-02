@@ -1,5 +1,7 @@
 # G2a-J: River Gorge, the first generated match map: the judges and the repairs
 
+*2027-01-01 (D85): **stale, and the row is on hold** until stage 6, after G2a.*
+
 **Type:** production implementation (foundation).
 
 **Written:** 2026-12-06, main 1af5acd (`/design G2a brief`, the owner's answers recorded as D48).

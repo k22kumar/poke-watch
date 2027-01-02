@@ -6,6 +6,7 @@
 
 **Do not start before the sparring partner is done** (the owner, 2027-01-01: "Follow the established development order and complete the sparring partner first").
 It is in the strategy plan approved on 2026-12-31 and had no ROADMAP row when this brief was written.
+*2027-01-01 (D85): the sparring partner is row SP. WD comes in stage 3, after MK, which gives every push its maker.*
 
 ## Goal
 

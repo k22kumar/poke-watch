@@ -1,5 +1,8 @@
 # DA3a: the tuning panel from the data, first step
 
+*2027-01-01 (D85): **stale.** DA3a moves to stage 3, after DA2, and is built on top of the move lab (ML). It becomes smaller: search, changed values, reset and a share link. Refresh this brief before the
+task starts.*
+
 **Type:** production implementation (a tool for the owner). No rule of the game changes.
 **Written:** 2026-12-31, main 6ccf1a6.
 **Assumes:** D72, D28, D58 item 18, D65, D69; docs/DATA.md sections 5 and 6; DA2 is merged.
