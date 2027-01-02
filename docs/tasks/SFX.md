@@ -1,4 +1,4 @@
-# SFX: sound effects as data, with placeholder recordings
+# SFX: sound effects as data, ready for the owner's sounds
 
 - **Type:** gameplay experiment. The sound effects are behind a setting that is off by default. The task ends "ready to play".
 - **Written:** 2027-01-02, main b49e93e.
@@ -9,13 +9,16 @@
 
 ## Goal
 
-A hit, a miss and a hit taken can be heard. The owner assigns, replaces and tunes every sound in data, with no change to code.
+A recording that the owner puts in the sound folder plays for its cue, with no change to code. The owner assigns, replaces and tunes every sound in data.
 
 The owner's words (2027-01-02):
 - "Establish a modular, configurable, data-driven sound effects system that allows me to assign, replace, and tune recorded sounds without modifying gameplay code."
 - "Use placeholders for now that fit the cries and grounded lore accurate etc, I intend to supply and refine the final sound assets later."
 - "Keep sound optional during visual testing. Combat feedback must remain understandable without audio."
 - "Do not modify or interfere with music, adaptive scoring, or any related systems."
+- Later the same day: "ill just put in sounds my self later but you need to tell me how long each sound needs to be and what kind of sound you need so I can ask my sound design team to make something so make sure the architecture is plug and play pipeline easy to maintain and documented readable for coders etc clean code software etc".
+
+So this task ships no recording. The owner's sound team makes the sounds from docs/SOUND_EFFECTS.md. That file names every cue, its length and its kind.
 
 ## What is known
 
@@ -30,14 +33,15 @@ The owner's words (2027-01-02):
    - A cue is an outcome of HF's outcome list (a hit by strength, a knock-out, a world hit, a shot that ran out, a swing that struck nothing, a cancelled shot, a hit taken) or one of the existing cue methods.
    - A row may narrow a cue by the move's type or by the attack kind. A cue with no narrower row plays its general row. A cue with no row is silent.
    - A mistake in the file names its line, as the balance file does (docs/BALANCE_RULES.md). Under `npm run dev`, a saved change is heard without a restart.
-2. **A folder for the recordings.** The owner drops a file in and names it in the table. The build writes the recordings beside the page as fetched files, as it does for the music and the cries. They are not part of `dist/index.html`.
+2. **A folder for the recordings.** The owner drops a file in. A file whose name starts with a cue's name plays for that cue with the default values, with no edit of the table (`hit_normal_01.wav` plays for `hit_normal`). The table only tunes a cue, or points it at other files. The build writes the recordings beside the page as fetched files, as it does for the music and the cries. They are not part of `dist/index.html`.
 3. **The player.** It fills the existing cue methods from the table and plays on the Effects bus. It loads a recording on first use and never blocks a frame. A sound starts on the frame of its outcome.
 4. **Limits for a crowd.** The table's limits hold with 50 Pokémon in a fight: a cap on sounds at once, the gap for each cue, and the priority when the cap is reached.
 5. **The setting.** "Sound effects" on or off, in Settings, in the testing panel and in the link. Off by default. The effects volume that exists stays.
-6. **Placeholder recordings** for these cues first: a hit (normal, strong, weak, no effect), a knock-out, a world hit, a swing that struck nothing, a hit taken, a guarded hit, a parry. Then the launch of a shot and of a close attack, if the session allows.
-   - Each recording has a line in a list: its source, its licence and the cue it serves. The Credits screen shows what a licence requires.
+6. **No recording ships with this task.** The cues are those of docs/SOUND_EFFECTS.md, mapped onto HF's outcome list and onto the cue methods. A cue with no file is silent, and the page of item 7 names it as missing. The tests use a short test recording under `tests/fixtures/`, which the build never ships.
+   - The table may hold one line of credit for a file. The Credits screen shows it.
 7. **A page to listen.** Under `npm run dev`, a list of the cues with a button that plays each one.
-8. **Update docs/AUDIO.md** ("Coverage", "Sound effects") and docs/DATA.md section 3 (the row "Sound and input feel").
+8. **Update docs/AUDIO.md** ("Coverage", "Sound effects") and docs/DATA.md section 3 (the row "Sound and input feel"). Write the steps "add a sound", "replace a sound" and "tune a sound" in docs/AUDIO.md and in docs/CUSTOMISING.md. Update docs/SOUND_EFFECTS.md where a cue's name or the folder changed.
+9. **Code that the next coder can read.** One module owns the sound effects, behind a small interface: load the table, play a cue, stop everything. No other file knows a file name or a volume. Each exported function says in a short comment what it does and why. Follow the patterns of `src/assets/cries.ts` and of the balance file (`src/rules/balancefile.ts`).
 
 ## Out of scope
 
@@ -56,7 +60,7 @@ The owner's words (2027-01-02):
 
 ## Records to read
 
-- docs/AUDIO.md, all of it; `git show survivor-final:docs/AUDIO.md` "Move sounds" and "Swarm mix".
+- docs/SOUND_EFFECTS.md, all of it; docs/AUDIO.md, all of it; `git show survivor-final:docs/AUDIO.md` "Move sounds" and "Swarm mix".
 - docs/research/combat-visuals-research.md sections 1 and 10.
 - docs/DATA.md sections 3, 4 and 10; docs/BALANCE_RULES.md (a plain file with live reload, D28).
 - docs/tasks/HF.md "The structure" and its record.
@@ -65,10 +69,7 @@ The owner's words (2027-01-02):
 
 ## Open questions
 
-- **Decide now: where do the placeholder recordings come from?** Q51 allows recordings only.
-  1. Free recordings (a licence that allows use with no fee, such as CC0). The task lists each one with its source and licence, and the owner approves the list before a file is committed. Recommended: it is the only way to real recorded sounds before the owner's own.
-  2. Cuts from the cries that the game already has.
-  3. The owner brings a first set.
+- **Decide now:** none. The owner answered on 2027-01-02: the owner's sound team supplies the sounds.
 - **Can wait:** which cues get a sound of their own for each type. The table allows it, and the placeholders do not need it.
 - **Needs play:** the lines under "What to look for".
 
@@ -81,17 +82,17 @@ The owner's words (2027-01-02):
   1. Do you hear a hit and a miss as different, with your eyes off the target?
   2. Does any sound tire you in a long fight, or cover the music or a cry?
   3. Can you replace one sound and change its volume, from the file alone?
-- **Decide-by:** two play sessions or 14 days.
+- **Decide-by:** two play sessions or 14 days after the first sounds of the owner are in the folder.
 
 ## Done when
 
 1. With the setting off, the page fetches no recording and makes no sound node for effects. A test proves it.
-2. Every row of the table names a recording that exists, and every recording is in the list with its source and licence. A test reads both.
+2. Every file in the folder belongs to a cue of docs/SOUND_EFFECTS.md or to a row of the table, and the page of item 7 names each cue with no file. A test reads the folder, the table and that list.
 3. The owner's three actions work with no change to code: assign a recording to a cue, replace a recording, change a volume. The report shows each as steps.
 4. With 50 Pokémon in a fight, the number of sounds at once never passes the table's cap. The crowd of `scripts/lib/crowd.ts` gives the fight.
 5. The music's level and its states are the same with the sound effects on and off, in the same replay. `tools/audiocheck.mjs` or the mixer's meters give the numbers.
 6. Every replay prints "as recorded".
-7. `dist/index.html` stays under its budget, and the staged site plays a hit sound.
+7. `dist/index.html` stays under its budget. On the staged site, a recording in the folder is fetched and played; a private build with the test recording shows it.
 8. HF's pass marks hold with the sound off.
 
 ## Gate profile
@@ -101,8 +102,7 @@ The owner's words (2027-01-02):
 ## Stop conditions
 
 - A change to a file of the music would be needed.
-- A recording's licence is unclear, or asks for more than a credit.
-- The owner has not approved the list of placeholder recordings.
+- A recording of a third party would be committed.
 - A sound would carry something that the picture does not show.
 - A path under `docs/OWNER_PATHS` would change.
 

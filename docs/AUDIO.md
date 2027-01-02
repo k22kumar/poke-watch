@@ -96,7 +96,7 @@ Verified (`cryfix` recording, before the pivot): four requests before decoding f
 
 ## Sound effects
 
-None. The synthesised move, hit, UI, level-up, pickup and alarm sounds were removed in the pivot (Q51); the per-move mapping table and swarm-mix rules are in `docs/AUDIO.md` at the `survivor-final` tag. The cue methods on `Audio` are where recorded sounds will plug in; the Effects bus and its compressor stay for them.
+None. The synthesised move, hit, UI, level-up, pickup and alarm sounds were removed in the pivot (Q51); the per-move mapping table and swarm-mix rules are in `docs/AUDIO.md` at the `survivor-final` tag. The cue methods on `Audio` are where recorded sounds will plug in; the Effects bus and its compressor stay for them. The list of sounds for the sound team, with the length and the kind of each: docs/SOUND_EFFECTS.md (D87; task SFX builds the part that plays them).
 
 ## Music
 
