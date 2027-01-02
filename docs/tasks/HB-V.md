@@ -153,6 +153,8 @@ nothing moves differently; a hit counts once; the marks; the speed check. If one
 *2027-01-01 (HB2): the two pages are the fixed and the moving body: the same build with `?hits=1` and `?hits=2`. `src/rules/hittrial.ts` says which is which.
 After B2, `npx tsx scripts/hitshots.ts` gives the measured answer; its numbers were held back until then. B3 plays `?hits=moving`.*
 
+*2027-01-02 (D87): part B starts again at B1 after HF, with the signals that the owner chose on both pages. Give B1 a test shot thinner than Water Gun (F394), and tell the owner that it is staging.*
+
 **Prepare:** two private pages with the staged targets of A3, one with the old shapes and one with the new. Call them 1 and 2. Do not
 tell the owner which is which until B1 and B2 are answered. If the owner asks, say that you will tell them after B2.
 

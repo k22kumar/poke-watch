@@ -117,3 +117,5 @@ the 170 red aims that were looked at. In today's setting none of the 768 aims th
 
 **Ideas for `/design`, not decided:** an overhaul of the attack effects and of the hit feedback; what other games do with a crosshair that turns red; test pages that other
 people can open, with a way to send their impressions and bugs to the owner.
+
+*2027-01-02: `/design` took up the first two (ROADMAP D87; tasks CVR, HF, SFX and CV). Test pages for other people stay an idea.*

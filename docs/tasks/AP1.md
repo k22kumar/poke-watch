@@ -5,6 +5,8 @@
 - **Assumes:** D85, D3, D18, D54; docs/VISION.md section 2; the `docs/DESIGN.md` row "Attack pictures".
 - **Model:** Opus 5.6 at effort high.
 
+*2027-01-02 (D87): start only after the owner's verdict on HF. The owner: "Defer the visual style decisions until the small task is complete and I have evaluated its results." Hit and miss effects stay out of scope here: they are HF's.*
+
 ## Goal
 
 The owner sees three ways to draw an attack and chooses one, before any system is built.
