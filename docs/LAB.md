@@ -53,9 +53,12 @@ Nobody on the pick screen has Flame Wheel or Seed Bomb. The lab puts these two o
 
 ### When something is wrong
 
-A mistake in the try file shows its message at the top of the screen. The last version that worked stays on. A mistake in the language or in running code comes with its line. A wrong name or number comes with its version and
-its setting. If quick code stops during a fight, the last try that worked comes back. If there is none, the
-move goes on without its code.
+A mistake in the try file shows its message at the top of the screen. The last version that worked stays on.
+- A mistake in the language or in running code comes with its line.
+- A wrong name or number in a version comes with that version.
+- A wrong name in the try's own settings (`species`, `slot`, `foes`) comes without a version.
+
+If quick code stops during a fight, the last try that worked comes back. If there is none, the move goes on without its code.
 
 ### When you want to keep an idea
 
