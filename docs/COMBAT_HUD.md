@@ -362,6 +362,7 @@ The game has none of these yet. Task HC draws nothing for them, but keeps their 
 - **Room.** At 16:9 and 21:9 no two pieces touch, at any scale and bar width of the mockup. At 4:3 pieces touch from 115 %, and at 16:10 at
   130 %. HC limits the scale or narrows the bars there.
 - The design of the map, the team and the objective is its own task: ROADMAP row HM.
+- *2027-01-01 (D83):* the map shows what the player knows, not what only the camera shows (docs/PERCEPTION.md, parked).
 
 ### What a pick would change
 

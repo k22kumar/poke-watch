@@ -95,6 +95,14 @@ rays start from the partner, not from the lens, and still meet the rung. That is
 - The sleeper's sensing model would be the game's first sensing model (F192). It goes through `/grilling` before it is
   built (R37).
 
+## Perception and knowledge (D83, 2027-01-01; parked, not built)
+
+- docs/PERCEPTION.md is the direction for the sensing layer. The table above still says what the game does today.
+- The four layers stay separate. What only the camera shows makes no detection, no map information, no targeting assistance
+  and no shared knowledge. The camera and natural hiding do not change.
+- It would replace what F192 describes, and it needs an answer to F191 first. Whether the sleeper's sensing (D60) uses it
+  is open.
+
 ## Decided without asking (D10)
 
 Each is undoable without moving a recorded decision, a contract or a shipped baseline, is covered by a test or gate,

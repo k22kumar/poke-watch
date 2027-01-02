@@ -623,6 +623,8 @@ These replace §6's "Fairness of the race" and "Reading the race" (there is no r
 - The dream view: the technique, the pulse, the radius and the sensory model (R37). The research lists 20 open
   questions ([docs/research/dream-view.md](research/dream-view.md) §7).
 - The Blind look round, and how Blind and the dream view combine (R38).
+- How Blind, Sleep and Rest meet the perception system (D83, docs/PERCEPTION.md, parked). Until that is decided, their own
+  visibility rules here stand.
 - The cures, per type design (R27).
 - Diminishing returns, after the first combat playtests (R17).
 - What the dream shop offers (the growth design).

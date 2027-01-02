@@ -185,6 +185,11 @@ want this to be the new way to play, just have some minor comments" (D77).**
   and physics that can be snapshotted.
 - Out of the prototype (STATS_GROWTH_TARGET "Prototype scope"): per-species senses, signatures and passive Abilities,
   Mega, the type chart.
+- **Perception and knowledge** (`/design`, 2027-01-01, D83): Pokémon sense different things, players keep and share what they
+  learn, and the map shows only that. The owner's first words: "passively innantely pokemon have different minmaps and
+  possible views of the world based on its senses". The direction is confirmed; nothing is built or played. Parked until the
+  sparring partner has been tested in play and the relevant core mechanics are established. The record:
+  docs/PERCEPTION.md; ROADMAP row PN.
 - Slaking, Regigigas, Wishiwashi and Shedinja, until their Ability has a rule (pivot Q34; `NEEDS_ABILITY_RULE`).
 - Deferred controls (CONTROL_SCHEME_TARGET "Decisions", "Build order" 6): grabbing enemy players, ping and command
   wheels, sprint on held Shift, wall-running, the V Tackle.
