@@ -269,6 +269,8 @@ back here on purpose:** the owner plays pages 1 and 2 first (HB-V part B, B1 and
 - The share of an attack that is blocked (`ctx.aim.share`; TW7 will draw it). The review found that a clear volley said 0.4 to 0.8 blocked: a later shot at an
   enemy that an earlier one had met counted as a stop. A volley's search for a stray that hits counted too, up to 23 stops for 5 paths. Both are fixed, with a
   test. Who is hit and when an attack fires did not change.
+  The crosshair can change: a volley that hits nobody and has under half of its five paths stopped now shows the
+  plain ring, where the extra search stops could make it show blocked. That is the documented rule, and the rule on `main`.
 - Every replay as recorded through stage 1 and stage 2. Then facing and the walk clock joined the hash in a commit of their own, and all seven were recorded
   again for that reason alone.
 - Speed (`perf-sim-mesh-50`, min of 3, both on the same machine within minutes): branch point p50 0.28, p95 0.40, p99 0.46 ms; now p50 0.305, p95 1.004, p99

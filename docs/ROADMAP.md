@@ -2042,6 +2042,8 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
 - **F379. The hit body does not know every picture** [open; only if a hit body of its own is kept; HB2's limits]: a Pokémon that is hurt, asleep or in an attack pose
   shows another picture than the walking or standing one its hit body follows. The renderer also lifts the card of a hovering or jumping Pokémon so that its lowest
   paint is at its feet (`airLift`), and the hit body stays. Measure both before the other 235 Pokémon follow.
+- **F380. The pre-review check cannot read two gate profiles in one brief** [open; the tools]: a brief that names `movement,render` gives a FAIL on the gates
+  line, because the pattern in `scripts/lib/prereview.ts` takes no comma. Until it does, run the check once for each, with `--profile movement` and `--profile render`.
 
 ### Found in `/design`, Electric (2027-01-01)
 

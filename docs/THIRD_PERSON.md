@@ -270,7 +270,7 @@ four states to `ctx.aim.state`, and the enemies it would hit to `ctx.aim.hits`:
 | State | When | On screen (placeholder shapes until TW7; `src/ui/reticle.ts`) |
 |---|---|---|
 | `target` | the attack would hit at least one enemy that counts, where it stands now. The crosshair need not be on it: a hit with the edge of the attack counts (D81) | red, a smaller ring with four ticks |
-| `blocked` | it would hit no such enemy, and the world or a body stops it before it gets there | white, an open ring with a bar |
+| `blocked` | it would hit no such enemy, and the world or a body stops it before it gets there. A volley or a fan: at least half of its paths are stopped | white, an open ring with a bar |
 | `far` | it would hit no such enemy, and the one under the crosshair is past its reach | the plain ring, dimmed |
 | `plain` | everything else: empty space, a wall aimed at on purpose, a shot that passes | white, a ring |
 
