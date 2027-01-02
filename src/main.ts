@@ -41,7 +41,8 @@ import { BTN, type InputFrame, type SimContext, type SimEvent } from './sim/type
 import { UI } from './ui/ui';
 import { PerfHud } from './ui/perfhud';
 import { FpsMeter, fpsText } from './ui/fpscounter';
-import { CamLab, type LabStation } from './ui/camlab';
+import { CamLab, LAB_STATIONS, type LabStation } from './ui/camlab';
+import { MoveLab } from './ui/movelab';
 import { CamValues, type CamValuesInput } from './ui/camvalues';
 import { ObjectPanel } from './ui/objectpanel';
 import { objectChange } from './sim/objects';
@@ -129,6 +130,14 @@ const camlab = params.has('camlab');
 // a shared camera's changed values (?cam=path:value,...: a tester's report link; src/ui/tuning.ts shows them as edits)
 { const shared = cameraShareFrom(location.search); if (shared) applyCameraValues(shared.values); }
 let lab: CamLab | null = null;
+/** the move lab (task ML, docs/LAB.md): only `npm run dev` sets `__LAB__`, and a page for players holds none of it (scripts/build.mjs). With no
+ *  choice made in it, a run starts as without it */
+declare const __LAB__: boolean;
+const moveLab: MoveLab | null = __LAB__ ? new MoveLab({
+  free: () => !!ctx && !paused && !artWait && !ui.menuOpen() && !ui.tuningOpen() && ctx.state === 'play',
+  restart: (species) => labRestart(species, LAB_STATIONS[0]),
+  ctx: () => ctx,
+}) : null;
 // live camera values on screen (?values=1, or the tuning panel's "Values"; src/ui/camvalues.ts), off by default
 const camValues = new CamValues(document.body, location.search);
 const readCamValues = (): CamValuesInput => {
@@ -202,6 +211,7 @@ const ui = new UI({
   signals3d: true,
 
   camLab: camlab,
+  ...(moveLab ? { lab: () => moveLab.pane() } : {}),
   camValues: { on: () => camValues.on, toggle: () => camValues.toggle() },
   tuningCursor: (open) => {
     if (open) { input.releaseLock(); input.clearButtons(); }
@@ -342,7 +352,7 @@ function failMap(e: unknown) {
  *  preparation after it (prepareScene): the sim does not step and the match is not drawn until both are done */
 let artWait: Promise<void> | null = null;
 function loadMatchArt(c: SimContext, mode: Mode) {
-  const ids = matchArt(c, mode);
+  const ids = [...matchArt(c, mode), ...(moveLab?.shows() ?? [])];
   cries.want(ids);
   const missing = ids.filter((id) => !artLoader.isLoaded(id));
   if (!missing.length) { artWait = null; ui.matchLoading(false); return; }
@@ -403,9 +413,10 @@ function startRun(mode: Mode, species: string, seed: number) {
   // the title's backdrop run goes when a match starts (one backdrop run at a time; makeBackdrop)
   dropRun(attract); attract = null;
   const range = mode.id === 'range' || mode.id === 'range-swap';
-  const overrides = deepMerge<DeepPartial<Rules>>({}, page.overrides, { combat: { mode: (params.get('combat') as typeof settings.combat) ?? settings.combat } });
+  const overrides = deepMerge<DeepPartial<Rules>>({}, page.overrides, { combat: { mode: (params.get('combat') as typeof settings.combat) ?? settings.combat } }, moveLab?.bench.rules());
   try {
     ctx = createRun({ seed, species, mode, ruleOverrides: overrides, targets: range ? MESH_TARGETS[meshMap] ?? RANGE_TARGETS : undefined, balance: balanceFile.parsed.set });
+    moveLab?.bench.start(ctx);
     // a rule the file could not read is named on screen when the match starts, not only in the console
     if (balanceFile.parsed.problems.length) ui.banner('Balance rules: a problem', balanceSummary(balanceFile.parsed), 5);
   } catch (e) {
@@ -626,6 +637,7 @@ function frame(now: number) {
     }
     return;
   }
+  if (moveLab?.update()) return;
   const c = ctx;
   // a pause and an ended run stand still: only a frame that changes the picture is drawn. The testing panel and the camera
   // lab change it at any time, so with one of them open the page draws on
@@ -894,7 +906,8 @@ async function boot() {
     const mode = MODES.find((m) => m.id === want) ?? MODES[0];
     // Hold left the game at the cutover until G2b (D9): ?mode=hold opens the range
     if (want && mode.id !== want) console.warn(`?mode=${want} is not in the game; opening ${mode.name}`);
-    startRun(mode, params.get('species') ?? DEFAULT_SPECIES, Number(params.get('seed') ?? 1));
+    await moveLab?.ready;
+    startRun(mode, params.get('species') ?? moveLab?.bench.species ?? DEFAULT_SPECIES, Number(params.get('seed') ?? 1));
     // ready means the match can start: its art has arrived
     if (artWait) await artWait;
   } else { ui.title(); audio.titleMusic(); }

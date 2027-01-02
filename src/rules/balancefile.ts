@@ -58,7 +58,7 @@ const PARAM_ALIASES: Record<string, string> = {
   regen: 'regeneration', damage: 'hit damage',
 };
 
-function nearest(word: string, options: Iterable<string>): string | null {
+export function nearest(word: string, options: Iterable<string>): string | null {
   let best: string | null = null, bestD = 3;
   for (const o of options) {
     const d = editDistance(word, o);

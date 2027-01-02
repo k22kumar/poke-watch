@@ -13,7 +13,7 @@ import { hudFontCss, menuFontCss } from './lib/fonts.mjs';
 import { rapierWasm } from './lib/rapierwasm.mjs';
 import { navWasm } from './lib/navwasm.mjs';
 import { diskOutput } from './lib/output.mjs';
-import { assertNoThree, buildThree } from './lib/threebundle.mjs';
+import { assertNoLab, assertNoThree, buildThree, withoutLab } from './lib/threebundle.mjs';
 
 /** dist/index.html's size budget (bytes): the page is code; art and music are side files */
 const PAGE_BUDGET = 3_000_000;
@@ -35,14 +35,15 @@ const out = await esbuild.build({
   // the music is fetched from dist/music/ (content-hashed names)
   loader: { '.mp3': 'file' }, outdir: OUT, assetNames: 'music/[name].[hash]', publicPath: '.',
   // the balance rule file ships inside the page (task BR, docs/BALANCE_RULES.md); only `npm run dev` reloads it live
-  define: { __ART__: JSON.stringify({ manifest: art.manifest, heroes: art.heroes }), __THREE_URL__: JSON.stringify(three.url), __BALANCE__: JSON.stringify(fs.readFileSync('content/balance.txt', 'utf8')), __BALANCE_LIVE__: 'false' },
+  define: { __ART__: JSON.stringify({ manifest: art.manifest, heroes: art.heroes }), __THREE_URL__: JSON.stringify(three.url), __BALANCE__: JSON.stringify(fs.readFileSync('content/balance.txt', 'utf8')), __BALANCE_LIVE__: 'false', __LAB__: 'false' },
   metafile: true,
   // the Rapier wasm is fetched from dist/physics/ (content-hashed name; src/physics/web.ts)
   // the recast-navigation wasm is fetched from dist/nav/ (content-hashed name; src/nav/web.ts)
-  plugins: [rapierWasm(OUT, write), navWasm(OUT, write)],
+  plugins: [rapierWasm(OUT, write), navWasm(OUT, write), withoutLab],
 });
 assertNoThree(out.metafile);
 const js = out.outputFiles.find((f) => f.path.endsWith('.js')).text;
+assertNoLab(out.metafile, js);
 for (const f of out.outputFiles) if (!f.path.endsWith('.js')) write(f.path, f.contents);
 const tpl = fs.readFileSync('index.html', 'utf8');
 // the letters ship inside the page (SIL OFL, content/fonts/)

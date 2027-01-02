@@ -58,6 +58,24 @@ export function whileShown(poll: () => void, everyMs: number, page: Pick<Documen
   page.addEventListener('visibilitychange', () => { follow(); if (page.visibilityState === 'visible') poll(); });
 }
 
+/** The move lab's try file as the dev server reads it (task ML; docs/LAB.md): `then` gets it at once and after every save. Called only by
+ *  src/ui/movelab.ts, so a page for players holds none of it */
+export function onLabTry(then: (file: { text: string; error: string }) => Promise<void>) {
+  let last: string | null = null, busy = false;
+  const poll = async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      const res = await fetch(`lab-try.json?t=${Date.now()}`, { cache: 'no-store' }), got = res.ok ? await res.text() : last;
+      if (got !== null && got !== last) { last = got; await then(JSON.parse(got)); }
+    } catch {
+      // the dev server restarting: try again next second
+    } finally { busy = false; }
+  };
+  void poll();
+  whileShown(() => void poll(), 1000);
+}
+
 function report(p: ParsedRules) {
   for (const q of p.problems) console.warn(problemText(q));
 }
