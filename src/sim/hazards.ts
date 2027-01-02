@@ -46,10 +46,9 @@ export function safeIn(ctx: SimContext, kind: number, species: { id: string; ele
 }
 const memberSafeIn = (ctx: SimContext, kind: number, m: Member) => safeIn(ctx, kind, m.species, m.moves);
 
-/** the liquid the trainer's body is in contact with (0 none) */
-export function playerLiquid(ctx: SimContext): number {
-  const P = ctx.player, W = worldOf(ctx);
-  return ctx.rules.hazards.enabled ? W.liquidContact(P.x, P.y, P.z, ctx.rules.hazards.contact) : 0;
+/** the liquid the field Pokémon's body is in contact with (0 none); `b`: that body somewhere else (sim/attacktrace.ts) */
+export function playerLiquid(ctx: SimContext, b: { x: number; y: number; z: number } = ctx.player): number {
+  return ctx.rules.hazards.enabled ? worldOf(ctx).liquidContact(b.x, b.y, b.z, ctx.rules.hazards.contact) : 0;
 }
 
 /** the walking-speed factor and whether a jump is allowed for the field Pokémon in liquid `kind` */

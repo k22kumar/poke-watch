@@ -67,13 +67,17 @@ export interface AimState {
   ux: number; uy: number; uz: number;
   /** the crosshair's state, and the share of a volley's or a cone's width that is blocked (0 to 1) */
   state: AttackState; share: number;
+  /** the enemies that count which the attack would hit, each once (state 'target': at least one) */
+  hits: number[];
+  /** the attack would hit the very enemy the crosshair is on: what a move that fires only at a target waits for */
+  acquired: boolean;
   /** state 'blocked': the attack stops short of the aim point at (bx, by, bz), on a world solid or a body */
   blocked: boolean; blockKind: number; bx: number; by: number; bz: number;
   /** how far the move reaches from its origin, and the distance from the origin to the aim point (m) */
   reach: number; dist: number;
 }
 export function freshAimState(): AimState {
-  return { on: false, ox: 0, oy: 0, oz: 0, tx: 0, ty: 0, tz: 0, hitKind: 0, hitId: -1, ux: 0, uy: 0, uz: 1, state: 'plain', share: 0, blocked: false, blockKind: 0, bx: 0, by: 0, bz: 0, reach: 0, dist: 0 };
+  return { on: false, ox: 0, oy: 0, oz: 0, tx: 0, ty: 0, tz: 0, hitKind: 0, hitId: -1, ux: 0, uy: 0, uz: 1, state: 'plain', share: 0, hits: [], acquired: false, blocked: false, blockKind: 0, bx: 0, by: 0, bz: 0, reach: 0, dist: 0 };
 }
 /** held-button bits in InputFrame.btn: Move A, Move B, Signature, Guard, and the basic attack (slot 0) */
 export const BTN = { a: 1, b: 2, sig: 4, guard: 8, basic: 16, touch: 32 } as const;

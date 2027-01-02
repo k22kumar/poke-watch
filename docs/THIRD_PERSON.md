@@ -204,7 +204,7 @@ composition, not from its code.
 ## Aiming and attacks
 
 Task TW4 (2026-12-31; D53 items 5 and 6, D66, D70). It replaces the shot along the crosshair's line (D51) and the shot from
-the eye (`viewSight`). The rules are in `src/sim/aim.ts` and `src/sim/attackcheck.ts`; the numbers are `rules.aim`,
+the eye (`viewSight`). The rules are in `src/sim/aim.ts`, `src/sim/attacktrace.ts` and `src/sim/attackcheck.ts`; the numbers are `rules.aim`,
 `rules.anatomy.origins` and the kind's row in `rules.archetypes`, all in `src/rules/defaults.ts`. Nothing names a species or a move in code.
 
 **Where an attack starts.** Every attack leaves the Pokémon from a named origin on its body: `mouth`, `hands` or `body`. The
@@ -248,19 +248,32 @@ What it costs:
 - With an enemy 3 m away, up and down, the launch turns up to 3.16° for 1° (F355). With T at the enemy's distance the camera alone
   turns the launch this fast: the lens turns in place behind a tall Pokémon.
 
-**What the crosshair says.** `checkAttack` follows the attack's own path with the attack's own functions, on every tick, for the
-move the player is about to use. It writes one of four states to `ctx.aim.state`:
+**One trace per kind of attack** (HB2, D81). `src/sim/attacktrace.ts` holds the rules of what each kind of attack meets, once. The
+attack spends what they report. The prediction (`predict`, the table `TRACES`) only reads it, for the enemies where they stand now.
+- A shot's flight is one step function (`flyStep`). The attack takes a step each tick; the prediction takes them all at once, in a
+  pool of its own. So a homing shot's curve and an out-and-back shot's way home are followed too.
+- A chain's jumps are `followChain`. A charge is the Pokémon's own body: the prediction moves a copy of it through the same walk,
+  walls, rocks and Pokémon (`src/sim/player.ts` `chargeTick`), with the same strikes.
+- A volley strays by chance. It counts as a hit when one of its possible shots hits.
+- A new kind of aimed attack needs its row in `TRACES`, or `tests/attacktrace.test.ts` fails. That test fires every kind at every
+  scene and compares; `scripts/aimtruth.ts` runs the whole table.
+- What it cannot know: an enemy or a rock that the attack itself moves or breaks on the way. It takes a rock that a charge pushes off
+  as gone, and everything else as it stands.
+
+**What the crosshair says.** `checkAttack` reads that outcome on every tick, for the move the player is about to use. It writes one of
+four states to `ctx.aim.state`, and the enemies it would hit to `ctx.aim.hits`:
 
 | State | When | On screen (placeholder shapes until TW7; `src/ui/reticle.ts`) |
 |---|---|---|
-| `target` | an enemy that counts is under the crosshair and the attack reaches it | red, a smaller ring with four ticks |
-| `blocked` | the world or a body stops the attack before it gets there | white, an open ring with a bar |
-| `far` | the enemy is past the attack's reach | the plain ring, dimmed |
-| `plain` | everything else: empty space, a wall aimed at on purpose, another enemy that takes the hit first | white, a ring |
+| `target` | the attack would hit at least one enemy that counts, where it stands now. The crosshair need not be on it: a hit with the edge of the attack counts (D81) | red, a smaller ring with four ticks |
+| `blocked` | it would hit no such enemy, and the world or a body stops it before it gets there | white, an open ring with a bar |
+| `far` | it would hit no such enemy, and the one under the crosshair is past its reach | the plain ring, dimmed |
+| `plain` | everything else: empty space, a wall aimed at on purpose, a shot that passes | white, a ring |
 
 A state stays on screen for 0.06 s after the aim has left it, so a pole between the Pokémon and its target does not make the
 crosshair flicker (`ReticleHold`). A volley, a fan and a cone also report the share of their width that is blocked (`share`).
-The player may always attack. Only a move whose design needs a target (`needs.target`) waits for one.
+The player may always attack. Only a move whose design needs a target (`needs.target`) waits for one. It reads another answer,
+`acquired`: the attack would hit the very enemy under the crosshair. So a red crosshair at an enemy's edge changes no move's firing.
 
 **Not on this path.** Thrown and placed moves and the ones around the body keep the ground aim (`aimX/aimZ`) until TW5 (F342). The
 bot and scripted input with no ray use the planar path. The aim assist of a gamepad or a touch screen works on the planar path

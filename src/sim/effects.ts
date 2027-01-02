@@ -56,8 +56,8 @@ import { TAG_SLOT } from './swap';
 import { guardWeight } from './player';
 import { brambleAt } from './cells';
 import { resolve } from './capabilities';
-import { Contacts, MASK, SK, SK_WORLD, spatialQuery, sweep } from './spatial';
-import { chargeMeets, shotQuery } from './attackcheck';
+import { SK, SK_WORLD } from './spatial';
+import { FLY, FORGET, STOP, chargeMeets, flyStep, zoneClock, type Touch } from './attacktrace';
 import { GROUND, worldOf } from './worldquery';
 import { RayHit } from '../world/sight';
 import { responseFor } from '../rules/collision';
@@ -146,71 +146,19 @@ function shotEnd(ctx: SimContext, i: number, why: 'world' | 'actor' | 'range', k
   endShot(ctx, i);
 }
 
-const LIN = new Contacts(32);
-/** every actor in order (pierce is counted below, so repeat contacts with an actor already hit spend none) */
-const LINQ = spatialQuery({ mask: MASK.shot, block: SK.enemy | SK.body, pierce: Infinity, selfKind: SK.player, selfId: 0 });
-
-/** s: a homing shot whose target is gone forgets it once it is this old */
-const FORGET = 0.1;
-
-/** an aimed shot that steers (Pr.traj 2 and 3), before it moves: a homing one toward the middle of its target, an
- *  out-and-back one home to the partner's middle. False when it came home and ended */
-function steer3D(ctx: SimContext, i: number, dt: number): boolean {
-  const Pr = ctx.projectiles, E = ctx.enemies, P = ctx.player, H = ctx.rules.archetypes.homing, O = ctx.rules.archetypes.boomerang;
-  let tx: number, ty: number, tz: number, sp: number, turn: number;
-  if (Pr.traj[i] === 2) {
-    const t = Pr.target[i];
-    if (t < 0) return true;
-    if (!E.alive[t]) { if (Pr.t[i] > FORGET) Pr.target[i] = -1; return true; }
-    tx = E.x[t]; ty = E.y[t] + E.tall[t] / 2; tz = E.z[t]; sp = Pr.speed[i] * (1 + Pr.t[i] * H.gain); turn = H.turn;
-  } else {
-    if (Pr.t[i] < Pr.maxLife[i] * O.out) return true;
-    tx = P.x; ty = P.y + partnerHeight(P.species, ctx.rules) / 2; tz = P.z; sp = Pr.speed[i] * O.back; turn = O.turn;
-  }
-  const dx = tx - Pr.x[i], dy = ty - Pr.y[i], dz = tz - Pr.z[i], L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, k = Math.min(1, turn * dt);
-  Pr.vx[i] += ((dx / L) * sp - Pr.vx[i]) * k; Pr.vy[i] += ((dy / L) * sp - Pr.vy[i]) * k; Pr.vz[i] += ((dz / L) * sp - Pr.vz[i]) * k;
-  if (Pr.traj[i] === 3 && L < O.home && Pr.t[i] > O.after) { Pr.kill(i); return false; }
-  return true;
-}
-
-/**
- * One tick of an aimed shot (Pr.traj 1 to 3, launched by sim/aim.ts). It moves along its own velocity, x / y / z alike,
- * with no gravity and no tie to the ground; a homing or an out-and-back one steers first (steer3D). The tick's whole path
- * is swept (src/sim/spatial.ts) with the shot's radius against bodies and its room against the world, by the query the
- * crosshair's check uses (attackcheck.ts shotQuery), and the contacts apply in the order the shot reaches them: each enemy
- * or body once (an out-and-back one again after a while), spending a pierce; the first world solid, or the actor that uses
- * up the last pierce, ends it there. A straight shot's flight is its reach from the origin (Pr.rem), clipped exactly on the
- * last tick, so it can never hit past it.
- */
+/** the shot in flight, for what it meets */
+let FLYING = -1;
+const meet: Touch = (ctx, kind, id) => {
+  const Pr = ctx.projectiles, E = ctx.enemies, i = FLYING, vx = Pr.vx[i], vz = Pr.vz[i];
+  if (kind === SK.enemy) damageEnemy(ctx, id, Pr.dmg[i], fill(ctx, i, vx || E.x[id] - Pr.x[i], vz || E.z[id] - Pr.z[i]));
+  else effectOnBody(ctx, id, Pr.move[i], Pr.dmg[i], Pr.element[i], vx, vz, Pr.pushP[i], Pr.holdP[i]);
+};
+/** one tick of an aimed shot (Pr.traj 1 to 3): the step the crosshair's check follows too (attacktrace.ts flyStep), spent */
 function fly3D(ctx: SimContext, i: number, dt: number) {
-  const Pr = ctx.projectiles;
-  if (Pr.traj[i] !== 1) {
-    if (Pr.life[i] <= 0) { shotEnd(ctx, i, 'range', 0, Pr.x[i], Pr.y[i], Pr.z[i]); return; }
-    if (!steer3D(ctx, i, dt)) return;
-  }
-  const vx = Pr.vx[i], vy = Pr.vy[i], vz = Pr.vz[i], v = Math.sqrt(vx * vx + vy * vy + vz * vz), rem = Pr.rem[i];
-  const x0 = Pr.x[i], y0 = Pr.y[i], z0 = Pr.z[i];
-  if (!(v > 0) || !(rem > 0)) { shotEnd(ctx, i, 'range', 0, x0, y0, z0); return; }
-  const seg = Math.min(v * dt, rem), ux = vx / v, uy = vy / v, uz = vz / v, again = Pr.traj[i] === 3 ? ctx.rules.archetypes.boomerang.again : 999;
-  const n = sweep(ctx, x0, y0, z0, ux, uy, uz, seg, shotQuery(ctx, LINQ, Pr.radius[i], Pr.room[i]), LIN);
-  const E = ctx.enemies;
-  for (let k = 0; k < n; k++) {
-    const kind = LIN.kind[k], id = LIN.id[k];
-    if (kind & SK_WORLD) { shotEnd(ctx, i, 'world', kind, LIN.x[k], LIN.y[k], LIN.z[k]); return; }
-    if (kind === SK.enemy) {
-      if (Pr.recentlyHit(i, id, ctx.time)) continue;
-      Pr.markHit(i, id, ctx.time + again);
-      damageEnemy(ctx, id, Pr.dmg[i], fill(ctx, i, vx || E.x[id] - x0, vz || E.z[id] - z0));
-    } else {
-      if (ctx.bodies.holdT[id] > 0 || Pr.recentlyHit(i, -2 - id, ctx.time)) continue; // your own effects pass a body you hold
-      Pr.markHit(i, -2 - id, ctx.time + 999);
-      effectOnBody(ctx, id, Pr.move[i], Pr.dmg[i], Pr.element[i], vx, vz, Pr.pushP[i], Pr.holdP[i]);
-    }
-    if (Pr.pierce[i] >= 0 && --Pr.pierce[i] < 0) { shotEnd(ctx, i, 'actor', kind, LIN.x[k], LIN.y[k], LIN.z[k]); return; }
-  }
-  Pr.x[i] = x0 + ux * seg; Pr.y[i] = y0 + uy * seg; Pr.z[i] = z0 + uz * seg;
-  Pr.rem[i] = rem - seg;
-  if (!(Pr.rem[i] > 1e-6)) shotEnd(ctx, i, 'range', 0, Pr.x[i], Pr.y[i], Pr.z[i]);
+  FLYING = i;
+  const how = flyStep(ctx, ctx.projectiles, i, dt, ctx.time, false, meet);
+  if (how === FLY.home) ctx.projectiles.kill(i);
+  else if (how !== FLY.on) shotEnd(ctx, i, how === FLY.range ? 'range' : how === FLY.world ? 'world' : 'actor', STOP.kind, STOP.x, STOP.y, STOP.z);
 }
 /** the kind an aimed shot has while it flies its own way (0: planar) */
 const FLIES = [-1, PK.straight, PK.homing, PK.boomerang];
@@ -407,11 +355,8 @@ export const zoneSystem = {
         }
       }
 
-      Z.life[i] -= dt;
-      if (Z.life[i] <= 0) { Z.kill(i); continue; }
-      Z.tickT[i] -= dt;
-      const doTick = Z.tickT[i] <= 0;
-      if (doTick) Z.tickT[i] = Z.tick[i];
+      const act = zoneClock(Z, i, dt), doTick = act > 0;
+      if (act < 0) { Z.kill(i); continue; }
 
       if (kind === ZK.heal) continue;
       if (kind === ZK.steam) {
@@ -433,7 +378,7 @@ export const zoneSystem = {
         if (!doTick) continue;
         if (kind === ZK.dashHit) {
           // Pokémon collision (task PC-R): one hit per Pokémon per charge, and the hit's own knockback per the response
-          if (E.dashHit[e] === P.dashSerial || !hurtable(ctx, e) || !chargeMeets(ctx, P.x, P.z, Z.radius[i], SK.enemy, e)) continue;
+          if (E.dashHit[e] === P.dashSerial || !hurtable(ctx, e) || !chargeMeets(ctx, P.x, P.y, P.z, Z.radius[i], SK.enemy, e)) continue;
           E.dashHit[e] = P.dashSerial;
           const spec = fill(ctx, i, E.x[e] - P.x, E.z[e] - P.z, true);
           if (!hitKnock) spec.knock = 0;
@@ -444,7 +389,7 @@ export const zoneSystem = {
       }
       if (doTick && kind !== ZK.hostileSlam) {
         const fromP = kind === ZK.dashHit;
-        eachBodyIn(ctx, Z.x[i], Z.z[i], Z.radius[i], (b) => (!fromP || chargeMeets(ctx, P.x, P.z, Z.radius[i], SK.body, b)) && effectOnBody(ctx, b, Z.move[i], Z.dmg[i], Z.element[i], ctx.bodies.x[b] - (fromP ? P.x : Z.x[i]), ctx.bodies.z[b] - (fromP ? P.z : Z.z[i]), Z.pushP[i], Z.holdP[i]));
+        eachBodyIn(ctx, Z.x[i], Z.z[i], Z.radius[i], (b) => (!fromP || chargeMeets(ctx, P.x, P.y, P.z, Z.radius[i], SK.body, b)) && effectOnBody(ctx, b, Z.move[i], Z.dmg[i], Z.element[i], ctx.bodies.x[b] - (fromP ? P.x : Z.x[i]), ctx.bodies.z[b] - (fromP ? P.z : Z.z[i]), Z.pushP[i], Z.holdP[i]));
         // Phase 8a: a pushing or holding zone (a dash, a whirlpool, a Fire Spin) meets enemy shots inside it
         if (Z.pushP[i] || Z.holdP[i]) {
           const zx = Z.x[i], zz = Z.z[i], zr = Z.radius[i];

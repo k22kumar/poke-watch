@@ -44,7 +44,7 @@ export function again(ctx: SimContext, move: string): void {
   const P = ctx.player;
   ctx.enemies.clear(); ctx.bodies.clear(); ctx.projectiles.clear(); ctx.zones.clear();
   P.x = P.px = P.z = P.pz = P.y = P.py = 0; P.vx = P.vy = P.vz = 0; P.facing = 0; P.grounded = true;
-  P.dashT = P.dashCd = P.rootT = P.iframes = 0;
+  P.dashT = P.dashCd = P.rootT = P.iframes = P.kx = P.kz = 0; P.volley = null;
   P.moves[0] = { key: move, level: 1, cd: 0, spec: compileMove(ctx.rules, move) };
   ctx.input = { ...NO_INPUT };
   ctx.grid.rebuild(ctx.enemies.hi, ctx.enemies.x, ctx.enemies.z, ctx.enemies.alive);
