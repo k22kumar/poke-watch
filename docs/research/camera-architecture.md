@@ -1,7 +1,8 @@
 # Camera architecture: a clear crosshair for any character
 
 **Written:** 2026-12-31, `main` 761cb5a (`/design`). The owner asked for this review before task CC is built (ROADMAP D78). It is a
-review and a proposal. Nothing here is built. The game's camera stays as docs/CAMERA.md describes it.
+review and a proposal. **The owner agreed it on 2027-01-01** (D78 item 6): A2 from behind, with a switch for every side; B for quick, repeated
+attacks only; the shared body measurement. Nothing here is built. The game's camera stays as docs/CAMERA.md describes it.
 
 **The question.** Salamence and others cover the crosshair while they move (ROADMAP F349). Can one camera rule keep the crosshair clear
 for every character, now and later, also for 3D models, with no setting per character?

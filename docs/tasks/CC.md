@@ -1,12 +1,14 @@
 # CC: a clear crosshair for every character
 
 - **Type:** gameplay experiment. Drawing only: no rule of the sim changes.
-- **Written:** 2026-12-31, main 761cb5a.
+- **Written:** 2026-12-31, main 761cb5a. Approach agreed and the Graveler comparison added: 2027-01-01, main 274272b.
 - **Assumes:** D78, D69, D61 item 2, D66, D22, D20; the `docs/DESIGN.md` row "Camera"; docs/research/camera-architecture.md.
 
-**Do not start before the owner has agreed the approach** in docs/research/camera-architecture.md sections 3 to 5 (D78: "Before implementing
-the experiment, review the underlying camera architecture and discuss your findings and proposed approach with me"). If the owner chooses
-another form of A or B, change this brief first.
+**The owner agreed the approach on 2027-01-01** (D78 item 6; docs/research/camera-architecture.md sections 3 to 5): "Yes, I approve 1a, 2a, 3a
+and the shared body measurement for the CC experiment. Raise the camera only as much as needed and keep it steady. Start with the views from
+behind and give me a switch to test every side. Use a separate fade only for quick, repeated attacks that block the crosshair. Keep both
+features off by default until I've playtested them. Please include a strafing comparison with Graveler so I can judge the extra height."
+The task may start.
 
 ## Goal
 
@@ -26,7 +28,8 @@ movement, without species-specific logic, exceptions, or manually tuned camera o
    crosshair for over the allowed share of its time, only as far as needed, and at most by the limit. Past the limit, the whole Pokémon
    fades steadily while that motion plays.
    - The rise is fixed for a character. It does not change with a pose, an attack, or a start or stop.
-   - "Count every side" is a second value: off, the three views from behind count; on, all eight count.
+   - "Count every side" is a switch of its own on the testing panel. Off: the three views from behind count. On: all eight count. It does
+     nothing while switch A is off.
 3. **Switch B, "Fade during quick attacks".** The whole Pokémon fades softly while it attacks, when both are true: its attack pose covers the
    crosshair for over the allowed share of the time the pose is shown, and the attack repeats before the fade would end. The fade holds
    between shots. It does not follow the frames of the pose. The code tests no species, move or type name.
@@ -34,7 +37,9 @@ movement, without species-specific logic, exceptions, or manually tuned camera o
    covered for each motion, the rise, the fades, and what sees over 0.9 m and 1.2 m cover. It replaces the throwaway scripts of the review.
 5. **Made-up moving shapes** in `tests/fixtures/shapes.ts`: one that stands low and moves high, one that hops while it attacks, one past the
    limit.
-6. Both switches are rows of the testing panel and values of the `?cam=` link, so the owner compares them without a new build.
+6. The switches are rows of the testing panel and values of the `?cam=` link, so the owner compares them without a new build. A change on the
+   panel takes effect at once, in the same run.
+7. **The Graveler strafing comparison.** See "The strafing comparison" below.
 
 ## Out of scope
 
@@ -65,7 +70,7 @@ docs/tasks/TW3.md "Lower, and a soft circle". ROADMAP F349, F374, D69, D78.
 
 ## Open questions
 
-- **Decide now** (asked in the review): the form of A; whether "every side" starts on or off.
+- **Decide now:** none. The owner answered them on 2027-01-01 (D78 item 6).
 - **Needs play:** the four questions below.
 
 ## Hypothesis, variants, flag
@@ -83,12 +88,37 @@ docs/tasks/TW3.md "Lower, and a soft circle". ROADMAP F349, F374, D69, D78.
 
 Salamence, Graveler and Tauros test A. Quilava and Typhlosion test B. The report gives one link for each.
 
+## The strafing comparison
+
+The owner (2027-01-01): "Please include a strafing comparison with Graveler so I can judge the extra height."
+
+Graveler shows its side only while it strafes **without attacking**: a Pokémon that attacks turns to the aim. So the comparison is a strafe
+without attacks.
+
+| Version | Lens height (the review) | What it shows |
+|---|---|---|
+| Today | 1.83 m | how much the crosshair is covered now |
+| A, from behind | 1.99 m (+0.16 m) | the start setting: clear from behind, side views may still cover |
+| A, every side | 2.24 m (+0.41 m) | clear while strafing, at the cost of height |
+
+Give the owner:
+1. One link for each version. All three open the same map, place and direction with Graveler, in front of a target to keep the crosshair on.
+2. The steps to go through the three versions on the testing panel during one strafe, without a reload.
+3. A table from the coverage script for the three versions: the lens height, and how long the crosshair is covered while Graveler strafes
+   left, strafes right and backs off. Measure the heights again; do not copy the review's.
+4. One side-by-side picture of the three at the same moment of the strafe. It contains sprites: keep it local, never commit or publish it.
+
+The question for the owner: is the clear crosshair while strafing worth the extra 0.25 m?
+
 ## Checks
 
 - Both switches off: every replay "as recorded", and the pictures as before.
 - A on: over all measured Pokémon and shapes, no standing or moving animation covers the crosshair for over the allowed share, or the
   character is at the limit and fades steadily.
 - A on: a pose, an attack, a start or a stop does not change the lens height.
+- "Every side" on: the same holds for all eight sides.
+- B on, A off, and A on, B off: each switch works alone.
+- B on: a slow attack, a single pose that does not cover the crosshair, and being hit start no fade.
 - B on: while an attack repeats, the fade does not pulse. Its opacity never changes by a fifth within 0.05 s.
 - The tests hold rules, not the start values (D22).
 
