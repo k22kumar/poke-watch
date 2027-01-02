@@ -184,6 +184,7 @@ Each scenario comes from the rules above. None is a scripted interaction.
 - The grace rule may let an attacker shield a target from an ally's condition. Lever: which conditions are major (SC).
   *D60 (2026-12-21) replaces the grace rule (docs/STATUS.md section 7): locks no longer clear Burn. The risk becomes
   the room: 2 running Majors and a running Damage status effect refuse a new Burn (R25). Lever: the room's size.*
+  *D84 (2027-01-01): one Major runs at a time, so that case is gone (docs/STATUS.md R25).*
 
 **Playtest hypotheses and pass marks:**
 

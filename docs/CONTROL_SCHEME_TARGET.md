@@ -14,6 +14,9 @@ file says where it is going.
 > removals below, the universal block and reloading, as things to test. It also needs a button for Break, which evolving
 > goes through. No button is chosen yet.
 
+> **Open again in part (2027-01-01, D84).** Grabbing an opponent, deferred below, is now one of the five actions of the
+> combat rules (`docs/COMBAT_RULES.md`, a hypothesis). It needs a button. None is chosen yet.
+
 ## Layout (keyboard and mouse)
 
 Ten buttons beyond WASD and mouse-look. Each has one universal meaning. A species changes numbers and animation, never

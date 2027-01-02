@@ -93,6 +93,10 @@ whole axis. Apply the tests in this order:
 The latest decision: one room of 3 places with no dedicated places, at most 2 Majors, and the rank Major > Damage >
 Minor (owner, 2026-12-21; R19 to R25, commit 6d14d18). It replaces the 2 + 2 room (the proposal's section 4.1).
 
+*Changed by D84 (2027-01-01): one Major runs at a time, not two. The block and the text below are as D60 wrote them. Row ST's
+brief rewrites them when the open points of STATUS.md section 7.12 are settled: whether a building Major counts, and
+whether the body meter takes a place.*
+
 ```yaml
 exclusivityGroup:
   id: room

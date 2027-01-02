@@ -107,6 +107,9 @@ not follow the draft's own tables. Do not build from the draft before these are 
 - *2026-12-31, the owner:* "I intend for abilities and ranged attacks to potentially consume stamina as well." "Keep resource costs
   configurable and avoid committing to final balance values." This differs from section 3.3 (stamina for "Selected physical moves", a
   magazine for "A ranged basic attack"). Open: section 7. The effect in numbers: docs/research/hud-look.md section 4.
+- *2027-01-01 (D84):* one shared bar or separate dodge and block charges is **open again**. The owner: "Decide after playing". The test is an
+  on/off setting: "shots cannot use the last dodge's worth of stamina". The price of a shot is the same in both positions, and it is never
+  zero for this test ("It makes shots free"). docs/COMBAT_RULES.md sections 3 and 6.
 
 ### 3.5 The full charge
 
@@ -136,6 +139,7 @@ not follow the draft's own tables. Do not build from the draft before these are 
 ### 3.8 Blocking
 
 - **To test:** a universal block that spends stamina, against none.
+- *2027-01-01 (D84):* a block covers the front only. Today's covers every side. How wide the front is stays open (docs/COMBAT_RULES.md section 2).
 - When the block runs out, only the protection ends. **To test:** a short stagger after a broken block.
 - A move, a species or an upgrade may pay for its own defence another way.
 
@@ -204,6 +208,7 @@ docs/VISION.md 5.7 stands: a Pokémon earns Candy, and the player chooses when t
 
 ## 7. Open
 
+- One shared bar, or separate dodge and block charges (D84, section 3.4). The owner decides after playing.
 - Which attacks cost stamina: selected moves (section 3.3), or abilities and ranged attacks too (the owner, 2026-12-31).
 - **Exhaustion** (an idea of the owner, 2026-12-31; not decided): a Pokémon that has run out of stamina "will animate slower and visiibly
   look tired and eventiually go sleep if they try to do too much (willl flesh this out later)". It conflicts with section 3.4 ("An empty bar ...

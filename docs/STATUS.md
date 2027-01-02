@@ -10,6 +10,9 @@ on the status-effect taxonomy: [docs/status-effects/poke-watch.md](status-effect
 this file uses the words of [docs/status-effects/CONTEXT.md](status-effects/CONTEXT.md): a status effect (D59: a
 condition) is a bundle of atoms. D59's text keeps its own words.
 
+**D84 (2027-01-01)** changes two things: one Major at a time (notes at section 7.2, R25 and section 7.9), and the meter
+planned for Stun becomes the body meter (section 7.10). The combat rules: [docs/COMBAT_RULES.md](COMBAT_RULES.md).
+
 This file refines the condition pattern of [docs/ELEMENTS.md](ELEMENTS.md) M8. Where they differ, this file wins, and
 M8 carries a dated note that points here. A type design (`docs/elements/<TYPE>.md`) adds its own conditions by the
 group test (S5). It does not change these rules silently; a conflict goes through `/design`.
@@ -158,7 +161,7 @@ mockups: icon art, colours, frames, the shield shape and sizes. Every size below
 ### 3.1 The control gauge under the crosshair (yourself)
 
 *Changed by D60 (2026-12-21): the gauge shows the Majors in the room, 2 at most, and no leader or "+N" (R41). Protected
-axes show as shield indicators (R42). Section 7.9.*
+axes show as shield indicators (R42). Section 7.9.* *D84 (2027-01-01): one Major at a time (the note at section 7.9).*
 
 - **Where.** Centred, about 4 % of the view's height under the crosshair ring. It never overlaps the ring.
   Precedent: Gears of War: E-Day moved its active-reload bar to "center screen, just below the reticle" after testing.
@@ -324,6 +327,13 @@ actions, write it as Capability: all actions blocked, like Stun. The Ice design 
 
 ### 7.2 Competition
 
+*Changed by D84 (2027-01-01). The owner: "Allow only one major status at a time." While one Major runs, a second Major
+does not start, even on a free axis. What this does to the rules below, which keep their text:*
+- *R8: two Majors no longer hold different axes. In its example the Sleep does not start while the Root runs.*
+- *R10 and R11: open whether another Major's meter fills while one Major runs (section 7.12).*
+- *R13 and R16: two running Majors were their only case in the starter set. They stay for status effects to come.*
+- *R9, R12, R14 and the safe window (R15) stand. Rest stays exempt and always available (section 8).*
+
 **R7. What competes.** Only full locks compete. Weakening atoms and partial blocks never compete. They land, combine,
 and keep running underneath full locks.
 
@@ -422,6 +432,8 @@ grant immunity to Burn.
 new Major can evict only a building Major, even when a place is free. Reason: one place always stays open to the other
 ranks, so locks alone never grant immunity to Burn. A room with 2 running Majors and a running Damage status effect
 still refuses a new Burn (R24).
+*Changed by D84 (2027-01-01): one Major runs at a time, not two. Open: whether a Major that is building counts, and
+whether the body meter takes a place at all (section 7.12).*
 
 The room written as an exclusivity group with an eviction policy: poke-watch.md section 5. The 2 + 2 room it replaced
 (owner, round 5): the proposal's section 4.1.
@@ -494,6 +506,10 @@ whether they share one system.
 ### 7.9 The display
 
 This replaces §3.2 (the lanes) and §3.3 (the target strip). §3.1 changes by R41. §3.4 stays.
+
+*Changed by D84 (2027-01-01). The owner, on status meters: "show one only while it fills. Allow only one major status at
+a time." An empty meter does not show, and R41 never shows two running Majors. Open: how a running status effect shows,
+and whether a meter that is draining again still shows. Until the owner decides, the rules below stand.*
 
 **R39. One plate.** Every Pokémon's status effects show on one plate: its health bar with one row of round badges (the
 room's 3 places, sorted by rank; the shield indicators sit before them). The status effects your own kit fills stay
@@ -587,6 +603,11 @@ What fills each meter is unchanged (section 2, S2).
 Freeze (the Ice design) and Paralysis (the Electric design) come with their type designs, by R5 and R6. Rest is
 section 8.
 
+*D84 (2027-01-01):* Stun's meter becomes the **body meter** (docs/COMBAT_RULES.md section 4).
+- Hits that shake the body fill it. A full meter leads to a stun, a hold or a throw.
+- It is not an extra meter. The other status effects keep their own meters, and body hits do not fill them.
+- A throw is a push (R3), not a status effect. A hold blocks movement, so by R5 it is a Major.
+
 *D82 (2027-01-01):* Paralysis is designed (docs/elements/ELECTRIC.md E5 to E8).
 
 | Status effect | Group | Its atoms (dimension: selector, operator) | Axes it takes alone | Duration |
@@ -609,7 +630,7 @@ These replace §6's "Fairness of the race" and "Reading the race" (there is no r
 | Near-full evictions | How often a status effect one stack from triggering is evicted. |
 | Running Minors lost | How often a Major or Damage status effect evicts a running Minor (R23). |
 | Seeing a lock coming | §6's pass mark, now with the room's Majors at the crosshair. |
-| Burn refused | How often a full room refuses a Burn from heat (R25: 2 running Majors and a running Damage status effect). |
+| Burn refused | How often a full room refuses a Burn from heat (R25: 2 running Majors and a running Damage status effect). *D84: that case is gone, because one Major runs at a time. Keep the count.* |
 | Wasted moves | With the "blocked" mark shown, attackers spend fewer moves on rejected or refused status effects than without it. |
 | Fading | §6's pass mark: players break contact to shed their meters. |
 | Rest | Where and when players rest, how often a resting Pokémon is hit, and how often it faints while resting. |
@@ -618,6 +639,11 @@ These replace §6's "Fairness of the race" and "Reading the race" (there is no r
 
 ### 7.12 Open questions
 
+- One Major at a time (D84, docs/COMBAT_RULES.md section 7):
+  - whether another Major's meter can fill while one Major runs;
+  - whether the body meter takes a place in the room. Most hits fill it. If it counted as the one Major while it fills,
+    Sleep could rarely build;
+  - how a running status effect shows.
 - Rest: the input, resources other than health, the minimum duration and the base healing rate (section 8).
 - Whether forced Sleep restores resources other than health (the growth design; R30).
 - The dream view: the technique, the pulse, the radius and the sensory model (R37). The research lists 20 open
