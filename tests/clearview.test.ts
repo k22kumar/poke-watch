@@ -48,7 +48,7 @@ test('a motion\'s covered share counts each pose by its time', () => {
   const P = spriteProfile(poses as never, 0.05), v = { back: 4, up: 1.5 };
   assert.ok(Math.abs(coverOfMotion(P, 'stand', v, 0, SIDES) - 0.75) < 1e-9);
   assert.equal(coverOfMotion(P, 'stand', { back: 4, up: 3 }, 0, SIDES), 0, 'a line over both poses');
-  for (const m of MOTIONS) for (const part of P.motion(m, v).parts) for (const r of part.sides) assert.ok(r.under.every((u, i) => i === 0 || (u > r.under[i - 1] && r.heights[i] >= r.heights[i - 1])) && Math.abs(r.under.at(-1)! - 1) < 1e-9, m);
+  for (const m of MOTIONS) for (const part of P.motion(m, v).parts) for (const r of part.sides) assert.ok(r.under.every((u, i) => i === 0 || (u > r.under[i - 1] && r.heights[i] >= r.heights[i - 1])) && r.under.at(-1) === 1, m);
 });
 
 for (const [name, x, sides] of [['from behind', A, FROM_BEHIND], ['every side', EVERY, SIDES]] as const)
@@ -78,6 +78,21 @@ for (const [name, x, sides] of [['from behind', A, FROM_BEHIND], ['every side', 
     }
     assert.ok(tally.rose > tally.limit && tally.limit > 0 && tally.rose < ALL.length / 2, JSON.stringify(tally));
   });
+
+test('at the lowest values of the rows, a body that never covers the crosshair neither rises nor fades', () => {
+  const none = clear({ on: true, every: true, attacks: true, share: 0, pose: 0 });
+  let still = 0, calm = 0;
+  for (const b of ALL) {
+    const off = restRig(b, shippedCamera()), r = restRig(b, none), never = (m: Motion, sides: readonly number[], v: View, wind?: number) => sides.every((s) => covered(b, m, s, v, wind, { part: 0.4, filled: true }).share === 0);
+    if (LASTING.every((m) => never(m, SIDES, off))) { still++; assert.ok(r.raised === 0 && !r.staysFaded(true) && !r.staysFaded(false), `${b.name}: rises ${r.raised} m for nothing`); }
+    for (const m of ['attack', 'shoot', 'charge'] as const) if (never(m, [BEHIND], r, 0.1)) {
+      const F = new AttackFade();
+      F.start(r.attackCover(b.outline.profile, m, 0.1, 0.26), 0.36, 0.36, none.clear);
+      calm++; assert.equal(F.left, 0, `${b.name}: ${m} fades for nothing`);
+    }
+  }
+  assert.ok(still > ALL.length / 3 && calm > ALL.length, `${still} bodies, ${calm} attacks`);
+});
 
 test('every side never stands lower than from behind, and the made-up movers do what they were made for', () => {
   for (const b of ALL) assert.ok(restRig(b, EVERY).raised >= restRig(b, A).raised - 1e-4, b.name);

@@ -233,7 +233,8 @@ export function spriteProfile(poses: NonNullable<Silhouette['poses']>, k: number
         }
         F.sort((a, b) => a[0] - b[0]);
         let w = 0;
-        return { heights: F.map(([h]) => seenAt(h)), under: F.map(([, d]) => (w += d) / (t1 - t0)) };
+        // (the last share is 1 itself: a sum of times may fall a rounding short of it, and a line over every pose would count as covered)
+        return { heights: F.map(([h]) => seenAt(h)), under: F.map(([, d], i) => ((w += d), i === F.length - 1 ? 1 : w / (t1 - t0))) };
       }) });
       const end = T.seconds.reduce((a, b) => a + b, 0);
       return { loops: T.loops, parts: T.loops || T.hit <= 0 || T.hit >= end ? [part(0, end)] : [part(0, T.hit), part(T.hit, end)] };
