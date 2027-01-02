@@ -31,7 +31,8 @@ docs/CAMERA_GUIDE.md explains every number in plain language.
   The own Pokémon and the camera are drawn at the frame's own moment, and the mouse is read raw.
 - **See-through.** The whole Pokémon goes see-through, never a part of it: where its typical head comes within about 1.2° of
   the crosshair (1.5° less a slack of 0.3°; 40 to 60 %), and where the lens is pressed against it (up to 95 %). It eases in and out over 0.15 s. A pose never
-  starts it: not a step, an attack or a flinch, so a pose can cover the crosshair for a moment (F349). On open ground at the starting angle every Pokémon is solid.
+  starts it: not a step, an attack or a flinch, so a pose can cover the crosshair for a moment (F349; the switches of "The clear
+  crosshair" below change that). On open ground at the starting angle every Pokémon is solid.
 - **Edges, falls and landings.** Walking off an edge lifts neither the picture nor the lens. The lens slows before a
   landing.
 
@@ -67,6 +68,30 @@ opponents through cover").
 0.1 s, the lens moves to the nearest place that sees the body: in, then up, then toward the middle. It never turns the
 view. The coloured outline shows only what stays hidden after that, and its fill and dark edge fade together.
 
+**The clear crosshair** (task CC, D78): an experiment, off until the owner has played it. Three switches in the testing panel's group "Clear
+crosshair (on trial)" and in the link: `?cam=clear.on:1,clear.every:1,clear.attacks:1`. The rules are in `src/render/clearview.ts`, the numbers in
+`CAMERA.clear`. No rule names a Pokémon, a move or a type.
+
+- **The body profile.** The camera knows how a character moves by one record: for each motion (stand, move, attack, shoot, charge, hurt) and each
+  of eight sides, how high the middle of the body reaches and for what share of the time. It is in metres and seconds, as seen from the follow
+  camera. Whoever draws the character measures it. A sprite is measured when its art loads (`posesOf` in `src/assets/measure.ts`,
+  `spriteProfile` in `src/render/framing.ts`). A 3D model will need a measurer of its own (F374).
+- **Covered** means that over half of the crosshair's ring (0.81° in radius) is behind the body.
+- **"Keep the crosshair clear"** (`clear.on`). Where standing or moving covers the crosshair for over `share` (0.1) of its time, the lens rises: the
+  least that leaves the whole ring clear for the rest of the time, and at most `most` (0.5 m). Every other Pokémon keeps today's camera.
+  - The rise is one fixed height per body. A pose, an attack, a start or a stop does not change it.
+  - A body that still covers the crosshair at the limit stays see-through as a whole while it stands, or while it moves. No playable Pokémon does.
+  - In the air the rise stays on top of the lift of "Edges, falls and landings".
+- **"Count every side"** (`clear.every`). Off: the three views from behind count. On: all eight, so strafing and backing off stay clear too. It does
+  nothing while the switch above is off.
+- **"Fade during quick attacks"** (`clear.attacks`). The whole Pokémon goes see-through by `fade.strength` and `fade.ease`, when both are true: the
+  attack's pose covers the crosshair for over `pose` (0.25) of the time it is shown, and the attack comes again before the fade would end. The fade
+  holds `hold` (0.6 s) after the end of each pose, so it does not pulse. An attack is judged from behind, because a Pokémon that attacks turns to
+  the aim. It works with the other two switches off.
+- **Not covered by it:** the 0.17 s of being hit, and a gap. Where a raised part stands over the crosshair with a gap under it, the gap
+  counts as body (F377).
+- **Tests:** `tests/clearview.test.ts`, on every measured Pokémon and on made-up shapes, with the drawn pictures as the judge.
+
 **What no number may change** (`tests/camera-rules.test.ts`, `tests/rig3d.test.ts`, `tests/rig3d-aim.test.ts`,
 `tests/camshape.test.ts`, on every measured body and on made-up shapes):
 
@@ -91,7 +116,9 @@ another preset are ignored, because they would mean something else here.
   its clearance of a solid.
 - `npx tsx scripts/camtight.ts --enclosed`: tight spaces, walked, turned, flicked, dashed, jumped and with the crosshair kept
   on a moving target.
-- `npx tsx scripts/camfall.ts`: edges, falls and landings on the 58 playable bodies.
+- `npx tsx scripts/camfall.ts`: edges, falls and landings on the 58 playable bodies, and how long the crosshair is covered in them.
+- `npx tsx scripts/camcover.ts`: how long every body covers the crosshair in each motion and attack, what the clear crosshair does about it, what
+  the camera sees over 0.9 m and 1.2 m cover, and a strafe of one Pokémon (`--strafe <id>`; Graveler by default). `--cam` compares your own values.
 
 **Known costs.**
 

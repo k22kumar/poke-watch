@@ -342,7 +342,8 @@ What the rig does each frame, in order:
   `CAMERA.clearance` (0.30 m), down to half the eye's height for a low eye, never under 0.10 m (`RIG3D.nearFrac`, `nearMin`;
   F96).
 - **See-through:** the whole own card, by how far its typical head reaches into the space under the crosshair (`fadeCard`, `fadeFor`)
-  and by the lens's distance to the body (`ownFade`), eased (`OwnFade`). The outline behind walls eases out with it.
+  and by the lens's distance to the body (`ownFade`), eased (`OwnFade`). The outline behind walls eases out with it. The clear
+  crosshair's two fades (off by default; docs/CAMERA.md "The clear crosshair") go through the same easing (`hold` in `OwnFade.step`).
 
 The rest of this section, "Tight places" and "Enclosed places" are the records of the camera before TW3-P (the right
 shoulder at the eye's height). Their numbers are that camera's. Their fixes still hold, but for the shoulder's own.
