@@ -41,16 +41,17 @@ export function stateHash(ctx: SimContext): number {
 
 /** The hero-shooter replay hash (docs/hero-shooter-pivot.md Q43; tests/replays.test.ts). Foundation state only, so
  *  deleting the survivor loop cannot move it: no stage, XP, level, cards or director. Per player: position, planar and
- *  vertical velocity, ground contact, Reflex, the jump-control state (buffer, coyote, the airborne press spent), a
+ *  vertical velocity, ground contact, Reflex, facing and the walk clock, the jump-control state (buffer, coyote, the airborne press spent), a
  *  Breakthrough and a respawn in progress, the field member, and per member its species, health, grey health, coat and
- *  move slots (cooldown, level, a queued press). Every live enemy (slot, position, height, health), the training
+ *  move slots (cooldown, level, a queued press). Every live enemy (slot, position, height, health, facing, walk clock), the training
  *  targets (slot, generation, respawn tick, waypoint), every live body (position, height, velocity, owner) and the
- *  ground grid's cell states (the tile World's prop overlay, hashed as nothing on the mesh world, went at X1b-3). */
+ *  ground grid's cell states (the tile World's prop overlay, hashed as nothing on the mesh world, went at X1b-3). Facing and the
+ *  walk clock place the pieces of a hit body (task HB2, src/sim/hitbody.ts). */
 export function replayHash(ctx: SimContext): number {
   const h = new StateHasher(), W = worldOf(ctx);
   h.num(ctx.tick).num(ctx.stats.kills).num(ctx.stats.damageTaken).num(ctx.stats.damageDealt);
   for (const P of ctx.players) {
-    h.num(P.x).num(P.y).num(P.z).num(P.vx).num(P.vz).num(P.vy).num(P.grounded ? 1 : 0).num(P.reflex);
+    h.num(P.x).num(P.y).num(P.z).num(P.vx).num(P.vz).num(P.vy).num(P.grounded ? 1 : 0).num(P.reflex).num(P.facing).num(P.animT);
     const c = P.ctl;
     h.num(c.buffer).num(c.coyote).num(c.airSpent ? 1 : 0);
     h.num(P.breakT).num(P.breakMember).num(P.respawnT).num(P.active);
@@ -60,7 +61,7 @@ export function replayHash(ctx: SimContext): number {
     }
   }
   const E = ctx.enemies;
-  for (let i = 0; i < E.hi; i++) if (E.alive[i]) h.num(i).num(E.x[i]).num(E.y[i]).num(E.z[i]).num(E.hp[i]);
+  for (let i = 0; i < E.hi; i++) if (E.alive[i]) h.num(i).num(E.x[i]).num(E.y[i]).num(E.z[i]).num(E.hp[i]).num(E.facing[i]).num(E.animT[i]);
   const T = ctx.targets;
   if (T) for (let k = 0; k < T.slot.length; k++) h.num(T.slot[k]).num(T.gen[k]).num(T.back[k]).num(T.wp[k]);
   const B = ctx.bodies;

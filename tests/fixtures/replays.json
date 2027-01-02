@@ -3,70 +3,70 @@
  "scenarios": {
   "range-charmander": {
    "checkpoints": [
-    "b1f39a2f",
-    "0904e1fc",
-    "a0b1708a",
-    "b9bc712b",
-    "50d9c5a4"
+    "c66903cd",
+    "d8a083bb",
+    "e6f02437",
+    "1d9be15a",
+    "6cde99d8"
    ],
-   "end": "b759711c"
+   "end": "f83f1c8d"
   },
   "range-caterpie": {
    "checkpoints": [
-    "9dec5c82",
-    "7f96a9ca",
-    "24367a85",
-    "efa64728",
-    "2037421a"
+    "a77486d6",
+    "a9a9d9e8",
+    "e4072c1b",
+    "be40b35f",
+    "14a3506d"
    ],
-   "end": "64af712b"
+   "end": "599514df"
   },
   "range-tauros": {
    "checkpoints": [
-    "149eee0c",
-    "99463eac",
-    "69ad2ffa",
-    "2ac20b3c",
-    "7f425686"
+    "771b06a0",
+    "e6c34f47",
+    "832d70d2",
+    "de03481e",
+    "a51339c0"
    ],
-   "end": "57dc7542"
+   "end": "f9779fcd"
   },
   "range-mewtwo": {
    "checkpoints": [
-    "3829dcf7",
-    "319d3bf4",
-    "bfc67e7f",
-    "f9d74228",
-    "d62d39e9"
+    "b58300f6",
+    "0136b193",
+    "23fd3b01",
+    "9cd85da3",
+    "2be365d7"
    ],
-   "end": "576bd5a2"
+   "end": "f41328fb"
   },
   "range-swap": {
    "checkpoints": [
-    "5a0fbcdd",
-    "18342924",
-    "92680a88",
-    "c1f00797",
-    "5e557db2"
+    "f78b6378",
+    "2b75b7e9",
+    "77023f5b",
+    "e6d83124",
+    "65d3ee5b"
    ],
-   "end": "8a490b3d"
+   "end": "d967cade"
   },
   "shapes-change": {
    "checkpoints": [
-    "3e96aea9",
-    "a4405ffe",
-    "5693ab88"
+    "f269c807",
+    "b2311d4f",
+    "cff4be5c"
    ],
-   "end": "1d505f94"
+   "end": "8ab83d50"
   },
   "range-kinds": {
    "checkpoints": [
-    "1b91cfc1",
-    "1af3dd66",
-    "9a4be276",
-    "7758e6c4"
+    "0ffdb661",
+    "313da59b",
+    "d6f0c684",
+    "653a3ad8"
    ],
-   "end": "b4b69284"
+   "end": "44b3df6f"
   }
  }
 }
