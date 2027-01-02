@@ -15,11 +15,12 @@ import { rigWorldFor } from '../src/render/rigworld';
 import { LEAN_FROM, OwnFade, cardOf, cardPoint, fadeCard, seen, subjectBox, zoneFade } from '../src/render/framing';
 import { aboveAnchor, airLift, liftRoom, smoothLift, belowAnchor, drawnRise, edgeLift } from '../src/render/airfeet';
 import { drawnFeet, type TickBody } from '../src/render/drawnfeet';
-import { TEXELS_PER_METRE, clipLength, dirIndex, frameAt } from '../src/assets/art';
+import { TEXELS_PER_METRE, dirIndex } from '../src/assets/art';
 import { overlayReach } from '../src/assets/measure';
 import { anatomyOf } from '../src/rules/anatomy';
 import { FRAMING } from '../src/rules/framing';
 import { PROTOTYPE } from '../src/rules/heroes';
+import { pictureAt } from '../src/rules/hitbodies';
 import { partnerFootprint } from '../src/rules/sizing';
 import { RANGE } from '../src/mods';
 import { createRun, disposeRun, step } from '../src/sim/run';
@@ -95,8 +96,8 @@ function texels(id: string, state: 'idle' | 'walk', row: number, frame: number, 
 export function ride(ctx: SimContext, T: Tick[], x: CameraValues, s: Scene, fps: number | 'var', phase = 0, late = 0): Frame[] {
   const P = ctx.player, sp = P.species, so = spriteOutline(sp.id)!, an = anatomyOf(sp, ctx.rules), M = ctx.world as unknown as MeshWorld;
   const rig = new Rig3D(); rig.x = x;
-  const probe = rigWorldFor(ctx, M.model), sil = so.silhouette, walkClip = so.clips.walk;
-  const walkRate = (clipLength(walkClip) / Math.max(1, walkClip.durations.length)) * 1.6, foot = partnerFootprint(sp, ctx.rules) || an.height / 3;
+  const probe = rigWorldFor(ctx, M.model), sil = so.silhouette;
+  const foot = partnerFootprint(sp, ctx.rules) || an.height / 3;
   const yaw = (s.yaw ?? 0) * D2R, out: Frame[] = [];
   rig.snapTo(T[0].x, T[0].y, T[0].z, yaw); rig.look(0, (s.pitch ?? 0) * D2R);
   let lift = 0, liftFeet = NaN, n = 0, t = late / 60;
@@ -118,7 +119,7 @@ export function ride(ctx: SimContext, T: Tick[], x: CameraValues, s: Scene, fps:
     lift = x.fall.on ? smoothLift(lift, liftFeet, py, support, below * rise, dt, { span: rig.liftSpan, share: x.fall.share }, edge, liftRoom(rig, [px, sy, pz], aboveAnchor(sil, state, row, so.scale), rise, x.fade.below))
       : airLift(lift, liftFeet, py, support, below * rise, dt, FRAMING.airFeet.rate, edge);
     liftFeet = py;
-    const fr = frameAt(clip, state === 'walk' ? (B.animT + phase) * walkRate : t), fb = sil.frames[state][row]?.[Math.min(fr, clip.frames[row].length - 1)];
+    const fr = Math.max(0, pictureAt(sp.id, state, state === 'walk' ? B.animT + phase : t)), fb = sil.frames[state][row]?.[Math.min(fr, clip.frames[row].length - 1)];
     const ov = overlayReach(clip), box = subjectBox(rig, [px, sy, pz], fadeCard(cardOf(fb!, so.scale, ov.x, ov.y + lift), so.outline.body, x.fade.zone ? 0 : x.frame.crown, lift), rig.keepOut);
     const whole = fade.step(box, rig.ownFade(rig.lensGap), rig.keepOut.strength, x.fade, dt, rig.staysFaded(state === 'walk')), Z = rig.zone(fade.open);
     // the picture's own opacity: how solid a spread of its texels is drawn, and the most solid one within a degree of the crosshair

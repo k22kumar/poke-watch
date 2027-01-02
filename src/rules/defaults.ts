@@ -1,3 +1,4 @@
+import type { HitShape } from './hitbodies';
 import { LEDGE_DEFAULT, TRAVERSAL_TEMPLATES } from './traversal';
 import { COLLISION_DEFAULT } from './collision';
 import { OBJECT_RULES, SHAPE_RULES } from './worldshapes';
@@ -311,6 +312,13 @@ export const defaultRules = {
     } as Record<'mouse' | 'stick' | 'touch', { shotDeg: number; meleeDeg: number; lead: boolean; los: boolean }>,
     /** [C] m: a solid over the body (a low overhang, a deck) puts the eye, and an attack's origin, this far under it */
     eyeGap: 0.05,
+  },
+  /** What an attack meets of a Pokémon (task HB2, a trial; src/rules/hitbodies.ts). `shape`: the upright cylinder of `size`
+   *  (today), HB's still shape (fixed), or the pieces that follow the pose (moving), for the Pokémon of `trial`. Everybody else
+   *  is the cylinder in every setting. Walking, pushing, walls, touch and ground hazards always use the cylinder */
+  hitBody: {
+    shape: 'today' as HitShape, // [B]
+    trial: ['corviknight', 'eelektrik', 'azurill', 'chandelure', 'charmeleon'] as string[], // [B]
   },
   player: {
     radius: 0.55, // [C]

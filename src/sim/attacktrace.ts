@@ -21,7 +21,8 @@ import { HEAD, beamLength, combatFlags, enemyCounts, enemyLive, held, launchHead
 import { bodyWeight, eachBodyIn, pushPower, restingBodies, tpl } from './bodies';
 import { hurtable } from './combat';
 import type { ContactFilter } from './contacts';
-import { enemiesInRadius, hitScratch } from './moves';
+import { CYL, MID, PIECE, WAY_T, AT, bodyFrom, eachWidth, flatTo, highOf, hitReach, loadBody, lowOf, middleOf, nearLine, wayTo } from './hitbody';
+import { enemiesInRadius, enemiesNear, hitScratch } from './moves';
 import { PK, ProjectilePool, ZK, ZonePool } from './pools';
 import { chargeTick, freshCharge, type ChargeBody } from './player';
 import { Contacts, MASK, QF, RayHit, SK, SK_WORLD, spatialQuery, sweep, type SpatialQuery } from './spatial';
@@ -48,13 +49,8 @@ function counts(ctx: SimContext, e: number): boolean {
 
 // ------------------------------------------------------------------------------------------- a body, a clear way
 
-/** the upright cylinder of actor (kind, id), written to CYL */
-const CYL = { x: 0, z: 0, y0: 0, y1: 0, r: 0 };
-function cylinderOf(ctx: SimContext, kind: number, id: number): typeof CYL {
-  if (kind === SK.enemy) { const E = ctx.enemies; CYL.x = E.x[id]; CYL.z = E.z[id]; CYL.y0 = E.y[id]; CYL.y1 = E.y[id] + E.tall[id]; CYL.r = E.radius[id]; }
-  else { const B = ctx.bodies, r = tpl(ctx, id).radius; CYL.x = B.x[id]; CYL.z = B.z[id]; CYL.y0 = B.y[id]; CYL.y1 = B.y[id] + 2 * r; CYL.r = r; }
-  return CYL;
-}
+// What an attack meets of an actor is its hit body (sim/hitbody.ts): the upright cylinder, or pieces that follow the pose. Each
+// function below says from where its attack comes (bodyFrom), loads the body, and asks the cylinder or each piece the same question.
 
 const WAY = new RayHit();
 /** is the way from (x0, y0, z0) to (x1, y1, z1) open for an attack that needs `room` m of clearance? */
@@ -62,13 +58,19 @@ export function wayOpen(ctx: SimContext, x0: number, y0: number, z0: number, x1:
   const x = x1 - x0, y = y1 - y0, z = z1 - z0, L = Math.sqrt(x * x + y * y + z * z);
   return !(L > 1e-6) || !worldOf(ctx).raycast(x0, y0, z0, x / L, y / L, z / L, L, SK_WORLD, WAY, room, 0, combatFlags(ctx));
 }
-/** does an attack from (x, y, z) reach actor (kind, id) past the world? The body the crosshair is on: along the attack's own
- *  line, to T. Any other: at the attack's height, or at its top */
+/** does an attack from (x, y, z) reach the loaded cylinder of actor (kind, id) past the world? The body the crosshair is on:
+ *  along the attack's own line, to T. Any other: at the attack's height, or at its top */
 function bodyOpen(ctx: SimContext, x: number, y: number, z: number, kind: number, id: number, room: number, A: AimState | null): boolean {
   if (A && kind === A.hitKind && id === A.hitId) return wayOpen(ctx, x, y, z, A.tx, A.ty, A.tz, room);
-  const c = cylinderOf(ctx, kind, id), cx = c.x, cz = c.z, y0 = c.y0, h = c.y1 - c.y0;
+  const cx = CYL.x, cz = CYL.z, y0 = CYL.y0, h = CYL.y1 - CYL.y0;
   const lo = y0 + 0.05 * h, hi = y0 + 0.95 * h;
   return wayOpen(ctx, x, y, z, cx, y < lo ? lo : y > hi ? hi : y, cz, room) || wayOpen(ctx, x, y, z, cx, y0 + 0.9 * h, cz, room);
+}
+/** does it reach piece k of the loaded body? To the point of its middle line nearest to the attack, or to its middle */
+function pieceOpen(ctx: SimContext, x: number, y: number, z: number, k: number, room: number): boolean {
+  nearLine(k, x, y, z);
+  const q = k * 7;
+  return wayOpen(ctx, x, y, z, AT.x, AT.y, AT.z, room) || wayOpen(ctx, x, y, z, (PIECE[q] + PIECE[q + 3]) / 2, (PIECE[q + 1] + PIECE[q + 4]) / 2, (PIECE[q + 2] + PIECE[q + 5]) / 2, room);
 }
 
 // ------------------------------------------------------------------------------------------- shots
@@ -153,9 +155,18 @@ const BEAMQ = spatialQuery({ mask: SK.enemy | SK.body, block: SK.enemy | SK.body
 const BEAMW = new RayHit();
 
 /** can the beam's core (from A's origin along its launch, up to `end`) see actor (kind, id)? The core's closest point to the
- *  actor's centre, then the actor cylinder's nearest point to that: the open segment between them must be clear */
-function coreSees(ctx: SimContext, A: AimState, end: number, kind: number, id: number, cf: number): boolean {
-  const c = cylinderOf(ctx, kind, id), lim = end > 1e-4 ? end - 1e-4 : 0;
+ *  actor's centre, then the actor cylinder's nearest point to that: the open segment between them must be clear. With pieces:
+ *  the same between the core and one of those that the beam's width (`wide`) touches */
+function coreSees(ctx: SimContext, A: AimState, end: number, wide: number, kind: number, id: number, cf: number): boolean {
+  bodyFrom(A.ux, A.uy, A.uz);
+  const lim = end > 1e-4 ? end - 1e-4 : 0, n = loadBody(ctx, kind, id), c = CYL;
+  for (let k = 0; k < n; k++) {
+    const R = PIECE[k * 7 + 6], d = wayTo(k, A.ox, A.oy, A.oz, A.ux, A.uy, A.uz, lim);
+    if (d > wide + R) continue;
+    const qx = A.ox + A.ux * WAY_T, qy = A.oy + A.uy * WAY_T, qz = A.oz + A.uz * WAY_T, f = d > R ? 1 - R / d : 0;
+    if (worldOf(ctx).segmentClear(qx, qy, qz, qx + (AT.x - qx) * f, qy + (AT.y - qy) * f, qz + (AT.z - qz) * f, MASK.los, cf)) return true;
+  }
+  if (n) return false;
   let t = (c.x - A.ox) * A.ux + ((c.y0 + c.y1) / 2 - A.oy) * A.uy + (c.z - A.oz) * A.uz;
   t = t < 0 ? 0 : t > lim ? lim : t;
   const qx = A.ox + A.ux * t, qy = A.oy + A.uy * t, qz = A.oz + A.uz * t;
@@ -181,7 +192,7 @@ export function followBeam(ctx: SimContext, s: MoveSpec, A: AimState, counted: b
   let left = s.pierce < 0 ? Infinity : s.pierce;
   for (let k = 0; k < n; k++) {
     const kk = BEAMC.kind[k], ki = BEAMC.id[k];
-    if (held(ctx, kk, ki) || (counted && kk === SK.enemy && !counts(ctx, ki)) || !coreSees(ctx, A, end, kk, ki, cf)) continue;
+    if (held(ctx, kk, ki) || (counted && kk === SK.enemy && !counts(ctx, ki)) || !coreSees(ctx, A, end, s.radius, kk, ki, cf)) continue;
     touch(ctx, kk, ki);
     if (!(left > 0)) { end = BEAMC.t[k]; why = kk === SK.enemy ? WHY.enemy : WHY.body; kind = kk; id = ki; break; }
     left--;
@@ -200,8 +211,11 @@ export function strikeAt(ctx: SimContext, s: MoveSpec, A: AimState): typeof BLOW
   const K = ctx.rules.archetypes.strike;
   let d = s.range * K.free;
   if (A.hitKind === SK.enemy || A.hitKind === SK.body) {
-    const c = cylinderOf(ctx, A.hitKind, A.hitId);
-    if (dhypot(c.x - A.ox, c.z - A.oz) - c.r <= reachOf(ctx, s)) d = A.dist * K.on;
+    bodyFrom(A.ux, A.uy, A.uz);
+    const n = loadBody(ctx, A.hitKind, A.hitId);
+    let gap = n ? Infinity : dhypot(CYL.x - A.ox, CYL.z - A.oz) - CYL.r;
+    for (let k = 0; k < n; k++) gap = Math.min(gap, flatTo(k, A.ox, A.oz) - PIECE[k * 7 + 6]);
+    if (gap <= reachOf(ctx, s)) d = A.dist * K.on;
   }
   const room = needsOf(ctx.rules, s.key, s.archetype).room;
   if (worldOf(ctx).raycast(A.ox, A.oy, A.oz, A.ux, A.uy, A.uz, d, SK_WORLD, WAY, room, 0, combatFlags(ctx))) d = WAY.t;
@@ -210,29 +224,58 @@ export function strikeAt(ctx: SimContext, s: MoveSpec, A: AimState): typeof BLOW
 }
 /** does the strike at BLOW meet actor (kind, id)? Its ball touches the body, and the way there is open */
 export function strikeMeets(ctx: SimContext, s: MoveSpec, A: AimState, kind: number, id: number): boolean {
-  const c = cylinderOf(ctx, kind, id), h = Math.max(0, dhypot(BLOW.x - c.x, BLOW.z - c.z) - c.r);
+  const N = needsOf(ctx.rules, s.key, s.archetype), on = kind === A.hitKind && id === A.hitId;
+  bodyFrom(A.ux, A.uy, A.uz);
+  const n = loadBody(ctx, kind, id), c = CYL;
+  for (let k = 0; k < n; k++) if (nearLine(k, BLOW.x, BLOW.y, BLOW.z) <= BLOW.r + PIECE[k * 7 + 6] && (N.passes || (on && wayOpen(ctx, A.ox, A.oy, A.oz, A.tx, A.ty, A.tz, N.room)) || pieceOpen(ctx, A.ox, A.oy, A.oz, k, N.room))) return true;
+  if (n) return false;
+  const h = Math.max(0, dhypot(BLOW.x - c.x, BLOW.z - c.z) - c.r);
   const v = BLOW.y < c.y0 ? c.y0 - BLOW.y : BLOW.y > c.y1 ? BLOW.y - c.y1 : 0;
   if (h * h + v * v > BLOW.r * BLOW.r) return false;
-  const N = needsOf(ctx.rules, s.key, s.archetype);
   return N.passes || bodyOpen(ctx, A.ox, A.oy, A.oz, kind, id, N.room, A);
 }
 
+/** load actor (kind, id) as a ray of the cone meets it that goes from A's origin to its middle */
+function towardBody(ctx: SimContext, A: AimState, kind: number, id: number): number {
+  const E = ctx.enemies, B = ctx.bodies, [x, y, z] = kind === SK.enemy ? [E.x[id], E.y[id] + E.tall[id] / 2, E.z[id]] : [B.x[id], B.y[id], B.z[id]];
+  bodyFrom(x - A.ox, y - A.oy, z - A.oz);
+  return loadBody(ctx, kind, id);
+}
+/** is the point (x, y, z) of a piece with radius R in the cone: near enough, and within its angle unless the cone starts in it? */
+function inCone(A: AimState, x: number, y: number, z: number, R: number, reach: number, cos: number): boolean {
+  x -= A.ox; y -= A.oy; z -= A.oz;
+  const d = Math.sqrt(x * x + y * y + z * z);
+  return d - R <= reach && (d <= R || x * A.ux + y * A.uy + z * A.uz >= cos * d);
+}
 /** does the cone (half-angle `s.radius` rad about the launch, reachOf long) meet actor (kind, id)? The angle is taken to the
- *  body's middle line at the height nearest to the cone's own */
+ *  body's middle line at the height nearest to the cone's own; with pieces, to the point of a piece's middle line nearest to the
+ *  cone's, or to one of its ends */
 export function coneMeets(ctx: SimContext, s: MoveSpec, A: AimState, kind: number, id: number): boolean {
-  const c = cylinderOf(ctx, kind, id), x = c.x - A.ox, z = c.z - A.oz, flat = dhypot(x, z), r = c.r, y0 = c.y0, y1 = c.y1;
+  const N = needsOf(ctx.rules, s.key, s.archetype), reach = reachOf(ctx, s), cos = dcos(s.radius);
+  const n = towardBody(ctx, A, kind, id), c = CYL;
+  for (let k = 0; k < n; k++) {
+    const q = k * 7, R = PIECE[q + 6];
+    wayTo(k, A.ox, A.oy, A.oz, A.ux, A.uy, A.uz, reach);
+    let met = inCone(A, AT.x, AT.y, AT.z, R, reach, cos);
+    for (let e = 0; e < 6 && !met; e += 3) met = inCone(A, PIECE[q + e], PIECE[q + e + 1], PIECE[q + e + 2], R, reach, cos);
+    if (met && (N.passes || pieceOpen(ctx, A.ox, A.oy, A.oz, k, N.room))) return true;
+  }
+  if (n) return false;
+  const x = c.x - A.ox, z = c.z - A.oz, flat = dhypot(x, z), r = c.r, y0 = c.y0, y1 = c.y1;
   const hl = dhypot(A.ux, A.uz), want = A.oy + (hl > 1e-6 ? (A.uy / hl) * flat : 0), y = (want < y0 ? y0 : want > y1 ? y1 : want) - A.oy;
   const d = Math.sqrt(x * x + y * y + z * z);
-  if (d - r > reachOf(ctx, s)) return false;
-  if (d > r && x * A.ux + y * A.uy + z * A.uz < dcos(s.radius) * d) return false;
-  const N = needsOf(ctx.rules, s.key, s.archetype);
+  if (d - r > reach) return false;
+  if (d > r && x * A.ux + y * A.uy + z * A.uz < cos * d) return false;
   return N.passes || bodyOpen(ctx, A.ox, A.oy, A.oz, kind, id, N.room, A);
 }
 
-/** does the charging partner, with its feet at (x, y, z) and the charge's radius r, strike actor (kind, id)? Near enough over
- *  the ground, no farther above or below it than that radius, and no wall between them */
-export function chargeMeets(ctx: SimContext, x: number, y: number, z: number, r: number, kind: number, id: number): boolean {
-  const c = cylinderOf(ctx, kind, id), h = partnerHeight(ctx.player.species, ctx.rules);
+/** does the charging partner, with its feet at (x, y, z), its charge going along (hx, hz) and the charge's radius r, strike actor
+ *  (kind, id)? Near enough over the ground, no farther above or below it than that radius, and no wall between them */
+export function chargeMeets(ctx: SimContext, x: number, y: number, z: number, hx: number, hz: number, r: number, kind: number, id: number): boolean {
+  bodyFrom(hx, 0, hz);
+  const n = loadBody(ctx, kind, id), c = CYL, h = partnerHeight(ctx.player.species, ctx.rules);
+  for (let k = 0; k < n; k++) if (flatTo(k, x, z) <= r + PIECE[k * 7 + 6] && Math.max(lowOf(k) - (y + h), y - highOf(k)) <= r && pieceOpen(ctx, x, y + h / 2, z, k, 0)) return true;
+  if (n) return false;
   if (dhypot(c.x - x, c.z - z) > r + c.r) return false;
   if (Math.max(c.y0 - (y + h), y - c.y1) > r) return false;
   return bodyOpen(ctx, x, y + h / 2, z, kind, id, 0, null);
@@ -283,7 +326,7 @@ export function lockOn(ctx: SimContext, s: MoveSpec, A: AimState): number {
   for (let k = 0; k < n; k++) {
     const e = ctx.grid.result[k];
     if (!enemyLive(ctx, e) || !inRange(e)) continue;
-    const d = (E.x[e] - A.tx) ** 2 + (E.y[e] + E.tall[e] / 2 - A.ty) ** 2 + (E.z[e] - A.tz) ** 2;
+    const m = middleOf(ctx, e), d = (m.x - A.tx) ** 2 + (m.y - A.ty) ** 2 + (m.z - A.tz) ** 2;
     if ((d < bd || (d === bd && e < best)) && enemyCounts(ctx, e)) { bd = d; best = e; }
   }
   return best;
@@ -311,7 +354,7 @@ function steer(ctx: SimContext, Pr: ProjectilePool, i: number, dt: number): bool
   if (Pr.traj[i] === 2) {
     const t = Pr.target[i];
     if (!E.alive[t]) { if (Pr.t[i] > FORGET) Pr.target[i] = -1; return true; }
-    tx = E.x[t]; ty = E.y[t] + E.tall[t] / 2; tz = E.z[t]; sp = Pr.speed[i] * (1 + Pr.t[i] * H.gain); turn = H.turn;
+    middleOf(ctx, t); tx = MID.x; ty = MID.y; tz = MID.z; sp = Pr.speed[i] * (1 + Pr.t[i] * H.gain); turn = H.turn;
   } else { tx = P.x; ty = P.y + partnerHeight(P.species, ctx.rules) / 2; tz = P.z; sp = Pr.speed[i] * O.back; turn = O.turn; }
   const dx = tx - Pr.x[i], dy = ty - Pr.y[i], dz = tz - Pr.z[i], L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, k = Math.min(1, turn * dt);
   Pr.vx[i] += ((dx / L) * sp - Pr.vx[i]) * k; Pr.vy[i] += ((dy / L) * sp - Pr.vy[i]) * k; Pr.vz[i] += ((dz / L) * sp - Pr.vz[i]) * k;
@@ -371,11 +414,11 @@ export function flyStep(ctx: SimContext, Pr: ProjectilePool, i: number, dt: numb
 
 // ------------------------------------------------------------------------------------------- areas and chains
 
-/** The enemies an area attack at (x, z) with radius r meets, into LIST (hitScratch): `meets` is what it asks beyond standing
- *  inside the circle. Returns how many */
+/** The enemies an area attack at (x, z) with radius r meets, into LIST (hitScratch). `meets`: what an attack with a direction
+ *  asks of each that is near enough. Returns how many */
 export type Meets = (kind: number, id: number) => boolean;
 export function areaMeets(ctx: SimContext, x: number, z: number, r: number, counted: boolean, meets?: Meets): number {
-  const n = enemiesInRadius(ctx, x, z, r);
+  const n = meets ? enemiesNear(ctx, x, z, r) : enemiesInRadius(ctx, x, z, r);
   let m = 0;
   for (let k = 0; k < n; k++) { const e = hitScratch[k]; if ((!counted || counts(ctx, e)) && (!meets || meets(SK.enemy, e))) hitScratch[m++] = e; }
   return m;
@@ -401,23 +444,25 @@ export function strikeList(ctx: SimContext, s: MoveSpec, A: AimState, counted: b
 }
 
 const CHAINED: number[] = [];
+/** is the way from (x, y, z) to the middle of enemy e open? */
+function clearTo(ctx: SimContext, x: number, y: number, z: number, e: number, room: number): boolean { const m = middleOf(ctx, e); return wayOpen(ctx, x, y, z, m.x, m.y, m.z, room); }
 /** A chain from its first enemy on: it takes the enemy, then jumps to the nearest one not taken yet within the move's radius.
  *  `aimed`: it jumps only where nothing stands between. `link` is called for each, with where the jump came from */
 export function followChain(ctx: SimContext, s: MoveSpec, first: number, x: number, y: number, z: number, aimed: boolean, counted: boolean, link: (e: number, x: number, y: number, z: number) => void): void {
   const E = ctx.enemies, N = needsOf(ctx.rules, s.key, s.archetype);
   CHAINED.length = 0;
   for (let j = 0, t = first; j < s.count && t >= 0; j++) {
-    const ex = E.x[t], ey = E.y[t] + E.tall[t] / 2, ez = E.z[t];
+    const from = middleOf(ctx, t), fx = from.x, fy = from.y, fz = from.z, ex = E.x[t], ez = E.z[t];
     CHAINED.push(t);
     link(t, x, y, z);
-    x = ex; y = ey; z = ez;
+    x = fx; y = fy; z = fz;
     const n = ctx.grid.query(ex, ez, s.radius);
     let best = -1, bd = s.radius * s.radius;
     for (let k = 0; k < n; k++) {
       const e = ctx.grid.result[k];
       if (!E.alive[e] || CHAINED.includes(e) || (counted && !counts(ctx, e))) continue;
       const d = (E.x[e] - ex) ** 2 + (E.z[e] - ez) ** 2;
-      if (d < bd && (!aimed || N.passes || wayOpen(ctx, ex, ey, ez, E.x[e], E.y[e] + E.tall[e] / 2, E.z[e], N.room))) { bd = d; best = e; }
+      if (d < bd && (!aimed || N.passes || clearTo(ctx, fx, fy, fz, e, N.room))) { bd = d; best = e; }
     }
     t = best;
   }
@@ -506,14 +551,14 @@ function volley(ctx: SimContext, s: MoveSpec, A: AimState): void {
   for (let k = 0; k < n; k++) { OUT.paths++; stray(ctx, s, A, n < 2 ? 0 : (k / (n - 1) - 0.5) * 2 * most); }
   if (n < 2 || OUT.hits.length) return;
   launchHeading(ctx, A.ux, A.uz);
-  const sx = HEAD.z, sz = -HEAD.x;
+  const offs: number[] = [];
   for (let e = 0; e < E.hi && !OUT.hits.length; e++) {
     if (!E.alive[e]) continue;
-    const x = E.x[e] - A.ox, y = E.y[e] + E.tall[e] / 2 - A.oy, z = E.z[e] - A.oz, wide = E.radius[e] + s.radius, side = x * sx + z * sz, ahead = x * A.ux + y * A.uy + z * A.uz;
-    if (!(ahead > 0) || dhypot(side, ahead) - wide > reach) continue;
-    const off = datan2(side, ahead), half = datan2(wide, ahead);
-    if (Math.abs(off) > most + half || !counts(ctx, e)) continue;
-    for (let k = 0; k < ACROSS.length && !OUT.hits.length; k++) { const a = off + half * ACROSS[k]; stray(ctx, s, A, a < -most ? -most : a > most ? most : a); }
+    if (dhypot(E.x[e] - A.ox, E.z[e] - A.oz) - hitReach(ctx, e) - s.radius > reach) continue;
+    offs.length = 0;
+    eachWidth(ctx, e, A.ox, A.oy, A.oz, A.ux, A.uy, A.uz, HEAD.x, HEAD.z, s.radius, (off, half) => { if (Math.abs(off) <= most + half) for (const k of ACROSS) offs.push(off + half * k); });
+    if (!offs.length || !counts(ctx, e)) continue;
+    for (let k = 0; k < offs.length && !OUT.hits.length; k++) stray(ctx, s, A, offs[k] < -most ? -most : offs[k] > most ? most : offs[k]);
   }
 }
 /** the way along the attack's middle line, when it meets nobody: does the world stop it short of the aim? */
@@ -535,7 +580,7 @@ function charge(ctx: SimContext, s: MoveSpec, A: AimState): void {
   launchHeading(ctx, A.ux, A.uz);
   const hx = HEAD.x, hz = HEAD.z;
   // whom it could still strike: the copy of the body runs only as long as there is one
-  const inReach = (e: number, x: number, z: number, left: number) => dhypot(E.x[e] - x, E.z[e] - z) < left + r + E.radius[e] + LOOSE;
+  const inReach = (e: number, x: number, z: number, left: number) => dhypot(E.x[e] - x, E.z[e] - z) < left + r + hitReach(ctx, e) + LOOSE;
   COULD.length = 0;
   for (let e = 0; e < E.hi; e++) if (E.alive[e] && inReach(e, P.x, P.z, reach) && counts(ctx, e)) COULD.push(e);
   if (COULD.length) {
@@ -549,9 +594,9 @@ function charge(ctx: SimContext, s: MoveSpec, A: AimState): void {
       const act = zoneClock(Z, 0, ctx.dt);
       if (act < 0 || (act === 0 && !(b.dashT > 0) && Z.tickT[0] > Z.life[0])) break; // it ended, or ends before it strikes again
       if (act > 0) {
-        listed(areaMeets(ctx, b.x, b.z, r, true, (kind, id) => chargeMeets(ctx, b.x, b.y, b.z, r, kind, id)));
+        listed(areaMeets(ctx, b.x, b.z, r, true, (kind, id) => chargeMeets(ctx, b.x, b.y, b.z, hx, hz, r, kind, id)));
         // a loose body its strike is strong enough to push flies off; any other stands in its way
-        if (push > 0) eachBodyIn(ctx, b.x, b.z, r, (id) => { if (push >= bodyWeight(ctx, id) && chargeMeets(ctx, b.x, b.y, b.z, r, SK.body, id)) AWAY.push(id); });
+        if (push > 0) eachBodyIn(ctx, b.x, b.z, r, (id) => { if (push >= bodyWeight(ctx, id) && chargeMeets(ctx, b.x, b.y, b.z, hx, hz, r, SK.body, id)) AWAY.push(id); });
       }
       restingBodies(ctx, b, AWAY);
       const other = chargeTick(ctx, b, ctx.dt, met);

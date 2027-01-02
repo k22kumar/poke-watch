@@ -15,6 +15,7 @@
 // very enemy the crosshair is on) is for a move that fires only at a target (moves.ts, rules needs.target).
 
 import { Outcome, predict, reachOf } from './attacktrace';
+import { hitReach, middleOf } from './hitbody';
 import { SK } from './spatial';
 import type { AimState, MoveSpec, SimContext } from './types';
 
@@ -28,7 +29,7 @@ export function checkAttack(ctx: SimContext, s: MoveSpec, A: AimState): void {
   A.reach = reach; A.state = 'plain'; A.acquired = false; A.hits.length = 0; A.share = 0; A.blocked = false; A.blockKind = 0; A.bx = A.by = A.bz = 0;
   // how far the attack has to go: to T, or past X where T is not on it (beside a nearer enemy: sim/aim.ts)
   let need = A.dist;
-  if (X >= 0) { const E = ctx.enemies; need = Math.max(need, (E.x[X] - A.ox) * A.ux + (E.y[X] + E.tall[X] / 2 - A.oy) * A.uy + (E.z[X] - A.oz) * A.uz + E.radius[X]); }
+  if (X >= 0) { const m = middleOf(ctx, X); need = Math.max(need, (m.x - A.ox) * A.ux + (m.y - A.oy) * A.uy + (m.z - A.oz) * A.uz + hitReach(ctx, X)); }
   OUT.reset(X, A.hitKind === SK.body ? A.hitId : -1, X >= 0 ? need : A.dist - Math.max(R.short, R.share * A.dist));
   if (!predict(ctx, s, A, OUT)) return; // no aimed path: plain
   for (const e of OUT.hits) A.hits.push(e);

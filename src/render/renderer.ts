@@ -10,6 +10,7 @@ import { footprintOf, partnerFootprint, partnerHeight, speciesSizing, type SizeR
 import { defaultRules } from '../rules/defaults';
 import { BODY_KINDS, BODY_TEMPLATES } from '../rules/materials';
 import { PK, ZK } from '../sim/pools';
+import { enemyPicture, ownAction, ownPicture } from '../sim/hitbody';
 import type { SimContext, SimEvent } from '../sim/types';
 import { pinchActive } from '../sim/combat';
 import { slotSpec } from '../sim/moves';
@@ -54,7 +55,7 @@ const ELC: Record<string, [number, number, number]> = Object.fromEntries(ELEMENT
 const TAU = Math.PI * 2;
 
 interface SpriteSet {
-  art: CreatureArt; batch: InstanceBatch; tw: number; th: number; walkRate: number; size: SpeciesSizing;
+  art: CreatureArt; batch: InstanceBatch; tw: number; th: number; size: SpeciesSizing;
   /** per instance of `batch`: how far toward the camera its card's depth is drawn (m; task TW1: the body's footprint, so
    *  a solid hides the card only where it stands in front of the body: render/three/billboard.ts) */
   pull: Float32Array;
@@ -242,10 +243,7 @@ export class Renderer {
   private putSheet(id: string, art: CreatureArt, batch: InstanceBatch | undefined, placeholder = false) {
     const sp = SPECIES_BY_ID[id];
     batch ??= new InstanceBatch([4, 4, 4, 4, 4], sp?.boss || sp?.playable ? 4 : 128);
-    // walk cadence: 1.6 frames per metre travelled, whatever the source's frame count
-    const walk = art.clips.walk;
-    const walkRate = (clipLength(walk) / Math.max(1, walk.durations.length)) * 1.6;
-    this.sheets.set(id, { art, batch, tw: art.atlas.width, th: art.atlas.height, walkRate, placeholder, pull: new Float32Array(batch.cap), body: new Float32Array(batch.cap * 2), own: -1, ...this.sizedArt(id, art) });
+    this.sheets.set(id, { art, batch, tw: art.atlas.width, th: art.atlas.height, placeholder, pull: new Float32Array(batch.cap), body: new Float32Array(batch.cap * 2), own: -1, ...this.sizedArt(id, art) });
   }
 
   /** visible size (rules/sizing.ts) under the current size rules: one multiplier per species, from its size class's
@@ -296,10 +294,10 @@ export class Renderer {
     this.rig.snapTo(ctx.player.x, ctx.player.y, ctx.player.z, this.rig.yaw);
   }
 
-  /** a loaded creature sheet's draw facts (visible-size scale, walk cadence, outline) for the three.js scene */
+  /** a loaded creature sheet's draw facts (visible-size scale, outline) for the three.js scene */
   sheetInfo(id: string): ThreeSheet | undefined {
     const s = this.sheetOf(id);
-    return s && !s.placeholder ? { scale: s.size.scale, walkRate: s.walkRate, outline: s.outline } : undefined;
+    return s && !s.placeholder ? { scale: s.size.scale, outline: s.outline } : undefined;
   }
 
   /** the page canvas's size: `LINES` internal lines at an integer upscale (the HUD's projection and pixel scale) */
@@ -696,7 +694,7 @@ export class Renderer {
     const right = this.right;
     // the frame the last push() drew (row, frame, scale, procedural offset): read back for the player's own sprite
     let lastRow = 0, lastFrame = 0, lastScale = 1, lastDx = 0, lastDy = 0;
-    const push = (id: string, x: number, y: number, z: number, scale: number, facing: number, state: AnimState, t: number, flash: number, dissolve: number, tint: number[], bias = 0, lift = 0, pull = 0, tall = 0) => {
+    const push = (id: string, x: number, y: number, z: number, scale: number, facing: number, state: AnimState, t: number, flash: number, dissolve: number, tint: number[], bias = 0, lift = 0, pull = 0, tall = 0, picture = -1) => {
       const set = this.sheetOf(id);
       if (!set) return;
       scale *= set.size.scale;
@@ -704,7 +702,8 @@ export class Renderer {
       // the sprite sheet is drawn for a camera looking north (yaw PI); a camera at another yaw sees it rotated
       const dir = dirIndex(facing - (this.yaw - Math.PI));
       const row = clip.frames[dir] ?? clip.frames[0];
-      const fi = Math.min(frameAt(clip, t), row.length - 1);
+      // the picture the simulation says (sim/hitbody.ts: an attack meets the same one), else the clip's own at `t`
+      const fi = Math.min(picture >= 0 ? picture : frameAt(clip, t), row.length - 1);
       const f = row[fi];
       lastRow = clip.frames[dir] ? dir : 0; lastFrame = fi; lastScale = scale;
       // procedural overlays for states the source didn't animate
@@ -751,7 +750,7 @@ export class Renderer {
       const spawnFade = Math.max(E.spawnT[i] < 0.25 ? 1 - E.spawnT[i] / 0.25 : 0, 1 - seen);
       let flash = E.flash[i] > 0 ? 0.85 : 0;
       // animation state from the sim's state
-      let state: AnimState = 'walk', t = E.animT[i] * set.walkRate;
+      let state: AnimState = 'walk', t = E.animT[i] * 0.22;
       if (E.flash[i] > 0) { state = 'hurt'; t = 0.12 - E.flash[i]; }
       if (E.sleep[i] > 0) { state = 'sleep'; t = this.time; }
       if (sp.behaviour === 'charger' && E.state[i] === 1) { state = 'charge'; t = ctx.rules.enemy.chargeWindup - E.stateT[i]; flash = Math.max(flash, 0.4 + 0.4 * Math.sin(this.time * 30)); }
@@ -767,7 +766,7 @@ export class Renderer {
       const lift = !this.airFeet ? 0 : enemyLift(this.airLifts, i, E.vy[i], E.hover[i], E.spawnT[i] < 0.05, y, () => ctx.world.supportAt(x, y, z),
         () => below() * drawnRise(x - this.eye[0], y - this.eye[1], z - this.eye[2], leanFrom), dt,
         () => edgeLift(this.view, [x, y, z], below(), leanFrom > 0, (qx, qz) => ctx.world.supportAt(qx, y, qz)));
-      push(sp.id, x, y, z, E.size[i] * (sp.scale ?? 1), E.facing[i], state, t, flash, seen < 1 ? spawnFade : spawnFade * 0.9, tint, inGrass ? -0.12 : 0, lift, footprintOf(sp, E.size[i], ctx.rules), E.tall[i]);
+      push(sp.id, x, y, z, E.size[i] * (sp.scale ?? 1), E.facing[i], state, t, flash, seen < 1 ? spawnFade : spawnFade * 0.9, tint, inGrass ? -0.12 : 0, lift, footprintOf(sp, E.size[i], ctx.rules), E.tall[i], state === 'walk' ? enemyPicture(ctx, i) : -1);
     }
     // fainting enemies: faint clip, then dissolve
     for (let k = this.dying.length - 1; k >= 0 && !this.debugHide.actors; k--) {
@@ -793,18 +792,17 @@ export class Renderer {
     const blink = P.iframes > 0 && P.dashT <= 0 && Math.floor(this.time * 20) % 2 === 0;
     let flash = P.hurtFlash > 0 ? 0.9 : 0;
     let id = P.species.id;
-    let state: AnimState = P.moving || !P.grounded ? 'walk' : 'idle';
-    const pset = this.sheetOf(id);
-    let t = state === 'walk' ? P.animT * (pset?.walkRate ?? 0.22) : this.time;
-    if (this.pAnim.until > this.time) { state = this.pAnim.state; const e = this.time - this.pAnim.start; t = state === 'hurt' ? e : this.attackClipTime(e); }
-    if (ctx.state === 'over' || ctx.state === 'dead') { if (this.deadAt < 0) this.deadAt = this.time; state = 'faint'; t = this.time - this.deadAt; }
+    let state: AnimState = ownAction(P), t = this.time, picture = ownPicture(ctx, P);
+    this.sheetOf(id);
+    if (this.pAnim.until > this.time) { state = this.pAnim.state; picture = -1; const e = this.time - this.pAnim.start; t = state === 'hurt' ? e : this.attackClipTime(e); }
+    if (ctx.state === 'over' || ctx.state === 'dead') { if (this.deadAt < 0) this.deadAt = this.time; state = 'faint'; picture = -1; t = this.time - this.deadAt; }
     else this.deadAt = -1;
     if (evolving) {
       const k = 1 - P.breakT / ctx.rules.evolution.breakSeconds;
       const rate = 2 + k * 18;
       id = Math.floor(this.time * rate) % 2 === 0 ? P.species.id : P.species.evolvesTo ?? P.species.id;
       flash = 0.5 + k * 0.5;
-      state = 'idle';
+      state = 'idle'; picture = -1;
     }
     const inGrass = ctx.world.inTallGrass(px, pz);
     this.silSheet = null;
@@ -841,7 +839,7 @@ export class Renderer {
     const sil = ps?.art.silhouette;
     if (sil && ps) {
       const clip = ps.art.clips[state], dir = dirIndex(P.facing - (this.yaw - Math.PI)), row = clip.frames[dir] ? dir : 0;
-      const fb = sil.frames[state]?.[row]?.[Math.min(frameAt(clip, t), clip.frames[row].length - 1)];
+      const fb = sil.frames[state]?.[row]?.[Math.min(picture >= 0 ? picture : frameAt(clip, t), clip.frames[row].length - 1)];
       if (fb) { const ov = overlayReach(clip); box = subjectBox({ eye: this.eye, yaw: this.yaw, viewPitch: this.pitch }, [px, sy, pz],
         fadeCard(cardOf(fb, ps.size.scale, ov.x, ov.y + this.airLift), ps.outline?.body, this.rig.x.fade.zone ? 0 : this.rig.x.frame.crown, this.airLift), this.rig.keepOut); }
     }

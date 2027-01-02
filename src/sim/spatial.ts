@@ -10,7 +10,9 @@
 //
 // Actors are upright cylinders, closed (touching counts, as effects.ts's `d² > rr²` reject does): an enemy from E.y to
 // E.y + E.tall with radius E.radius; a trainer's partner from P.y to P.y + partnerHeight with partnerRadius; a body (rock,
-// boulder, egg) from B.y to B.y + 2r with its template radius r (the bounding cylinder of the ball it is drawn as).
+// boulder, egg) from B.y to B.y + 2r with its template radius r (the bounding cylinder of the ball it is drawn as). A
+// Pokémon with a hit body of pieces (sim/hitbody.ts, task HB2) is met on those by a sweep, whose volume is a ball of the
+// query's actorR there. The two overlaps below have no reader in the game and know the cylinder only.
 //
 // A query volume is an upright cylinder swept along the ray: radius r and half-height h around the ray point (r = h = 0
 // is a ray). Against actors the cylinder Minkowski sum is exact (radius R + r, height extended by h). Separate radii for
@@ -46,6 +48,7 @@ import type { SpeciesDef } from '../rules/species';
 import type { Rules } from '../rules/defaults';
 import { partnerHeight, partnerRadius } from '../rules/sizing';
 import { BODY_KINDS, BODY_TEMPLATES } from '../rules/materials';
+import { ENTRY, bodyFrom, enterPieces, hitReach, loadBody, posed, steep } from './hitbody';
 import type { PhysicsBridge } from './physseam';
 import { STOPS } from '../physics/world';
 
@@ -188,6 +191,15 @@ function insertCylinder(out: Contacts, kind: number, id: number) {
   insert(out, kind, id, KI ? CF.initial : 0);
 }
 
+/** the loaded pieces against the cast in F, a ball of radius `r`, up to F[KL]: the contact goes into `out` */
+function pieces(out: Contacts, kind: number, id: number, r: number): void {
+  const t = enterPieces(F[OX], F[OY], F[OZ], F[DX], F[DY], F[DZ], F[KL], r);
+  if (t < 0) return;
+  KI = t === 0;
+  F[KT] = t; F[KNX] = ENTRY.nx; F[KNY] = ENTRY.ny; F[KNZ] = ENTRY.nz;
+  insertCylinder(out, kind, id);
+}
+
 /** The enemy broad phase of one tick: the largest live enemy radius, and the strays. A stray is a live enemy the grid
  *  cannot be trusted to hold within rules.spatial.gridSlack of where it is: one that moved farther than that from the
  *  cell the last rebuild filed it in (enemies.ts relocates an enemy ~30 m ahead of the trainer after gridSystem has
@@ -195,19 +207,23 @@ function insertCylinder(out: Contacts, kind: number, id: number) {
  *  are, so gridSlack bounds cost, not correctness. Recomputed when the tick, the live count, the pool bound or the grid
  *  (a rebuild) changes; positions are stable from the end of enemySystem until zoneSystem's pulls, which is where every
  *  spatial query runs. */
-interface Broad { tick: number; count: number; hi: number; grid: Grid | null; gen: number; r: number; n: number; strays: Int32Array; mark: Uint32Array; stamp: number }
+/** (`r`: the largest radius; `shape`, `reach` and `span`: the setting of the hit bodies, and as far as any of those reaches, level and
+ *  from any direction) */
+interface Broad { tick: number; count: number; hi: number; grid: Grid | null; gen: number; r: number; shape: string; reach: number; span: number; n: number; strays: Int32Array; mark: Uint32Array; stamp: number }
 const BROAD = new WeakMap<EnemyPool, Broad>();
 function enemyBroad(ctx: SimContext): Broad {
   const E = ctx.enemies, G = ctx.grid;
   let c = BROAD.get(E);
-  if (!c) BROAD.set(E, (c = { tick: -1, count: -1, hi: -1, grid: null, gen: -1, r: 0.5, n: 0, strays: new Int32Array(E.cap), mark: new Uint32Array(E.cap), stamp: 0 }));
-  if (c.tick !== ctx.tick || c.count !== E.count || c.hi !== E.hi || c.grid !== G || c.gen !== G.gen) {
-    let r = 0, n = 0;
+  if (!c) BROAD.set(E, (c = { tick: -1, count: -1, hi: -1, grid: null, gen: -1, r: 0.5, shape: '', reach: 0, span: 0, n: 0, strays: new Int32Array(E.cap), mark: new Uint32Array(E.cap), stamp: 0 }));
+  if (c.tick !== ctx.tick || c.count !== E.count || c.hi !== E.hi || c.grid !== G || c.gen !== G.gen || c.shape !== ctx.rules.hitBody.shape) {
+    let r = 0, n = 0, reach = 0, span = 0;
+    const pieces = posed(ctx);
     if (++c.stamp === 0x3fffffff) { c.mark.fill(0); c.stamp = 1; }
     const slack = ctx.rules.spatial.gridSlack, cell = G.cell, ext = G.extent / 2, dim = G.dim, gn = G.n, st = c.stamp;
     for (let i = 0; i < E.hi; i++) {
       if (!E.alive[i]) continue;
       if (E.radius[i] > r) r = E.radius[i];
+      if (pieces) { reach = Math.max(reach, hitReach(ctx, i)); span = Math.max(span, hitReach(ctx, i, true)); }
       const g = i < gn ? G.cellOf[i] : -1;
       let stray = g < 0;
       if (!stray) {
@@ -217,7 +233,7 @@ function enemyBroad(ctx: SimContext): Broad {
       }
       if (stray) { c.strays[n++] = i; c.mark[i] = st; }
     }
-    c.tick = ctx.tick; c.count = E.count; c.hi = E.hi; c.grid = G; c.gen = G.gen; c.r = r; c.n = n;
+    c.tick = ctx.tick; c.count = E.count; c.hi = E.hi; c.grid = G; c.gen = G.gen; c.r = r; c.n = n; c.shape = ctx.rules.hitBody.shape; c.reach = reach; c.span = span;
   }
   return c;
 }
@@ -292,11 +308,12 @@ function sweepCore(ctx: SimContext, q: SpatialQuery, out: Contacts): number {
     insert(out, WH.kind, WH.id, WH.flags & (CF.initial | CF.seal));
     F[KL] = WH.t;
   }
-  const r = q.actorR, h = q.actorH;
+  const r = q.actorR, h = q.actorH, shaped = posed(ctx);
+  if (shaped) bodyFrom(F[DX], F[DY], F[DZ]);
   if (q.mask & SK.enemy) {
     const E = ctx.enemies, G = ctx.grid, cell = G.cell, ext = G.extent / 2, dim = G.dim, S = cellStamps(G), st = S.stamp, gen = S.gen;
     const BR = enemyBroad(ctx), mark = BR.mark, sg = BR.stamp;
-    const m = BR.r + r + ctx.rules.spatial.gridSlack, L = F[KL];
+    const m = (shaped ? Math.max(BR.r, steep() ? BR.span : BR.reach) : BR.r) + r + ctx.rules.spatial.gridSlack, L = F[KL];
     const chunks = Math.max(1, Math.ceil(L / cell));
     for (let c = 0; c < chunks; c++) {
       const ta = (L * c) / chunks, tb = (L * (c + 1)) / chunks;
@@ -310,6 +327,7 @@ function sweepCore(ctx: SimContext, q: SpatialQuery, out: Contacts): number {
         for (let s = G.starts[ci], e2 = G.starts[ci + 1]; s < e2; s++) {
           const e = G.items[s];
           if (mark[e] === sg || !enemyOk(ctx, e, q)) continue;
+          if (shaped && loadBody(ctx, SK.enemy, e)) { pieces(out, SK.enemy, e, r); continue; }
           F[KX] = E.x[e]; F[KZ] = E.z[e]; F[KYB] = E.y[e] - h; F[KYT] = E.y[e] + E.tall[e] + h; F[KR] = E.radius[e] + r;
           if (cylinder()) insertCylinder(out, SK.enemy, e);
         }
@@ -318,6 +336,7 @@ function sweepCore(ctx: SimContext, q: SpatialQuery, out: Contacts): number {
     for (let k = 0; k < BR.n; k++) {
       const e = BR.strays[k];
       if (!enemyOk(ctx, e, q)) continue;
+      if (shaped && loadBody(ctx, SK.enemy, e)) { pieces(out, SK.enemy, e, r); continue; }
       F[KX] = E.x[e]; F[KZ] = E.z[e]; F[KYB] = E.y[e] - h; F[KYT] = E.y[e] + E.tall[e] + h; F[KR] = E.radius[e] + r;
       if (cylinder()) insertCylinder(out, SK.enemy, e);
     }
@@ -326,6 +345,7 @@ function sweepCore(ctx: SimContext, q: SpatialQuery, out: Contacts): number {
     for (let p = 0; p < ctx.players.length; p++) {
       if (q.selfKind === SK.player && q.selfId === p) continue;
       const P = ctx.players[p];
+      if (shaped && loadBody(ctx, SK.player, p)) { pieces(out, SK.player, p, r); continue; }
       partnerCylinder(P.species, ctx.rules);
       F[KX] = P.x; F[KZ] = P.z; F[KYB] = P.y - h; F[KYT] = P.y + F[PHH] + h; F[KR] = F[PRR] + r;
       if (cylinder()) insertCylinder(out, SK.player, p);

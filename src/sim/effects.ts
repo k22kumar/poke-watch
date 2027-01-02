@@ -4,7 +4,8 @@ import { channelOf } from '../rules/stats';
 import { datan2, dcos, dhypot, dsin } from '../core/detmath';
 import { ELEMENTS } from '../rules/elements';
 import { AILMENTS, damageEnemy, damagePlayer, hurtable, type DamageSpec } from './combat';
-import { enemiesInRadius, hitScratch } from './moves';
+import { enemiesInRadius, enemiesNear, hitScratch } from './moves';
+import { areaTouches, flatTouch, inPieces, searchRoom } from './hitbody';
 import { PK, ZK } from './pools';
 import { deflecting } from './player';
 import { damageBody, eachBodyIn, moveOnBody, tpl } from './bodies';
@@ -172,7 +173,7 @@ export const projectileSystem = {
     const W = worldOf(ctx);
     const lightBodies = capsOn(ctx, 'interception');
     // the active partner's hurt cylinder (rules/sizing.ts: its size class, or the old shared 0.55 m × 1.2 m)
-    const pr = partnerRadius(P.species, ctx.rules), ph = partnerHeight(P.species, ctx.rules);
+    const pr = partnerRadius(P.species, ctx.rules), ph = partnerHeight(P.species, ctx.rules), me = ctx.players.indexOf(P);
     for (let i = 0; i < Pr.hi; i++) {
       if (!Pr.alive[i]) continue;
       // a caught shot waits at the hold point (Phase 8a); it neither ages nor hits until it is released
@@ -205,9 +206,11 @@ export const projectileSystem = {
         // Phase 8a: Guard deflects only shots no heavier than the guarding Pokémon (shots are Weight 0 or 1)
         const canDeflect = deflecting(ctx) && (!lightBodies || Pr.weight[i] <= guardWeight(ctx));
         const reach = canDeflect ? rr + 0.9 : rr;
-        if (dx * dx + dz * dz < reach * reach && Math.abs(P.y + ph * 0.5 - Pr.y[i]) < 1.0 + ph * 0.5) {
+        // the same for a hit body of pieces: as far beside it, and as far over and under it
+        const near = (more: number) => flatTouch(ctx, SK.player, me, Pr.x[i], Pr.z[i], Pr.radius[i] + more, Pr.y[i], 1, Pr.vx[i], Pr.vz[i]), pieces = inPieces(ctx, SK.player, me);
+        if (pieces ? near(canDeflect ? 0.9 : 0) : dx * dx + dz * dz < reach * reach && Math.abs(P.y + ph * 0.5 - Pr.y[i]) < 1.0 + ph * 0.5) {
           if (canDeflect) { deflectShot(ctx, i); continue; }
-          if (dx * dx + dz * dz < rr * rr) {
+          if (pieces || dx * dx + dz * dz < rr * rr) {
             const res = damagePlayer(ctx, Pr.dmg[i], Pr.x[i], Pr.z[i], 0.5, lightBodies ? Pr.weight[i] : 0, ELEMENTS[Pr.element[i]], { kind: 'shot', name: Pr.src[i] >= 0 ? ctx.speciesIndex[Pr.src[i]].name : '' }, Pr.src[i] >= 0 ? channelOf(ctx.speciesIndex[Pr.src[i]]) : 'physical');
             // an enemy shot of Fire, Water, Ice or Electric coats the Pokémon it hits (light)
             if (res === 'hit') coatMember(ctx, P.m, agentIndex(ELEMENTS[Pr.element[i]]), 1);
@@ -267,15 +270,18 @@ export const projectileSystem = {
 
 
       // collisions
-      const n = ctx.grid.query(Pr.x[i], Pr.z[i], Pr.radius[i] + 2.5);
+      const n = ctx.grid.query(Pr.x[i], Pr.z[i], Pr.radius[i] + searchRoom(ctx, 2.5));
       for (let k = 0; k < n && Pr.alive[i]; k++) {
         const e = ctx.grid.result[k];
         if (!E.alive[e] || E.spawnT[e] < 0.25) continue;
         const dx = E.x[e] - Pr.x[i], dz = E.z[e] - Pr.z[i];
         const rr = Pr.radius[i] + E.radius[e];
-        if (dx * dx + dz * dz > rr * rr) continue;
+        if (inPieces(ctx, SK.enemy, e)) {
+          // (one that circles the body has no direction)
+          if (!(kind === PK.orbit ? areaTouches(ctx, e, Pr.x[i], Pr.z[i], Pr.radius[i]) : flatTouch(ctx, SK.enemy, e, Pr.x[i], Pr.z[i], Pr.radius[i], Pr.y[i], 1.1, Pr.vx[i], Pr.vz[i]))) continue;
+        } else if (dx * dx + dz * dz > rr * rr) continue;
         // a shot passes over a creature on the floor below (or under one on the ledge above)
-        if (kind !== PK.orbit && Math.abs(Pr.y[i] - (E.y[e] + E.tall[e] * 0.5)) > 1.1 + E.tall[e] * 0.5) continue;
+        else if (kind !== PK.orbit && Math.abs(Pr.y[i] - (E.y[e] + E.tall[e] * 0.5)) > 1.1 + E.tall[e] * 0.5) continue;
         if (Pr.recentlyHit(i, e, ctx.time)) continue;
         const cool = kind === PK.boomerang ? ctx.rules.archetypes.boomerang.again : kind === PK.orbit ? 0.45 : 999;
         Pr.markHit(i, e, ctx.time + cool);
@@ -365,7 +371,8 @@ export const zoneSystem = {
         for (let k = 0; k < ns; k++) { const e = hitScratch[k]; if (!(E.roles[e] & 4)) E.blind[e] = Math.max(E.blind[e], 0.3); }
         continue;
       }
-      const n = enemiesInRadius(ctx, Z.x[i], Z.z[i], Z.radius[i]);
+      // (a charge asks each one itself: chargeMeets below)
+      const n = (kind === ZK.dashHit ? enemiesNear : enemiesInRadius)(ctx, Z.x[i], Z.z[i], Z.radius[i]);
       for (let k = 0; k < n; k++) {
         const e = hitScratch[k];
         if (Z.pull[i] > 0) {
@@ -378,7 +385,7 @@ export const zoneSystem = {
         if (!doTick) continue;
         if (kind === ZK.dashHit) {
           // Pokémon collision (task PC-R): one hit per Pokémon per charge, and the hit's own knockback per the response
-          if (E.dashHit[e] === P.dashSerial || !hurtable(ctx, e) || !chargeMeets(ctx, P.x, P.y, P.z, Z.radius[i], SK.enemy, e)) continue;
+          if (E.dashHit[e] === P.dashSerial || !hurtable(ctx, e) || !chargeMeets(ctx, P.x, P.y, P.z, P.dashDx, P.dashDz, Z.radius[i], SK.enemy, e)) continue;
           E.dashHit[e] = P.dashSerial;
           const spec = fill(ctx, i, E.x[e] - P.x, E.z[e] - P.z, true);
           if (!hitKnock) spec.knock = 0;
@@ -389,7 +396,7 @@ export const zoneSystem = {
       }
       if (doTick && kind !== ZK.hostileSlam) {
         const fromP = kind === ZK.dashHit;
-        eachBodyIn(ctx, Z.x[i], Z.z[i], Z.radius[i], (b) => (!fromP || chargeMeets(ctx, P.x, P.y, P.z, Z.radius[i], SK.body, b)) && effectOnBody(ctx, b, Z.move[i], Z.dmg[i], Z.element[i], ctx.bodies.x[b] - (fromP ? P.x : Z.x[i]), ctx.bodies.z[b] - (fromP ? P.z : Z.z[i]), Z.pushP[i], Z.holdP[i]));
+        eachBodyIn(ctx, Z.x[i], Z.z[i], Z.radius[i], (b) => (!fromP || chargeMeets(ctx, P.x, P.y, P.z, P.dashDx, P.dashDz, Z.radius[i], SK.body, b)) && effectOnBody(ctx, b, Z.move[i], Z.dmg[i], Z.element[i], ctx.bodies.x[b] - (fromP ? P.x : Z.x[i]), ctx.bodies.z[b] - (fromP ? P.z : Z.z[i]), Z.pushP[i], Z.holdP[i]));
         // Phase 8a: a pushing or holding zone (a dash, a whirlpool, a Fire Spin) meets enemy shots inside it
         if (Z.pushP[i] || Z.holdP[i]) {
           const zx = Z.x[i], zz = Z.z[i], zr = Z.radius[i];

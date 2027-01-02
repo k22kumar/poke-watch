@@ -16,6 +16,7 @@ import { dhypot } from '../core/detmath';
 import { ELEMENTS, effectiveness, type Element } from '../rules/elements';
 import { AG, REACT, coatImmune } from '../rules/reactions';
 import { killEnemy } from './combat';
+import { areaTouches, searchRoom } from './hitbody';
 import { ZK } from './pools';
 import type { Member, SimContext } from './types';
 import { onHpLoss } from './squad';
@@ -135,12 +136,11 @@ export function coatEnemy(ctx: SimContext, e: number, agent: number, depth: numb
       const O = deep ? R.overload.deep : R.overload.light;
       clearCoat(ctx, e);
       const dmg = Math.max(amount, tileReactionBase(ctx)) * O.mult;
-      const n = ctx.grid.query(x, z, O.r + 2);
+      const n = ctx.grid.query(x, z, O.r + searchRoom(ctx, 2));
       const hitList: number[] = [];
       for (let k = 0; k < n; k++) {
         const j = ctx.grid.result[k];
-        if (!E.alive[j]) continue;
-        if (dhypot(E.x[j] - x, E.z[j] - z) > O.r + E.radius[j]) continue;
+        if (!E.alive[j] || !areaTouches(ctx, j, x, z, O.r)) continue;
         hitList.push(j);
       }
       for (const j of hitList) reactHit(ctx, j, dmg, 'blaze', E.x[j] - x || 0.01, E.z[j] - z, O.knock);

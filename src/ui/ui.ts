@@ -9,6 +9,7 @@ import { capTags, compileCaps } from '../rules/capabilities';
 import { BODY_KINDS, BODY_TEMPLATES } from '../rules/materials';
 import { weightClass } from '../rules/species';
 import { debugLine, debugTag } from '../sim/caplog';
+import { CYL, PIECE, bodyFrom, loadBody } from '../sim/hitbody';
 import { ELEMENT_DEFS, type Element } from '../rules/elements';
 import { LOW_HEALTH_LIMITS } from '../rules/hud';
 import { SPECIES, SPECIES_BY_ID, type SpeciesDef } from '../rules/species';
@@ -23,6 +24,7 @@ import type { Mode } from '../mods/types';
 import { compileMove, levelled } from '../sim/moves';
 import { FEATURED, PROTOTYPE, heroKit, lineage } from '../rules/heroes';
 import type { SimContext } from '../sim/types';
+import { SK } from '../world/sight';
 import { h, btn } from './dom';
 import { TuningPanel } from './tuning';
 import { RUN_ROWS, runValue, setRunValue } from './runrows';
@@ -1090,6 +1092,48 @@ export class UI {
     }
   }
   private numCanvas = document.createElement('canvas');
+
+  /** The testing panel's "Draw them on" (rules/hittrial.ts): what an attack along the view would meet of every Pokémon near the
+   *  player and of its own, drawn over the picture: the pieces in colours, or the cylinder. `eye`: the camera */
+  hitDebug(ctx: SimContext, eye: readonly number[], project: (x: number, y: number, z: number) => [number, number] | null, W: number, Hh: number, scale: number) {
+    const c = this.fx2d, E = ctx.enemies, P = ctx.player;
+    type Dot = [x: number, y: number, r: number];
+    const line = (pts: Dot[], color: string) => {
+      // the outline round two circles; round one when the other lies inside it
+      let [a, b] = pts;
+      if (b[2] > a[2]) [a, b] = [b, a];
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]), to = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      c.beginPath();
+      if (d <= a[2] - b[2] + 1e-6) c.arc(a[0], a[1], a[2], 0, Math.PI * 2);
+      else { const q = Math.acos((a[2] - b[2]) / d); c.arc(a[0], a[1], a[2], to + q, to - q + Math.PI * 2); c.arc(b[0], b[1], b[2], to - q, to + q); c.closePath(); }
+      c.globalAlpha = 0.25; c.fillStyle = color; c.fill();
+      c.globalAlpha = 1; c.strokeStyle = color; c.stroke();
+    };
+    const one = (kind: number, id: number, x: number, y: number, z: number) => {
+      const fx = x - eye[0], fz = z - eye[2], far = Math.hypot(fx, fz) || 1, sx = -fz / far, sz = fx / far;
+      const dot = (px: number, py: number, pz: number, r: number): Dot | null => {
+        const p = project(px, py, pz), q = project(px + sx * r, py, pz + sz * r);
+        return p && q ? [p[0] / scale, p[1] / scale, Math.hypot(q[0] - p[0], q[1] - p[1]) / scale] : null;
+      };
+      const both = (a: Dot | null, b: Dot | null, color: string) => { if (a && b && a[0] > -W && a[0] < 2 * W && a[1] > -Hh && a[1] < 2 * Hh) line([a, b], color); };
+      bodyFrom(fx, y - eye[1], fz);
+      const n = loadBody(ctx, kind, id);
+      if (n) {
+        for (let k = 0; k < n; k++) { const q = k * 7, r = PIECE[q + 6]; both(dot(PIECE[q], PIECE[q + 1], PIECE[q + 2], r), dot(PIECE[q + 3], PIECE[q + 4], PIECE[q + 5], r), ['#ffe066', '#7fd0ff', '#ff9c5a', '#a8ff8a'][k % 4]); }
+        return;
+      }
+      const side = [-1, 1].map((s) => [project(CYL.x + sx * CYL.r * s, CYL.y0, CYL.z + sz * CYL.r * s), project(CYL.x + sx * CYL.r * s, CYL.y1, CYL.z + sz * CYL.r * s)]);
+      const [[a, b], [d, e]] = side;
+      if (!a || !b || !d || !e) return;
+      c.beginPath(); for (const p of [a, b, e, d]) c.lineTo(p[0] / scale, p[1] / scale); c.closePath();
+      c.globalAlpha = 0.2; c.fillStyle = '#f4f0e0'; c.fill(); c.globalAlpha = 1; c.strokeStyle = '#f4f0e0'; c.stroke();
+    };
+    c.save();
+    c.lineWidth = 1;
+    for (let e = 0; e < E.hi; e++) if (E.alive[e] && Math.hypot(E.x[e] - P.x, E.z[e] - P.z) < 40) one(SK.enemy, e, E.x[e], E.y[e] + E.tall[e] / 2, E.z[e]);
+    one(SK.player, ctx.players.indexOf(P), P.x, P.y + P.species.height / 2, P.z);
+    c.restore();
+  }
 
   /** pokewatch.debug('caps'): Weight badges on bodies, shots and nearby enemies, Power pips on the moves, hold
    *  tethers, and the last 3 s of capability events at the place they happened (Phase 8a). */

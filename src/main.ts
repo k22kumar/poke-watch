@@ -10,6 +10,7 @@ import { withLook } from './rules/styles/looks';
 import { SPECIES_BY_ID } from './rules/species';
 import { PICTURE } from './rules/picture';
 import { AIM_TRIAL } from './rules/aimtrial';
+import { HIT_TRIAL, hitTrialFrom } from './rules/hittrial';
 import { Renderer } from './render/renderer';
 import { aimRayOf, lookDelta, runFrame } from './render/hostframe';
 import { StillGate, TitlePacer } from './render/stillgate';
@@ -66,6 +67,7 @@ import { cueNear } from './render/world3d/present3d';
 import type { ThreeWorld } from './render/threehost';
 
 const params = withLook(new URLSearchParams(location.search));
+hitTrialFrom(params);
 /** The page (task X1a, the cutover; rules/shipped.ts pageSetup): the game is the 3D training range on the 3D stack
  *  (Rapier, the navmesh, the generated range, the three.js scene, the player's shots along the crosshair's line).
  *  `?mesh=<map>` plays another authored 3D map (the shape test ground needs the shape switch, `?shapes=1`; task SH2).
@@ -459,9 +461,10 @@ function sampleInput(c: SimContext, view: ViewSample): InputFrame {
     // the crosshair ray itself (InputFrame.aim): the sim traces it for the direct shots (sim/aim.ts). The aiming device
     // rides along (Phase 3, rules.aim.assist): the mouse aims directly, the stick with visible, sight-checked assistance
     inp.aim = aimRayOf(view); inp.aimDev = input.pad() || input.aimSource === 'stick' ? 'stick' : 'mouse';
-    // the testing panel's aiming switch, written into this run's own copy of the rules (docs/DATA.md section 5 wants one
+    // the testing panel's switches for the aim and the hit bodies, written into this run's own copy of the rules (docs/DATA.md section 5 wants one
     // function for a change during a run: DA2 builds it, and this line moves there)
     c.rules.aim.distance.on = AIM_TRIAL.distance;
+    c.rules.hitBody.shape = HIT_TRIAL.shape; // (task HB2)
   }
   renderer.aim.on = c.rules.combat.mode !== 'auto' && c.state === 'play';
   renderer.aim.x = aim[0]; renderer.aim.z = aim[1];
@@ -580,6 +583,12 @@ function drawAwareness(c: SimContext) {
   if (!paused && c.state === 'play') ui.selfCue(renderer.selfCue, W, H, toHex(renderer.signalStyle.palettes.own.main));
 }
 
+/** the testing panel's view of the hit bodies (rules/hittrial.ts) */
+function drawHitBodies(c: SimContext) {
+  if (!HIT_TRIAL.view || paused || c.state !== 'play') return;
+  ui.hitDebug(c, renderer.viewSample().eye, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale);
+}
+
 let startPrev = false;
 let dpadPrev = [false, false, false, false];
 function frame(now: number) {
@@ -674,6 +683,7 @@ function frame(now: number) {
   stationCueTick(c);
   ui.drawNumbers(renderer.numsShown(), (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale);
   if (ctx) drawAwareness(ctx);
+  if (ctx) drawHitBodies(ctx);
   if (ctx && debugCaps) ui.capsDebug(ctx, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale);
   if (perfHud && how === 'live') perfHud.frame({ t: now, frame: rawMs, sim: tSim1 - tSim0, render: tR - tSim1, ui: performance.now() - tR, ticks: fr.steps, mouse: lookMoved });
   lab?.update();
@@ -733,7 +743,7 @@ function advance(seconds: number, opts: { bot?: boolean; input?: Partial<InputFr
     }
     audioTick(per);
     draw(c, 1, per, per); // the title's air runs on the frame's time, as in frame()
-    if (ctx) { ui.update(c, per, 60); stationCueTick(c); ui.drawNumbers(renderer.numsShown(), (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); drawAwareness(c); if (debugCaps) ui.capsDebug(c, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); }
+    if (ctx) { ui.update(c, per, 60); stationCueTick(c); ui.drawNumbers(renderer.numsShown(), (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); drawAwareness(c); drawHitBodies(c); if (debugCaps) ui.capsDebug(c, (x, y, z) => renderer.project(x, y, z), renderer.canvas.width, renderer.canvas.height, renderer.pixelScale); }
     lab?.update(true);
     showCamValues(Infinity);
   }

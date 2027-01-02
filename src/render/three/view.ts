@@ -14,6 +14,7 @@ import {
 import { Fn, attribute, clamp, fog, length, mix, positionGeometry, positionView, positionWorldDirection, pow, uniform, vec3, vec4, float, uv } from 'three/tsl';
 import { dirIndex, frameAt, type AnimState, type CreatureArt } from '../../assets/art';
 import type { SimContext } from '../../sim/types';
+import { enemyPicture, ownAction, ownPicture } from '../../sim/hitbody';
 import type { Skin as SkinT } from '../../world/presentation';
 import { isProfileId, type ProfileId } from '../../rules/styles/profiles';
 import { PASS_NEEDS } from '../../rules/styles/passes';
@@ -567,10 +568,10 @@ export const createThreeView: CreateThreeView = async (host) => {
     return b;
   };
   const v20 = new Float32Array(20);
-  const push = (s: Sheet, out: CardBatch, yaw: number, x: number, y: number, z: number, scale: number, facing: number, state: AnimState, t: number, flash: number, dis: number) => {
+  const push = (s: Sheet, out: CardBatch, yaw: number, x: number, y: number, z: number, scale: number, facing: number, state: AnimState, t: number, flash: number, dis: number, picture = -1) => {
     const clip = s.art.clips[state] ?? s.art.clips.idle;
     const row = clip.frames[dirIndex(facing - (yaw - Math.PI))] ?? clip.frames[0];
-    const fr = row[Math.min(frameAt(clip, t), row.length - 1)];
+    const fr = row[Math.min(picture >= 0 ? picture : frameAt(clip, t), row.length - 1)];
     const tw = s.art.atlas.width, th = s.art.atlas.height;
     v20.set([x, y, z, scale * s.info.scale, fr.w, fr.h, fr.ax, fr.ay, fr.x / tw, fr.y / th, (fr.x + fr.w) / tw, (fr.y + fr.h) / th, flash, dis, 0, 0, 1, 1, 1, 0]);
     out.push(v20);
@@ -586,19 +587,18 @@ export const createThreeView: CreateThreeView = async (host) => {
       if (!s) continue;
       const x = E.px[i] + (E.x[i] - E.px[i]) * alpha, y = E.py[i] + (E.y[i] - E.py[i]) * alpha, z = E.pz[i] + (E.z[i] - E.pz[i]) * alpha;
       const hurt = E.flash[i] > 0;
-      push(s, s.batch, yaw, x, y, z, E.size[i] * (sp.scale ?? 1), E.facing[i], hurt ? 'hurt' : 'walk', hurt ? 0.12 - E.flash[i] : E.animT[i] * s.info.walkRate, hurt ? 0.85 : 0, E.spawnT[i] < 0.25 ? (1 - E.spawnT[i] / 0.25) * 0.9 : 0);
+      push(s, s.batch, yaw, x, y, z, E.size[i] * (sp.scale ?? 1), E.facing[i], hurt ? 'hurt' : 'walk', 0.12 - E.flash[i], hurt ? 0.85 : 0, E.spawnT[i] < 0.25 ? (1 - E.spawnT[i] / 0.25) * 0.9 : 0, hurt ? -1 : enemyPicture(ctx, i));
       drawn++;
     }
     const P = ctx.player, ps = sheetOf(P.species.id);
     if (ps) {
       // the own Pokémon where the page draws it (ThreeCamera.feet: render/drawnfeet.ts), its stair offset on it
       const px = cam.feet[0], py = cam.feet[1] + cam.spriteStep, pz = cam.feet[2];
-      const state: AnimState = P.moving || !P.grounded ? 'walk' : 'idle';
-      const t = state === 'walk' ? P.animT * ps.info.walkRate : ctx.time;
-      push(ps, ps.batch, yaw, px, py, pz, 1, P.facing, state, t, 0, 0);
+      const state: AnimState = ownAction(P), t = ctx.time, picture = ownPicture(ctx, P);
+      push(ps, ps.batch, yaw, px, py, pz, 1, P.facing, state, t, 0, 0, picture);
       const xb = xrayOf(ps, P.species.id);
       xb.n = 0;
-      push(ps, xb, yaw, px, py, pz, 1, P.facing, state, t, 0, 0);
+      push(ps, xb, yaw, px, py, pz, 1, P.facing, state, t, 0, 0, picture);
       xb.commit();
       drawn++;
     }

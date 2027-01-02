@@ -21,6 +21,7 @@ import { BTN, freshAimState, type MoveSlot, type MoveSpec, type SimContext, type
 import { HEAD, aimedByRay, assistSees, launchHeading, resolveSpatial, spatialFor } from './aim';
 import { checkAttack } from './attackcheck';
 import { BLOW, FLIGHTS, WHY, areaMeets, boomerangLife, chargeZone, coneList, coneMeets, fanSpread, followBeam, followChain, followPath, nearestMet, pickReach, reachOf, sendAll, sendShot, shotLife, strikeAt, strikeMeets, vortexAt, type Meets } from './attacktrace';
+import { areaTouches, flatLine, hitReach, inPieces, middleOf, posed, searchRoom } from './hitbody';
 import { SK } from './spatial';
 import { AG } from '../rules/reactions';
 import { GROUND, worldOf } from './worldquery';
@@ -105,17 +106,26 @@ export function nearestEnemy(ctx: SimContext, x: number, z: number, range: numbe
   return best;
 }
 
-/** Collect live enemies within radius into scratch; returns count. */
+/** Collect live enemies that an area of radius r touches into scratch; returns count. */
 export function enemiesInRadius(ctx: SimContext, x: number, z: number, r: number): number {
   const E = ctx.enemies;
-  const n = ctx.grid.query(x, z, r + 2);
+  const n = ctx.grid.query(x, z, r + searchRoom(ctx, 2));
   let m = 0;
   for (let k = 0; k < n; k++) {
     const e = ctx.grid.result[k];
-    if (!E.alive[e]) continue;
-    const rr = r + E.radius[e];
-    const dx = E.x[e] - x, dz = E.z[e] - z;
-    if (dx * dx + dz * dz <= rr * rr) scratch[m++] = e;
+    if (E.alive[e] && areaTouches(ctx, e, x, z, r)) scratch[m++] = e;
+  }
+  return m;
+}
+/** The same for an attack with a direction, which asks each of them itself whether it meets it: everybody whose hit body could
+ *  reach into the circle, in any pose and from any side */
+export function enemiesNear(ctx: SimContext, x: number, z: number, r: number): number {
+  if (!posed(ctx)) return enemiesInRadius(ctx, x, z, r);
+  const E = ctx.enemies, n = ctx.grid.query(x, z, r + searchRoom(ctx, 2, true));
+  let m = 0;
+  for (let k = 0; k < n; k++) {
+    const e = ctx.grid.result[k], rr = r + hitReach(ctx, e, true), dx = E.x[e] - x, dz = E.z[e] - z;
+    if (E.alive[e] && dx * dx + dz * dz <= rr * rr) scratch[m++] = e;
   }
   return m;
 }
@@ -533,9 +543,10 @@ export const ARCHETYPES: Record<string, Archetype> = {
       if (A3.on) return beam3D(ctx, s);
       const ux = AIM.ux, uz = AIM.uz;
       const len = s.range * ctx.player.derived.area;
-      const n = enemiesInRadius(ctx, p.x + ux * len * 0.5, p.z + uz * len * 0.5, len * 0.5 + 1);
+      const n = enemiesNear(ctx, p.x + ux * len * 0.5, p.z + uz * len * 0.5, len * 0.5 + 1);
       for (let k = 0; k < n; k++) {
         const e = scratch[k];
+        if (inPieces(ctx, SK.enemy, e)) { if (flatLine(ctx, e, p.x, p.z, ux, uz, len, s.radius)) damageEnemy(ctx, e, s.dmg, dspec(s, ux, uz)); continue; }
         const ex = E.x[e] - p.x, ez = E.z[e] - p.z;
         const along = ex * ux + ez * uz;
         if (along < 0 || along > len) continue;
@@ -580,7 +591,8 @@ export const ARCHETYPES: Record<string, Archetype> = {
       }
       let dmg = s.dmg;
       followChain(ctx, s, t, x, y, z, A3.on, false, (e, fx, _fy, fz) => {
-        pts.push(E.x[e], E.y[e] + E.tall[e] / 2, E.z[e]);
+        const m = middleOf(ctx, e);
+        pts.push(m.x, m.y, m.z);
         damageEnemy(ctx, e, dmg, dspec(s, E.x[e] - fx, E.z[e] - fz));
         dmg *= 0.85;
       });
