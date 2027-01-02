@@ -257,7 +257,8 @@ attack spends what they report. The prediction (`predict`, the table `TRACES`) o
 - A volley strays by chance. It counts as a hit when one of its possible shots hits.
 - What an attack meets of a Pokémon is its hit body (docs/SIZING.md "The hit body"). The attack and the prediction ask the same module.
 - A new kind of aimed attack needs its row in `TRACES`, or `tests/attacktrace.test.ts` fails. That test fires every kind at every
-  scene and compares; `scripts/aimtruth.ts` runs the whole table.
+  scene and compares; `scripts/aimtruth.ts` runs the
+  whole table at one shot width, with plain stand-ins or with the trial's real Pokémon in one hit-body setting.
 - What it cannot know: an enemy or a rock that the attack itself moves or breaks on the way. It takes a rock that a charge pushes off
   as gone, and everything else as it stands.
 - Its cost is small for every kind but the charge, where it walks the copy to the end: about 1 ms a tick while a charge is the move in
@@ -274,7 +275,8 @@ four states to `ctx.aim.state`, and the enemies it would hit to `ctx.aim.hits`:
 | `plain` | everything else: empty space, a wall aimed at on purpose, a shot that passes | white, a ring |
 
 A state stays on screen for 0.06 s after the aim has left it, so a pole between the Pokémon and its target does not make the
-crosshair flicker (`ReticleHold`). A volley, a fan and a cone also report the share of their width that is blocked (`share`).
+crosshair flicker (`ReticleHold`). A volley, a fan and a cone also report the share of their width that is blocked (`share`,
+0 to 1): of a volley's or fan's paths, the ones that the world or a body stops. A path that meets an enemy that counts is not one of them.
 The player may always attack. Only a move whose design needs a target (`needs.target`) waits for one. It reads another answer,
 `acquired`: the attack would hit the very enemy under the crosshair. So a red crosshair at an enemy's edge changes no move's firing.
 

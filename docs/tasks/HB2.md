@@ -263,11 +263,17 @@ back here on purpose:** the owner plays pages 1 and 2 first (HB-V part B, B1 and
 ### Checks
 
 - The crosshair against the attack: every aimed kind, 16 scenes, 14 aims on each enemy, three widths, three settings. 45,360 aims at the five: none wrong.
-  The suite runs a fifth of the table.
+  To run them again: `npx tsx scripts/aimtruth.ts charmander all <0.5 | 1 | 2> <today | fixed | moving>`, nine runs of 5,040 aims, under a minute in parallel.
+  The suite runs a part: at the plain stand-ins a fifth of the aims (`tests/attacktrace.test.ts`), at the five a fifth of the aims at one of the three
+  widths, so a fifteenth (`tests/hitbodyaims.test.ts`).
+- The share of an attack that is blocked (`ctx.aim.share`; TW7 will draw it). The review found that a clear volley said 0.4 to 0.8 blocked: a later shot at an
+  enemy that an earlier one had met counted as a stop. A volley's search for a stray that hits counted too, up to 23 stops for 5 paths. Both are fixed, with a
+  test. Who is hit and when an attack fires did not change.
 - Every replay as recorded through stage 1 and stage 2. Then facing and the walk clock joined the hash in a commit of their own, and all seven were recorded
   again for that reason alone.
-- Speed (`perf-sim-mesh-50`, min of 3, both on the same machine within minutes): branch point p50 0.28, p95 0.40, p99 0.46 ms; now p50 0.31, p95 1.03, p99
-  1.88 ms. Limits 2 and 3 ms. The growth is one thing, the charge's prediction (F378).
+- Speed (`perf-sim-mesh-50`, min of 3, both on the same machine within minutes): branch point p50 0.28, p95 0.40, p99 0.46 ms; now p50 0.305, p95 1.004, p99
+  1.862 ms. Limits 2 and 3 ms. The growth is one thing, the charge's prediction (F378). The benchmark with 500 Pokémon, which no gate judges, reads p95 4.324
+  and p99 5.176 ms (1.778 and 2.089 on 2026-12-17).
 
 ### Tests that changed
 
@@ -275,6 +281,7 @@ back here on purpose:** the owner plays pages 1 and 2 first (HB-V part B, B1 and
 - **Beyond the brief:** `tests/aimdistance.test.ts` "the enemy under the crosshair decides" reads `acquired` where it read `state === 'target'`. Its question
   is the enemy under the crosshair, and `target` no longer means that one alone.
 - **Beyond the brief:** `tests/fixtures/aimscene.ts` `again()` also clears the knock and the volley that the last shot left.
+- **Beyond the brief:** a new test in `tests/attackaim.test.ts`, "the share that is blocked".
 - `tests/fixtures/replays.json`, by step 5.
 
 ### Decided without asking (D10)

@@ -2038,7 +2038,7 @@ From the owner's direction WORLDGEN3D Q15c and the CL grilling answers recorded 
 
 - **F378. Predicting a charge costs about 1 ms a tick** [open; before T2, when more than one Pokémon aims]: while the move in hand is a charge (Tackle, Quick
   Attack), the crosshair walks a copy of the Pokémon to the charge's end on every tick, through the real walls and bodies: mean 0.8 to 1.0 ms, p99 2.0 ms at 50
-  Pokémon. Every other kind takes under 0.1 ms. The speed gate passes (p99 1.88 of 3 ms; 0.46 before HB2). One way out: ask it every second tick.
+  Pokémon. Every other kind takes under 0.1 ms. The speed gate passes (p99 1.862 of 3 ms; 0.46 before HB2). One way out: ask it every second tick.
 - **F379. The hit body does not know every picture** [open; only if a hit body of its own is kept; HB2's limits]: a Pokémon that is hurt, asleep or in an attack pose
   shows another picture than the walking or standing one its hit body follows. The renderer also lifts the card of a hovering or jumping Pokémon so that its lowest
   paint is at its feet (`airLift`), and the hit body stays. Measure both before the other 235 Pokémon follow.
