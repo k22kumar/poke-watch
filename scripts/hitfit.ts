@@ -1,7 +1,8 @@
 // The hit bodies from the pictures (task HB2; the method: scripts/lib/hitfit.ts; docs/PIPELINE.md "The hit bodies"). Run it
 // with --write after the art changes (tests/hitbodies.test.ts fails until then), then look at the bodies (tools/hitsheet.ts).
 //
-//   (nothing)  report the table in force, the corrections of src/rules/hitbodies.ts included
+//   (nothing)  report the tables in force: the moving bodies, the corrections of src/rules/hitbodies.ts included, and HB's
+//              fixed ones, each seen as it plays
 //   --fit      fit again and report that, the still body beside the moving one; nothing is written
 //   --write    the same, and write src/content/hitbodies.ts
 // The report, a line for each Pokémon and body: its pieces; the overlap ÷ union; outside (mean over the pictures), empty (mean),
@@ -14,7 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { defaultRules } from '../src/rules/defaults';
-import { FIXED, hitBodyRow, type HitBodyRow } from '../src/rules/hitbodies';
+import { FIXED, artOf, hitBodyRow, type HitBodyRow } from '../src/rules/hitbodies';
 import { SPECIES } from '../src/rules/species';
 import { GAIN, JOBS, artPrint, basic, bodiesOf, fitJob, pickFit, picturesOf, piecesOf, reportOf, rowOf, type Fit, type Report } from './lib/hitfit';
 import { spriteOutline } from './lib/silhouette';
@@ -49,11 +50,11 @@ if (part) {
     }
   } else for (const id of ids) {
     const Ps = picturesOf(id), B = bodiesOf(Ps, hitBodyRow(id, 'moving')!), r = reportOf(Ps, B);
-    line(id, 'in force', piecesOf(B), r);
+    line(id, 'moving', piecesOf(B), r);
     for (const a of r.astray) console.log(`${' '.repeat(13)}piece ${a.piece} moves ${pc(a.way)} from ${a.at}, its body part ${pc(a.part)}`);
-    line(id, 'HB, no tilt*', FIXED[id].r.length, reportOf(Ps, bodiesOf(Ps, FIXED[id])));
+    const solid = picturesOf(id, artOf('fixed').tilt);
+    line(id, 'fixed', FIXED[id].r.length, reportOf(solid, bodiesOf(solid, FIXED[id])));
   }
-  if (!fit) console.log('* HB\'s still shape, seen here with the tilt of the art: in the game it has none, so this line flatters or harms it');
   if (write) {
     const places = (L: readonly (readonly number[])[]) => `[\n${L.map((p) => `      [${p.join(', ')}],`).join('\n')}\n    ]`, ticks = (d: number[]) => `[${d.map((v) => Math.round(v * 60)).join(', ')}]`;
     // a picture every 0.625 m walked, whatever the source's frame count

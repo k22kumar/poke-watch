@@ -34,7 +34,10 @@ export const GAIN = 0.03;
 export const MOST = 4, DETAIL = 0.07;
 export const ACTIONS: readonly PoseAction[] = ['walk', 'idle'];
 /** Why a Pokémon of the table may miss a basic mark (MARKS). A name goes away when its body meets them (tests/hitbodies.test.ts) */
-export const REASONS: Readonly<Record<string, string>> = {};
+export const REASONS: Readonly<Record<string, string>> = {
+  eelektrik: 'the sides of its stretched pictures disagree (walk 2 to 5, idle 2): from the front its raised tail is drawn higher than any other side shows it, and from three quarters its head lower. No one body is both, and the pieces lie between them',
+  chandelure: 'between its body and the cups of its arms there is open air once the flames are out (every picture, seen from the front or the back). An arm is a thin rod there, and the piece that holds it and its cup is as wide as the cup',
+};
 
 /** What is drawn and is not body: flames, by their colours in the art. `holds`: only a connected patch of these colours with this
  *  one in it (Charmeleon's belly has a colour of its flame). On the other Pokémon with a flame see tools/hitsheet.ts first */
@@ -63,9 +66,9 @@ function unflame(f: { w: number; h: number; px: Uint8Array }, F: Flame): void {
 
 /** One picture from its eight sides: texel (c, q) of side `row` is on[(row × h + q) × w + c], its middle (c + 0.5 − mid) and
  *  (q + 0.5) texels to the right of the feet and above them. `body`: opened; `whole`: with its thin details */
-export interface Picture { action: PoseAction; k: number; w: number; h: number; mid: number; /** a texel as a share of the core */ t: number; /** the core (m) */ core: number; body: Uint8Array; whole: Uint8Array; /** opaque texels, all and per side */ n: number; per: number[] }
-/** every standing and walking picture of a Pokémon, on one grid */
-export function picturesOf(id: string): Picture[] {
+export interface Picture { action: PoseAction; k: number; w: number; h: number; mid: number; /** a texel as a share of the core */ t: number; /** BodyArt.tilt, for the body laid on it */ tilt: number; /** the core (m) */ core: number; body: Uint8Array; whole: Uint8Array; /** opaque texels, all and per side */ n: number; per: number[] }
+/** every standing and walking picture of a Pokémon, on one grid. `tilt`: of the bodies to lay on them (artOf) */
+export function picturesOf(id: string, tilt = SPRITE_ART.tilt): Picture[] {
   const o = spriteOutline(id);
   if (!o) throw new Error(`${id} has no art`);
   const core = bodyOf(SPECIES_BY_ID[id]).visualM, m = o.scale / TEXELS_PER_METRE, t = m / core, F = FLAMES[id];
@@ -93,7 +96,7 @@ export function picturesOf(id: string): Picture[] {
       }
       per.push(n);
     });
-    return { action, k, w, h, mid, t, core, body, whole, n: per.reduce((a, b) => a + b, 0), per };
+    return { action, k, w, h, mid, t, tilt, core, body, whole, n: per.reduce((a, b) => a + b, 0), per };
   });
 }
 
@@ -106,8 +109,8 @@ const H = Math.sqrt(0.5);
 const RIGHT = [[0, -1], [H, -H], [1, 0], [H, H], [0, 1], [-H, H], [-1, 0], [-H, -H]], TOWARD = [[1, 0], [H, H], [0, 1], [-H, H], [-1, 0], [-H, -H], [0, -1], [H, -H]];
 
 /** call `cell` for every texel that piece `p` of `s` covers, grown by `room` (a share of the core) */
-function cover(P: Picture, s: Raw, p: number, room: number, cell: (i: number) => void): void {
-  const { w, h, mid, t } = P, o = p * 7, r = (s[o + 6] + room) / t, r2 = r * r, k = SPRITE_ART.tilt;
+export function cover(P: Picture, s: Raw, p: number, room: number, cell: (i: number) => void): void {
+  const { w, h, mid, t } = P, o = p * 7, r = (s[o + 6] + room) / t, r2 = r * r, k = P.tilt;
   for (let row = 0; row < DIRS; row++) {
     const [f, sd] = RIGHT[row], [tf, ts] = TOWARD[row];
     const xa = (s[o + 2] * f + s[o] * sd) / t + mid, xb = (s[o + 5] * f + s[o + 3] * sd) / t + mid;
@@ -320,6 +323,12 @@ const SLACK_TEXELS = 2, SLACK = 0.06;
 export function reportOf(Ps: Picture[], bodies: Raw[]): Report {
   const L = Ps.map((P, i) => look(P, bodies[i])), name = (i: number) => `${Ps[i].action} ${Ps[i].k}`;
   const w = L.reduce((a, l, i) => (l.worst > L[a].worst ? i : a), 0), b = L.reduce((a, l, i) => (l.backed < L[a].backed ? i : a), 0);
+  const astray = astrayIn(Ps, bodies);
+  const r = { iou: meanOf(L.map((l) => l.iou)), missed: meanOf(L.map((l) => l.missed)), empty: meanOf(L.map((l) => l.empty)), worst: L[w].worst, at: `${name(w)}, side ${L[w].side}`, backed: L[b].backed, backedAt: name(b), lump: Math.max(...Ps.map((P, i) => lumpOutside(P, bodies[i]))), shot: Math.max(...Ps.map((P, i) => shotMisses(P, bodies[i], STRICT.room))), astray };
+  return { ...r, ok: basic(r) };
+}
+/** the pieces that move farther than their body parts, and the slack left over each time (Report.astray) */
+function astrayIn(Ps: Picture[], bodies: Raw[]): Report['astray'] {
   const astray: Report['astray'] = [];
   Ps.forEach((P, i) => {
     const mates = Ps.map((_, j) => j).filter((j) => Ps[j].action === P.action), j = mates[(mates.indexOf(i) + 1) % mates.length];
@@ -328,11 +337,10 @@ export function reportOf(Ps: Picture[], bodies: Raw[]): Report {
       const way = wayOf(bodies[i], bodies[j], p);
       if (way <= SLACK + SLACK_TEXELS * P.t) continue;
       const part = Math.max(partWay(P, bodies[i], Ps[j], p), partWay(Ps[j], bodies[j], P, p));
-      if (way > part + SLACK + SLACK_TEXELS * P.t) astray.push({ at: `${name(i)} to ${Ps[j].k}`, piece: p, way, part });
+      if (way > part + SLACK + SLACK_TEXELS * P.t) astray.push({ at: `${P.action} ${P.k} to ${Ps[j].k}`, piece: p, way, part });
     }
   });
-  const r = { iou: meanOf(L.map((l) => l.iou)), missed: meanOf(L.map((l) => l.missed)), empty: meanOf(L.map((l) => l.empty)), worst: L[w].worst, at: `${name(w)}, side ${L[w].side}`, backed: L[b].backed, backedAt: name(b), lump: Math.max(...Ps.map((P, i) => lumpOutside(P, bodies[i]))), shot: Math.max(...Ps.map((P, i) => shotMisses(P, bodies[i], STRICT.room))), astray };
-  return { ...r, ok: basic(r) };
+  return astray;
 }
 /** does it meet the basic marks? */
 export const basic = (r: Pick<Report, 'missed' | 'empty' | 'worst' | 'backed'>) => r.missed <= MARKS.missed && r.empty <= MARKS.empty && r.worst <= MARKS.worst && r.backed >= MARKS.backed;
@@ -348,11 +356,12 @@ export function fitJob(id: string, job: number, work = WORK): { still: Fit; movi
 }
 export const piecesOf = (bodies: Raw[]) => bodies[0].length / 7;
 /** of the fits with each set, the one whose pieces are worth it: the overlap, less WORTH for each piece and less what it is over the
- *  marks by */
+ *  marks by, a piece that moves farther than its body part included */
 export function pickFit(Ps: Picture[], fits: Fit[]): Fit {
   const worth = (f: Fit) => {
     const r = Ps.map((P, i) => look(P, f.bodies[i])), over = (v: number, m: number) => Math.max(0, v - m);
-    return f.iou - WORTH * piecesOf(f.bodies) - over(meanOf(r.map((l) => l.missed)), MARKS.missed) - over(meanOf(r.map((l) => l.empty)), MARKS.empty) - over(Math.max(...r.map((l) => l.worst)), MARKS.worst) - over(MARKS.backed, Math.min(...r.map((l) => l.backed)));
+    return f.iou - WORTH * piecesOf(f.bodies) - over(meanOf(r.map((l) => l.missed)), MARKS.missed) - over(meanOf(r.map((l) => l.empty)), MARKS.empty) - over(Math.max(...r.map((l) => l.worst)), MARKS.worst) - over(MARKS.backed, Math.min(...r.map((l) => l.backed)))
+      - astrayIn(Ps, f.bodies).reduce((a, s) => a + s.way - s.part, 0) / 2;
   };
   return fits.reduce((a, b) => (worth(b) > worth(a) ? b : a));
 }
