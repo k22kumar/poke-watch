@@ -158,7 +158,7 @@ function fly3D(ctx: SimContext, i: number, dt: number) {
   FLYING = i;
   const how = flyStep(ctx, ctx.projectiles, i, dt, ctx.time, false, meet);
   if (how === FLY.home) ctx.projectiles.kill(i);
-  else if (how !== FLY.on) shotEnd(ctx, i, how === FLY.range ? 'range' : how === FLY.world ? 'world' : 'actor', STOP.kind, STOP.x, STOP.y, STOP.z);
+  else if (how !== FLY.on) shotEnd(ctx, i, how === FLY.range ? 'range' : how === FLY.solid ? 'world' : 'actor', STOP.kind, STOP.x, STOP.y, STOP.z);
 }
 /** the kind an aimed shot has while it flies its own way (0: planar) */
 const FLIES = [-1, PK.straight, PK.homing, PK.boomerang];

@@ -323,7 +323,7 @@ let LIN = new Contacts(64);
 /** every actor in order (pierce is counted below, so repeat contacts with an actor already hit spend none) */
 const LINQ = spatialQuery({ mask: MASK.shot, block: SK.enemy | SK.body, pierce: Infinity, selfKind: SK.player, selfId: 0 });
 /** how a step of a flight ended: it flies on, it came home, or it stopped: at its reach, on the world, on an actor */
-export const FLY = { on: 0, home: 1, range: 2, world: 3, actor: 4 } as const;
+export const FLY = { on: 0, home: 1, range: 2, solid: 3, actor: 4 } as const;
 /** where the last flyStep stopped, on what, and how far along that step (m) */
 export const STOP = { kind: 0, id: -1, t: 0, x: 0, y: 0, z: 0 };
 function stopAt(how: number, kind: number, id: number, t: number, x: number, y: number, z: number): number {
@@ -353,7 +353,7 @@ export function flyStep(ctx: SimContext, Pr: ProjectilePool, i: number, dt: numb
   const n = sweep(ctx, x0, y0, z0, ux, uy, uz, seg, shotQuery(ctx, LINQ, Pr.radius[i], Pr.room[i]), LIN);
   for (let k = 0; k < n; k++) {
     const kind = LIN.kind[k], id = LIN.id[k];
-    if (kind & SK_WORLD) return stopAt(FLY.world, kind, id, LIN.t[k], LIN.x[k], LIN.y[k], LIN.z[k]);
+    if (kind & SK_WORLD) return stopAt(FLY.solid, kind, id, LIN.t[k], LIN.x[k], LIN.y[k], LIN.z[k]);
     if (kind === SK.enemy) {
       if ((counted && !counts(ctx, id)) || Pr.recentlyHit(i, id, now)) continue;
       Pr.markHit(i, id, now + again);
@@ -480,7 +480,7 @@ function flyOut(ctx: SimContext, i: number): void {
     gone += how === FLY.on ? dhypot(GHOST.x[i] - x, GHOST.y[i] - y, GHOST.z[i] - z) : STOP.t;
   }
   GHOST.kill(i);
-  if (OUT.hits.length === had && (how === FLY.world || how === FLY.actor)) OUT.end(STOP.kind, STOP.id, gone, STOP.x, STOP.y, STOP.z);
+  if (OUT.hits.length === had && (how === FLY.solid || how === FLY.actor)) OUT.end(STOP.kind, STOP.id, gone, STOP.x, STOP.y, STOP.z);
 }
 function shots(ctx: SimContext, s: MoveSpec, A: AimState): void {
   GHOST.clear();
